@@ -50,17 +50,18 @@ explicitly changes it.
 ## Build and validation
 
 Use the checked-in Gradle wrapper from the repository root. Current configuration:
-Gradle 8.13, AGP 8.11.0, Java 11 source/target, compile/target SDK 36, minimum SDK 26.
+Gradle 9.8.0, AGP 9.4.1, Java 11 source/target, compile SDK 37.1, target SDK 36,
+minimum SDK 26.
 Java source compatibility is separate from the JDK that runs Gradle.
 
-Use JDK 21 for Gradle, with an Android SDK configured through `ANDROID_HOME` or an
-untracked `local.properties`. The previous session reported that JDK 25 could
-assemble but failed configuring unit tests (`Type T not present`). The existing
-JDK 21 path on this workstation is `/usr/lib/jvm/java-21-openjdk-amd64`; use your
-own installation path on another machine.
+Use JDK 25 for Gradle, with an Android SDK configured through `ANDROID_HOME` or an
+untracked `local.properties`; install platform `android-37.1`. The workstation JDK
+is `/usr/lib/jvm/java-25-openjdk-amd64`; use your own installation path elsewhere.
+Gradle 9.8 supports this JDK. Realm Java 10.19 requires the module-scoped
+`android.newDsl.optOut=:app` compatibility setting; reassess it before AGP 10.
 
 ```bash
-export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 # adjust for your machine
+export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 # adjust for your machine
 ./gradlew :app:assembleDebug          # app/build/outputs/apk/debug/
 ./gradlew :app:testDebugUnitTest -Dorg.gradle.java.home="$JAVA_HOME"
 ./gradlew :app:lint
@@ -84,8 +85,9 @@ existing unsigned configuration.
 
 On this workstation, prefer [the resource-aware local runner](docs/process/local-testing.md)
 for device work: `scripts/test-local.sh --check`, then `--smoke` for a controlled
-trial or `--full` for the full debug suite. It limits resources, builds before
-starting the emulator, and stops the emulator before review. Do not bypass its
+trial, `--full` for the full debug suite, or `--release` for non-debuggable
+release instrumentation signed only with the local debug key. It limits resources,
+builds before starting the emulator, and stops the emulator before review. Do not bypass its
 memory guard or default back to forced software rendering. Use the raw commands
 above where this Linux/systemd runner is unavailable, with equivalent resource care.
 
@@ -101,8 +103,11 @@ known defaults, and fragment exceptions, plus the original template. Device test
 include `CleaningActivityTest` for editor state, clipboard, and explicit open-link
 routing, as well as `WebActivityJavaScriptTest` regressions for viewer settings,
 lifecycle, and enabled-script POST body inspection. `NetworkLoggingTest` checks routine Logcat
-privacy with synthetic traffic and both client configurations. This is not broad
-product coverage.
+privacy with synthetic traffic and both client configurations. `RealmUpgradeTest`
+opens a synthetic legacy database and checks preservation and writes;
+`TorTransportTest` checks the real HTTP clients against a local endpoint with the
+production Tor port unavailable; it does not verify native-service/circuit readiness.
+This is not broad product coverage.
 `TextUtils.getTopic` needs Android context/resources and an appropriate test setup.
 
 ## Behavior to preserve

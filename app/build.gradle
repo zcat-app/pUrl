@@ -3,11 +3,11 @@ plugins {
     id 'realm-android'
 }
 
-apply plugin: "realm-android"
-
 android {
     namespace 'crypto.crab.app.purl'
-    compileSdk 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId "crypto.crab.app.purl"
@@ -41,12 +41,7 @@ dependencies {
     implementation libs.appcompat
     implementation libs.material
 
-//    implementation libs.google.api.services.safebrowsing
-
     implementation libs.okhttp
-
-    implementation libs.retrofit
-    implementation libs.converter.gson
 
     implementation libs.browser
 
@@ -54,10 +49,10 @@ dependencies {
     implementation libs.jtorctl
     implementation libs.webkit
 
-
     implementation libs.android.request.inspector.webview
 
     testImplementation libs.junit
+    androidTestImplementation libs.okhttp.tls
     androidTestImplementation libs.ext.junit
     androidTestImplementation libs.espresso.core
 }

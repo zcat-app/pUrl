@@ -51,12 +51,16 @@ elif args[-2:] == ['emu', 'kill']:
 elif 'getprop' in args: print('1')
 elif 'wm' in args: print('fixture display')
 ''')
-        self.write("jdk/bin/java", "#!/bin/sh\necho 'java.specification.version = 21' >&2\n")
+        self.write("jdk/bin/java", "#!/bin/sh\necho 'java.specification.version = 25' >&2\n")
         self.write("gradlew", r'''#!/usr/bin/env python3
 import os, sys
 from pathlib import Path
 state = Path(os.environ['PURL_FIXTURE_STATE'])
-connected = ':app:connectedDebugAndroidTest' in sys.argv
+connected = any(arg.startswith(':app:connected') for arg in sys.argv)
+if os.environ.get('PURL_FIXTURE_RELEASE') == '1':
+    assert '--init-script' in sys.argv
+    assert (':app:connectedReleaseAndroidTest' if connected else ':app:assembleRelease') in sys.argv
+if connected: assert os.environ['ANDROID_SERIAL'] == 'emulator-5556'
 (state / ('device-called' if connected else 'build-called')).touch()
 assert '--no-daemon' in sys.argv and '--max-workers=2' in sys.argv
 assert (state / 'running').exists() == connected
@@ -86,9 +90,10 @@ esac
     def tearDown(self):
         self.temp.cleanup()
 
-    def run_fixture(self, mode, *, threshold="8192"):
-        self.env.update(PURL_FIXTURE_MODE=mode, PURL_MIN_AVAILABLE_MIB=threshold)
-        result = subprocess.run([str(self.root / 'scripts/test-local.sh'), '--smoke'],
+    def run_fixture(self, mode, *, threshold="8192", release=False):
+        self.env.update(PURL_FIXTURE_MODE=mode, PURL_MIN_AVAILABLE_MIB=threshold,
+                        PURL_FIXTURE_RELEASE='1' if release else '0')
+        result = subprocess.run([str(self.root / 'scripts/test-local.sh'), '--release' if release else '--smoke'],
                                 env=self.env, text=True, capture_output=True, timeout=40)
         self.assertFalse((self.root / 'running').exists(), result.stdout + result.stderr)
         if (self.root / 'emulator.pid').exists():
@@ -123,6 +128,10 @@ esac
         result = self.run_fixture('device-fail')
         self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertTrue((self.root / 'device-called').exists(), result.stdout + result.stderr)
+
+    def test_release_uses_signed_release_tasks_and_owned_serial(self):
+        result = self.run_fixture('success', release=True)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
     def test_success_stops_owned_emulator(self):
         result = self.run_fixture('success')

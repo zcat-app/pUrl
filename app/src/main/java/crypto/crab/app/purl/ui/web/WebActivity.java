@@ -487,7 +487,7 @@ public class WebActivity extends WebViewExportActivity {
                 public void onPageStarted(final WebView view, final String url, final Bitmap favicon) {
                     if (isSafeContext(context)) {
                         if (view.getSettings().getJavaScriptEnabled()) {
-                            // Inspector 1.0.12 uses this argument only for its URL log and
+                            // Inspector 1.1.4 uses this argument only for its URL log and
                             // the platform no-op callback. Injection uses the actual view.
                             // Recheck this contract when upgrading the dependency.
                             super.onPageStarted(view, "[redacted]", favicon);

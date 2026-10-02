@@ -106,9 +106,11 @@ renders literally as the text `Failed request` in the WebView — that string co
   bypassing the parent client's request logger.
   This design is not proof that every kind of WebView traffic is intercepted.
   Client construction precedes final user settings and loading, because the bundled
-  inspector enables JavaScript/DOM storage in its constructor. With JavaScript off,
-  script-based inspection setup is skipped and the viewer shows a body-inspection
-  limitation notice; with scripts on, the existing request-body inspector remains.
+  inspector enables JavaScript/DOM storage in its constructor. Inspector 1.1.4
+  registers a document-start script on supported WebViews, with an `onPageStarted`
+  fallback on older implementations. With JavaScript off, scripts remain disabled,
+  fallback injection is skipped, and the viewer shows a body-inspection limitation
+  notice. With scripts on, request-body inspection remains available.
   With no `URL_TO_LOAD_IN_WEBVIEW` extra, the same activity starts in "import" mode for opening a
   saved archive.
 
@@ -147,7 +149,7 @@ opening a link: Tor on → in-app `WebActivity`; Tor off → Chrome Custom Tab, 
 
 ## Persistence
 
-- **Realm** (legacy `io.realm` 10.15.1) for the address book. One entity, `model.UrlRecord`
+- **Realm** (legacy `io.realm` 10.19.0) for the address book. One entity, `model.UrlRecord`
   (`@PrimaryKey url`, `@Index topic`), accessed only through the static `model.UrlRecordDao`, which
   opens and closes a `Realm` instance per call and returns detached `copyFromRealm` copies.
   The config in `App.onCreate()` uses `allowWritesOnUiThread(true)` and

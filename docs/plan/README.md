@@ -7,6 +7,7 @@ Select a bounded problem, recheck its evidence, and use the
 
 ## Selected work
 
+- [P-005: Refresh the supported build and dependency baseline](tickets/P-005-upgrade-dependencies.md).
 - [P-004: Bound local emulator test resource use](tickets/P-004-local-test-resources.md).
 - [P-003: Preserve URL components and manual parameter choices](tickets/P-003-cleaning-consistency.md).
 - [P-002: Stop automatic logging of sensitive network data](tickets/P-002-private-network-logging.md).

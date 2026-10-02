@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Linux/systemd runner for a resource-limited local debug test session.
+# Linux/systemd runner for a resource-limited local Android test session.
 set -euo pipefail
 
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo_dir"
 mode=${1:---full}
 case "$mode" in
-    --check|--smoke|--full) ;;
-    *) echo "Usage: $0 [--check|--smoke|--full]" >&2; exit 2 ;;
+    --check|--smoke|--full|--release) ;;
+    *) echo "Usage: $0 [--check|--smoke|--full|--release]" >&2; exit 2 ;;
 esac
 [[ $# -le 1 ]] || { echo "Only one mode is supported." >&2; exit 2; }
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
 sdk_dir=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-"$HOME/Android/Sdk"}}
 export ANDROID_HOME="$sdk_dir"
-export JAVA_HOME=${PURL_TEST_JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-amd64}
+export JAVA_HOME=${PURL_TEST_JAVA_HOME:-/usr/lib/jvm/java-25-openjdk-amd64}
 emulator="$sdk_dir/emulator/emulator"
 adb="$sdk_dir/platform-tools/adb"
 avd=${PURL_TEST_AVD:-Medium_Phone_API_36.0}
@@ -34,16 +34,16 @@ check_devices() {
 }
 
 for command in systemd-run flock timeout python3; do command -v "$command" >/dev/null || fail "Missing $command."; done
-[[ -x "$emulator" && -x "$adb" && -x "$JAVA_HOME/bin/java" ]] || fail "Configure ANDROID_HOME and PURL_TEST_JAVA_HOME (JDK 21)."
+[[ -x "$emulator" && -x "$adb" && -x "$JAVA_HOME/bin/java" ]] || fail "Configure ANDROID_HOME and PURL_TEST_JAVA_HOME (JDK 25)."
 java_version=$("$JAVA_HOME/bin/java" -XshowSettings:properties -version 2>&1 | awk '$1 == "java.specification.version" {print $3}')
-[[ "$java_version" == 21 ]] || fail "JDK 21 is required; PURL_TEST_JAVA_HOME resolves to Java $java_version."
+[[ "$java_version" == 25 ]] || fail "JDK 25 is required; PURL_TEST_JAVA_HOME resolves to Java $java_version."
 "$emulator" -list-avds | grep -Fxq "$avd" || fail "AVD not found: $avd"
 check_memory
 check_devices
 "$emulator" -accel-check
 if [[ "$mode" == --check ]]; then
     echo "Preflight passed. No build or emulator was started."
-    echo "Run limits: 6 GiB RAM / 512 MiB swap / 300% CPU; Gradle 2 workers; emulator 2 cores / 2048 MiB / GPU auto-no-window."
+    echo "Run limits: 6 GiB RAM / 512 MiB swap / 300% CPU; Gradle 2 workers; emulator 2 cores / 2048 MiB / GPU auto."
     exit 0
 fi
 
@@ -121,9 +121,14 @@ printf 'timestamp,available_mib,cgroup_memory_bytes,cgroup_swap_bytes,emulator_r
 monitor_pid=$!
 
 gradle=(./gradlew "-Dorg.gradle.java.home=$JAVA_HOME" --no-daemon --max-workers=2 --no-parallel -Dorg.gradle.priority=low)
-echo "Phase 1: build, JVM tests, and lint; emulator is off."
-timeout --kill-after=15s 10m "${gradle[@]}" :app:assembleDebug :app:assembleDebugAndroidTest \
-    :app:testDebugUnitTest :app:lint > "$run_dir/build.log" 2>&1
+variant=Debug
+if [[ "$mode" == --release ]]; then
+    variant=Release
+    gradle+=(--init-script scripts/test-release.init.gradle)
+fi
+echo "Phase 1: build ($variant), JVM tests, and lint; emulator is off."
+timeout --kill-after=15s 10m "${gradle[@]}" ":app:assemble$variant" ":app:assemble${variant}AndroidTest" \
+    ":app:test${variant}UnitTest" :app:lint > "$run_dir/build.log" 2>&1
 check_memory
 check_devices
 # Refuse occupied ports before starting a process owned by this run.
@@ -140,9 +145,9 @@ for port in (5556, 5557):
 PY
 
 echo "Phase 2: start the emulator and wait for boot."
-# auto-no-window uses normal automatic hardware selection in headless mode.
+# Emulator 37.2+ supports automatic renderer selection with -no-window.
 "$emulator" -avd "$avd" -port 5556 -cores 2 -memory 2048 \
-    -gpu auto-no-window -no-window -no-audio -no-snapshot \
+    -gpu auto -no-window -no-audio -no-snapshot \
     -camera-back none -camera-front none > "$run_dir/emulator.log" 2>&1 &
 emulator_pid=$!
 echo "$emulator_pid" > "$run_dir/emulator.pid"
@@ -166,5 +171,6 @@ test_args=()
 if [[ "$mode" == --smoke ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.ui.web.WebActivityJavaScriptTest#javascriptOnExecutesScriptsAndPreservesPostBodyInspection')
 fi
-timeout --kill-after=15s 10m "${gradle[@]}" :app:connectedDebugAndroidTest "${test_args[@]}" \
+export ANDROID_SERIAL="$serial"
+timeout --kill-after=15s 10m "${gradle[@]}" ":app:connected${variant}AndroidTest" "${test_args[@]}" \
     > "$run_dir/device-tests.log" 2>&1

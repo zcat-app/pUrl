@@ -6,12 +6,14 @@ On a Linux development machine with systemd and cgroup v2, prefer:
 scripts/test-local.sh --check  # preflight only; no build or emulator
 scripts/test-local.sh --smoke  # build + all JVM/lint checks + one WebView device test
 scripts/test-local.sh --full   # build + all JVM/lint checks + full debug device suite
+scripts/test-local.sh --release # same limits; non-debuggable release device suite
 ```
 
 The smoke command is an actual controlled trial, not a simulated execution. It
 checks enabled JavaScript and inspected POST bodies through the real viewer. Use
-`--full` for a ticket requiring the full debug device suite. Required release checks
-remain separate; the existing release init script is unchanged.
+`--full` for a ticket requiring the full debug device suite. `--release` uses the
+existing opt-in release init script with the local debug key;
+its APKs are for testing only. Normal release signing is unchanged.
 
 The runner checks memory before work and again before emulator launch. At least
 8192 MiB of `MemAvailable` is required; `PURL_MIN_AVAILABLE_MIB` may raise that floor.
@@ -38,11 +40,11 @@ workloads and retry, not lower the safety threshold.
 
 ## SDK and emulator setup
 
-Provide JDK 21 via `PURL_TEST_JAVA_HOME` and the SDK via `ANDROID_HOME` (or
-`ANDROID_SDK_ROOT`). The runner deliberately uses JDK 21 rather than inheriting a shell's JDK 25; both
+Provide JDK 25 via `PURL_TEST_JAVA_HOME` and the SDK via `ANDROID_HOME` (or
+`ANDROID_SDK_ROOT`). The runner uses the explicitly configured JDK rather than
+inheriting the shell; both
 the launcher and Gradle daemon use that JDK. Defaults match the workstation JDK path
-in AGENTS.md and
-`$HOME/Android/Sdk`. The selected AVD must already exist; default name is
+in AGENTS.md and `$HOME/Android/Sdk`. The selected AVD must already exist; default name is
 `Medium_Phone_API_36.0`, overridable with `PURL_TEST_AVD`.
 
 The local workstation AVD was adjusted to 2 cores, 2048 MiB RAM, 720x1600 display,
@@ -52,12 +54,13 @@ with those settings through Device Manager; the runner does not rewrite AVD file
 The display size in particular comes from the selected AVD.
 
 At launch the runner enforces 2 cores/2048 MiB, headless operation, no snapshots,
-no audio/cameras, and port 5556. Emulator 36.1.9's `-gpu auto-no-window` uses normal
+no audio/cameras, and port 5556. Emulator 37.2.12 uses `-gpu auto` for
 automatic GPU selection while headless. The actual renderer is recorded in
 `emulator.log`; automatic selection is not proof of hardware rendering. If a future
 emulator rejects this mode, update and verify the runner instead of silently falling
 back to software. KVM acceleration must be usable.
 
+The upgraded build needs SDK platform `android-37.1`; the test guest remains API 36.
 Keep generated AVD data and SDK paths out of Git. No additional system image is
 installed by this setup. Tests run without a visible window; this does not replace
 manual layout/accessibility checks or checks on other Android versions.
@@ -71,8 +74,8 @@ python3 scripts/tests/test-local-runner.py
 
 These tests use tiny fake SDK/build processes in real systemd scopes and simulate
 only their memory-availability reading. Run them while port 5556 is free; they check
-low-memory refusal, live-port refusal, build failure, device failure, and successful
-cleanup.
+low-memory refusal, live-port refusal, build failure, device failure, successful
+cleanup, and release-task/owned-device selection.
 
 ## Evidence and cleanup
 

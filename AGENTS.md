@@ -76,6 +76,12 @@ export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 # adjust for your machine
 ./gradlew :app:assembleRelease
 ```
 
+For local release-variant device checks, use
+`./gradlew --init-script scripts/test-release.init.gradle :app:connectedReleaseAndroidTest`.
+This opt-in script signs the non-debuggable release with the local debug key for
+instrumentation only. Do not distribute its APK; normal release builds retain the
+existing unsigned configuration.
+
 Choose validation for the change: meaningful JVM regressions for parsing/helpers,
 debug assembly for Java/resource/manifest edits, and lint for affected Android
 code. Intent resolution, Tor readiness/restart, WebView requests, locale changes,
@@ -85,7 +91,9 @@ For documentation-only changes, check instructions, paths, links, and the diff.
 
 The current JVM test is an Android Studio template. Device tests also include
 focused `WebActivityJavaScriptTest` regressions for viewer settings, lifecycle, and
-enabled-script POST body inspection. This is not broad product coverage.
+enabled-script POST body inspection. `NetworkLoggingTest` checks routine Logcat
+privacy with synthetic traffic and both client configurations. This is not broad
+product coverage.
 `ParseURLUtils` is a good JVM-test starting point;
 `TextUtils.getTopic` needs Android context/resources and an appropriate test setup.
 

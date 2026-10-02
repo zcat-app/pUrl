@@ -1,8 +1,9 @@
 # Viewer privacy, Tor, and request inspection
 
-Status: proposed design. Contract: [B-1](../SPEC.md#b-1-routing-choice),
+Status: proposed design, with accepted fixes recorded below. Contract: [B-1](../SPEC.md#b-1-routing-choice),
 [B-2](../SPEC.md#b-2-no-direct-fallback-from-tor),
-[B-3](../SPEC.md#b-3-viewer-controls).
+[B-3](../SPEC.md#b-3-viewer-controls),
+[B-5](../SPEC.md#b-5-routine-network-logging).
 
 ## Current constraints and evidence
 
@@ -36,9 +37,27 @@ and lifecycle guards, including inside posted callbacks.
 
 Apply viewer policy after client construction and before any page load. If disabling
 JavaScript limits body inspection, disclose that capability limit rather than
-enabling scripts. Proposed logging policy: disable routine production body capture;
-explicit inspection redacts sensitive values and bounds retained content. Exact
-capture controls and the lifetime of captured data need a decision.
+enabling scripts. Proposed inspection policy: redact sensitive values and bound
+retained content. Exact capture controls and the lifetime of captured data need a
+decision; P-002 preserves the existing in-app inspection behavior.
+
+## Accepted routine-logging fix (P-002)
+
+Remove OkHttp's BODY logger from both client configurations and remove its dependency.
+For inspector 1.0.12, return null directly for existing local fallback schemes and
+pass a fixed redacted URL to the inherited page-start callback. The exact bundled
+bytecode uses that callback argument only in its diagnostic and the platform no-op
+callback; injection still operates on the actual WebView. Recheck this assumption
+when upgrading the inspector. Application request-error logs use fixed messages
+without exception values or stack traces. In-app status and request details remain.
+
+[The ticket](../plan/tickets/P-002-private-network-logging.md) checks debug and
+release Logcat using synthetic secrets, actual production client configurations,
+and the viewer's enabled-script POST path. It does not claim all WebView traffic
+is quiet: upstream `recordFormSubmission` logs an unsupported `enctype` value, and
+malformed bridge input may produce runtime diagnostics. Hostile-page/bridge input,
+page console output, and platform diagnostics require a separate audit before any
+broader guarantee. Normal supported bridge operations emit fixed diagnostic text.
 
 ## Transport and debugger work
 

@@ -404,7 +404,8 @@ public class WebActivity extends WebViewExportActivity {
                 @Override
                 public WebResourceResponse shouldInterceptRequest(@NonNull final WebView view, @NonNull final WebViewRequest request) {
                     if (request.getUrl().startsWith("context://") || request.getUrl().startsWith("file://")) {
-                        return super.shouldInterceptRequest(view, request);
+                        // Preserve platform handling without the inspector's full-request log.
+                        return null;
                     }
 
                     ++requestCounter;
@@ -437,7 +438,6 @@ public class WebActivity extends WebViewExportActivity {
                             }
 
                             String contentType = response.header("content-type");
-                            //Log.d("CONTENT-TYPE", "Lower: " +response.header("content-type") + ", Upper:" + response.header("Content-Type"));
                             String mimeType = null;
                             String encoding = "UTF-8"; // Default encoding
                             if (contentType != null) {
@@ -472,8 +472,7 @@ public class WebActivity extends WebViewExportActivity {
                             processStatus(method + " request for " + url + " threw unexpected exception: " + e.getMessage());
                         } catch (Error error) {
                             processStatus(method + " request for " + url + " failed unexpected with error: " + error.getMessage());
-                            Log.e("FUCKING ERROR", error.getMessage());
-                            error.printStackTrace();
+                            Log.e("WebActivity", "Request processing failed");
                         }
                         testRequestResponse();
                         shouldDrop = false;
@@ -488,7 +487,10 @@ public class WebActivity extends WebViewExportActivity {
                 public void onPageStarted(final WebView view, final String url, final Bitmap favicon) {
                     if (isSafeContext(context)) {
                         if (view.getSettings().getJavaScriptEnabled()) {
-                            super.onPageStarted(view, url, favicon);
+                            // Inspector 1.0.12 uses this argument only for its URL log and
+                            // the platform no-op callback. Injection uses the actual view.
+                            // Recheck this contract when upgrading the dependency.
+                            super.onPageStarted(view, "[redacted]", favicon);
                         }
                         WebActivity.this.runOnUiThread(() -> {
                             if (isSafeContext(context)) {
@@ -616,13 +618,11 @@ public class WebActivity extends WebViewExportActivity {
                 try {
                     final var contentType = request.getHeaders().get("content-type");
                     final var mediaType = contentType != null ? MediaType.parse(contentType) : null;
-                    //Log.d("REQUEST BODY", "Input:\n" + request.getBody());
                     final var requestBodyString = request.getBody();
                     final var requestBody = RequestBody.create(mediaType, requestBodyString);
-                    //Log.d("REQUEST BODY", "Output:\n" + requestBody);
                     requestBuilder.method(request.getMethod(), requestBody);
                 } catch (Exception e) {
-                    Log.e("REQUEST BODY", e.getMessage());
+                    Log.e("WebActivity", "Request body construction failed");
                     //requestBuilder.method(request.getMethod(), RequestBody.create(null, ""));
                 }
             } else {

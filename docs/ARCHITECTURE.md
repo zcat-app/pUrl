@@ -96,7 +96,8 @@ renders literally as the text `Failed request` in the WebView — that string co
   the OkHttp client from `TorUtils.getHttpClient(withTor)`, and hands back a hand-built
   `WebResourceResponse` (mime/encoding parsed off `content-type`, headers flattened). That
   indirection is what makes SOCKS/Tor routing and the request inspector possible.
-  Requests using `context://` or `file://` delegate to the parent client for local/archive handling.
+  Requests using `context://` or `file://` return null for platform local/archive handling,
+  bypassing the parent client's request logger.
   This design is not proof that every kind of WebView traffic is intercepted.
   Client construction precedes final user settings and loading, because the bundled
   inspector enables JavaScript/DOM storage in its constructor. With JavaScript off,
@@ -114,7 +115,7 @@ renders literally as the text `Failed request` in the WebView — that string co
   thread on a `lock` object at each checkpoint (30 s timeout), and STEP/DROP/RUN/RELOAD buttons
   notify it — DROP throws `WebActivity.DropException`. Every checkpoint also calls `processStatus()`,
   which feeds the console log (preview capped at 20 rows, full list in a dialog). The author ships
-  debug mode as known-flaky, and logging is verbose-only with no levels or scopes.
+  debug mode as known-flaky; the in-app console is verbose with no levels or scopes.
 
   Rendering limits are expected, not bugs to chase: some sites (Twitter/X is the author's example)
   refuse to load in a WebView at all, Tor traffic is slow and sometimes blocked outright, and
@@ -127,7 +128,12 @@ renders literally as the text `Failed request` in the WebView — that string co
 
 `TorUtils` holds two static `OkHttpClient` singletons built in `App.onCreate()` — one plain, one with
 a SOCKS proxy to `localhost:9050`. The Tor client is built on a background thread; startup only
-joins that thread when Tor is already enabled in preferences.
+joins that thread when Tor is already enabled in preferences. Neither client installs
+an HTTP logging interceptor. Viewer callbacks suppress the bundled inspector's
+routine URL/local-request logs and use fixed application error diagnostics; in-app
+inspection details remain available. This does not suppress page console output,
+platform logging, or malformed-input bridge diagnostics; see
+[the logging boundary](SPEC.md#b-5-routine-network-logging).
 
 `RequestUtils.websiteVisitRequest(context, url, enabledTor)` is the single decision point for
 opening a link: Tor on → in-app `WebActivity`; Tor off → Chrome Custom Tab, falling back to

@@ -90,6 +90,18 @@ archive import. Preserve MHT import/export. Offline enforcement, archive script
 policy, and import limits are proposed work in the
 [data and archive design](design/data-and-archives.md), not verified guarantees.
 
+### B-5 Routine network logging
+
+Routine diagnostics from pURL's HTTP clients and viewer must not write full URLs,
+query values, request/response headers, cookies, bodies, or dynamic request-error
+messages to system logs, in debug or release builds. Preserve the existing in-app
+inspection surface; its retention/redaction policy is separate work.
+
+This covers normal supported browsing and application request-failure paths. It is
+not a guarantee of browser-wide log silence: page console output, WebView/OS
+logging, and dependency diagnostics for malformed JavaScript bridge input remain
+outside the verified boundary. See the [viewer design](design/browsing.md).
+
 ## Saved data and presentation
 
 ### D-1 Data preservation
@@ -113,7 +125,7 @@ an interception callback does not by itself prove a complete privacy boundary.
 
 pURL does not currently establish Tor Browser-equivalent anonymity, fingerprint
 resistance, or protection against a compromised OS, WebView, or external browser.
-The viewer design records coverage questions and proposed logging safeguards.
+The viewer design records coverage questions and logging boundaries and further safeguards.
 
 Verify each affected requirement using the evidence appropriate to it: JVM
 regressions for pure helpers, Android checks for framework behavior, and controlled

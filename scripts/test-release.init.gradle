@@ -1,0 +1,11 @@
+// Opt-in local device testing only. Never use this invocation to publish an APK.
+// Keeps release non-debuggable; substitutes the local debug key so instrumentation
+// and the target app share a certificate. Normal builds retain their signing setup.
+gradle.beforeProject { project ->
+    project.plugins.withId('com.android.application') {
+        project.android.testBuildType = 'release'
+        project.android.buildTypes.named('release') {
+            signingConfig = project.android.signingConfigs.getByName('debug')
+        }
+    }
+}

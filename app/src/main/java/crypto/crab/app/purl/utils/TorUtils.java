@@ -5,7 +5,6 @@ import java.net.Proxy;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.OkHttpClient;
-import okhttp3.logging.HttpLoggingInterceptor;
 
 /**
  * Util class for HTTP and Tor client setup
@@ -82,12 +81,8 @@ public final class TorUtils {
      * @return OkHttpClient
      */
     private static OkHttpClient createhOKHttpClient(boolean withTor) {
-        HttpLoggingInterceptor interceptor = new HttpLoggingInterceptor();
-        interceptor.setLevel(HttpLoggingInterceptor.Level.BODY);
-
         return new OkHttpClient.Builder()
                 .proxy(withTor ? getTorProxy() : null)
-                .addInterceptor(interceptor)
                 .connectTimeout(CONNECTION_TIMEOUT, TimeUnit.SECONDS)
                 .readTimeout(READ_TIMEOUT, TimeUnit.SECONDS)
                 .writeTimeout(WRITE_TIMEOUT, TimeUnit.SECONDS)

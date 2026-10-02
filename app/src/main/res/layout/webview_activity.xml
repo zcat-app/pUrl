@@ -259,6 +259,18 @@
 
             </LinearLayout>
 
+            <TextView
+                android:id="@+id/request_body_inspection_notice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/general_4dp"
+                android:padding="@dimen/general_8dp"
+                android:background="@drawable/background_violet"
+                android:text="@string/request_body_inspection_unavailable"
+                android:textColor="@color/cloud"
+                android:textSize="@dimen/general_14"
+                android:visibility="gone" />
+
             <LinearLayout
                 android:id="@+id/advanced_layout"
                 android:layout_width="match_parent"

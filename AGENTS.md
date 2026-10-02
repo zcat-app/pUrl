@@ -83,8 +83,10 @@ and archive import/export need device checks when those behaviors change. State
 which checks ran, failed, or were unavailable; a build is not runtime verification.
 For documentation-only changes, check instructions, paths, links, and the diff.
 
-The only current tests are Android Studio templates. Do not equate their success
-with product coverage. `ParseURLUtils` is a good JVM-test starting point;
+The current JVM test is an Android Studio template. Device tests also include
+focused `WebActivityJavaScriptTest` regressions for viewer settings, lifecycle, and
+enabled-script POST body inspection. This is not broad product coverage.
+`ParseURLUtils` is a good JVM-test starting point;
 `TextUtils.getTopic` needs Android context/resources and an appropriate test setup.
 
 ## Behavior to preserve

@@ -508,4 +508,5 @@
         Prohoďte běžné znaky latinské abecedy za exotické symboly Unicode s podobným vzhledem. Text zůstane čitelný pro lidi, ale ne pro algoritmy. Zamotejte halvu umělé inteligenci dokud je to ještě možné.
     </string>
 
+    <string name="request_body_inspection_unavailable">Při vypnutém JavaScriptu nelze kontrolovat těla požadavků.</string>
 </resources>

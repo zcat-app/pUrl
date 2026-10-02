@@ -509,4 +509,5 @@
         Cambia caracteres comunes del alfabeto latino por símbolos unicode exóticos de aspecto similar. Sigue siendo legible para los humanos pero no para los algoritmos. Haz que la IA se confunda mientras sea posible.
     </string>
 
+    <string name="request_body_inspection_unavailable">No se pueden inspeccionar los cuerpos de las solicitudes cuando JavaScript está desactivado.</string>
 </resources>

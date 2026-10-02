@@ -505,4 +505,5 @@
         Swap common Latin alphabet characters into exotic unicode symbols with similar look. It stays readable for humans but not for algorithms. Make AI confused while it is still possible.
     </string>
 
+    <string name="request_body_inspection_unavailable">Request bodies cannot be inspected while JavaScript is off.</string>
 </resources>

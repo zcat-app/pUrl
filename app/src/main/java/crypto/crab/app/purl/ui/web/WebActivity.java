@@ -487,7 +487,9 @@ public class WebActivity extends WebViewExportActivity {
                 @Override
                 public void onPageStarted(final WebView view, final String url, final Bitmap favicon) {
                     if (isSafeContext(context)) {
-                        super.onPageStarted(view, url, favicon);
+                        if (view.getSettings().getJavaScriptEnabled()) {
+                            super.onPageStarted(view, url, favicon);
+                        }
                         WebActivity.this.runOnUiThread(() -> {
                             if (isSafeContext(context)) {
                                 consoleLogItems.clear();
@@ -557,6 +559,8 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     protected void restCalls(final boolean withTor) {
         if (isSafeContext(context)) {
+            // The inspector constructor enables scripts; apply user settings after it.
+            webView.setWebViewClient(getTorWebViewClient(webView, withTor));
             final var allowJsAndOthers = SharedPreferencesUtils.isAppUseJavascript(context);
             //settings
             final var webViewSettings = webView.getSettings();
@@ -567,6 +571,7 @@ public class WebActivity extends WebViewExportActivity {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 webViewSettings.setSafeBrowsingEnabled(SharedPreferencesUtils.isAppUseSafeBrowsing(context));
             }
+            findViewById(R.id.request_body_inspection_notice).setVisibility(allowJsAndOthers ? GONE : VISIBLE);
 
             if (!isImport) {
                 // Load the URL
@@ -575,8 +580,6 @@ public class WebActivity extends WebViewExportActivity {
             else {
                 webViewSettings.setAllowFileAccess(true);
             }
-
-            webView.setWebViewClient(getTorWebViewClient(webView, withTor));
         }
     }
 

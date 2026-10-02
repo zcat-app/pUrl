@@ -3,7 +3,11 @@
 This is a candidate list, not an implementation queue or release commitment.
 Select a bounded problem, recheck its evidence, and use the
 [ticket template](../process/ticket-template.md) with the
-[workflow](../process/workflow.md). No implementation tickets have been selected yet.
+[workflow](../process/workflow.md). Selected work is listed below.
+
+## Selected work
+
+- [P-001: Honor JavaScript-off in the viewer](tickets/P-001-honor-javascript-off.md).
 
 ## Candidate order
 

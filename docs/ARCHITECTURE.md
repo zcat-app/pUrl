@@ -98,6 +98,10 @@ renders literally as the text `Failed request` in the WebView — that string co
   indirection is what makes SOCKS/Tor routing and the request inspector possible.
   Requests using `context://` or `file://` delegate to the parent client for local/archive handling.
   This design is not proof that every kind of WebView traffic is intercepted.
+  Client construction precedes final user settings and loading, because the bundled
+  inspector enables JavaScript/DOM storage in its constructor. With JavaScript off,
+  script-based inspection setup is skipped and the viewer shows a body-inspection
+  limitation notice; with scripts on, the existing request-body inspector remains.
   With no `URL_TO_LOAD_IN_WEBVIEW` extra, the same activity starts in "import" mode for opening a
   saved archive.
 

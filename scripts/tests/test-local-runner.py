@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Exercise runner refusal/cleanup with tiny fake SDK/build processes, never an AVD.
+
+Requires the same Linux/systemd environment as the runner. All work still runs in
+real resource-limited scopes. Only the fixture's MemAvailable reading is simulated.
+"""
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import tempfile
+import unittest
+
+RUNNER = Path(__file__).resolve().parents[1] / "test-local.sh"
+REAL_AWK = shutil.which("awk")
+
+
+class LocalRunnerTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="purl-runner-test-")
+        self.root = Path(self.temp.name)
+        (self.root / "scripts").mkdir()
+        shutil.copy2(RUNNER, self.root / "scripts/test-local.sh")
+        self.write("sdk/emulator/emulator", r'''#!/usr/bin/env python3
+import os, signal, sys, time
+from pathlib import Path
+state = Path(os.environ['PURL_FIXTURE_STATE'])
+if '-list-avds' in sys.argv:
+    print('Medium_Phone_API_36.0'); sys.exit(0)
+if '-accel-check' in sys.argv:
+    print('fixture acceleration check'); sys.exit(0)
+(state / 'emulator.pid').write_text(str(os.getpid()))
+(state / 'running').touch()
+def stop(*args):
+    (state / 'running').unlink(missing_ok=True)
+    sys.exit(0)
+signal.signal(signal.SIGTERM, stop)
+while True: time.sleep(1)
+''')
+        self.write("sdk/platform-tools/adb", r'''#!/usr/bin/env python3
+import os, signal, sys
+from pathlib import Path
+state = Path(os.environ['PURL_FIXTURE_STATE'])
+args = sys.argv[1:]
+if args == ['devices']:
+    print('List of devices attached')
+    if (state / 'running').exists(): print('emulator-5556\tdevice')
+elif args[-2:] == ['emu', 'kill']:
+    os.kill(int((state / 'emulator.pid').read_text()), signal.SIGTERM)
+elif 'getprop' in args: print('1')
+elif 'wm' in args: print('fixture display')
+''')
+        self.write("jdk/bin/java", "#!/bin/sh\necho 'java.specification.version = 21' >&2\n")
+        self.write("gradlew", r'''#!/usr/bin/env python3
+import os, sys
+from pathlib import Path
+state = Path(os.environ['PURL_FIXTURE_STATE'])
+connected = ':app:connectedDebugAndroidTest' in sys.argv
+(state / ('device-called' if connected else 'build-called')).touch()
+assert '--no-daemon' in sys.argv and '--max-workers=2' in sys.argv
+assert (state / 'running').exists() == connected
+mode = os.environ['PURL_FIXTURE_MODE']
+sys.exit(7 if mode == ('device-fail' if connected else 'build-fail') else 0)
+''')
+        # A fake memory reading allows safe, low-cost refusal/cleanup tests even
+        # when real host memory is too low for an actual emulator trial.
+        self.write("bin/awk", f'''#!/bin/sh
+case "$*" in
+    *"/^MemAvailable:/"*) echo 9000 ;;
+    *) exec {REAL_AWK} "$@" ;;
+esac
+''')
+        self.env = dict(os.environ, ANDROID_HOME=str(self.root / "sdk"),
+                        PURL_TEST_JAVA_HOME=str(self.root / "jdk"), PURL_FIXTURE_STATE=str(self.root),
+                        PATH=str(self.root / "bin") + os.pathsep + os.environ['PATH'])
+        self.env.pop('PURL_TEST_SCOPE', None)
+        self.env.pop('PURL_MIN_AVAILABLE_MIB', None)
+
+    def write(self, relative, content):
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+        path.chmod(0o755)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def run_fixture(self, mode, *, threshold="8192"):
+        self.env.update(PURL_FIXTURE_MODE=mode, PURL_MIN_AVAILABLE_MIB=threshold)
+        result = subprocess.run([str(self.root / 'scripts/test-local.sh'), '--smoke'],
+                                env=self.env, text=True, capture_output=True, timeout=40)
+        self.assertFalse((self.root / 'running').exists(), result.stdout + result.stderr)
+        if (self.root / 'emulator.pid').exists():
+            pid = int((self.root / 'emulator.pid').read_text())
+            with self.assertRaises(ProcessLookupError):
+                os.kill(pid, 0)
+        return result
+
+    def test_low_memory_never_builds_or_launches(self):
+        result = self.run_fixture('success', threshold="999999")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('need 999999 MiB', result.stderr)
+        self.assertFalse((self.root / 'build-called').exists())
+        self.assertFalse((self.root / 'emulator.pid').exists())
+
+    def test_live_port_refuses_emulator_start(self):
+        with socket.socket() as listener:
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            listener.bind(('127.0.0.1', 5556))
+            listener.listen()
+            result = self.run_fixture('success')
+        self.assertNotEqual(0, result.returncode)
+        self.assertFalse((self.root / 'emulator.pid').exists())
+
+    def test_build_failure_never_launches_emulator(self):
+        result = self.run_fixture('build-fail')
+        self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertTrue((self.root / 'build-called').exists())
+        self.assertFalse((self.root / 'emulator.pid').exists())
+
+    def test_device_failure_stops_owned_emulator(self):
+        result = self.run_fixture('device-fail')
+        self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertTrue((self.root / 'device-called').exists(), result.stdout + result.stderr)
+
+    def test_success_stops_owned_emulator(self):
+        result = self.run_fixture('success')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertTrue((self.root / 'device-called').exists())
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

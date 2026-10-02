@@ -82,6 +82,13 @@ This opt-in script signs the non-debuggable release with the local debug key for
 instrumentation only. Do not distribute its APK; normal release builds retain the
 existing unsigned configuration.
 
+On this workstation, prefer [the resource-aware local runner](docs/process/local-testing.md)
+for device work: `scripts/test-local.sh --check`, then `--smoke` for a controlled
+trial or `--full` for the full debug suite. It limits resources, builds before
+starting the emulator, and stops the emulator before review. Do not bypass its
+memory guard or default back to forced software rendering. Use the raw commands
+above where this Linux/systemd runner is unavailable, with equivalent resource care.
+
 Choose validation for the change: meaningful JVM regressions for parsing/helpers,
 debug assembly for Java/resource/manifest edits, and lint for affected Android
 code. Intent resolution, Tor readiness/restart, WebView requests, locale changes,

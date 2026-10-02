@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# Linux/systemd runner for a resource-limited local debug test session.
+set -euo pipefail
+
+repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$repo_dir"
+mode=${1:---full}
+case "$mode" in
+    --check|--smoke|--full) ;;
+    *) echo "Usage: $0 [--check|--smoke|--full]" >&2; exit 2 ;;
+esac
+[[ $# -le 1 ]] || { echo "Only one mode is supported." >&2; exit 2; }
+
+fail() { echo "ERROR: $*" >&2; exit 1; }
+sdk_dir=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-"$HOME/Android/Sdk"}}
+export ANDROID_HOME="$sdk_dir"
+export JAVA_HOME=${PURL_TEST_JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-amd64}
+emulator="$sdk_dir/emulator/emulator"
+adb="$sdk_dir/platform-tools/adb"
+avd=${PURL_TEST_AVD:-Medium_Phone_API_36.0}
+serial="emulator-5556"
+min_available_mib=${PURL_MIN_AVAILABLE_MIB:-8192}
+[[ "$min_available_mib" =~ ^[0-9]+$ && "$min_available_mib" -ge 8192 ]] || fail "Memory threshold must be at least 8192 MiB."
+
+available_mib() { awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo; }
+check_memory() {
+    local available
+    available=$(available_mib)
+    [[ "$available" -ge "$min_available_mib" ]] || fail "Only ${available} MiB available; need ${min_available_mib} MiB. Close other workloads and retry."
+    echo "Available memory: ${available} MiB (minimum ${min_available_mib})."
+}
+check_devices() {
+    [[ -z "$("$adb" devices | awk 'NR > 1 && NF {print $1}')" ]] || fail "An ADB device is already attached. Stop/disconnect it first; this runner owns only its test emulator."
+}
+
+for command in systemd-run flock timeout python3; do command -v "$command" >/dev/null || fail "Missing $command."; done
+[[ -x "$emulator" && -x "$adb" && -x "$JAVA_HOME/bin/java" ]] || fail "Configure ANDROID_HOME and PURL_TEST_JAVA_HOME (JDK 21)."
+java_version=$("$JAVA_HOME/bin/java" -XshowSettings:properties -version 2>&1 | awk '$1 == "java.specification.version" {print $3}')
+[[ "$java_version" == 21 ]] || fail "JDK 21 is required; PURL_TEST_JAVA_HOME resolves to Java $java_version."
+"$emulator" -list-avds | grep -Fxq "$avd" || fail "AVD not found: $avd"
+check_memory
+check_devices
+"$emulator" -accel-check
+if [[ "$mode" == --check ]]; then
+    echo "Preflight passed. No build or emulator was started."
+    echo "Run limits: 6 GiB RAM / 512 MiB swap / 300% CPU; Gradle 2 workers; emulator 2 cores / 2048 MiB / GPU auto-no-window."
+    exit 0
+fi
+
+# Scope descendants include the single-use Gradle daemon, test JVMs, and emulator.
+# No reuse of an unbounded Gradle daemon from an earlier session.
+if [[ -z ${PURL_TEST_SCOPE:-} ]]; then
+    scope="purl-test-$(date +%s)-$$"
+    exec systemd-run --user --scope --quiet --unit="$scope" \
+        -p MemoryHigh=5G -p MemoryMax=6G -p MemorySwapMax=512M \
+        -p OOMPolicy=kill -p RuntimeMaxSec=25min -p CPUQuota=300% -p CPUWeight=50 -p IOWeight=50 \
+        env PURL_TEST_SCOPE="$scope" nice -n 10 "$0" "$mode"
+fi
+cgroup_path=$(awk -F: '$1 == "0" {print $3}' /proc/self/cgroup)
+cgroup_dir="/sys/fs/cgroup$cgroup_path"
+[[ "$cgroup_path" == *"/$PURL_TEST_SCOPE.scope" ]] || fail "Not running in the expected systemd scope."
+[[ $(cat "$cgroup_dir/memory.max") == 6442450944 ]] || fail "Memory cap was not applied."
+
+mkdir -p .scratch
+exec 9>.scratch/local-test.lock
+flock -n 9 || fail "Another local test run holds the repository lock."
+run_dir=$(mktemp -d "$repo_dir/.scratch/local-test-XXXXXXXX")
+echo "Logs: $run_dir"
+for setting in memory.high memory.max memory.swap.max memory.oom.group cpu.max; do
+    echo "$setting=$(cat "$cgroup_dir/$setting")"
+done > "$run_dir/limits.txt"
+emulator_pid=
+monitor_pid=
+cleanup() {
+    local result=$?
+    trap - EXIT INT TERM
+    if [[ -n "$emulator_pid" ]] && kill -0 "$emulator_pid" 2>/dev/null; then
+        timeout 5 "$adb" -s "$serial" emu kill >/dev/null 2>&1 || true
+        for ((i=0; i<10; i++)); do
+            kill -0 "$emulator_pid" 2>/dev/null || break
+            sleep 1
+        done
+        if kill -0 "$emulator_pid" 2>/dev/null; then
+            kill "$emulator_pid" 2>/dev/null || true
+            sleep 1
+            kill -KILL "$emulator_pid" 2>/dev/null || true
+        fi
+        wait "$emulator_pid" 2>/dev/null || true
+    fi
+    if [[ -n "$monitor_pid" ]]; then
+        kill "$monitor_pid" 2>/dev/null || true
+        wait "$monitor_pid" 2>/dev/null || true
+    fi
+    {
+        echo "exit_code=$result"
+        echo "cgroup_memory_peak_bytes=$(cat "$cgroup_dir/memory.peak")"
+        echo "memory_events:"
+        cat "$cgroup_dir/memory.events"
+        awk -F, 'NR>1 {if (!n++ || $2<min) min=$2; if ($5>rss) rss=$5} END {print "min_available_mib=" min; print "emulator_peak_rss_kib=" rss+0}' "$run_dir/resources.csv"
+    } | tee "$run_dir/summary.txt"
+    echo "Test emulator stopped. Result: $result. Logs: $run_dir"
+    exit "$result"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+printf 'timestamp,available_mib,cgroup_memory_bytes,cgroup_swap_bytes,emulator_rss_kib\n' > "$run_dir/resources.csv"
+(
+    while true; do
+        rss=0
+        if [[ -f "$run_dir/emulator.pid" ]]; then
+            pid=$(cat "$run_dir/emulator.pid")
+            rss=$(awk '/^VmRSS:/ {print $2}' "/proc/$pid/status" 2>/dev/null) || rss=0
+        fi
+        printf '%s,%s,%s,%s,%s\n' "$(date +%s)" "$(available_mib)" \
+            "$(cat "$cgroup_dir/memory.current")" "$(cat "$cgroup_dir/memory.swap.current")" "${rss:-0}"
+        sleep 1
+    done
+) >> "$run_dir/resources.csv" &
+monitor_pid=$!
+
+gradle=(./gradlew "-Dorg.gradle.java.home=$JAVA_HOME" --no-daemon --max-workers=2 --no-parallel -Dorg.gradle.priority=low)
+echo "Phase 1: build, JVM tests, and lint; emulator is off."
+timeout --kill-after=15s 10m "${gradle[@]}" :app:assembleDebug :app:assembleDebugAndroidTest \
+    :app:testDebugUnitTest :app:lint > "$run_dir/build.log" 2>&1
+check_memory
+check_devices
+# Refuse occupied ports before starting a process owned by this run.
+python3 - <<'PY'
+import socket
+sockets = []
+for port in (5556, 5557):
+    sock = socket.socket()
+    # Closed emulator connections may remain in TIME_WAIT; only a live binding
+    # should prevent the next run from using these ports.
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(('127.0.0.1', port))
+    sockets.append(sock)
+PY
+
+echo "Phase 2: start the emulator and wait for boot."
+# auto-no-window uses normal automatic hardware selection in headless mode.
+"$emulator" -avd "$avd" -port 5556 -cores 2 -memory 2048 \
+    -gpu auto-no-window -no-window -no-audio -no-snapshot \
+    -camera-back none -camera-front none > "$run_dir/emulator.log" 2>&1 &
+emulator_pid=$!
+echo "$emulator_pid" > "$run_dir/emulator.pid"
+booted=false
+for ((i=0; i<120; i++)); do
+    kill -0 "$emulator_pid" 2>/dev/null || fail "Emulator exited; inspect emulator.log."
+    if [[ $(timeout 3 "$adb" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r') == 1 ]]; then
+        booted=true
+        break
+    fi
+    sleep 1
+done
+[[ "$booted" == true ]] || fail "Emulator boot timed out."
+[[ $("$adb" devices | awk 'NR>1 && NF {print $1}') == "$serial" ]] || fail "Unexpected additional ADB device; refusing to run tests on it."
+"$adb" -s "$serial" shell wm size > "$run_dir/device.txt"
+"$adb" -s "$serial" shell wm density >> "$run_dir/device.txt"
+"$adb" -s "$serial" shell input keyevent 82
+
+echo "Phase 3: connected tests ($mode); emulator stops on completion or failure."
+test_args=()
+if [[ "$mode" == --smoke ]]; then
+    test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.ui.web.WebActivityJavaScriptTest#javascriptOnExecutesScriptsAndPreservesPostBodyInspection')
+fi
+timeout --kill-after=15s 10m "${gradle[@]}" :app:connectedDebugAndroidTest "${test_args[@]}" \
+    > "$run_dir/device-tests.log" 2>&1

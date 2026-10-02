@@ -1,0 +1,215 @@
+# Handoff — 2026-07-27
+
+Written at the end of the first Claude Code session on pURL. Read this before starting work;
+it records what changed, what was verified, what is only a hypothesis, and the two decisions
+that are blocking the next step.
+
+---
+
+## 1. Repo state right now
+
+- **Zero commits.** `main` has no history yet; "tracked" currently means "staged in the index."
+- **135 files staged, nothing committed.** Everything below is uncommitted work in the working tree.
+- Nothing has been pushed anywhere. No remote is configured.
+
+If you want a clean start, `git commit` the current index as the initial commit before doing
+anything else — the staged set was verified to be exactly what the build needs (see §3).
+
+---
+
+## 2. What was done this session
+
+| Change | File(s) | Status |
+|---|---|---|
+| Created project guide | `CLAUDE.md` | new, staged |
+| Fixed intent-extra key bug | `app/src/main/java/crypto/crab/app/purl/utils/RequestUtils.java:63` | fixed, compiles |
+| Rewrote ignore rules | `.gitignore`, `app/.gitignore` | new, staged |
+| Staged the real build set | 135 files | verified buildable |
+| This handoff | `docs/HANDOFF.md` | new |
+
+### The bug that was fixed
+
+`RequestUtils.openWebView` attached the URL under the extra key `"url"`, but `WebActivity` only
+reads `WebActivity.URL_TO_LOAD_IN_WEBVIEW`. The URL was silently dropped, and `WebActivity`
+interprets "no URL" as archive-import mode — so the user got the .mht file picker instead of the
+page. Only reachable with **Tor enabled** (`TorActivity.visitLink` → `websiteVisitRequest`), which
+is why it survived: with Tor off, links go through a Chrome Custom Tab. All six About-screen app
+links plus Twitter/website were affected. Now uses the shared constant.
+
+**Not verified on a device.** Confirmed by reading the call chain and recompiling. To confirm:
+Settings → Tor on → About → tap Twitter; it should load in Preview, not the archive picker.
+
+---
+
+## 3. Verified facts (re-checked this session, safe to rely on)
+
+- `./gradlew :app:assembleDebug` — **BUILD SUCCESSFUL** on the default JDK 25.
+- `./gradlew :app:testDebugUnitTest` — **fails on JDK 25** at task-configuration time
+  (`Could not create task ... Type T not present`, a Gradle 8.13/JDK 25 incompatibility).
+  Works with `-Dorg.gradle.java.home=/usr/lib/jvm/java-21-openjdk-amd64`.
+- The staged tree is self-sufficient: exported with `git checkout-index` into an empty directory
+  and built there with only `ANDROID_HOME` set → BUILD SUCCESSFUL, 35 tasks from scratch.
+  `local.properties` is correctly excluded.
+- Nothing sensitive is staged — no keystore, no `local.properties`, no `.idea/`, no build output.
+- The author's two blog posts are client-rendered; the article text is reachable at
+  `https://free2z.cash/api/zpage/<slug>` inside a `<pre>` block. Both were read in full.
+
+---
+
+## 4. Blocking decisions (asked, not yet answered)
+
+### 4a. Process weight
+
+Three options were presented; the user asked to clarify before choosing, and the session ended
+there. The recommendation was **"right-sized"**: spec + decisions log + ticket-as-code with ~8
+frontmatter fields + one-commit-per-ticket + a 4-way escalation menu; no reviewer subagent, no
+driver skill, no STATUS generator until a real pattern justifies them.
+
+Open sub-questions the user may want walked through first:
+- What a single ticket looks like end-to-end for pURL (the deep-link spike is the natural example).
+- The spec and the ticket flow are separable — adopting the spec alone is a coherent stopping point.
+
+### 4b. License
+
+No `LICENSE` file exists. This blocks both the GitHub release and F-Droid inclusion.
+Options presented: GPL-3.0-or-later (F-Droid norm, Orbot-adjacent), Apache-2.0 (permissive,
+no Play Store friction), MIT (shortest, weakest).
+
+**The real fork:** pURL is already published on Google Play. GPL-3.0 has a long-running friction
+story with Play's terms (many GPL apps ship anyway); Apache-2.0 avoids it and still qualifies for
+F-Droid. If the Play listing matters, that changes the recommendation.
+
+---
+
+## 5. Code findings, prioritized
+
+Highest value first. Each is a candidate ticket.
+
+1. **Realm wipes user data on schema change.** `App.onCreate()` uses `deleteRealmIfMigrationNeeded()`.
+   Adding one field to `UrlRecord` silently destroys every user's address book. One line between
+   working and data loss.
+2. **No tests at all.** `app/src/test` and `app/src/androidTest` hold only Android Studio templates.
+   This blocks adopting any ticket flow with mechanically checkable acceptance criteria — see §6.
+3. **URL core is string surgery.** `ParseURLUtils` regexes the raw string instead of using `Uri`:
+   - a valueless param (`?foo`) re-serializes as the literal `foo=null` (`PurlActivity.java:181`
+     concatenates `key + "=" + value` with no null check, though the line above guards a null *key*);
+   - fragments get absorbed into the last param value (`?b=1#frag` → value `1#frag`);
+   - `baseUrl.contains(".google.")` matches the whole URL including path, so a crafted path can
+     trip the whitelist;
+   - the rebuild loop is duplicated in `PurlActivity.updateUrls()`, `ClipboardActivity.getString()`
+     and `OpenLinkActivity.getString()`, already slightly divergent.
+4. **`WebActivity` thread safety.** `lock.notifyAll()` is called *outside* `synchronized` in two
+   places (debug switch, RELOAD), throwing `IllegalMonitorStateException` swallowed by a bare
+   `catch (Exception)` — likely why "reload sometimes doesn't unstick." Also `Thread.sleep(200)`
+   on the UI thread in `actionReload`, non-volatile `requestCounter`/`responseCounter` mutated from
+   concurrent request threads, and `catch (Error)` in `shouldInterceptRequest`.
+5. **Resource cleanup.** `WebViewExportActivity.copyFileToUri` flushes but never closes either
+   stream (exported .mht may be truncated). `TorActivity.onTorConnectionStop()` is fully commented
+   out, so the `BroadcastReceiver` is never unregistered — a leak per activity instance. The
+   application-context binding is deliberate (see CLAUDE.md); the unregistered receiver looks like
+   collateral rather than intent.
+6. **Cosmetic but shipping:** `kokotcontext` (`TorActivity.java:36`), `Log.e("FUCKING ERROR", …)`
+   (`WebActivity.java:475`), ~20 language flag mipmaps for 4 actual translations, dead code in
+   `OpenLinkActivity.fastClean`/`getString` and `ViewUtils.getColor`.
+
+---
+
+## 6. Goals and what they actually require
+
+### GitHub-releasable
+Missing: `LICENSE`, `README`, CI, and a `signingConfig` in Gradle (release signing currently
+happens only in Android Studio with the gitignored `purlKeystore.jks`). Needs signing driven by an
+untracked `keystore.properties` plus a tagged-release workflow.
+
+### Obtainium
+Easy — it watches GitHub releases. Needs consistent tags and APKs attached to releases.
+
+### F-Droid
+Stricter. Verify **before** planning the work:
+- the jitpack-sourced `Android-Request-Inspector-WebView` dependency;
+- whether the Guardian Project maven artifacts are acceptable as-is (Orbot ships on F-Droid, so
+  `tor-android` is *likely* fine — unconfirmed).
+- **Conflict to resolve:** F-Droid wants screenshots in-repo under
+  `fastlane/metadata/android/en-US/images/phoneScreenshots/`, which reverses the `/screens/` ignore
+  added this session. Make that a deliberate ticket, not a silent flip.
+- `google-api-services-safebrowsing` is already commented out in `app/build.gradle` (good — WebView
+  Safe Browsing is an OS feature, not a Play dependency).
+
+### Deep links (the Android 8+ regression)
+**Hypothesis, one line, untested.** Android treats an app as a *browser* — eligible for the
+default-browser picker and generic web intents — only when it declares an `ACTION_VIEW` filter with
+`BROWSABLE` + `DEFAULT`, scheme `http`/`https`, **and no host**. `OpenLinkActivity`'s filter
+declares `<data android:host="*" />` (`AndroidManifest.xml:118`), making it host-specific.
+
+Spike: remove the host attribute, install on Android 13+, check Settings → Default apps → Browser
+app. If pURL appears, the "half-made" feature is a one-line manifest fix plus a clean-then-hand-off
+flow. Android 12 app-links verification and Android 11 package visibility are adjacent concerns
+worth checking in the same spike.
+
+### Dead ideas to resurrect as spec + backlog
+Multi-engine websearch (`FastCleanEnum` already holds 30 search engines — the feature is mostly UI
+over existing data) and the predefined-fix whitelist (`OpenLinkActivity.isWhitelist` is the stub,
+currently `return false`). Capture as spec sections and tickets, then delete the dead stubs.
+
+---
+
+## 7. Proposed structure (not yet written — pending decision 4a)
+
+Modeled on `https://github.com/zcat-app/infochat`, scaled down. **Note the local checkout at
+`~/Projects/quarkus-projects/infochat` is stale** — it still has the LLM `clarity-prompt.md` gate
+that upstream replaced with a deterministic ticket linter, and lacks the `abandoned` status.
+Use the GitHub version as reference.
+
+```
+docs/
+  SPEC.md                  index, scope, glossary
+  spec/
+    cleaning.md            THE contract: parse -> whitelist -> rebuild
+    browsing.md            Tor, WebView-via-OkHttp interception, archive
+    data.md                Realm schema, prefs, migration policy
+    distribution.md        signing, release, F-Droid, Obtainium
+    decisions.md           D1..Dn with rationale
+  process/
+    workflow.md            ~1 page: lifecycle + commit prefixes
+    ticket-template.md
+  plan/r1/
+    README.md              milestone goal
+    tickets/P-001-*.md
+```
+
+**Adopt:** spec-as-source-of-truth, decisions log, ticket-as-code (~8 fields: `id, title, status,
+blocked_by, files_budget, out_of_scope, acceptance, spec_refs`), one-commit-per-ticket with
+squash-merge, `spec:`/`process:` non-ticket prefixes, the process doctrine ("prefer deletion over
+addition"; one failure is noise, a pattern justifies a process change), 4-way escalation
+(refine / decompose / spec-amend / abandon).
+
+**Skip:** reviewer subagent with round caps and must-shrink, worktree parallelism, per-ticket
+redteam (do one pass pre-release instead — pURL is a privacy tool, so the threat model is the
+product), the 11-subcommand driver skill, auto-generated STATUS.md.
+
+**Why the scale-down:** infochat's flow ultimately cashes out to "`mvn verify` is green." pURL has
+no suite, so porting the ceremony without the gate yields paperwork with no guarantee. Start where
+infochat *ended up* — a deterministic linter, no LLM clarity gate.
+
+### Proposed R1 = "releasable on GitHub + Obtainium"
+
+1. Green gate: real unit tests for `ParseURLUtils` + `lint` clean. **Do this first** — it is the
+   prerequisite for every acceptance criterion that follows.
+2. Realm migration (stop the data-loss footgun).
+3. URL core consolidation: one parse/rebuild path, fixes `key=null` + fragment + triplication.
+4. `LICENSE` + `README`.
+5. `signingConfig` from untracked `keystore.properties`.
+6. Deep-link spike (§6).
+7. Release workflow + first tag.
+
+R2 = F-Droid inclusion (dependency audit, fastlane metadata, screenshots decision).
+
+---
+
+## 8. Caveats
+
+- Nothing here was tested on a device or emulator. Every runtime claim is either a build result or
+  a reading of the code, and is labelled as such above.
+- The `screens/` ignore and the F-Droid fastlane requirement are in direct conflict (§6).
+- `gradlew.bat` has CRLF endings that git will normalize; a `.gitattributes` with
+  `*.bat text eol=crlf` would preserve them.

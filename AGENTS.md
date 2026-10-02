@@ -1,0 +1,146 @@
+# Shared agent guide
+
+This is the canonical repository guide for Codex, Claude Code, and other coding
+agents. `CLAUDE.md` imports this file. Update shared instructions here.
+
+## Project and reference files
+
+pURL ("pure URL") is a small Java Android app that removes tracking query
+parameters before sharing or opening links. It also has an address book and a
+privacy-oriented viewer with optional Tor routing, JavaScript controls, request
+inspection, and MHT archiving. Package: `crypto.crab.app.purl`.
+
+- [docs/SPEC.md](docs/SPEC.md) defines the baseline product contract. Read its
+  relevant requirements before behavior changes. [docs/design/](docs/design/README.md)
+  holds proposed approaches and open decisions; proposals are not accepted behavior.
+- Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing URL cleaning,
+  intent routing, browsing/Tor, persistence, or localization. It includes the screen map.
+- [docs/HANDOFF.md](docs/HANDOFF.md) is a dated session record with findings and
+  proposals. Consult it for related follow-up work; recheck its Git state, test
+  results, and hypotheses. Its historical workflow proposal is superseded by
+  [docs/process/workflow.md](docs/process/workflow.md).
+- [docs/plan/README.md](docs/plan/README.md) indexes candidate improvements. Use the
+  workflow and [ticket template](docs/process/ticket-template.md) for selected work;
+  the candidate list does not authorize implementation by itself.
+- Substantive improvement reviews use an independent fresh-context **Astra
+  (`gpt-6-astra`) agent at high reasoning effort**, following
+  [the reviewer procedure](docs/process/reviewer-prompt.md). Spawn it with no
+  inherited conversation history; record its actual verdict and evidence.
+- [docs/agents/COMPARISON.md](docs/agents/COMPARISON.md) explains how this guide
+  combines repository initialization with the previous Claude guide. Its input
+  snapshots are historical evidence, not additional instruction sources.
+
+Cleaning and address-book operations are local; browsing uses the network. The
+product has no application backend. Keep that design unless a requested feature
+explicitly changes it.
+
+## Repository map
+
+- `app/src/main/java/crypto/crab/app/purl/`: application sources.
+  - `ui/`: screens; `ui/preprocess/`: selection/deep-link routers;
+    `ui/addressbook/`: saved links; `ui/web/`: viewer, archive, and console.
+  - `utils/`: URL, networking, preferences, locale, and UI helpers.
+  - `url/` and `enums/FastCleanEnum.java`: parsed parameters and known-site rules.
+  - `model/`: Realm entity/DAO; `tor/TorActivity.java`: Tor lifecycle base class.
+- `app/src/main/res/`: layouts, strings, themes, and images.
+- `app/src/main/AndroidManifest.xml`: Activities, intents, and permissions.
+- `app/src/test/`: JVM tests; `app/src/androidTest/`: device tests.
+- `gradle/libs.versions.toml`: dependency/plugin versions and aliases.
+
+## Build and validation
+
+Use the checked-in Gradle wrapper from the repository root. Current configuration:
+Gradle 8.13, AGP 8.11.0, Java 11 source/target, compile/target SDK 36, minimum SDK 26.
+Java source compatibility is separate from the JDK that runs Gradle.
+
+Use JDK 21 for Gradle, with an Android SDK configured through `ANDROID_HOME` or an
+untracked `local.properties`. The previous session reported that JDK 25 could
+assemble but failed configuring unit tests (`Type T not present`). The existing
+JDK 21 path on this workstation is `/usr/lib/jvm/java-21-openjdk-amd64`; use your
+own installation path on another machine.
+
+```bash
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 # adjust for your machine
+./gradlew :app:assembleDebug          # app/build/outputs/apk/debug/
+./gradlew :app:testDebugUnitTest -Dorg.gradle.java.home="$JAVA_HOME"
+./gradlew :app:lint
+
+# One test (currently a template example):
+./gradlew :app:testDebugUnitTest -Dorg.gradle.java.home="$JAVA_HOME" \
+  --tests 'crypto.crab.app.purl.ExampleUnitTest.addition_isCorrect'
+
+# Requires a connected device/emulator:
+./gradlew :app:connectedDebugAndroidTest
+
+# Release build; Gradle has no signingConfig:
+./gradlew :app:assembleRelease
+```
+
+Choose validation for the change: meaningful JVM regressions for parsing/helpers,
+debug assembly for Java/resource/manifest edits, and lint for affected Android
+code. Intent resolution, Tor readiness/restart, WebView requests, locale changes,
+and archive import/export need device checks when those behaviors change. State
+which checks ran, failed, or were unavailable; a build is not runtime verification.
+For documentation-only changes, check instructions, paths, links, and the diff.
+
+The only current tests are Android Studio templates. Do not equate their success
+with product coverage. `ParseURLUtils` is a good JVM-test starting point;
+`TextUtils.getTopic` needs Android context/resources and an appropriate test setup.
+
+## Behavior to preserve
+
+- Parameters default to dropped (`Parameter.shouldBeAdded = false`). Known-site
+  rules in `FastCleanEnum` keep essential parameters such as YouTube `v` or search
+  `q`. Preserve manual keep/drop controls and the intended fragment-query support.
+  Rebuild logic is duplicated in `PurlActivity`, `ClipboardActivity`, and
+  `OpenLinkActivity`; inspect all three when changing cleaning behavior.
+- Tor enabled but not ready must not fall back to direct network requests.
+  Keep `torProtectedRestCalls()` gating and the selected OkHttp client. The
+  application-context Tor service binding and process-lifetime service are
+  deliberate responses to previously reported native restart crashes. Do not
+  replace them with per-Activity service shutdown without validating the lifecycle.
+  Receiver cleanup is a separate concern and can be fixed without that redesign.
+- Preserve WebView request interception through OkHttp and request-body support
+  from the request-inspector dependency. Do not assume it intercepts all possible
+  WebView traffic; local archive paths and upstream limitations need care.
+- Use shared intent-extra constants. In particular, opening the viewer requires
+  `WebActivity.URL_TO_LOAD_IN_WEBVIEW`; no URL selects archive-import mode.
+- Address-book objects returned by `UrlRecordDao` are detached Realm copies. For
+  schema edits, increment `schemaVersion` and provide/test a data-preserving
+  migration; the current `deleteRealmIfMigrationNeeded()` can erase saved links.
+- Route preferences through `SharedPreferencesUtils`. New settings use its
+  constant plus getter/setter pattern. New Activities must use or inherit
+  `LanguageUtils.updateBaseContextLocale` in `attachBaseContext`.
+
+## Code conventions
+
+- Keep Java 11 and the existing plain Activity/XML style: `findViewById`, static
+  helpers, and the existing `var` / `final var` conventions. Match nearby code;
+  avoid introducing Kotlin, DI, ViewBinding, fragments, or ViewModels incidentally.
+- Utilities are `final`, all-static, with private constructors. Use existing
+  LinearLayout rows or screen-specific RecyclerView adapters as appropriate.
+- Keep UI work on the UI thread and preserve `ViewUtils.isSafeContext` guards in
+  asynchronous callbacks. Feedback uses Toasts and `info_layout` rows.
+- Put user-facing text in resources. Shipped locales are `en`, `cs`, `es`, `ru`.
+  Adding a language also requires the supported-language set in `App` and the
+  Settings language buttons/switch; see the architecture reference.
+- Add dependencies via `gradle/libs.versions.toml`. Preserve Guardian Project and
+  JitPack resolution in both `settings.gradle` and the root `buildscript`, and the
+  legacy Realm plugin setup unless the task explicitly changes the build.
+
+## Working and release boundaries
+
+Inspect Git state first and preserve existing edits and staging. Use a short plan
+for work spanning several behaviors, implement a focused change, run relevant
+checks, and report the result with any remaining limitations. Update this guide
+or its architecture reference when the documented behavior changes; update the spec
+when an accepted product commitment changes. Follow the lightweight workflow for
+selected improvements and keep process proportional to the task.
+
+There is no Gradle release signing configuration; the prior guide records signing
+in Android Studio with the ignored root `purlKeystore.jks`. Release work requires
+updating `versionCode` and `versionName` in `app/build.gradle` as appropriate.
+Keep keystores, credentials, local SDK paths, build output, APKs, and AABs out of
+Git. Local screenshots under `screens/` are ignored and may be absent in a clone.
+License choice, release automation, F-Droid metadata, and changing screenshot
+policy are separate follow-up decisions; this setup does not select them.

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:layout_marginTop="@dimen/general_5dp"
+    android:background="@drawable/background_green">
+
+    <RelativeLayout
+        android:id="@+id/parameter_background"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textSize="@dimen/general_15"
+            android:textStyle="bold"
+            android:text="@string/parameter_name"
+            android:padding="@dimen/general_4dp"
+            android:textColor="@color/white"
+            />
+
+        <ImageView
+            android:id="@+id/parameter_name_add"
+            android:layout_width="@dimen/general_26dp"
+            android:layout_height="@dimen/general_26dp"
+            android:src="@android:drawable/ic_menu_add"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"
+            android:layout_marginEnd="@dimen/general_5dp"
+            app:tint="@color/white"
+            />
+
+        <ImageView
+            android:id="@+id/parameter_name_remove"
+            android:layout_width="@dimen/general_26dp"
+            android:layout_height="@dimen/general_26dp"
+            android:src="@android:drawable/ic_delete"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"
+            android:layout_marginEnd="@dimen/general_5dp"
+            app:tint="@color/white"
+            android:visibility="gone"
+        />
+
+    </RelativeLayout>
+
+    <TextView
+        android:id="@+id/parameter_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="@dimen/general_14"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:padding="@dimen/general_4dp"
+        android:textColor="@color/white"
+        />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="@dimen/general_15"
+        android:textStyle="bold"
+        android:text="@string/parameter_value"
+        android:padding="@dimen/general_4dp"
+        android:textColor="@color/white"
+        />
+
+    <TextView
+        android:id="@+id/parameter_value"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="@dimen/general_14"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:padding="@dimen/general_4dp"
+        android:textColor="@color/white"
+        />
+
+</LinearLayout>

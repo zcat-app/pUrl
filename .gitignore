@@ -1,0 +1,32 @@
+# Build output
+.gradle
+/build
+/captures
+.externalNativeBuild
+.cxx
+
+# IDE
+*.iml
+.idea/
+.DS_Store
+
+# Machine-specific (holds the local Android SDK path)
+local.properties
+
+# Signing material - never commit
+purlKeystore.jks
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+
+# Packaged artifacts
+*.apk
+*.aab
+*.aar
+
+# Screenshots / store assets - not needed to build the app
+/screens/
+
+# Local analysis and working notes
+/.scratch/

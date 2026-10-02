@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    app:layout_behavior="@string/appbar_scrolling_view_behavior"
+    android:background="#9C602694"
+    android:paddingStart="@dimen/general_5dp"
+    android:paddingEnd="@dimen/general_5dp">
+    <!--    android:theme="@style/AppTheme" -->
+
+    <TextView
+        android:layout_marginTop="@dimen/general_12dp"
+        android:layout_marginBottom="@dimen/general_12dp"
+        android:id="@+id/info_label"
+        android:text="@string/address_remove_label"
+        android:textSize="@dimen/general_18"
+        android:textAlignment="center"
+        android:textColor="@color/white"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <Button
+        android:id="@+id/info_close"
+        android:padding="@dimen/general_10dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:textSize="@dimen/general_14"
+        android:text="@string/close"
+        android:elevation="@dimen/general_16dp"
+        android:backgroundTint="@color/violet"
+        android:textColor="@color/sand"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:layout_marginStart="@dimen/general_10dp"
+        android:layout_marginEnd="@dimen/general_10dp"
+        android:layout_marginBottom="@dimen/general_10dp"
+        android:visibility="gone"
+        />
+
+
+</LinearLayout>

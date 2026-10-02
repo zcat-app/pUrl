@@ -1,0 +1,478 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    app:layout_behavior="@string/appbar_scrolling_view_behavior"
+    android:padding="@dimen/general_10dp"
+    android:background="@drawable/background">
+    <!--    android:theme="@style/AppTheme" -->
+
+
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="@dimen/general_4dp">
+
+
+        <LinearLayout
+            android:id="@+id/back_arrow"
+            android:background="@drawable/circle_grey"
+            android:layout_width="@dimen/general_46dp"
+            android:layout_height="@dimen/general_46dp"
+            android:orientation="vertical"
+            android:layout_marginStart="@dimen/general_2dp"
+            android:layout_marginTop="@dimen/general_2dp"
+            android:layout_marginEnd="@dimen/general_2dp"
+            android:layout_marginBottom="@dimen/general_2dp"
+            android:layout_centerVertical="true"
+            android:layout_alignParentStart="true"
+            android:gravity="center">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="❮"
+                android:textAlignment="center"
+                android:textStyle="bold"
+                android:textSize="@dimen/general_16dp"
+                android:textColor="@color/cloud"
+                />
+
+        </LinearLayout>
+
+
+        <TextView
+            android:id="@+id/label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_centerInParent="true"
+            android:layout_marginStart="@dimen/general_8dp"
+            android:layout_marginEnd="@dimen/general_8dp"
+            android:text="@string/purl_settings"
+            android:textStyle="bold"
+            android:textAlignment="center"
+            android:textColor="@color/cloud"
+            android:textSize="@dimen/general_20" />
+
+    </RelativeLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/background_violet">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- TOR -->
+            <RelativeLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/general_6dp"
+                android:paddingEnd="@dimen/general_6dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="@dimen/general_8dp"
+                    android:alpha="0.8"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:padding="@dimen/general_7dp"
+                    android:text="TOR"
+                    android:textAlignment="textStart"
+                    android:textColor="@color/cloud"
+                    android:textSize="@dimen/general_17"
+                    android:textStyle="bold" />
+
+
+            </RelativeLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/general_2dp"
+                android:background="@color/cloud"
+                android:layout_marginStart="@dimen/general_4dp"
+                android:layout_marginEnd="@dimen/general_4dp"/>
+
+            <RelativeLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/general_8dp"
+                android:layout_marginTop="@dimen/general_12dp"
+                android:layout_marginBottom="@dimen/general_5dp"
+                android:layout_marginEnd="@dimen/general_5dp">
+
+                <TextView
+                    android:layout_alignParentStart="true"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/general_6dp"
+                    android:textSize="@dimen/general_16"
+                    android:text="@string/tor_status"
+                    android:textStyle="bold"
+                    android:layout_centerVertical="true"
+                    android:textColor="@color/cloud"
+                    />
+
+                <Switch
+                    android:id="@+id/tor_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_alignParentEnd="true"
+                    />
+
+                <TextView
+                    android:id="@+id/tor_connection_info"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="@dimen/general_16"
+                    android:text="@string/connecting"
+                    android:layout_centerVertical="true"
+                    android:layout_alignParentEnd="true"
+                    android:visibility="gone"
+                    android:textColor="@color/cloud"
+                    />
+
+            </RelativeLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:padding="@dimen/general_7dp"
+                android:text="@string/enable_tor_description"
+                android:textAlignment="center"
+                android:textColor="@color/white"
+                android:textSize="@dimen/general_13"/>
+
+            <!-- Javascript -->
+            <RelativeLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/general_6dp"
+                android:paddingEnd="@dimen/general_6dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="@dimen/general_8dp"
+                    android:alpha="0.8"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:padding="@dimen/general_7dp"
+                    android:text="JavaScript"
+                    android:textAlignment="textStart"
+                    android:textColor="@color/cloud"
+                    android:textSize="@dimen/general_17"
+                    android:textStyle="bold" />
+
+
+            </RelativeLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/general_2dp"
+                android:background="@color/cloud"
+                android:layout_marginStart="@dimen/general_4dp"
+                android:layout_marginEnd="@dimen/general_4dp"/>
+
+            <RelativeLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/general_8dp"
+                android:layout_marginTop="@dimen/general_12dp"
+                android:layout_marginBottom="@dimen/general_5dp"
+                android:layout_marginEnd="@dimen/general_5dp">
+
+                <TextView
+                    android:layout_alignParentStart="true"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/general_6dp"
+                    android:textSize="@dimen/general_16"
+                    android:text="@string/enable_javascript"
+                    android:textStyle="bold"
+                    android:layout_centerVertical="true"
+                    android:textColor="@color/cloud"
+                    />
+
+                <Switch
+                    android:id="@+id/js_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_alignParentEnd="true"
+                    />
+
+            </RelativeLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:padding="@dimen/general_7dp"
+                android:text="@string/enable_javascript_description"
+                android:textAlignment="center"
+                android:textColor="@color/white"
+                android:textSize="@dimen/general_13"/>
+
+
+            <!-- Safe Browsing -->
+            <RelativeLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/general_6dp"
+                android:paddingEnd="@dimen/general_6dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="@dimen/general_8dp"
+                    android:alpha="0.8"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:padding="@dimen/general_7dp"
+                    android:text="@string/safe_browsing"
+                    android:textAlignment="textStart"
+                    android:textColor="@color/cloud"
+                    android:textSize="@dimen/general_17"
+                    android:textStyle="bold" />
+
+
+            </RelativeLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/general_2dp"
+                android:background="@color/cloud"
+                android:layout_marginStart="@dimen/general_4dp"
+                android:layout_marginEnd="@dimen/general_4dp"/>
+
+            <RelativeLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/general_8dp"
+                android:layout_marginTop="@dimen/general_12dp"
+                android:layout_marginBottom="@dimen/general_5dp"
+                android:layout_marginEnd="@dimen/general_5dp">
+
+                <TextView
+                    android:layout_alignParentStart="true"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/general_6dp"
+                    android:textSize="@dimen/general_16"
+                    android:text="@string/enable_safe_browsing"
+                    android:textStyle="bold"
+                    android:layout_centerVertical="true"
+                    android:textColor="@color/cloud"
+                    />
+
+                <Switch
+                    android:id="@+id/safe_browsing_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_alignParentEnd="true"
+                    />
+
+            </RelativeLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:padding="@dimen/general_7dp"
+                android:text="@string/safe_browsing_description"
+                android:textAlignment="center"
+                android:textColor="@color/white"
+                android:textSize="@dimen/general_13"/>
+
+
+            <!-- Language -->
+            <RelativeLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/general_6dp"
+                android:paddingEnd="@dimen/general_6dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="@dimen/general_8dp"
+                    android:alpha="0.8"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:padding="@dimen/general_7dp"
+                    android:text="@string/language"
+                    android:textAlignment="textStart"
+                    android:textColor="@color/cloud"
+                    android:textSize="@dimen/general_17"
+                    android:textStyle="bold" />
+
+
+            </RelativeLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/general_2dp"
+                android:background="@color/cloud"
+                android:layout_marginStart="@dimen/general_4dp"
+                android:layout_marginEnd="@dimen/general_4dp"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:padding="@dimen/general_7dp"
+                android:text="@string/language_description"
+                android:textAlignment="center"
+                android:textColor="@color/white"
+                android:textSize="@dimen/general_13"/>
+
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/czech"
+                    android:layout_weight="1"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:background="@drawable/background_rounded_violet"
+                    android:padding="@dimen/general_6dp"
+                    android:layout_marginTop="@dimen/general_4dp"
+                    android:layout_marginBottom="@dimen/general_4dp"
+                    android:layout_marginEnd="@dimen/general_4dp"
+                    android:layout_marginStart="@dimen/general_8dp">
+
+                    <ImageView
+                        android:layout_marginTop="@dimen/general_6dp"
+                        android:layout_width="@dimen/general_50dp"
+                        android:layout_height="@dimen/general_50dp"
+                        android:src="@mipmap/cs"
+                        />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:padding="@dimen/general_4dp"
+                        android:text="@string/czech"
+                        android:textAlignment="center"
+                        android:textColor="@color/white"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        android:textSize="@dimen/general_13"/>
+
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/english"
+                    android:layout_weight="1"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:background="@drawable/background_rounded_violet"
+                    android:padding="@dimen/general_6dp"
+                    android:layout_margin="@dimen/general_4dp">
+
+                    <ImageView
+                        android:layout_marginTop="@dimen/general_6dp"
+                        android:layout_width="@dimen/general_50dp"
+                        android:layout_height="@dimen/general_50dp"
+                        android:src="@mipmap/us"
+                        />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:padding="@dimen/general_4dp"
+                        android:text="@string/english"
+                        android:textAlignment="center"
+                        android:textColor="@color/white"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        android:textSize="@dimen/general_13"/>
+
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/spanish"
+                    android:layout_weight="1"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:background="@drawable/background_rounded_violet"
+                    android:padding="@dimen/general_6dp"
+                    android:layout_margin="@dimen/general_4dp">
+
+                    <ImageView
+                        android:layout_marginTop="@dimen/general_6dp"
+                        android:layout_width="@dimen/general_50dp"
+                        android:layout_height="@dimen/general_50dp"
+                        android:src="@mipmap/es"
+                        />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:padding="@dimen/general_4dp"
+                        android:text="@string/spanish"
+                        android:textAlignment="center"
+                        android:textColor="@color/white"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        android:textSize="@dimen/general_13"/>
+
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/russian"
+                    android:layout_weight="1"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:background="@drawable/background_rounded_violet"
+                    android:padding="@dimen/general_6dp"
+                    android:layout_marginTop="@dimen/general_4dp"
+                    android:layout_marginBottom="@dimen/general_4dp"
+                    android:layout_marginStart="@dimen/general_4dp"
+                    android:layout_marginEnd="@dimen/general_8dp">
+
+                    <ImageView
+                        android:layout_marginTop="@dimen/general_6dp"
+                        android:layout_width="@dimen/general_50dp"
+                        android:layout_height="@dimen/general_50dp"
+                        android:src="@mipmap/ru"
+                        />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:padding="@dimen/general_4dp"
+                        android:text="@string/russian"
+                        android:textAlignment="center"
+                        android:textColor="@color/white"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        android:textSize="@dimen/general_13"/>
+
+                </LinearLayout>
+
+
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </ScrollView>
+
+
+</LinearLayout>

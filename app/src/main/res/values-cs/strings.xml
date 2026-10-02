@@ -1,0 +1,511 @@
+<resources>
+    <string name="app_name">pURL</string>
+
+    <!--  TOR  -->
+    <string name="tor_status">
+        TOR připojení
+    </string>
+
+    <string name="connecting">
+        Připojuji …
+    </string>
+
+    <string name="disconnecting">
+        Odpojuji …
+    </string>
+
+    <string name="loading">
+        Načítám …
+    </string>
+
+    <!--  URL  -->
+    <string name="original_url">
+        Původní URL:
+    </string>
+
+    <string name="edited_url">
+        Upravené URL:
+    </string>
+
+    <string name="hint">
+        Toto pole může být upravováno. Ťukněte na tlačítko obnovení, pokud chcete vrátit původní hodnotu.
+    </string>
+
+    <string name="insert_url">
+        Zadejte URL
+    </string>
+
+    <!--  Actions URL  -->
+    <string name="actions">
+        Kontrolní Panel
+    </string>
+
+    <string name="share_url">
+        Sdílet
+    </string>
+
+    <string name="preview">
+        Náhled
+    </string>
+
+    <string name="detail">
+        Detail
+    </string>
+
+
+    <string name="parameter_url">
+        Parametry:
+    </string>
+
+    <string name="parameter_name">
+        Název:
+    </string>
+
+    <string name="parameter_value">
+        Hodnota:
+    </string>
+
+    <string name="error_empty_url">
+        Chyba: Upravená adresa URL je prázdná. Vložte prosím adresu URL, která má být zkontrolována.
+    </string>
+
+    <string name="error_not_http">
+        Chyba: URL musí být adresa protokolu http nebo https, aby bylo možné zobrazit náhled webové stránky.
+    </string>
+
+    <string name="warning_not_http">
+        Upozornění: "V případě, že se jedná o webovou stránku, která není dostupná na adrese http, je třeba zadat adresu: Adresa URL není http nebo https!
+    </string>
+
+    <string name="purl_welcome">
+        Vítejte v pURL!
+    </string>
+
+    <string name="purl_manual">
+        Zadejte URL
+    </string>
+
+    <string name="purl_guide">
+        Uživatelská příručka
+    </string>
+
+    <string name="purl_settings">
+        Nastavení
+    </string>
+
+    <string name="purl_about">
+        O aplikaci
+    </string>
+
+    <string name="purl_exit">
+        Exit
+    </string>
+
+    <string name="no_parameters">
+        Nebyly nalezeny žádné parametry! Adresa URL vypadá čistě.
+    </string>
+
+    <!-- USER GUIDE -->
+    <string name="next">
+        Další
+    </string>
+
+    <string name="back">
+        Zpět
+    </string>
+
+    <string name="how_to_use">
+        Jak používat aplikaci
+    </string>
+    <string name="how_to_use_description">
+        Aplikaci lze spustit třemi různými způsoby. První je z kontextové nabídky, když vyberete text. Další způsob je přes tlačítka pro sdílení, známá ze zpravodajských portálů nebo sociálních sítí. Poslední možnost je spuštění aplikace a manuální vložení zkopírovaného odkazu, který chcete upravit.
+    </string>
+
+    <string name="context_menu">
+        1. Kontextové menu
+    </string>
+    <string name="context_menu_description">
+        Vyberte text, který chcete upravit. Když se objeví kontextová nabídka, vyberte možnost pURL-edit. Vybraný text se otevře v aplikaci pURL pro úpravu.
+        \n
+        Další možností je vybrat možnost pURL-cut a jednoduše zkopírovat automaticky upravenou URL adresu do schránky.
+    </string>
+    <string name="share_button">
+        2. Tlačítko Sdílet
+    </string>
+    <string name="share_button_description">
+        Když na své oblíbené webové stránce nebo aplikaci klepnete na tlačítko sdílení, zobrazí se vyskakovací okno s doporučenými aplikacemi. Výběrem aplikace pURL otevřete odkaz pro úpravu.
+    </string>
+
+    <string name="manual_entry">
+        3. Manuální vložení
+    </string>
+    <string name="manual_entry_description">
+        Pokud není k dispozici žádná z předchozích možností, můžete adresu URL ručně zkopírovat a vložit do aplikace.
+    </string>
+
+    <!-- úprava -->
+    <string name="adjustment">
+        Úpravy parametrů
+    </string>
+    <string name="adjustment_description">
+        Úpravy parametrů lze aplikovat na vybraný text nebo sdílený odkaz a budou předvyplněny v aplikaci, nebo mohou být zadány ručně.
+    </string>
+
+    <string name="adjustment_tor">
+        Přepínač TOR
+    </string>
+    <string name="adjustment_tor_description">
+        Pokud je přepínač TOR zapnut, veškerý provoz aplikace je přesměrován přes síť TOR (viz další strana). Mějte na paměti, že připojení do TORové sítě může zpomalit náhledy. V extrémních případech to nemusí ani fungovat, protože některé weby se rozhodnou blokovat provoz přes síť TOR. Zvažte, zda potřebujete použít ochranu TOR pro náhled upravené adresy URL.
+    </string>
+
+    <string name="adjustment_detail">
+        Detail
+    </string>
+    <string name="adjustment_detail_description">
+        Sekce Detail se snaží shromáždit všechny parametry nalezené v adrese URL. Můžete se rozhodnout, které parametry chcete zachovat nebo které chcete odstranit. Dotaz lze upravit klepnutím na tlačítko v pravém horním rohu widgetu parametrů. Odebrané parametry jsou zvýrazněny červenou barvou, zatímco zachované parametry zelenou barvou.
+    </string>
+
+    <string name="adjustment_preview">
+        Náhled
+    </string>
+    <string name="adjustment_preview_description">
+        Náhled Vám dává možnost zkontrolovat, jak se bude nová adresa URL zobrazovat v prohlížeči bez odstraněných parametrů. Měl by sloužit jako kontrola selhání v případě, kdy je nutné dodržet některé parametry. Náhled lze načíst prostřednictvím sítě TOR, pokud je povolena, aby bylo zachováno vyšší soukromí.
+    </string>
+
+    <string name="adjustment_share">
+        Sdílet
+    </string>
+    <string name="adjustment_share_description">
+        Pokud jste s upravenou URL spokojeni, můžete klepnout na tlačítko Sdílet a odeslat upravenou URL bez zbytečných parametrů. Může to být jakýkoli textový messenger nebo sociální média.
+    </string>
+
+    <!-- Slovník -->
+    <string name="dictionary">
+        Slovník
+    </string>
+
+    <string name="dictionary_description">
+        Zde představujeme několik slov, která se používají v celé aplikaci, ale nemusí být tak běžná pro každodenní použití. Berte to, prosím, jako zjednodušený úvod. Pokud chcete více informací, prosíme Vás, abyste si našli další vzdělávací zdroje.
+    </string>
+
+    <string name="tor">
+        TOR (The Onion Router) je bezplatný software s otevřeným zdrojovým kódem, který umožňuje anonymní
+        prohlížení internetu prostřednictvím směrování internetového provozu přes síť uzlů provozovaných
+        dobrovolníky, tzv. relay. Původně jej vyvinula americká Námořní výzkumná laboratoř v 90.
+        letech 20. století a nyní jej spravuje projekt Tor.
+    </string>
+
+    <string name="tor_2">
+        TOR se používá pro zvýšení soukromí na internetu. Mějte na paměti, že se používá pouze v
+        rámci této aplikace (nikoli v ostatních aplikacích jako je např. prohlížeč atd.).
+    </string>
+
+    <string name="url">
+        URL - Uniform Resource Locator, je textový řetězec, který určuje umístění zdroje na
+        internetu. Je to typ jednotného identifikátoru zdroje (URI) a používá se k vyhledávání
+        zdrojů, jako jsou webové stránky, obrázky, videa a soubory.
+    </string>
+
+    <string name="url_2">
+        V rámci aplikace pURL si můžete adresu URL představit jako adresu webové stránky,
+        například jako https://example.com.
+    </string>
+
+    <string name="url_parameters">
+        Parametry URL, známé také jako řetězce dotazů nebo parametry dotazů URL, jsou prvky vložené
+        do adresy URL, které poskytují další informace a údaje. Používají se k filtrování a uspořádání
+        obsahu, sledování u6ivatelovi aktivity, nebo k přenášení dat z jedné stránky na druhou.
+    </string>
+
+    <string name="url_parameters_2">
+        Parametry může být někdy nutné zachovat. Mohou určovat obsah, který se má zobrazit,
+        například id videa na YouTube nebo kategorii v internetovém obchodě. Ne všechny parametry
+        jsou špatné. Pomocí pURL si můžete vybrat, které chcete použít.
+    </string>
+
+    <!-- ABOUT -->
+    <string name="app_version">
+        Verze aplikace
+    </string>
+
+    <string name="description">
+        Popis
+    </string>
+
+    <string name="contact">
+        Kontakt
+    </string>
+
+    <string name="app_description">
+        pURL je jednoduchá aplikace, která umožňuje odstranit parametry dotazovacího řetězce z
+        adresy URL. Řetězec dotazu parametry mohou být použity jako sledovací nástroj ke sledování
+        Vás nebo Vašich přátel na internetu. Aplikace pURL Vám dává možnost rozhodnout, které
+        parametry chcete vyhodit, nebo zachovat.
+    </string>
+
+    <string name="our_apps">
+        Naše aplikace
+    </string>
+
+    <string name="ad_zcat_desc">
+        zCat: hlavní průvodce Zcash! Získejte aktuální informace o tržních datech v reálném čase, blockchainových poznatcích a nejnovějších zprávách o kybernetické bezpečnosti. Vyzkoušejte si lepší soukromí díky podpoře sítě Tor a vícejazyčné lokalizaci. Stáhněte si zCat ještě dnes!
+    </string>
+    <string name="ad_defi_overview_desc">
+        Vyzkoušejte naši aplikaci pro kryptoměny. Najdete v ní popisy projektů, denní statistiky, agregátor zpráv, správce portfolia a mnoho dalšího.\nZačněte svou cestu v kryptoměnách s DeFi Overview.
+    </string>
+    <string name="ad_btc_maxi_desc">
+        Objevte dokonalého společníka pro Bitcoin v naší funkcemi nabité aplikaci! Získejte náskok díky tržním datům v reálném čase, aktuálním zprávám, příspěvkům na Redditu, blockchainovým metrikám a komplexním statistikám - to vše teď máte na dosah ruky!
+    </string>
+    <string name="ad_taprot_desc">
+        Taprot: Nechte se vtáhnout do světa tarotu! Denní výklady a vhledy - Objevujte. Reflektujte. Transformujte. Vydejte se na cestu k sebepoznání s Taprotem, Vaší dokonalou aplikací pro výklad tarotových karet. Láska, finance nebo kariéra, Taprot Vás pohltí.
+    </string>
+    <string name="ad_witcher_desc">
+        Witcher Fan je agregátor informací ze světa Zaklínače. Získejte nejnovější zprávy, přehled souvisejících produktů, jako jsou filmy, knihy, komiksy, hry nebo sběratelské předměty. Buďte neustále v obraze s naší aplikací Zaklínačův fanoušek.
+    </string>
+
+    <!--  Settings  -->
+    <string name="enable_tor_description">
+        Pokud je přepínač TOR povolen, veškerý provoz aplikace je přesměrován přes síť TOR.
+        Přepínač TOR může zpomalit náhledy stránek a v extrémních případech nemusí ani fungovat, protože
+        některé webové stránky se rozhodli provoz skrz síť TOR blokovat. Mějte na paměti, že se
+        TOR používá pouze v rámci této aplikace (nikoli mimo aplikaci, jako je prohlížeč atd.).
+    </string>
+
+    <string name="enable_javascript">
+        Povolit JavaScript
+    </string>
+    <string name="enable_javascript_description">
+        Je-li zapnuto, náhled upravené adresy URL načte webovou stránku s povoleným JavaScriptem.
+        JavaScript poskytuje webovým stránkám funkčnost a mnoho moderních webových stránek bez něj
+        nemůže fungovat a nebo se vůbec bez něj nenačte. Na druhou stranu může být JavaScript využit k
+        propašování nežádoucího malwaru do vašeho zařízení, pokud jej zneužije některý hacker.
+    </string>
+
+    <string name="language">
+        Jazyk
+    </string>
+    <string name="language_description">
+        Vybraný jazyk se nastavuje pro celou aplikaci a související funkce pURL aplikace.
+    </string>
+
+    <string name="czech">
+        Česky
+    </string>
+    <string name="english">
+        Anglicky
+    </string>
+    <string name="spanish">
+        Španelsky
+    </string>
+    <string name="russian">
+        Rusky
+    </string>
+
+    <string name="social">
+        Sociální síť
+     </string>
+    <string name="news">
+        Zprávy
+    </string>
+    <string name="search_engine">
+        Vyhledávač
+    </string>
+    <string name="shop">
+        Obchod
+    </string>
+
+    <!-- -->
+    <string name="no_url_found">
+        Žádná URL adresa nebyla nalezena!
+    </string>
+
+    <string name="not_valid_url">
+        Neplatná adresa URL! Musí začinat s http nebo https!
+    </string>
+
+    <string name="purl_address_book">
+        Adresář URL
+    </string>
+    <string name="topics">
+        Témata:
+    </string>
+    <string name="insert_name">
+        Zadejte název
+    </string>
+    <string name="add_name">
+        Název:
+    </string>
+    <string name="insert_topic">
+        Zadejte téma
+    </string>
+    <string name="add_topic">
+        Téma:
+    </string>
+    <string name="add_description">
+        Popis:
+    </string>
+    <string name="insert_description">
+        Zadejte popis (volitelné)
+    </string>
+    <string name="add_url">
+        URL:
+    </string>
+
+    <string name="save">
+        Uložit
+    </string>
+    <string name="clipboard">
+        Zkopírovat
+    </string>
+    <string name="visit">
+        Návštívit
+    </string>
+
+    <string name="address_remove_label">
+        Opravdu chcete smazat vybraný záznam: \n%1$s?
+    </string>
+    <string name="address_dialog_remove">
+        Odebrat URL
+    </string>
+    <string name="no_record">
+        Nebyl nalezen žádný záznam.
+    </string>
+    <string name="no">
+        Ne
+    </string>
+    <string name="yes">
+        Ano
+    </string>
+    <string name="all">
+        Vše
+    </string>
+    <string name="no_topic">
+        Bez téma
+    </string>
+    <string name="error_add_empty_name">
+        Chyba: Název nemůže být prázdný!
+    </string>
+    <string name="error_add_empty_url">
+        Chyba: Adresa URL nemůže být prázdná!
+    </string>
+    <string name="error_add_not_valid_url">
+        Chyba: Adresa URL není platná! Musí začínat s http nebo https!
+    </string>
+
+    <string name="add_address_record">
+        Přidat adresu
+    </string>
+    <string name="edit_address_record">
+        Upravit adresu
+    </string>
+    <string name="copied_clipboard">
+        Adresa URL byla zkopírována do schránky: \n%1$s
+    </string>
+
+    <string name="advanced">
+        Pokročilé
+    </string>
+
+    <string name="hide">
+        Skrýt
+    </string>
+
+    <string name="error_loading_website">
+        Při načítání webu došlo k chybě: %1$s. Zkuste prosím obnovit stránku.
+    </string>
+
+    <string name="type">
+        Typ:
+    </string>
+    <string name="run">
+        Běh
+    </string>
+    <string name="step">
+        Krok
+    </string>
+    <string name="drop">
+        Zahodit
+    </string>
+    <string name="reload">
+        Obnovit
+    </string>
+    <string name="request">
+        Žádost
+    </string>
+    <string name="response">
+        Odpověď
+    </string>
+    <string name="close">
+        Zavřít
+    </string>
+    <string name="enable_debug">
+        Povolit Ladění:
+    </string>
+
+    <string name="file_read_permission_error">
+        Oprávnění ke čtení souboru bylo odepřeno.
+    </string>
+    <string name="file_write_permission_error">
+        Oprávnění k zápisu do souboru bylo odepřeno.
+    </string>
+
+    <string name="add_to_address_book">
+        Přidat do adresáře
+    </string>
+    <string name="add_to_mht_archive">
+        Stáhnout MHT archiv
+    </string>
+    <string name="print_pdf">
+        Převést do PDF
+    </string>
+
+    <string name="processing_mht">
+        Archivuji web…
+    </string>
+    <string name="processing_mht_ok">
+        Archivace byla úspěšná! Archivovaný soubor lze nalézt zde: %1$s
+    </string>
+    <string name="processing_mht_fail">
+        Archivace se nezdařila!
+    </string>
+    <string name="processing_pdf">
+        Převádím do PDF…
+    </string>
+    <string name="processing_pdf_failed">
+        Převod do PDF se nezdařil!
+    </string>
+
+    <string name="start_purl">
+        Spustit pURL
+    </string>
+    <string name="open_archive">
+        Otevřít archiv
+    </string>
+
+    <string name="purl_intro">
+        Získejte zpět kontrolu nad internetovým prohlížením.
+    </string>
+    <string name="import_mht_intro">
+        Otevřete soubor *.mht a načtěte archivovaný web.
+    </string>
+    <string name="dialog_add_info">
+        Vyberte akci, kterou chcete provést.
+    </string>
+
+    <string name="safe_browsing">
+        Bezpečné prohlížení
+    </string>
+    <string name="enable_safe_browsing">
+        Povolit Bezpečné prohlížení
+    </string>
+    <string name="safe_browsing_description">
+        Bezpečné prohlížení Google ověřuje adresy URL a chrání uživatele před potenciálně nebezpečnými
+        webovými stránkami.
+        Pokud aplikace narazí na podezřelou stránku při zapnuté funkci Bezpečné prohlížení, tak aplikace zobrazí varování a ohlásí chybu sítě.
+    </string>
+
+    <string name="ad_symbol_swap_desc">
+        Prohoďte běžné znaky latinské abecedy za exotické symboly Unicode s podobným vzhledem. Text zůstane čitelný pro lidi, ale ne pro algoritmy. Zamotejte halvu umělé inteligenci dokud je to ještě možné.
+    </string>
+
+</resources>

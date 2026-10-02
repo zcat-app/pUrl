@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <stroke android:width="@dimen/general_1dp" android:color="@color/cloud"/>
+    <padding android:left="@dimen/general_2dp"
+        android:top="@dimen/general_2dp"
+        android:right="@dimen/general_2dp"
+        android:bottom="@dimen/general_2dp" />
+    <corners android:radius="@dimen/general_5dp" />
+    <solid android:color="#4FF67E7E" />
+</shape>

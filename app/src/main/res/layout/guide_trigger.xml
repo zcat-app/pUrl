@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/guide_adjust"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <!-- HowToUse -->
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/general_6dp"
+        android:paddingEnd="@dimen/general_6dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/general_8dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:padding="@dimen/general_7dp"
+            android:text="@string/how_to_use"
+            android:textAlignment="textStart"
+            android:textColor="@color/cloud"
+            android:textSize="@dimen/general_17"
+            android:textStyle="bold" />
+
+    </RelativeLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/general_2dp"
+        android:background="@color/cloud"
+        android:layout_marginStart="@dimen/general_4dp"
+        android:layout_marginEnd="@dimen/general_4dp"/>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/how_to_use_description"
+        android:textAlignment="center"
+        android:padding="@dimen/general_7dp"
+        android:textSize="@dimen/general_13"
+        android:textColor="@color/cloud"/>
+
+    <!-- context menu -->
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/general_6dp"
+        android:paddingEnd="@dimen/general_6dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/general_8dp"
+            android:alpha="0.8"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:padding="@dimen/general_7dp"
+            android:text="@string/context_menu"
+            android:textAlignment="textStart"
+            android:textColor="@color/cloud"
+            android:textSize="@dimen/general_16"
+            android:textStyle="bold" />
+
+    </RelativeLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/general_2dp"
+        android:background="@color/cloud"
+        android:layout_marginStart="@dimen/general_4dp"
+        android:layout_marginEnd="@dimen/general_4dp"/>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:padding="@dimen/general_7dp"
+            android:text="@string/context_menu_description"
+            android:textAlignment="center"
+            android:textColor="@color/cloud"
+            android:textSize="@dimen/general_13"/>
+
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:src="@mipmap/guide_context1"
+            android:layout_margin="@dimen/general_10dp"
+            android:layout_gravity="center"/>
+
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:src="@mipmap/guide_context2"
+            android:layout_margin="@dimen/general_10dp"
+            android:layout_gravity="center"/>
+
+    </LinearLayout>
+
+    <!-- shared button -->
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/general_6dp"
+        android:paddingEnd="@dimen/general_6dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/general_8dp"
+            android:alpha="0.8"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:padding="@dimen/general_7dp"
+            android:text="@string/share_button"
+            android:textAlignment="textStart"
+            android:textColor="@color/cloud"
+            android:textSize="@dimen/general_16"
+            android:textStyle="bold" />
+
+
+    </RelativeLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/general_2dp"
+        android:background="@color/cloud"
+        android:layout_marginStart="@dimen/general_4dp"
+        android:layout_marginEnd="@dimen/general_4dp"/>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:padding="@dimen/general_7dp"
+            android:text="@string/share_button_description"
+            android:textAlignment="center"
+            android:textColor="@color/cloud"
+            android:textSize="@dimen/general_13"/>
+
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:src="@mipmap/guide_share1"
+            android:layout_margin="@dimen/general_10dp"
+            android:layout_gravity="center"/>
+
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:src="@mipmap/guide_share2"
+            android:layout_margin="@dimen/general_10dp"
+            android:layout_gravity="center"/>
+
+    </LinearLayout>
+
+    <!-- manual entry -->
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/general_6dp"
+        android:paddingEnd="@dimen/general_6dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/general_8dp"
+            android:alpha="0.8"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:padding="@dimen/general_7dp"
+            android:text="@string/manual_entry"
+            android:textAlignment="textStart"
+            android:textColor="@color/cloud"
+            android:textSize="@dimen/general_16"
+            android:textStyle="bold" />
+
+
+    </RelativeLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/general_2dp"
+        android:background="@color/cloud"
+        android:layout_marginStart="@dimen/general_4dp"
+        android:layout_marginEnd="@dimen/general_4dp"/>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/general_8dp"
+            android:alpha="0.8"
+            android:padding="@dimen/general_7dp"
+            android:text="@string/manual_entry_description"
+            android:textAlignment="center"
+            android:textColor="@color/cloud"
+            android:textSize="@dimen/general_13"
+            android:textStyle="bold" />
+
+    </LinearLayout>
+
+</LinearLayout>

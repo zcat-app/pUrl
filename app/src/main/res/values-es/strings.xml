@@ -1,0 +1,512 @@
+<resources>
+    <string name="app_name">pURL</string>
+
+    <!--  TOR  -->
+    <string name="tor_status">
+        Estado de TOR
+    </string>
+
+    <string name="connecting">
+         Conectando …
+    </string>
+
+    <string name="disconnecting">
+        Desconectando …
+    </string>
+
+    <string name="loading">
+        Cargando …
+    </string>
+
+    <!--  URL  -->
+    <string name="original_url">
+        URL original:
+    </string>
+
+    <string name="edited_url">
+        URL editada:
+    </string>
+
+    <string name="hint">
+        Este campo se puede editar. Haga clic en el botón actualizar, si desea establecer el valor inicial.
+    </string>
+
+    <string name="insert_url">
+        Insertar URL
+    </string>
+
+    <!--  Actions URL  -->
+    <string name="actions">
+        Panel de control
+    </string>
+
+    <string name="share_url">
+        Compartir
+    </string>
+
+    <string name="preview">
+        Vista previa
+    </string>
+
+    <string name="detail">
+        Detalle
+    </string>
+
+
+    <string name="parameter_url">
+        Parámetros:
+    </string>
+
+    <string name="parameter_name">
+        Nombre:
+    </string>
+
+    <string name="parameter_value">
+        Valor:
+    </string>
+
+    <string name="error_empty_url">
+        Error: La URL editada está vacía. Por favor, introduzca la URL que debe ser comprobada.
+    </string>
+
+    <string name="error_not_http">
+        Error: La URL debe ser dirección de protocolo http o https para poder ver la vista previa del sitio web.
+    </string>
+
+    <string name="warning_not_http">
+        Advertencia: ¡La URL no es http o https!
+    </string>
+
+    <string name="purl_welcome">
+        ¡Bienvenido a pURL!
+    </string>
+
+    <string name="purl_manual">
+        URL manual
+    </string>
+
+    <string name="purl_guide">
+        Guía del usuario
+    </string>
+
+    <string name="purl_settings">
+        Ajustes
+    </string>
+
+    <string name="purl_about">
+        Acerca de
+    </string>
+
+    <string name="purl_exit">
+        Salir
+    </string>
+
+    <string name="no_parameters">
+        ¡No se han encontrado parámetros! La URL parece limpia.
+    </string>
+
+    <!-- USER GUIDE -->
+    <string name="next">
+        Siguiente
+    </string>
+
+    <string name="back">
+        Atrás
+    </string>
+
+    <string name="how_to_use">
+        Cómo usar
+    </string>
+    <string name="how_to_use_description">
+        La aplicación se puede activar de tres formas diferentes. La primera es desde el menú contextual cuando seleccionas el texto. Otra forma es a través de los botones para compartir, conocidos en los portales de noticias o las redes sociales. Por último, puedes simplemente ejecutar la aplicación y copiar y pegar el enlace que deseas modificar.
+    </string>
+
+    <string name="context_menu">
+        1. Menú contextual
+    </string>
+    <string name="context_menu_description">
+        Selecciona el texto que deseas ajustar. Cuando aparezca el menú contextual, selecciona la opción pURL-edit. El texto seleccionado se abrirá en la aplicación pURL para ajustarlo.
+        \n
+        Otra opción es seleccionar la opción pURL-cut para simplemente copiar la dirección URL modificada automáticamente en el portapapeles.
+    </string>
+    <string name="share_button">
+        2. Botón Compartir
+    </string>
+    <string name="share_button_description">
+        Cuando pulsas el botón Compartir en tu sitio web o aplicación favorita, aparece una ventana emergente con las aplicaciones recomendadas. Selecciona la aplicación pURL para abrir el enlace para realizar ajustes.
+    </string>
+
+    <string name="manual_entry">
+        3. Entrada manual
+    </string>
+    <string name="manual_entry_description">
+        Si ninguna de las opciones anteriores está disponible, puedes copiar y pegar manualmente la URL en la aplicación.
+    </string>
+
+    <!-- adjustment -->
+    <string name="adjustment">
+        Ajustes de parámetros
+    </string>
+    <string name="adjustment_description">
+        Los ajustes de parámetros se pueden aplicar al texto seleccionado o al enlace compartido y se completarán previamente en la aplicación, o se pueden ingresar manualmente.
+    </string>
+
+    <string name="adjustment_tor">
+        Conmutador TOR
+    </string>
+    <string name="adjustment_tor_description">
+        Si el conmutador TOR está habilitado, todo el tráfico de la aplicación se redirige a través de la red TOR (consulte la página siguiente). TOR puede hacer que las vistas previas sean más lentas. En casos extremos, es posible que ni siquiera funcione, ya que algunos sitios web deciden bloquear el tráfico de la red TOR. Considere si necesita usar la protección TOR para la vista previa de la URL ajustada.
+    </string>
+
+    <string name="adjustment_detail">
+        Detalle
+    </string>
+    <string name="adjustment_detail_description">
+        La sección de detalles intenta recopilar todos los parámetros que se encuentran en la URL. Puede decidir qué parámetros desea conservar o cuáles desea eliminar. La consulta se puede editar al tocar el botón en la esquina superior derecha del widget de parámetros. Los parámetros eliminados se resaltan en color rojo, mientras que los parámetros conservados se resaltan en color verde.
+    </string>
+
+    <string name="adjustment_preview">
+        Vista previa
+    </string>
+    <string name="adjustment_preview_description">
+        La vista previa le brinda la opción de verificar cómo se mostrará la nueva URL en el navegador sin los parámetros eliminados. Debería servir como una verificación de errores en el caso de que sea necesario mantener algunos parámetros. La vista previa se puede obtener a través de la red TOR, si está habilitada, para mantener elevada su privacidad.
+    </string>
+
+    <string name="adjustment_share">
+    Compartir
+    </string>
+    <string name="adjustment_share_description">
+    Si está satisfecho con su URL ajustada, puede pulsar el botón para compartir y enviar la URL ajustada allí sin parámetros innecesarios. Puede ser cualquier mensajería de texto o red social.
+    </string>
+
+    <!-- Diccionario -->
+    <string name="dictionary">
+    Diccionario
+    </string>
+
+    <string name="dictionary_description">
+    Aquí presentamos un par de palabras que se usan en toda la aplicación, pero que pueden no ser tan comunes para el uso diario. Tómelo como una introducción simplificada. Si desea más información, le rogamos que busque más recursos educativos.
+    </string>
+
+    <string name="tor">
+        TOR (The Onion Router) es un software gratuito y de código abierto que permite la navegación
+        anónima por Internet mediante el enrutamiento del tráfico de Internet a través de una red
+        de nodos operados por voluntarios, llamados relés. Fue desarrollado originalmente por el
+        Laboratorio de Investigación Naval de EE.UU. en la década de 1990 y ahora es mantenido por
+        el Proyecto Tor.
+    </string>
+
+    <string name="tor_2">
+        TOR se utiliza para mejorar la privacidad en Internet. Ten en cuenta que sólo se utiliza en
+        el ámbito de esta app (no fuera de la app, navegador, etc.).
+    </string>
+
+    <string name="url">
+        URL - Uniform Resource Locator, es una cadena de texto que especifica la ubicación de un
+        recurso en Internet. Es un tipo de Identificador Uniforme de Recursos (URI) y se utiliza para
+        recuperar recursos como páginas web, imágenes, vídeos y archivos.
+    </string>
+
+    <string name="url_2">
+        En el ámbito de la aplicación pURL, puedes imaginar la URL como la dirección del sitio web,
+        como https://example.com.
+    </string>
+
+    <string name="url_parameters">
+        Los parámetros URL, también conocidos como cadenas de consulta o parámetros de consulta URL,
+        son elementos insertados en una URL para proporcionar información y datos adicionales. Se
+        utilizan para filtrar y organizar el contenido, implementar el seguimiento o pasar datos
+        de una página a otra.
+    </string>
+
+    <string name="url_parameters_2">
+        Los parámetros pueden ser algunas veces necesarios de mantener. Puede especificar el
+        contenido, que debe ser mostrado a usted, como el id del video en YouTube, o categoría en
+        la tienda online. No todos los parámetros son malos. Con pURL puedes elegir cuál quieres usar.
+    </string>
+
+    <!-- ABOUT -->
+    <string name="app_version">
+        Versión de la app
+    </string>
+
+    <string name="description">
+        Descripción
+    </string>
+
+    <string name="contact">
+        Contacto
+    </string>
+
+    <string name="app_description">
+        pURL es una sencilla aplicación que te permite eliminar parámetros de cadenas de consulta
+        de la URL. Los parámetros de cadena de consulta podrían servir como herramienta de
+        vigilancia para rastrearte a ti o a tus amigos en Internet. pURL te da la opción de decidir
+        qué parámetros quieres eliminar.
+    </string>
+
+    <string name="our_apps">
+        Nuestras apps
+    </string>
+
+    <string name="ad_zcat_desc">
+        zCat: ¡la guía definitiva sobre Zcash! Mantente actualizado con datos de mercado en tiempo real, información sobre blockchain y las últimas noticias sobre ciberseguridad. Disfruta de una mayor privacidad gracias a la compatibilidad con la red Tor y la localización multilingüe. ¡Descarga zCat hoy!
+    </string>
+    <string name="ad_btc_maxi_desc">
+        Descubre el compañero perfecto de Bitcoin con nuestra aplicación repleta de funciones. Obtén una ventaja con datos de mercado en tiempo real, noticias de última hora, publicaciones de Reddit, métricas de red y estadísticas completas, ¡todo al alcance de tu mano!
+    </string>
+    <string name="ad_defi_overview_desc">
+        Prueba nuestra app de criptomonedas. En ella encontrarás descripciones de proyectos, estadísticas diarias, agregador de noticias, gestor de carteras y mucho más.\n\nInicia tu viaje en cripto con DeFi Overview.
+    </string>
+    <string name="ad_taprot_desc">
+        Taprot: ¡Aproveche el Tarot! Lecturas y percepciones diarias - Descubrir. Reflexione. Transforme. Embárquese en un viaje hacia el autoconocimiento con Taprot, su aplicación definitiva para la lectura de las cartas del tarot. Amor, finanzas o carrera, Taprot le tiene cubierto.
+    </string>
+    <string name="ad_witcher_desc">
+        Witcher Fan es el agregador de información del universo The Witcher. Obtén las noticias más recientes, información general sobre productos relacionados como películas, libros, cómics, juegos o coleccionables. Mantente al día con nuestra aplicación, Witcher Fan.
+    </string>
+
+    <!--  Settings  -->
+    <string name="enable_tor_description">
+        Si el interruptor TOR está habilitado, todo el tráfico de la aplicación se redirige a través
+        de la red TOR. TOR puede hacer que las previsualizaciones sean más lentas y en casos extremos
+        puede que ni siquiera funcione, ya que algunos sitios web deciden bloquear el tráfico de la red TOR.
+        Ten en cuenta que sólo se utiliza en el ámbito de esta aplicación (no fuera de la aplicación,
+        como el navegador, etc.).
+    </string>
+
+    <string name="enable_javascript">
+        Habilitar JavaScript
+    </string>
+    <string name="enable_javascript_description">
+        Si está activado, la vista previa de la URL ajustada cargará el sitio web con JavaScript
+        permitido. JavaScript proporciona funcionalidad a los sitios web y muchos sitios web modernos
+        no pueden funcionar sin él y no se cargarán sin él en absoluto. Por otro lado, JavaScript
+        podría utilizarse para introducir malware no deseado en su dispositivo si es explotado por
+        algún actor de amenazas.
+    </string>
+
+    <string name="language">
+        Idioma
+    </string>
+    <string name="language_description">
+        El idioma seleccionado se establece para toda la app y las funciones relacionadas de la app.
+    </string>
+
+    <string name="czech">
+        Checo
+    </string>
+    <string name="english">
+        Inglés
+    </string>
+    <string name="spanish">
+        Español
+    </string>
+    <string name="russian">
+        Ruso
+    </string>
+
+    <string name="social">
+        Red social
+    </string>
+    <string name="news">
+        Noticias
+    </string>
+    <string name="search_engine">
+        Motor de búsqueda
+    </string>
+    <string name="shop">
+        Tienda
+    </string>
+
+    <!--    -->
+    <string name="no_url_found">
+        ¡No se encontró ninguna URL!
+    </string>
+    <string name="not_valid_url">
+        ¡URL no válida! ¡No empieza por http ni https!
+    </string>
+
+    <string name="purl_address_book">
+        Libreta de direcciones
+    </string>
+    <string name="topics">
+        Temas:
+    </string>
+    <string name="insert_name">
+        Insertar nombre
+    </string>
+    <string name="add_name">
+        Nombre:
+    </string>
+    <string name="insert_topic">
+        Insertar tema
+    </string>
+    <string name="add_topic">
+        Tema:
+    </string>
+    <string name="add_description">
+        Descripción:
+    </string>
+    <string name="insert_description">
+        Insertar descripción (opcional)
+    </string>
+    <string name="add_url">
+        URL:
+    </string>
+
+    <string name="save">
+        Guardar
+    </string>
+    <string name="clipboard">
+        Copiar
+    </string>
+    <string name="visit">
+        Visitar
+    </string>
+
+    <string name="address_remove_label">
+        ¿Realmente desea eliminar el registro seleccionado: \n%1$s?
+    </string>
+    <string name="address_dialog_remove">
+        Eliminar URL
+    </string>
+    <string name="no_record">
+        No se encontró ningún registro.
+    </string>
+    <string name="no">
+        No
+    </string>
+    <string name="yes">
+        Sí
+    </string>
+    <string name="all">
+        Todos
+    </string>
+    <string name="no_topic">
+        Sin tema
+    </string>
+    <string name="error_add_empty_name">
+        Error: El nombre no puede estar vacío.
+    </string>
+    <string name="error_add_empty_url">
+        Error: La URL no puede estar vacía.
+    </string>
+    <string name="error_add_not_valid_url">
+        Error: ¡La URL no es válida! ¡Debe empezar con http o https!
+    </string>
+
+    <string name="add_address_record">
+        Añadir dirección
+    </string>
+    <string name="edit_address_record">
+        Editar dirección
+    </string>
+    <string name="copied_clipboard">
+        La URL se ha copiado en el portapapeles: \n%1$s
+    </string>
+
+    <string name="advanced">
+        Avanzado
+    </string>
+
+    <string name="hide">
+        Ocultar
+    </string>
+
+    <string name="error_loading_website">
+        Error: %1$s al cargar el sitio web. Por favor, intente actualizar la página.
+    </string>
+
+    <string name="type">
+        Tipo:
+    </string>
+    <string name="run">
+        Ejecutar
+    </string>
+    <string name="step">
+        Paso
+    </string>
+    <string name="drop">
+        Descargar
+    </string>
+    <string name="reload">
+        Recargar
+    </string>
+    <string name="request">
+        Solicitud
+    </string>
+    <string name="response">
+        Respuesta
+    </string>
+    <string name="close">
+        Cerrar
+    </string>
+    <string name="enable_debug">
+        Habilitar depuración:
+    </string>
+
+    <string name="file_read_permission_error">
+        El permiso de lectura del archivo denegado.
+    </string>
+    <string name="file_write_permission_error">
+        El permiso de escritura del archivo denegado.
+    </string>
+
+    <string name="add_to_address_book">
+        Añadir a la libreta de direcciones
+    </string>
+    <string name="add_to_mht_archive">
+        Descargar archivo MHT
+    </string>
+    <string name="print_pdf">
+        Imprimir en PDF
+    </string>
+
+    <string name="processing_mht">
+        Archivando el sitio web…
+    </string>
+    <string name="processing_mht_ok">
+        ¡El archivado se ha realizado correctamente! El archivo se encuentra aquí: %1$s
+    </string>
+    <string name="processing_mht_fail">
+        ¡El archivado ha fallado!
+    </string>
+    <string name="processing_pdf">
+        Imprimiendo en PDF…
+    </string>
+    <string name="processing_pdf_failed">
+        Imprimiendo en PDF fallido.
+    </string>
+
+    <string name="start_purl">
+        Iniciar pURL
+    </string>
+    <string name="open_archive">
+        Abrir archivo
+    </string>
+
+    <string name="purl_intro">
+        Ten tu navegación bajo control.
+    </string>
+    <string name="import_mht_intro">
+        Abre el archivo *.mht para cargar una instantánea del sitio web.
+    </string>
+    <string name="dialog_add_info">
+        Seleccione una acción que desee realizar.
+    </string>
+
+    <string name="safe_browsing">
+        Navegación segura
+    </string>
+    <string name="enable_safe_browsing">
+        Habilitar Navegación segura
+    </string>
+    <string name="safe_browsing_description">
+        La Navegación segura de Google verifica las URL para proteger a los usuarios de sitios web potencialmente inseguros. Cuando se activa, la aplicación muestra una advertencia y recibe un error de red.
+    </string>
+
+    <string name="ad_symbol_swap_desc">
+        Cambia caracteres comunes del alfabeto latino por símbolos unicode exóticos de aspecto similar. Sigue siendo legible para los humanos pero no para los algoritmos. Haz que la IA se confunda mientras sea posible.
+    </string>
+
+</resources>

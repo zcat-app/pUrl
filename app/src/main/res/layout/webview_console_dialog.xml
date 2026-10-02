@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    app:layout_behavior="@string/appbar_scrolling_view_behavior"
+    android:background="@drawable/background">
+    <!--    android:theme="@style/AppTheme" -->
+
+
+        <LinearLayout
+            android:layout_above="@+id/close"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/background_violet"
+            android:padding="@dimen/general_4dp"
+            android:layout_margin="@dimen/general_10dp">
+
+            <RelativeLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="#954A1B4E">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/dialog_console_log"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"/>
+
+<!--                <ScrollView-->
+<!--                    android:layout_width="match_parent"-->
+<!--                    android:layout_height="match_parent"-->
+<!--                    android:nestedScrollingEnabled="true">-->
+
+<!--                    <TextView-->
+<!--                        android:id="@+id/dialog_console_log"-->
+<!--                        android:layout_width="match_parent"-->
+<!--                        android:layout_height="wrap_content"-->
+<!--                        android:text=""-->
+<!--                        android:textColor="@color/cloud"-->
+<!--                        />-->
+
+<!--                </ScrollView>-->
+
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Console Log"
+                    android:layout_alignParentEnd="true"
+                    android:textColor="@color/cloud"
+                    android:textStyle="bold"
+                    android:layout_marginStart="@dimen/general_4dp"
+                    />
+
+            </RelativeLayout>
+
+
+        </LinearLayout>
+
+        <Button
+
+            android:id="@+id/close"
+            android:padding="@dimen/general_10dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textSize="@dimen/general_14"
+            android:text="@string/close"
+            android:elevation="@dimen/general_16dp"
+            android:layout_gravity="center"
+            android:backgroundTint="@color/violet"
+            android:textColor="@color/sand"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:layout_marginStart="@dimen/general_10dp"
+            android:layout_marginEnd="@dimen/general_10dp"
+            android:layout_marginBottom="@dimen/general_10dp"
+            android:layout_alignParentBottom="true"
+            />
+
+
+</RelativeLayout>

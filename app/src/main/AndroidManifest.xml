@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--  To detect TOR/VPN to indicate  -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!--  To access internet and load websites  -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!--  To archive (save website locally) or load (archived version)  -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
+    <application
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/purl_round"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/purl_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.PUrl"
+        android:name="crypto.crab.app.purl.App"
+        tools:targetApi="34">
+
+        <!--   Default but more explicit     -->
+        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="true" />
+        <!--   No analytics from the web view should be shared     -->
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
+
+        <!--    Homescreen with menu    -->
+        <activity
+            android:name="crypto.crab.app.purl.ui.MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--    'Main' activity (screen) for URL edit    -->
+        <activity
+            android:name="crypto.crab.app.purl.ui.PurlActivity"
+            android:exported="true">
+        </activity>
+
+        <!--    URL manager like screen to maintain the list of saved URLs   -->
+        <activity
+            android:name="crypto.crab.app.purl.ui.addressbook.AddressBookActivity"
+            android:exported="true">
+        </activity>
+
+        <!--    Address book screen (Bookmark-like) to manage saved links or view them    -->
+        <activity
+            android:name="crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity"
+            android:exported="true">
+        </activity>
+
+        <!--    Setting screen to set preferences of the pURL app    -->
+        <activity
+            android:name="crypto.crab.app.purl.ui.SettingsActivity"
+            android:exported="true">
+        </activity>
+
+
+        <activity
+            android:name="crypto.crab.app.purl.ui.AboutActivity"
+            android:exported="true">
+        </activity>
+
+        <activity
+            android:name="crypto.crab.app.purl.ui.UserGuideActivity"
+            android:exported="true">
+        </activity>
+
+        <!--    'Browser' screen with webview    -->
+        <activity
+            android:name="crypto.crab.app.purl.ui.web.WebActivity"
+            android:exported="true">
+        </activity>
+
+        <!--    Hidden activity to cut off query parameter if called from contextual menu on selected
+                text from other app/browser -->
+        <activity
+            android:label="pURL - cut"
+            android:name="crypto.crab.app.purl.ui.preprocess.ClipboardActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!--    Hidden activity to prepare the URL for the 'Main' screen for further edits if called
+                from contextual menu on selected text from other app/browser -->
+        <activity
+            android:label="pURL - edit"
+            android:name="crypto.crab.app.purl.ui.preprocess.ContextActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!--    Works only for older Android versions (i think Android 11 was OK), but the newer
+                versions add some security 'feature' to demand to be registered as browser or something   -->
+        <activity
+            android:name="crypto.crab.app.purl.ui.preprocess.OpenLinkActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https"/>
+                <data android:host="*" />
+            </intent-filter>
+        </activity>
+
+        <!--    Hidden activity to process URL obtained from 'share buttons' like from Youtube, etc.    -->
+        <activity
+            android:name="crypto.crab.app.purl.ui.ShareActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+
+    </application>
+
+</manifest>

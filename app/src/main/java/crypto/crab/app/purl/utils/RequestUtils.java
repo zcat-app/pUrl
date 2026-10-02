@@ -1,0 +1,70 @@
+package crypto.crab.app.purl.utils;
+
+import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
+import static crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW;
+
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+
+import crypto.crab.app.purl.ui.web.WebActivity;
+
+
+/**
+ * Util class for opening app links.
+ */
+public final class RequestUtils {
+
+    //contact links
+    public static final String WEBSITE_URL = "https://cryptocrab.wz.cz/";
+    public static final String TWITTER_URL = "https://twitter.com/zCat_App";
+
+    // app adds
+    public static final String ZCAT_URL = "https://play.google.com/store/apps/details?id=crypto.crab.app.zcat";
+    public static final String BTC_MAXI_URL = "https://play.google.com/store/apps/details?id=crypto.crab.app.btc.maxi";
+    public static final String TAPROT_URL = "https://play.google.com/store/apps/details?id=org.jarvis.squad.taprot";
+    public static final String WITCHER_URL = "https://play.google.com/store/apps/details?id=org.jarvis.squad.witcherapp";
+    public static final String DEFI_URL = "https://play.google.com/store/apps/details?id=crypto.crab.app.defioverview";
+    public static final String SYMBOL_SWAP_URL = "https://play.google.com/store/apps/details?id=crypto.crab.app.symbolswap";
+
+
+    /**
+     * Common logic to open URL. If Tor is enabled it opens WebActivity if not, it could open
+     * Chromes' custom tab if any Chrome based browser is available, if not WebActivity is used as
+     * fallback.
+     *
+     * @param context
+     * @param url
+     * @param enabledTor
+     */
+    public static void websiteVisitRequest(final Context context, final String url, final boolean enabledTor) {
+        if (enabledTor) {
+            openWebView(context, url);
+        }
+        else {
+            try{
+                CustomTabsUtils.createIntent().launchUrl(context, Uri.parse(url));
+            }
+            catch(Exception e) {
+                openWebView(context, url);
+            }
+        }
+    }
+
+    /**
+     * Common approach to open the URL in the WebActivity
+     *
+     * @param context
+     * @param url
+     */
+    private static void openWebView(final Context context, final String url) {
+        Intent i = new Intent(context, WebActivity.class);
+        i.setFlags(FLAG_ACTIVITY_NEW_TASK);
+        i.putExtra(URL_TO_LOAD_IN_WEBVIEW, url);
+        context.startActivity(i);
+    }
+
+    private RequestUtils() {
+        //private
+    }
+}

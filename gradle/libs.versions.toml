@@ -1,0 +1,39 @@
+[versions]
+agp = "8.11.0"
+androidRequestInspectorWebview = "1.0.12"
+browser = "1.8.0"
+googleApiServicesSafebrowsing = "v5-rev20240505-2.0.0"
+jtorctl = "0.4.5.7"
+junit = "4.13.2"
+junitVersion = "1.2.1"
+espressoCore = "3.6.1"
+appcompat = "1.7.0"
+loggingInterceptor = "3.10.0"
+material = "1.12.0"
+okhttp = "3.11.0"
+realmGradlePlugin = "10.15.1"
+retrofit = "2.4.0"
+torAndroid = "0.4.8.12"
+webkit = "1.13.0"
+
+[libraries]
+android-request-inspector-webview = { module = "com.github.acsbendi:Android-Request-Inspector-WebView", version.ref = "androidRequestInspectorWebview" }
+browser = { module = "androidx.browser:browser", version.ref = "browser" }
+converter-gson = { module = "com.squareup.retrofit2:converter-gson", version.ref = "retrofit" }
+google-api-services-safebrowsing = { module = "com.google.apis:google-api-services-safebrowsing", version.ref = "googleApiServicesSafebrowsing" }
+jtorctl = { module = "info.guardianproject:jtorctl", version.ref = "jtorctl" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
+espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
+appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+logging-interceptor = { module = "com.squareup.okhttp3:logging-interceptor", version.ref = "loggingInterceptor" }
+material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+realm-gradle-plugin = { module = "io.realm:realm-gradle-plugin", version.ref = "realmGradlePlugin" }
+retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit" }
+tor-android = { module = "info.guardianproject:tor-android", version.ref = "torAndroid" }
+webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+

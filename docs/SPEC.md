@@ -1,0 +1,122 @@
+# pURL product specification
+
+This is the baseline product contract for pURL: the behavior to preserve while
+repairing and extending the app. It records existing product intent from the
+shared guide and architecture reference. A requirement here is not evidence that
+the current implementation satisfies it; verification belongs to the work that
+implements or checks it.
+
+## Purpose and scope
+
+pURL helps people control what a URL contains before sharing or opening it. Its
+current scope includes manual and automatic parameter cleaning, a local address
+book, and an in-app viewer with optional Tor routing, JavaScript controls,
+request inspection, and MHT import/export.
+
+Cleaning and address-book operations are local. Browsing uses the network. There
+is no pURL application backend. Adding one, changing the default cleaning policy,
+or making a new privacy guarantee is a product decision requiring a spec change.
+
+Search aggregation, fingerprint resistance, encrypted private bookmarks, and new
+distribution channels remain proposals. Their appearance in a design note or
+planning list does not make them requirements.
+
+## Document responsibilities
+
+| Document | Responsibility |
+| --- | --- |
+| [AGENTS.md](../AGENTS.md) | Shared engineering instructions and build conventions |
+| This specification | Required product behavior and privacy boundaries |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Current code structure, entry points, and implementation limitations |
+| [Design notes](design/README.md) | Proposed approaches, alternatives, unresolved decisions, and verification plans |
+| [Planning index](plan/README.md) | Candidate improvements and their dependencies |
+| [Workflow](process/workflow.md) and tickets | How selected work is scoped, verified, reviewed, and completed |
+
+Change this specification when an accepted product commitment changes. Change a
+design note when its implementation approach changes. A ticket references the
+relevant requirement rather than copying its text. A conflict is resolved
+explicitly; existing buggy behavior is not automatically the desired contract.
+
+## Cleaning
+
+### C-1 Local processing
+
+Parsing, selecting, rebuilding, copying, and preparing a URL for sharing must not
+fetch the destination. Opening a link is a separate action; external recipients
+of a shared URL are outside pURL's control.
+
+### C-2 Selection policy
+
+Parameters default to dropped. Known-site rules retain parameters needed for the
+target content, such as a video identifier or search query. The user can override
+the selection, including deliberately keeping no parameters. Alternative cleaning
+modes require an explicit product decision.
+
+### C-3 Consistent output
+
+For the same input and selection, cleaning entry points must produce the same
+result. Rebuilding must respect the distinction between a server query and a
+fragment, including the intended support for parameter-like fragment content.
+The detailed parsing cases and unresolved fragment grammar are in the
+[cleaning design](design/cleaning.md).
+
+## Browsing and privacy
+
+### B-1 Routing choice
+
+When Tor is enabled, opening a link uses the in-app viewer. When Tor is disabled,
+the existing external-browser/Custom Tab path may be used, with an in-app fallback.
+The external browser controls its own settings and network behavior.
+
+### B-2 No direct fallback from Tor
+
+A request governed by the Tor setting must wait or fail while Tor is unavailable;
+it must not silently retry through a direct connection. Service existence alone
+does not establish readiness. Traffic coverage must be measured before claiming
+that all WebView traffic is protected.
+
+### B-3 Viewer controls
+
+The in-app viewer must honor the selected JavaScript and Safe Browsing settings.
+Request-inspection features must not silently override those choices. Preserve
+request-body support when changing the current interception path; any capability
+tradeoff requires an explicit decision. The [viewer design](design/browsing.md)
+records the JavaScript/inspection conflict and proposed resolutions.
+
+### B-4 URL and archive entry modes
+
+Opening the viewer with a URL selects browsing. Opening it without a URL selects
+archive import. Preserve MHT import/export. Offline enforcement, archive script
+policy, and import limits are proposed work in the
+[data and archive design](design/data-and-archives.md), not verified guarantees.
+
+## Saved data and presentation
+
+### D-1 Data preservation
+
+Schema changes must preserve existing saved links through a versioned, tested
+migration. A schema mismatch must not silently erase the address book. The current
+destructive Realm fallback is an implementation gap, not permission to lose data.
+
+### U-1 Language choice
+
+User-facing screens honor the selected supported language. User-facing text belongs
+in resources; English, Czech, Spanish, and Russian are the current shipped locales.
+New screens participate in the existing locale handling.
+
+## Privacy boundaries and verification
+
+Relevant inputs include externally supplied URLs and intents, remote pages and
+responses, and imported archives. Sensitive data includes full URLs, query values,
+request bodies, cookies, saved links, and archive contents. A chosen transport or
+an interception callback does not by itself prove a complete privacy boundary.
+
+pURL does not currently establish Tor Browser-equivalent anonymity, fingerprint
+resistance, or protection against a compromised OS, WebView, or external browser.
+The viewer design records coverage questions and proposed logging safeguards.
+
+Verify each affected requirement using the evidence appropriate to it: JVM
+regressions for pure helpers, Android checks for framework behavior, and controlled
+traffic observations for routing promises. Record what passed and what remains
+unverified. Build success and the existing template tests are insufficient evidence
+for product behavior; see the [workflow](process/workflow.md#verification).

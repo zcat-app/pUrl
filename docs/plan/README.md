@@ -1,0 +1,47 @@
+# Improvement planning
+
+This is a candidate list, not an implementation queue or release commitment.
+Select a bounded problem, recheck its evidence, and use the
+[ticket template](../process/ticket-template.md) with the
+[workflow](../process/workflow.md). No implementation tickets have been selected yet.
+
+## Candidate order
+
+| Order | Candidate work | Next useful evidence / dependency | Design |
+| --- | --- | --- | --- |
+| 1 | Enforce viewer settings and reduce production logging | Reproduce script execution with JavaScript off; inspect release capture behavior | [Browsing](../design/browsing.md) |
+| 2 | Cleaner/editor regressions and shared rebuild behavior | Preserve a failing example; settle fragment and selection semantics | [Cleaning](../design/cleaning.md) |
+| 3 | Tor ownership, readiness, endpoint discovery, recovery | Device reproduction and traffic observations; keep native restart hypothesis separate | [Browsing](../design/browsing.md) |
+| 4 | HTTP adapter and request debugger repairs | Local-server cases and concurrent request/session scenarios | [Browsing](../design/browsing.md) |
+| 5 | Data preservation, bookmark edits, archive handling | Upgrade fixture; rename/collision and archive policy decisions | [Data and archives](../design/data-and-archives.md) |
+| 6 | Layouts, accessibility, input boundaries, compatibility | Inspect devices and exported entry points; select one bounded change | [Usability](../design/usability.md), [cleaning](../design/cleaning.md) |
+
+This ordering reflects the 2026-10-01 review and can change with reproduced severity
+or dependencies. Privacy fixes need their own regression checks; the cleaner work
+is not a prerequisite for every other test. Schema-changing features depend on a
+tested migration path. Viewer changes need integration checks across the affected
+transport, settings, and debugger behavior.
+
+## Investigations and future product choices
+
+- Deep-link resolution: reproduce on supported Android versions before choosing a
+  manifest change. Historical browser-registration explanations are unverified.
+- Alternative WebView transport: compare routing coverage and inspection capability
+  before selecting a replacement.
+- Search comparison: define providers, query disclosure, ranking/provenance, and the
+  external-service trust boundary. Do not assume a pURL backend or shared API secret.
+- Fingerprint resistance: establish a measurable threat model and research scope;
+  it is not a property established by Tor routing alone.
+- Smaller features: cleaning explanations/undo, per-site keep rules, alternative
+  cleaning modes, request-domain summaries, offline bookmark transfer, and explicit
+  redirect inspection remain unselected ideas.
+- Distribution: license, release automation, signing setup, Obtainium/F-Droid
+  support, and store assets are separate decisions, not part of this foundation.
+
+## Tickets
+
+Create selected tickets as `docs/plan/tickets/P-NNN-short-name.md`, using the next
+unused number. Create the directory with the first ticket. Keep analysis inside a
+single ticket; link a shared design note when several tickets implement one design.
+Use `blocked_by` for actual dependencies. Avoid a second manually maintained status
+board; each ticket owns its status, and Git records its history.

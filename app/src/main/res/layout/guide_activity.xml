@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    app:layout_behavior="@string/appbar_scrolling_view_behavior"
+    android:padding="@dimen/general_10dp"
+    android:background="@drawable/background">
+    <!--    android:theme="@style/AppTheme" -->
+
+
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="@dimen/general_4dp">
+
+
+        <LinearLayout
+            android:id="@+id/back_arrow"
+            android:background="@drawable/circle_grey"
+            android:layout_width="@dimen/general_46dp"
+            android:layout_height="@dimen/general_46dp"
+            android:orientation="vertical"
+            android:layout_marginStart="@dimen/general_2dp"
+            android:layout_marginTop="@dimen/general_2dp"
+            android:layout_marginEnd="@dimen/general_2dp"
+            android:layout_marginBottom="@dimen/general_2dp"
+            android:layout_centerVertical="true"
+            android:layout_alignParentStart="true"
+            android:gravity="center">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="❮"
+                android:textAlignment="center"
+                android:textStyle="bold"
+                android:textSize="@dimen/general_16dp"
+                android:textColor="@color/cloud"
+                />
+
+        </LinearLayout>
+
+
+        <TextView
+            android:id="@+id/label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_centerInParent="true"
+            android:layout_marginStart="@dimen/general_8dp"
+            android:layout_marginEnd="@dimen/general_8dp"
+            android:text="@string/purl_guide"
+            android:textStyle="bold"
+            android:textAlignment="center"
+            android:textColor="@color/cloud"
+            android:textSize="@dimen/general_20" />
+
+    </RelativeLayout>
+
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <ScrollView
+            android:id="@+id/scroll_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/background_violet"
+            android:layout_above="@+id/buttons">
+
+                <LinearLayout
+                    android:id="@+id/dynamic_guide_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"/>
+
+        </ScrollView>
+
+        <LinearLayout
+            android:id="@+id/buttons"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_alignParentBottom="true">
+
+            <Button
+                android:id="@+id/back"
+                android:layout_weight="1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="@dimen/general_14"
+                android:text="@string/back"
+                android:elevation="@dimen/general_16dp"
+                android:backgroundTint="@color/violet"
+                android:textColor="@color/sand"
+                android:layout_marginEnd="@dimen/general_4dp"/>
+
+            <Button
+                android:id="@+id/next"
+                android:layout_weight="1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="@dimen/general_14"
+                android:text="@string/next"
+                android:elevation="@dimen/general_16dp"
+                android:backgroundTint="@color/violet"
+                android:textColor="@color/sand"
+                android:layout_marginStart="@dimen/general_4dp" />
+
+        </LinearLayout>
+
+    </RelativeLayout>
+
+
+</LinearLayout>

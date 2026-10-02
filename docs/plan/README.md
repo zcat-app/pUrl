@@ -7,6 +7,7 @@ Select a bounded problem, recheck its evidence, and use the
 
 ## Selected work
 
+- [P-003: Preserve URL components and manual parameter choices](tickets/P-003-cleaning-consistency.md).
 - [P-002: Stop automatic logging of sensitive network data](tickets/P-002-private-network-logging.md).
 - [P-001: Honor JavaScript-off in the viewer](tickets/P-001-honor-javascript-off.md).
 

@@ -9,18 +9,24 @@ describe proposed changes. Existing defects described here do not override that 
 
 ## URL cleaning (the core)
 
-`ParseURLUtils.parseURLWithParams(url)` splits a URL into `UrlWithParams{baseUrl, List<Parameter>}`.
-Design point: **every parameter defaults to `shouldBeAdded = false`, i.e. dropped.** Nothing is
-blacklisted; instead `FastCleanEnum` whitelists exactly one parameter per known host (`youtube.com`
-→ `v`, `.google.` → `q`, `duckduckgo.com` → `q`, …) so search/video links still work after cleaning.
-Known-site rules live in the enum; validate parser and rebuild behavior when adding a site.
+`ParseURLUtils.parseURLWithParams(url)` separates the base, ordered parameter
+occurrences, and an opaque fragment suffix. `rebuildURL` is the shared reverse step.
+Each `Parameter` retains raw key/value text, whether it came from the fragment, and
+its own `shouldBeAdded` flag. Parameters default to dropped; `FastCleanEnum` keeps
+one matching essential parameter for known URL patterns (YouTube `v`, search `q`,
+etc.). Its existing broad substring matching is not hardened yet.
 
-`findIndexOfStartOfParameters` also treats `#` as a query-string separator when the fragment
-contains `=`, for sites that abuse the fragment.
+Ordinary fragments stay untouched. `FragmentQueryRules` explicitly recognizes flat
+`#name=value&…` fragments on `novinky.cz` and its subdomains, matching the actual
+HTTP(S) host. These occurrences can be toggled but always rebuild after `#`.
+Unknown hosts and route-style fragments stay opaque. See
+[the cleaning design](design/cleaning.md) for exact recognition and extension rules.
 
-The reverse step — rebuilding `baseUrl + "?" + k=v&…` from the kept parameters — is **hand-rolled
-and duplicated** in `PurlActivity.updateUrls()`, `ClipboardActivity.getString()` and
-`OpenLinkActivity.getString()`. Change one, change all three.
+The editor and clipboard route both call the shared rebuilder. OpenLinkActivity
+forwards to the editor; its unused duplicate fast-clean/rebuild methods were removed.
+Editor keep/drop updates serialize the current occurrences without reparsing or
+reapplying defaults. Source changes/reset create fresh defaults; saved Activity state
+preserves selection, source, output edits, and detail visibility across recreation.
 
 ## Entry points (all declared in AndroidManifest.xml)
 

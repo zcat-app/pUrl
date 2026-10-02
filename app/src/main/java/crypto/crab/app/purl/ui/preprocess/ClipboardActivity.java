@@ -1,6 +1,7 @@
 package crypto.crab.app.purl.ui.preprocess;
 
 import static crypto.crab.app.purl.utils.ParseURLUtils.parseURLWithParams;
+import static crypto.crab.app.purl.utils.ParseURLUtils.rebuildURL;
 
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -13,7 +14,6 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
 import crypto.crab.app.purl.R;
-import crypto.crab.app.purl.url.UrlWithParams;
 
 
 public class ClipboardActivity extends AppCompatActivity {
@@ -50,31 +50,13 @@ public class ClipboardActivity extends AppCompatActivity {
             return;
         }
 
-        final var resultUrl = getString(processedURL);
+        final var resultUrl = rebuildURL(processedURL);
         final var clipData = ClipData.newPlainText("text", resultUrl);
         final var clipboardManager = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         clipboardManager.setPrimaryClip(clipData);
 
         Toast.makeText(this, resultUrl, Toast.LENGTH_SHORT).show();
         finish();
-    }
-
-    private static String getString(final UrlWithParams processedURL) {
-        var resultUrl = processedURL.baseUrl;
-        var paramCounter = 0;
-        for (final var parameter : processedURL.parameters) {
-            if (parameter.shouldBeAdded) {
-                if (paramCounter == 0) {
-                    resultUrl += "?";
-                }
-                if (paramCounter > 0 && parameter.key != null) {
-                    resultUrl += "&";
-                }
-                resultUrl += parameter.key + "=" + parameter.value;
-                ++paramCounter;
-            }
-        }
-        return resultUrl;
     }
 
 }

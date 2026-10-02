@@ -2,17 +2,16 @@ package crypto.crab.app.purl.url;
 
 import java.util.List;
 
-/**
- * Record like data holder for URL and its query string params
- */
+/** Parsed URL components. Selection belongs to each ordered parameter occurrence. */
 public class UrlWithParams {
-    //'base' URL without query string
     public final String baseUrl;
-    //collection of query string params
+    // Uninterpreted fragment including '#', or empty when absent/parsed as parameters.
+    public final String fragmentSuffix;
     public final List<Parameter> parameters;
 
-    public UrlWithParams(String baseUrl, List<Parameter> parameters) {
+    public UrlWithParams(String baseUrl, String fragmentSuffix, List<Parameter> parameters) {
         this.baseUrl = baseUrl;
+        this.fragmentSuffix = fragmentSuffix;
         this.parameters = parameters;
     }
 }

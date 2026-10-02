@@ -50,15 +50,23 @@ of a shared URL are outside pURL's control.
 Parameters default to dropped. Known-site rules retain parameters needed for the
 target content, such as a video identifier or search query. The user can override
 the selection, including deliberately keeping no parameters. Alternative cleaning
-modes require an explicit product decision.
+modes require an explicit product decision. Automatic defaults apply to each new
+original input and to an explicit reset. On the same input, manual choices—including
+an empty selection—survive output updates and Activity recreation. Changing the
+original URL resets choices to defaults for the new input; it never reuses old
+parameter values.
 
 ### C-3 Consistent output
 
 For the same input and selection, cleaning entry points must produce the same
 result. Rebuilding must respect the distinction between a server query and a
 fragment, including the intended support for parameter-like fragment content.
-The detailed parsing cases and unresolved fragment grammar are in the
-[cleaning design](design/cleaning.md).
+Selected parameter occurrences retain their input order, duplicates, raw encoding,
+and distinction between a valueless flag and an empty value. Ordinary fragments
+are preserved verbatim, including ones containing `?` or `=`. Only explicit
+host-specific rules interpret fragment content as parameters; kept fragment
+parameters remain after `#`, separate from any server query. The current Novinky.cz
+exception and extension criteria are in the [cleaning design](design/cleaning.md).
 
 ## Browsing and privacy
 

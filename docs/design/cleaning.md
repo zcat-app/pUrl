@@ -1,48 +1,85 @@
 # Cleaning and editor state
 
-Status: proposed design. Contract: [C-1](../SPEC.md#c-1-local-processing),
+Status: accepted P-003 behavior plus remaining proposals. Contract: [C-1](../SPEC.md#c-1-local-processing),
 [C-2](../SPEC.md#c-2-selection-policy), [C-3](../SPEC.md#c-3-consistent-output).
 
 ## Problem and evidence
 
-`ParseURLUtils` uses string splitting and matches known sites against the entire
-base URL. Rebuilding is duplicated in `PurlActivity`, `ClipboardActivity`, and
-`OpenLinkActivity`. Editor selection and automatic defaults can overwrite each other.
+Before P-003, `ParseURLUtils` split across query/fragment boundaries. Rebuilding
+was duplicated in `PurlActivity`, `ClipboardActivity`, and dormant OpenLinkActivity
+code. Editor selection and automatic defaults overwrote each other. Existing
+essential-parameter rules still match against the entire base URL.
 
 The 2026-10-01 review reported probe reproductions of lost fragments, `flag=null`,
 fragment parameters moved into the query, collapsed duplicates, stale values after
 editing, and an empty manual selection being repopulated. Source inspection also
-shows substring host matching and an unguarded null input. Reproduce the relevant
-case against the current tree before implementing a fix.
+showed substring host matching and an unguarded null input. P-003 reproduces and
+repairs the component/selection defects and guards null input; the broader
+essential-query host rules remain follow-up work.
 
-## Proposed approach
+## Accepted approach (P-003)
 
-Use one parser/rebuilder shared by all three entry points. Represent query and
-fragment separately. Retain raw encoding, parameter order, duplicate occurrences,
-and the distinction between a valueless parameter and an empty value. Match known
-sites against a parsed hostname with explicit domain boundaries.
+One pure-Java parser/rebuilder serves the editor and clipboard path. Open-link's
+active route forwards to the editor; its unused duplicate serializer is removed.
+Separate query parameters from ordinary fragments before splitting literal `&`
+and the first `=`. Retain raw encoding, parameter order, duplicate occurrences,
+and valueless versus empty values. Selection belongs to each occurrence, not a set
+of equal key/value pairs. Empty separator tokens remain independent occurrences if
+present among query tokens; an empty query delimiter alone is removed.
 
-Separate defaults for a new input from user choices on that input. An empty explicit
-selection is valid. Editing the source must not carry old parameter values or another
-host's rules into the new URL. Define when selections survive an edit using examples
-before choosing a state representation.
+Defaults apply only to a new original URL or explicit reset. On unchanged input,
+keep/drop updates only serialize the current selection. Any source edit resets to
+fresh defaults, refreshes visible rows, and discards old values. Saved Activity state
+retains source, selection by occurrence, manually edited output, and detail visibility.
 
-Keep the existing Java/Activity/XML structure. A JVM-testable helper is preferred;
-evaluate parser choices against raw round-trip behavior before adopting a URI library.
-Fixing each Activity separately may be useful for an urgent defect but perpetuates
-the consistency risk. New conservative/aggressive modes are a separate product change.
+### Fragment exceptions
+
+The user selected explicit host rules instead of the universal `=` heuristic.
+`FragmentQueryRules` contains the initial `novinky.cz` entry (domain and
+dot-delimited subdomains, case-insensitive, with optional trailing DNS dot).
+Match the parsed HTTP(S) host, never a substring in a path, userinfo, or another
+domain. Unparseable/partial authorities do not activate an exception.
+
+For an enabled host, recognize a flat fragment beginning with a nonempty `name=`;
+the first name must not contain `&`, `=`, `/`, `?`, or `#`. Parse that fragment as
+ordered parameters with the same keep/drop controls. All-dropped removes the
+fragment; kept values retain `#`, even when a server query is also present. Preserve
+ordinary anchors and route-style fragments (`#section`, `#/route?x=1`) unchanged.
+For all other hosts, preserve the complete fragment verbatim, even `#x=1`.
+
+The user supplied a Novinky article URL with
+`#dop_ab_variant=0&dop_id=40600317&dop_req_id=…&dop_source_zone_name=novinky.web.nexttoart`.
+Tests substitute a synthetic request ID. Independently, Novinky article links on
+[Seznam's homepage](https://www.seznam.cz/) on 2026-10-03 contained the same flat
+format, including `dop_source_zone_name=novinky.sznhp.box`, `source`, `seq_no`, and
+`utm_*` keys. This is evidence of syntax, not a claim that every key on that site is
+always dispensable. Manual controls can retain any occurrence.
+
+Add another host only with a representative URL, expected cleaned/kept results,
+and negative host/ordinary-anchor tests. Do not turn every fragment into a query.
+This preserves site-defined anchors and client routing on unrelated sites.
+
+### Remaining proposals
+
+Existing `FastCleanEnum` essential-query defaults, including first-match behavior,
+remain unchanged. Its broad base-URL substring matching is a known follow-up:
+replace it with explicit actual-host rules after defining supported domain variants.
+This ticket's strict host matching applies to the new fragment exception list.
+General scheme validation and shared-prose extraction remain separate from raw URL
+transformation. Null input is treated as empty to support editor/extra handling.
 
 ## Verification examples
 
-These are proposed acceptance examples to resolve and encode in tickets:
+P-003 acceptance examples (broader host-rule changes remain proposed):
 
 | Input/action | Expected result |
 | --- | --- |
 | Drop the query from `https://example.org/p?utm_source=x#section` | `https://example.org/p#section` |
 | Keep `flag` in `https://example.org/?flag` | Preserve `?flag`, without adding `=null` |
 | Keep both occurrences in `https://example.org/?a=1&a=1` | Preserve both occurrences and order |
-| Keep `x` in `https://example.org/#x=1` | Keep it in the fragment |
-| Use `youtube.com.evil.example`, or put `.google.` in a path | Do not apply another site's rule |
+| Keep `x` in `https://novinky.cz/#x=1` | Keep it in the fragment |
+| Clean `https://example.org/#x=1` | Preserve the opaque fragment unchanged |
+| Use `novinky.cz.evil.example`, or put `novinky.cz` in a path | Do not activate the fragment exception |
 | Drop the last automatically kept parameter | Keep the manual selection empty |
 | Edit a selected parameter value or change host | Never serialize the old value or host's selection |
 
@@ -51,11 +88,10 @@ cases. Check parity across editor, clipboard, and open-link routes. Device tests
 cover selection UI, text editing, incoming intents, and recreation; helper tests
 alone do not establish those behaviors.
 
-## Decisions before implementation
+## Remaining decisions
 
-- Define fragment-query recognition, including URLs containing both query and fragment.
-- Define selection preservation when input changes; cover repeated parameters explicitly.
-- Define supported input schemes and handling of null extras, malformed URLs, and shared
-  prose. Keep general text extraction separate from the pure URL transformation.
-- Investigate Android intent resolution on devices before selecting a manifest repair;
-  the historical host-filter explanation remains a hypothesis.
+- Define replacement host matching for all essential-query rules and domain variants.
+- Define supported input schemes and malformed URL/shared-prose handling beyond the
+  null-as-empty guard. Keep general text extraction separate from URL transformation.
+- Investigate Android intent resolution before changing registration; explicit router
+  tests do not settle the historical browser-filter hypothesis.

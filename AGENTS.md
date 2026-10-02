@@ -89,12 +89,13 @@ and archive import/export need device checks when those behaviors change. State
 which checks ran, failed, or were unavailable; a build is not runtime verification.
 For documentation-only changes, check instructions, paths, links, and the diff.
 
-The current JVM test is an Android Studio template. Device tests also include
-focused `WebActivityJavaScriptTest` regressions for viewer settings, lifecycle, and
-enabled-script POST body inspection. `NetworkLoggingTest` checks routine Logcat
+JVM tests include `ParseURLUtilsTest` regressions for raw URL components, selection,
+known defaults, and fragment exceptions, plus the original template. Device tests
+include `CleaningActivityTest` for editor state, clipboard, and explicit open-link
+routing, as well as `WebActivityJavaScriptTest` regressions for viewer settings,
+lifecycle, and enabled-script POST body inspection. `NetworkLoggingTest` checks routine Logcat
 privacy with synthetic traffic and both client configurations. This is not broad
 product coverage.
-`ParseURLUtils` is a good JVM-test starting point;
 `TextUtils.getTopic` needs Android context/resources and an appropriate test setup.
 
 ## Behavior to preserve
@@ -102,8 +103,10 @@ product coverage.
 - Parameters default to dropped (`Parameter.shouldBeAdded = false`). Known-site
   rules in `FastCleanEnum` keep essential parameters such as YouTube `v` or search
   `q`. Preserve manual keep/drop controls and the intended fragment-query support.
-  Rebuild logic is duplicated in `PurlActivity`, `ClipboardActivity`, and
-  `OpenLinkActivity`; inspect all three when changing cleaning behavior.
+  The editor and clipboard use `ParseURLUtils.rebuildURL`; OpenLinkActivity forwards
+  to the editor. Keep occurrence order/duplicates and query/fragment location.
+  Fragment exceptions belong in `FragmentQueryRules` with actual-host matching,
+  observed examples, and regressions; otherwise preserve the fragment verbatim.
 - Tor enabled but not ready must not fall back to direct network requests.
   Keep `torProtectedRestCalls()` gating and the selected OkHttp client. The
   application-context Tor service binding and process-lifetime service are

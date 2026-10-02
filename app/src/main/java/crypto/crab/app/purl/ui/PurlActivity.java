@@ -5,6 +5,7 @@ import static android.view.View.VISIBLE;
 
 import static crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW;
 import static crypto.crab.app.purl.utils.ParseURLUtils.parseURLWithParams;
+import static crypto.crab.app.purl.utils.ParseURLUtils.rebuildURL;
 import static crypto.crab.app.purl.utils.LanguageUtils.updateBaseContextLocale;
 import static crypto.crab.app.purl.utils.ViewUtils.URL_TO_PROCESS;
 import static crypto.crab.app.purl.utils.ViewUtils.isSafeContext;
@@ -24,13 +25,10 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import java.util.LinkedHashSet;
-import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.Objects;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.ui.web.WebActivity;
-import crypto.crab.app.purl.url.Parameter;
 import crypto.crab.app.purl.url.UrlWithParams;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
@@ -52,7 +50,7 @@ public class PurlActivity extends AppCompatActivity {
     private UrlWithParams urlWithParams;
     private String resultUrl;
     private String customMessage = "";
-    private Set<Parameter> addedParameters;
+    private boolean detailsVisible;
     private boolean isTriggeredFromOutside = false;
 
     private boolean automaticSwitch;
@@ -65,7 +63,6 @@ public class PurlActivity extends AppCompatActivity {
 
         context = this;
         dynamicLayout = findViewById(R.id.dynamicLayout);
-        addedParameters = new LinkedHashSet<Parameter>();
 
         originalUrl = "";
 
@@ -97,8 +94,11 @@ public class PurlActivity extends AppCompatActivity {
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                originalUrl = s.toString();
-                updateUrls();
+                final var nextUrl = s.toString();
+                if (urlWithParams == null || !Objects.equals(originalUrl, nextUrl)) {
+                    originalUrl = nextUrl;
+                    updateUrls();
+                }
             }
 
             @Override
@@ -140,7 +140,6 @@ public class PurlActivity extends AppCompatActivity {
                 editedURLEditText.setHint(R.string.hint);
                 originalUrlEditText.setEnabled(false);
                 refreshImageView.setOnClickListener(v -> {
-                    addedParameters.clear();
                     dynamicLayout.removeAllViews();
                     updateUrls();
                     showDetail();
@@ -157,33 +156,18 @@ public class PurlActivity extends AppCompatActivity {
     }
 
     private void updateUrls() {
+        // A changed source or explicit reset starts a new set of automatic defaults.
         urlWithParams = parseURLWithParams(originalUrl);
-        resultUrl = urlWithParams.baseUrl;
-        attentionImageView.setVisibility(urlWithParams.parameters.isEmpty()
-                ? GONE
-                : VISIBLE);
-
-        if (addedParameters.isEmpty()) {
-            addedParameters.addAll(urlWithParams.parameters.stream()
-                    .filter(parameter -> parameter.shouldBeAdded)
-                    .collect(Collectors.toList()));
+        attentionImageView.setVisibility(urlWithParams.parameters.isEmpty() ? GONE : VISIBLE);
+        updateOutput();
+        if (detailsVisible) {
+            createDetailLayout();
         }
+    }
 
-        if (!addedParameters.isEmpty()) {
-            resultUrl += "?";
-        }
-
-        var paramCounter = 0;
-        for (Parameter addedParameter : addedParameters) {
-            if (paramCounter > 0 && addedParameter.key != null) {
-                resultUrl += "&";
-            }
-            resultUrl += addedParameter.key + "=" + addedParameter.value;
-            ++paramCounter;
-        }
-
+    private void updateOutput() {
+        resultUrl = rebuildURL(urlWithParams);
         editedURLEditText.setText(resultUrl);
-        //originalUrlEditText.setText(originalUrl);
     }
 
     private void showDetail() {
@@ -228,6 +212,7 @@ public class PurlActivity extends AppCompatActivity {
 
     // -------------------------------------Detail--------------------------------------------
     private void createDetailLayout() {
+        detailsVisible = true;
         resetDynamicLayout();
         initDetail();
     }
@@ -271,7 +256,7 @@ public class PurlActivity extends AppCompatActivity {
             removeView.setId(View.generateViewId());
             addView.setId(View.generateViewId());
 
-            if (addedParameters.contains(parameter)) {
+            if (parameter.shouldBeAdded) {
                 setParamButtons(addView, removeView, true);
                 view.setBackground(getDrawable(R.drawable.background_green));
             }
@@ -282,17 +267,15 @@ public class PurlActivity extends AppCompatActivity {
 
             addView.setOnClickListener(v -> {
                 parameter.shouldBeAdded = true;
-                addedParameters.add(parameter);
                 setParamButtons(addView, removeView, parameter.shouldBeAdded);
                 view.setBackground(getDrawable(R.drawable.background_green));
-                updateUrls();
+                updateOutput();
             });
             removeView.setOnClickListener(v -> {
                 parameter.shouldBeAdded = false;
-                addedParameters.remove(parameter);
                 setParamButtons(addView, removeView, parameter.shouldBeAdded);
                 view.setBackground(getDrawable(R.drawable.background_red));
-                updateUrls();
+                updateOutput();
             });
 
             TextView nameTextView = view.findViewById(R.id.parameter_name);
@@ -340,6 +323,42 @@ public class PurlActivity extends AppCompatActivity {
         }
     }
 
+
+    @Override
+    protected void onSaveInstanceState(final Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putString("cleaning.source", originalUrl);
+        state.putString("cleaning.output", resultUrl);
+        state.putBoolean("cleaning.details", detailsVisible);
+        if (urlWithParams != null) {
+            final var selected = new boolean[urlWithParams.parameters.size()];
+            for (int i = 0; i < selected.length; i++) {
+                selected[i] = urlWithParams.parameters.get(i).shouldBeAdded;
+            }
+            state.putBooleanArray("cleaning.selected", selected);
+        }
+    }
+
+    @Override
+    protected void onRestoreInstanceState(final Bundle state) {
+        super.onRestoreInstanceState(state);
+        originalUrlEditText.setText(state.getString("cleaning.source", ""));
+        originalUrl = originalUrlEditText.getText().toString();
+        urlWithParams = parseURLWithParams(originalUrl);
+        final var selected = state.getBooleanArray("cleaning.selected");
+        if (selected != null && selected.length == urlWithParams.parameters.size()) {
+            for (int i = 0; i < selected.length; i++) {
+                urlWithParams.parameters.get(i).shouldBeAdded = selected[i];
+            }
+        }
+        attentionImageView.setVisibility(urlWithParams.parameters.isEmpty() ? GONE : VISIBLE);
+        updateOutput();
+        editedURLEditText.setText(state.getString("cleaning.output", resultUrl));
+        detailsVisible = state.getBoolean("cleaning.details");
+        if (detailsVisible) {
+            createDetailLayout();
+        }
+    }
 
     @Override
     protected void onPause() {

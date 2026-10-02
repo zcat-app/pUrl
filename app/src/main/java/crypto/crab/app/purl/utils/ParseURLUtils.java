@@ -1,70 +1,68 @@
 package crypto.crab.app.purl.utils;
 
 import java.util.ArrayList;
-import java.util.regex.Pattern;
+import java.util.List;
 
 import crypto.crab.app.purl.enums.FastCleanEnum;
 import crypto.crab.app.purl.url.Parameter;
 import crypto.crab.app.purl.url.UrlWithParams;
 
-/**
- * Util class used to process and divide address and query string params.
- */
+/** Local, raw URL component parsing and selection-aware rebuilding. */
 public final class ParseURLUtils {
-    private static final String PARAMETER_REGEX= "([^&=]+)(=([^&]*))?";
-    private static final Pattern PARAMETER_PATTERN = Pattern.compile(PARAMETER_REGEX);
-
-    /**
-     * Divides URL to address part and to query string part stored in {@link UrlWithParams}
-     *
-     * @param url
-     * @return {@link UrlWithParams}
-     */
-    public static UrlWithParams parseURLWithParams(final String url) {
-        final var parameterIndex = findIndexOfStartOfParameters(url);
-        final var parameterList = new ArrayList<Parameter>();
-
-        if (parameterIndex < 1) {
-            return new UrlWithParams(url, parameterList);
+    public static UrlWithParams parseURLWithParams(final String input) {
+        final var url = input == null ? "" : input;
+        final var fragmentIndex = url.indexOf('#');
+        final var beforeFragment = fragmentIndex < 0 ? url : url.substring(0, fragmentIndex);
+        var fragmentSuffix = fragmentIndex < 0 ? "" : url.substring(fragmentIndex);
+        final var queryIndex = beforeFragment.indexOf('?');
+        final var baseUrl = queryIndex < 0 ? beforeFragment : beforeFragment.substring(0, queryIndex);
+        final var parameters = new ArrayList<Parameter>();
+        if (queryIndex >= 0) {
+            parseParameters(beforeFragment.substring(queryIndex + 1), false, parameters);
         }
-
-        final var baseUrl = url.substring(0, parameterIndex);
-        final var paramString = url.substring(parameterIndex+ 1);
-
-        final var paramMatcher = PARAMETER_PATTERN.matcher(paramString);
-        while (paramMatcher.find()) {
-            final var key = paramMatcher.group(1); //extract key
-            final var value = paramMatcher.group(3); //extract value
-
-            parameterList.add(new Parameter(key, value));
+        if (!fragmentSuffix.isEmpty()
+                && FragmentQueryRules.usesFragmentParameters(baseUrl, fragmentSuffix.substring(1))) {
+            parseParameters(fragmentSuffix.substring(1), true, parameters);
+            fragmentSuffix = "";
         }
-
-        return enableParametersFromKnownURLs(new UrlWithParams(baseUrl, parameterList));
+        return enableParametersFromKnownURLs(new UrlWithParams(baseUrl, fragmentSuffix, parameters));
     }
 
-    /**
-     * Finds index of the first character where query string starts (~ first occurrence of the '?',
-     * or in some cases even '#').
-     *
-     * @param url
-     * @return
-     */
-    private static int findIndexOfStartOfParameters(final String url) {
-        final var questionMarkIndex = url.indexOf('?');
-        if (questionMarkIndex > -1) {
-            return questionMarkIndex;
+    private static void parseParameters(final String raw, final boolean inFragment,
+                                        final List<Parameter> parameters) {
+        if (raw.isEmpty()) {
+            return;
         }
-
-        // some fucked up websites use fragment symbol # for query string
-        // use this workaround to find if it is query string (with any key=value elements),
-        // or if it is just fragment
-        if (url.contains("=")) {
-            final var substringBeforeParameter = url.substring(0, url.indexOf("="));
-            final var hashtagBeforeParameter = substringBeforeParameter.indexOf('#');
-            return hashtagBeforeParameter;
+        // Split only literal delimiters: never decode/re-encode values or reorder occurrences.
+        for (final var token : raw.split("&", -1)) {
+            final var equalsIndex = token.indexOf('=');
+            parameters.add(new Parameter(equalsIndex < 0 ? token : token.substring(0, equalsIndex),
+                    equalsIndex < 0 ? null : token.substring(equalsIndex + 1), inFragment));
         }
+    }
 
-        return -1;
+    public static String rebuildURL(final UrlWithParams parsed) {
+        final var result = new StringBuilder(parsed.baseUrl);
+        appendSelected(result, parsed.parameters, false);
+        result.append(parsed.fragmentSuffix);
+        appendSelected(result, parsed.parameters, true);
+        return result.toString();
+    }
+
+    private static void appendSelected(final StringBuilder result, final List<Parameter> parameters,
+                                       final boolean inFragment) {
+        var first = true;
+        for (final var parameter : parameters) {
+            if (!parameter.shouldBeAdded || parameter.inFragment != inFragment) {
+                continue;
+            }
+            result.append(first ? (inFragment ? '#' : '?') : '&');
+            result.append(parameter.key);
+            if (parameter.value != null) {
+                result.append('=').append(parameter.value);
+            }
+            first = false;
+        }
     }
 
     // Get URL with allowed 'white-listed' query strings (usually necessary to load the correct content)

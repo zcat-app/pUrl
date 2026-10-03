@@ -50,6 +50,10 @@ elif args[-2:] == ['emu', 'kill']:
     os.kill(int((state / 'emulator.pid').read_text()), signal.SIGTERM)
 elif 'getprop' in args: print('1')
 elif 'wm' in args: print('fixture display')
+elif 'logcat' in args:
+    assert (state / 'running').exists()
+    assert '-d' in args and 'PurlCoverage:I' in args
+    (state / 'diagnostics-captured').touch()
 ''')
         self.write("jdk/bin/java", "#!/bin/sh\necho 'java.specification.version = 25' >&2\n")
         self.write("gradlew", r'''#!/usr/bin/env python3
@@ -60,11 +64,18 @@ connected = any(arg.startswith(':app:connected') for arg in sys.argv)
 if os.environ.get('PURL_FIXTURE_RELEASE') == '1':
     assert '--init-script' in sys.argv
     assert (':app:connectedReleaseAndroidTest' if connected else ':app:assembleRelease') in sys.argv
-if connected: assert os.environ['ANDROID_SERIAL'] == 'emulator-5556'
+if connected:
+    assert os.environ['ANDROID_SERIAL'] == 'emulator-5556'
+    (state / 'device-args').write_text('\n'.join(sys.argv[1:]))
 (state / ('device-called' if connected else 'build-called')).touch()
 assert '--no-daemon' in sys.argv and '--max-workers=2' in sys.argv
 assert (state / 'running').exists() == connected
 mode = os.environ['PURL_FIXTURE_MODE']
+if connected:
+    variant = 'release' if os.environ.get('PURL_FIXTURE_RELEASE') == '1' else 'debug'
+    report = state / 'app/build/outputs/androidTest-results/connected' / variant / 'TEST-fixture.xml'
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text('<testsuites tests="1" failures="' + ('1' if mode == 'xml-fail' else '0') + '" errors="0" skipped="0"/>')
 sys.exit(7 if mode == ('device-fail' if connected else 'build-fail') else 0)
 ''')
         # A fake memory reading allows safe, low-cost refusal/cleanup tests even
@@ -90,10 +101,10 @@ esac
     def tearDown(self):
         self.temp.cleanup()
 
-    def run_fixture(self, mode, *, threshold="8192", release=False):
+    def run_fixture(self, mode, *, threshold="8192", release=False, profile='--smoke'):
         self.env.update(PURL_FIXTURE_MODE=mode, PURL_MIN_AVAILABLE_MIB=threshold,
                         PURL_FIXTURE_RELEASE='1' if release else '0')
-        result = subprocess.run([str(self.root / 'scripts/test-local.sh'), '--release' if release else '--smoke'],
+        result = subprocess.run([str(self.root / 'scripts/test-local.sh'), '--release' if release else profile],
                                 env=self.env, text=True, capture_output=True, timeout=40)
         self.assertFalse((self.root / 'running').exists(), result.stdout + result.stderr)
         if (self.root / 'emulator.pid').exists():
@@ -137,6 +148,31 @@ esac
         result = self.run_fixture('success')
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertTrue((self.root / 'device-called').exists())
+
+    def test_isolated_profiles_select_one_probe_and_capture_before_cleanup(self):
+        for profile, test_class, flag in (
+                ('--tor-readiness', 'TorNativeReadinessTest', 'purlNativeReadiness'),
+                ('--tor-coverage', 'TorCoverageTest', 'purlCoverageProbe')):
+            with self.subTest(profile=profile):
+                (self.root / 'diagnostics-captured').unlink(missing_ok=True)
+                result = self.run_fixture('device-fail', profile=profile)
+                self.assertNotEqual(0, result.returncode)
+                args = (self.root / 'device-args').read_text().splitlines()
+                self.assertIn('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.tor.' + test_class, args)
+                self.assertIn('-Pandroid.testInstrumentationRunnerArguments.' + flag + '=true', args)
+                self.assertTrue((self.root / 'diagnostics-captured').exists())
+
+    def test_regular_suite_excludes_isolated_probes(self):
+        result = self.run_fixture('success', profile='--full')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        args = (self.root / 'device-args').read_text().splitlines()
+        self.assertIn('-Pandroid.testInstrumentationRunnerArguments.notAnnotation='
+                      'crypto.crab.app.purl.tor.IsolatedTorProbe', args)
+
+    def test_xml_failure_is_not_hidden_by_successful_gradle_exit(self):
+        result = self.run_fixture('xml-fail')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('Selected device checks did not all pass', result.stderr)
 
 
 if __name__ == '__main__':

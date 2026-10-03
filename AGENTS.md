@@ -109,7 +109,11 @@ opens a synthetic legacy database and checks preservation and writes;
 production Tor port unavailable; it does not verify native-service/circuit readiness.
 `TorStartupTest` covers controlled readiness, deadlines, lifecycle and explicit recovery
 without replay. `TorNativeStartupTest` is an opt-in, isolated real-native failure
-probe (`purlNativeProbe=true`), deliberately skipped in the ordinary suite.
+probe (`purlNativeProbe=true`). `TorNativeReadinessTest` checks network-enabled native
+readiness and controlled DisableNetwork recovery (`--tor-readiness`). `TorCoverageTest`
+records local browser transport observations and test-only control experiments
+(`--tor-coverage`); a passing investigation does not mean every path is protected.
+The local runner excludes these isolated probes from ordinary suites.
 This is not broad product coverage.
 `TextUtils.getTopic` needs Android context/resources and an appropriate test setup.
 
@@ -132,6 +136,11 @@ This is not broad product coverage.
 - Preserve WebView request interception through OkHttp and request-body support
   from the request-inspector dependency. Do not assume it intercepts all possible
   WebView traffic; local archive paths and upstream limitations need care.
+  [P-007 measurements](docs/verification/P-007-tor-coverage.md) found native
+  WebSocket/worker direct TCP attempts and WebRTC direct STUN with Tor selected,
+  including unavailable-Tor state. The test-only proxy experiment still allowed
+  STUN. These gaps require a separate accepted fix; native readiness is not a
+  browser-wide routing guarantee.
 - Use shared intent-extra constants. In particular, opening the viewer requires
   `WebActivity.URL_TO_LOAD_IN_WEBVIEW`; no URL selects archive-import mode.
 - Address-book objects returned by `UrlRecordDao` are detached Realm copies. For

@@ -22,6 +22,28 @@ That review also reported that the bundled inspector constructor re-enables
 JavaScript after the preference is applied, while HTTP body logging is enabled
 unconditionally. Recheck the exact bundled dependency when reproducing these issues.
 
+## Measured native browser gaps (P-007)
+
+[The verification record](../verification/P-007-tor-coverage.md) separates native
+readiness from browser coverage. Both native versions passed controlled readiness
+and DisableNetwork recovery on the recorded emulator. The candidate dependency is
+0.4.9.13; broader compatibility remains separate work.
+
+The local browser fixture found native WebSocket/worker direct TCP attempts and
+WebRTC STUN outside the selected Tor transport, including controlled failure.
+Native network-load blocks left WebSocket/STUN direct; a test-only browser SOCKS
+override routed the measured native TCP attempts but still left STUN direct.
+No production mitigation follows automatically from these investigation results.
+
+The user selected **optional JavaScript with explicit informed choice in Tor mode**.
+A popup recommends scripts off before they can execute; choosing scripts on must
+explain the native bypass risk and show reduced protection. Ordinary browsing
+retains its existing controls. P-009 implements this choice; a warning is not a
+network enforcement mechanism. Native TCP routing still needs a coordinator and
+lifecycle/worker/provider tests before production adoption. JavaScript-off alone
+must not be described as browser-wide protection or anonymity. A mutable injected
+JavaScript wrapper is not an accepted network security boundary.
+
 ## Proposed separation of responsibilities
 
 | Owner | Responsibility |

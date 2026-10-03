@@ -109,6 +109,12 @@ renders literally as the text `Failed request` in the WebView — that string co
   Requests using `context://` or `file://` return null for platform local/archive handling,
   bypassing the parent client's request logger.
   This design is not proof that every kind of WebView traffic is intercepted.
+  [P-007's API 36/WebView 133 investigation](verification/P-007-tor-coverage.md)
+  observed proxied document/resources/frame/XHR/redirect traffic, but native
+  WebSocket and worker-registration direct TCP attempts and direct WebRTC STUN,
+  including after controlled Tor failure. A test-only browser SOCKS override
+  routed the measured native TCP attempts but left STUN direct. No production
+  browser-wide proxy or UDP control has been installed by that investigation.
   Client construction precedes final user settings and loading, because the bundled
   inspector enables JavaScript/DOM storage in its constructor. Inspector 1.1.4
   registers a document-start script on supported WebViews, with an `onPageStarted`
@@ -120,8 +126,10 @@ renders literally as the text `Failed request` in the WebView — that string co
 
   The third-party `Android-Request-Inspector-WebView` is there for a specific reason: the stock
   `WebViewClient` does not expose request bodies, so POST/PUT requests could not be replayed through
-  the Tor-proxied OkHttp client. The previous guide records iframe limitations;
-  upstream behavior was not rechecked during this setup.
+  the Tor-proxied OkHttp client. The previous guide records iframe limitations.
+  Inspector 1.1.4's callbacks do not categorically exclude frames; P-007 observed
+  a proxied same-origin frame and its script message. Cross-origin/frame body
+  fidelity remains unverified.
 
   The debug panel builds on this: when the debug switch is on, `runOrDebug()` blocks the request
   thread on a `lock` object at each checkpoint (30 s timeout), and STEP/DROP/RUN/RELOAD buttons

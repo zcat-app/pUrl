@@ -29,6 +29,7 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 
 /** Run alone in a fresh app process with -e purlNativeProbe true. No public circuit claim. */
+@IsolatedTorProbe
 public class TorNativeStartupTest {
     @Test
     public void disabledNativeNetworkFailsWithinDeadlineAndViewerStaysResponsive() throws Exception {

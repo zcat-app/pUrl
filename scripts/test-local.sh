@@ -6,8 +6,8 @@ repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo_dir"
 mode=${1:---full}
 case "$mode" in
-    --check|--smoke|--full|--release) ;;
-    *) echo "Usage: $0 [--check|--smoke|--full|--release]" >&2; exit 2 ;;
+    --check|--smoke|--full|--release|--tor-readiness|--tor-coverage) ;;
+    *) echo "Usage: $0 [--check|--smoke|--full|--release|--tor-readiness|--tor-coverage]" >&2; exit 2 ;;
 esac
 [[ $# -le 1 ]] || { echo "Only one mode is supported." >&2; exit 2; }
 
@@ -43,7 +43,7 @@ check_devices
 "$emulator" -accel-check
 if [[ "$mode" == --check ]]; then
     echo "Preflight passed. No build or emulator was started."
-    echo "Run limits: 6 GiB RAM / 512 MiB swap / 300% CPU; Gradle 2 workers; emulator 2 cores / 2048 MiB / GPU auto."
+    echo "Run limits: 6 GiB RAM / 512 MiB swap / 300% CPU; Gradle 2 workers; emulator 2 cores / requested 2048 MiB / GPU auto (guest may enforce a higher floor)."
     exit 0
 fi
 
@@ -75,6 +75,10 @@ cleanup() {
     local result=$?
     trap - EXIT INT TERM
     if [[ -n "$emulator_pid" ]] && kill -0 "$emulator_pid" 2>/dev/null; then
+        if [[ "$mode" == --tor-readiness || "$mode" == --tor-coverage ]]; then
+            timeout 5 "$adb" -s "$serial" logcat -d -v threadtime \
+                -s PurlNativeReady:I PurlCoverage:I AndroidRuntime:E > "$run_dir/probe-logcat.txt" 2>&1 || true
+        fi
         timeout 5 "$adb" -s "$serial" emu kill >/dev/null 2>&1 || true
         for ((i=0; i<10; i++)); do
             kill -0 "$emulator_pid" 2>/dev/null || break
@@ -170,7 +174,36 @@ echo "Phase 3: connected tests ($mode); emulator stops on completion or failure.
 test_args=()
 if [[ "$mode" == --smoke ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.ui.web.WebActivityJavaScriptTest#javascriptOnExecutesScriptsAndPreservesPostBodyInspection')
+elif [[ "$mode" == --tor-readiness ]]; then
+    test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.tor.TorNativeReadinessTest'
+                '-Pandroid.testInstrumentationRunnerArguments.purlNativeReadiness=true')
+elif [[ "$mode" == --tor-coverage ]]; then
+    test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.tor.TorCoverageTest'
+                '-Pandroid.testInstrumentationRunnerArguments.purlCoverageProbe=true')
+else
+    # Isolated probes have separate profiles and must not share a process with the regular suite.
+    test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.tor.IsolatedTorProbe')
 fi
 export ANDROID_SERIAL="$serial"
 timeout --kill-after=15s 10m "${gradle[@]}" ":app:connected${variant}AndroidTest" "${test_args[@]}" \
     > "$run_dir/device-tests.log" 2>&1
+# A successful Gradle exit can still export assumption failures. Check actual selected outcomes.
+python3 - "app/build/outputs/androidTest-results/connected/${variant,,}" <<'PY'
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+
+reports = list(Path(sys.argv[1]).glob('TEST*.xml'))
+if not reports:
+    raise SystemExit('ERROR: No connected-test XML result was produced.')
+tests = failures = errors = skipped = 0
+for report in reports:
+    root = ET.parse(report).getroot()
+    tests += int(root.get('tests', 0))
+    failures += int(root.get('failures', 0))
+    errors += int(root.get('errors', 0))
+    skipped += int(root.get('skipped', 0))
+print(f'Device results: {tests} tests, {failures} failures, {errors} errors, {skipped} skipped.')
+if tests == 0 or failures or errors or skipped:
+    raise SystemExit('ERROR: Selected device checks did not all pass; inspect individual XML outcomes.')
+PY

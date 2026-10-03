@@ -10,8 +10,8 @@ appcompat = "1.8.0"
 material = "1.14.0"
 okhttp = "5.5.0"
 realmGradlePlugin = "10.19.0"
-# Native 0.4.9.13 startup failed the P-005 device probe; see ticket before upgrading.
-torAndroid = "0.4.8.12"
+# Native readiness and controlled recovery comparison: docs/verification/P-007-tor-coverage.md.
+torAndroid = "0.4.9.13"
 webkit = "1.17.1"
 
 [libraries]

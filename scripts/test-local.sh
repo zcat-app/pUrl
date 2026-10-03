@@ -12,6 +12,11 @@ esac
 [[ $# -le 1 ]] || { echo "Only one mode is supported." >&2; exit 2; }
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
+gpu=${PURL_TEST_GPU-auto}
+case "$gpu" in
+    auto|host) ;;
+    *) fail "PURL_TEST_GPU must be auto or host." ;;
+esac
 sdk_dir=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-"$HOME/Android/Sdk"}}
 export ANDROID_HOME="$sdk_dir"
 export JAVA_HOME=${PURL_TEST_JAVA_HOME:-/usr/lib/jvm/java-25-openjdk-amd64}
@@ -41,9 +46,10 @@ java_version=$("$JAVA_HOME/bin/java" -XshowSettings:properties -version 2>&1 | a
 check_memory
 check_devices
 "$emulator" -accel-check
+echo "Requested emulator GPU mode: $gpu (inspect emulator.log for the actual renderer)."
 if [[ "$mode" == --check ]]; then
     echo "Preflight passed. No build or emulator was started."
-    echo "Run limits: 6 GiB RAM / 512 MiB swap / 300% CPU; Gradle 2 workers; emulator 2 cores / requested 2048 MiB / GPU auto (guest may enforce a higher floor)."
+    echo "Run limits: 6 GiB RAM / 512 MiB swap / 300% CPU; Gradle 2 workers; emulator 2 cores / requested 2048 MiB / GPU $gpu (guest may enforce a higher floor)."
     exit 0
 fi
 
@@ -97,6 +103,7 @@ cleanup() {
     fi
     {
         echo "exit_code=$result"
+        echo "gpu_mode_requested=$gpu"
         echo "cgroup_memory_peak_bytes=$(cat "$cgroup_dir/memory.peak")"
         echo "memory_events:"
         cat "$cgroup_dir/memory.events"
@@ -151,7 +158,7 @@ PY
 echo "Phase 2: start the emulator and wait for boot."
 # Emulator 37.2+ supports automatic renderer selection with -no-window.
 "$emulator" -avd "$avd" -port 5556 -cores 2 -memory 2048 \
-    -gpu auto -no-window -no-audio -no-snapshot \
+    -gpu "$gpu" -no-window -no-audio -no-snapshot \
     -camera-back none -camera-front none > "$run_dir/emulator.log" 2>&1 &
 emulator_pid=$!
 echo "$emulator_pid" > "$run_dir/emulator.pid"

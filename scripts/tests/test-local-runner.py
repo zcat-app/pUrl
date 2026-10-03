@@ -30,6 +30,7 @@ if '-list-avds' in sys.argv:
     print('Medium_Phone_API_36.0'); sys.exit(0)
 if '-accel-check' in sys.argv:
     print('fixture acceleration check'); sys.exit(0)
+(state / 'emulator-args').write_text('\n'.join(sys.argv[1:]))
 (state / 'emulator.pid').write_text(str(os.getpid()))
 (state / 'running').touch()
 def stop(*args):
@@ -91,6 +92,7 @@ esac
                         PATH=str(self.root / "bin") + os.pathsep + os.environ['PATH'])
         self.env.pop('PURL_TEST_SCOPE', None)
         self.env.pop('PURL_MIN_AVAILABLE_MIB', None)
+        self.env.pop('PURL_TEST_GPU', None)
 
     def write(self, relative, content):
         path = self.root / relative
@@ -148,6 +150,28 @@ esac
         result = self.run_fixture('success')
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertTrue((self.root / 'device-called').exists())
+        args = (self.root / 'emulator-args').read_text().splitlines()
+        self.assertEqual('auto', args[args.index('-gpu') + 1])
+        self.assertIn('gpu_mode_requested=auto', result.stdout)
+
+    def test_host_gpu_reaches_emulator_and_is_reported(self):
+        self.env['PURL_TEST_GPU'] = 'host'
+        result = self.run_fixture('success')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        args = (self.root / 'emulator-args').read_text().splitlines()
+        self.assertEqual('host', args[args.index('-gpu') + 1])
+        self.assertIn('Requested emulator GPU mode: host', result.stdout)
+        self.assertIn('gpu_mode_requested=host', result.stdout)
+
+    def test_invalid_gpu_never_builds_or_launches(self):
+        for gpu in ('', 'HOST', 'swiftshader', 'host -no-window'):
+            with self.subTest(gpu=gpu):
+                self.env['PURL_TEST_GPU'] = gpu
+                result = self.run_fixture('success')
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn('PURL_TEST_GPU must be auto or host', result.stderr)
+                self.assertFalse((self.root / 'build-called').exists())
+                self.assertFalse((self.root / 'emulator.pid').exists())
 
     def test_isolated_profiles_select_one_probe_and_capture_before_cleanup(self):
         for profile, test_class, flag in (

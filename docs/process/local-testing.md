@@ -71,10 +71,12 @@ with those settings through Device Manager; the runner does not rewrite AVD file
 The display size in particular comes from the selected AVD.
 
 At launch the runner requests 2 cores/2048 MiB, headless operation, no snapshots,
-no audio/cameras, and port 5556. Emulator 37.2.12 uses `-gpu auto` for
-automatic GPU selection while headless. On the current API 36 AVD, emulator
-37.2.12 raises the requested guest RAM to 2560 MiB; the 6 GiB host scope cap still
-applies. The actual renderer and RAM adjustment are recorded in
+no audio/cameras, and port 5556. `PURL_TEST_GPU` accepts only `auto` (the default)
+or `host`; other values, including an explicitly empty value, fail before work.
+Emulator 37.2.12 supports automatic GPU selection while headless. On the current
+API 36 AVD it raises the requested guest RAM to 2560 MiB; the 6 GiB host scope cap
+still applies. The requested GPU mode is reported during preflight and in the run
+summary. The actual renderer and RAM adjustment are recorded in
 `emulator.log`; automatic selection is not proof of hardware rendering. If a future
 emulator rejects this mode, update and verify the runner instead of silently falling
 back to software. KVM acceleration must be usable.
@@ -83,6 +85,61 @@ The upgraded build needs SDK platform `android-37.1`; the test guest remains API
 Keep generated AVD data and SDK paths out of Git. No additional system image is
 installed by this setup. Tests run without a visible window; this does not replace
 manual layout/accessibility checks or checks on other Android versions.
+
+### Opt-in NVIDIA host rendering
+
+The Ubuntu/X11 hybrid Intel/NVIDIA workstation has a bounded, process-local
+NVIDIA launch recipe. A genuine `glxinfo` utility must be available in the command's
+`PATH`. The local evidence used the official Ubuntu `mesa-utils-bin` utility
+unpacked under ignored `.scratch/gpu-tools/`, with `bin/glxinfo` pointing to it.
+That directory is a local prerequisite, not a checked-in tool; use the location of
+your verified utility. Run the probe in the same graphical session as the runner:
+
+```bash
+env PATH="$PWD/.scratch/gpu-tools/bin:$PATH" \
+  __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia \
+  __VK_LAYER_NV_optimus=NVIDIA_only timeout 10 glxinfo -B
+```
+
+Continue only if the probe succeeds and reports the intended NVIDIA renderer.
+Use the same process-only environment for `--check`, then one `--smoke` run:
+
+```bash
+env PATH="$PWD/.scratch/gpu-tools/bin:$PATH" \
+  __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia \
+  __VK_LAYER_NV_optimus=NVIDIA_only ANDROID_EMULATOR_FEATURES=-Vulkan \
+  PURL_TEST_GPU=host \
+  scripts/test-local.sh --check
+env PATH="$PWD/.scratch/gpu-tools/bin:$PATH" \
+  __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia \
+  __VK_LAYER_NV_optimus=NVIDIA_only ANDROID_EMULATOR_FEATURES=-Vulkan \
+  PURL_TEST_GPU=host \
+  scripts/test-local.sh --smoke
+```
+
+Verify the actual GLES device and Vulkan enabled/disabled state in `emulator.log`, the device-test
+result, resource counters, and owned-emulator cleanup before using this profile
+for a full suite. Keep runs serialized. These commands do not edit global driver,
+environment, or AVD settings, and retain every runner resource/cleanup guard.
+Omit `PURL_TEST_GPU` to return to automatic selection.
+
+In the 2026-10-03 local investigation, auto still selected software after `glxinfo`
+became available. A host trial without the aligned offload environment selected
+different Vulkan/GLES GPUs and crashed before boot; that observation does not
+establish the cause. A temporary host runner using the NVIDIA offload variables without
+`ANDROID_EMULATOR_FEATURES=-Vulkan` selected
+NVIDIA RTX 4050 for both and passed smoke 1/1 and full 23/23. Those runs establish
+a working local recipe, not general stability, memory savings, or the cause of
+earlier System UI failures. A subsequent P-009 run also crashed with aligned
+NVIDIA rendering. A bounded rerun with process-only
+`ANDROID_EMULATOR_FEATURES=-Vulkan` completed the suite without a host crash
+(two application/test failures remained for correction). This disables guest
+Vulkan while retaining NVIDIA GLES; it is a troubleshooting option, not a stability
+guarantee. The emulator documents this environment variable in `-help-feature`;
+Android documents disabling Vulkan for browser rendering problems in its
+[troubleshooting guide](https://developer.android.com/studio/run/emulator-troubleshooting#cannot_open_webpage_correctly). The final checked-in host profile with Vulkan disabled passed its smoke1/1;
+NVIDIA GLES was observed, with no high/max/OOM events and owned cleanup. See the
+verification and review gates in [P-010](../plan/tickets/P-010-emulator-gpu.md).
 
 The runner's refusal and cleanup paths can be checked without a real emulator:
 
@@ -96,7 +153,9 @@ only their memory-availability reading. Run them while port 5556 is free; they c
 low-memory refusal, live-port refusal, build failure, device failure, successful
 cleanup, release-task/owned-device selection, isolated probe selection, and
 diagnostic capture before cleanup after a probe failure.
-They also check that a successful Gradle exit cannot hide a failing XML result.
+They also check default/host GPU arguments and reporting, invalid GPU rejection
+before build or emulator launch, and that a successful Gradle exit cannot hide a
+failing XML result.
 
 ## Evidence and cleanup
 

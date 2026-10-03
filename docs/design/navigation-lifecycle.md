@@ -150,3 +150,30 @@ policy first; then test a one-use registry whose failed claims cannot consume ne
 work and whose internal carriers are distinct from user navigation. Neither this
 investigation nor P016 establishes browser document provenance. The measured
 provider does not support the newer experimental navigate/navigation-listener APIs.
+
+
+## Redirect referrer enforcement (P-022)
+
+The user selected focused original-viewer repairs after the P-021 comparison.
+P-022 adds per-call referrer state beside the existing cookie interceptor, covering
+both top-level and resource calls. This precedes further renderer-origin work.
+The initial captured header stays unchanged; a followed request can only retain,
+reduce or remove the previously sent referrer. A later permissive response cannot
+restore removed header/path/query information. Cookie authority, selected transport,
+request bodies and cancellation ownership are unchanged.
+
+The [Referrer Policy algorithm](https://w3c.github.io/webappsec-referrer-policy/#set-requests-referrer-policy-on-redirect)
+updates policy from redirect responses before the next request. Recognize the eight
+policy tokens, taking the last recognized value across repeated/comma-separated
+headers; absent or unrecognized values leave policy unchanged. The implementation
+compares source-referrer and target origins, not initial-request and target origins.
+
+The inspector does not provide the document's effective policy. Before an explicit
+redirect policy is received, preserve existing forwarding. The user's authentication
+compatibility concern narrowed this slice: do not infer an extra default restriction.
+Under strict policies, HTTPS-to-HTTP is conservatively a downgrade even for local addresses. Once an explicit policy is known, followed headers exclude credentials/fragments;
+invalid or multiple referrers (including conservatively rejected literal commas)
+are omitted. No DOM referrer correction, authenticated
+document identity, full browser policy inheritance or native traffic coverage is
+claimed. Wire and real-viewer checks belong to
+[P-022](../plan/tickets/P-022-redirect-referrer.md).

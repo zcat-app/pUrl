@@ -165,6 +165,16 @@ and is dismissed when the viewer leaves the foreground or starts another navigat
 Queued notices from an earlier navigation or lifecycle must not appear on a newer
 page or after resumption.
 
+### B-7 Redirect referrer privacy
+
+The HTTP adapter must apply redirect response referrer limits before the followed
+request is sent. Preserve the initial WebView-supplied header; never invent an
+absent referrer or restore header/path/query information removed earlier in that
+call. When the source policy is unavailable and no redirect policy is supplied,
+preserve existing forwarding rather than infer an additional restriction.
+This does not establish full browser policy inheritance or correct DOM referrer
+and renderer-origin behavior; those limitations remain explicit.
+
 ## Saved data and presentation
 
 ### D-1 Data preservation

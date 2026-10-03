@@ -202,6 +202,12 @@ Top-level response Set-Cookie lines from the initial origin are stored individua
 with bounded callback confirmation; subresource/XHR and cross-origin storage are
 not enabled by this path. Failure must not replay a call or choose direct transport.
 The original selected client remains the identity used by the Tor generation gate.
+`RedirectReferrerPolicy` also tracks referrer limits per call in both interceptor
+paths. The first exchange preserves WebView's supplied header; redirect response
+policies constrain subsequent headers without restoring information already removed.
+Until an explicit redirect policy is known, follow-ups preserve existing forwarding;
+the source document policy is unavailable and no additional default is inferred. This changes wire headers, not the renderer's URL/origin or DOM referrer.
+See [P-022](plan/tickets/P-022-redirect-referrer.md) for validation and limits.
 See [P-014](plan/tickets/P-014-session-cookies.md) for implementation evidence and
 cookie-store timeout/replacement limits (one already-submitted native write can
 finish after timeout; no request replay follows). URL matching is not full browser SameSite,

@@ -18,7 +18,7 @@ import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 
-/** Scopes redirected credentials, optionally accepting original-site top-level response cookies. */
+/** Scopes redirected credentials and referrers, optionally accepting original-site page cookies. */
 public final class RedirectCookieUtils {
     public static Call createCall(final OkHttpClient selectedClient, final Request original) {
         return createCall(selectedClient, original, () -> { });
@@ -27,13 +27,18 @@ public final class RedirectCookieUtils {
     public static Call createCall(final OkHttpClient selectedClient, final Request original,
                                   final Runnable onCookiesBlocked) {
         final var firstExchange = new AtomicBoolean(true);
+        final var referrer = new RedirectReferrerPolicy();
         // A network interceptor runs for each redirect hop. An application interceptor
         // would see only the initial call. newBuilder shares transport resources and
         // retains the selected proxy; the caller continues to gate the original client.
-        return selectedClient.newBuilder().addNetworkInterceptor(chain -> chain.proceed(
-                forHop(original, chain.request(), firstExchange.getAndSet(false),
-                        url -> CookieManager.getInstance().getCookie(url), onCookiesBlocked)))
-                .build().newCall(original);
+        return selectedClient.newBuilder().addNetworkInterceptor(chain -> {
+            final boolean first = firstExchange.getAndSet(false);
+            final var request = referrer.apply(forHop(original, chain.request(), first,
+                    url -> CookieManager.getInstance().getCookie(url), onCookiesBlocked), first);
+            final var response = chain.proceed(request);
+            referrer.onResponse(response);
+            return response;
+        }).build().newCall(original);
     }
 
     /** Only top-level requests may establish new cookie authority during this call. */
@@ -42,12 +47,15 @@ public final class RedirectCookieUtils {
                                   final Runnable onIssuedCookieUsed) {
         if (!topLevel) return createCall(selectedClient, original, onCookiesBlocked);
         final var session = new Session(original);
+        final var referrer = new RedirectReferrerPolicy();
         final var firstExchange = new AtomicBoolean(true);
         return selectedClient.newBuilder().addNetworkInterceptor(chain -> {
-            final var request = session.forHop(chain.request(), firstExchange.getAndSet(false),
-                    url -> CookieManager.getInstance().getCookie(url), onCookiesBlocked, onIssuedCookieUsed);
+            final boolean first = firstExchange.getAndSet(false);
+            final var request = referrer.apply(session.forHop(chain.request(), first,
+                    url -> CookieManager.getInstance().getCookie(url), onCookiesBlocked, onIssuedCookieUsed), first);
             final var response = chain.proceed(request);
             try {
+                referrer.onResponse(response);
                 if (sameOrigin(original.url(), response.request().url())) {
                     final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
                     for (final var header : response.headers("Set-Cookie")) {

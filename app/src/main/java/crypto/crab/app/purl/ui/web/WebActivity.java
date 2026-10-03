@@ -847,10 +847,21 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     private void onRedirectCookiesBlocked(final RedirectCookieNoticeState.Token token) {
+        showCookieNotice(token, false);
+    }
+
+    private void onRedirectCookiesUsed(final RedirectCookieNoticeState.Token token) {
+        showCookieNotice(token, true);
+    }
+
+    private void showCookieNotice(final RedirectCookieNoticeState.Token token, final boolean issued) {
         if (!redirectCookieNotices.isCurrent(token)) return;
         WebActivity.this.runOnUiThread(() -> {
-            if (!isSafeContext(context) || isFinishing() || !resumed || !redirectCookieNotices.claim(token)) return;
+            if (!isSafeContext(context) || isFinishing() || !resumed) return;
+            if (!(issued ? redirectCookieNotices.claimIssued(token) : redirectCookieNotices.claim(token))) return;
             final View notice = findViewById(R.id.redirect_cookie_notice);
+            final TextView text = notice.findViewById(R.id.info_view);
+            text.setText(issued ? R.string.redirect_cookies_used : R.string.redirect_cookies_blocked);
             displayedCookieNotice = token;
             notice.removeCallbacks(dismissCookieNotice);
             notice.setBackgroundResource(R.drawable.background_violet);
@@ -900,8 +911,9 @@ public class WebActivity extends WebViewExportActivity {
 
             final var okHttpRequest = requestBuilder.build();
             final var client = withTor ? torController.requireReadyClient() : TorUtils.getHttpClient(false);
-            final var call = RedirectCookieUtils.createCall(client, okHttpRequest,
-                    () -> onRedirectCookiesBlocked(cookieNoticeToken));
+            final var call = RedirectCookieUtils.createCall(client, okHttpRequest, request.isForMainFrame(),
+                    () -> onRedirectCookiesBlocked(cookieNoticeToken),
+                    () -> onRedirectCookiesUsed(cookieNoticeToken));
 
             final var url = request.getUrl().toString();
             final var method = request.getMethod();

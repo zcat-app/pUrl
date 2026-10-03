@@ -7,6 +7,7 @@ Select a bounded problem, recheck its evidence, and use the
 
 ## Selected work
 
+- [P-014: Preserve site-issued cookies for same-origin page redirects](tickets/P-014-session-cookies.md).
 - [P-013: Render responses without an HTTP reason phrase](tickets/P-013-response-reason.md).
 - [P-012: Keep redirected viewer cookies within the destination's scope](tickets/P-012-redirect-cookie-scope.md).
 - [P-011: Match known-site cleaning defaults against actual HTTP(S) hosts](tickets/P-011-known-site-hosts.md).

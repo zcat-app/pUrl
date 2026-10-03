@@ -106,6 +106,11 @@ final class RedirectCookieFixture implements Closeable {
     void page(final String host, final String path, final String html) {
         routes.put(host + path, new Reply(200, "", html));
     }
+    void pageRequiringCookie(final String host, final String path, final String cookie, final String html) {
+        final var reply = new Reply(200, "", html);
+        reply.requiredCookie = cookie;
+        routes.put(host + path, reply);
+    }
     List<Receipt> receipts() { synchronized (receipts) { return new ArrayList<>(receipts); } }
     void assertHealthy() {
         if (failure.get() != null) throw new AssertionError("Cookie fixture failure", failure.get());
@@ -135,8 +140,12 @@ final class RedirectCookieFixture implements Closeable {
         }
         final var body = new String(bytes(in, length), StandardCharsets.UTF_8);
         receipts.add(new Receipt(host, parts[1], parts[0], headers.get("cookie"), body, proxied));
-        final var reply = routes.getOrDefault(host + parts[1], new Reply(200, "", "OK"));
+        var reply = routes.getOrDefault(host + parts[1], new Reply(200, "", "OK"));
         if (reply.once) routes.remove(host + parts[1], reply);
+        if (reply.requiredCookie != null && !java.util.Arrays.asList(
+                headers.getOrDefault("cookie", "").split(";\\s*")).contains(reply.requiredCookie)) {
+            reply = new Reply(401, "", "<html><head><title>session-missing</title></head></html>");
+        }
         final var payload = reply.body.getBytes(StandardCharsets.UTF_8);
         final var out = socket.getOutputStream();
         out.write(("HTTP/1.1 " + reply.code + " Fixture\r\nContent-Type: text/html; charset=UTF-8\r\n"
@@ -268,6 +277,7 @@ final class RedirectCookieFixture implements Closeable {
         final int code;
         final String headers, body;
         boolean once;
+        String requiredCookie;
         Reply(int code, String headers, String body) { this.code = code; this.headers = headers; this.body = body; }
     }
 }

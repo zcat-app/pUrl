@@ -529,4 +529,5 @@
     <string name="address_book_save_failed">Adresu se nepodařilo uložit. Vaše úpravy zůstaly zachovány. Zkuste to později.</string>
     <string name="address_book_delete_failed">Adresu se nepodařilo smazat. Zkuste to později.</string>
     <string name="redirect_cookies_blocked">Při přesměrování byly některé soubory cookie zablokovány. Možná se budete muset znovu přihlásit.</string>
+    <string name="redirect_cookies_used">Při přesměrování byly použity soubory cookie nastavené tímto webem.</string>
 </resources>

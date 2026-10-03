@@ -68,6 +68,12 @@ final class RedirectCookieNoticeState {
         return true;
     }
 
+    synchronized boolean claimIssued(final Token token) {
+        if (!isCurrent(token) || page.shown || page.issuedShown) return false;
+        page.issuedShown = true;
+        return true;
+    }
+
     static boolean samePage(final Token left, final Token right) {
         return left != null && right != null && left.page == right.page;
     }
@@ -77,7 +83,7 @@ final class RedirectCookieNoticeState {
         return parsed == null ? address : parsed.newBuilder().fragment(null).build().toString();
     }
 
-    private static final class Page { boolean shown; }
+    private static final class Page { boolean shown; boolean issuedShown; }
 
     static final class Token {
         private final Page page;

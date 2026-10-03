@@ -128,13 +128,26 @@ outside the verified boundary. See the [viewer design](design/browsing.md).
 
 ### B-6 Conservative redirect cookies and feedback
 
-The viewer preserves the initial request's cookies. Followed requests must not gain
-cookie credentials absent from that initial request. A change of scheme, host or
-effective port removes all cookies. Within the original origin, only original
-cookie occurrences still eligible for the target URL may be sent; changed values,
-new destination cookies and ambiguous cookie serialization are not forwarded.
-This deliberately restricts some shared-login redirects. It does not establish
-complete browser credentials, CORS or cookie-context handling.
+The viewer preserves the initial request's cookies. A change of scheme, host or
+effective port removes all cookies on followed requests. Within the original
+origin, follow-ups may send original occurrences still eligible for the target
+and cookies accepted from that original site's responses during this call.
+Pre-existing destination-only credentials and ambiguous serialization are not
+forwarded. This deliberately restricts some shared-login redirects and does not
+establish complete browser credentials, CORS or cookie-context handling.
+
+New response-cookie storage is limited to top-level page requests and responses
+from their initial origin. Respect Android cookie acceptance and response URL
+scope, process individual Set-Cookie lines, and wait for bounded storage completion
+off the UI thread before following redirects. This change does not enable cookie
+storage from embedded resources/XHR or cross-origin responses. Newly issued
+cookie authority is per call and scoped to the accepted server cookie; reading
+the destination cookie store must not grant unrelated credentials.
+
+When a cookie issued during the call is actually used on a same-origin redirect,
+show once for that page: “Cookies set by this site were used during a redirect.”
+This informational notice shares the timing, accessibility and lifecycle rules
+below. The blocked-cookie notice takes priority if both events occur.
 
 When filtering blocks cookies, show a brief localized notice once for the current
 page navigation: “Some cookies were blocked during a redirect. You may need to sign

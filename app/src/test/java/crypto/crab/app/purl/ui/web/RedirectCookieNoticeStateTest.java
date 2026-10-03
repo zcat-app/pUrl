@@ -85,6 +85,35 @@ public class RedirectCookieNoticeStateTest {
                 state.claim(state.requestStarted(A + "another-xhr", false, false)));
     }
 
+    @Test public void issuedNoticeIsOncePerPageAndBlockingHasPriority() {
+        final var state = new RedirectCookieNoticeState();
+        state.resume();
+        final var token = state.requestStarted(A, true, false);
+        assertTrue(state.claimIssued(token));
+        assertFalse(state.claimIssued(token));
+        assertTrue("Blocking can replace the informational notice", state.claim(token));
+        assertFalse(state.claimIssued(token));
+        assertFalse(state.claim(token));
+        final var next = state.requestStarted(B, true, false);
+        assertTrue(state.claim(next));
+        assertFalse("Issued notice cannot replace a blocking notice", state.claimIssued(next));
+    }
+
+    @Test public void issuedNoticeRejectsOldPageAndLifecycleTokens() {
+        final var state = new RedirectCookieNoticeState();
+        state.resume();
+        final var old = state.requestStarted(A, true, false);
+        state.pause();
+        assertFalse(state.claimIssued(old));
+        state.resume();
+        assertFalse(state.claimIssued(old));
+        final var fresh = state.requestStarted(A + "resource", false, false);
+        assertTrue(state.claimIssued(fresh));
+        state.prepareNavigation(B);
+        assertFalse(state.claimIssued(fresh));
+        assertTrue(state.claimIssued(state.requestStarted(B, true, false)));
+    }
+
     @Test public void canceledOrDestroyedNavigationCannotDisplayOrRestart() {
         final var state = new RedirectCookieNoticeState();
         state.resume();

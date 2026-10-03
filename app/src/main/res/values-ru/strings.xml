@@ -529,4 +529,5 @@ sear
     <string name="address_book_save_failed">Не удалось сохранить адрес. Ваши изменения остались на экране. Повторите попытку позже.</string>
     <string name="address_book_delete_failed">Не удалось удалить адрес. Повторите попытку позже.</string>
     <string name="redirect_cookies_blocked">При перенаправлении некоторые файлы cookie были заблокированы. Возможно, потребуется снова войти в аккаунт.</string>
+    <string name="redirect_cookies_used">При перенаправлении использованы файлы cookie, установленные этим сайтом.</string>
 </resources>

@@ -2,17 +2,23 @@ package crypto.crab.app.purl.utils;
 
 import android.webkit.CookieManager;
 
+import java.io.IOException;
+import java.net.ProtocolException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
 import okhttp3.Call;
+import okhttp3.Cookie;
+import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 
-/** Removes redirected credentials; never adds values absent from the original viewer request. */
+/** Scopes redirected credentials, optionally accepting original-site top-level response cookies. */
 public final class RedirectCookieUtils {
     public static Call createCall(final OkHttpClient selectedClient, final Request original) {
         return createCall(selectedClient, original, () -> { });
@@ -28,6 +34,162 @@ public final class RedirectCookieUtils {
                 forHop(original, chain.request(), firstExchange.getAndSet(false),
                         url -> CookieManager.getInstance().getCookie(url), onCookiesBlocked)))
                 .build().newCall(original);
+    }
+
+    /** Only top-level requests may establish new cookie authority during this call. */
+    public static Call createCall(final OkHttpClient selectedClient, final Request original,
+                                  final boolean topLevel, final Runnable onCookiesBlocked,
+                                  final Runnable onIssuedCookieUsed) {
+        if (!topLevel) return createCall(selectedClient, original, onCookiesBlocked);
+        final var session = new Session(original);
+        final var firstExchange = new AtomicBoolean(true);
+        return selectedClient.newBuilder().addNetworkInterceptor(chain -> {
+            final var request = session.forHop(chain.request(), firstExchange.getAndSet(false),
+                    url -> CookieManager.getInstance().getCookie(url), onCookiesBlocked, onIssuedCookieUsed);
+            final var response = chain.proceed(request);
+            try {
+                if (sameOrigin(original.url(), response.request().url())) {
+                    final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+                    for (final var header : response.headers("Set-Cookie")) {
+                        final var cookie = unambiguousCookie(response.request().url(), header);
+                        final var pair = responsePair(header);
+                        // Ambiguous serialization never becomes redirect authority. CookieManager
+                        // remains responsible for browser acceptance, including cookie prefixes.
+                        if (cookie != null && pair != null
+                                && ResponseCookieStore.store(response.request().url().toString(), header, deadline)) {
+                            session.accept(cookie, pair);
+                        }
+                    }
+                }
+                return response;
+            } catch (IOException | RuntimeException error) {
+                response.close();
+                // ProtocolException is deliberately non-retryable in OkHttp: a storage
+                // failure must not replay the request or an already completed write.
+                final var failure = new ProtocolException("Response cookie storage unavailable");
+                failure.initCause(error);
+                throw failure;
+            }
+        }).build().newCall(original);
+    }
+
+    static boolean sameOrigin(final HttpUrl first, final HttpUrl second) {
+        return first.scheme().equals(second.scheme()) && first.host().equals(second.host())
+                && first.port() == second.port();
+    }
+
+    static Cookie unambiguousCookie(final HttpUrl url, final String header) {
+        final var seen = new java.util.HashSet<String>();
+        final var pieces = header.split(";", -1);
+        for (int i = 1; i < pieces.length; i++) {
+            final var name = trimWhitespace(pieces[i].split("=", 2)[0]).toLowerCase(java.util.Locale.ROOT);
+            // Browser and OkHttp parsers can disagree about duplicate attributes.
+            // Partitioned storage needs a browser context this request does not have.
+            if (name.equals("partitioned")) return null;
+            if (List.of("domain", "path", "secure", "httponly", "max-age", "expires", "samesite")
+                    .contains(name) && !seen.add(name)) return null;
+        }
+        return Cookie.parse(url, header);
+    }
+
+    private static String responsePair(final String header) {
+        final var pair = trimWhitespace(header.split(";", 2)[0]);
+        final var parsed = parse(List.of(pair));
+        return parsed != null && parsed.size() == 1 ? parsed.get(0) : null;
+    }
+
+    /** Per-call metadata, never a mirror of the global browser cookie store. */
+    static final class Session {
+        private final Request original;
+        private final List<String> originalPairs;
+        private final List<String> retiredNames = new ArrayList<>();
+        private final LinkedHashMap<String, IssuedCookie> issued = new LinkedHashMap<>();
+        private final List<IssuedCookie> lastIssuedSent = new ArrayList<>();
+
+        Session(final Request original) {
+            this.original = original;
+            originalPairs = parse(original.headers("Cookie"));
+        }
+
+        void accept(final Cookie cookie, final String pair) {
+            // Cookie identity does not include hostOnly, Secure, or value. A deletion
+            // replaces the same identity but remains expired and cannot be sent.
+            issued.put(cookie.name() + "\n" + cookie.domain() + "\n" + cookie.path(),
+                    new IssuedCookie(cookie, pair));
+            // The initial Cookie header carries no scope metadata. Retire that
+            // name conservatively when the new scope covers its original URL;
+            // otherwise a destination-only old value could resurrect a deletion.
+            if (cookie.matches(original.url())) retiredNames.add(cookie.name());
+        }
+
+        Request forHop(final Request hop, final boolean firstExchange,
+                       final Function<String, String> cookiesForUrl,
+                       final Runnable onBlocked, final Runnable onUsed) {
+            if (firstExchange) return hop;
+            final var authorizedOriginal = new ArrayList<String>();
+            if (originalPairs != null) {
+                for (final var pair : originalPairs) {
+                    if (!retiredNames.contains(pair.substring(0, pair.indexOf('=')))) authorizedOriginal.add(pair);
+                }
+            }
+            final var kept = new ArrayList<String>();
+            int originalKept = 0;
+            boolean used = false;
+            final var sentIssued = new ArrayList<IssuedCookie>();
+            final long now = System.currentTimeMillis();
+            if (sameOrigin(original.url(), hop.url())) {
+                final var target = cookiesForUrl.apply(hop.url().toString());
+                final var eligible = parse(target == null ? List.of() : List.of(target));
+                if (eligible != null) {
+                    final var counts = new HashMap<String, Integer>();
+                    for (final var pair : eligible) counts.merge(pair, 1, Integer::sum);
+                    for (final var pair : authorizedOriginal) {
+                        if (take(counts, pair)) { kept.add(pair); originalKept++; }
+                    }
+                    for (final var entry : issued.values()) {
+                        if (entry.cookie.expiresAt() > now && entry.cookie.matches(hop.url())
+                                && take(counts, entry.pair)) {
+                            kept.add(entry.pair);
+                            used = true;
+                            sentIssued.add(entry);
+                        }
+                    }
+                    // Browser path precedence matters for equal names. Use its
+                    // occurrence order only after authority has selected the pairs.
+                    final var remaining = new ArrayList<>(kept);
+                    kept.clear();
+                    for (final var pair : eligible) {
+                        if (remaining.remove(pair)) kept.add(pair);
+                    }
+                }
+            }
+            boolean issuedBlocked = false;
+            for (final var previous : lastIssuedSent) {
+                if (issued.containsValue(previous) && previous.cookie.expiresAt() > now
+                        && !sentIssued.contains(previous)) issuedBlocked = true;
+            }
+            lastIssuedSent.clear();
+            lastIssuedSent.addAll(sentIssued);
+            final var builder = hop.newBuilder().removeHeader("Cookie");
+            if (!kept.isEmpty()) builder.header("Cookie", String.join("; ", kept));
+            if (originalKept < authorizedOriginal.size() || issuedBlocked
+                    || (originalPairs == null && containsCookieAssignment(original.headers("Cookie")))) onBlocked.run();
+            if (used) onUsed.run();
+            return builder.build();
+        }
+
+        private static boolean take(final HashMap<String, Integer> counts, final String pair) {
+            final int count = counts.getOrDefault(pair, 0);
+            if (count == 0) return false;
+            counts.put(pair, count - 1);
+            return true;
+        }
+    }
+
+    private static final class IssuedCookie {
+        final Cookie cookie;
+        final String pair;
+        IssuedCookie(final Cookie cookie, final String pair) { this.cookie = cookie; this.pair = pair; }
     }
 
     static Request forHop(final Request original, final Request hop, final boolean firstExchange,

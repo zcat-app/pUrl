@@ -171,17 +171,19 @@ is not a readiness signal. Requests are gated when created and again after any
 debugger pause before execution, rejecting obsolete connection generations.
 Viewer calls pass through `RedirectCookieUtils`, which derives a client sharing
 the selected client's transport resources and adds a per-hop network interceptor.
-The first network exchange retains its Cookie headers. Every following exchange
-strips cookies if the scheme/host/effective port differs from the initial origin.
-Within that origin it preserves an ordered multiset intersection of exact original
-cookie pairs and the target CookieManager result. Target-only/replaced values never
-gain authority; a return to the starting URL is rechecked. Ambiguous serialization
-strips the header rather than guessing or forwarding raw input.
-This does not install a CookieJar, save incoming cookies, or change acceptance or
-retention settings. URL cookie matching is not full browser SameSite, partitioned,
-third-party or fetch-credentials policy. The original selected client remains the
-identity used by the Tor generation gate. See [P-012](plan/tickets/P-012-redirect-cookie-scope.md)
-for validation status and remaining redirect limitations.
+The first exchange retains its Cookie headers. Following exchanges strip cookies
+across the initial scheme/host/effective-port boundary. Within that origin they
+retain eligible original pairs; top-level page calls may additionally send cookies
+accepted from that original site's responses during the same call. CookieManager
+is an eligibility check, not authority to add pre-existing destination credentials.
+Top-level response Set-Cookie lines from the initial origin are stored individually
+with bounded callback confirmation; subresource/XHR and cross-origin storage are
+not enabled by this path. Failure must not replay a call or choose direct transport.
+The original selected client remains the identity used by the Tor generation gate.
+See [P-014](plan/tickets/P-014-session-cookies.md) for implementation evidence and
+cookie-store timeout/replacement limits (one already-submitted native write can
+finish after timeout; no request replay follows). URL matching is not full browser SameSite,
+partitioned, third-party or fetch-credentials policy.
 
 RedirectCookieNoticeState gives intercepted requests a page token and lifecycle
 epoch. App navigation reserves its token before loadUrl, main-frame interception
@@ -192,7 +194,9 @@ the interception/notice may precede that callback. Actual cookie removal posts a
 main-thread claim, once per current token, for a transient info_layout row.
 Its base duration is five seconds, extended by the accessibility timeout API on
 API29+; its text is a polite live region. Pause, destruction and a new navigation
-dismiss it. Old request tokens/lifecycle epochs cannot redisplay it after resume.
+dismiss it. Old request tokens/lifecycle epochs cannot redisplay it after resume. An
+issued-cookie-use notice has its own once-per-page claim; blocking can replace it,
+and a blocked page never downgrades to the informational issued-cookie notice.
 
 The inspector exposes main-frame/redirect flags but no document/navigation ID.
 Already captured requests can be rejected as stale; an old-document resource whose

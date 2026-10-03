@@ -147,6 +147,37 @@ public class RedirectCookieNoticeTest {
         assertNull(state(activity.get()).requestStarted(URL, true, false));
     }
 
+    @Test public void issuedNoticeUsesItsTextAndCannotHideTheBlockingNotice() {
+        try (final var scenario = launch()) {
+            awaitPage(scenario, 1);
+            scenario.onActivity(activity -> {
+                final var token = state(activity).requestStarted(URL + "/session", false, false);
+                invoke(activity, "onRedirectCookiesUsed", new Class<?>[]{RedirectCookieNoticeState.Token.class}, token);
+                assertEquals(View.VISIBLE, notice(activity).getVisibility());
+                final TextView text = notice(activity).findViewById(R.id.info_view);
+                assertEquals(activity.getString(R.string.redirect_cookies_used), text.getText().toString());
+                blocked(activity, token);
+                assertEquals(activity.getString(R.string.redirect_cookies_blocked), text.getText().toString());
+                invoke(activity, "onRedirectCookiesUsed", new Class<?>[]{RedirectCookieNoticeState.Token.class}, token);
+                assertEquals(activity.getString(R.string.redirect_cookies_blocked), text.getText().toString());
+            });
+        }
+    }
+
+    @Test public void issuedNoticeHasExplicitTranslationsInEveryShippedLanguage() {
+        final String[][] expected = {
+            {"en", "Cookies set by this site were used during a redirect."},
+            {"cs", "Při přesměrování byly použity soubory cookie nastavené tímto webem."},
+            {"es", "Durante una redirección se usaron cookies establecidas por este sitio."},
+            {"ru", "При перенаправлении использованы файлы cookie, установленные этим сайтом."}
+        };
+        for (final var entry : expected) {
+            final var configuration = new Configuration(context.getResources().getConfiguration());
+            configuration.setLocale(Locale.forLanguageTag(entry[0]));
+            assertEquals(entry[1], context.createConfigurationContext(configuration).getString(R.string.redirect_cookies_used));
+        }
+    }
+
     @Test public void noticeHasExplicitTranslationsInEveryShippedLanguage() {
         final String[][] expected = {
                 {"en", "Some cookies were blocked during a redirect. You may need to sign in again."},

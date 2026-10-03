@@ -88,7 +88,7 @@ cleanup() {
         fi
         if [[ "$mode" == --viewer-lab ]]; then
             timeout 5 "$adb" -s "$serial" logcat -d -v threadtime \
-                -s P018ViewerLab:I P019CdpGates:I AndroidRuntime:E > "$run_dir/viewer-lab-logcat.txt" 2>&1 || true
+                -s P018ViewerLab:I P019CdpGates:I P020GeckoGates:I AndroidRuntime:E > "$run_dir/viewer-lab-logcat.txt" 2>&1 || true
             timeout 10 "$adb" -s "$serial" pull "$lab_output" \
                 "$run_dir/viewer-lab-files" > "$run_dir/viewer-lab-pull.txt" 2>&1 || true
             timeout 5 "$adb" -s "$serial" shell rm -rf "$lab_output" >/dev/null 2>&1 || true
@@ -232,9 +232,10 @@ for report in reports:
     errors += int(root.get('errors', 0))
     skipped += int(root.get('skipped', 0))
 if sys.argv[2] == '--viewer-lab':
-    required = {'crypto.crab.purl.lab.ViewerLabTest', 'crypto.crab.purl.lab.CdpFeasibilityTest'}
+    required = {'crypto.crab.purl.lab.ViewerLabTest', 'crypto.crab.purl.lab.CdpFeasibilityTest',
+                'crypto.crab.purl.lab.GeckoFeasibilityTest'}
     if not required.issubset(classes):
-        raise SystemExit('ERROR: Viewer lab comparison or CDP feasibility class was not executed.')
+        raise SystemExit('ERROR: A required viewer lab investigation class was not executed.')
 print(f'Device results: {tests} tests, {failures} failures, {errors} errors, {skipped} skipped.')
 if tests == 0 or failures or errors or skipped:
     raise SystemExit('ERROR: Selected device checks did not all pass; inspect individual XML outcomes.')

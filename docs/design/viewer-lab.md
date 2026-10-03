@@ -48,3 +48,11 @@ header override. Ordered cancellation helps controlled shutdown; unexpected loss
 still resumes a held request. CDP alone therefore fails these enforcement gates.
 Next recommended experiment is Gecko cookie/control-loss feasibility, not a
 production engine selection. The accepted cookie policy remains unchanged.
+
+[P-020](../verification/P-020-gecko-gates.md) measured Gecko request-cookie removal
+and response-cookie suppression before native storage, including resource DROP,
+with positive native controls. Ordered stop and native messaging loss with session
+closure prevented held POST release. Actual extension uninstall still released a
+held POST in the loopback negative control. Gecko is the next feasibility candidate;
+full cookie authority and enforcement surviving extension loss remain prerequisites
+for a production choice. Hooks alone do not satisfy the complete product contract.

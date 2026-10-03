@@ -194,7 +194,9 @@ public final class LabFixture implements Closeable {
                         + "<p><a href='/get'>GET</a> <a href='/redirect'>Redirect</a></p>"
                         + "<button id='parallel' onclick=\"Promise.all([fetch('/parallel?a=1'),"
                         + "fetch('/parallel?a=2')]).then(()=>document.title='lab-parallel')\">"
-                        + "Parallel fetch</button>");
+                        + "Parallel fetch</button>"
+                        + "<button id='post-parallel' onclick=\"fetch('/post',{method:'POST',body:'first'}).catch(()=>{});"
+                        + "fetch('/post',{method:'POST',body:'second'}).catch(()=>{})\">Parallel POST</button>");
                 break;
             case "/get": respondHtml(socket, "lab-get", "<h1>GET received</h1>"); break;
             case "/post": respondHtml(socket, "lab-post", "<h1>POST received</h1><pre>"
@@ -212,7 +214,9 @@ public final class LabFixture implements Closeable {
                         + "<a href='/cookie/cross-start'>Cross origin and back</a> "
                         + "<a href='/cookie/cross-stop'>Cross origin</a> "
                         + "<a href='/cookie/port-start'>Other port</a> "
-                        + "<a href='/cookie/expire-start'>Expire cookie</a>");
+                        + "<a href='/cookie/expire-start'>Expire cookie</a>"
+                        + "<button id='cookie-resource' onclick=\"fetch('/cookie/resource')"
+                        + ".then(()=>document.title='resource-delivered').catch(()=>{})\">Fetch resource</button>");
                 break;
             case "/cookie/same-start":
                 respond(socket, 302, "Found", "text/plain", "Redirecting",

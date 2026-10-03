@@ -197,7 +197,8 @@ policy are separate follow-up decisions; this setup does not select them.
 It is not a production viewer replacement. Use `scripts/test-local.sh --viewer-lab`
 for bounded non-debuggable lab instrumentation; see
 [P-018](docs/plan/tickets/P-018-viewer-lab.md) and
-[P-019](docs/plan/tickets/P-019-cdp-gates.md). The suite includes comparison and CDP
+[P-019](docs/plan/tickets/P-019-cdp-gates.md), and
+[P-020](docs/plan/tickets/P-020-gecko-gates.md). The suite includes comparison, CDP and Gecko
 feasibility probes, including expected negative privacy observations. It has English synthetic
 fixture/diagnostic UI, no production locale/preferences/data dependency, and local
 debug-key signing only. Never distribute its APKs or treat its HTTP/SOCKS observations

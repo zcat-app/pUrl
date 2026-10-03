@@ -528,4 +528,5 @@ sear
     <string name="address_book_unavailable">Не удалось открыть адресную книгу. Сохранённые данные не были сброшены. Повторите попытку позже или используйте совместимую версию приложения.</string>
     <string name="address_book_save_failed">Не удалось сохранить адрес. Ваши изменения остались на экране. Повторите попытку позже.</string>
     <string name="address_book_delete_failed">Не удалось удалить адрес. Повторите попытку позже.</string>
+    <string name="redirect_cookies_blocked">При перенаправлении некоторые файлы cookie были заблокированы. Возможно, потребуется снова войти в аккаунт.</string>
 </resources>

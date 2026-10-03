@@ -137,6 +137,20 @@ changed repeated-header semantics, lost cookies during followed redirects, and
 responses left open on drop/failure. Build local-server reproductions for the
 applicable cases and verify actual WebView navigation and rendering.
 
+[P-012](../plan/tickets/P-012-redirect-cookie-scope.md) follows the accepted
+conservative outgoing-cookie policy in [B-6](../SPEC.md#b-6-conservative-redirect-cookies-and-feedback):
+preserve the first exchange; strip all cookies across scheme/host/port changes;
+within the initial origin filter exact original occurrences against the target
+browser cookie lookup, never adding destination credentials. A brief localized
+notice explains potential sign-in loss after actual removal, once per observed
+page navigation. The existing info row is transient (five-second base, accessibility
+extension), with no dialog or cookie/URL values. Navigation tokens are established
+before app loads/at main-frame interception, not reset by a later onPageStarted.
+This selects no incoming-cookie, retention or third-party storage policy. It does
+not fix final document URL/origin or full browser cookie-context semantics; the
+inspector's lack of document IDs also limits attribution of very late resources.
+Required wire/provider validation and independent review remain in the ticket.
+
 Give each request an identity and page-session identity. Proposed debugger behavior:
 STEP/DROP apply to the selected request; RUN releases all pending requests; reload
 cancels old requests and prevents their updates entering the new page. Timeout

@@ -126,6 +126,24 @@ not a guarantee of browser-wide log silence: page console output, WebView/OS
 logging, and dependency diagnostics for malformed JavaScript bridge input remain
 outside the verified boundary. See the [viewer design](design/browsing.md).
 
+### B-6 Conservative redirect cookies and feedback
+
+The viewer preserves the initial request's cookies. Followed requests must not gain
+cookie credentials absent from that initial request. A change of scheme, host or
+effective port removes all cookies. Within the original origin, only original
+cookie occurrences still eligible for the target URL may be sent; changed values,
+new destination cookies and ambiguous cookie serialization are not forwarded.
+This deliberately restricts some shared-login redirects. It does not establish
+complete browser credentials, CORS or cookie-context handling.
+
+When filtering blocks cookies, show a brief localized notice once for the current
+page navigation: “Some cookies were blocked during a redirect. You may need to sign
+in again.” Empty headers or formatting changes alone do not trigger it. The notice
+contains no cookie or URL values, requires no action, honors accessibility timing,
+and is dismissed when the viewer leaves the foreground or starts another navigation.
+Queued notices from an earlier navigation or lifecycle must not appear on a newer
+page or after resumption.
+
 ## Saved data and presentation
 
 ### D-1 Data preservation

@@ -7,6 +7,7 @@ Select a bounded problem, recheck its evidence, and use the
 
 ## Selected work
 
+- [P-012: Keep redirected viewer cookies within the destination's scope](tickets/P-012-redirect-cookie-scope.md).
 - [P-011: Match known-site cleaning defaults against actual HTTP(S) hosts](tickets/P-011-known-site-hosts.md).
 - [P-010: Opt into host GPU rendering](tickets/P-010-emulator-gpu.md).
 - [P-009: Offer an informed JavaScript choice in Tor viewers](tickets/P-009-tor-javascript-choice.md).

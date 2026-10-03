@@ -15,6 +15,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.accessibility.AccessibilityManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.SafeBrowsingResponse;
 import android.webkit.WebResourceRequest;
@@ -52,6 +53,7 @@ import java.util.Set;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.TorController;
+import crypto.crab.app.purl.utils.RedirectCookieUtils;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
 import okhttp3.Call;
@@ -129,6 +131,9 @@ public class WebActivity extends WebViewExportActivity {
     private boolean initialNavigationPending = true;
     private boolean needsExplicitLoad;
     private boolean navigationAttempted;
+    private final RedirectCookieNoticeState redirectCookieNotices = new RedirectCookieNoticeState();
+    private RedirectCookieNoticeState.Token displayedCookieNotice;
+    private final Runnable dismissCookieNotice = this::hideCookieNotice;
     private static final String STATE_NAVIGATION = "viewer.navigationAttempted";
     private static final String STATE_URL = "viewer.url";
     private static final String STATE_TOR_JAVASCRIPT = "viewer.torJavaScriptChoice";
@@ -167,6 +172,9 @@ public class WebActivity extends WebViewExportActivity {
         urlView = findViewById(R.id.web_url);
         loadingView = findViewById(R.id.activity_web_view_loading);
         webView = findViewById(R.id.activity_web_view);
+        final TextView cookieNotice = findViewById(R.id.redirect_cookie_notice).findViewById(R.id.info_view);
+        cookieNotice.setText(R.string.redirect_cookies_blocked);
+        cookieNotice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         torStatus = findViewById(R.id.tor_status);
         requestCounterView = findViewById(R.id.request_counter_value);
 
@@ -395,6 +403,7 @@ public class WebActivity extends WebViewExportActivity {
         super.onResume();
         resumed = true;
         // Apply a preference change before a previously paused document can resume scripts.
+        redirectCookieNotices.resume();
         configureViewer();
         webView.onResume();
         updateTorPanel();
@@ -406,6 +415,8 @@ public class WebActivity extends WebViewExportActivity {
     protected void onPause() {
         resumed = false;
         if (isTorEnabled) webView.getSettings().setJavaScriptEnabled(false);
+        redirectCookieNotices.pause();
+        hideCookieNotice();
         webView.onPause();
         dismissTorJavaScriptDialog();
         super.onPause();
@@ -423,6 +434,8 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     protected void onDestroy() {
         dismissTorJavaScriptDialog();
+        redirectCookieNotices.destroy();
+        hideCookieNotice();
         webView.stopLoading();
         webView.destroy();
         super.onDestroy();
@@ -433,6 +446,8 @@ public class WebActivity extends WebViewExportActivity {
         if (snapshot.state == TorController.State.FAILED) {
             initialNavigationPending = false;
             needsExplicitLoad = !isImport;
+            redirectCookieNotices.cancelNavigation();
+            hideCookieNotice();
             webView.stopLoading();
         }
         updateTorPanel();
@@ -503,6 +518,7 @@ public class WebActivity extends WebViewExportActivity {
                 public boolean shouldOverrideUrlLoading(final WebView view, final WebResourceRequest request) {
                     url = request.getUrl().toString();
                     urlView.setText(url);
+                    prepareCookieNavigation(url);
                     view.loadUrl(url);
                     addAddress.setVisibility(VISIBLE);
                     return true;
@@ -511,6 +527,16 @@ public class WebActivity extends WebViewExportActivity {
                 @Nullable
                 @Override
                 public WebResourceResponse shouldInterceptRequest(@NonNull final WebView view, @NonNull final WebViewRequest request) {
+                    final var cookieNoticeToken = redirectCookieNotices.requestStarted(
+                            request.getUrl(), request.isForMainFrame(), request.isRedirect());
+                    if (request.isForMainFrame()) {
+                        WebActivity.this.runOnUiThread(() -> {
+                            if (isSafeContext(context) && redirectCookieNotices.isCurrent(cookieNoticeToken)
+                                    && !RedirectCookieNoticeState.samePage(displayedCookieNotice, cookieNoticeToken)) {
+                                hideCookieNotice();
+                            }
+                        });
+                    }
                     if (request.getUrl().startsWith("context://") || request.getUrl().startsWith("file://")) {
                         // Preserve platform handling without the inspector's full-request log.
                         return null;
@@ -529,7 +555,7 @@ public class WebActivity extends WebViewExportActivity {
                                     ? torController.requireReadyClient() : null;
                             processStatus("Creating " + method + " request  for " + url);
                             runOrDebug();
-                            var okHttpClient = printRequestAndCreateCall(request, withTor);
+                            var okHttpClient = printRequestAndCreateCall(request, withTor, cookieNoticeToken);
                             processStatus(method + " request  created for " + url);
                             runOrDebug();
 
@@ -605,6 +631,9 @@ public class WebActivity extends WebViewExportActivity {
 
                 @Override
                 public void onPageStarted(final WebView view, final String url, final Bitmap favicon) {
+                    // Notice identity is reserved before app loads and adopted at
+                    // main-frame interception. This callback may arrive after the
+                    // intercepted redirect: resetting here would allow duplicates.
                     if (isSafeContext(context)) {
                         if (view.getSettings().getJavaScriptEnabled()) {
                             // Inspector 1.1.4 uses this argument only for its URL log and
@@ -728,6 +757,7 @@ public class WebActivity extends WebViewExportActivity {
         navigationAttempted = true;
         updateTorPanel();
         loadingView.setVisibility(VISIBLE);
+        prepareCookieNavigation(url);
         webView.loadUrl(url);
     }
 
@@ -809,7 +839,42 @@ public class WebActivity extends WebViewExportActivity {
         }
     }
 
-    private Call printRequestAndCreateCall(final WebViewRequest request, final boolean withTor) throws IOException {
+    private void prepareCookieNavigation(final String address) {
+        redirectCookieNotices.prepareNavigation(address);
+        hideCookieNotice();
+    }
+
+    private void onRedirectCookiesBlocked(final RedirectCookieNoticeState.Token token) {
+        if (!redirectCookieNotices.isCurrent(token)) return;
+        WebActivity.this.runOnUiThread(() -> {
+            if (!isSafeContext(context) || isFinishing() || !resumed || !redirectCookieNotices.claim(token)) return;
+            final View notice = findViewById(R.id.redirect_cookie_notice);
+            displayedCookieNotice = token;
+            notice.removeCallbacks(dismissCookieNotice);
+            notice.setBackgroundResource(R.drawable.background_violet);
+            notice.setVisibility(VISIBLE);
+            int duration = 5000;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                final var accessibility = getSystemService(AccessibilityManager.class);
+                if (accessibility != null) {
+                    duration = accessibility.getRecommendedTimeoutMillis(duration, AccessibilityManager.FLAG_CONTENT_TEXT);
+                }
+            }
+            notice.postDelayed(dismissCookieNotice, duration);
+        });
+    }
+
+    private void hideCookieNotice() {
+        final View notice = findViewById(R.id.redirect_cookie_notice);
+        if (notice != null) {
+            notice.removeCallbacks(dismissCookieNotice);
+            notice.setVisibility(GONE);
+        }
+        displayedCookieNotice = null;
+    }
+
+    private Call printRequestAndCreateCall(final WebViewRequest request, final boolean withTor,
+                                          final RedirectCookieNoticeState.Token cookieNoticeToken) throws IOException {
         if (isSafeContext(context)) {
             final var headers = Headers.of(request.getHeaders());
             final var requestBuilder = new Request.Builder()
@@ -833,7 +898,8 @@ public class WebActivity extends WebViewExportActivity {
 
             final var okHttpRequest = requestBuilder.build();
             final var client = withTor ? torController.requireReadyClient() : TorUtils.getHttpClient(false);
-            final var call = client.newCall(okHttpRequest);
+            final var call = RedirectCookieUtils.createCall(client, okHttpRequest,
+                    () -> onRedirectCookiesBlocked(cookieNoticeToken));
 
             final var url = request.getUrl().toString();
             final var method = request.getMethod();
@@ -1030,6 +1096,7 @@ public class WebActivity extends WebViewExportActivity {
         configureViewer();
         findViewById(R.id.open_archive).setVisibility(GONE);
         webView.setVisibility(VISIBLE);
+        prepareCookieNavigation(filePath);
         webView.loadUrl(filePath);
         if (fileName != null) {
             urlView.setText(fileName);

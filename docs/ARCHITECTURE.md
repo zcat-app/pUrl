@@ -164,6 +164,37 @@ Tor browsing uses the actual controller-discovered loopback endpoint; the legacy
 fixed `127.0.0.1:9050` client remains for transport-only compatibility checks and
 is not a readiness signal. Requests are gated when created and again after any
 debugger pause before execution, rejecting obsolete connection generations.
+Viewer calls pass through `RedirectCookieUtils`, which derives a client sharing
+the selected client's transport resources and adds a per-hop network interceptor.
+The first network exchange retains its Cookie headers. Every following exchange
+strips cookies if the scheme/host/effective port differs from the initial origin.
+Within that origin it preserves an ordered multiset intersection of exact original
+cookie pairs and the target CookieManager result. Target-only/replaced values never
+gain authority; a return to the starting URL is rechecked. Ambiguous serialization
+strips the header rather than guessing or forwarding raw input.
+This does not install a CookieJar, save incoming cookies, or change acceptance or
+retention settings. URL cookie matching is not full browser SameSite, partitioned,
+third-party or fetch-credentials policy. The original selected client remains the
+identity used by the Tor generation gate. See [P-012](plan/tickets/P-012-redirect-cookie-scope.md)
+for validation status and remaining redirect limitations.
+
+RedirectCookieNoticeState gives intercepted requests a page token and lifecycle
+epoch. App navigation reserves its token before loadUrl, main-frame interception
+adopts it, and renderer-initiated main requests (including POST) start their own
+token. Resources arriving while a different explicit load awaits its main request
+cannot spend that new page's notice. onPageStarted does not reset this state:
+the interception/notice may precede that callback. Actual cookie removal posts a
+main-thread claim, once per current token, for a transient info_layout row.
+Its base duration is five seconds, extended by the accessibility timeout API on
+API29+; its text is a polite live region. Pause, destruction and a new navigation
+dismiss it. Old request tokens/lifecycle epochs cannot redisplay it after resume.
+
+The inspector exposes main-frame/redirect flags but no document/navigation ID.
+Already captured requests can be rejected as stale; an old-document resource whose
+first interception arrives only after the new main request cannot always be
+distinguished from that new document's resources. This token model does not claim
+complete provenance attribution for that provider boundary. See P-012's prepared
+ordering/lifecycle/provider checks before treating the UI behavior as verified.
 Neither client installs
 an HTTP logging interceptor. Viewer callbacks suppress the bundled inspector's
 routine URL/local-request logs and use fixed application error diagnostics; in-app

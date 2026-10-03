@@ -528,4 +528,5 @@
     <string name="address_book_unavailable">Adresář se nepodařilo otevřít. Uložená data nebyla vymazána. Zkuste to později nebo použijte kompatibilní verzi aplikace.</string>
     <string name="address_book_save_failed">Adresu se nepodařilo uložit. Vaše úpravy zůstaly zachovány. Zkuste to později.</string>
     <string name="address_book_delete_failed">Adresu se nepodařilo smazat. Zkuste to později.</string>
+    <string name="redirect_cookies_blocked">Při přesměrování byly některé soubory cookie zablokovány. Možná se budete muset znovu přihlásit.</string>
 </resources>

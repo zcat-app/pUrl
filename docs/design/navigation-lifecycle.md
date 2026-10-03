@@ -177,3 +177,36 @@ are omitted. No DOM referrer correction, authenticated
 document identity, full browser policy inheritance or native traffic coverage is
 claimed. Wire and real-viewer checks belong to
 [P-022](../plan/tickets/P-022-redirect-referrer.md).
+
+## Accepted bounded delivery — P-025
+
+On 2026-10-04 the user selected production delivery for intercepted top-level
+redirects ending in GET, including POST→GET, with clear errors for unsupported
+redirects instead of wrong-origin rendering or automatic resend. B-8 owns this
+contract. This supersedes the earlier proposal to leave production identity
+unchanged while comparing engines.
+
+The registry uses unpredictable one-use header tokens, exact target/main-frame/GET
+claims and the existing response ownership handle. Ticket disposal retires the
+handle outside registry locks. Missing tokens to lifetime-reserved targets fail;
+explicit app Load/Reload issues a separate one-use fetch authorization. A registry
+epoch check after request admission closes the claim-to-lifecycle-replacement race.
+Queued UI loads recheck current ownership/transport and token validity. A single
+UI deadline callback expires abandoned tickets; limits fail closed without evicting
+target reservations that old provider callbacks might revisit.
+
+The supported display transition preserves final status/security metadata and
+avoids another network fetch/cookie write. Frame/script redirects and final non-GET
+page responses fail with localized 502 feedback after any already-followed hops.
+DOM referrer may be empty for the app-driven navigation. It neither introduces a
+browser-history feature nor claims to authenticate all browser callback provenance.
+Native network mechanisms remain topic 02; registry tests prove only its intercepted
+request boundary.
+
+Independent P-025 review found that renderer POSTs bypass the ordinary override
+callback and could leave earlier handoff work current. Admission now atomically
+replaces the workload for each non-carrier main frame, paired with page attribution.
+The retained payload additionally checks its originating page token; this token is
+only a rejection signal. Queued load issuance and admission serialize, while owned
+cancellation/closure stays asynchronous. Regression coverage must include delayed
+form responses and replacement after retention but before a carrier claim.

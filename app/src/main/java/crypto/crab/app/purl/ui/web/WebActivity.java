@@ -11,6 +11,9 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
@@ -123,7 +126,15 @@ public class WebActivity extends WebViewExportActivity {
     private boolean initialNavigationPending = true;
     private boolean needsExplicitLoad;
     private boolean navigationAttempted;
+    private final Object navigationAdmission = new Object();
     private final ViewerRequestScope requestScope = new ViewerRequestScope();
+    private final RedirectHandoffRegistry<RetainedRedirect> redirectHandoffs =
+            new RedirectHandoffRegistry<>(retained -> retained.work.finish());
+    private final Handler redirectExpiryHandler = new Handler(Looper.getMainLooper());
+    private final Runnable expireRedirects = () -> {
+        redirectHandoffs.expire(SystemClock.uptimeMillis());
+        scheduleRedirectExpiry();
+    };
     private long observedTorGeneration = Long.MIN_VALUE;
     private final RedirectCookieNoticeState redirectCookieNotices = new RedirectCookieNoticeState();
     private RedirectCookieNoticeState.Token displayedCookieNotice;
@@ -383,6 +394,7 @@ public class WebActivity extends WebViewExportActivity {
         super.onResume();
         resumed = true;
         requestScope.resume();
+        redirectHandoffs.resume();
         // Apply a preference change before a previously paused document can resume scripts.
         redirectCookieNotices.resume();
         configureViewer();
@@ -395,7 +407,9 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     protected void onPause() {
         resumed = false;
+        redirectHandoffs.pause();
         requestScope.pause();
+        redirectExpiryHandler.removeCallbacks(expireRedirects);
         wakeRequestWaiters();
         if (isTorEnabled) webView.getSettings().setJavaScriptEnabled(false);
         redirectCookieNotices.pause();
@@ -417,7 +431,9 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     protected void onDestroy() {
         dismissTorJavaScriptDialog();
+        redirectHandoffs.close();
         requestScope.close();
+        redirectExpiryHandler.removeCallbacks(expireRedirects);
         wakeRequestWaiters();
         redirectCookieNotices.destroy();
         hideCookieNotice();
@@ -430,7 +446,9 @@ public class WebActivity extends WebViewExportActivity {
     protected void onTorStateChanged(TorController.Snapshot snapshot) {
         if (isTorEnabled && (snapshot.state != TorController.State.READY
                 || observedTorGeneration != snapshot.generation)) {
+            redirectHandoffs.invalidate();
             requestScope.replaceWork();
+            redirectExpiryHandler.removeCallbacks(expireRedirects);
             wakeRequestWaiters();
         }
         observedTorGeneration = snapshot.generation;
@@ -508,19 +526,46 @@ public class WebActivity extends WebViewExportActivity {
 
                 @Override
                 public boolean shouldOverrideUrlLoading(final WebView view, final WebResourceRequest request) {
+                    if (!request.isForMainFrame()) return false;
+                    // Internal/ambiguous loads must reach the interception gate unchanged.
+                    // Browser callbacks cannot grant authority to fetch a reserved target.
+                    if (hasRedirectMarker(request.getRequestHeaders())
+                            || redirectHandoffs.requiresFetchToken(request.getUrl().toString())) return false;
                     url = request.getUrl().toString();
                     urlView.setText(url);
                     prepareCookieNavigation(url);
-                    view.loadUrl(url);
                     addAddress.setVisibility(VISIBLE);
-                    return true;
+                    return false;
                 }
 
                 @Nullable
                 @Override
                 public WebResourceResponse shouldInterceptRequest(@NonNull final WebView view, @NonNull final WebViewRequest request) {
-                    final var cookieNoticeToken = redirectCookieNotices.requestStarted(
-                            request.getUrl(), request.isForMainFrame(), request.isRedirect());
+                    final var handoff = redirectHandoffs.claim(request.getHeaders(), request.getUrl(),
+                            request.isForMainFrame(), request.getMethod(), SystemClock.uptimeMillis());
+                    if (handoff.outcome == RedirectHandoffRegistry.Outcome.REJECT)
+                        return failedRequest(R.string.web_redirect_unsupported);
+                    if (handoff.outcome == RedirectHandoffRegistry.Outcome.RETAINED)
+                        return deliverRetainedRedirect(handoff.payload);
+                    // FETCH is a one-use explicit app authorization. Its marker is stripped
+                    // by printRequestAndCreateCall before any inspection or network request.
+                    final boolean local = request.getUrl().startsWith("context://")
+                            || request.getUrl().startsWith("file://");
+                    final RedirectCookieNoticeState.Token cookieNoticeToken;
+                    final ViewerRequestScope.Handle work;
+                    // POST navigations skip shouldOverrideUrlLoading. Pair page attribution
+                    // and scope replacement so concurrent callbacks cannot invert ownership.
+                    synchronized (navigationAdmission) {
+                        if (handoff.outcome == RedirectHandoffRegistry.Outcome.FETCH
+                                && !redirectHandoffs.isCurrent(handoff))
+                            return failedRequest(R.string.web_redirect_unsupported);
+                        cookieNoticeToken = redirectCookieNotices.requestStarted(
+                                request.getUrl(), request.isForMainFrame(), request.isRedirect());
+                        work = local ? null : request.isForMainFrame()
+                                ? (redirectCookieNotices.isCurrent(cookieNoticeToken)
+                                    ? requestScope.beginNavigation() : null)
+                                : requestScope.beginRequest();
+                    }
                     if (request.isForMainFrame()) {
                         WebActivity.this.runOnUiThread(() -> {
                             if (isSafeContext(context) && redirectCookieNotices.isCurrent(cookieNoticeToken)
@@ -529,17 +574,23 @@ public class WebActivity extends WebViewExportActivity {
                             }
                         });
                     }
-                    if (request.getUrl().startsWith("context://") || request.getUrl().startsWith("file://")) {
+                    if (local) {
                         // Preserve platform handling without the inspector's full-request log.
                         return null;
                     }
 
-                    final var work = requestScope.beginRequest();
                     if (work == null) return failedRequest();
+                    if (request.isForMainFrame()) wakeRequestWaiters();
+                    if (handoff.outcome == RedirectHandoffRegistry.Outcome.FETCH
+                            && !redirectHandoffs.isCurrent(handoff)) {
+                        work.finish();
+                        return failedRequest(R.string.web_redirect_unsupported);
+                    }
                     requestUi(work, () -> { ++requestCounter; printRequestCounter(); });
                     final var method = request.getMethod();
                     final var address = request.getUrl();
                     boolean delivered = false;
+                    boolean retained = false;
                     try {
                         checkRequestActive(work);
                         final var requestGeneration = torController.snapshot().generation;
@@ -573,6 +624,25 @@ public class WebActivity extends WebViewExportActivity {
                         requestStatus(work, "Finished parsing response for " + method + " from " + address);
                         runOrDebug(work);
                         checkRequestTransport(work, withTor, requestGeneration, requestClient);
+                        if (hasRedirected(request.getUrl(), response)) {
+                            if (!request.isForMainFrame() || !"GET".equals(response.request().method())) {
+                                requestUi(work, () -> Toast.makeText(context, R.string.web_redirect_unsupported,
+                                        Toast.LENGTH_SHORT).show());
+                                return failedRequest(R.string.web_redirect_unsupported);
+                            }
+                            if (!redirectCookieNotices.isCurrent(cookieNoticeToken))
+                                return failedRequest(R.string.web_redirect_unsupported);
+                            final var saved = new RetainedRedirect(response, work, withTor,
+                                    requestGeneration, requestClient, cookieNoticeToken);
+                            final var ticket = redirectHandoffs.retain(response.request().url().toString(),
+                                    saved, SystemClock.uptimeMillis());
+                            if (ticket == null) return failedRequest(R.string.web_redirect_unsupported);
+                            retained = true;
+                            queueRedirectHandoff(view, ticket, saved);
+                            // Destination bytes must never render beneath the original URL.
+                            return new WebResourceResponse("text/plain", "UTF-8", 200, "OK",
+                                    Map.of("Cache-Control", "no-store"), new ByteArrayInputStream(new byte[0]));
+                        }
                         final var result = new WebResourceResponse(contentType.mimeType, contentType.charset, response.code(),
                                 WebResponseUtils.reasonPhrase(response.message()), map, work.transferBody());
                         delivered = true;
@@ -587,8 +657,8 @@ public class WebActivity extends WebViewExportActivity {
                         requestStatus(work, method + " request for " + address + " failed.");
                         Log.e("WebActivity", "Request processing failed");
                     } finally {
-                        if (!delivered) work.finish();
-                        final boolean failed = !delivered;
+                        if (!delivered && !retained) work.finish();
+                        final boolean failed = !delivered && !retained;
                         requestUi(work, () -> {
                             if (failed) shouldDrop = false;
                             ++responseCounter;
@@ -653,7 +723,9 @@ public class WebActivity extends WebViewExportActivity {
 
                 @Override
                 public boolean onRenderProcessGone(final WebView view, final RenderProcessGoneDetail detail) {
+                    redirectHandoffs.close();
                     requestScope.close();
+                    redirectExpiryHandler.removeCallbacks(expireRedirects);
                     wakeRequestWaiters();
                     return super.onRenderProcessGone(view, detail);
                 }
@@ -696,6 +768,109 @@ public class WebActivity extends WebViewExportActivity {
 
     private void requestStatus(final ViewerRequestScope.Handle work, final String message) {
         requestUi(work, () -> processStatus(message));
+    }
+
+    private static final class RetainedRedirect {
+        final Response response;
+        final ViewerRequestScope.Handle work;
+        final boolean withTor;
+        final long generation;
+        final okhttp3.OkHttpClient client;
+        final RedirectCookieNoticeState.Token navigation;
+
+        RetainedRedirect(final Response response, final ViewerRequestScope.Handle work,
+                         final boolean withTor, final long generation, final okhttp3.OkHttpClient client,
+                         final RedirectCookieNoticeState.Token navigation) {
+            this.response = response;
+            this.work = work;
+            this.withTor = withTor;
+            this.generation = generation;
+            this.client = client;
+            this.navigation = navigation;
+        }
+    }
+
+    private static boolean hasRedirectMarker(final Map<String, String> headers) {
+        for (final var name : headers.keySet()) {
+            if (RedirectHandoffRegistry.HEADER.equalsIgnoreCase(name)) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasRedirected(final String originalAddress, final Response response) {
+        final String original = RedirectHandoffRegistry.canonicalTarget(originalAddress);
+        final String target = RedirectHandoffRegistry.canonicalTarget(response.request().url().toString());
+        if (original == null || target == null || !original.equals(target)) return true;
+        for (var prior = response.priorResponse(); prior != null; prior = prior.priorResponse()) {
+            if (prior.code() >= 300 && prior.code() <= 399) return true;
+        }
+        return false;
+    }
+
+    private void queueRedirectHandoff(final WebView view, final RedirectHandoffRegistry.Ticket ticket,
+                                      final RetainedRedirect retained) {
+        runOnUiThread(() -> {
+            try {
+                // loadUrl posts provider work; serialize its issuance with page admission.
+                synchronized (navigationAdmission) {
+                    if (!resumed || !redirectCookieNotices.isCurrent(retained.navigation)
+                            || !redirectHandoffs.isActive(ticket, SystemClock.uptimeMillis())) {
+                        redirectHandoffs.cancel(ticket);
+                        return;
+                    }
+                    checkRequestTransport(retained.work, retained.withTor, retained.generation, retained.client);
+                    scheduleRedirectExpiry();
+                    url = retained.response.request().url().toString();
+                    urlView.setText(url);
+                    addAddress.setVisibility(VISIBLE);
+                    // This is the original request's response, not a new navigation workload.
+                    // Omit Referer: copying it cannot reproduce the source's browser policy.
+                    view.loadUrl(url, Map.of(RedirectHandoffRegistry.HEADER, ticket.nonce));
+                }
+            } catch (IOException | RuntimeException error) {
+                redirectHandoffs.cancel(ticket);
+                requestUi(retained.work, () -> {
+                    if (resumed) Toast.makeText(context, R.string.web_redirect_unsupported,
+                            Toast.LENGTH_SHORT).show();
+                });
+            }
+        });
+    }
+
+
+    private WebResourceResponse deliverRetainedRedirect(final RetainedRedirect retained) {
+        boolean delivered = false;
+        try {
+            if (!redirectCookieNotices.isCurrent(retained.navigation))
+                return failedRequest(R.string.web_redirect_unsupported);
+            checkRequestTransport(retained.work, retained.withTor, retained.generation, retained.client);
+            final var response = retained.response;
+            if (!WebResponseUtils.isSupportedStatus(response.code()))
+                return failedRequest(R.string.web_redirect_unsupported);
+            WebResponseUtils.requireDecodedBody(response);
+            final var contentType = WebResponseUtils.contentType(response.header("content-type"));
+            final var headers = WebResponseUtils.responseHeaders(response.headers());
+            headers.remove("Content-Type");
+            checkRequestTransport(retained.work, retained.withTor, retained.generation, retained.client);
+            final var result = new WebResourceResponse(contentType.mimeType, contentType.charset, response.code(),
+                    WebResponseUtils.reasonPhrase(response.message()), headers, retained.work.transferBody());
+            delivered = true;
+            return result;
+        } catch (IOException | RuntimeException error) {
+            return failedRequest(R.string.web_redirect_unsupported);
+        } catch (Error error) {
+            Log.e("WebActivity", "Redirect response processing failed");
+            return failedRequest(R.string.web_redirect_unsupported);
+        } finally {
+            if (!delivered) retained.work.finish();
+        }
+    }
+
+    /** UI-owned single deadline callback; consumed tickets do not accumulate timers. */
+    private void scheduleRedirectExpiry() {
+        redirectExpiryHandler.removeCallbacks(expireRedirects);
+        final long next = redirectHandoffs.nextExpiryMillis();
+        if (next != Long.MAX_VALUE) redirectExpiryHandler.postAtTime(expireRedirects, next);
     }
 
     private void configureViewer() {
@@ -749,7 +924,18 @@ public class WebActivity extends WebViewExportActivity {
         updateTorPanel();
         loadingView.setVisibility(VISIBLE);
         prepareCookieNavigation(url);
-        webView.loadUrl(url);
+        if (redirectHandoffs.requiresFetchToken(url)) {
+            final var ticket = redirectHandoffs.authorizeFetch(url, SystemClock.uptimeMillis());
+            if (ticket == null) {
+                loadingView.setVisibility(GONE);
+                Toast.makeText(context, R.string.web_redirect_unsupported, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            scheduleRedirectExpiry();
+            webView.loadUrl(url, Map.of(RedirectHandoffRegistry.HEADER, ticket.nonce));
+        } else {
+            webView.loadUrl(url);
+        }
     }
 
     private boolean needsTorJavaScriptChoice() {
@@ -831,12 +1017,16 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     private void prepareCookieNavigation(final String address) {
-        requestScope.replaceWork();
+        synchronized (navigationAdmission) {
+            redirectHandoffs.invalidate();
+            requestScope.replaceWork();
+            redirectCookieNotices.prepareNavigation(address);
+        }
+        redirectExpiryHandler.removeCallbacks(expireRedirects);
         wakeRequestWaiters();
         requestCounter = responseCounter = 0;
         pageLoaded = false;
         printRequestCounter();
-        redirectCookieNotices.prepareNavigation(address);
         hideCookieNotice();
     }
 
@@ -884,7 +1074,8 @@ public class WebActivity extends WebViewExportActivity {
                                           final RedirectCookieNoticeState.Token cookieNoticeToken,
                                           final ViewerRequestScope.Handle work) throws IOException {
         if (isSafeContext(context)) {
-            final var headers = Headers.of(request.getHeaders());
+            final var headers = Headers.of(request.getHeaders()).newBuilder()
+                    .removeAll(RedirectHandoffRegistry.HEADER).build();
             final var okHttpRequest = WebRequestUtils.build(request.getUrl(), request.getMethod(),
                     headers, request.getBody());
             final var client = withTor ? torController.requireReadyClient() : TorUtils.getHttpClient(false);
@@ -1009,9 +1200,13 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     private WebResourceResponse failedRequest() {
+        return failedRequest(R.string.web_request_error);
+    }
+
+    private WebResourceResponse failedRequest(final int message) {
         return new WebResourceResponse("text/plain", "UTF-8", 502, "Request failed",
                 Map.of("Cache-Control", "no-store"),
-                new ByteArrayInputStream(getString(R.string.web_request_error).getBytes(StandardCharsets.UTF_8)));
+                new ByteArrayInputStream(getString(message).getBytes(StandardCharsets.UTF_8)));
     }
 
     private void showConsoleDialog() {

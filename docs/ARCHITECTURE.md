@@ -175,7 +175,8 @@ HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
 ## Networking
 
 `ViewerRequestScope` owns intercepted calls and acquired responses for one viewer
-workload. App-directed navigation/reload, pause, destruction, renderer loss and
+workload. App-directed navigation/reload, admitted renderer main-frame requests,
+pause, destruction, renderer loss and
 observed Tor state/generation invalidation retire existing handles. Resume opens
 admission without replaying cancelled work. Registering a call or acquiring a
 response after invalidation disposes of it. Successful response streams remain
@@ -193,8 +194,8 @@ Request-specific inspection, status, counters and cookie feedback recheck the ca
 handle on the UI thread. Obsolete debugger waiters are woken and rejected before
 execution/delivery. Global debugger selection/timeout semantics remain separate work.
 Workload handles are not authenticated browser document identities: late callbacks
-admitted after replacement, page-start/finish provenance and renderer-origin correction
-remain outside this boundary. Local archive handling still follows its existing path.
+admitted after replacement and page-start/finish provenance remain outside this
+boundary. Local archive handling still follows its existing path.
 
 The response adapter preserves a nonblank ASCII reason phrase and substitutes
 `HTTP response` when it is absent, blank or non-ASCII. HTTP/2 supplies no reason
@@ -309,3 +310,26 @@ inspection against synthetic loopback fixtures; it is not used by any production
 screen. Its diagnostic controls and native cookie policies do not amend the product
 contract. See [design](design/viewer-lab.md) and
 [P-018 evidence](verification/P-018-viewer-lab.md) before drawing conclusions.
+
+## Bounded redirect delivery (P-025)
+
+`RedirectHandoffRegistry` retains final GET responses for top-level redirects under
+the original request handle. A one-use header token delivers the response at its
+destination URL without another fetch or cookie write. Lifecycle and transport
+checks guard delivery; cancellation/30-second expiry retire retained bodies.
+Reserved target URLs survive ticket consumption until WebView destruction, so
+missing/stale markers fail instead of fetching. Explicit app Load/Reload authorizes
+a fresh GET; arbitrary page revisits can fail. Active tickets and lifetime targets
+are bounded at 16/256. Internal headers are removed before network construction.
+Frames/script redirects and final non-GET redirects fail with localized 502
+feedback, without an extra retry. Nonredirect frames stay embedded. App-driven
+response delivery can leave DOM referrer empty; B-7 wire limits remain intact.
+This is an intercepted-response control, not native traffic containment.
+
+Renderer main-frame admission pairs notice attribution and atomic request-scope
+replacement under `navigationAdmission`; form POSTs do not depend on the override
+callback. Retained internal claims keep the original handle instead of replacing
+it. Handoffs also carry the originating notice token as an obsolete-page rejection
+signal. Queued load issuance shares the admission lock; provider work remains
+asynchronous and cleanup remains off the UI thread. This prevents a delayed earlier
+form from actively navigating over a newer admitted page.

@@ -62,6 +62,22 @@ final class ViewerRequestScope implements AutoCloseable {
         }
     }
 
+    /** Atomically retires the preceding page work and admits a renderer navigation. */
+    Handle beginNavigation() {
+        final var abandoned = new ArrayList<Cleanup>();
+        final Handle handle;
+        synchronized (lock) {
+            if (!accepting || closed) return null;
+            epoch = new Object();
+            for (final var previous : active) abandoned.add(previous.detachLocked(true));
+            active.clear();
+            handle = new Handle(epoch);
+            active.add(handle);
+        }
+        for (final var task : abandoned) dispose(task);
+        return handle;
+    }
+
     void replaceWork() { invalidate(false, false); }
 
     void pause() { invalidate(true, false); }

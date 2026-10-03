@@ -147,6 +147,12 @@ This is not broad product coverage.
   JavaScript preference is enabled. Preserve the viewer-specific decision, warning,
   recommended off choice, and ordinary-browsing preference. Consent is not network
   isolation. Keep one inspector registration per WebView and no automatic replay.
+- Intercepted top-level redirects ending in GET use one-use retained-response
+  handoffs at the destination URL; never refetch merely to display final bytes.
+  Missing/stale handoff claims fail. Explicit app Load/Reload authorizes a fresh
+  GET. Frame/script redirects and final non-GET responses fail with localized
+  feedback, as accepted in SPEC B-8. Preserve lifecycle/transport checks and
+  never promote an embedded frame into a top-level load.
 - Use shared intent-extra constants. In particular, opening the viewer requires
   `WebActivity.URL_TO_LOAD_IN_WEBVIEW`; no URL selects archive-import mode.
 - Address-book objects returned by `UrlRecordDao` are detached Realm copies.

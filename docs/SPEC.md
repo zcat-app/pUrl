@@ -173,7 +173,29 @@ absent referrer or restore header/path/query information removed earlier in that
 call. When the source policy is unavailable and no redirect policy is supplied,
 preserve existing forwarding rather than infer an additional restriction.
 This does not establish full browser policy inheritance or correct DOM referrer
-and renderer-origin behavior; those limitations remain explicit.
+behavior; bounded renderer-origin delivery is specified separately in B-8.
+
+### B-8 Bounded redirect delivery
+
+For intercepted top-level redirects ending in GET, deliver already-fetched content
+under its destination URL and security origin without a second network request.
+This includes forms redirected to GET. Preserve selected transport, cookie and
+wire-referrer policies and response ownership. Do not render redirected content
+under an initiating URL merely because its bytes were fetched successfully.
+
+Redirected frame/script requests and top-level final non-GET responses which the
+adapter cannot represent correctly must fail with localized feedback. A failure
+must not automatically resend the request; following HTTP redirect hops before
+classification is distinct from a retry after failure. This restriction can affect
+some authentication flows and was explicitly selected by the user.
+
+Internal response handoffs are one-use and bounded. Missing, expired or stale
+claims cannot become fresh network requests. Explicit app Load/Reload can request
+the displayed address with a fresh GET; it never repeats the original form body.
+Ambiguous page-driven re-visits to a reserved handoff target may fail instead of
+being treated as that explicit action. App-driven handoff may leave DOM referrer
+empty; this does not change B-7's wire limits. These controls cover intercepted
+requests, not the native traffic gaps recorded under B-2/topic 02.
 
 ## Saved data and presentation
 

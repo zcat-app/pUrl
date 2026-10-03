@@ -17,6 +17,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.function.BooleanSupplier;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -49,6 +51,7 @@ final class RedirectCookieFixture implements Closeable {
     private final Set<Socket> sockets = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final List<Receipt> receipts = Collections.synchronizedList(new ArrayList<>());
     private final Map<String, Reply> routes = new ConcurrentHashMap<>();
+    private final Map<String, ResponseGate> responseGates = new ConcurrentHashMap<>();
     private final List<OkHttpClient> clients = new ArrayList<>();
     private final AtomicReference<Throwable> failure = new AtomicReference<>();
     final AtomicInteger directConnections = new AtomicInteger();
@@ -92,6 +95,11 @@ final class RedirectCookieFixture implements Closeable {
         return client;
     }
 
+    ResponseGate holdResponse(final String host, final String path, final BooleanSupplier canceled) {
+        final var gate = new ResponseGate(canceled);
+        responseGates.put(host + path, gate);
+        return gate;
+    }
     void redirect(final String host, final String path, final int code, final String target) {
         routes.put(host + path, new Reply(code, "Location: " + target + "\r\n", ""));
     }
@@ -117,7 +125,7 @@ final class RedirectCookieFixture implements Closeable {
     }
     List<Receipt> receipts() { synchronized (receipts) { return new ArrayList<>(receipts); } }
     void assertHealthy() {
-        if (failure.get() != null) throw new AssertionError("Cookie fixture failure", failure.get());
+        if (failure.get() != null) throw new AssertionError("Cookie fixture failure; synthetic receipts=" + receipts(), failure.get());
     }
 
     private void serve(final Socket socket, final boolean proxied) throws Exception {
@@ -144,34 +152,56 @@ final class RedirectCookieFixture implements Closeable {
         }
         final var body = new String(bytes(in, length), StandardCharsets.UTF_8);
         receipts.add(new Receipt(host, parts[1], parts[0], headers.get("cookie"), body, proxied, headers));
-        var reply = routes.getOrDefault(host + parts[1], new Reply(200, "", "OK"));
+        // Chromium may request a favicon for the temporary/error documents. It is a
+        // distinct observed request, with no synthetic body to race an icon cancellation.
+        var reply = routes.getOrDefault(host + parts[1], "/favicon.ico".equals(parts[1])
+                ? new Reply(204, "", "") : new Reply(200, "", "OK"));
         if (reply.once) routes.remove(host + parts[1], reply);
         if (reply.requiredCookie != null && !java.util.Arrays.asList(
                 headers.getOrDefault("cookie", "").split(";\\s*")).contains(reply.requiredCookie)) {
             reply = new Reply(401, "", "<html><head><title>session-missing</title></head></html>");
         }
+        final var gate = responseGates.get(host + parts[1]);
+        if (gate != null) {
+            gate.entered.countDown();
+            if (!gate.release.await(15, TimeUnit.SECONDS)) throw new IOException("Synthetic response gate timed out");
+            // Skip only a reply whose captured Call is positively observed as canceled.
+            // No arbitrary IO errors are suppressed; the test requires cancellation.
+            if (gate.canceled.getAsBoolean()) {
+                gate.skippedCanceledReply = true;
+                gate.finished.countDown();
+                return;
+            }
+        }
         final var payload = reply.body;
         final var out = socket.getOutputStream();
         final boolean explicitType = ("\r\n" + reply.headers).toLowerCase(Locale.ROOT).contains("\r\ncontent-type:");
         final String framing = reply.code == 204 ? "" : reply.chunked ? "Transfer-Encoding: chunked\r\n" : "Content-Length: " + payload.length + "\r\n";
-        out.write(("HTTP/1.1 " + reply.code + " Fixture\r\n"
-                + (explicitType ? "" : "Content-Type: text/html; charset=UTF-8\r\n")
-                + framing + "Cache-Control: no-store\r\nConnection: close\r\n"
-                + reply.headers + "\r\n").getBytes(StandardCharsets.US_ASCII));
-        if (!"HEAD".equals(parts[0]) && reply.code != 204) {
-            if (reply.chunked) {
-                // Nonempty chunks exercise actual HTTP framing and split text byte sequences.
-                final int split = Math.max(1, payload.length / 2);
-                for (int offset = 0; offset < payload.length; offset += split) {
-                    final int count = Math.min(split, payload.length - offset);
-                    out.write((Integer.toHexString(count) + "\r\n").getBytes(StandardCharsets.US_ASCII));
-                    out.write(payload, offset, count);
-                    out.write("\r\n".getBytes(StandardCharsets.US_ASCII));
-                }
-                out.write("0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
-            } else out.write(payload);
+        try {
+            out.write(("HTTP/1.1 " + reply.code + " Fixture\r\n"
+                    + (explicitType || reply.code == 204 ? "" : "Content-Type: text/html; charset=UTF-8\r\n")
+                    + framing + "Cache-Control: no-store\r\nConnection: close\r\n"
+                    + reply.headers + "\r\n").getBytes(StandardCharsets.US_ASCII));
+            if (!"HEAD".equals(parts[0]) && reply.code != 204) {
+                if (reply.chunked) {
+                    // Nonempty chunks exercise actual HTTP framing and split text byte sequences.
+                    final int split = Math.max(1, payload.length / 2);
+                    for (int offset = 0; offset < payload.length; offset += split) {
+                        final int count = Math.min(split, payload.length - offset);
+                        out.write((Integer.toHexString(count) + "\r\n").getBytes(StandardCharsets.US_ASCII));
+                        out.write(payload, offset, count);
+                        out.write("\r\n".getBytes(StandardCharsets.US_ASCII));
+                    }
+                    out.write("0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+                } else out.write(payload);
+            }
+            out.flush();
+        } catch (IOException error) {
+            throw new IOException("Synthetic fixture response write failed for " + parts[0] + " "
+                    + host + parts[1] + " (status " + reply.code + ", chunked " + reply.chunked + ")", error);
+        } finally {
+            if (gate != null) gate.finished.countDown();
         }
-        out.flush();
     }
 
     private void relaySocks(final Socket client) throws Exception {
@@ -271,6 +301,7 @@ final class RedirectCookieFixture implements Closeable {
     }
     @Override public void close() throws IOException {
         closed = true;
+        for (final var gate : responseGates.values()) gate.release.countDown();
         for (final var client : clients) {
             client.dispatcher().cancelAll();
             client.connectionPool().evictAll();
@@ -284,6 +315,14 @@ final class RedirectCookieFixture implements Closeable {
             for (final var pool : List.of(httpWorkers, proxyWorkers, relayWorkers)) pool.awaitTermination(1, TimeUnit.SECONDS);
         } catch (InterruptedException error) { Thread.currentThread().interrupt(); }
     }
+    static final class ResponseGate {
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        final CountDownLatch finished = new CountDownLatch(1);
+        private final BooleanSupplier canceled;
+        volatile boolean skippedCanceledReply;
+        ResponseGate(final BooleanSupplier canceled) { this.canceled = canceled; }
+    }
     static final class Receipt {
         final String host, path, method, cookie, body;
         final boolean proxied;
@@ -293,6 +332,9 @@ final class RedirectCookieFixture implements Closeable {
             this.host = host; this.path = path; this.method = method; this.cookie = cookie;
             this.body = body; this.proxied = proxied;
             this.headers = Map.copyOf(headers);
+        }
+        @Override public String toString() {
+            return method + " " + host + path + (proxied ? " [SOCKS]" : " [direct]");
         }
     }
     private static final class Reply {

@@ -531,4 +531,5 @@ sear
     <string name="redirect_cookies_blocked">При перенаправлении некоторые файлы cookie были заблокированы. Возможно, потребуется снова войти в аккаунт.</string>
     <string name="redirect_cookies_used">При перенаправлении использованы файлы cookie, установленные этим сайтом.</string>
     <string name="web_request_error">Ошибка обработки HTTP-запроса</string>
+    <string name="web_redirect_unsupported">pURL не может корректно отобразить это перенаправление. Ответ заблокирован без автоматического повтора запроса.</string>
 </resources>

@@ -239,7 +239,7 @@ public class RedirectCookieTest {
                     + "<link rel='icon' href='data:,'></head><body><script>"
                     + "function cookieProbe(code){var x=new XMLHttpRequest();x.open('POST','/private/xhr'+code);"
                     + "x.setRequestHeader('Content-Type','text/plain; charset=UTF-8');"
-                    + "x.onload=function(){document.title='cookie-done-'+code;};"
+                    + "x.onload=function(){document.title='cookie-done-'+code+'-'+x.status;};"
                     + "x.send('" + POST_BODY + "');}</script>Fixture</body></html>");
             for (final int code : new int[]{307, 308}) {
                 fixture.redirect(A, "/private/xhr" + code, code, fixture.url(B, "/xhr-end" + code));
@@ -257,7 +257,7 @@ public class RedirectCookieTest {
                 for (final int code : new int[]{307, 308}) {
                     scenario.onActivity(activity -> ((WebView) activity.findViewById(R.id.activity_web_view))
                             .evaluateJavascript("cookieProbe(" + code + ")", ignored -> { }));
-                    awaitTitle(scenario, "cookie-done-" + code);
+                    awaitTitle(scenario, "cookie-done-" + code + "-502");
                     final var posts = new ArrayList<RedirectCookieFixture.Receipt>();
                     for (final var receipt : fixture.receipts()) {
                         if (receipt.path.equals("/private/xhr" + code) || receipt.path.equals("/xhr-end" + code)) {
@@ -290,7 +290,7 @@ public class RedirectCookieTest {
                 awaitTitle(scenario, "cookie-ready");
                 scenario.onActivity(activity -> ((WebView) activity.findViewById(R.id.activity_web_view))
                         .evaluateJavascript("cookieProbe(307)", ignored -> { }));
-                awaitTitle(scenario, "cookie-done-307");
+                awaitTitle(scenario, "cookie-done-307-502");
                 scenario.onActivity(activity -> assertEquals("Fresh navigation gets one new notice", View.VISIBLE,
                         activity.findViewById(R.id.redirect_cookie_notice).getVisibility()));
             }

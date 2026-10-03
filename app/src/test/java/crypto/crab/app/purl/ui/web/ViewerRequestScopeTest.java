@@ -28,6 +28,35 @@ import okio.Source;
 import okio.Timeout;
 
 public class ViewerRequestScopeTest {
+    @Test public void rendererNavigationRetiresPriorCallsAndRetainedBodiesBeforeNewAdmission() throws Exception {
+        final var executor = new ManualExecutor();
+        final var scope = new ViewerRequestScope(executor);
+        final var previous = scope.beginNavigation();
+        final var call = new FakeCall();
+        final var body = new CountingBody("obsolete redirect");
+        assertTrue(previous.registerCall(call));
+        assertTrue(previous.ownResponse(response(body)));
+        final var embedded = scope.beginRequest();
+        final var current = scope.beginNavigation();
+        assertFalse(previous.isCurrent());
+        assertFalse(embedded.isCurrent());
+        assertTrue(current.isCurrent());
+        assertEquals(1, scope.activeCount());
+        fails(previous::transferBody);
+        assertEquals(0, call.cancels.get());
+        assertEquals(0, body.closes.get());
+        executor.runAll();
+        assertEquals(1, call.cancels.get());
+        assertEquals(1, body.closes.get());
+        assertTrue(current.isCurrent());
+        scope.pause();
+        assertNull(scope.beginNavigation());
+        scope.resume();
+        assertNotNull(scope.beginNavigation());
+        scope.close();
+        assertNull(scope.beginNavigation());
+    }
+
     @Test public void invalidationDuringReadDoesNotReturnLateBytes() throws Exception {
         for (final boolean bulk : new boolean[]{false, true}) {
             final var executor = new ManualExecutor();

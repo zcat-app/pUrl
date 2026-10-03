@@ -531,4 +531,5 @@
     <string name="redirect_cookies_blocked">Při přesměrování byly některé soubory cookie zablokovány. Možná se budete muset znovu přihlásit.</string>
     <string name="redirect_cookies_used">Při přesměrování byly použity soubory cookie nastavené tímto webem.</string>
     <string name="web_request_error">Chyba při zpracování HTTP požadavku</string>
+    <string name="web_redirect_unsupported">pURL nemůže toto přesměrování správně zobrazit. Odpověď byla zablokována bez automatického opakování požadavku.</string>
 </resources>

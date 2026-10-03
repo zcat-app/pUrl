@@ -183,7 +183,9 @@ public class RedirectReferrerTest {
                     final int before = fixture.receipts().size();
                     scenario.onActivity(activity -> ((WebView) activity.findViewById(R.id.activity_web_view))
                             .evaluateJavascript("referrerProbe()", ignored -> { }));
-                    awaitTitle(scenario, "referrer-done-200");
+                    // Redirected XHR display is unsupported; the already-followed wire
+                    // exchanges must still obey the redirect referrer policy below.
+                    awaitTitle(scenario, "referrer-done-502");
                     final var posts = new java.util.ArrayList<RedirectCookieFixture.Receipt>();
                     final var observed = fixture.receipts();
                     for (final var receipt : observed.subList(before, observed.size())) {

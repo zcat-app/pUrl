@@ -73,3 +73,5 @@ Use `blocked_by` for actual dependencies. Avoid a second manually maintained sta
 board; each ticket owns its status, and Git records its history.
 
 - [P-024: Preserve HTTP methods and response metadata](tickets/P-024-http-conversion.md).
+
+- [P-025: Deliver supported redirects under their destination identity](tickets/P-025-redirect-identity.md).

@@ -13,8 +13,13 @@ describe proposed changes. Existing defects described here do not override that 
 occurrences, and an opaque fragment suffix. `rebuildURL` is the shared reverse step.
 Each `Parameter` retains raw key/value text, whether it came from the fragment, and
 its own `shouldBeAdded` flag. Parameters default to dropped; `FastCleanEnum` keeps
-one matching essential parameter for known URL patterns (YouTube `v`, search `q`,
-etc.). Its existing broad substring matching is not hardened yet.
+the first matching essential parameter for an explicit HTTP(S) host rule (YouTube
+`v`, search `q`, etc.). `FastCleanEnum.forUrl` parses the authority with `URI`,
+normalizes host case and a trailing DNS dot, and matches listed domains or their
+dot-delimited subdomains. Country variants are bundled offline, never inferred
+from a provider label or public suffix. Malformed/partial/non-HTTP input does not
+activate a default; source syntax is not rewritten. See the
+[domain evidence and extension rules](design/cleaning.md#known-site-query-defaults-p-011).
 
 Ordinary fragments stay untouched. `FragmentQueryRules` explicitly recognizes flat
 `#name=value&…` fragments on `novinky.cz` and its subdomains, matching the actual

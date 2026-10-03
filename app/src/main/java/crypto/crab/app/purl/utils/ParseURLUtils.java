@@ -65,23 +65,15 @@ public final class ParseURLUtils {
         }
     }
 
-    // Get URL with allowed 'white-listed' query strings (usually necessary to load the correct content)
     private static UrlWithParams enableParametersFromKnownURLs(final UrlWithParams urlWithParams) {
-        final var baseUrl = urlWithParams.baseUrl;
-        final var parameterList = urlWithParams.parameters;
-
-        //over all white listed URL
-        for (final var fastCleanEnum : FastCleanEnum.values()) {
-            if (baseUrl.contains(fastCleanEnum.base)) {
-                //over all query string
-                for (final Parameter parameter : parameterList) {
-                    //if whitelisted, keep
-                    if (fastCleanEnum.keptParameter.equals(parameter.key)) {
-                        parameter.shouldBeAdded = true;
-                        break;
-                    }
+        final var rule = FastCleanEnum.forUrl(urlWithParams.baseUrl);
+        if (rule != null) {
+            // Preserve the first matching raw occurrence default. Rebuilding never reapplies it.
+            for (final var parameter : urlWithParams.parameters) {
+                if (rule.keptParameter.equals(parameter.key)) {
+                    parameter.shouldBeAdded = true;
+                    break;
                 }
-                break;
             }
         }
         return urlWithParams;

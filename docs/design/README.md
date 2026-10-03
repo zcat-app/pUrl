@@ -29,3 +29,5 @@ a status (`proposed`, `accepted`, or `superseded`), the decision, rationale, and
 consequences. Acceptance follows the user's selected direction; documenting an
 option does not select it. Promote changed product commitments into the spec and
 update the architecture reference after implementation.
+
+- [Viewer comparison lab](viewer-lab.md): selected three-engine experiment; no production replacement selected.

@@ -1,0 +1,30 @@
+plugins { alias(libs.plugins.android.application) }
+
+android {
+    namespace 'crypto.crab.purl.lab'
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    defaultConfig {
+        applicationId "crypto.crab.purl.lab"
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName "0.1-lab"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+    // This isolated experiment is locally signed for release-mode instrumentation.
+    // Never distribute it; production signing configuration is untouched.
+    buildTypes { release { debuggable false; minifyEnabled false; signingConfig signingConfigs.debug } }
+    testBuildType 'release'
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+dependencies {
+    implementation libs.okhttp
+    implementation libs.webkit
+    implementation libs.android.request.inspector.webview
+    implementation libs.geckoview
+    androidTestImplementation libs.ext.junit
+    androidTestImplementation libs.espresso.core
+}

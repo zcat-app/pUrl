@@ -1,0 +1,8 @@
+{
+  "manifest_version": 2,
+  "name": "pURL viewer lab controller",
+  "version": "1.0",
+  "browser_specific_settings": { "gecko": { "id": "viewer-lab@purl.invalid" } },
+  "permissions": ["<all_urls>", "webRequest", "webRequestBlocking", "proxy", "nativeMessaging", "geckoViewAddons"],
+  "background": { "scripts": ["background.js"], "persistent": true }
+}

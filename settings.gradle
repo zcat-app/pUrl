@@ -18,8 +18,16 @@ dependencyResolutionManagement {
         mavenCentral()
         maven { url "https://raw.githubusercontent.com/guardianproject/gpmaven/master" }
         maven { url 'https://jitpack.io' }
+        if (providers.gradleProperty('purlViewerLab').orNull == 'true') {
+            maven { url 'https://maven.mozilla.org/maven2/' }
+        }
     }
 }
 
 rootProject.name = "pUrl"
 include ':app'
+
+// Standalone experiment: never included in ordinary production builds.
+if (providers.gradleProperty('purlViewerLab').orNull == 'true') {
+    include ':viewerLab'
+}

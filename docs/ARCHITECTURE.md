@@ -279,3 +279,12 @@ that the API exposes article text inside a `<pre>` block:
 
 - [Original pURL overview](https://free2z.cash/api/zpage/purl-clean-the-url-from-tracking-query-parameters)
 - [Version 1.1.0 overview](https://free2z.cash/api/zpage/purl-the-newest-version-v110-was-released)
+
+## Optional viewer experiment
+
+The separately packaged `viewerLab` module is included only with
+`-PpurlViewerLab=true`. It compares adapter, app-local CDP and bundled GeckoView
+inspection against synthetic loopback fixtures; it is not used by any production
+screen. Its diagnostic controls and native cookie policies do not amend the product
+contract. See [design](design/viewer-lab.md) and
+[P-018 evidence](verification/P-018-viewer-lab.md) before drawing conclusions.

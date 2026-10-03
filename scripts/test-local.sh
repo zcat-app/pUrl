@@ -6,8 +6,8 @@ repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo_dir"
 mode=${1:---full}
 case "$mode" in
-    --check|--smoke|--full|--release|--tor-readiness|--tor-coverage) ;;
-    *) echo "Usage: $0 [--check|--smoke|--full|--release|--tor-readiness|--tor-coverage]" >&2; exit 2 ;;
+    --check|--smoke|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab) ;;
+    *) echo "Usage: $0 [--check|--smoke|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab]" >&2; exit 2 ;;
 esac
 [[ $# -le 1 ]] || { echo "Only one mode is supported." >&2; exit 2; }
 
@@ -75,6 +75,7 @@ echo "Logs: $run_dir"
 for setting in memory.high memory.max memory.swap.max memory.oom.group cpu.max; do
     echo "$setting=$(cat "$cgroup_dir/$setting")"
 done > "$run_dir/limits.txt"
+lab_output="/data/local/tmp/purl-viewer-lab-${run_dir##*/}"
 emulator_pid=
 monitor_pid=
 cleanup() {
@@ -84,6 +85,13 @@ cleanup() {
         if [[ "$mode" == --tor-readiness || "$mode" == --tor-coverage ]]; then
             timeout 5 "$adb" -s "$serial" logcat -d -v threadtime \
                 -s PurlNativeReady:I PurlCoverage:I AndroidRuntime:E > "$run_dir/probe-logcat.txt" 2>&1 || true
+        fi
+        if [[ "$mode" == --viewer-lab ]]; then
+            timeout 5 "$adb" -s "$serial" logcat -d -v threadtime \
+                -s P018ViewerLab:I AndroidRuntime:E > "$run_dir/viewer-lab-logcat.txt" 2>&1 || true
+            timeout 10 "$adb" -s "$serial" pull "$lab_output" \
+                "$run_dir/viewer-lab-files" > "$run_dir/viewer-lab-pull.txt" 2>&1 || true
+            timeout 5 "$adb" -s "$serial" shell rm -rf "$lab_output" >/dev/null 2>&1 || true
         fi
         timeout 5 "$adb" -s "$serial" emu kill >/dev/null 2>&1 || true
         for ((i=0; i<10; i++)); do
@@ -133,13 +141,21 @@ monitor_pid=$!
 
 gradle=(./gradlew "-Dorg.gradle.java.home=$JAVA_HOME" --no-daemon --max-workers=2 --no-parallel -Dorg.gradle.priority=low)
 variant=Debug
+module=app
+extra_build=()
 if [[ "$mode" == --release ]]; then
     variant=Release
     gradle+=(--init-script scripts/test-release.init.gradle)
 fi
+if [[ "$mode" == --viewer-lab ]]; then
+    module=viewerLab
+    variant=Release
+    gradle+=(-PpurlViewerLab=true)
+    extra_build+=(:viewerLab:assembleDebug)
+fi
 echo "Phase 1: build ($variant), JVM tests, and lint; emulator is off."
-timeout --kill-after=15s 10m "${gradle[@]}" ":app:assemble$variant" ":app:assemble${variant}AndroidTest" \
-    ":app:test${variant}UnitTest" :app:lint > "$run_dir/build.log" 2>&1
+timeout --kill-after=15s 10m "${gradle[@]}" ":$module:assemble$variant" ":$module:assemble${variant}AndroidTest" "${extra_build[@]}" \
+    ":$module:test${variant}UnitTest" ":$module:lint" > "$run_dir/build.log" 2>&1
 check_memory
 check_devices
 # Refuse occupied ports before starting a process owned by this run.
@@ -179,7 +195,10 @@ done
 
 echo "Phase 3: connected tests ($mode); emulator stops on completion or failure."
 test_args=()
-if [[ "$mode" == --smoke ]]; then
+if [[ "$mode" == --viewer-lab ]]; then
+    test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.purl.lab.ViewerLabTest'
+                "-Pandroid.testInstrumentationRunnerArguments.purlLabOutput=$lab_output")
+elif [[ "$mode" == --smoke ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.ui.web.WebActivityJavaScriptTest#javascriptOnExecutesScriptsAndPreservesPostBodyInspection')
 elif [[ "$mode" == --tor-readiness ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.tor.TorNativeReadinessTest'
@@ -192,10 +211,10 @@ else
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.tor.IsolatedTorProbe')
 fi
 export ANDROID_SERIAL="$serial"
-timeout --kill-after=15s 10m "${gradle[@]}" ":app:connected${variant}AndroidTest" "${test_args[@]}" \
+timeout --kill-after=15s 10m "${gradle[@]}" ":$module:connected${variant}AndroidTest" "${test_args[@]}" \
     > "$run_dir/device-tests.log" 2>&1
 # A successful Gradle exit can still export assumption failures. Check actual selected outcomes.
-python3 - "app/build/outputs/androidTest-results/connected/${variant,,}" <<'PY'
+python3 - "$module/build/outputs/androidTest-results/connected/${variant,,}" <<'PY'
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET

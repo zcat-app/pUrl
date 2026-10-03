@@ -177,3 +177,13 @@ copy them into the ignored evidence directory before another run overwrites them
 Stop the emulator before independent review. The runner does so automatically,
 including failed test commands, and never uses a broad process-name kill. This
 workflow supplements the verification requirements in [workflow.md](workflow.md).
+
+## Opt-in viewer comparison lab
+
+`scripts/test-local.sh --viewer-lab` includes the separate module with
+`-PpurlViewerLab=true`, builds debug plus locally debug-key-signed non-debuggable
+release APKs, runs lab lint, and executes only `ViewerLabTest`. It uses the same
+memory floor, cgroup caps, lock, build-before-emulator order and cleanup as other
+modes. Synthetic observations and screenshots are collected before shutdown.
+This does not run the production suite or establish Tor isolation. See
+[P-018](../plan/tickets/P-018-viewer-lab.md). Do not distribute the lab APKs.

@@ -1,0 +1,42 @@
+# Embedded viewer comparison lab
+
+Status: selected investigation, not an accepted production replacement. See
+[P-018](../plan/tickets/P-018-viewer-lab.md).
+
+A separate `viewerLab` application compares the current interception mechanism,
+native WebView networking controlled through an app-local CDP socket, and GeckoView
+controlled through a bundled WebExtension. One screen and fixture suite make STEP,
+DROP and RUN comparable. Each pending request has an identity; response DROP cannot
+undo a request already transmitted. Disconnect is deliberately observable rather
+than masked by automatically stopping the browser.
+
+The module is included only with `-PpurlViewerLab=true`. It uses a separate package
+and native data directories, local synthetic HTTP pages, and an optional loopback
+SOCKS relay. It has no Tor engine or production data. The lab release is explicitly
+non-debuggable and signed with the local debug key for instrumentation only. CDP
+intentionally enables WebView debugging in that build; this is not a recommendation
+to enable it in a production release.
+
+The adapter reconstructs responses and buffers at most 64 KiB of synthetic content.
+CDP leaves networking, bodies and navigation with WebView. Its implementation depends
+on provider-specific debugger access/protocol behavior. Gecko owns its networking
+and supplies blocking extension hooks, but adds a bundled browser engine and a new
+archive compatibility problem. Neither native alternative yet implements pURL's
+conservative redirect-cookie policy. All three need further lifecycle and transport
+coverage before any production decision.
+
+The lab controls only synthetic routes, and its screens are English diagnostics.
+Independent inspection of mechanism complexity is distinct from maintenance-cost
+estimates; screenshots and automated interactions do not establish user preference.
+Measurements and next decisions belong in the [result](../verification/P-018-viewer-lab.md).
+
+API references: [CDP Fetch](https://chromedevtools.github.io/devtools-protocol/tot/Fetch/),
+[WebExtension blocking requests](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/webRequest/onBeforeRequest),
+[proxy settings and localhost exceptions](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/proxy/settings).
+The pinned GeckoView version is `157.0.20260924084938`; actual provider compatibility
+must come from device evidence, not protocol documentation alone.
+
+Proxy-mode fixture URLs use the reserved hostname `lab.invalid`, mapped only by the
+synthetic SOCKS server to its own loopback HTTP listener. Direct mode uses a literal
+loopback URL. A separate negative observation checks Gecko's localhost proxy bypass;
+this prevents interpreting that special case as ordinary remote proxy behavior.

@@ -190,3 +190,13 @@ Keep keystores, credentials, local SDK paths, build output, APKs, and AABs out o
 Git. Local screenshots under `screens/` are ignored and may be absent in a clone.
 License choice, release automation, F-Droid metadata, and changing screenshot
 policy are separate follow-up decisions; this setup does not select them.
+
+## Optional viewer lab
+
+`viewerLab/` is a separate, opt-in diagnostic application (`-PpurlViewerLab=true`).
+It is not a production viewer replacement. Use `scripts/test-local.sh --viewer-lab`
+for bounded non-debuggable lab instrumentation; see
+[its investigation](docs/plan/tickets/P-018-viewer-lab.md). It has English synthetic
+fixture/diagnostic UI, no production locale/preferences/data dependency, and local
+debug-key signing only. Never distribute its APKs or treat its HTTP/SOCKS observations
+as native Tor, cookie-policy, TLS, archive or complete browser privacy verification.

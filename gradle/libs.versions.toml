@@ -14,7 +14,10 @@ realmGradlePlugin = "10.19.0"
 torAndroid = "0.4.9.13"
 webkit = "1.17.1"
 
+geckoview = "157.0.20260924084938"
+
 [libraries]
+geckoview = { module = "org.mozilla.geckoview:geckoview", version.ref = "geckoview" }
 android-request-inspector-webview = { module = "com.github.acsbendi:Android-Request-Inspector-WebView", version.ref = "androidRequestInspectorWebview" }
 browser = { module = "androidx.browser:browser", version.ref = "browser" }
 jtorctl = { module = "info.guardianproject:jtorctl", version.ref = "jtorctl" }

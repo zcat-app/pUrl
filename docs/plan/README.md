@@ -71,3 +71,5 @@ unused number. Create the directory with the first ticket. Keep analysis inside 
 single ticket; link a shared design note when several tickets implement one design.
 Use `blocked_by` for actual dependencies. Avoid a second manually maintained status
 board; each ticket owns its status, and Git records its history.
+
+- [P-024: Preserve HTTP methods and response metadata](tickets/P-024-http-conversion.md).

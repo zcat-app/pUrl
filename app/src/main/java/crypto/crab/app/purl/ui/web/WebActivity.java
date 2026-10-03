@@ -44,26 +44,22 @@ import com.acsbendi.requestinspectorwebview.WebViewRequest;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.TorController;
 import crypto.crab.app.purl.utils.RedirectCookieUtils;
 import crypto.crab.app.purl.utils.WebResponseUtils;
+import crypto.crab.app.purl.utils.WebRequestUtils;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
 import okhttp3.Call;
 import okhttp3.Headers;
-import okhttp3.MediaType;
-import okhttp3.Request;
-import okhttp3.RequestBody;
 import okhttp3.Response;
 
 /**
@@ -72,13 +68,6 @@ import okhttp3.Response;
 public class WebActivity extends WebViewExportActivity {
 
     public static final String URL_TO_LOAD_IN_WEBVIEW = "crypto.crab.app.purl.URL_TO_LOAD_IN_WEBVIEW";
-    private static final Set<Integer> VALID_STATUS_CODES = new HashSet<>(Arrays.asList(
-            100, 101, 102, 200, 201, 202, 203, 204, 205, 206, 207, 208, 226,
-            300, 301, 302, 303, 304, 305, 306, 307, 308,
-            400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 418, 421, 422, 423, 424, 425, 426, 428, 429, 431, 451,
-            500, 501, 502, 503, 504, 505, 506, 507, 508, 510, 511
-    ));
-
     private static final String DEFAULT_URL = "https://check.torproject.org";
     private View addAddress;
     private TextView urlView;
@@ -570,38 +559,21 @@ public class WebActivity extends WebViewExportActivity {
                         printResponse(response, work);
                         runOrDebug(work);
                         requestStatus(work, "Parsing response for " + method + " from " + address);
-                        if (!VALID_STATUS_CODES.contains(response.code())) {
+                        if (!WebResponseUtils.isSupportedStatus(response.code())) {
                             requestStatus(work, "Invalid HTTP code: " + response.code() + " dropping the response");
                             return failedRequest();
                         }
-                        String contentType = response.header("content-type");
-                        String mimeType = null;
-                        String encoding = "UTF-8"; // Default encoding
-                        if (contentType != null) {
-                            String[] parts = contentType.split(";");
-                            mimeType = parts[0].trim();
-                            if (parts.length > 1) {
-                                for (String part : parts) {
-                                    if (part.trim().startsWith("charset=")) {
-                                        encoding = part.split("=")[1].trim();
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                        if (mimeType == null) {
-                            mimeType = "text/html"; // Default MIME type
-                        }
-
-                        var map = new HashMap<String, String>();
-                        var mmap = response.headers().toMultimap();
-                        response.headers().toMultimap().keySet().forEach(key -> map.put(key, String.join(";", mmap.get(key))));
-
+                        WebResponseUtils.requireDecodedBody(response);
+                        final var contentType = WebResponseUtils.contentType(response.header("content-type"));
+                        final var map = WebResponseUtils.responseHeaders(response.headers());
+                        // Chromium adds the constructor MIME as Content-Type; adding it again
+                        // exposes a duplicate field to scripts. Charset is supplied separately.
+                        map.remove("Content-Type");
 
                         requestStatus(work, "Finished parsing response for " + method + " from " + address);
                         runOrDebug(work);
                         checkRequestTransport(work, withTor, requestGeneration, requestClient);
-                        final var result = new WebResourceResponse(mimeType, encoding, response.code(),
+                        final var result = new WebResourceResponse(contentType.mimeType, contentType.charset, response.code(),
                                 WebResponseUtils.reasonPhrase(response.message()), map, work.transferBody());
                         delivered = true;
                         requestStatus(work, "Response for " + method + " request from " + address + " was successfully finished.");
@@ -913,26 +885,8 @@ public class WebActivity extends WebViewExportActivity {
                                           final ViewerRequestScope.Handle work) throws IOException {
         if (isSafeContext(context)) {
             final var headers = Headers.of(request.getHeaders());
-            final var requestBuilder = new Request.Builder()
-                    .headers(headers)
-                    .url(request.getUrl());
-
-            if (!request.getMethod().equals("GET")) {
-                try {
-                    final var contentType = request.getHeaders().get("content-type");
-                    final var mediaType = contentType != null ? MediaType.parse(contentType) : null;
-                    final var requestBodyString = request.getBody();
-                    final var requestBody = RequestBody.create(mediaType, requestBodyString);
-                    requestBuilder.method(request.getMethod(), requestBody);
-                } catch (Exception e) {
-                    Log.e("WebActivity", "Request body construction failed");
-                    //requestBuilder.method(request.getMethod(), RequestBody.create(null, ""));
-                }
-            } else {
-                requestBuilder.get();
-            }
-
-            final var okHttpRequest = requestBuilder.build();
+            final var okHttpRequest = WebRequestUtils.build(request.getUrl(), request.getMethod(),
+                    headers, request.getBody());
             final var client = withTor ? torController.requireReadyClient() : TorUtils.getHttpClient(false);
             final var call = RedirectCookieUtils.createCall(client, okHttpRequest, request.isForMainFrame(),
                     () -> requestUi(work, () -> onRedirectCookiesBlocked(cookieNoticeToken)),
@@ -1055,7 +1009,9 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     private WebResourceResponse failedRequest() {
-        return new WebResourceResponse("text/html", "UTF-8", 200, "Internal Error", Map.of(), new ByteArrayInputStream("Failed request".getBytes()));
+        return new WebResourceResponse("text/plain", "UTF-8", 502, "Request failed",
+                Map.of("Cache-Control", "no-store"),
+                new ByteArrayInputStream(getString(R.string.web_request_error).getBytes(StandardCharsets.UTF_8)));
     }
 
     private void showConsoleDialog() {

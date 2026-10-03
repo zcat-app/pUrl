@@ -76,9 +76,8 @@ Notes the screenshots make concrete: `MainActivity`'s OPEN ARCHIVE launches the 
 in import mode, showing an upload drop-zone instead of a page. Archive export goes through the
 system file picker (Download by default) with the auto-generated name
 `website-<host>-v_<dd-MM-yyyy_HH-mm-ss>.mht`, and the success dialog reports the app-private copy
-under `Android/data/crypto.crab.app.purl/files/SavedWebArchives/`. A dropped or failed request
-renders literally as the text `Failed request` in the WebView — that string comes from
-`WebActivity.failedRequest()`, it is not a site error.
+under `Android/data/crypto.crab.app.purl/files/SavedWebArchives/`. A dropped or failed adapter request returns a localized plain-text error with
+HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
 
 ## Browsing stack — three-level inheritance
 
@@ -117,7 +116,16 @@ renders literally as the text `Failed request` in the WebView — that string co
   `RequestInspectorWebViewClient.shouldInterceptRequest`, which re-issues intercepted requests through
   the direct client from `TorUtils` or the verified proxy client from
   `TorController.requireReadyClient()`, and hands back a hand-built
-  `WebResourceResponse` (mime/encoding parsed off `content-type`, headers flattened). That
+  `WebResourceResponse` through the focused `WebRequestUtils`/`WebResponseUtils`
+  conversion helpers. GET/HEAD have no body; failed construction never becomes GET.
+  MIME and declared charset are parsed without inventing HTML/UTF-8 for missing
+  metadata and are supplied once to avoid duplicate Content-Type. OkHttp negotiates
+  and decodes gzip; ranged requests use identity. Unsupported/residual content
+  codings fail explicitly, and consumed chunked framing metadata is omitted.
+  Known list headers combine with commas; cookie fields stay out of the
+  renderer map because the separate scoped cookie handler owns their storage.
+  Conflicting repeated singleton/unknown fields and unsupported terminal 3xx fail
+  with 502; arbitrary repeated extension fields are not losslessly representable. That
   indirection is what makes SOCKS/Tor routing and the request inspector possible.
   Requests using `context://` or `file://` return null for platform local/archive handling,
   bypassing the parent client's request logger.

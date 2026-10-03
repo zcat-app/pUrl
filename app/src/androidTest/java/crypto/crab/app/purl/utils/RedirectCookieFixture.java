@@ -103,6 +103,10 @@ final class RedirectCookieFixture implements Closeable {
     void reply(final String host, final String path, final int code, final String headers, final String body) {
         routes.put(host + path, new Reply(code, headers, body));
     }
+    void replyBytes(final String host, final String path, final int code, final String headers,
+                    final byte[] body, final boolean chunked) {
+        routes.put(host + path, new Reply(code, headers, body, chunked));
+    }
     void page(final String host, final String path, final String html) {
         routes.put(host + path, new Reply(200, "", html));
     }
@@ -146,12 +150,27 @@ final class RedirectCookieFixture implements Closeable {
                 headers.getOrDefault("cookie", "").split(";\\s*")).contains(reply.requiredCookie)) {
             reply = new Reply(401, "", "<html><head><title>session-missing</title></head></html>");
         }
-        final var payload = reply.body.getBytes(StandardCharsets.UTF_8);
+        final var payload = reply.body;
         final var out = socket.getOutputStream();
-        out.write(("HTTP/1.1 " + reply.code + " Fixture\r\nContent-Type: text/html; charset=UTF-8\r\n"
-                + "Content-Length: " + payload.length + "\r\nCache-Control: no-store\r\nConnection: close\r\n"
+        final boolean explicitType = ("\r\n" + reply.headers).toLowerCase(Locale.ROOT).contains("\r\ncontent-type:");
+        final String framing = reply.code == 204 ? "" : reply.chunked ? "Transfer-Encoding: chunked\r\n" : "Content-Length: " + payload.length + "\r\n";
+        out.write(("HTTP/1.1 " + reply.code + " Fixture\r\n"
+                + (explicitType ? "" : "Content-Type: text/html; charset=UTF-8\r\n")
+                + framing + "Cache-Control: no-store\r\nConnection: close\r\n"
                 + reply.headers + "\r\n").getBytes(StandardCharsets.US_ASCII));
-        out.write(payload);
+        if (!"HEAD".equals(parts[0]) && reply.code != 204) {
+            if (reply.chunked) {
+                // Nonempty chunks exercise actual HTTP framing and split text byte sequences.
+                final int split = Math.max(1, payload.length / 2);
+                for (int offset = 0; offset < payload.length; offset += split) {
+                    final int count = Math.min(split, payload.length - offset);
+                    out.write((Integer.toHexString(count) + "\r\n").getBytes(StandardCharsets.US_ASCII));
+                    out.write(payload, offset, count);
+                    out.write("\r\n".getBytes(StandardCharsets.US_ASCII));
+                }
+                out.write("0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+            } else out.write(payload);
+        }
         out.flush();
     }
 
@@ -278,9 +297,16 @@ final class RedirectCookieFixture implements Closeable {
     }
     private static final class Reply {
         final int code;
-        final String headers, body;
+        final String headers;
+        final byte[] body;
+        final boolean chunked;
         boolean once;
         String requiredCookie;
-        Reply(int code, String headers, String body) { this.code = code; this.headers = headers; this.body = body; }
+        Reply(int code, String headers, String body) {
+            this(code, headers, body.getBytes(StandardCharsets.UTF_8), false);
+        }
+        Reply(int code, String headers, byte[] body, boolean chunked) {
+            this.code = code; this.headers = headers; this.body = body.clone(); this.chunked = chunked;
+        }
     }
 }

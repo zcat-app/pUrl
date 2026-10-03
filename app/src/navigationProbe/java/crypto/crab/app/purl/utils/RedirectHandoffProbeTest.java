@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceRequest;
@@ -17,6 +18,7 @@ import android.webkit.WebView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.webkit.WebViewFeature;
 
 import com.acsbendi.requestinspectorwebview.RequestInspectorWebViewClient;
 import com.acsbendi.requestinspectorwebview.WebViewRequest;
@@ -58,7 +60,8 @@ import okhttp3.Response;
 /**
  * EXPERIMENT ONLY: retained-response GET navigation, not a production routing guarantee.
  * Uses a separate WebView in an archive-mode Activity; does not exercise TorController,
- * consent, history fidelity, service-worker/cache bypasses, or production navigation tokens.
+ * consent, service-worker bypasses, or production navigation tokens. History/cache results
+ * are observations of this deliberately limited sentinel, not compatibility guarantees.
  * A passing probe is evidence only for the installed provider and the measured cases.
  */
 @RunWith(AndroidJUnit4.class)
@@ -229,13 +232,175 @@ public class RedirectHandoffProbeTest {
         }
     }
 
-    private enum Mode { NORMAL, OMIT_MARKER, CANCEL_BEFORE_LOAD }
+    @Test public void capturedRefererCarrierReportsSourceAndRedirectPolicyControls() throws Exception {
+        for (final boolean proxied : new boolean[]{false, true}) {
+            for (final boolean crossOrigin : new boolean[]{false, true}) {
+                for (final String policy : new String[]{"source-unsafe-url", "source-no-referrer", "redirect-no-referrer"}) {
+                    try (final var fixture = new RedirectCookieFixture()) {
+                        final String host = crossOrigin ? B : A;
+                        final String source = fixture.url(A, "/p017/referrer/form");
+                        final String start = fixture.url(A, "/p017/referrer/post");
+                        final String end = fixture.url(host, "/p017/destination/end");
+                        final String destination = "p017_destination_" + UUID.randomUUID().toString().replace("-", "");
+                        seed(end, destination, "/p017/destination/end", "secret");
+                        fixture.reply(A, "/p017/referrer/form", 200, "Referrer-Policy: "
+                                + (policy.equals("source-no-referrer") ? "no-referrer" : "unsafe-url") + "\r\n",
+                                "<!doctype html><title>referrer-form</title><link rel='icon' href='data:,'>"
+                                        + "<form id='f' method='post' action='" + start
+                                        + "'><input name='value' value='fixture-post'></form>");
+                        fixture.reply(A, "/p017/referrer/post", 303, "Location: " + end + "\r\n"
+                                + (policy.equals("redirect-no-referrer") ? "Referrer-Policy: no-referrer\r\n" : ""), "");
+                        fixture.page(host, "/p017/destination/end", page("referrer-final"));
+                        fixture.page(host, "/p017/destination/asset", "not-an-image");
+                        try (final var probe = new Probe(fixture.client(proxied), Mode.CAPTURE_REFERER)) {
+                            probe.load(source);
+                            probe.awaitTitle("referrer-form");
+                            probe.javascript("document.getElementById('f').requestSubmit()");
+                            probe.awaitTitle("referrer-final");
+                            final var identity = probe.identity();
+                            assertEquals(end, identity.getString(0));
+                            final var post = only(fixture, A, "/p017/referrer/post");
+                            final var last = only(fixture, host, "/p017/destination/end");
+                            assertEquals("POST", post.method);
+                            assertEquals("value=fixture-post", post.body);
+                            assertEquals("GET", last.method);
+                            assertEquals("", last.body);
+                            final String expectedReferrer = policy.equals("source-no-referrer") ? null : source;
+                            assertEquals("Fixture source policy must reach the inspector", expectedReferrer, post.headers.get("referer"));
+                            // This checks existing adapter behavior, not standards compliance. In particular,
+                            // OkHttp ignores redirect Referrer-Policy; a carrier header cannot repair that hop.
+                            assertEquals(expectedReferrer, last.headers.get("referer"));
+                            assertEquals(1, probe.consumed.get());
+                            assertNull(probe.failure.get());
+                            assertFalse(last.cookie != null && last.cookie.contains(destination + "=secret"));
+                            if (crossOrigin) assertNull(last.cookie);
+                            observe("referrer", new JSONObject().put("proxied", proxied).put("crossOrigin", crossOrigin)
+                                    .put("policy", policy).put("domReferrer", identity.getString(3))
+                                    .put("source", source).put("destination", end)
+                                    .put("postWireReferer", nullable(post.headers.get("referer")))
+                                    .put("finalWireReferer", nullable(last.headers.get("referer")))
+                                    .put("carrierCapturedReferer", nullable(probe.carrierReferer.get())));
+                        }
+                        assertEquals(4, fixture.receipts().size());
+                        only(fixture, A, "/p017/referrer/form");
+                        only(fixture, host, "/p017/destination/asset");
+                        assertTransport(fixture, proxied);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test public void defaultCacheReloadBackAndForwardReportSentinelCompatibility() throws Exception {
+        for (final boolean proxied : new boolean[]{false, true}) {
+            try (final var fixture = new RedirectCookieFixture()) {
+                final String start = fixture.url(A, "/p017/history/start");
+                final String end = fixture.url(B, "/p017/history/end");
+                final String side = fixture.url(B, "/p017/history/side");
+                final String destination = "p017_history_" + UUID.randomUUID().toString().replace("-", "");
+                seed(end, destination, "/p017/history/end", "secret");
+                fixture.redirect(A, "/p017/history/start", 302, end);
+                fixture.page(B, "/p017/history/end", simplePage("history-final"));
+                fixture.page(B, "/p017/history/side", simplePage("history-side"));
+                try (final var probe = new Probe(fixture.client(proxied), Mode.CACHE_CONTROL)) {
+                    probe.load(start);
+                    probe.awaitTitle("history-final");
+                    probe.awaitSettled(end, "history-final");
+                    assertEquals(end, probe.identity().getString(0));
+                    assertEquals(2, fixture.receipts().size());
+                    observeHistory("final", probe, fixture, proxied);
+                    probe.navigateAndAwait(() -> probe.web.reload(), end, "history-final", "probe-blocked");
+                    observeHistory("reload", probe, fixture, proxied);
+                    // The retained response has been consumed. The sentinel must never refetch its target.
+                    assertEquals(2, fixture.receipts().size());
+                    assertEquals(1, probe.consumed.get());
+                    probe.load(side);
+                    probe.awaitTitle("history-side");
+                    probe.awaitSettled(side, "history-side");
+                    assertEquals(3, fixture.receipts().size());
+                    observeHistory("side", probe, fixture, proxied);
+                    probe.navigateAndAwait(() -> {
+                        assertTrue("History must contain a preceding navigation", probe.web.canGoBack());
+                        probe.web.goBack();
+                    }, end, "history-final", "probe-blocked");
+                    observeHistory("back", probe, fixture, proxied);
+                    assertEquals(end, probe.identity().getString(0));
+                    assertEquals(3, fixture.receipts().size());
+                    probe.navigateAndAwait(() -> {
+                        assertTrue("Forward history entry missing", probe.web.canGoForward());
+                        probe.web.goForward();
+                    }, side, "history-side");
+                    observeHistory("forward", probe, fixture, proxied);
+                    assertEquals(side, probe.identity().getString(0));
+                    final int total = fixture.receipts().size();
+                    assertTrue("Only a side-page cache miss may add a receipt", total == 3 || total == 4);
+                    assertEquals(total - 2, count(fixture, B, "/p017/history/side"));
+                    only(fixture, A, "/p017/history/start");
+                    assertNull(only(fixture, B, "/p017/history/end").cookie);
+                    assertNull(probe.failure.get());
+                }
+                assertTransport(fixture, proxied);
+            }
+        }
+    }
+
+    @Test public void staleHeldCarrierForSameUrlReplacementReportsNewResponseDiscard() throws Exception {
+        for (final boolean proxied : new boolean[]{false, true}) {
+            try (final var fixture = new RedirectCookieFixture()) {
+                final String start = fixture.url(A, "/p017/held/start");
+                final String end = fixture.url(B, "/p017/held/end");
+                final String destination = "p017_held_" + UUID.randomUUID().toString().replace("-", "");
+                seed(end, destination, "/p017/held/end", "secret");
+                fixture.redirect(A, "/p017/held/start", 302, end);
+                fixture.page(B, "/p017/held/end", simplePage("must-not-render"));
+                try (final var probe = new Probe(fixture.client(proxied), Mode.HOLD_CARRIER)) {
+                    probe.load(start);
+                    final Runnable obsolete = probe.takeHeldCarrier();
+                    assertNotNull(probe.pending.get());
+                    // Deterministically cancel after retention, before the app-driven carrier is loaded.
+                    // No claim that this is a production lifecycle or transport-generation implementation.
+                    probe.scenario.onActivity(activity -> probe.discardPending());
+                    assertTrue(probe.pendingClosed.await(5, TimeUnit.SECONDS));
+                    probe.load(start); // Distinct workload, identical URL and destination.
+                    final Runnable replacement = probe.takeHeldCarrier();
+                    assertNotNull(probe.pending.get());
+                    assertEquals(2, probe.handoffs.get());
+                    probe.scenario.onActivity(activity -> obsolete.run());
+                    assertTrue(probe.rejected.await(10, TimeUnit.SECONDS));
+                    probe.awaitTitle("probe-blocked");
+                    probe.awaitClosedPending(2);
+                    assertNull("Existing sentinel discards newer pending response on stale nonce", probe.pending.get());
+                    assertEquals(0, probe.consumed.get());
+                    probe.scenario.onActivity(activity -> replacement.run());
+                    probe.awaitCarrierRejections(2);
+                    probe.awaitTitle("probe-blocked");
+                    assertEquals(0, probe.consumed.get());
+                    assertEquals(2, probe.closedPending.get());
+                    assertEquals(2, count(fixture, A, "/p017/held/start"));
+                    assertEquals(2, count(fixture, B, "/p017/held/end"));
+                    assertEquals(4, fixture.receipts().size());
+                    for (final var receipt : fixture.receipts()) if (receipt.host.equals(B)) assertNull(receipt.cookie);
+                    assertNull(probe.failure.get());
+                    observe("same-url-replacement", new JSONObject().put("proxied", proxied)
+                            .put("handoffs", probe.handoffs.get()).put("consumed", probe.consumed.get())
+                            .put("closedPending", probe.closedPending.get()).put("wireReceipts", fixture.receipts().size())
+                            .put("staleCarrierDiscardedReplacement", true));
+                }
+                assertTransport(fixture, proxied);
+            }
+        }
+    }
+
+    private enum Mode { NORMAL, OMIT_MARKER, CANCEL_BEFORE_LOAD, CAPTURE_REFERER, CACHE_CONTROL, HOLD_CARRIER }
 
     private final class Probe implements AutoCloseable {
         private static final String MARKER = "x-purl-test-handoff";
         final ActivityScenario<WebActivity> scenario;
         final AtomicInteger handoffs = new AtomicInteger(), consumed = new AtomicInteger(), closedPending = new AtomicInteger();
         final AtomicInteger deliveredStatus = new AtomicInteger();
+        final AtomicInteger intercepted = new AtomicInteger(), carrierRejected = new AtomicInteger(), finished = new AtomicInteger();
+        final AtomicReference<String> carrierReferer = new AtomicReference<>();
+        final ArrayBlockingQueue<Runnable> heldCarriers = new ArrayBlockingQueue<>(2);
         final AtomicReference<Map<String, String>> deliveredHeaders = new AtomicReference<>();
         final AtomicReference<Throwable> failure = new AtomicReference<>();
         final CountDownLatch rejected = new CountDownLatch(1);
@@ -246,6 +411,7 @@ public class RedirectHandoffProbeTest {
         final AtomicReference<Pending> pending = new AtomicReference<>();
         final AtomicBoolean closed = new AtomicBoolean();
         volatile String expectedCarrier;
+        String lastFinishedUrl, lastFinishedTitle; // UI-thread observations, not authenticated document identity.
         WebView web;
 
         Probe(final OkHttpClient client, final Mode mode) {
@@ -264,15 +430,23 @@ public class RedirectHandoffProbeTest {
                         super.onPageStarted(view, "[redacted]", icon);
                     }
 
+                    @Override public void onPageFinished(final WebView view, final String url) {
+                        super.onPageFinished(view, "[redacted]");
+                        lastFinishedUrl = normalized(url);
+                        lastFinishedTitle = view.getTitle();
+                        finished.incrementAndGet();
+                    }
+
                     @Override public WebResourceResponse shouldInterceptRequest(final WebView view, final WebViewRequest request) {
-                        final String marker = request.getHeaders().get(MARKER);
+                        intercepted.incrementAndGet();
+                        final String marker = header(request.getHeaders(), MARKER);
                         if (closed.get()) return blocked();
                         if (marker != null || (request.isForMainFrame() && normalized(request.getUrl()).equals(expectedCarrier))) {
                             final var saved = pending.getAndSet(null);
                             if (saved != null && request.isForMainFrame() && request.getMethod().equals("GET")
                                     && saved.nonce.equals(marker) && saved.address.equals(normalized(request.getUrl()))) {
                                 try {
-                                    final var response = adapt(saved.response);
+                                    final var response = adaptForMode(saved.response, mode);
                                     deliveredStatus.set(response.getStatusCode());
                                     deliveredHeaders.set(response.getResponseHeaders());
                                     consumed.incrementAndGet();
@@ -282,6 +456,7 @@ public class RedirectHandoffProbeTest {
                                     failure.compareAndSet(null, error);
                                 }
                             } else if (saved != null) closePending(saved);
+                            carrierRejected.incrementAndGet();
                             rejected.countDown();
                             return blocked();
                         }
@@ -307,16 +482,24 @@ public class RedirectHandoffProbeTest {
                                 response = null;
                                 expectedCarrier = saved.address;
                                 handoffs.incrementAndGet();
-                                view.post(() -> {
+                                final String capturedReferer = header(request.getHeaders(), "Referer");
+                                final Runnable carrier = () -> {
                                     if (closed.get()) { discardPending(); return; }
                                     if (mode == Mode.CANCEL_BEFORE_LOAD) discardPending();
                                     final var headers = new HashMap<String, String>();
                                     if (mode != Mode.OMIT_MARKER) headers.put(MARKER, saved.nonce);
+                                    if (mode == Mode.CAPTURE_REFERER && capturedReferer != null) {
+                                        headers.put("Referer", capturedReferer);
+                                    }
+                                    carrierReferer.set(capturedReferer);
                                     view.loadUrl(finalAddress, headers);
-                                });
+                                };
+                                if (mode == Mode.HOLD_CARRIER) {
+                                    if (!heldCarriers.offer(carrier)) throw new IOException("Held carrier queue full");
+                                } else view.post(carrier);
                                 return empty();
                             }
-                            final var result = adapt(response);
+                            final var result = adaptForMode(response, mode);
                             response = null; // WebView owns the stream after this return.
                             return result;
                         } catch (Exception error) {
@@ -330,7 +513,8 @@ public class RedirectHandoffProbeTest {
                 // The inspector enables these during construction. Apply the probe's explicit settings last.
                 web.getSettings().setJavaScriptEnabled(true);
                 web.getSettings().setSafeBrowsingEnabled(false);
-                web.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE);
+                web.getSettings().setCacheMode(mode == Mode.CACHE_CONTROL
+                        ? android.webkit.WebSettings.LOAD_DEFAULT : android.webkit.WebSettings.LOAD_NO_CACHE);
             });
         }
 
@@ -359,6 +543,70 @@ public class RedirectHandoffProbeTest {
                 SystemClock.sleep(50);
             } while (SystemClock.elapsedRealtime() < deadline);
             assertEquals("Probe did not reach expected document; adapter failure=" + failure.get(), expected, title.get());
+        }
+        Runnable takeHeldCarrier() throws Exception {
+            final Runnable value = heldCarriers.poll(10, TimeUnit.SECONDS);
+            assertNotNull("Held carrier timeout", value);
+            return value;
+        }
+        void awaitClosedPending(final int expected) {
+            final long deadline = SystemClock.elapsedRealtime() + 5000;
+            while (closedPending.get() < expected && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(25);
+            assertEquals(expected, closedPending.get());
+        }
+        void awaitFinishedAfter(final int previous) {
+            final long deadline = SystemClock.elapsedRealtime() + 12000;
+            while (finished.get() <= previous && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(25);
+            assertTrue("Navigation did not finish", finished.get() > previous);
+        }
+        void awaitCarrierRejections(final int expected) {
+            final long deadline = SystemClock.elapsedRealtime() + 10000;
+            while (carrierRejected.get() < expected && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(25);
+            assertEquals(expected, carrierRejected.get());
+        }
+        void navigateAndAwait(final Runnable action, final String expectedUrl, final String... expectedTitles) {
+            final var previous = new AtomicInteger();
+            scenario.onActivity(activity -> {
+                previous.set(finished.get());
+                action.run();
+            });
+            awaitFinishedAfter(previous.get());
+            awaitSettled(expectedUrl, expectedTitles);
+        }
+        void awaitSettled(final String expectedUrl, final String... expectedTitles) {
+            final var settled = new AtomicBoolean();
+            final long deadline = SystemClock.elapsedRealtime() + 12000;
+            do {
+                scenario.onActivity(activity -> {
+                    boolean titleMatches = false;
+                    for (final String expected : expectedTitles) {
+                        titleMatches |= expected.equals(web.getTitle()) && expected.equals(lastFinishedTitle);
+                    }
+                    settled.set(web.getProgress() == 100 && titleMatches
+                            && expectedUrl.equals(lastFinishedUrl) && expectedUrl.equals(web.getUrl()));
+                });
+                if (settled.get()) return;
+                SystemClock.sleep(25);
+            } while (SystemClock.elapsedRealtime() < deadline);
+            fail("Navigation did not settle at " + expectedUrl);
+        }
+        JSONObject history() throws Exception {
+            final var result = new AtomicReference<JSONObject>();
+            final var error = new AtomicReference<Exception>();
+            scenario.onActivity(activity -> {
+                try {
+                    final var history = web.copyBackForwardList();
+                    final var items = new JSONArray();
+                    for (int i = 0; i < history.getSize(); i++) {
+                        final var item = history.getItemAtIndex(i);
+                        items.put(new JSONObject().put("url", item.getUrl()).put("originalUrl", item.getOriginalUrl())
+                                .put("title", item.getTitle()));
+                    }
+                    result.set(new JSONObject().put("index", history.getCurrentIndex()).put("items", items));
+                } catch (Exception exception) { error.set(exception); }
+            });
+            if (error.get() != null) throw error.get();
+            return result.get();
         }
         void closePending(final Pending value) {
             cleanupWorker.execute(() -> {
@@ -392,6 +640,49 @@ public class RedirectHandoffProbeTest {
         Pending(final Response response, final String address) { this.response = response; this.address = address; }
     }
 
+    private static WebResourceResponse adaptForMode(final Response response, final Mode mode) throws IOException {
+        // Test-only browser cache admission control. The TLS fixture deliberately emits no-store;
+        // replace metadata handed to WebView, not fixture receipts or OkHttp's cache behavior.
+        return adapt(mode == Mode.CACHE_CONTROL
+                ? response.newBuilder().header("Cache-Control", "public, max-age=600").build() : response);
+    }
+    private static String header(final Map<String, String> headers, final String name) {
+        for (final var entry : headers.entrySet()) if (entry.getKey().equalsIgnoreCase(name)) return entry.getValue();
+        return null;
+    }
+    private static Object nullable(final String value) { return value == null ? JSONObject.NULL : value; }
+    private static void observe(final String kind, final JSONObject value) throws Exception {
+        Log.i("PurlP017Probe", value.put("experiment", kind)
+                .put("navigateFeature", WebViewFeature.isFeatureSupported(WebViewFeature.WEBVIEW_NAVIGATE_EXPERIMENTAL_V1))
+                .put("navigationListenerFeature", WebViewFeature.isFeatureSupported(WebViewFeature.NAVIGATION_LISTENER))
+                .toString());
+    }
+    private static void observeHistory(final String step, final Probe probe, final RedirectCookieFixture fixture,
+                                       final boolean proxied) throws Exception {
+        observe("history-cache", new JSONObject().put("step", step).put("proxied", proxied)
+                .put("cacheMode", "LOAD_DEFAULT").put("networkResponseCacheControlOverride", "public, max-age=600")
+                .put("blockedResponseCacheControl", "no-store")
+                .put("fixtureWireCacheControl", "no-store").put("history", probe.history())
+                .put("identity", probe.identity()).put("wireReceipts", fixture.receipts().size())
+                .put("intercepted", probe.intercepted.get()).put("carrierRejected", probe.carrierRejected.get())
+                .put("consumed", probe.consumed.get()));
+    }
+    private static String simplePage(final String title) {
+        return "<!doctype html><title>" + title + "</title><link rel='icon' href='data:,'><body>fixture</body>";
+    }
+    private static int count(final RedirectCookieFixture fixture, final String host, final String path) {
+        int result = 0;
+        for (final var receipt : fixture.receipts()) if (receipt.host.equals(host) && receipt.path.equals(path)) result++;
+        return result;
+    }
+    private static void assertTransport(final RedirectCookieFixture fixture, final boolean proxied) {
+        for (final var receipt : fixture.receipts()) {
+            assertEquals(proxied, receipt.proxied);
+            assertFalse("Internal marker reached the wire", receipt.headers.containsKey(Probe.MARKER));
+        }
+        if (proxied) assertEquals(0, fixture.directConnections.get());
+        fixture.assertHealthy();
+    }
     private static WebResourceResponse adapt(final Response response) throws IOException {
         final var type = response.body().contentType();
         final var headers = new HashMap<String, String>();

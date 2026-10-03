@@ -137,3 +137,16 @@ not delay later cancellations. Requests and queued request UI updates are retire
 on the app's navigation/lifecycle/transport boundaries without automatic replay.
 See [P016](../plan/tickets/P-016-request-ownership.md) for validation status. The
 experimental redirect handoff and browser compatibility decisions remain separate.
+
+
+## Compatibility investigation (P-017)
+
+[P017 measurements](../verification/P-017-handoff-compatibility.md) show that copying
+a captured Referer onto the carrier does not implement redirect referrer policy;
+the wire adapter ignores a redirect's no-referrer directive. The prototype also
+blocks legitimate final-page reload/back, and a stale carrier can discard a newer
+pending response. These are reasons to keep it experimental. Fix per-hop referrer
+policy first; then test a one-use registry whose failed claims cannot consume newer
+work and whose internal carriers are distinct from user navigation. Neither this
+investigation nor P016 establishes browser document provenance. The measured
+provider does not support the newer experimental navigate/navigation-listener APIs.

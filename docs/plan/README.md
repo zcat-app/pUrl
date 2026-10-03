@@ -7,6 +7,7 @@ Select a bounded problem, recheck its evidence, and use the
 
 ## Selected work
 
+- [P-017: Measure redirect handoff compatibility](tickets/P-017-handoff-compatibility.md).
 - [P-016: Own and cancel viewer requests and response streams](tickets/P-016-request-ownership.md).
 - [P-015: Validate a shared navigation lifecycle and redirect response handoff](tickets/P-015-navigation-foundation.md).
 - [P-014: Preserve site-issued cookies for same-origin page redirects](tickets/P-014-session-cookies.md).

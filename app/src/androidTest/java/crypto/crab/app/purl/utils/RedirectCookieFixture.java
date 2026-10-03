@@ -139,7 +139,7 @@ final class RedirectCookieFixture implements Closeable {
             throw new IOException("Unsupported fixture body");
         }
         final var body = new String(bytes(in, length), StandardCharsets.UTF_8);
-        receipts.add(new Receipt(host, parts[1], parts[0], headers.get("cookie"), body, proxied));
+        receipts.add(new Receipt(host, parts[1], parts[0], headers.get("cookie"), body, proxied, headers));
         var reply = routes.getOrDefault(host + parts[1], new Reply(200, "", "OK"));
         if (reply.once) routes.remove(host + parts[1], reply);
         if (reply.requiredCookie != null && !java.util.Arrays.asList(
@@ -268,9 +268,12 @@ final class RedirectCookieFixture implements Closeable {
     static final class Receipt {
         final String host, path, method, cookie, body;
         final boolean proxied;
-        Receipt(String host, String path, String method, String cookie, String body, boolean proxied) {
+        final Map<String, String> headers;
+        Receipt(String host, String path, String method, String cookie, String body, boolean proxied,
+                Map<String, String> headers) {
             this.host = host; this.path = path; this.method = method; this.cookie = cookie;
             this.body = body; this.proxied = proxied;
+            this.headers = Map.copyOf(headers);
         }
     }
     private static final class Reply {

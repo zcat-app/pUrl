@@ -1,0 +1,23 @@
+// Opt-in test APK source only; this never adds code to the application APK.
+gradle.beforeProject { project ->
+    project.plugins.withId('com.android.application') {
+        project.android.sourceSets.androidTest.java.srcDir(
+                project.rootProject.file('app/src/navigationProbe/java'))
+    }
+}
+
+// Realm 10.19 uses the test runtime artifacts for reference lookup. The inspector
+// is provided by the target APK, so it is available to javac but absent there.
+// Add only that reference jar; adding the whole javac classpath can shadow Realm's
+// transformed model classes with untransformed application classes.
+gradle.projectsEvaluated {
+    def app = gradle.rootProject.project(':app')
+    app.tasks.named('debugAndroidTestRealmAccessorsTransformer').configure {
+        referencedInputs.from(app.tasks.named('compileDebugAndroidTestJavaWithJavac').map {
+            it.classpath.filter { file ->
+                file.isFile() && file.name.startsWith('Android-Request-Inspector-WebView-') &&
+                        file.name.endsWith('.jar')
+            }
+        })
+    }
+}

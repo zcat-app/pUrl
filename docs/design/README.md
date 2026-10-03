@@ -8,6 +8,7 @@ They are working proposals unless a decision is explicitly marked accepted.
 | --- | --- |
 | [Cleaning](cleaning.md) | Shared parse/rebuild behavior, editor state, external inputs |
 | [Browsing](browsing.md) | Privacy settings, Tor ownership, transport, request debugger |
+| [Navigation lifecycle](navigation-lifecycle.md) | Shared request ownership and redirect-handoff investigation |
 | [Data and archives](data-and-archives.md) | Migrations, bookmark identity, archive handling, backup |
 | [Usability](usability.md) | Adaptive layouts, accessibility, state restoration, device checks |
 

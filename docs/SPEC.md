@@ -98,6 +98,15 @@ request-body support when changing the current interception path; any capability
 tradeoff requires an explicit decision. The [viewer design](design/browsing.md)
 records the JavaScript/inspection conflict and proposed resolutions.
 
+For a viewer using Tor, an enabled JavaScript preference requires an informed
+choice before page scripts execute. Recommend keeping scripts off and explain
+that some page connections can bypass Tor and reveal the user's IP address.
+JavaScript remains enableable by explicit choice, with a persistent reduced-
+protection notice. Turning it off does not promise anonymity. This viewer-specific
+choice must not silently change ordinary browsing preferences. It survives that
+viewer's recreation; a new viewer requires a new choice. Cancel keeps scripts off
+without loading/replaying a page. Ordinary browsing retains its existing controls.
+
 ### B-4 URL and archive entry modes
 
 Opening the viewer with a URL selects browsing. Opening it without a URL selects

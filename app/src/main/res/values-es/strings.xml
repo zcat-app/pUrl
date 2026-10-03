@@ -519,4 +519,11 @@
     <string name="page_load_explicitly">Elige Cargar página para abrir esta dirección de nuevo. No se reenviarán formularios.</string>
     <string name="tor_retry">Reintentar conexión</string>
     <string name="load_page">Cargar página</string>
+    <string name="tor_javascript_warning_title">JavaScript con Tor</string>
+    <string name="tor_javascript_warning">Con JavaScript activado, algunas conexiones de la página pueden eludir Tor y revelar tu dirección IP. Recomendamos mantener JavaScript desactivado. Continuar puede ayudar a que los sitios funcionen, pero reduce la protección. Desactivar JavaScript no garantiza el anonimato. Esta elección solo se aplica a este visor.</string>
+    <string name="tor_javascript_choose_off">Desactivar (recomendado)</string>
+    <string name="tor_javascript_continue">Continuar con JavaScript</string>
+    <string name="tor_javascript_reduced_protection">Protección reducida: JavaScript está activado. Algunas conexiones de la página pueden eludir Tor y revelar tu dirección IP.</string>
+    <string name="tor_javascript_off_notice">JavaScript está desactivado en este visor con Tor (recomendado). Esto no garantiza el anonimato.</string>
+    <string name="tor_javascript_review_choice">Revisar la elección de JavaScript</string>
 </resources>

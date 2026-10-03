@@ -2,6 +2,9 @@ package crypto.crab.app.purl.tor;
 
 import static org.junit.Assert.*;
 import static org.junit.Assume.assumeTrue;
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 
 import android.content.Context;
 import android.content.Intent;
@@ -66,6 +69,9 @@ public class TorNativeStartupTest {
                     .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, "https://purl.invalid/native-fixture");
             long started = SystemClock.elapsedRealtime();
             try (var viewer = ActivityScenario.<WebActivity>launch(intent)) {
+                if (SharedPreferencesUtils.isAppUseJavascript(context)) {
+                    onView(withId(android.R.id.button1)).perform(click());
+                }
                 final long deadline = started + 110_000;
                 while (controller.snapshot().state == TorController.State.STARTING
                         && SystemClock.elapsedRealtime() < deadline) {
@@ -89,6 +95,9 @@ public class TorNativeStartupTest {
                 assertEquals("Native failure did not use direct client", 0, directHits.get());
             }
             try (var reopened = ActivityScenario.<WebActivity>launch(intent)) {
+                if (SharedPreferencesUtils.isAppUseJavascript(context)) {
+                    onView(withId(android.R.id.button1)).perform(click());
+                }
                 reopened.onActivity(activity -> assertEquals(View.VISIBLE,
                         activity.findViewById(R.id.tor_retry).getVisibility()));
                 assertEquals("Reopen must not silently retry", TorController.State.FAILED,

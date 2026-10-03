@@ -518,4 +518,11 @@ sear
     <string name="page_load_explicitly">Нажмите «Загрузить страницу», чтобы снова открыть этот адрес. Формы не будут отправлены повторно.</string>
     <string name="tor_retry">Проверить соединение</string>
     <string name="load_page">Загрузить страницу</string>
+    <string name="tor_javascript_warning_title">JavaScript с Tor</string>
+    <string name="tor_javascript_warning">Когда JavaScript включён, некоторые соединения страницы могут обходить Tor и раскрывать ваш IP-адрес. Рекомендуем оставить JavaScript выключенным. Включение может улучшить работу сайтов, но снижает защиту. Выключение JavaScript не гарантирует анонимность. Выбор действует только в этом окне просмотра.</string>
+    <string name="tor_javascript_choose_off">Выключить (рекомендуется)</string>
+    <string name="tor_javascript_continue">Продолжить с JavaScript</string>
+    <string name="tor_javascript_reduced_protection">Защита снижена: JavaScript включён. Некоторые соединения страницы могут обходить Tor и раскрывать ваш IP-адрес.</string>
+    <string name="tor_javascript_off_notice">JavaScript выключен в этом окне просмотра с Tor (рекомендуется). Это не гарантирует анонимность.</string>
+    <string name="tor_javascript_review_choice">Изменить выбор JavaScript</string>
 </resources>

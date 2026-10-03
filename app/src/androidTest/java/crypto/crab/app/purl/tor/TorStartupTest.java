@@ -1,5 +1,8 @@
 package crypto.crab.app.purl.tor;
 
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -381,7 +384,12 @@ public class TorStartupTest {
     private ActivityScenario<WebActivity> launchViewer() {
         final var intent = new Intent(context, WebActivity.class);
         intent.putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, FIXTURE_URL);
-        return ActivityScenario.launch(intent);
+        final ActivityScenario<WebActivity> scenario = ActivityScenario.launch(intent);
+        if (SharedPreferencesUtils.isAppUseJavascript(context)) {
+            // Exercise the production informed choice rather than bypassing it in the fixture.
+            onView(withId(android.R.id.button2)).perform(click());
+        }
+        return scenario;
     }
 
     private static WebView webView(final WebActivity activity) {

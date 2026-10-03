@@ -28,6 +28,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.content.res.AppCompatResources;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -130,6 +131,15 @@ public class WebActivity extends WebViewExportActivity {
     private boolean navigationAttempted;
     private static final String STATE_NAVIGATION = "viewer.navigationAttempted";
     private static final String STATE_URL = "viewer.url";
+    private static final String STATE_TOR_JAVASCRIPT = "viewer.torJavaScriptChoice";
+    private static final int JS_UNDECIDED = 0;
+    private static final int JS_OFF = 1;
+    private static final int JS_ON = 2;
+    // This choice belongs to this viewer, including recreation, never to ordinary browsing preferences.
+    private int torJavaScriptChoice = JS_UNDECIDED;
+    private AlertDialog torJavaScriptDialog;
+    private String pendingArchivePath;
+    private String pendingArchiveName;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -204,6 +214,10 @@ public class WebActivity extends WebViewExportActivity {
             navigationAttempted = savedInstanceState.getBoolean(STATE_NAVIGATION);
             initialNavigationPending = false;
             needsExplicitLoad = !isImport;
+            torJavaScriptChoice = savedInstanceState.getInt(STATE_TOR_JAVASCRIPT, JS_UNDECIDED);
+            if (torJavaScriptChoice != JS_ON && torJavaScriptChoice != JS_OFF) {
+                torJavaScriptChoice = JS_UNDECIDED;
+            }
         }
         findViewById(R.id.tor_retry).setOnClickListener(v -> {
             initialNavigationPending = false;
@@ -211,6 +225,14 @@ public class WebActivity extends WebViewExportActivity {
             torController.retry();
         });
         findViewById(R.id.tor_load_page).setOnClickListener(v -> loadPageExplicitly());
+        findViewById(R.id.tor_javascript_choice).setOnClickListener(v -> {
+            torJavaScriptChoice = JS_UNDECIDED;
+            initialNavigationPending = false;
+            needsExplicitLoad = !isImport;
+            configureViewer();
+            updateTorPanel();
+            showTorJavaScriptChoice();
+        });
         configureViewer();
 
         backButton.setOnClickListener(v -> {
@@ -372,16 +394,20 @@ public class WebActivity extends WebViewExportActivity {
     public void onResume() {
         super.onResume();
         resumed = true;
-        webView.onResume();
+        // Apply a preference change before a previously paused document can resume scripts.
         configureViewer();
+        webView.onResume();
         updateTorPanel();
+        showTorJavaScriptChoice();
         loadInitialPageIfReady();
     }
 
     @Override
     protected void onPause() {
         resumed = false;
+        if (isTorEnabled) webView.getSettings().setJavaScriptEnabled(false);
         webView.onPause();
+        dismissTorJavaScriptDialog();
         super.onPause();
         resetConsoleDialog();
     }
@@ -390,11 +416,13 @@ public class WebActivity extends WebViewExportActivity {
     protected void onSaveInstanceState(@NonNull Bundle state) {
         state.putBoolean(STATE_NAVIGATION, navigationAttempted);
         state.putString(STATE_URL, url);
+        state.putInt(STATE_TOR_JAVASCRIPT, torJavaScriptChoice);
         super.onSaveInstanceState(state);
     }
 
     @Override
     protected void onDestroy() {
+        dismissTorJavaScriptDialog();
         webView.stopLoading();
         webView.destroy();
         super.onDestroy();
@@ -412,12 +440,16 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     private void loadInitialPageIfReady() {
-        if (resumed && !isImport && initialNavigationPending) {
+        if (resumed && !isImport && initialNavigationPending && !needsTorJavaScriptChoice()) {
             torProtectedRestCalls();
         }
     }
 
     private void loadPageExplicitly() {
+        if (needsTorJavaScriptChoice()) {
+            showTorJavaScriptChoice();
+            return;
+        }
         if (!isImport && (!isTorEnabled || isTorReady)) {
             restCalls(isTorEnabled);
         }
@@ -647,22 +679,39 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     private void configureViewer() {
-        // The inspector constructor enables scripts; apply settings before any navigation.
-        webView.setWebViewClient(getTorWebViewClient(webView, isTorEnabled));
-        final var allowJsAndOthers = SharedPreferencesUtils.isAppUseJavascript(context);
+        final var requestedJavaScript = SharedPreferencesUtils.isAppUseJavascript(context);
+        if (isTorEnabled && !requestedJavaScript) torJavaScriptChoice = JS_UNDECIDED;
+        final var allowJsAndOthers = requestedJavaScript && (!isTorEnabled || torJavaScriptChoice == JS_ON);
         final var settings = webView.getSettings();
+        if (isTorEnabled || !allowJsAndOthers) settings.setJavaScriptEnabled(false);
+        // Pending consent leaves the new WebView empty and its inspector unconstructed.
+        // The inspector enables scripts in its constructor; it is constructed once, before
+        // the first document load, then immediately receives the effective user setting.
+        if (!needsTorJavaScriptChoice()) {
+            webView.setWebViewClient(getTorWebViewClient(webView, isTorEnabled));
+        }
         settings.setJavaScriptEnabled(allowJsAndOthers);
         settings.setLoadsImagesAutomatically(allowJsAndOthers);
         settings.setDomStorageEnabled(allowJsAndOthers);
         settings.setOffscreenPreRaster(allowJsAndOthers);
         settings.setSafeBrowsingEnabled(SharedPreferencesUtils.isAppUseSafeBrowsing(context));
         findViewById(R.id.request_body_inspection_notice).setVisibility(allowJsAndOthers ? GONE : VISIBLE);
+        final View scriptPanel = findViewById(R.id.tor_javascript_panel);
+        scriptPanel.setVisibility(isTorEnabled ? VISIBLE : GONE);
+        final TextView scriptNotice = findViewById(R.id.tor_javascript_notice);
+        scriptNotice.setText(allowJsAndOthers ? R.string.tor_javascript_reduced_protection
+                : R.string.tor_javascript_off_notice);
+        findViewById(R.id.tor_javascript_choice).setVisibility(isTorEnabled && requestedJavaScript ? VISIBLE : GONE);
         if (isImport) settings.setAllowFileAccess(true);
     }
 
     @Override
     protected void restCalls(final boolean withTor) {
         if (!isSafeContext(context) || isImport) return;
+        if (needsTorJavaScriptChoice()) {
+            showTorJavaScriptChoice();
+            return;
+        }
         if (withTor) {
             try {
                 torController.requireReadyClient();
@@ -680,6 +729,62 @@ public class WebActivity extends WebViewExportActivity {
         updateTorPanel();
         loadingView.setVisibility(VISIBLE);
         webView.loadUrl(url);
+    }
+
+    private boolean needsTorJavaScriptChoice() {
+        return isTorEnabled && SharedPreferencesUtils.isAppUseJavascript(context)
+                && torJavaScriptChoice == JS_UNDECIDED;
+    }
+
+    private void showTorJavaScriptChoice() {
+        if (!resumed || !isSafeContext(context) || !needsTorJavaScriptChoice()
+                || torJavaScriptDialog != null) return;
+        webView.getSettings().setJavaScriptEnabled(false);
+        torJavaScriptDialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.tor_javascript_warning_title)
+                .setMessage(R.string.tor_javascript_warning)
+                .setPositiveButton(R.string.tor_javascript_choose_off, (dialog, which) -> resolveTorJavaScript(dialog, false, true))
+                .setNegativeButton(R.string.tor_javascript_continue, (dialog, which) -> resolveTorJavaScript(dialog, true, true))
+                .setNeutralButton(android.R.string.cancel, (dialog, which) -> resolveTorJavaScript(dialog, false, false))
+                .setOnCancelListener(dialog -> resolveTorJavaScript(dialog, false, false))
+                .create();
+        final AlertDialog shownDialog = torJavaScriptDialog;
+        shownDialog.setOnDismissListener(dialog -> {
+            if (torJavaScriptDialog == shownDialog) torJavaScriptDialog = null;
+        });
+        torJavaScriptDialog.show();
+    }
+
+    private void resolveTorJavaScript(final android.content.DialogInterface source,
+                                      final boolean enabled, final boolean allowInitialLoad) {
+        // Dialog callbacks are queued. A popup closed for pause/recreation must not
+        // resolve or discard the selection belonging to a later popup.
+        if (source != torJavaScriptDialog) return;
+        // Clear the old dialog immediately: its asynchronous dismissal must not hide
+        // a subsequent Review choice request or clear that newer dialog's reference.
+        dismissTorJavaScriptDialog();
+        torJavaScriptChoice = enabled ? JS_ON : JS_OFF;
+        if (!allowInitialLoad) {
+            initialNavigationPending = false;
+            needsExplicitLoad = !isImport;
+        }
+        configureViewer();
+        updateTorPanel();
+        // An informed choice can complete the original untouched startup, never replay a loaded page.
+        if (allowInitialLoad) {
+            loadInitialPageIfReady();
+            if (pendingArchivePath != null) loadLocalFile(pendingArchivePath, pendingArchiveName);
+        }
+        pendingArchivePath = null;
+        pendingArchiveName = null;
+    }
+
+    private void dismissTorJavaScriptDialog() {
+        if (torJavaScriptDialog != null) {
+            torJavaScriptDialog.setOnDismissListener(null);
+            torJavaScriptDialog.dismiss();
+            torJavaScriptDialog = null;
+        }
     }
 
     private void runOrDebug() throws InterruptedException, DropException {
@@ -916,6 +1021,13 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     protected void loadLocalFile(final String filePath, final String fileName) {
+        if (needsTorJavaScriptChoice()) {
+            pendingArchivePath = filePath;
+            pendingArchiveName = fileName;
+            showTorJavaScriptChoice();
+            return;
+        }
+        configureViewer();
         findViewById(R.id.open_archive).setVisibility(GONE);
         webView.setVisibility(VISIBLE);
         webView.loadUrl(filePath);

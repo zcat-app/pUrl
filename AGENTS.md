@@ -141,6 +141,10 @@ This is not broad product coverage.
   including unavailable-Tor state. The test-only proxy experiment still allowed
   STUN. These gaps require a separate accepted fix; native readiness is not a
   browser-wide routing guarantee.
+- Tor viewers require an informed choice before scripts execute when the global
+  JavaScript preference is enabled. Preserve the viewer-specific decision, warning,
+  recommended off choice, and ordinary-browsing preference. Consent is not network
+  isolation. Keep one inspector registration per WebView and no automatic replay.
 - Use shared intent-extra constants. In particular, opening the viewer requires
   `WebActivity.URL_TO_LOAD_IN_WEBVIEW`; no URL selects archive-import mode.
 - Address-book objects returned by `UrlRecordDao` are detached Realm copies. For

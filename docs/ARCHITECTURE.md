@@ -97,6 +97,14 @@ renders literally as the text `Failed request` in the WebView — that string co
   explicitly opens the address with a fresh GET. Resume reapplies settings without
   reloading. Recreation preserves the address/routing choice and asks for explicit
   loading instead of restoring WebView history, which could replay navigation/forms.
+  A Tor viewer also requires an informed JavaScript choice when the global script
+  preference is on. This choice survives only that viewer's saved instance state,
+  not a new viewer launch, and never rewrites the global preference. Pending or
+  declined scripts remain off; explicit continuation displays a persistent warning
+  about connections that can bypass Tor. Observing the preference off revokes the
+  opt-in. The inspector is constructed once, after the initial choice and before
+  document loading, with effective settings immediately applied. Consent changes
+  and resume do not replay pages/forms. Native isolation remains separate work.
 - **WebViewExportActivity** adds MHT archiving: save the live WebView via SAF
   (`ACTION_CREATE_DOCUMENT`) or load an existing `.mht` (`ACTION_OPEN_DOCUMENT`), plus the shared
   save/info `Dialog` helpers. Subclasses supply `getWebView()` and `loadLocalFile()`.

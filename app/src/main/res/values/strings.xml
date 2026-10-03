@@ -515,4 +515,11 @@
     <string name="page_load_explicitly">Choose Load page to open this address again. Forms will not be resent.</string>
     <string name="tor_retry">Retry connection</string>
     <string name="load_page">Load page</string>
+    <string name="tor_javascript_warning_title">JavaScript with Tor</string>
+    <string name="tor_javascript_warning">Some page connections can bypass Tor and reveal your IP address when JavaScript is enabled. We recommend keeping JavaScript off. Continuing may help sites work, but reduces protection. JavaScript off does not guarantee anonymity. This choice applies only to this viewer.</string>
+    <string name="tor_javascript_choose_off">Keep off (recommended)</string>
+    <string name="tor_javascript_continue">Continue with JavaScript</string>
+    <string name="tor_javascript_reduced_protection">Reduced protection: JavaScript is on. Some page connections can bypass Tor and reveal your IP address.</string>
+    <string name="tor_javascript_off_notice">JavaScript is off for this Tor viewer (recommended). This does not guarantee anonymity.</string>
+    <string name="tor_javascript_review_choice">Review JavaScript choice</string>
 </resources>

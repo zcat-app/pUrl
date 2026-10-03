@@ -518,4 +518,11 @@
     <string name="page_load_explicitly">Pro nové otevření této adresy zvolte Načíst stránku. Formuláře nebudou znovu odeslány.</string>
     <string name="tor_retry">Znovu ověřit připojení</string>
     <string name="load_page">Načíst stránku</string>
+    <string name="tor_javascript_warning_title">JavaScript s Torem</string>
+    <string name="tor_javascript_warning">Pokud je JavaScript zapnutý, některá připojení stránky mohou obejít Tor a odhalit vaši IP adresu. Doporučujeme nechat JavaScript vypnutý. Zapnutí může pomoci funkčnosti stránek, ale snižuje ochranu. Vypnutý JavaScript nezaručuje anonymitu. Volba platí pouze pro tento prohlížeč.</string>
+    <string name="tor_javascript_choose_off">Nechat vypnutý (doporučeno)</string>
+    <string name="tor_javascript_continue">Pokračovat s JavaScriptem</string>
+    <string name="tor_javascript_reduced_protection">Snížená ochrana: JavaScript je zapnutý. Některá připojení stránky mohou obejít Tor a odhalit vaši IP adresu.</string>
+    <string name="tor_javascript_off_notice">JavaScript je v tomto prohlížeči s Torem vypnutý (doporučeno). To nezaručuje anonymitu.</string>
+    <string name="tor_javascript_review_choice">Změnit volbu JavaScriptu</string>
 </resources>

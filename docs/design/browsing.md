@@ -81,6 +81,36 @@ loopback SOCKS endpoint; never resolve a proxy hostname or substitute a direct
 client. Bounded native failure tests are separate from successful circuit evidence
 and do not justify adopting a native upgrade.
 
+## Accepted Tor JavaScript choice (P-009)
+
+The user chose to keep JavaScript available for interactive sites, with an explicit
+warning recommending off before scripts run in a Tor viewer. The warning states
+that some connections can bypass Tor and reveal the IP address; accepting it is a
+functionality/protection compromise, not technical isolation. JavaScript-off alone
+does not guarantee anonymity. Native TCP/worker/proxy policy remains separate work.
+
+An existing viewer's retained routing choice controls the warning, even if the
+global Tor preference changes. Scripts stay off while the choice is pending. The
+choice belongs to the viewer and its saved instance state; a new viewer prompts
+again. It never changes the global JavaScript preference. Observing that preference
+off revokes an earlier opt-in; a later change to on prompts again. Resume updates
+settings before resuming the document and never reloads it.
+
+The popup offers recommended off, explicit continuation with scripts, and Cancel.
+Cancel/back dismissal keeps scripts off and requires a separate Load page action.
+Pending dialogs are dismissed while stopped and re-presented on resume. A review
+control lets the user change the viewer's decision without automatic navigation.
+Tor viewers always show either the recommended-off limitation or the reduced-
+protection notice. Ordinary viewers have neither the Tor popup nor its notice.
+
+Construct the inspector at most once per WebView, after the initial pending choice
+is resolved and before the first document loads. Apply the effective setting
+immediately after its constructor, which enables JavaScript. This preserves the
+single existing HTTP/body-inspection implementation and prevents an unapproved
+document from running scripts. An archive selection arriving while consent is
+pending waits for the choice; cancellation discards that pending selection. This
+does not establish an archive offline policy.
+
 ## Accepted routine-logging fix (P-002)
 
 Remove OkHttp's BODY logger from both client configurations and remove its dependency.

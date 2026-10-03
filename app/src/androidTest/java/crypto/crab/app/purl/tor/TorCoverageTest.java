@@ -169,6 +169,12 @@ public class TorCoverageTest {
         final Map<String, Integer> before = fixture.snapshot();
         final var intent = new Intent(context, WebActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, fixture.url("/page"));
         try (final var scenario = ActivityScenario.<WebActivity>launch(intent)) {
+            if (tor && javascript) {
+                // Exercise the same informed opt-in as a user before scripts run.
+                androidx.test.espresso.Espresso.onView(
+                        androidx.test.espresso.matcher.ViewMatchers.withId(android.R.id.button2))
+                        .perform(androidx.test.espresso.action.ViewActions.click());
+            }
             awaitPage(scenario);
             final var pageState = javascript ? new JSONObject((String) new JSONTokener(evaluate(scenario,
                     "JSON.stringify({inline_script:window.fixtureExecuted===1?1:0,external_script:window.fixtureExternalScript===1?1:0,frame_message:window.fixtureFrame===1?1:0})")).nextValue()) : new JSONObject();

@@ -4,90 +4,59 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import io.realm.Realm;
-import io.realm.RealmObject;
-import io.realm.RealmQuery;
-import io.realm.RealmResults;
 
-/**
- * DAO to interact with {@link UrlRecord} DB records.
- */
-public class UrlRecordDao  {
-
+/** Opens each operation independently and returns only detached records. */
+public final class UrlRecordDao {
     public static void updateOrCreate(final UrlRecord urlRecord) {
-        final Realm realm = Realm.getDefaultInstance();
-        try {
-            realm.executeTransaction(
-                    realm1 -> realm1.copyToRealmOrUpdate(urlRecord)
-            );
-        } finally {
-            realm.close();
-        }
+        withRealm(realm -> {
+            realm.executeTransaction(database -> database.copyToRealmOrUpdate(urlRecord));
+            return null;
+        });
     }
 
-    public static UrlRecord findByUrl(String url) {
-        final Realm realm = Realm.getDefaultInstance();
-        RealmObject realmResult = realm.where(UrlRecord.class)
-                .equalTo("url", url).findFirst();
-
-        UrlRecord result = realmResult == null? null : (UrlRecord) realm.copyFromRealm(realmResult);
-        realm.close();
-        return result;
+    public static UrlRecord findByUrl(final String url) {
+        return withRealm(realm -> {
+            final var record = realm.where(UrlRecord.class).equalTo("url", url).findFirst();
+            return record == null ? null : realm.copyFromRealm(record);
+        });
     }
 
     public static List<String> findAllTopics() {
-        final Realm realm = Realm.getDefaultInstance();
-        RealmResults<UrlRecord> results = realm.where(UrlRecord.class)
-                .distinct("topic")
-                .findAll();
-
-        if (results == null || results.isEmpty()) {
-            realm.close();
-            return new ArrayList<>();
-        }
-
-        final var topics = results.stream()
-                .map(urlRecord -> urlRecord.topic)
+        return withRealm(realm -> realm.where(UrlRecord.class).distinct("topic").findAll().stream()
+                .map(record -> record.topic)
                 .sorted(Comparator.nullsFirst(Comparator.comparing(String::toLowerCase)))
-                .collect(Collectors.toList());
-        realm.close();
-
-        return topics;
+                .collect(Collectors.toList()));
     }
 
-    public static List<UrlRecord> findAllByTopics(Set<String> topics) {
-        if (topics.isEmpty()) {
-            return new ArrayList<>();
-        }
-
-        final var realm = Realm.getDefaultInstance();
-        RealmQuery<UrlRecord> realmQuery = realm.where(UrlRecord.class);
-        if (!topics.isEmpty()) {
-            realmQuery.in("topic", topics.toArray(new String[topics.size()]));
-        }
-
-        final var realmResults = realmQuery.findAll();
-        List<UrlRecord> result = realmResults==null? null : realm.copyFromRealm(realmResults);
-        realm.close();
-        return result;
+    public static List<UrlRecord> findAllByTopics(final Set<String> topics) {
+        return withRealm(realm -> {
+            // Even an empty filter must not hide an unavailable database as an empty success.
+            if (topics.isEmpty()) return new ArrayList<>();
+            return realm.copyFromRealm(realm.where(UrlRecord.class)
+                    .in("topic", topics.toArray(new String[0])).findAll());
+        });
     }
 
     public static void deleteAddress(final String url) {
-        final Realm realm = Realm.getDefaultInstance();
-        try {
-            realm.executeTransaction(new Realm.Transaction() {
-                @Override
-                public void execute(Realm realm) {
-                    RealmResults<UrlRecord> rows = realm.where(UrlRecord.class)
-                            .equalTo("url", url).findAll();
-                    rows.deleteAllFromRealm();
-                }
-            });
-        } finally {
-            realm.close();
+        withRealm(realm -> {
+            realm.executeTransaction(database -> database.where(UrlRecord.class)
+                    .equalTo("url", url).findAll().deleteAllFromRealm());
+            return null;
+        });
+    }
+
+    private static <T> T withRealm(final Function<Realm, T> operation) {
+        try (final var realm = Realm.getDefaultInstance()) {
+            return operation.apply(realm);
+        } catch (RuntimeException failure) {
+            // Realm errors can contain a file path or record value. Do not log or propagate them.
+            throw new AddressBookException();
         }
     }
 
+    private UrlRecordDao() { }
 }

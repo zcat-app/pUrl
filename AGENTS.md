@@ -104,7 +104,9 @@ include `CleaningActivityTest` for editor state, clipboard, and explicit open-li
 routing, as well as `WebActivityJavaScriptTest` regressions for viewer settings,
 lifecycle, and enabled-script POST body inspection. `NetworkLoggingTest` checks routine Logcat
 privacy with synthetic traffic and both client configurations. `RealmUpgradeTest`
-opens a synthetic legacy database and checks preservation and writes;
+opens a synthetic legacy database through the production configuration and checks
+preservation and writes. `AddressBookPreservationTest` covers detached DAO records,
+rejected databases and visible load/save/delete failures;
 `TorTransportTest` checks the real HTTP clients against a local endpoint with the
 production Tor port unavailable; it does not verify native-service/circuit readiness.
 `TorStartupTest` covers controlled readiness, deadlines, lifecycle and explicit recovery
@@ -147,9 +149,11 @@ This is not broad product coverage.
   isolation. Keep one inspector registration per WebView and no automatic replay.
 - Use shared intent-extra constants. In particular, opening the viewer requires
   `WebActivity.URL_TO_LOAD_IN_WEBVIEW`; no URL selects archive-import mode.
-- Address-book objects returned by `UrlRecordDao` are detached Realm copies. For
-  schema edits, increment `schemaVersion` and provide/test a data-preserving
-  migration; the current `deleteRealmIfMigrationNeeded()` can erase saved links.
+- Address-book objects returned by `UrlRecordDao` are detached Realm copies.
+  `AddressBookDatabase` owns the production schema-1 configuration; incompatible
+  databases fail without deletion. DAO failures must remain distinct from missing
+  records and reach localized UI errors. For schema edits, increment `schemaVersion`
+  and provide/test a data-preserving migration; never restore a destructive fallback.
 - Route preferences through `SharedPreferencesUtils`. New settings use its
   constant plus getter/setter pattern. New Activities must use or inherit
   `LanguageUtils.updateBaseContextLocale` in `attachBaseContext`.

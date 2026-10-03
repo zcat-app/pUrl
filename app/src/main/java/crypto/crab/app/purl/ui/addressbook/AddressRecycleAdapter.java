@@ -23,6 +23,7 @@ import java.util.function.Consumer;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.model.UrlRecord;
 import crypto.crab.app.purl.model.UrlRecordDao;
+import crypto.crab.app.purl.model.AddressBookException;
 
 public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAdapter.AddressViewHolder> {
 
@@ -55,7 +56,8 @@ public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAd
         holder.name.setText(urlRecord.name);
         holder.description.setText(urlRecord.description);
         holder.url.setText(urlRecord.url);
-        holder.topic.setText(!urlRecord.topic.isBlank() ? urlRecord.topic : context.getString(R.string.no_topic));
+        holder.topic.setText(urlRecord.topic != null && !urlRecord.topic.isBlank()
+                ? urlRecord.topic : context.getString(R.string.no_topic));
         holder.date.setText(DD_MM_YY_HH_MM_DATE_FORMAT.format(new Date(urlRecord.timestamp)));
 
 
@@ -74,9 +76,16 @@ public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAd
             );
 
             deleteDialog.findViewById(R.id.address_remove_yes).setOnClickListener(v1 -> {
-                removeAddress(adapterPosition);
-                resetDeleteDialog();
-                refreshTopics.accept( null);
+                try {
+                    removeAddress(adapterPosition);
+                    resetDeleteDialog();
+                    refreshTopics.accept(null);
+                } catch (AddressBookException failure) {
+                    // Keep both the row and the dialog until the user retries or cancels.
+                    final TextView error = deleteDialog.findViewById(R.id.address_remove_error);
+                    error.setText(R.string.address_book_delete_failed);
+                    error.setVisibility(View.VISIBLE);
+                }
             });
             deleteDialog.findViewById(R.id.address_remove_no).setOnClickListener(v2 -> {
                 resetDeleteDialog();

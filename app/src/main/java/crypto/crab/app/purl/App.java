@@ -7,8 +7,8 @@ import java.util.Set;
 
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
+import crypto.crab.app.purl.model.AddressBookDatabase;
 import io.realm.Realm;
-import io.realm.RealmConfiguration;
 
 public class App extends Application {
 
@@ -19,16 +19,7 @@ public class App extends Application {
         final var context = getApplicationContext();
 
         Realm.init(getApplicationContext());
-        RealmConfiguration.Builder configBuilder = new RealmConfiguration.Builder()
-                .name("crypto.crab.app.purl.realm");
-        configBuilder = configBuilder.schemaVersion(1)
-                .compactOnLaunch()
-                .allowWritesOnUiThread(true) // i am just lazy
-                //.migration();
-                .deleteRealmIfMigrationNeeded();
-
-        RealmConfiguration config = configBuilder.build();
-        Realm.setDefaultConfiguration(config);
+        Realm.setDefaultConfiguration(AddressBookDatabase.configuration());
 
         final var defaultLanguage = Locale.getDefault().getLanguage();
         final var savedLanguage = SharedPreferencesUtils.getAppLanguage(context);

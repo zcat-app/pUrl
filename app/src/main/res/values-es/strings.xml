@@ -526,4 +526,7 @@
     <string name="tor_javascript_reduced_protection">Protección reducida: JavaScript está activado. Algunas conexiones de la página pueden eludir Tor y revelar tu dirección IP.</string>
     <string name="tor_javascript_off_notice">JavaScript está desactivado en este visor con Tor (recomendado). Esto no garantiza el anonimato.</string>
     <string name="tor_javascript_review_choice">Revisar la elección de JavaScript</string>
+    <string name="address_book_unavailable">No se pudo abrir la libreta de direcciones. Los datos guardados no se han restablecido. Inténtalo más tarde o usa una versión compatible de la aplicación.</string>
+    <string name="address_book_save_failed">No se pudo guardar la dirección. Tus cambios siguen aquí. Inténtalo más tarde.</string>
+    <string name="address_book_delete_failed">No se pudo eliminar la dirección. Inténtalo más tarde.</string>
 </resources>

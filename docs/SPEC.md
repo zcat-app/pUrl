@@ -131,8 +131,10 @@ outside the verified boundary. See the [viewer design](design/browsing.md).
 ### D-1 Data preservation
 
 Schema changes must preserve existing saved links through a versioned, tested
-migration. A schema mismatch must not silently erase the address book. The current
-destructive Realm fallback is an implementation gap, not permission to lose data.
+migration. A schema mismatch must not silently erase the address book. Unsupported
+databases remain intact with a visible failure; an unavailable database must not
+be shown as an empty book or a successful save/delete. Failed saves preserve the
+editable draft.
 
 ### U-1 Language choice
 

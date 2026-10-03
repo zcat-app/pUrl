@@ -525,4 +525,7 @@ sear
     <string name="tor_javascript_reduced_protection">Защита снижена: JavaScript включён. Некоторые соединения страницы могут обходить Tor и раскрывать ваш IP-адрес.</string>
     <string name="tor_javascript_off_notice">JavaScript выключен в этом окне просмотра с Tor (рекомендуется). Это не гарантирует анонимность.</string>
     <string name="tor_javascript_review_choice">Изменить выбор JavaScript</string>
+    <string name="address_book_unavailable">Не удалось открыть адресную книгу. Сохранённые данные не были сброшены. Повторите попытку позже или используйте совместимую версию приложения.</string>
+    <string name="address_book_save_failed">Не удалось сохранить адрес. Ваши изменения остались на экране. Повторите попытку позже.</string>
+    <string name="address_book_delete_failed">Не удалось удалить адрес. Повторите попытку позже.</string>
 </resources>

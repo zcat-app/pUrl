@@ -522,4 +522,7 @@
     <string name="tor_javascript_reduced_protection">Reduced protection: JavaScript is on. Some page connections can bypass Tor and reveal your IP address.</string>
     <string name="tor_javascript_off_notice">JavaScript is off for this Tor viewer (recommended). This does not guarantee anonymity.</string>
     <string name="tor_javascript_review_choice">Review JavaScript choice</string>
+    <string name="address_book_unavailable">The address book could not be opened. Saved data has not been reset. Try again later or use a compatible app version.</string>
+    <string name="address_book_save_failed">The address could not be saved. Your edits are still here. Try again later.</string>
+    <string name="address_book_delete_failed">The address could not be deleted. Try again later.</string>
 </resources>

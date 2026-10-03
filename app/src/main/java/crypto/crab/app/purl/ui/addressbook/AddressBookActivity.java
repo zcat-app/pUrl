@@ -20,10 +20,13 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.model.UrlRecordDao;
+import crypto.crab.app.purl.model.AddressBookException;
+import crypto.crab.app.purl.model.UrlRecord;
 
 
 public class AddressBookActivity extends AppCompatActivity {
@@ -99,8 +102,12 @@ public class AddressBookActivity extends AppCompatActivity {
 
     private void loadData () {
         if (isSafeContext(context)) {
-            loadTopics();
-            reloadUrlRecords();
+            try {
+                loadTopics();
+                reloadUrlRecords();
+            } catch (AddressBookException failure) {
+                showStorageFailure();
+            }
         }
     }
 
@@ -143,7 +150,14 @@ public class AddressBookActivity extends AppCompatActivity {
 
     private void reloadUrlRecords() {
         if (isSafeContext(context)) {
-            var addressList = UrlRecordDao.findAllByTopics(selectedTopics);
+            final List<UrlRecord> addressList;
+            try {
+                addressList = UrlRecordDao.findAllByTopics(selectedTopics);
+            } catch (AddressBookException failure) {
+                showStorageFailure();
+                return;
+            }
+            findViewById(R.id.add_address).setEnabled(true);
             if (addressList == null || addressList.isEmpty()) {
                 addressListInfo.setVisibility(VISIBLE);
                 addressListInfo.setText(context.getText(R.string.no_record));
@@ -167,6 +181,14 @@ public class AddressBookActivity extends AppCompatActivity {
                 addressRecyclerView.setVisibility(VISIBLE);
             }
         }
+    }
+
+    private void showStorageFailure() {
+        addressListInfo.setText(R.string.address_book_unavailable);
+        addressListInfo.setVisibility(VISIBLE);
+        addressRecyclerView.setVisibility(GONE);
+        findViewById(R.id.topic_layout).setVisibility(GONE);
+        findViewById(R.id.add_address).setEnabled(false);
     }
 
 }

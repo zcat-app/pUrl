@@ -525,4 +525,7 @@
     <string name="tor_javascript_reduced_protection">Snížená ochrana: JavaScript je zapnutý. Některá připojení stránky mohou obejít Tor a odhalit vaši IP adresu.</string>
     <string name="tor_javascript_off_notice">JavaScript je v tomto prohlížeči s Torem vypnutý (doporučeno). To nezaručuje anonymitu.</string>
     <string name="tor_javascript_review_choice">Změnit volbu JavaScriptu</string>
+    <string name="address_book_unavailable">Adresář se nepodařilo otevřít. Uložená data nebyla vymazána. Zkuste to později nebo použijte kompatibilní verzi aplikace.</string>
+    <string name="address_book_save_failed">Adresu se nepodařilo uložit. Vaše úpravy zůstaly zachovány. Zkuste to později.</string>
+    <string name="address_book_delete_failed">Adresu se nepodařilo smazat. Zkuste to později.</string>
 </resources>

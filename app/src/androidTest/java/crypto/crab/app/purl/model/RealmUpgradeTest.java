@@ -8,14 +8,12 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import io.realm.Realm;
-import io.realm.RealmConfiguration;
 
 /** Opens a real file produced by Realm 10.15.1, without a destructive fallback. */
 public class RealmUpgradeTest {
     @Test public void legacyRecordsSurviveUpgradeAndReopen() throws Exception {
         var instrumentation = InstrumentationRegistry.getInstrumentation();
-        var config = new RealmConfiguration.Builder().name("upgrade-test.realm")
-                .schemaVersion(1).allowWritesOnUiThread(true).build();
+        var config = AddressBookDatabase.configuration(null, "upgrade-test.realm");
         Realm.deleteRealm(config);
         try {
             try (var input = instrumentation.getContext().getAssets().open("realm-10.15.1.realm")) {

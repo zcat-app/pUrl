@@ -175,9 +175,16 @@ opening a link: Tor on → in-app `WebActivity`; Tor off → Chrome Custom Tab, 
 - **Realm** (legacy `io.realm` 10.19.0) for the address book. One entity, `model.UrlRecord`
   (`@PrimaryKey url`, `@Index topic`), accessed only through the static `model.UrlRecordDao`, which
   opens and closes a `Realm` instance per call and returns detached `copyFromRealm` copies.
-  The config in `App.onCreate()` uses `allowWritesOnUiThread(true)` and
-  `deleteRealmIfMigrationNeeded()` — **schema changes can silently wipe user data**; bump
-  `schemaVersion` and write/test a data-preserving migration when changing the schema.
+  `App.onCreate()` installs the shared `AddressBookDatabase` configuration, retaining
+  schema version 1 and UI-thread writes. It has no destructive migration fallback
+  or automatic startup compaction. Unsupported versions/shapes fail without a reset;
+  future supported schema changes require explicit, tested migrations.
+  Every DAO operation closes its Realm and reports a fixed-message
+  `AddressBookException` on storage failure, without exposing Realm diagnostics.
+  The list displays an unavailable message instead of an empty book; detail loads
+  disable Save after failure. Failed saves keep drafts and failed deletes keep
+  records visible with localized feedback. New record drafts may be entered, but
+  a failed write never closes the screen as if saved.
 - **SharedPreferences** via `utils.SharedPreferencesUtils` only (Tor on/off, JavaScript, Safe
   Browsing, language). Add new settings as a constant + getter/setter pair there; the file is the
   de-facto settings schema.

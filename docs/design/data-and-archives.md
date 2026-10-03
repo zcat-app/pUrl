@@ -5,8 +5,10 @@ Status: proposed design. Contract: [D-1](../SPEC.md#d-1-data-preservation),
 
 ## Address book
 
-`App` configures Realm schema version 1 with `deleteRealmIfMigrationNeeded()`.
-`UrlRecordDao` returns detached copies; preserve that boundary. Introduce tested,
+`AddressBookDatabase` retains the released Realm schema version 1 without a
+destructive fallback. Unsupported versions/shapes produce a visible storage
+failure while leaving saved data intact; failed saves retain the draft. `UrlRecordDao`
+returns detached copies; preserve that boundary. Introduce tested,
 data-preserving migrations before changing the schema. Verification needs an old
 database fixture with saved records, an upgrade, and checks of the actual retained
 records; opening an empty database does not demonstrate preservation.

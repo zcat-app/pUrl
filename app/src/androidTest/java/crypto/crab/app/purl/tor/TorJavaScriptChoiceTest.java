@@ -211,7 +211,7 @@ public class TorJavaScriptChoiceTest {
             SharedPreferencesUtils.setAppUseTor(context, false);
             scenario.moveToState(Lifecycle.State.RESUMED);
             scenario.onActivity(activity -> assertFalse(webView(activity).getSettings().getJavaScriptEnabled()));
-            onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+            tapConsentAfterTransition(android.R.id.button2);
             settle();
             assertEquals("Preference changes must not replay the document", 1, pages.get());
             assertNotice(scenario, R.string.tor_javascript_reduced_protection);
@@ -222,7 +222,7 @@ public class TorJavaScriptChoiceTest {
             scenario.moveToState(Lifecycle.State.CREATED);
             SharedPreferencesUtils.setAppUseJavascript(context, true);
             scenario.moveToState(Lifecycle.State.RESUMED);
-            onView(withId(android.R.id.button1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+            tapConsentAfterTransition(android.R.id.button1);
             settle();
             assertEquals(1, pages.get());
             assertEquals(0, executions.get());

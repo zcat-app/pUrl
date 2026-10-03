@@ -28,6 +28,7 @@ import java.util.Date;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.model.UrlRecord;
 import crypto.crab.app.purl.model.UrlRecordDao;
+import crypto.crab.app.purl.model.AddressBookException;
 import crypto.crab.app.purl.ui.web.WebActivity;
 
 
@@ -61,7 +62,14 @@ public class AddressBookDetailActivity extends AppCompatActivity {
             return;
         }
 
-        urlRecord = UrlRecordDao.findByUrl(intentUrl);
+        try {
+            urlRecord = UrlRecordDao.findByUrl(intentUrl);
+        } catch (AddressBookException failure) {
+            showStorageFailure(R.string.address_book_unavailable);
+            findViewById(R.id.add_save).setEnabled(false);
+            removeButton.setVisibility(View.GONE);
+            return;
+        }
         if (urlRecord == null) {
             final var intentName = getIntent().getStringExtra(EDIT_URL_NAME);
             addUrl(intentUrl, intentName);
@@ -103,9 +111,12 @@ public class AddressBookDetailActivity extends AppCompatActivity {
                 newRecordUrl.url = addressUrl.getText().toString();
                 newRecordUrl.description = addressDescription.getText().toString();
                 newRecordUrl.timestamp = new Date().getTime();
-                UrlRecordDao.updateOrCreate(newRecordUrl);
-
-                finish();
+                try {
+                    UrlRecordDao.updateOrCreate(newRecordUrl);
+                    finish();
+                } catch (AddressBookException failure) {
+                    showStorageFailure(R.string.address_book_save_failed);
+                }
             }
         });
     }
@@ -214,9 +225,14 @@ public class AddressBookDetailActivity extends AppCompatActivity {
         );
 
         deleteDialog.findViewById(R.id.address_remove_yes).setOnClickListener(v1 -> {
-            UrlRecordDao.deleteAddress(urlRecord.url);
-            resetDeleteDialog();
-            finish();
+            try {
+                UrlRecordDao.deleteAddress(urlRecord.url);
+                resetDeleteDialog();
+                finish();
+            } catch (AddressBookException failure) {
+                resetDeleteDialog();
+                showStorageFailure(R.string.address_book_delete_failed);
+            }
         });
         deleteDialog.findViewById(R.id.address_remove_no).setOnClickListener(v2 -> {
             resetDeleteDialog();
@@ -238,6 +254,12 @@ public class AddressBookDetailActivity extends AppCompatActivity {
             deleteDialog.dismiss();
             deleteDialog = null;
         }
+    }
+
+    private void showStorageFailure(final int messageResource) {
+        final TextView error = findViewById(R.id.address_storage_error);
+        error.setText(messageResource);
+        error.setVisibility(View.VISIBLE);
     }
 
 }

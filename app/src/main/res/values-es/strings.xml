@@ -531,4 +531,5 @@
     <string name="address_book_delete_failed">No se pudo eliminar la dirección. Inténtalo más tarde.</string>
     <string name="redirect_cookies_blocked">Se bloquearon algunas cookies durante una redirección. Puede que tengas que volver a iniciar sesión.</string>
     <string name="redirect_cookies_used">Durante una redirección se usaron cookies establecidas por este sitio.</string>
+    <string name="web_request_error">Error al procesar la solicitud HTTP</string>
 </resources>

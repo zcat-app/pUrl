@@ -7,6 +7,7 @@ Select a bounded problem, recheck its evidence, and use the
 
 ## Selected work
 
+- [P-016: Own and cancel viewer requests and response streams](tickets/P-016-request-ownership.md).
 - [P-015: Validate a shared navigation lifecycle and redirect response handoff](tickets/P-015-navigation-foundation.md).
 - [P-014: Preserve site-issued cookies for same-origin page redirects](tickets/P-014-session-cookies.md).
 - [P-013: Render responses without an HTTP reason phrase](tickets/P-013-response-reason.md).

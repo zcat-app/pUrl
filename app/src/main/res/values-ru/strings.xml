@@ -530,4 +530,5 @@ sear
     <string name="address_book_delete_failed">Не удалось удалить адрес. Повторите попытку позже.</string>
     <string name="redirect_cookies_blocked">При перенаправлении некоторые файлы cookie были заблокированы. Возможно, потребуется снова войти в аккаунт.</string>
     <string name="redirect_cookies_used">При перенаправлении использованы файлы cookie, установленные этим сайтом.</string>
+    <string name="web_request_error">Ошибка обработки HTTP-запроса</string>
 </resources>

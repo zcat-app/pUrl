@@ -527,4 +527,5 @@
     <string name="address_book_delete_failed">The address could not be deleted. Try again later.</string>
     <string name="redirect_cookies_blocked">Some cookies were blocked during a redirect. You may need to sign in again.</string>
     <string name="redirect_cookies_used">Cookies set by this site were used during a redirect.</string>
+    <string name="web_request_error">Error when processing HTTP request</string>
 </resources>

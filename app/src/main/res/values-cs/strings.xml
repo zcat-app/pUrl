@@ -530,4 +530,5 @@
     <string name="address_book_delete_failed">Adresu se nepodařilo smazat. Zkuste to později.</string>
     <string name="redirect_cookies_blocked">Při přesměrování byly některé soubory cookie zablokovány. Možná se budete muset znovu přihlásit.</string>
     <string name="redirect_cookies_used">Při přesměrování byly použity soubory cookie nastavené tímto webem.</string>
+    <string name="web_request_error">Chyba při zpracování HTTP požadavku</string>
 </resources>

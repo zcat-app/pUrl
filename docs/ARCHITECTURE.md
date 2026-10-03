@@ -159,6 +159,28 @@ renders literally as the text `Failed request` in the WebView — that string co
 
 ## Networking
 
+`ViewerRequestScope` owns intercepted calls and acquired responses for one viewer
+workload. App-directed navigation/reload, pause, destruction, renderer loss and
+observed Tor state/generation invalidation retire existing handles. Resume opens
+admission without replaying cancelled work. Registering a call or acquiring a
+response after invalidation disposes of it. Successful response streams remain
+owned until EOF/close; status rejection, conversion failure and debugger DROP close
+acquired bodies. Reads check workload validity before and after receiving bytes.
+
+Two process-wide fixed workers drain cancellation and body-closure queues separately;
+an unread body's potentially blocking close cannot delay cancellation of another
+call. Each pump schedules at most one drain; resource queues are proportional to
+owned calls/bodies awaiting disposal, rather than capped queues that discard cleanup.
+Cleanup runs outside scope locks and off the UI thread. Cancellation cannot undo a
+request already sent or a cookie-store write already submitted.
+
+Request-specific inspection, status, counters and cookie feedback recheck the captured
+handle on the UI thread. Obsolete debugger waiters are woken and rejected before
+execution/delivery. Global debugger selection/timeout semantics remain separate work.
+Workload handles are not authenticated browser document identities: late callbacks
+admitted after replacement, page-start/finish provenance and renderer-origin correction
+remain outside this boundary. Local archive handling still follows its existing path.
+
 The response adapter preserves a nonblank ASCII reason phrase and substitutes
 `HTTP response` when it is absent, blank or non-ASCII. HTTP/2 supplies no reason
 phrase, while Android WebResourceResponse requires one. The fallback changes only

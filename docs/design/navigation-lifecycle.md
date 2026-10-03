@@ -126,3 +126,14 @@ cleanup must run off the UI thread; the corrected full probe passed.
 Continue with shared ownership/cancellation and response cleanup first. Retain the
 handoff as an experiment until referrer/history/cache and production integration
 questions are resolved. This recommendation does not accept new capability limits.
+
+## Selected ownership implementation (P-016)
+
+The user selected the next ownership/cleanup slice. `ViewerRequestScope` implements
+activity-workload handles, late-registration rejection and single response/stream
+ownership. It deliberately does not infer browser document identity. Two fixed
+cleanup pumps separate call cancellation from body closure so a blocked close does
+not delay later cancellations. Requests and queued request UI updates are retired
+on the app's navigation/lifecycle/transport boundaries without automatic replay.
+See [P016](../plan/tickets/P-016-request-ownership.md) for validation status. The
+experimental redirect handoff and browser compatibility decisions remain separate.

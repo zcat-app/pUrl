@@ -112,8 +112,8 @@ public class WebActivity extends WebViewExportActivity {
     private SwitchCompat enableDebugSwitch;
 
     private boolean showDebug;
-    private boolean debugStep;
-    private boolean shouldDrop;
+    private volatile boolean debugStep;
+    private volatile boolean shouldDrop;
     private RequestInspectorWebViewClient webViewClient;
 
     private int requestCounter, responseCounter;
@@ -132,6 +132,8 @@ public class WebActivity extends WebViewExportActivity {
     private boolean initialNavigationPending = true;
     private boolean needsExplicitLoad;
     private boolean navigationAttempted;
+    private final ViewerRequestScope requestScope = new ViewerRequestScope();
+    private long observedTorGeneration = Long.MIN_VALUE;
     private final RedirectCookieNoticeState redirectCookieNotices = new RedirectCookieNoticeState();
     private RedirectCookieNoticeState.Token displayedCookieNotice;
     private final Runnable dismissCookieNotice = this::hideCookieNotice;
@@ -299,7 +301,7 @@ public class WebActivity extends WebViewExportActivity {
                     //cleanup like
                     shouldDrop = false;
                     debugStep = false;
-                    lock.notifyAll();
+                    synchronized (lock) { lock.notifyAll(); }
                 } catch (Exception e) {
                     // fuck it
                 }
@@ -337,23 +339,9 @@ public class WebActivity extends WebViewExportActivity {
 
         actionReload = findViewById(R.id.action_reload);
         actionReload.setOnClickListener(v -> {
-            final var originalDebugStep = debugStep;
-            try {
-                //cleanup like
-                shouldDrop = true;
-                debugStep = false;
-                lock.notifyAll();
-                Thread.sleep(200);
-            } catch (Exception e) {
-                // fuck it
-            }
-
-            processStatus("DEBUG: RELOAD - trying to reload current page.");
+            // restCalls starts a fresh workload and wakes obsolete debugger waits.
             shouldDrop = false;
-            debugStep = originalDebugStep;
-            requestCounter = responseCounter = 0;
-            pageLoaded = false;
-            printRequestCounter();
+            processStatus("DEBUG: RELOAD - trying to reload current page.");
             loadPageExplicitly();
         });
 
@@ -403,6 +391,7 @@ public class WebActivity extends WebViewExportActivity {
     public void onResume() {
         super.onResume();
         resumed = true;
+        requestScope.resume();
         // Apply a preference change before a previously paused document can resume scripts.
         redirectCookieNotices.resume();
         configureViewer();
@@ -415,6 +404,8 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     protected void onPause() {
         resumed = false;
+        requestScope.pause();
+        wakeRequestWaiters();
         if (isTorEnabled) webView.getSettings().setJavaScriptEnabled(false);
         redirectCookieNotices.pause();
         hideCookieNotice();
@@ -435,6 +426,8 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     protected void onDestroy() {
         dismissTorJavaScriptDialog();
+        requestScope.close();
+        wakeRequestWaiters();
         redirectCookieNotices.destroy();
         hideCookieNotice();
         webView.stopLoading();
@@ -444,6 +437,12 @@ public class WebActivity extends WebViewExportActivity {
 
     @Override
     protected void onTorStateChanged(TorController.Snapshot snapshot) {
+        if (isTorEnabled && (snapshot.state != TorController.State.READY
+                || observedTorGeneration != snapshot.generation)) {
+            requestScope.replaceWork();
+            wakeRequestWaiters();
+        }
+        observedTorGeneration = snapshot.generation;
         if (snapshot.state == TorController.State.FAILED) {
             initialNavigationPending = false;
             needsExplicitLoad = !isImport;
@@ -543,91 +542,84 @@ public class WebActivity extends WebViewExportActivity {
                         return null;
                     }
 
-                    ++requestCounter;
-                    if (isSafeContext(context)) {
-                        printRequestCounter();
-
-                        final var method = request.getMethod();
-                        final var url = request.getUrl().toString();
-                        try {
-                            // Capture the lease before any debugger pause can span recovery.
-                            final var requestGeneration = torController.snapshot().generation;
-                            final var requestClient = withTor
-                                    ? torController.requireReadyClient() : null;
-                            processStatus("Creating " + method + " request  for " + url);
-                            runOrDebug();
-                            var okHttpClient = printRequestAndCreateCall(request, withTor, cookieNoticeToken);
-                            processStatus(method + " request  created for " + url);
-                            runOrDebug();
-
-                            processStatus("Sending " + method + " request to " + url);
-
-                            Response response = null;
-                            if (isSafeContext(context)) {
-                                if (withTor) {
-                                    // A paused request must not use an endpoint from a previous attempt.
-                                    final var current = torController.requireReadyClient();
-                                    if (torController.snapshot().generation != requestGeneration
-                                            || current != requestClient) {
-                                        throw new IOException("Tor connection changed");
-                                    }
-                                }
-                                response = okHttpClient.execute();
-                            }
-                            processStatus("Received response for " + method + " from " + url);
-                            printResponse(response);
-                            runOrDebug();
-
-                            processStatus("Parsing response for " + method + " from " + url);
-                            if (!VALID_STATUS_CODES.contains(response.code())) {
-                                processStatus("Invalid HTTP code: " + response.code() + " dropping the response");
-                                return failedRequest();
-                            }
-
-                            String contentType = response.header("content-type");
-                            String mimeType = null;
-                            String encoding = "UTF-8"; // Default encoding
-                            if (contentType != null) {
-                                String[] parts = contentType.split(";");
-                                mimeType = parts[0].trim();
-                                if (parts.length > 1) {
-                                    for (String part : parts) {
-                                        if (part.trim().startsWith("charset=")) {
-                                            encoding = part.split("=")[1].trim();
-                                            break;
-                                        }
-                                    }
-                                }
-                            }
-                            if (mimeType == null) {
-                                mimeType = "text/html"; // Default MIME type
-                            }
-
-                            var map = new HashMap<String, String>();
-                            var mmap = response.headers().toMultimap();
-                            response.headers().toMultimap().keySet().forEach(key -> map.put(key, String.join(";", mmap.get(key))));
-
-                            processStatus("Finished parsing response for " + method + " from " + url);
-                            runOrDebug();
-
-                            testRequestResponse();
-                            processStatus("Response for " + method + " request from " + url + " was successfully finished.");
-                            return new WebResourceResponse(mimeType, encoding, response.code(),
-                                    WebResponseUtils.reasonPhrase(response.message()), map, response.body().byteStream());
-                        } catch (DropException dropException) {
-                            processStatus(method + " request for " + url + " was dropped!");
-                        } catch (Exception e) {
-                            processStatus(method + " request for " + url + " threw unexpected exception: " + e.getMessage());
-                        } catch (Error error) {
-                            processStatus(method + " request for " + url + " failed unexpected with error: " + error.getMessage());
-                            Log.e("WebActivity", "Request processing failed");
+                    final var work = requestScope.beginRequest();
+                    if (work == null) return failedRequest();
+                    requestUi(work, () -> { ++requestCounter; printRequestCounter(); });
+                    final var method = request.getMethod();
+                    final var address = request.getUrl();
+                    boolean delivered = false;
+                    try {
+                        checkRequestActive(work);
+                        final var requestGeneration = torController.snapshot().generation;
+                        final var requestClient = withTor ? torController.requireReadyClient() : null;
+                        requestStatus(work, "Creating " + method + " request for " + address);
+                        runOrDebug(work);
+                        final var call = printRequestAndCreateCall(request, withTor, cookieNoticeToken, work);
+                        if (call == null || !work.registerCall(call)) throw new IOException("Request cancelled");
+                        requestStatus(work, method + " request created for " + address);
+                        runOrDebug(work);
+                        checkRequestTransport(work, withTor, requestGeneration, requestClient);
+                        requestStatus(work, "Sending " + method + " request to " + address);
+                        final var response = call.execute();
+                        if (!work.ownResponse(response)) throw new IOException("Request cancelled");
+                        checkRequestTransport(work, withTor, requestGeneration, requestClient);
+                        requestStatus(work, "Received response for " + method + " from " + address);
+                        printResponse(response, work);
+                        runOrDebug(work);
+                        requestStatus(work, "Parsing response for " + method + " from " + address);
+                        if (!VALID_STATUS_CODES.contains(response.code())) {
+                            requestStatus(work, "Invalid HTTP code: " + response.code() + " dropping the response");
+                            return failedRequest();
                         }
-                        testRequestResponse();
-                        shouldDrop = false;
-                        showError();
-                        return failedRequest();
+                        String contentType = response.header("content-type");
+                        String mimeType = null;
+                        String encoding = "UTF-8"; // Default encoding
+                        if (contentType != null) {
+                            String[] parts = contentType.split(";");
+                            mimeType = parts[0].trim();
+                            if (parts.length > 1) {
+                                for (String part : parts) {
+                                    if (part.trim().startsWith("charset=")) {
+                                        encoding = part.split("=")[1].trim();
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if (mimeType == null) {
+                            mimeType = "text/html"; // Default MIME type
+                        }
+
+                        var map = new HashMap<String, String>();
+                        var mmap = response.headers().toMultimap();
+                        response.headers().toMultimap().keySet().forEach(key -> map.put(key, String.join(";", mmap.get(key))));
+
+
+                        requestStatus(work, "Finished parsing response for " + method + " from " + address);
+                        runOrDebug(work);
+                        checkRequestTransport(work, withTor, requestGeneration, requestClient);
+                        final var result = new WebResourceResponse(mimeType, encoding, response.code(),
+                                WebResponseUtils.reasonPhrase(response.message()), map, work.transferBody());
+                        delivered = true;
+                        requestStatus(work, "Response for " + method + " request from " + address + " was successfully finished.");
+                        return result;
+                    } catch (DropException dropped) {
+                        requestStatus(work, method + " request for " + address + " was dropped!");
+                    } catch (Exception error) {
+                        requestStatus(work, method + " request for " + address + " failed: " + error.getMessage());
+                        requestUi(work, () -> Toast.makeText(context, R.string.web_request_error, Toast.LENGTH_SHORT).show());
+                    } catch (Error error) {
+                        requestStatus(work, method + " request for " + address + " failed.");
+                        Log.e("WebActivity", "Request processing failed");
+                    } finally {
+                        if (!delivered) work.finish();
+                        final boolean failed = !delivered;
+                        requestUi(work, () -> {
+                            if (failed) shouldDrop = false;
+                            ++responseCounter;
+                            updateCompletedRequestButtons();
+                        });
                     }
-                    testRequestResponse();
                     return failedRequest();
                 }
 
@@ -686,6 +678,8 @@ public class WebActivity extends WebViewExportActivity {
 
                 @Override
                 public boolean onRenderProcessGone(final WebView view, final RenderProcessGoneDetail detail) {
+                    requestScope.close();
+                    wakeRequestWaiters();
                     return super.onRenderProcessGone(view, detail);
                 }
             };
@@ -693,20 +687,40 @@ public class WebActivity extends WebViewExportActivity {
         return webViewClient;
     }
 
-    private void testRequestResponse() {
-        ++responseCounter;
+    private void updateCompletedRequestButtons() {
         if (pageLoaded && requestCounter == responseCounter) {
-            WebActivity.this.runOnUiThread(() -> {
-                if (isSafeContext(context)) {
-                    buttonMap.put(actionStep, false);
-                    buttonMap.put(actionDrop, false);
-                    buttonMap.put(actionRun, false);
-                    buttonMap.put(actionReload, true);
-                    adjustButtonMap();
-                    adjustButton(actionReload, true);
-                }
-            });
+            buttonMap.put(actionStep, false);
+            buttonMap.put(actionDrop, false);
+            buttonMap.put(actionRun, false);
+            buttonMap.put(actionReload, true);
+            adjustButtonMap();
+            adjustButton(actionReload, true);
         }
+    }
+
+    private void wakeRequestWaiters() {
+        synchronized (lock) { lock.notifyAll(); }
+    }
+
+    private void checkRequestActive(final ViewerRequestScope.Handle work) throws IOException {
+        if (!work.isCurrent() || !isSafeContext(context)) throw new IOException("Request cancelled");
+    }
+
+    private void checkRequestTransport(final ViewerRequestScope.Handle work, final boolean withTor,
+                                       final long generation, final okhttp3.OkHttpClient client) throws IOException {
+        checkRequestActive(work);
+        if (withTor && (torController.requireReadyClient() != client
+                || torController.snapshot().generation != generation)) throw new IOException("Tor connection changed");
+    }
+
+    private void requestUi(final ViewerRequestScope.Handle work, final Runnable update) {
+        WebActivity.this.runOnUiThread(() -> {
+            if (work.isCurrent() && isSafeContext(context)) update.run();
+        });
+    }
+
+    private void requestStatus(final ViewerRequestScope.Handle work, final String message) {
+        requestUi(work, () -> processStatus(message));
     }
 
     private void configureViewer() {
@@ -819,29 +833,34 @@ public class WebActivity extends WebViewExportActivity {
         }
     }
 
-    private void runOrDebug() throws InterruptedException, DropException {
+    private void runOrDebug(final ViewerRequestScope.Handle work) throws InterruptedException, DropException, IOException {
+        checkRequestActive(work);
         if (isSafeContext(context)) {
             if (debugStep) {
-                tryLock();
+                tryLock(work);
                 if (shouldDrop) {
                     throw new DropException();
                 }
             }
         }
+        checkRequestActive(work);
     }
 
     private void processStatus(final String statusInfo) {
-        if (isSafeContext(context)) {
-            updateConsoleLog(statusInfo);
-            WebActivity.this.runOnUiThread(() -> {
-                if (isSafeContext(context)) {
-                    status.setText(statusInfo);
-                }
-            });
-        }
+        WebActivity.this.runOnUiThread(() -> {
+            if (isSafeContext(context)) {
+                updateConsoleLog(statusInfo);
+                status.setText(statusInfo);
+            }
+        });
     }
 
     private void prepareCookieNavigation(final String address) {
+        requestScope.replaceWork();
+        wakeRequestWaiters();
+        requestCounter = responseCounter = 0;
+        pageLoaded = false;
+        printRequestCounter();
         redirectCookieNotices.prepareNavigation(address);
         hideCookieNotice();
     }
@@ -887,7 +906,8 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     private Call printRequestAndCreateCall(final WebViewRequest request, final boolean withTor,
-                                          final RedirectCookieNoticeState.Token cookieNoticeToken) throws IOException {
+                                          final RedirectCookieNoticeState.Token cookieNoticeToken,
+                                          final ViewerRequestScope.Handle work) throws IOException {
         if (isSafeContext(context)) {
             final var headers = Headers.of(request.getHeaders());
             final var requestBuilder = new Request.Builder()
@@ -912,8 +932,8 @@ public class WebActivity extends WebViewExportActivity {
             final var okHttpRequest = requestBuilder.build();
             final var client = withTor ? torController.requireReadyClient() : TorUtils.getHttpClient(false);
             final var call = RedirectCookieUtils.createCall(client, okHttpRequest, request.isForMainFrame(),
-                    () -> onRedirectCookiesBlocked(cookieNoticeToken),
-                    () -> onRedirectCookiesUsed(cookieNoticeToken));
+                    () -> requestUi(work, () -> onRedirectCookiesBlocked(cookieNoticeToken)),
+                    () -> requestUi(work, () -> onRedirectCookiesUsed(cookieNoticeToken)));
 
             final var url = request.getUrl().toString();
             final var method = request.getMethod();
@@ -928,13 +948,11 @@ public class WebActivity extends WebViewExportActivity {
                 proxyInfo = "-";
             }
 
-            WebActivity.this.runOnUiThread(() -> {
-                if (isSafeContext(context)) {
+            requestUi(work, () -> {
                     requestUrl.setText(url);
                     requestType.setText(method);
                     requestUserAgent.setText(userAgent);
                     requestProxy.setText(proxyInfo);
-                }
             });
 
             return call;
@@ -942,7 +960,7 @@ public class WebActivity extends WebViewExportActivity {
         return null;
     }
 
-    private void printResponse(final Response response) {
+    private void printResponse(final Response response, final ViewerRequestScope.Handle work) {
         if (isSafeContext(context)) {
             //if (debug) {
             final var contentType = response.header("content-type") == null ? "-" : response.header("content-type");
@@ -950,13 +968,11 @@ public class WebActivity extends WebViewExportActivity {
             final var date = response.header("Date") == null ? "-" : response.header("Date");
             final var status = response.code() + ": " + response.message();
 
-            WebActivity.this.runOnUiThread(() -> {
-                if (isSafeContext(context)) {
+            requestUi(work, () -> {
                     responseContentType.setText(contentType);
                     responseContentLength.setText(contentLength);
                     responseCode.setText(status);
                     responseDate.setText(date);
-                }
             });
             //}
         }
@@ -984,11 +1000,11 @@ public class WebActivity extends WebViewExportActivity {
         }
     }
 
-    private void tryLock() throws InterruptedException {
-        if (isSafeContext(context)) {
+    private void tryLock(final ViewerRequestScope.Handle work) throws InterruptedException {
+        if (work.isCurrent() && isSafeContext(context)) {
             synchronized (lock) {
-                if (isSafeContext(context)) {
-                    WebActivity.this.runOnUiThread(() -> {
+                if (work.isCurrent() && isSafeContext(context)) {
+                    requestUi(work, () -> {
                         processStatus("DEBUG:  Locked request. Request is paused. Choose: STEP (one step), DROP (request), or RUN (without stop).");
                         buttonMap.put(actionStep, true);
                         buttonMap.put(actionDrop, true);
@@ -1037,16 +1053,6 @@ public class WebActivity extends WebViewExportActivity {
 
     private WebResourceResponse failedRequest() {
         return new WebResourceResponse("text/html", "UTF-8", 200, "Internal Error", Map.of(), new ByteArrayInputStream("Failed request".getBytes()));
-    }
-
-    private void showError() {
-        if (isSafeContext(context)) {
-            WebActivity.this.runOnUiThread(() -> {
-                if (isSafeContext(context)) {
-                    Toast.makeText(context, "Error when processing HTTP request", Toast.LENGTH_SHORT).show();
-                }
-            });
-        }
     }
 
     private void showConsoleDialog() {

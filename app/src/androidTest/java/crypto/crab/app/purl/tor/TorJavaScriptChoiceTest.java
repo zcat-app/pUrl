@@ -514,7 +514,9 @@ public class TorJavaScriptChoiceTest {
         return ActivityScenario.launch(new Intent(context, WebActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, URL));
     }
     private void assertPending(final ActivityScenario<WebActivity> scenario) {
-        onView(withText(R.string.tor_javascript_warning_title)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
+        onView(withText(R.string.tor_javascript_warning_title))
+                .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                .check(androidx.test.espresso.assertion.ViewAssertions.matches(
                 androidx.test.espresso.matcher.ViewMatchers.isDisplayed()));
         scenario.onActivity(activity -> assertFalse(webView(activity).getSettings().getJavaScriptEnabled()));
         settle();

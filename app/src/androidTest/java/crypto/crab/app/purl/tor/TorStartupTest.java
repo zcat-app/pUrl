@@ -265,15 +265,18 @@ public class TorStartupTest {
             });
             awaitUi(scenario, "POST did not pause at the first debugger checkpoint", activity ->
                     activity.findViewById(R.id.action_run).isEnabled());
+            awaitUi(scenario, "Paused POST was not registered as owned work", activity -> activeViewerRequests(activity) > 0);
             assertEquals(0, postRequests.get());
             onMain(() -> backend.events.unavailable(false));
             awaitState(TorController.State.FAILED);
             scenario.onActivity(activity -> activity.findViewById(R.id.tor_retry).performClick());
             awaitState(TorController.State.READY);
             scenario.onActivity(activity -> activity.findViewById(R.id.action_run).performClick());
-            awaitUi(scenario, "Old request was not rejected after connection recovery", activity -> {
+            awaitUi(scenario, "Old request ownership survived connection recovery", activity -> activeViewerRequests(activity) == 0);
+            settle();
+            scenario.onActivity(activity -> {
                 final TextView status = activity.findViewById(R.id.status);
-                return status.getText().toString().contains("Tor connection changed");
+                assertFalse("Obsolete request updated the recovered viewer", status.getText().toString().contains("Tor connection changed"));
             });
             assertEquals("Retry must not authorize an old paused POST", 0, postRequests.get());
             assertEquals(1, pageRequests.get());
@@ -399,6 +402,19 @@ public class TorStartupTest {
     private static int interceptedRequests(final WebActivity activity) {
         final TextView counter = activity.findViewById(R.id.request_counter_value);
         return Integer.parseInt(counter.getText().toString());
+    }
+
+    private static int activeViewerRequests(final WebActivity activity) {
+        try {
+            final var field = WebActivity.class.getDeclaredField("requestScope");
+            field.setAccessible(true);
+            final var scope = field.get(activity);
+            final var count = scope.getClass().getDeclaredMethod("activeCount");
+            count.setAccessible(true);
+            return (Integer) count.invoke(scope);
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError(exception);
+        }
     }
 
     private void awaitPage(final ActivityScenario<WebActivity> scenario, final int expectedRequests) {

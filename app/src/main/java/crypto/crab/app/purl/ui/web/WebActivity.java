@@ -54,6 +54,7 @@ import java.util.Set;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.TorController;
 import crypto.crab.app.purl.utils.RedirectCookieUtils;
+import crypto.crab.app.purl.utils.WebResponseUtils;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
 import okhttp3.Call;
@@ -611,7 +612,8 @@ public class WebActivity extends WebViewExportActivity {
 
                             testRequestResponse();
                             processStatus("Response for " + method + " request from " + url + " was successfully finished.");
-                            return new WebResourceResponse(mimeType, encoding, response.code(), response.message(), map, response.body().byteStream());
+                            return new WebResourceResponse(mimeType, encoding, response.code(),
+                                    WebResponseUtils.reasonPhrase(response.message()), map, response.body().byteStream());
                         } catch (DropException dropException) {
                             processStatus(method + " request for " + url + " was dropped!");
                         } catch (Exception e) {

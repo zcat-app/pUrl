@@ -159,6 +159,11 @@ renders literally as the text `Failed request` in the WebView — that string co
 
 ## Networking
 
+The response adapter preserves a nonblank ASCII reason phrase and substitutes
+`HTTP response` when it is absent, blank or non-ASCII. HTTP/2 supplies no reason
+phrase, while Android WebResourceResponse requires one. The fallback changes only
+this metadata; actual status, headers and body remain unchanged.
+
 `TorUtils` constructs clients synchronously without DNS or network I/O. Production
 Tor browsing uses the actual controller-discovered loopback endpoint; the legacy
 fixed `127.0.0.1:9050` client remains for transport-only compatibility checks and

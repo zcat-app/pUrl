@@ -107,6 +107,9 @@ privacy with synthetic traffic and both client configurations. `RealmUpgradeTest
 opens a synthetic legacy database and checks preservation and writes;
 `TorTransportTest` checks the real HTTP clients against a local endpoint with the
 production Tor port unavailable; it does not verify native-service/circuit readiness.
+`TorStartupTest` covers controlled readiness, deadlines, lifecycle and explicit recovery
+without replay. `TorNativeStartupTest` is an opt-in, isolated real-native failure
+probe (`purlNativeProbe=true`), deliberately skipped in the ordinary suite.
 This is not broad product coverage.
 `TextUtils.getTopic` needs Android context/resources and an appropriate test setup.
 
@@ -120,11 +123,12 @@ This is not broad product coverage.
   Fragment exceptions belong in `FragmentQueryRules` with actual-host matching,
   observed examples, and regressions; otherwise preserve the fragment verbatim.
 - Tor enabled but not ready must not fall back to direct network requests.
-  Keep `torProtectedRestCalls()` gating and the selected OkHttp client. The
+  Keep controller readiness and per-request gating, with the selected OkHttp client. The
   application-context Tor service binding and process-lifetime service are
   deliberate responses to previously reported native restart crashes. Do not
   replace them with per-Activity service shutdown without validating the lifecycle.
-  Receiver cleanup is a separate concern and can be fixed without that redesign.
+  Activities only observe the controller while started. Retry must not replay
+  pages/forms; a stuck worker must not spawn more workers.
 - Preserve WebView request interception through OkHttp and request-body support
   from the request-inspector dependency. Do not assume it intercepts all possible
   WebView traffic; local archive paths and upstream limitations need care.

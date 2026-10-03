@@ -510,4 +510,13 @@
     </string>
 
     <string name="request_body_inspection_unavailable">No se pueden inspeccionar los cuerpos de las solicitudes cuando JavaScript está desactivado.</string>
+
+    <string name="tor_connecting_blocked">Conectando con Tor. Las solicitudes de la página están bloqueadas hasta que esté listo.</string>
+    <string name="tor_timeout">Tor no estuvo listo a tiempo. La página sigue bloqueada. Reintentar comprueba la conexión sin reenviar la página.</string>
+    <string name="tor_unavailable">Tor no está disponible. La página sigue bloqueada. Reintentar comprueba la conexión sin reenviar la página.</string>
+    <string name="tor_restart_required">Tor no responde. Fuerza la detención de pURL en los ajustes de aplicaciones de Android y vuelve a abrirlo. La página sigue bloqueada.</string>
+    <string name="tor_ready_load_explicitly">Tor está listo. Elige Cargar página para abrir esta dirección de nuevo. No se reenviarán formularios.</string>
+    <string name="page_load_explicitly">Elige Cargar página para abrir esta dirección de nuevo. No se reenviarán formularios.</string>
+    <string name="tor_retry">Reintentar conexión</string>
+    <string name="load_page">Cargar página</string>
 </resources>

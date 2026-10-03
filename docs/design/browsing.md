@@ -41,6 +41,24 @@ enabling scripts. Proposed inspection policy: redact sensitive values and bound
 retained content. Exact capture controls and the lifetime of captured data need a
 decision; P-002 preserves the existing in-app inspection behavior.
 
+## Accepted recovery policy (P-006)
+
+The user selected explicit Retry with a clear error. Initial navigation waits for
+verified readiness and loads once. After failure, Retry only rechecks the
+connection; a separate Load page opens the address with a fresh GET. It must not
+resend form data. Resume updates settings without navigation; recreation preserves
+the address/routing choice and offers explicit loading.
+
+Use an application-owned binding, independent main-thread deadlines, and at most
+one occupied control worker until that worker actually returns. Cancelling a
+Future is not sufficient: jtorctl may block in an uninterruptible monitor entry or
+indefinite reply wait. Reject late results from obsolete attempts. A stuck worker
+requires clear restart guidance, not a new worker on each Retry. Do not restart
+native Tor per Activity. Validate circuit state and the advertised literal
+loopback SOCKS endpoint; never resolve a proxy hostname or substitute a direct
+client. Bounded native failure tests are separate from successful circuit evidence
+and do not justify adopting a native upgrade.
+
 ## Accepted routine-logging fix (P-002)
 
 Remove OkHttp's BODY logger from both client configurations and remove its dependency.
@@ -91,7 +109,7 @@ WebRTC, and DNS behavior before making a broad routing claim. Unsupported mechan
 must have an explicit block/limitation decision; successful OkHttp tests alone are
 insufficient. JavaScript-off must be checked with a page that visibly executes script.
 
-Decide recovery policy, settings changes during active requests, debugger timeouts,
+Decide settings changes during active requests, debugger timeouts,
 inspection retention, and transport replacement separately. A new controller does
 not by itself prove safe native restart. Split this note into independently verifiable
 tickets, with a final integration check across Tor, navigation, and inspection.

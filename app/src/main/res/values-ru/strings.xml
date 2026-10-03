@@ -509,4 +509,13 @@ sear
     </string>
 
     <string name="request_body_inspection_unavailable">При отключённом JavaScript нельзя просматривать тела запросов.</string>
+
+    <string name="tor_connecting_blocked">Подключение к Tor. Запросы страницы заблокированы, пока он не будет готов.</string>
+    <string name="tor_timeout">Tor не успел подключиться. Страница остаётся заблокированной. Повторная проверка соединения не отправляет страницу заново.</string>
+    <string name="tor_unavailable">Tor недоступен. Страница остаётся заблокированной. Повторная проверка соединения не отправляет страницу заново.</string>
+    <string name="tor_restart_required">Tor не отвечает. Принудительно остановите pURL в настройках приложений Android и откройте снова. Страница остаётся заблокированной.</string>
+    <string name="tor_ready_load_explicitly">Tor готов. Нажмите «Загрузить страницу», чтобы снова открыть этот адрес. Формы не будут отправлены повторно.</string>
+    <string name="page_load_explicitly">Нажмите «Загрузить страницу», чтобы снова открыть этот адрес. Формы не будут отправлены повторно.</string>
+    <string name="tor_retry">Проверить соединение</string>
+    <string name="load_page">Загрузить страницу</string>
 </resources>

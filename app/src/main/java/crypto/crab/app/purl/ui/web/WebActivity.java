@@ -39,6 +39,7 @@ import com.acsbendi.requestinspectorwebview.RequestInspectorWebViewClient;
 import com.acsbendi.requestinspectorwebview.WebViewRequest;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
@@ -49,6 +50,7 @@ import java.util.Map;
 import java.util.Set;
 
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.tor.TorController;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
 import okhttp3.Call;
@@ -122,6 +124,12 @@ public class WebActivity extends WebViewExportActivity {
     private WebConsoleRecycleAdapter consoleLogDialogAdapter;
 
     private boolean isImport;
+    private boolean resumed;
+    private boolean initialNavigationPending = true;
+    private boolean needsExplicitLoad;
+    private boolean navigationAttempted;
+    private static final String STATE_NAVIGATION = "viewer.navigationAttempted";
+    private static final String STATE_URL = "viewer.url";
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -188,6 +196,22 @@ public class WebActivity extends WebViewExportActivity {
                 onImportArchive();
             });
         }
+
+        if (savedInstanceState != null) {
+            // Do not restore WebView history: restoration can resend navigation/form data.
+            url = savedInstanceState.getString(STATE_URL, url);
+            urlView.setText(url);
+            navigationAttempted = savedInstanceState.getBoolean(STATE_NAVIGATION);
+            initialNavigationPending = false;
+            needsExplicitLoad = !isImport;
+        }
+        findViewById(R.id.tor_retry).setOnClickListener(v -> {
+            initialNavigationPending = false;
+            needsExplicitLoad = true;
+            torController.retry();
+        });
+        findViewById(R.id.tor_load_page).setOnClickListener(v -> loadPageExplicitly());
+        configureViewer();
 
         backButton.setOnClickListener(v -> {
             getOnBackPressedDispatcher().onBackPressed();
@@ -299,7 +323,7 @@ public class WebActivity extends WebViewExportActivity {
             requestCounter = responseCounter = 0;
             pageLoaded = false;
             printRequestCounter();
-            webView.loadUrl(url);
+            loadPageExplicitly();
         });
 
         initButtons();
@@ -347,39 +371,91 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     public void onResume() {
         super.onResume();
-        if (!isImport) {
-            torProtectedRestCalls();
-        }
+        resumed = true;
+        webView.onResume();
+        configureViewer();
+        updateTorPanel();
+        loadInitialPageIfReady();
     }
 
     @Override
     protected void onPause() {
+        resumed = false;
+        webView.onPause();
         super.onPause();
         resetConsoleDialog();
     }
 
     @Override
-    protected void onTorConnectionStartResult() {
-        super.onTorConnectionStartResult();
-        torStatus.setImageDrawable(AppCompatResources.getDrawable(context, R.drawable.circle_green));
+    protected void onSaveInstanceState(@NonNull Bundle state) {
+        state.putBoolean(STATE_NAVIGATION, navigationAttempted);
+        state.putString(STATE_URL, url);
+        super.onSaveInstanceState(state);
     }
 
     @Override
-    protected void onTorConnectionConnecting() {
-        super.onTorConnectionConnecting();
-        torStatus.setImageDrawable(AppCompatResources.getDrawable(context, R.drawable.circle_orange));
+    protected void onDestroy() {
+        webView.stopLoading();
+        webView.destroy();
+        super.onDestroy();
     }
 
     @Override
-    protected void onTorConnectionStopResult() {
-        super.onTorConnectionStopResult();
-        torStatus.setImageDrawable(AppCompatResources.getDrawable(context, R.drawable.circle_red));
+    protected void onTorStateChanged(TorController.Snapshot snapshot) {
+        if (snapshot.state == TorController.State.FAILED) {
+            initialNavigationPending = false;
+            needsExplicitLoad = !isImport;
+            webView.stopLoading();
+        }
+        updateTorPanel();
+        loadInitialPageIfReady();
     }
 
-    @Override
-    protected void onTorConnectionFailResult() {
-        super.onTorConnectionFailResult();
-        torStatus.setImageDrawable(AppCompatResources.getDrawable(context, R.drawable.circle_red));
+    private void loadInitialPageIfReady() {
+        if (resumed && !isImport && initialNavigationPending) {
+            torProtectedRestCalls();
+        }
+    }
+
+    private void loadPageExplicitly() {
+        if (!isImport && (!isTorEnabled || isTorReady)) {
+            restCalls(isTorEnabled);
+        }
+    }
+
+    private void updateTorPanel() {
+        final var snapshot = torController.snapshot();
+        isTorReady = isTorEnabled && snapshot.state == TorController.State.READY;
+        torStatus.setImageResource(!isTorEnabled ? R.drawable.circle_red
+                : isTorReady ? R.drawable.circle_green
+                : snapshot.state == TorController.State.STARTING ? R.drawable.circle_orange
+                : R.drawable.circle_red);
+        final var panel = findViewById(R.id.tor_connection_panel);
+        final TextView message = findViewById(R.id.tor_connection_message);
+        final var retry = findViewById(R.id.tor_retry);
+        final var load = findViewById(R.id.tor_load_page);
+        retry.setVisibility(GONE);
+        load.setVisibility(GONE);
+        panel.setVisibility(GONE);
+        if (isImport) return;
+        if (isTorEnabled && !isTorReady) {
+            panel.setVisibility(VISIBLE);
+            loadingView.setVisibility(GONE);
+            if (snapshot.state == TorController.State.STARTING) {
+                message.setText(R.string.tor_connecting_blocked);
+            } else {
+                message.setText(snapshot.failure == TorController.Failure.RESTART_REQUIRED
+                        ? R.string.tor_restart_required
+                        : snapshot.failure == TorController.Failure.TIMEOUT
+                        ? R.string.tor_timeout : R.string.tor_unavailable);
+                retry.setVisibility(VISIBLE);
+            }
+        } else if (needsExplicitLoad) {
+            panel.setVisibility(VISIBLE);
+            loadingView.setVisibility(GONE);
+            message.setText(isTorEnabled ? R.string.tor_ready_load_explicitly : R.string.page_load_explicitly);
+            load.setVisibility(VISIBLE);
+        }
     }
 
     private RequestInspectorWebViewClient getTorWebViewClient(final WebView webView, final boolean withTor) {
@@ -415,6 +491,10 @@ public class WebActivity extends WebViewExportActivity {
                         final var method = request.getMethod();
                         final var url = request.getUrl().toString();
                         try {
+                            // Capture the lease before any debugger pause can span recovery.
+                            final var requestGeneration = torController.snapshot().generation;
+                            final var requestClient = withTor
+                                    ? torController.requireReadyClient() : null;
                             processStatus("Creating " + method + " request  for " + url);
                             runOrDebug();
                             var okHttpClient = printRequestAndCreateCall(request, withTor);
@@ -425,6 +505,14 @@ public class WebActivity extends WebViewExportActivity {
 
                             Response response = null;
                             if (isSafeContext(context)) {
+                                if (withTor) {
+                                    // A paused request must not use an endpoint from a previous attempt.
+                                    final var current = torController.requireReadyClient();
+                                    if (torController.snapshot().generation != requestGeneration
+                                            || current != requestClient) {
+                                        throw new IOException("Tor connection changed");
+                                    }
+                                }
                                 response = okHttpClient.execute();
                             }
                             processStatus("Received response for " + method + " from " + url);
@@ -558,31 +646,40 @@ public class WebActivity extends WebViewExportActivity {
         }
     }
 
+    private void configureViewer() {
+        // The inspector constructor enables scripts; apply settings before any navigation.
+        webView.setWebViewClient(getTorWebViewClient(webView, isTorEnabled));
+        final var allowJsAndOthers = SharedPreferencesUtils.isAppUseJavascript(context);
+        final var settings = webView.getSettings();
+        settings.setJavaScriptEnabled(allowJsAndOthers);
+        settings.setLoadsImagesAutomatically(allowJsAndOthers);
+        settings.setDomStorageEnabled(allowJsAndOthers);
+        settings.setOffscreenPreRaster(allowJsAndOthers);
+        settings.setSafeBrowsingEnabled(SharedPreferencesUtils.isAppUseSafeBrowsing(context));
+        findViewById(R.id.request_body_inspection_notice).setVisibility(allowJsAndOthers ? GONE : VISIBLE);
+        if (isImport) settings.setAllowFileAccess(true);
+    }
+
     @Override
     protected void restCalls(final boolean withTor) {
-        if (isSafeContext(context)) {
-            // The inspector constructor enables scripts; apply user settings after it.
-            webView.setWebViewClient(getTorWebViewClient(webView, withTor));
-            final var allowJsAndOthers = SharedPreferencesUtils.isAppUseJavascript(context);
-            //settings
-            final var webViewSettings = webView.getSettings();
-            webViewSettings.setJavaScriptEnabled(allowJsAndOthers);
-            webViewSettings.setLoadsImagesAutomatically(allowJsAndOthers);
-            webViewSettings.setDomStorageEnabled(allowJsAndOthers);
-            webViewSettings.setOffscreenPreRaster(allowJsAndOthers);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                webViewSettings.setSafeBrowsingEnabled(SharedPreferencesUtils.isAppUseSafeBrowsing(context));
-            }
-            findViewById(R.id.request_body_inspection_notice).setVisibility(allowJsAndOthers ? GONE : VISIBLE);
-
-            if (!isImport) {
-                // Load the URL
-                webView.loadUrl(url);
-            }
-            else {
-                webViewSettings.setAllowFileAccess(true);
+        if (!isSafeContext(context) || isImport) return;
+        if (withTor) {
+            try {
+                torController.requireReadyClient();
+            } catch (IOException unavailable) {
+                initialNavigationPending = false;
+                needsExplicitLoad = true;
+                updateTorPanel();
+                return;
             }
         }
+        configureViewer();
+        initialNavigationPending = false;
+        needsExplicitLoad = false;
+        navigationAttempted = true;
+        updateTorPanel();
+        loadingView.setVisibility(VISIBLE);
+        webView.loadUrl(url);
     }
 
     private void runOrDebug() throws InterruptedException, DropException {
@@ -607,7 +704,7 @@ public class WebActivity extends WebViewExportActivity {
         }
     }
 
-    private Call printRequestAndCreateCall(final WebViewRequest request, final boolean withTor) {
+    private Call printRequestAndCreateCall(final WebViewRequest request, final boolean withTor) throws IOException {
         if (isSafeContext(context)) {
             final var headers = Headers.of(request.getHeaders());
             final var requestBuilder = new Request.Builder()
@@ -630,7 +727,7 @@ public class WebActivity extends WebViewExportActivity {
             }
 
             final var okHttpRequest = requestBuilder.build();
-            final var client = TorUtils.getHttpClient(withTor);
+            final var client = withTor ? torController.requireReadyClient() : TorUtils.getHttpClient(false);
             final var call = client.newCall(okHttpRequest);
 
             final var url = request.getUrl().toString();

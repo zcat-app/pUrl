@@ -79,27 +79,31 @@ renders literally as the text `Failed request` in the WebView — that string co
 
 `tor.TorActivity` (abstract) → `ui.web.WebViewExportActivity` (abstract) → `ui.web.WebActivity`
 
-- **TorActivity** owns the Tor lifecycle: binds `org.torproject.jni.TorService`, listens for
-  `TorService.ACTION_STATUS` broadcasts, and exposes hooks `onTorConnectionStartResult()` /
-  `Connecting()` / `StopResult()` / `FailResult()`. Subclasses do their network work by overriding
-  `restCalls(boolean withTor)`, which the base class calls when its readiness flag is set
-  (`torProtectedRestCalls()` gates calls on `isTorReady`). That flag currently also
-  becomes true merely when a service exists; it is not proof of a healthy SOCKS
-  endpoint or circuit. See the [Tor design](design/browsing.md) for this known gap.
-  Deliberate design, do not "fix" it back: the service is bound to the **application** context, not
-  the activity, and `onTorConnectionStop()` is intentionally a no-op with its unbind/shutdown code
-  commented out. The previous guide reports that following the tor-android sample and binding
-  per-activity crashed on restart (a native memory error when the Tor binary is re-run), so the
-  service is started once and stays alive
-  for the process lifetime. This service-lifetime choice does not justify leaking Activity receivers.
-  Turning Tor "off" only switches which OkHttp client is used — it does not
-  stop the service.
+- **TorController** owns the application-context service binding for the process
+  lifetime. Blocking ownership/control probes run off the main thread; independent
+  deadlines keep the UI responsive. Readiness requires circuit verification and an
+  advertised literal loopback SOCKS endpoint. One occupied probe slot prevents
+  repeated Retry from accumulating blocked workers; stale results cannot reopen
+  the request gate. The controller checks health while Activities observe it and
+  refuses requests when readiness is stale or failed.
+- **TorActivity** subscribes only between `onStart` and `onStop`; state updates do
+  not themselves navigate. The viewer retains its selected routing across
+  recreation. Native Tor stays alive for the process lifetime: stopping/reopening
+  an Activity does not unbind or restart it. This preserves the existing response
+  to reported native restart failures without retaining Activity receivers.
+  Turning Tor off for a new viewer does not stop the native service.
+- **WebActivity** performs its initial navigation once after readiness. Failure
+  cancels that pending navigation. Retry rechecks connectivity, then Load page
+  explicitly opens the address with a fresh GET. Resume reapplies settings without
+  reloading. Recreation preserves the address/routing choice and asks for explicit
+  loading instead of restoring WebView history, which could replay navigation/forms.
 - **WebViewExportActivity** adds MHT archiving: save the live WebView via SAF
   (`ACTION_CREATE_DOCUMENT`) or load an existing `.mht` (`ACTION_OPEN_DOCUMENT`), plus the shared
   save/info `Dialog` helpers. Subclasses supply `getWebView()` and `loadLocalFile()`.
 - **WebActivity** is the browser screen. Remote page requests are intended to pass through
   `RequestInspectorWebViewClient.shouldInterceptRequest`, which re-issues intercepted requests through
-  the OkHttp client from `TorUtils.getHttpClient(withTor)`, and hands back a hand-built
+  the direct client from `TorUtils` or the verified proxy client from
+  `TorController.requireReadyClient()`, and hands back a hand-built
   `WebResourceResponse` (mime/encoding parsed off `content-type`, headers flattened). That
   indirection is what makes SOCKS/Tor routing and the request inspector possible.
   Requests using `context://` or `file://` return null for platform local/archive handling,
@@ -134,9 +138,12 @@ renders literally as the text `Failed request` in the WebView — that string co
 
 ## Networking
 
-`TorUtils` holds two static `OkHttpClient` singletons built in `App.onCreate()` — one plain, one with
-a SOCKS proxy to `localhost:9050`. The Tor client is built on a background thread; startup only
-joins that thread when Tor is already enabled in preferences. Neither client installs
+`TorUtils` constructs clients synchronously without DNS or network I/O. Production
+Tor browsing uses the actual controller-discovered loopback endpoint; the legacy
+fixed `127.0.0.1:9050` client remains for transport-only compatibility checks and
+is not a readiness signal. Requests are gated when created and again after any
+debugger pause before execution, rejecting obsolete connection generations.
+Neither client installs
 an HTTP logging interceptor. Viewer callbacks suppress the bundled inspector's
 routine URL/local-request logs and use fixed application error diagnostics; in-app
 inspection details remain available. This does not suppress page console output,

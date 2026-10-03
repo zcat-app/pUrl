@@ -127,6 +127,9 @@ public class WebActivityJavaScriptTest {
             awaitPage(scenario, BLOCKED_TITLE, beforeReload + 1);
             final var beforeRecreation = pageRequests.get();
             scenario.recreate();
+            SystemClock.sleep(250);
+            assertEquals("Recreation must not automatically replay navigation", beforeRecreation, pageRequests.get());
+            scenario.onActivity(activity -> activity.findViewById(R.id.tor_load_page).performClick());
             awaitPage(scenario, BLOCKED_TITLE, beforeRecreation + 1);
             scenario.onActivity(activity -> {
                 assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
@@ -145,6 +148,13 @@ public class WebActivityJavaScriptTest {
             SharedPreferencesUtils.setAppUseSafeBrowsing(context, false);
             final var beforeResume = pageRequests.get();
             scenario.moveToState(Lifecycle.State.RESUMED);
+            SystemClock.sleep(250);
+            assertEquals("Resume must apply settings without reloading", beforeResume, pageRequests.get());
+            scenario.onActivity(activity -> {
+                assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
+                assertFalse(webView(activity).getSettings().getSafeBrowsingEnabled());
+            });
+            scenario.onActivity(activity -> activity.findViewById(R.id.action_reload).performClick());
             awaitPage(scenario, BLOCKED_TITLE, beforeResume + 1);
             scenario.onActivity(activity -> {
                 assertFalse(webView(activity).getSettings().getJavaScriptEnabled());

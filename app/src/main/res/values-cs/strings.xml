@@ -509,4 +509,13 @@
     </string>
 
     <string name="request_body_inspection_unavailable">Při vypnutém JavaScriptu nelze kontrolovat těla požadavků.</string>
+
+    <string name="tor_connecting_blocked">Připojování k Toru. Požadavky stránky jsou blokovány, dokud nebude připraven.</string>
+    <string name="tor_timeout">Tor nebyl připraven včas. Stránka zůstává blokována. Opakování pouze ověří připojení, stránku znovu neodešle.</string>
+    <string name="tor_unavailable">Tor není dostupný. Stránka zůstává blokována. Opakování pouze ověří připojení, stránku znovu neodešle.</string>
+    <string name="tor_restart_required">Tor neodpovídá. V nastavení aplikací Androidu vynuťte ukončení pURL a znovu jej otevřete. Stránka zůstává blokována.</string>
+    <string name="tor_ready_load_explicitly">Tor je připraven. Pro nové otevření této adresy zvolte Načíst stránku. Formuláře nebudou znovu odeslány.</string>
+    <string name="page_load_explicitly">Pro nové otevření této adresy zvolte Načíst stránku. Formuláře nebudou znovu odeslány.</string>
+    <string name="tor_retry">Znovu ověřit připojení</string>
+    <string name="load_page">Načíst stránku</string>
 </resources>

@@ -6,90 +6,44 @@ import java.util.concurrent.TimeUnit;
 
 import okhttp3.OkHttpClient;
 
-/**
- * Util class for HTTP and Tor client setup
- */
+/** HTTP clients; a Tor proxy configuration alone is not a readiness guarantee. */
 public final class TorUtils {
-
     private static final int CONNECTION_TIMEOUT = 45;
     private static final int READ_TIMEOUT = 30;
     private static final int WRITE_TIMEOUT = 30;
 
-    private static Proxy torProxy;
-    private static OkHttpClient httpClientWithTor;
-    private static OkHttpClient httpClientNoTor;
+    private static volatile OkHttpClient httpClientNoTor = createClient(null);
+    // Kept for the transport-only regression and existing callers. Browsing must
+    // obtain its discovered, verified endpoint through TorController.
+    private static volatile OkHttpClient httpClientWithTor = createTorClient(new InetSocketAddress("127.0.0.1", 9050));
 
-    /**
-     * Get HTTP client instance. If {@code withTor} is true, return Tor instance (with SOCKS proxy),
-     * else return usual HTTP instance.
-     *
-     * @param withTor
-     * @return {@link OkHttpClient}
-     */
-    public static OkHttpClient getHttpClient(boolean withTor) {
-        if (withTor) {
-            return httpClientWithTor;
-        }
-        else {
-            return httpClientNoTor;
-        }
+    public static OkHttpClient getHttpClient(final boolean withTor) {
+        return withTor ? httpClientWithTor : httpClientNoTor;
     }
 
-    /**
-     * Create HTTP client instances
-     *
-     * @param isTorTurnedOn
-     */
+    /** Initialize synchronously: literal loopback addresses require no DNS or I/O. */
     public static void createHttpClientsInThread(final boolean isTorTurnedOn) {
-        final boolean withTor = true;
-        httpClientNoTor = createhOKHttpClient(!withTor);
-
-        // Set up OkHttpClient with proxy in separate thread
-        Thread networkThread = new Thread(() -> {
-            httpClientWithTor = createhOKHttpClient(withTor);
-        });
-
-        // Start the thread
-        networkThread.start();
-        // Wait for the network thread to complete if tor should be on
-        if (isTorTurnedOn) {
-            try {
-                networkThread.join();
-            }
-            catch (InterruptedException e) {
-                e.printStackTrace(); // lazy dev initialization, but what gives
-            }
-        }
+        getHttpClient(false);
+        getHttpClient(true);
     }
 
-    /**
-     * Get existing or Init SOCKS proxy singleton
-     *
-     * @return Proxy
-     */
-    private static Proxy getTorProxy() {
-        if (torProxy == null) {
-            torProxy = new Proxy(Proxy.Type.SOCKS, new InetSocketAddress("localhost", 9050));
+    /** Build an explicitly proxied client; the caller must establish Tor readiness. */
+    public static OkHttpClient createTorClient(final InetSocketAddress endpoint) {
+        if (endpoint == null || endpoint.isUnresolved() || !endpoint.getAddress().isLoopbackAddress()
+                || endpoint.getPort() < 1) {
+            throw new IllegalArgumentException("Invalid Tor endpoint");
         }
-        return torProxy;
+        return createClient(new Proxy(Proxy.Type.SOCKS, endpoint));
     }
 
-    /**
-     * Create HTTP client instance. if {@code withTor} is true add Tor proxy to the configuration.
-     *
-     * @param withTor if true use SOCKS proxy for requests
-     * @return OkHttpClient
-     */
-    private static OkHttpClient createhOKHttpClient(boolean withTor) {
+    private static OkHttpClient createClient(final Proxy proxy) {
         return new OkHttpClient.Builder()
-                .proxy(withTor ? getTorProxy() : null)
+                .proxy(proxy)
                 .connectTimeout(CONNECTION_TIMEOUT, TimeUnit.SECONDS)
                 .readTimeout(READ_TIMEOUT, TimeUnit.SECONDS)
                 .writeTimeout(WRITE_TIMEOUT, TimeUnit.SECONDS)
                 .build();
     }
 
-    private TorUtils() {
-        // private
-    }
+    private TorUtils() { }
 }

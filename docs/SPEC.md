@@ -83,6 +83,13 @@ it must not silently retry through a direct connection. Service existence alone
 does not establish readiness. Traffic coverage must be measured before claiming
 that all WebView traffic is protected.
 
+Tor startup must remain responsive and time-bounded. On failure, show a clear error
+and explicit Retry that only rechecks the connection; it must not silently replay a
+page or form. Once recovered, loading the address is a separate user action. Resume
+must not reload pages; recreation offers explicit loading rather than resending
+navigation or form data. A stuck native engine may require an explained app restart;
+per-Activity native restart is not an accepted recovery strategy.
+
 ### B-3 Viewer controls
 
 The in-app viewer must honor the selected JavaScript and Safe Browsing settings.

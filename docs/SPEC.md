@@ -13,6 +13,14 @@ current scope includes manual and automatic parameter cleaning, a local address
 book, and an in-app viewer with optional Tor routing, JavaScript controls,
 request inspection, and MHT import/export.
 
+The viewer is a focused way to open a link, display its content, and see/count/control
+its requests; it is not intended to grow into a general-purpose browser. Architecture
+changes are judged by preservation of these features and their UX, privacy/control,
+and implementation/maintenance cost. Additional browser capabilities are not a
+reason to migrate. A replacement must address traffic outside its selected routing
+or inspection controls before claiming complete control; measured gaps remain
+explicit until fixed or resolved through a product decision.
+
 Cleaning and address-book operations are local. Browsing uses the network. There
 is no pURL application backend. Adding one, changing the default cleaning policy,
 or making a new privacy guarantee is a product decision requiring a spec change.

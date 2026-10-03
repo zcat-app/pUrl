@@ -198,6 +198,24 @@ public final class LabFixture implements Closeable {
                         + "<button id='post-parallel' onclick=\"fetch('/post',{method:'POST',body:'first'}).catch(()=>{});"
                         + "fetch('/post',{method:'POST',body:'second'}).catch(()=>{})\">Parallel POST</button>");
                 break;
+            case "/fit/form":
+                respondHtml(socket, "fit-form", "<form id='form' method='POST' action='/post'>"
+                        + "<input name='value' value='fixture-post'><input value='unnamed-must-not-send'>"
+                        + "<input name='empty' value=''><button type='submit'>Submit</button></form>");
+                break;
+            case "/fit/archive":
+                respondHtml(socket, "fit-archive", "<h1>pURL archive fixture</h1>"
+                        + "<img src='/fit/archive.svg' width='240' height='80' alt='archive resource'>"
+                        + "<script>fetch('/fit/archive-ping').catch(()=>{});</script>");
+                break;
+            case "/fit/archive.svg":
+                respond(socket, 200, "OK", "image/svg+xml",
+                        "<svg xmlns='http://www.w3.org/2000/svg' width='240' height='80'>"
+                                + "<rect width='240' height='80' fill='#11cb77'/></svg>", "");
+                break;
+            case "/fit/archive-ping":
+                respond(socket, 200, "OK", "text/plain", "online script ran", "");
+                break;
             case "/get": respondHtml(socket, "lab-get", "<h1>GET received</h1>"); break;
             case "/post": respondHtml(socket, "lab-post", "<h1>POST received</h1><pre>"
                     + escape(receipt.body) + "</pre>"); break;

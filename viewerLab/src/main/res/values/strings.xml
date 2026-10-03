@@ -4,6 +4,7 @@
 <string name="adapter">1 · WebView + OkHttp</string>
 <string name="cdp">2 · WebView + CDP</string>
 <string name="gecko">3 · GeckoView + extension</string>
+<string name="original_fit">Original · focused repair candidate</string>
 <string name="scripts">Enable page JavaScript</string>
 <string name="proxy">Use synthetic SOCKS proxy</string>
 <string name="home">Home</string><string name="back">Back</string><string name="reload">Reload</string>

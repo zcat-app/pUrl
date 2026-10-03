@@ -198,8 +198,11 @@ It is not a production viewer replacement. Use `scripts/test-local.sh --viewer-l
 for bounded non-debuggable lab instrumentation; see
 [P-018](docs/plan/tickets/P-018-viewer-lab.md) and
 [P-019](docs/plan/tickets/P-019-cdp-gates.md), and
-[P-020](docs/plan/tickets/P-020-gecko-gates.md). The suite includes comparison, CDP and Gecko
+[P-020](docs/plan/tickets/P-020-gecko-gates.md), and
+[P-021](docs/plan/tickets/P-021-purl-fit.md). The suite includes comparison, CDP, Gecko and pURL-fit
 feasibility probes, including expected negative privacy observations. It has English synthetic
 fixture/diagnostic UI, no production locale/preferences/data dependency, and local
-debug-key signing only. Never distribute its APKs or treat its HTTP/SOCKS observations
+debug-key signing only. Keep investigations tied to pURL feature preservation and maintenance decisions;
+reuse evidence and stop at unsupported APIs rather than building unselected features.
+Never distribute its APKs or treat its HTTP/SOCKS observations
 as native Tor, cookie-policy, TLS, archive or complete browser privacy verification.

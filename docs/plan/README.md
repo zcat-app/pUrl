@@ -7,6 +7,7 @@ Select a bounded problem, recheck its evidence, and use the
 
 ## Selected work
 
+- [P-021: Compare pURL feature preservation and repair costs](tickets/P-021-purl-fit.md).
 - [P-020: Measure Gecko cookie and controller-loss gates](tickets/P-020-gecko-gates.md).
 - [P-019: Measure CDP shutdown and cookie policy feasibility](tickets/P-019-cdp-gates.md).
 - [P-018: Compare embedded viewer mechanisms](tickets/P-018-viewer-lab.md).

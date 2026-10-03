@@ -1,5 +1,12 @@
 # Embedded viewer comparison lab
 
+Current decision scope (user clarification, P-021): choose the simplest maintainable
+way to preserve pURL's focused link viewer, request counts/inspection/STEP/DROP/RUN,
+direct/Tor choices and existing MHT features. Do not pursue a full browser, general
+engine benchmarks or speculative extra features. Existing evidence should be reused;
+new experiments must answer an unresolved pURL decision and have a stopping rule.
+Prototype line counts are not migration-cost multipliers.
+
 Status: selected investigation, not an accepted production replacement. See
 [P-018](../plan/tickets/P-018-viewer-lab.md).
 
@@ -56,3 +63,14 @@ closure prevented held POST release. Actual extension uninstall still released a
 held POST in the loopback negative control. Gecko is the next feasibility candidate;
 full cookie authority and enforcement surviving extension loss remain prerequisites
 for a production choice. Hooks alone do not satisfy the complete product contract.
+
+
+[P-021](../verification/P-021-purl-fit.md) supersedes the earlier “next candidate”
+recommendations with the user's pURL-specific scope. The isolated original candidate
+passed the same simple form/STEP/DROP cases as Gecko and saved/reopened an MHT with
+its image offline. Gecko has no supported direct MHT path identified in the pinned
+artifact. Keep the original production viewer while selecting focused repairs;
+a Gecko migration currently adds unresolved archive and integration ownership.
+This does not accept either candidate's remaining traffic-control gaps. Further
+experiments must settle a required pURL control that could change this decision,
+with a stopping rule; extra browser features do not justify more exploration.

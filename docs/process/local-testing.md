@@ -183,12 +183,13 @@ workflow supplements the verification requirements in [workflow.md](workflow.md)
 `scripts/test-local.sh --viewer-lab` includes the separate module with
 `-PpurlViewerLab=true`, builds debug plus locally debug-key-signed non-debuggable
 release APKs, runs lab lint, and executes `ViewerLabSuite` (the ten `ViewerLabTest`
-comparisons, six `CdpFeasibilityTest` and six `GeckoFeasibilityTest` probes). XML must
-contain all three test classes.
+comparisons, six `CdpFeasibilityTest`, six `GeckoFeasibilityTest` and three
+`PurlFitTest` cases). XML must contain all four test classes.
 It uses the same
 memory floor, cgroup caps, lock, build-before-emulator order and cleanup as other
 modes. Synthetic observations and screenshots are collected before shutdown.
 This does not run the production suite or establish Tor isolation. See
 [P-018](../plan/tickets/P-018-viewer-lab.md) and
 [P-019](../plan/tickets/P-019-cdp-gates.md), and
-[P-020](../plan/tickets/P-020-gecko-gates.md). Do not distribute the lab APKs.
+[P-020](../plan/tickets/P-020-gecko-gates.md), and
+[P-021](../plan/tickets/P-021-purl-fit.md). Do not distribute the lab APKs.

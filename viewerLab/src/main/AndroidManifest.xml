@@ -4,6 +4,7 @@
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
+        <activity android:name=".OriginalFitActivity" android:exported="false" />
         <activity android:name=".AdapterActivity" android:exported="false" />
         <activity android:name=".CdpActivity" android:exported="false" />
         <activity android:name=".GeckoActivity" android:exported="false" />

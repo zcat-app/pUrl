@@ -30,6 +30,7 @@ public final class MainActivity extends Activity {
         add(layout, R.string.adapter, AdapterActivity.class, scripts, proxy);
         add(layout, R.string.cdp, CdpActivity.class, scripts, proxy);
         add(layout, R.string.gecko, GeckoActivity.class, scripts, proxy);
+        add(layout, R.string.original_fit, OriginalFitActivity.class, scripts, proxy);
         setContentView(layout);
     }
     private void add(LinearLayout layout, int label, Class<? extends Activity> type,

@@ -7,6 +7,8 @@ Select a bounded problem, recheck its evidence, and use the
 
 ## Selected work
 
+- [P-019: Measure CDP shutdown and cookie policy feasibility](tickets/P-019-cdp-gates.md).
+- [P-018: Compare embedded viewer mechanisms](tickets/P-018-viewer-lab.md).
 - [P-017: Measure redirect handoff compatibility](tickets/P-017-handoff-compatibility.md).
 - [P-016: Own and cancel viewer requests and response streams](tickets/P-016-request-ownership.md).
 - [P-015: Validate a shared navigation lifecycle and redirect response handoff](tickets/P-015-navigation-foundation.md).

@@ -22,12 +22,27 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Native browser networking with app-local CDP checkpoints. Synthetic lab traffic only. */
 public final class CdpBackend implements LabBackend {
     private static final int MAX_HOLDS = 256;
+    private final boolean protectiveStop;
+    private final CdpCookieProbePolicy.Mode cookieMode;
+    private CdpCookieProbePolicy cookieProbe;
+    private volatile boolean stopping;
+    volatile boolean transportClosed;
+    volatile boolean viewerDestroyed;
+    volatile String stopOutcome = "not stopped";
+    private int lossReactionDelayMs;
+
+    public CdpBackend() { this(false, null); }
+    CdpBackend(boolean protectiveStop, CdpCookieProbePolicy.Mode cookieMode) {
+        this.protectiveStop = protectiveStop;
+        this.cookieMode = cookieMode;
+    }
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService startup = Executors.newSingleThreadExecutor(
             runnable -> new Thread(runnable, "lab-cdp-startup"));
@@ -78,6 +93,7 @@ public final class CdpBackend implements LabBackend {
             @Override public void event(JSONObject message) { receive(message); }
             @Override public void disconnected(String reason) { controllerLost(reason); }
             @Override public void transportClosed(boolean completed, String diagnostic) {
+                transportClosed = completed;
                 if (!closed && deliberateDisconnect) {
                     listener.status((completed ? "CDP transport closed: " : "CDP transport teardown incomplete: ")
                             + diagnostic + "; held-request outcome remains a fixture observation");
@@ -118,7 +134,19 @@ public final class CdpBackend implements LabBackend {
                 JSONArray patterns = new JSONArray()
                         .put(new JSONObject().put("urlPattern", "*").put("requestStage", "Request"))
                         .put(new JSONObject().put("urlPattern", "*").put("requestStage", "Response"));
-                connection.command("Fetch.enable", new JSONObject().put("patterns", patterns))
+                CompletableFuture<JSONObject> setup = cookieMode == null
+                        ? CompletableFuture.completedFuture(new JSONObject())
+                        : connection.command("Page.getFrameTree", new JSONObject()).thenApply(tree -> {
+                            try {
+                                String frame = tree.getJSONObject("frameTree").getJSONObject("frame").getString("id");
+                                cookieProbe = new CdpCookieProbePolicy(cookieMode, frame);
+                                return tree;
+                            } catch (JSONException error) { throw new IllegalStateException(error); }
+                        });
+                setup.thenCompose(ignored -> {
+                            try { return connection.command("Fetch.enable", new JSONObject().put("patterns", patterns)); }
+                            catch (JSONException error) { throw new IllegalStateException(error); }
+                        })
                         .whenComplete((result, error) -> {
                             if (closed || detached) return;
                             if (error != null) {
@@ -163,13 +191,25 @@ public final class CdpBackend implements LabBackend {
         if (response) details += "\nstatus=" + params.optString("responseStatusCode") + " "
                 + params.optString("responseStatusText") + " error=" + params.optString("responseErrorReason")
                 + "\nresponse headers=" + limited(params.optString("responseHeaders"), 3000);
+        CdpCookieProbePolicy.Result policy = null;
+        if (cookieProbe != null) {
+            try {
+                policy = cookieProbe.onPaused(params);
+                details += "\nCOOKIE PROBE: " + policy.diagnostic;
+            } catch (JSONException error) {
+                reject(requestId);
+                listener.status("Cookie probe rejected malformed metadata; no policy compliance claim");
+                return;
+            }
+        }
         Hold hold;
         boolean run;
         boolean overflow;
         synchronized (state) {
             if (closed || detached) return;
+            if (stopping) { reject(requestId); return; }
             overflow = holds.size() >= MAX_HOLDS;
-            hold = new Hold("cdp-" + (++sequence), requestId);
+            hold = new Hold("cdp-" + (++sequence), requestId, policy);
             if (!overflow) {
                 holds.put(hold.id, hold);
                 // Publish before RUN or an acknowledgement can resolve this checkpoint.
@@ -196,7 +236,7 @@ public final class CdpBackend implements LabBackend {
     @Override public void setPaused(boolean pause) {
         ArrayList<String> release;
         synchronized (state) {
-            if (closed || detached) return;
+            if (closed || detached || stopping) return;
             paused = pause;
             release = pause ? new ArrayList<>() : new ArrayList<>(holds.keySet());
         }
@@ -206,17 +246,19 @@ public final class CdpBackend implements LabBackend {
     @Override public void decide(String checkpointId, boolean allow) {
         Hold hold;
         synchronized (state) {
-            if (closed || detached) return;
+            if (closed || detached || stopping) return;
             hold = holds.get(checkpointId);
             if (hold == null || hold.resolving) return;
             hold.resolving = true;
         }
         try {
-            JSONObject params = new JSONObject().put("requestId", hold.requestId);
+            JSONObject params = allow && hold.policy != null ? hold.policy.parameters()
+                    : new JSONObject().put("requestId", hold.requestId);
             if (!allow) params.put("errorReason", "BlockedByClient");
             // Fetch.requestPaused explicitly permits continueRequest at either stage. No header/body
             // overrides: native navigation, redirects and wire bodies remain owned by the browser.
-            connection.command(allow ? "Fetch.continueRequest" : "Fetch.failRequest", params)
+            connection.command(allow ? (hold.policy == null ? "Fetch.continueRequest" : hold.policy.method)
+                            : "Fetch.failRequest", params)
                     .whenComplete((result, error) -> {
                         synchronized (state) {
                             if (closed || detached || holds.get(checkpointId) != hold) return;
@@ -255,7 +297,7 @@ public final class CdpBackend implements LabBackend {
     }
 
     private boolean canNavigate() {
-        if (closed) return false;
+        if (closed || stopping || viewerDestroyed) return false;
         // Deliberate detach keeps the native viewer operable for observing loss of control.
         if (ready) return true;
         listener.status("Navigation unavailable: CDP startup has not completed");
@@ -263,6 +305,7 @@ public final class CdpBackend implements LabBackend {
     }
 
     @Override public void disconnect() {
+        if (protectiveStop) { stopBeforeDisconnect(); return; }
         if (closed || detached || connection == null) return;
         deliberateDisconnect = true;
         controllerLost("Controller deliberately disconnected; held requests may resume natively. "
@@ -279,10 +322,74 @@ public final class CdpBackend implements LabBackend {
             holds.clear();
         }
         main.removeCallbacks(startupDeadline);
-        listener.status(reason + ". No automatic stop, retry or replay was performed");
+        if (protectiveStop && !stopping) {
+            stopping = true;
+            ready = false;
+            stopOutcome = "unexpected loss: viewer cancellation pending";
+            // The browser has already detached. This callback cannot promise pre-transmission cancellation.
+            main.postDelayed(() -> {
+                if (closed) return;
+                destroyViewer();
+                stopOutcome = "unexpected loss: viewer cancelled after notification";
+                listener.status(stopOutcome + "; already resumed traffic cannot be undone");
+            }, lossReactionDelayMs);
+        }
+        listener.status(reason + ". No automatic retry or replay was performed");
         for (String id : abandoned) {
             if (!closed) listener.resolved(id); // No longer controllable, not an allow/deny acknowledgement.
         }
+    }
+
+    private CompletableFuture<JSONObject> reject(String requestId) {
+        try {
+            return connection.command("Fetch.failRequest", new JSONObject().put("requestId", requestId)
+                    .put("errorReason", "BlockedByClient"));
+        } catch (JSONException impossible) { throw new IllegalStateException(impossible); }
+    }
+
+    /** Ordered user stop: deny known holds while CDP is alive, stop the page, then detach. */
+    private void stopBeforeDisconnect() {
+        ArrayList<Hold> pending;
+        synchronized (state) {
+            if (closed || detached || stopping) return;
+            stopping = true;
+            ready = false;
+            paused = true;
+            pending = new ArrayList<>(holds.values());
+        }
+        stopOutcome = "ordered stop pending";
+        listener.status(stopOutcome);
+        var rejections = new ArrayList<CompletableFuture<JSONObject>>();
+        for (Hold hold : pending) if (!hold.resolving) rejections.add(reject(hold.requestId));
+        CompletableFuture.allOf(rejections.toArray(new CompletableFuture<?>[0]))
+                .thenCompose(ignored -> connection.command("Page.stopLoading", new JSONObject()))
+                .whenComplete((result, error) -> main.post(() -> {
+                    if (closed) return;
+                    destroyViewer();
+                    stopOutcome = error == null ? "ordered stop acknowledged"
+                            : "ordered stop failed; cancellation unconfirmed";
+                    listener.status(stopOutcome);
+                    controllerLost(stopOutcome);
+                    connection.close();
+                }));
+    }
+
+    /** Failure injection: remove CDP without the ordered stop; delay models queued UI reaction. */
+    void simulateTransportLossForProbe(int reactionDelayMs) {
+        if (!protectiveStop || closed || detached || stopping) throw new IllegalStateException("Probe not ready");
+        if (reactionDelayMs < 0 || reactionDelayMs > 250) throw new IllegalArgumentException("Probe delay");
+        lossReactionDelayMs = reactionDelayMs;
+        connection.close();
+    }
+
+    private void destroyViewer() {
+        if (webView == null) return;
+        webView.getSettings().setJavaScriptEnabled(false);
+        webView.stopLoading();
+        if (webView.getParent() instanceof ViewGroup) ((ViewGroup) webView.getParent()).removeView(webView);
+        webView.destroy();
+        webView = null;
+        viewerDestroyed = true;
     }
 
     private void failStartup(String reason) {
@@ -300,6 +407,7 @@ public final class CdpBackend implements LabBackend {
         }
         main.removeCallbacks(startupDeadline);
         startup.shutdownNow();
+        if (protectiveStop) destroyViewer();
         if (connection != null) connection.close();
         // Activity owns UI-thread calls. Destroy before clearing the process-wide proxy override.
         if (webView != null) {
@@ -323,6 +431,9 @@ public final class CdpBackend implements LabBackend {
         final String id;
         final String requestId;
         boolean resolving;
-        Hold(String id, String requestId) { this.id = id; this.requestId = requestId; }
+        final CdpCookieProbePolicy.Result policy;
+        Hold(String id, String requestId, CdpCookieProbePolicy.Result policy) {
+            this.id = id; this.requestId = requestId; this.policy = policy;
+        }
     }
 }

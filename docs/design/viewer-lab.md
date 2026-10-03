@@ -40,3 +40,11 @@ Proxy-mode fixture URLs use the reserved hostname `lab.invalid`, mapped only by 
 synthetic SOCKS server to its own loopback HTTP listener. Direct mode uses a literal
 loopback URL. A separate negative observation checks Gecko's localhost proxy bypass;
 this prevents interpreting that special case as ordinary remote proxy behavior.
+
+P-019 adds opt-in ordered CDP teardown and native/filter cookie controls. Its
+[measurements](../verification/P-019-cdp-gates.md) show Fetch header filtering is
+too late for cookie storage and native request cookies defeat the attempted empty
+header override. Ordered cancellation helps controlled shutdown; unexpected loss
+still resumes a held request. CDP alone therefore fails these enforcement gates.
+Next recommended experiment is Gecko cookie/control-loss feasibility, not a
+production engine selection. The accepted cookie policy remains unchanged.

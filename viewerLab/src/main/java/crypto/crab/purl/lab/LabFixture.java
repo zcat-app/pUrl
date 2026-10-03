@@ -66,6 +66,7 @@ public final class LabFixture implements Closeable {
                 return thread;
             });
     private ServerSocket directServer;
+    private ServerSocket alternateServer;
     private ServerSocket proxiedServer;
     private ServerSocket socksServer;
     private int unavailablePort;
@@ -78,6 +79,7 @@ public final class LabFixture implements Closeable {
         this.proxyOnlyHost = proxyOnlyHost;
         try {
             directServer = bind();
+            alternateServer = bind();
             proxiedServer = bind();
             socksServer = bind();
             // A just-released ephemeral port: callers must measure refusal, not assume reservation.
@@ -86,6 +88,7 @@ public final class LabFixture implements Closeable {
                 unavailablePort = unavailable.getLocalPort();
             }
             accept(directServer, socket -> serveHttp(socket, false));
+            accept(alternateServer, socket -> serveHttp(socket, false));
             accept(proxiedServer, socket -> serveHttp(socket, true));
             accept(socksServer, this::serveSocks);
         } catch (IOException | RuntimeException error) {
@@ -96,10 +99,22 @@ public final class LabFixture implements Closeable {
 
     public String home() { return url("/"); }
     public String url(String path) {
+        return fixtureUrl(proxyOnlyHost ? "lab.invalid" : "127.0.0.1",
+                directServer.getLocalPort(), path);
+    }
+    /** A different synthetic host, mapped only by this fixture's SOCKS endpoint. */
+    public String crossUrl(String path) {
+        return fixtureUrl("other.invalid", directServer.getLocalPort(), path);
+    }
+    /** The primary synthetic host on a separately reserved fixture port. */
+    public String alternateUrl(String path) {
+        return fixtureUrl("lab.invalid", alternateServer.getLocalPort(), path);
+    }
+    private static String fixtureUrl(String host, int port, String path) {
         if (path == null || !path.startsWith("/") || path.startsWith("//")) {
             throw new IllegalArgumentException("Expected a relative fixture path beginning with /");
         }
-        return "http://" + (proxyOnlyHost ? "lab.invalid" : "127.0.0.1") + ":" + directServer.getLocalPort() + path;
+        return "http://" + host + ":" + port + path;
     }
     public int proxyPort() { return socksServer.getLocalPort(); }
     public int unavailablePort() { return unavailablePort; }
@@ -191,6 +206,62 @@ public final class LabFixture implements Closeable {
             case "/final": respondHtml(socket, "lab-final", "<h1>Final destination</h1>"
                     + "<script>document.title='lab-final:'+location.pathname;</script>"); break;
             case "/parallel": respond(socket, 200, "OK", "text/plain", "parallel", ""); break;
+            case "/cookie/source":
+                respondHtml(socket, "lab-cookie-source", "<h1>Cookie fixture source</h1>"
+                        + "<a href='/cookie/same-start'>Same origin</a> "
+                        + "<a href='/cookie/cross-start'>Cross origin and back</a> "
+                        + "<a href='/cookie/cross-stop'>Cross origin</a> "
+                        + "<a href='/cookie/port-start'>Other port</a> "
+                        + "<a href='/cookie/expire-start'>Expire cookie</a>");
+                break;
+            case "/cookie/same-start":
+                respond(socket, 302, "Found", "text/plain", "Redirecting",
+                        "Location: /cookie/same-final\r\n"
+                                + "Set-Cookie: issued=one; Path=/cookie/; HttpOnly; SameSite=Lax\r\n"
+                                + "Set-Cookie: issuedTwo=two; Path=/cookie/; HttpOnly; SameSite=Lax\r\n"
+                                + "Referrer-Policy: no-referrer\r\n");
+                break;
+            case "/cookie/cross-start":
+                respond(socket, 302, "Found", "text/plain", "Redirecting",
+                        "Location: " + crossUrl("/cookie/cross-mid") + "\r\n"
+                                + "Set-Cookie: initial=ok; Path=/cookie/; HttpOnly\r\n"
+                                + "Referrer-Policy: no-referrer\r\n");
+                break;
+            case "/cookie/cross-mid":
+                respond(socket, 302, "Found", "text/plain", "Redirecting",
+                        "Location: " + url("/cookie/back-final") + "\r\n"
+                                + "Set-Cookie: crossIssued=blocked; Path=/cookie/; HttpOnly\r\n");
+                break;
+            case "/cookie/cross-stop":
+                respond(socket, 302, "Found", "text/plain", "Redirecting",
+                        "Location: " + crossUrl("/cookie/cross-final") + "\r\n"
+                                + "Referrer-Policy: no-referrer\r\n");
+                break;
+            case "/cookie/port-start":
+                respond(socket, 302, "Found", "text/plain", "Redirecting",
+                        "Location: " + alternateUrl("/cookie/port-final") + "\r\n"
+                                + "Set-Cookie: initial=ok; Path=/cookie/; HttpOnly\r\n"
+                                + "Referrer-Policy: no-referrer\r\n");
+                break;
+            case "/cookie/expire-start":
+                respond(socket, 302, "Found", "text/plain", "Redirecting",
+                        "Location: /cookie/same-final\r\n"
+                                + "Set-Cookie: expired=; Max-Age=0; Path=/cookie/\r\n");
+                break;
+            case "/cookie/resource":
+                respond(socket, 200, "OK", "text/plain", "cookie resource",
+                        "Set-Cookie: resourceIssued=blocked; Path=/cookie/; HttpOnly\r\n");
+                break;
+            case "/cookie/same-final":
+            case "/cookie/back-final":
+            case "/cookie/cross-final":
+            case "/cookie/port-final":
+                respondHtml(socket, "lab-cookie-" + path.substring(path.lastIndexOf('/') + 1),
+                        "<h1>Cookie fixture destination</h1><p>Cookie:</p><pre id='cookie'>"
+                                + escape(receipt.headers.getOrDefault("cookie", ""))
+                                + "</pre><p>Referer:</p><pre id='referer'>"
+                                + escape(receipt.headers.getOrDefault("referer", "")) + "</pre>");
+                break;
             case "/favicon.ico": respond(socket, 204, "No Content", "text/plain", "", ""); break;
             default: respond(socket, 404, "Not Found", "text/plain", "Unknown fixture path", "");
         }
@@ -239,9 +310,10 @@ public final class LabFixture implements Closeable {
             return;
         }
         int port = (readByte(input) << 8) | readByte(input);
-        if (command != 1 || port != directServer.getLocalPort()
+        if (command != 1 || (port != directServer.getLocalPort()
+                && port != alternateServer.getLocalPort())
                 || !("127.0.0.1".equals(host) || "localhost".equalsIgnoreCase(host)
-                || "lab.invalid".equalsIgnoreCase(host))) {
+                || "lab.invalid".equalsIgnoreCase(host) || "other.invalid".equalsIgnoreCase(host))) {
             socksReply(output, 2);
             return;
         }

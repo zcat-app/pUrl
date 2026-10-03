@@ -88,7 +88,7 @@ cleanup() {
         fi
         if [[ "$mode" == --viewer-lab ]]; then
             timeout 5 "$adb" -s "$serial" logcat -d -v threadtime \
-                -s P018ViewerLab:I AndroidRuntime:E > "$run_dir/viewer-lab-logcat.txt" 2>&1 || true
+                -s P018ViewerLab:I P019CdpGates:I AndroidRuntime:E > "$run_dir/viewer-lab-logcat.txt" 2>&1 || true
             timeout 10 "$adb" -s "$serial" pull "$lab_output" \
                 "$run_dir/viewer-lab-files" > "$run_dir/viewer-lab-pull.txt" 2>&1 || true
             timeout 5 "$adb" -s "$serial" shell rm -rf "$lab_output" >/dev/null 2>&1 || true
@@ -196,7 +196,7 @@ done
 echo "Phase 3: connected tests ($mode); emulator stops on completion or failure."
 test_args=()
 if [[ "$mode" == --viewer-lab ]]; then
-    test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.purl.lab.ViewerLabTest'
+    test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.purl.lab.ViewerLabSuite'
                 "-Pandroid.testInstrumentationRunnerArguments.purlLabOutput=$lab_output")
 elif [[ "$mode" == --smoke ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.ui.web.WebActivityJavaScriptTest#javascriptOnExecutesScriptsAndPreservesPostBodyInspection')
@@ -214,7 +214,7 @@ export ANDROID_SERIAL="$serial"
 timeout --kill-after=15s 10m "${gradle[@]}" ":$module:connected${variant}AndroidTest" "${test_args[@]}" \
     > "$run_dir/device-tests.log" 2>&1
 # A successful Gradle exit can still export assumption failures. Check actual selected outcomes.
-python3 - "$module/build/outputs/androidTest-results/connected/${variant,,}" <<'PY'
+python3 - "$module/build/outputs/androidTest-results/connected/${variant,,}" "$mode" <<'PY'
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -223,12 +223,18 @@ reports = list(Path(sys.argv[1]).glob('TEST*.xml'))
 if not reports:
     raise SystemExit('ERROR: No connected-test XML result was produced.')
 tests = failures = errors = skipped = 0
+classes = set()
 for report in reports:
     root = ET.parse(report).getroot()
+    classes.update(case.get('classname', '') for case in root.iter('testcase'))
     tests += int(root.get('tests', 0))
     failures += int(root.get('failures', 0))
     errors += int(root.get('errors', 0))
     skipped += int(root.get('skipped', 0))
+if sys.argv[2] == '--viewer-lab':
+    required = {'crypto.crab.purl.lab.ViewerLabTest', 'crypto.crab.purl.lab.CdpFeasibilityTest'}
+    if not required.issubset(classes):
+        raise SystemExit('ERROR: Viewer lab comparison or CDP feasibility class was not executed.')
 print(f'Device results: {tests} tests, {failures} failures, {errors} errors, {skipped} skipped.')
 if tests == 0 or failures or errors or skipped:
     raise SystemExit('ERROR: Selected device checks did not all pass; inspect individual XML outcomes.')

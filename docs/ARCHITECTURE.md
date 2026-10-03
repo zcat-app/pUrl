@@ -134,6 +134,13 @@ renders literally as the text `Failed request` in the WebView — that string co
   fallback on older implementations. With JavaScript off, scripts remain disabled,
   fallback injection is skipped, and the viewer shows a body-inspection limitation
   notice. With scripts on, request-body inspection remains available.
+  `InspectorFormCompat` appends the P-021-tested wrapper through the inspector's
+  extra-script option. It filters unnamed form controls from a snapshot before
+  serialization, preserving named empty values and duplicate order without mutating
+  the page DOM. This depends on inspector 1.1.4's undocumented recorder function;
+  upgrades require rechecking source and real submission bytes. It does not repair
+  broader form/upload fidelity or script-disabled body forwarding. See
+  [P-023](plan/tickets/P-023-production-form-repair.md).
   With no `URL_TO_LOAD_IN_WEBVIEW` extra, the same activity starts in "import" mode for opening a
   saved archive.
 

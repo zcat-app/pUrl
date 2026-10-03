@@ -74,3 +74,9 @@ a Gecko migration currently adds unresolved archive and integration ownership.
 This does not accept either candidate's remaining traffic-control gaps. Further
 experiments must settle a required pURL control that could change this decision,
 with a stopping rule; extra browser features do not justify more exploration.
+
+
+[P-023](../plan/tickets/P-023-production-form-repair.md) adopts only the tested
+unnamed-control repair into the original production viewer. The comparison module
+and its negative baseline remain unchanged. This closes that specific defect, not
+the broader HTTP adapter or Tor containment topics.

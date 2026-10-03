@@ -7,6 +7,7 @@ Select a bounded problem, recheck its evidence, and use the
 
 ## Selected work
 
+- [P-023: Adopt the tested form repair in production](tickets/P-023-production-form-repair.md).
 - [P-022: Enforce referrer limits before followed HTTP requests](tickets/P-022-redirect-referrer.md).
 - [P-021: Compare pURL feature preservation and repair costs](tickets/P-021-purl-fit.md).
 - [P-020: Measure Gecko cookie and controller-loss gates](tickets/P-020-gecko-gates.md).

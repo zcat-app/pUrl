@@ -38,6 +38,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.acsbendi.requestinspectorwebview.RequestInspectorWebViewClient;
+import com.acsbendi.requestinspectorwebview.RequestInspectorOptions;
+import com.acsbendi.requestinspectorwebview.matcher.RequestUrlMatcher;
 import com.acsbendi.requestinspectorwebview.WebViewRequest;
 
 import java.io.ByteArrayInputStream;
@@ -507,7 +509,8 @@ public class WebActivity extends WebViewExportActivity {
 
     private RequestInspectorWebViewClient getTorWebViewClient(final WebView webView, final boolean withTor) {
         if (webViewClient == null) {
-            webViewClient = new RequestInspectorWebViewClient(webView) {
+            webViewClient = new RequestInspectorWebViewClient(webView, new RequestUrlMatcher(),
+                    new RequestInspectorOptions(InspectorFormCompat.SCRIPT)) {
 
                 @Override
                 public void onSafeBrowsingHit(final WebView view, final WebResourceRequest request, final int threatType, final SafeBrowsingResponse callback) {

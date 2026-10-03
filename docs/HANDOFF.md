@@ -1,3 +1,11 @@
+# Current handoff
+
+The current continuation is [P-023 → topic 02 Tor traffic containment](handoffs/P-023-to-tor-containment.md).
+Use it and current Git/ticket state for a fresh orchestrator session. The record below
+is historical; its zero-commit/build/workflow statements are superseded.
+
+---
+
 # Handoff — 2026-07-27
 
 Written at the end of the first Claude Code session on pURL. Read this before starting work;

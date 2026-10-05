@@ -60,7 +60,7 @@ public class WebRequestUtilsTest {
         assertEquals(captured, buffer.readUtf8());
     }
 
-    @Test public void headerCaseAndQuotedCharsetControlExistingStringBodyEncoding() throws Exception {
+    @Test public void legacyCharsetLabelCannotTranscodeCapturedBrowserUtf8Bytes() throws Exception {
         final var headers = new Headers.Builder()
                 .add("CONTENT-TYPE", "text/plain; CHARSET=\"ISO-8859-1\"").build();
         for (final var method : new String[]{"POST", "PUT", "PATCH", "DELETE"}) {
@@ -68,7 +68,7 @@ public class WebRequestUtilsTest {
             final var buffer = new Buffer();
             request.body().writeTo(buffer);
             assertEquals(method, request.method());
-            assertArrayEquals("café".getBytes(StandardCharsets.ISO_8859_1), buffer.readByteArray());
+            assertArrayEquals("café".getBytes(StandardCharsets.UTF_8), buffer.readByteArray());
         }
     }
 

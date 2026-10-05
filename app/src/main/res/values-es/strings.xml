@@ -533,4 +533,23 @@
     <string name="redirect_cookies_used">Durante una redirección se usaron cookies establecidas por este sitio.</string>
     <string name="web_request_error">Error al procesar la solicitud HTTP</string>
     <string name="web_redirect_unsupported">pURL no puede mostrar correctamente esta redirección. La respuesta se bloqueó sin volver a intentar la solicitud automáticamente.</string>
+    <string name="web_request_body_unavailable">Esta solicitud se bloqueó porque no se pudo capturar su contenido de forma fiable.</string>
+    <string name="native_forms_enable">Permitir formularios</string>
+    <string name="native_forms_disable">Bloquear formularios</string>
+    <string name="native_forms_retry">Reintentar</string>
+    <string name="native_forms_javascript">Activar JavaScript</string>
+    <string name="native_forms_javascript_help">¿Por qué activar JavaScript?</string>
+    <string name="native_forms_blocked">Los scripts están desactivados. Confirme el envío de formularios o active JavaScript para este visor.</string>
+    <string name="native_forms_enabled">Formularios permitidos: no se inspeccionan los cuerpos ni las respuestas correctas, y no se cuentan las solicitudes redirigidas. Cookies y redirecciones siguen las reglas del navegador.</string>
+    <string name="native_forms_preparing">Preparando la conexión para formularios…</string>
+    <string name="native_forms_warning_title">¿Permitir formularios con inspección limitada?</string>
+    <string name="native_forms_warning">Permita que el navegador envíe formularios en este visor con los scripts desactivados. No se inspeccionan los cuerpos ni las respuestas correctas, y no se cuentan las solicitudes redirigidas. Las cookies y redirecciones siguen las reglas normales del navegador en lugar de las restricciones adicionales de pURL. Solo se permiten envíos futuros; ningún formulario bloqueado se reenviará.</string>
+    <string name="native_forms_confirm">Permitir el envío</string>
+    <string name="native_forms_javascript_explanation">JavaScript permite que los sitios ejecuten código y que pURL inspeccione los cuerpos compatibles mediante su adaptador HTTP. Restaura los controles de cookies, redirecciones y respuestas para solicitudes compatibles. Actívelo solo para sitios de confianza. Esta elección se aplica al visor, no a la preferencia general. Activar scripts no recarga la página ni reenvía formularios.</string>
+    <string name="native_forms_javascript_reload">JavaScript activado para este visor. Recargue para usar scripts e inspección de cuerpos; la recarga usa GET y no reenvía formularios.</string>
+    <string name="native_forms_unsupported">Este WebView no puede configurar el proxy de formularios. Los formularios siguen bloqueados.</string>
+    <string name="native_forms_busy">Otro visor abierto usa una conexión de formularios distinta. Ciérrelo y reintente aquí.</string>
+    <string name="native_forms_connection_unavailable">Conexión de formularios no disponible. Reintente cuando se recupere. Si la preparación queda bloqueada, cierre el visor o reinicie la aplicación.</string>
+    <string name="native_forms_preparing_request">Preparando una solicitud nativa; la inspección del cuerpo no está disponible.</string>
+    <string name="native_forms_sending">Enviando el formulario original mediante el navegador; no se inspeccionan respuestas ni redirecciones.</string>
 </resources>

@@ -532,4 +532,23 @@ sear
     <string name="redirect_cookies_used">При перенаправлении использованы файлы cookie, установленные этим сайтом.</string>
     <string name="web_request_error">Ошибка обработки HTTP-запроса</string>
     <string name="web_redirect_unsupported">pURL не может корректно отобразить это перенаправление. Ответ заблокирован без автоматического повтора запроса.</string>
+    <string name="web_request_body_unavailable">Запрос заблокирован, поскольку его содержимое не удалось надёжно перехватить.</string>
+    <string name="native_forms_enable">Разрешить формы</string>
+    <string name="native_forms_disable">Заблокировать формы</string>
+    <string name="native_forms_retry">Повторить</string>
+    <string name="native_forms_javascript">Включить JavaScript</string>
+    <string name="native_forms_javascript_help">Зачем включать JavaScript?</string>
+    <string name="native_forms_blocked">Скрипты отключены. Подтвердите отправку форм или включите JavaScript для этого окна.</string>
+    <string name="native_forms_enabled">Формы разрешены: тела запросов и успешные ответы не проверяются, запросы переадресаций не учитываются. Cookies и переадресации обрабатывает браузер.</string>
+    <string name="native_forms_preparing">Подготовка соединения для форм…</string>
+    <string name="native_forms_warning_title">Разрешить формы с ограниченной проверкой?</string>
+    <string name="native_forms_warning">Разрешите браузеру отправлять формы в этом окне при отключённых скриптах. Тела запросов и успешные ответы не проверяются, запросы переадресаций не учитываются. Cookies и переадресации следуют обычным правилам браузера вместо дополнительных ограничений pURL. Разрешаются только будущие отправки; заблокированные формы не отправляются повторно.</string>
+    <string name="native_forms_confirm">Разрешить отправку</string>
+    <string name="native_forms_javascript_explanation">JavaScript позволяет сайтам выполнять код, а pURL — проверять поддерживаемые тела запросов через HTTP-адаптер. Это восстанавливает управление cookies, переадресациями и ответами для поддерживаемых запросов. Включайте его только для доверенных сайтов. Выбор действует в этом окне, а не во всём приложении. Включение скриптов не перезагружает страницу и не отправляет форму повторно.</string>
+    <string name="native_forms_javascript_reload">JavaScript включён для этого окна. Перезагрузите страницу для скриптов и проверки тел; используется GET без повторной отправки формы.</string>
+    <string name="native_forms_unsupported">Этот WebView не поддерживает настройку прокси для форм. Формы остаются заблокированными.</string>
+    <string name="native_forms_busy">Другое открытое окно использует иное соединение для форм. Закройте его и повторите здесь.</string>
+    <string name="native_forms_connection_unavailable">Соединение для форм недоступно. Повторите после восстановления. Если подготовка зависла, закройте окно или перезапустите приложение.</string>
+    <string name="native_forms_preparing_request">Подготовка запроса формы; проверка тела недоступна.</string>
+    <string name="native_forms_sending">Отправка исходной формы через браузер; проверка ответов и переадресаций недоступна.</string>
 </resources>

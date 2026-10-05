@@ -106,6 +106,24 @@ request-body support when changing the current interception path; any capability
 tradeoff requires an explicit decision. The [viewer design](design/browsing.md)
 records the JavaScript/inspection conflict and proposed resolutions.
 
+With scripts off, form POSTs may use a separately confirmed native-forwarding
+path. Before enabling it, explain that the browser sends the original body,
+successful responses are unavailable to the inspector, redirected requests
+are not counted, and cookies/redirects follow browser rules rather than the HTTP
+adapter's additional restrictions. Keep a visible limitation notice. Confirmation
+belongs to this viewer's Activity session, survives recreation, and is not repeated
+for each request, navigation or resume; a new viewer requires a new choice.
+Confirmation, proxy readiness and recovery never replay a blocked form.
+
+Provide an adjacent option to enable JavaScript for this viewer, with an explanation
+of supported body inspection and the risks of running site code. Preserve Tor's
+informed choice before scripts execute and do not change the global preference.
+Enabling scripts does not reload the page automatically. Scripts-on requests retain
+the HTTP adapter. Native forwarding must preserve the selected routing, wait or
+fail when that route is unavailable, and fail visibly if the required proxy is
+unsupported or cannot be configured safely. This exception does not claim complete
+browser containment.
+
 For a viewer using Tor, an enabled JavaScript preference requires an informed
 choice before page scripts execute. Recommend keeping scripts off and explain
 that some page connections can bypass Tor and reveal the user's IP address.
@@ -135,6 +153,10 @@ logging, and dependency diagnostics for malformed JavaScript bridge input remain
 outside the verified boundary. See the [viewer design](design/browsing.md).
 
 ### B-6 Conservative redirect cookies and feedback
+
+These adapter rules apply to requests handled by the HTTP adapter. The separately
+confirmed scripts-off native form path in B-3 uses browser cookie/redirect handling
+and visibly discloses that exception.
 
 The viewer preserves the initial request's cookies. A change of scheme, host or
 effective port removes all cookies on followed requests. Within the original
@@ -176,6 +198,9 @@ This does not establish full browser policy inheritance or correct DOM referrer
 behavior; bounded renderer-origin delivery is specified separately in B-8.
 
 ### B-8 Bounded redirect delivery
+
+This delivery contract governs the HTTP adapter; the confirmed native form path
+in B-3 delegates its document and redirect handling to WebView.
 
 For intercepted top-level redirects ending in GET, deliver already-fetched content
 under its destination URL and security origin without a second network request.

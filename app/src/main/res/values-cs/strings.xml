@@ -532,4 +532,23 @@
     <string name="redirect_cookies_used">Při přesměrování byly použity soubory cookie nastavené tímto webem.</string>
     <string name="web_request_error">Chyba při zpracování HTTP požadavku</string>
     <string name="web_redirect_unsupported">pURL nemůže toto přesměrování správně zobrazit. Odpověď byla zablokována bez automatického opakování požadavku.</string>
+    <string name="web_request_body_unavailable">Požadavek byl zablokován, protože jeho obsah nebylo možné spolehlivě zachytit.</string>
+    <string name="native_forms_enable">Povolit formuláře</string>
+    <string name="native_forms_disable">Zakázat formuláře</string>
+    <string name="native_forms_retry">Zkusit znovu</string>
+    <string name="native_forms_javascript">Povolit JavaScript</string>
+    <string name="native_forms_javascript_help">Proč povolit JavaScript?</string>
+    <string name="native_forms_blocked">Skripty jsou vypnuté. Před odesláním potvrďte předávání formulářů nebo povolte JavaScript pro toto okno.</string>
+    <string name="native_forms_enabled">Formuláře jsou povolené: těla požadavků a úspěšné odpovědi nelze kontrolovat; přesměrované požadavky se nepočítají. Cookies a přesměrování řídí prohlížeč.</string>
+    <string name="native_forms_preparing">Připravuji připojení pro formuláře…</string>
+    <string name="native_forms_warning_title">Povolit formuláře s omezenou kontrolou?</string>
+    <string name="native_forms_warning">V tomto okně povolte prohlížeči odesílat formuláře při vypnutých skriptech. Těla požadavků a úspěšné odpovědi nelze kontrolovat a přesměrované požadavky se nepočítají. Cookies a přesměrování používají běžná pravidla prohlížeče místo dodatečných omezení pURL. Povolí se pouze budoucí odeslání; žádný zablokovaný formulář se znovu neodešle.</string>
+    <string name="native_forms_confirm">Povolit předávání</string>
+    <string name="native_forms_javascript_explanation">JavaScript umožňuje webům spouštět kód a pURL kontrolovat podporovaná těla požadavků přes HTTP adaptér. Pro podporované požadavky obnoví kontrolu cookies, přesměrování a odpovědí. Povolujte jej pouze důvěryhodným webům. Volba platí pro toto okno, ne pro nastavení celé aplikace. Povolení skriptů nenačte stránku znovu ani neodešle formulář.</string>
+    <string name="native_forms_javascript_reload">JavaScript je povolený pro toto okno. Pro skripty a kontrolu těl načtěte stránku znovu; použije se GET, formulář se znovu neodešle.</string>
+    <string name="native_forms_unsupported">Tento WebView neumí nastavit proxy pro formuláře. Formuláře zůstávají zablokované.</string>
+    <string name="native_forms_busy">Jiné otevřené okno používá odlišné připojení pro formuláře. Zavřete jej a zkuste to zde znovu.</string>
+    <string name="native_forms_connection_unavailable">Připojení pro formuláře není dostupné. Po obnovení to zkuste znovu. Pokud příprava zůstane zaseknutá, zavřete okno nebo restartujte aplikaci.</string>
+    <string name="native_forms_preparing_request">Připravuji požadavek formuláře; kontrola těla není dostupná.</string>
+    <string name="native_forms_sending">Odesílám původní formulář přes prohlížeč; kontrola odpovědí a přesměrování není dostupná.</string>
 </resources>

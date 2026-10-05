@@ -42,12 +42,13 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.acsbendi.requestinspectorwebview.RequestInspectorWebViewClient;
 import com.acsbendi.requestinspectorwebview.RequestInspectorOptions;
-import com.acsbendi.requestinspectorwebview.matcher.RequestUrlMatcher;
 import com.acsbendi.requestinspectorwebview.WebViewRequest;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.net.InetSocketAddress;
+import java.net.Proxy;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -127,6 +128,8 @@ public class WebActivity extends WebViewExportActivity {
     private boolean needsExplicitLoad;
     private boolean navigationAttempted;
     private final Object navigationAdmission = new Object();
+    private final java.util.concurrent.atomic.AtomicLong captureEpoch = new java.util.concurrent.atomic.AtomicLong();
+    private final AppRequestMatcher requestMatcher = new AppRequestMatcher(this::onCaptureUnavailable);
     private final ViewerRequestScope requestScope = new ViewerRequestScope();
     private final RedirectHandoffRegistry<RetainedRedirect> redirectHandoffs =
             new RedirectHandoffRegistry<>(retained -> retained.work.finish());
@@ -150,6 +153,23 @@ public class WebActivity extends WebViewExportActivity {
     private AlertDialog torJavaScriptDialog;
     private String pendingArchivePath;
     private String pendingArchiveName;
+    private static final String STATE_NATIVE_FORMS = "viewer.nativeFormsConsent";
+    private static final String STATE_SESSION_JAVASCRIPT = "viewer.sessionJavaScript";
+    private static final String STATE_LAST_JAVASCRIPT = "viewer.lastJavaScriptPreference";
+    private boolean sessionJavaScriptEnabled;
+    private boolean lastJavaScriptPreference;
+    private volatile boolean effectiveJavaScriptEnabled;
+    private volatile boolean nativeFormsConsent;
+    private volatile boolean nativeFormsReady;
+    private volatile InetSocketAddress nativeFormsEndpoint;
+    private boolean nativeFormsPreparing;
+    private int nativeFormsFailure;
+    private long nativeFormsEpoch;
+    private AlertDialog nativeFormsDialog;
+    private AlertDialog nativeScriptDialog;
+    private final Handler nativeFormsHandler = new Handler(Looper.getMainLooper());
+    private Runnable nativeFormsTimeout;
+    private final NativeFormProxyCoordinator nativeFormsProxy = NativeFormProxyCoordinator.getInstance();
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -162,6 +182,7 @@ public class WebActivity extends WebViewExportActivity {
         this.requestCounter = 0;
         this.responseCounter = 0;
         this.buttonMap = new HashMap<>();
+        lastJavaScriptPreference = SharedPreferencesUtils.isAppUseJavascript(context);
 
 //        EdgeToEdge.enable(this);
         setContentView(R.layout.webview_activity);
@@ -228,10 +249,24 @@ public class WebActivity extends WebViewExportActivity {
             initialNavigationPending = false;
             needsExplicitLoad = !isImport;
             torJavaScriptChoice = savedInstanceState.getInt(STATE_TOR_JAVASCRIPT, JS_UNDECIDED);
+            nativeFormsConsent = savedInstanceState.getBoolean(STATE_NATIVE_FORMS);
+            sessionJavaScriptEnabled = savedInstanceState.getBoolean(STATE_SESSION_JAVASCRIPT);
+            lastJavaScriptPreference = savedInstanceState.getBoolean(STATE_LAST_JAVASCRIPT, lastJavaScriptPreference);
             if (torJavaScriptChoice != JS_ON && torJavaScriptChoice != JS_OFF) {
                 torJavaScriptChoice = JS_UNDECIDED;
             }
         }
+        findViewById(R.id.native_forms_enable).setOnClickListener(v -> {
+            if (nativeFormsReady) {
+                nativeFormsConsent = false;
+                suspendNativeForms();
+                webView.stopLoading();
+                updateNativeFormsNotice();
+            } else if (nativeFormsConsent) refreshNativeForms();
+            else showNativeFormsConfirmation();
+        });
+        findViewById(R.id.native_forms_javascript).setOnClickListener(v -> showNativeScriptExplanation(true));
+        findViewById(R.id.native_forms_help).setOnClickListener(v -> showNativeScriptExplanation(false));
         findViewById(R.id.tor_retry).setOnClickListener(v -> {
             initialNavigationPending = false;
             needsExplicitLoad = true;
@@ -407,6 +442,10 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     protected void onPause() {
         resumed = false;
+        suspendNativeForms();
+        dismissNativeDialogs();
+        if (nativeFormsConsent) webView.stopLoading();
+        retireCaptures();
         redirectHandoffs.pause();
         requestScope.pause();
         redirectExpiryHandler.removeCallbacks(expireRedirects);
@@ -425,12 +464,18 @@ public class WebActivity extends WebViewExportActivity {
         state.putBoolean(STATE_NAVIGATION, navigationAttempted);
         state.putString(STATE_URL, url);
         state.putInt(STATE_TOR_JAVASCRIPT, torJavaScriptChoice);
+        state.putBoolean(STATE_NATIVE_FORMS, nativeFormsConsent);
+        state.putBoolean(STATE_SESSION_JAVASCRIPT, sessionJavaScriptEnabled);
+        state.putBoolean(STATE_LAST_JAVASCRIPT, lastJavaScriptPreference);
         super.onSaveInstanceState(state);
     }
 
     @Override
     protected void onDestroy() {
+        dismissNativeDialogs();
+        suspendNativeForms();
         dismissTorJavaScriptDialog();
+        retireCaptures();
         redirectHandoffs.close();
         requestScope.close();
         redirectExpiryHandler.removeCallbacks(expireRedirects);
@@ -438,7 +483,10 @@ public class WebActivity extends WebViewExportActivity {
         redirectCookieNotices.destroy();
         hideCookieNotice();
         webView.stopLoading();
+        webView.getSettings().setBlockNetworkLoads(true);
+        if (webView.getParent() instanceof ViewGroup) ((ViewGroup) webView.getParent()).removeView(webView);
         webView.destroy();
+        nativeFormsProxy.releaseAfterDestroy(webView);
         super.onDestroy();
     }
 
@@ -446,6 +494,7 @@ public class WebActivity extends WebViewExportActivity {
     protected void onTorStateChanged(TorController.Snapshot snapshot) {
         if (isTorEnabled && (snapshot.state != TorController.State.READY
                 || observedTorGeneration != snapshot.generation)) {
+            retireCaptures();
             redirectHandoffs.invalidate();
             requestScope.replaceWork();
             redirectExpiryHandler.removeCallbacks(expireRedirects);
@@ -460,6 +509,7 @@ public class WebActivity extends WebViewExportActivity {
             webView.stopLoading();
         }
         updateTorPanel();
+        refreshNativeForms();
         loadInitialPageIfReady();
     }
 
@@ -516,8 +566,8 @@ public class WebActivity extends WebViewExportActivity {
 
     private RequestInspectorWebViewClient getTorWebViewClient(final WebView webView, final boolean withTor) {
         if (webViewClient == null) {
-            webViewClient = new RequestInspectorWebViewClient(webView, new RequestUrlMatcher(),
-                    new RequestInspectorOptions(InspectorFormCompat.SCRIPT)) {
+            webViewClient = new RequestInspectorWebViewClient(webView, requestMatcher,
+                    new RequestInspectorOptions(InspectorRequestCompat.SCRIPT)) {
 
                 @Override
                 public void onSafeBrowsingHit(final WebView view, final WebResourceRequest request, final int threatType, final SafeBrowsingResponse callback) {
@@ -561,6 +611,8 @@ public class WebActivity extends WebViewExportActivity {
                             return failedRequest(R.string.web_redirect_unsupported);
                         cookieNoticeToken = redirectCookieNotices.requestStarted(
                                 request.getUrl(), request.isForMainFrame(), request.isRedirect());
+                        if (!local && request.isForMainFrame()
+                                && redirectCookieNotices.isCurrent(cookieNoticeToken)) retireCaptures();
                         work = local ? null : request.isForMainFrame()
                                 ? (redirectCookieNotices.isCurrent(cookieNoticeToken)
                                     ? requestScope.beginNavigation() : null)
@@ -568,9 +620,16 @@ public class WebActivity extends WebViewExportActivity {
                     }
                     if (request.isForMainFrame()) {
                         WebActivity.this.runOnUiThread(() -> {
-                            if (isSafeContext(context) && redirectCookieNotices.isCurrent(cookieNoticeToken)
-                                    && !RedirectCookieNoticeState.samePage(displayedCookieNotice, cookieNoticeToken)) {
-                                hideCookieNotice();
+                            if (isSafeContext(context) && redirectCookieNotices.isCurrent(cookieNoticeToken)) {
+                                // Native form POSTs skip shouldOverrideUrlLoading too.
+                                if (!local) {
+                                    url = request.getUrl();
+                                    urlView.setText(url);
+                                    addAddress.setVisibility(VISIBLE);
+                                }
+                                if (!RedirectCookieNoticeState.samePage(displayedCookieNotice, cookieNoticeToken)) {
+                                    hideCookieNotice();
+                                }
                             }
                         });
                     }
@@ -591,8 +650,37 @@ public class WebActivity extends WebViewExportActivity {
                     final var address = request.getUrl();
                     boolean delivered = false;
                     boolean retained = false;
+                    boolean nativeForwarded = false;
                     try {
                         checkRequestActive(work);
+                        if (AppRequestMatcher.hasCaptureFailure(request)) {
+                            if (!effectiveJavaScriptEnabled && nativeFormsConsent && !isImport
+                                    && "POST".equals(method)) {
+                                final long generation = torController.snapshot().generation;
+                                final var selectedClient = withTor ? torController.requireReadyClient() : null;
+                                requireNativeFormRoute(work);
+                                requestStatus(work, getString(R.string.native_forms_preparing_request));
+                                runOrDebug(work);
+                                requestUi(work, () -> {
+                                    requestUrl.setText(address);
+                                    requestType.setText(method);
+                                    requestUserAgent.setText(request.getHeaders().getOrDefault("user-agent", "-"));
+                                    requestProxy.setText(nativeFormsEndpoint == null ? "-" : "SOCKS:" + nativeFormsEndpoint);
+                                    responseLayout.setVisibility(GONE);
+                                });
+                                runOrDebug(work);
+                                checkRequestTransport(work, withTor, generation, selectedClient);
+                                requireNativeFormRoute(work);
+                                requestStatus(work, getString(R.string.native_forms_sending));
+                                // Returning null continues Chromium's ORIGINAL POST; no
+                                // guessed/reconstructed body or second call is created.
+                                nativeForwarded = true;
+                                delivered = true;
+                                return null;
+                            }
+                            requestUi(work, () -> showCaptureFailure(false));
+                            return failedRequest(R.string.web_request_body_unavailable);
+                        }
                         final var requestGeneration = torController.snapshot().generation;
                         final var requestClient = withTor ? torController.requireReadyClient() : null;
                         requestStatus(work, "Creating " + method + " request for " + address);
@@ -657,11 +745,12 @@ public class WebActivity extends WebViewExportActivity {
                         requestStatus(work, method + " request for " + address + " failed.");
                         Log.e("WebActivity", "Request processing failed");
                     } finally {
-                        if (!delivered && !retained) work.finish();
+                        if (nativeForwarded || (!delivered && !retained)) work.finish();
                         final boolean failed = !delivered && !retained;
+                        final boolean browserForwarded = nativeForwarded;
                         requestUi(work, () -> {
                             if (failed) shouldDrop = false;
-                            ++responseCounter;
+                            if (!browserForwarded) ++responseCounter;
                             updateCompletedRequestButtons();
                         });
                     }
@@ -723,6 +812,7 @@ public class WebActivity extends WebViewExportActivity {
 
                 @Override
                 public boolean onRenderProcessGone(final WebView view, final RenderProcessGoneDetail detail) {
+                    retireCaptures();
                     redirectHandoffs.close();
                     requestScope.close();
                     redirectExpiryHandler.removeCallbacks(expireRedirects);
@@ -873,10 +963,42 @@ public class WebActivity extends WebViewExportActivity {
         if (next != Long.MAX_VALUE) redirectExpiryHandler.postAtTime(expireRedirects, next);
     }
 
+    private void onCaptureUnavailable() {
+        final long epoch = captureEpoch.get();
+        runOnUiThread(() -> {
+            if (epoch == captureEpoch.get()) showCaptureFailure(true);
+        });
+    }
+
+    private void showCaptureFailure(final boolean scriptNotice) {
+        if (!resumed || !isSafeContext(context)
+                || (scriptNotice && !webView.getSettings().getJavaScriptEnabled())) return;
+        final View notice = findViewById(R.id.request_body_failure_notice);
+        if (notice.getVisibility() == VISIBLE) return;
+        final TextView message = notice.findViewById(R.id.info_view);
+        message.setText(R.string.web_request_body_unavailable);
+        message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        notice.setVisibility(VISIBLE);
+    }
+
+    private void retireCaptures() {
+        final long epoch = captureEpoch.incrementAndGet();
+        requestMatcher.clear();
+        runOnUiThread(() -> {
+            if (epoch != captureEpoch.get()) return;
+            final View notice = findViewById(R.id.request_body_failure_notice);
+            if (notice != null) notice.setVisibility(GONE);
+        });
+    }
+
     private void configureViewer() {
-        final var requestedJavaScript = SharedPreferencesUtils.isAppUseJavascript(context);
+        final boolean globalJavaScript = SharedPreferencesUtils.isAppUseJavascript(context);
+        if (lastJavaScriptPreference && !globalJavaScript) sessionJavaScriptEnabled = false;
+        lastJavaScriptPreference = globalJavaScript;
+        final boolean requestedJavaScript = wantsJavaScript();
         if (isTorEnabled && !requestedJavaScript) torJavaScriptChoice = JS_UNDECIDED;
         final var allowJsAndOthers = requestedJavaScript && (!isTorEnabled || torJavaScriptChoice == JS_ON);
+        effectiveJavaScriptEnabled = allowJsAndOthers;
         final var settings = webView.getSettings();
         if (isTorEnabled || !allowJsAndOthers) settings.setJavaScriptEnabled(false);
         // Pending consent leaves the new WebView empty and its inspector unconstructed.
@@ -885,6 +1007,7 @@ public class WebActivity extends WebViewExportActivity {
         if (!needsTorJavaScriptChoice()) {
             webView.setWebViewClient(getTorWebViewClient(webView, isTorEnabled));
         }
+        if (!allowJsAndOthers) retireCaptures();
         settings.setJavaScriptEnabled(allowJsAndOthers);
         settings.setLoadsImagesAutomatically(allowJsAndOthers);
         settings.setDomStorageEnabled(allowJsAndOthers);
@@ -898,6 +1021,173 @@ public class WebActivity extends WebViewExportActivity {
                 : R.string.tor_javascript_off_notice);
         findViewById(R.id.tor_javascript_choice).setVisibility(isTorEnabled && requestedJavaScript ? VISIBLE : GONE);
         if (isImport) settings.setAllowFileAccess(true);
+        refreshNativeForms();
+    }
+
+    private boolean wantsJavaScript() {
+        return SharedPreferencesUtils.isAppUseJavascript(context) || sessionJavaScriptEnabled;
+    }
+
+    private void suspendNativeForms() {
+        nativeFormsReady = false;
+        nativeFormsPreparing = false;
+        nativeFormsEpoch++;
+        if (nativeFormsTimeout != null) nativeFormsHandler.removeCallbacks(nativeFormsTimeout);
+        nativeFormsProxy.cancelPending(webView);
+        if (webView != null && !effectiveJavaScriptEnabled) webView.getSettings().setBlockNetworkLoads(true);
+    }
+
+    /** Consent authorizes future submissions only; neither this method nor callbacks navigate. */
+    private void refreshNativeForms() {
+        if (webView == null) return;
+        if (isImport || effectiveJavaScriptEnabled || !resumed || !nativeFormsConsent || needsTorJavaScriptChoice()) {
+            suspendNativeForms();
+            if (effectiveJavaScriptEnabled && resumed) webView.getSettings().setBlockNetworkLoads(false);
+            updateNativeFormsNotice();
+            return;
+        }
+        final InetSocketAddress endpoint;
+        try {
+            endpoint = nativeFormEndpoint();
+        } catch (IOException unavailable) {
+            suspendNativeForms();
+            nativeFormsFailure = R.string.native_forms_connection_unavailable;
+            updateNativeFormsNotice();
+            return;
+        }
+        if (nativeFormsReady && java.util.Objects.equals(nativeFormsEndpoint, endpoint)
+                && nativeFormsProxy.isOwnerReady(webView, endpoint)) {
+            updateNativeFormsNotice();
+            return;
+        }
+        suspendNativeForms();
+        nativeFormsFailure = 0;
+        nativeFormsPreparing = true;
+        final long epoch = nativeFormsEpoch;
+        nativeFormsProxy.acquire(webView, endpoint, new NativeFormProxyCoordinator.Callback() {
+            @Override public void acquired() {
+                if (epoch != nativeFormsEpoch || !resumed || !nativeFormsConsent
+                        || effectiveJavaScriptEnabled || !isSafeContext(context)) return;
+                try {
+                    if (!java.util.Objects.equals(endpoint, nativeFormEndpoint())
+                            || !nativeFormsProxy.isOwnerReady(webView, endpoint)) throw new IOException("Route changed");
+                    nativeFormsEndpoint = endpoint;
+                    nativeFormsReady = true;
+                    nativeFormsPreparing = false;
+                    nativeFormsHandler.removeCallbacks(nativeFormsTimeout);
+                    webView.getSettings().setBlockNetworkLoads(false);
+                    updateNativeFormsNotice();
+                } catch (IOException changed) {
+                    suspendNativeForms();
+                    nativeFormsFailure = R.string.native_forms_connection_unavailable;
+                    updateNativeFormsNotice();
+                }
+            }
+            @Override public void failed(NativeFormProxyCoordinator.Failure reason) {
+                if (epoch != nativeFormsEpoch || !resumed || !isSafeContext(context)) return;
+                suspendNativeForms();
+                nativeFormsFailure = reason == NativeFormProxyCoordinator.Failure.UNSUPPORTED
+                        ? R.string.native_forms_unsupported : reason == NativeFormProxyCoordinator.Failure.BUSY
+                        ? R.string.native_forms_busy : R.string.native_forms_connection_unavailable;
+                updateNativeFormsNotice();
+            }
+        });
+        nativeFormsTimeout = () -> {
+            if (epoch != nativeFormsEpoch || nativeFormsReady) return;
+            suspendNativeForms();
+            nativeFormsFailure = R.string.native_forms_connection_unavailable;
+            updateNativeFormsNotice();
+        };
+        nativeFormsHandler.postDelayed(nativeFormsTimeout, 10_000);
+        updateNativeFormsNotice();
+    }
+
+    private InetSocketAddress nativeFormEndpoint() throws IOException {
+        if (!isTorEnabled) return null;
+        final Proxy proxy = torController.requireReadyClient().proxy();
+        if (proxy == null || proxy.type() != Proxy.Type.SOCKS || !(proxy.address() instanceof InetSocketAddress))
+            throw new IOException("Tor proxy unavailable");
+        final var endpoint = (InetSocketAddress) proxy.address();
+        if (endpoint.isUnresolved() || !endpoint.getAddress().isLoopbackAddress() || endpoint.getPort() < 1)
+            throw new IOException("Tor endpoint unavailable");
+        return endpoint;
+    }
+
+    /** Interception-thread gate; coordinator/WebView settings are main-thread only. */
+    private void requireNativeFormRoute(final ViewerRequestScope.Handle work) throws IOException {
+        checkRequestActive(work);
+        if (!nativeFormsConsent || !nativeFormsReady || effectiveJavaScriptEnabled
+                || !java.util.Objects.equals(nativeFormsEndpoint, nativeFormEndpoint())) {
+            throw new IOException("Native form connection unavailable");
+        }
+    }
+
+    private void updateNativeFormsNotice() {
+        final View notice = findViewById(R.id.native_forms_notice);
+        if (notice == null) return;
+        notice.setVisibility(!isImport && !effectiveJavaScriptEnabled ? VISIBLE : GONE);
+        final TextView message = findViewById(R.id.native_forms_status);
+        message.setText(nativeFormsReady ? R.string.native_forms_enabled : nativeFormsFailure != 0
+                ? nativeFormsFailure : nativeFormsPreparing ? R.string.native_forms_preparing : R.string.native_forms_blocked);
+        final Button enable = findViewById(R.id.native_forms_enable);
+        enable.setText(nativeFormsReady ? R.string.native_forms_disable : nativeFormsConsent
+                ? R.string.native_forms_retry : R.string.native_forms_enable);
+        enable.setEnabled(!nativeFormsPreparing);
+    }
+
+    private void showNativeFormsConfirmation() {
+        if (!resumed || effectiveJavaScriptEnabled || isImport || !isSafeContext(context)
+                || nativeFormsDialog != null) return;
+        nativeFormsDialog = new AlertDialog.Builder(this).setTitle(R.string.native_forms_warning_title)
+                .setMessage(R.string.native_forms_warning)
+                .setPositiveButton(R.string.native_forms_confirm, (dialog, which) -> {
+                    if (dialog != nativeFormsDialog || !resumed) return;
+                    nativeFormsConsent = true;
+                    dismissNativeDialogs();
+                    refreshNativeForms();
+                }).setNegativeButton(android.R.string.cancel, null).create();
+        final var shown = nativeFormsDialog;
+        shown.setOnDismissListener(dialog -> { if (nativeFormsDialog == shown) nativeFormsDialog = null; });
+        shown.show();
+    }
+
+    private void showNativeScriptExplanation(final boolean enableChoice) {
+        if (!resumed || !isSafeContext(context) || nativeScriptDialog != null) return;
+        final String explanation = getString(R.string.native_forms_javascript_explanation)
+                + (isTorEnabled ? "\n\n" + getString(R.string.tor_javascript_warning) : "");
+        final var builder = new AlertDialog.Builder(this).setTitle(R.string.native_forms_javascript)
+                .setMessage(explanation);
+        if (enableChoice) {
+            builder.setPositiveButton(R.string.native_forms_javascript, (dialog, which) -> {
+                if (dialog != nativeScriptDialog || !resumed) return;
+                dismissNativeDialogs();
+                suspendNativeForms();
+                webView.stopLoading();
+                requestScope.replaceWork();
+                wakeRequestWaiters();
+                sessionJavaScriptEnabled = true;
+                if (isTorEnabled) torJavaScriptChoice = JS_ON;
+                configureViewer();
+                Toast.makeText(context, R.string.native_forms_javascript_reload, Toast.LENGTH_LONG).show();
+            }).setNegativeButton(android.R.string.cancel, null);
+        } else builder.setPositiveButton(android.R.string.ok, null);
+        nativeScriptDialog = builder.create();
+        final var shown = nativeScriptDialog;
+        shown.setOnDismissListener(dialog -> { if (nativeScriptDialog == shown) nativeScriptDialog = null; });
+        shown.show();
+    }
+
+    private void dismissNativeDialogs() {
+        if (nativeFormsDialog != null) {
+            nativeFormsDialog.setOnDismissListener(null);
+            nativeFormsDialog.dismiss();
+            nativeFormsDialog = null;
+        }
+        if (nativeScriptDialog != null) {
+            nativeScriptDialog.setOnDismissListener(null);
+            nativeScriptDialog.dismiss();
+            nativeScriptDialog = null;
+        }
     }
 
     @Override
@@ -939,13 +1229,14 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     private boolean needsTorJavaScriptChoice() {
-        return isTorEnabled && SharedPreferencesUtils.isAppUseJavascript(context)
+        return isTorEnabled && wantsJavaScript()
                 && torJavaScriptChoice == JS_UNDECIDED;
     }
 
     private void showTorJavaScriptChoice() {
         if (!resumed || !isSafeContext(context) || !needsTorJavaScriptChoice()
                 || torJavaScriptDialog != null) return;
+        retireCaptures();
         webView.getSettings().setJavaScriptEnabled(false);
         torJavaScriptDialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.tor_javascript_warning_title)
@@ -1018,6 +1309,7 @@ public class WebActivity extends WebViewExportActivity {
 
     private void prepareCookieNavigation(final String address) {
         synchronized (navigationAdmission) {
+            retireCaptures();
             redirectHandoffs.invalidate();
             requestScope.replaceWork();
             redirectCookieNotices.prepareNavigation(address);
@@ -1090,8 +1382,9 @@ public class WebActivity extends WebViewExportActivity {
                     : "-";
             final var proxy = client.proxy();
             final String proxyInfo;
-            if (proxy != null) {
-                proxyInfo = proxy.type().name() + ":" + proxy.address().toString();
+            // Proxy.NO_PROXY is DIRECT with a null address.
+            if (proxy != null && proxy.address() != null) {
+                proxyInfo = proxy.type().name() + ":" + proxy.address();
             } else {
                 proxyInfo = "-";
             }
@@ -1117,6 +1410,7 @@ public class WebActivity extends WebViewExportActivity {
             final var status = response.code() + ": " + response.message();
 
             requestUi(work, () -> {
+                    responseLayout.setVisibility(VISIBLE);
                     responseContentType.setText(contentType);
                     responseContentLength.setText(contentLength);
                     responseCode.setText(status);

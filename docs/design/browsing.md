@@ -158,7 +158,8 @@ behavior requires an explicit decision. Synchronizing the existing `notifyAll()`
 calls alone would leave the global-decision race and expose a UI-thread sleep.
 
 An AndroidX WebView proxy override is an alternative to investigate, not an adopted
-replacement. Compare it with repairing the current OkHttp path using the same
+replacement for the adapter. P-026 adopts it only for consented scripts-off native
+form forwarding (SPEC B-3); it does not route other native traffic as a design goal. Compare it with repairing the current OkHttp path using the same
 traffic-coverage and request-body tests. App-wide effects, configuration timing,
 unsupported WebView features, and archive isolation belong in that investigation.
 
@@ -179,3 +180,26 @@ Decide settings changes during active requests, debugger timeouts,
 inspection retention, and transport replacement separately. A new controller does
 not by itself prove safe native restart. Split this note into independently verifiable
 tickets, with a final integration check across Tor, navigation, and inspection.
+
+## Captured request fidelity — P-026
+
+The exact inspector 1.1.4 script shared XHR state and its default matcher reused the
+latest URL/substring record. The replacement retains the single inspector client,
+uses its matcher extension point, and consumes per-request IDs correlated by exact
+URL/method. Private-use language tags avoid a new CORS preflight and are removed
+before wire construction. Caller language values remain intact; fallback never
+replaces an unknown browser-generated Accept-Language value. GET/HEAD can proceed
+without a body marker when no room remains. Text capture validates actual UTF-8
+bytes independently of MIME labels; custom textual media types remain supported.
+
+Forms observe native submission collection and ignore FormData constructor
+observations during submit listeners; cancellation/replacement retires pending IDs.
+No listener can be guaranteed to run last, so the body tracks the submission's entry
+list through its only mutators until dispatch ends; unobserved changes fail capture.
+The wrapper does not construct a second FormData event.
+They register a pending ID synchronously, then finalize after page listeners; an
+interception worker can wait at most 500ms for that selected record. Multiple matches,
+retirement or timeout fail. Late completion cannot recreate a retired record.
+Request body capture failures use fixed localized UI text; the bridge notification
+contains no page URL, body, trace or dynamic error. This does not replace Tor traffic
+containment, add arbitrary uploads, or amend B-6's cookie/credentials boundary.

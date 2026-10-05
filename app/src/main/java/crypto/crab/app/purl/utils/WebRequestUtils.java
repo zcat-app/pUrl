@@ -1,5 +1,7 @@
 package crypto.crab.app.purl.utils;
 
+import java.nio.charset.StandardCharsets;
+
 import okhttp3.Headers;
 import okhttp3.MediaType;
 import okhttp3.Request;
@@ -19,8 +21,9 @@ public final class WebRequestUtils {
         if (!"GET".equals(method) && !"HEAD".equals(method) && capturedBody != null) {
             final var contentType = headers.get("Content-Type");
             final var mediaType = contentType == null ? null : MediaType.parse(contentType);
-            // Retain the inspector's String-body encoding contract; this is not binary capture.
-            body = RequestBody.create(mediaType, capturedBody);
+            // Browser text capture represents UTF-8 bytes; a caller-supplied charset label
+            // must not transcode or replace those already captured bytes.
+            body = RequestBody.create(mediaType, capturedBody.getBytes(StandardCharsets.UTF_8));
         }
         // OkHttp rejects a missing body for methods which require one. Let that failure reach
         // the viewer's failure path instead of building the builder's default GET request.

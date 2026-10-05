@@ -3,6 +3,8 @@ package crypto.crab.app.purl.model;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static org.junit.Assert.*;
 
 import android.content.Context;
@@ -181,7 +183,17 @@ public class AddressBookPreservationTest {
             // The real Realm transaction rejects UI-thread writes; reads still succeed.
             Realm.setDefaultConfiguration(matching(1, true));
             scenario.onActivity(activity -> activity.findViewById(R.id.remove_address).performClick());
-            onView(withId(R.id.address_remove_yes)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+            // A coordinate tap can miss the animating dialog and cancel it as an outside touch;
+            // this test covers storage-failure handling, so invoke the confirmed button directly.
+            onView(withId(R.id.address_remove_yes)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                    .check(matches(isDisplayed())).perform(new androidx.test.espresso.ViewAction() {
+                        @Override public org.hamcrest.Matcher<View> getConstraints() { return isDisplayed(); }
+                        @Override public String getDescription() { return "performClick"; }
+                        @Override public void perform(final androidx.test.espresso.UiController controller, final View view) {
+                            assertTrue(view.performClick());
+                            controller.loopMainThreadUntilIdle();
+                        }
+                    });
             scenario.onActivity(activity -> {
                 assertFalse(activity.isFinishing());
                 assertDetailError(activity, R.string.address_book_delete_failed);

@@ -142,13 +142,50 @@ HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
   fallback on older implementations. With JavaScript off, scripts remain disabled,
   fallback injection is skipped, and the viewer shows a body-inspection limitation
   notice. With scripts on, request-body inspection remains available.
-  `InspectorFormCompat` appends the P-021-tested wrapper through the inspector's
-  extra-script option. It filters unnamed form controls from a snapshot before
-  serialization, preserving named empty values and duplicate order without mutating
-  the page DOM. This depends on inspector 1.1.4's undocumented recorder function;
-  upgrades require rechecking source and real submission bytes. It does not repair
-  broader form/upload fidelity or script-disabled body forwarding. See
-  [P-023](plan/tickets/P-023-production-form-repair.md).
+  `InspectorRequestCompat` replaces the P-023 snapshot wrapper through the single
+  inspector's extra-script option. XHR state is per instance; fetch uses the effective
+  Request and captures supported text. `AppRequestMatcher` consumes exact URL/method/
+  random-ID records rather than selecting a stale URL substring. IDs travel in a
+  safelisted language-list member, removed before transport without changing authored
+  values; bodyless GET/HEAD do not require marker space, and browser-generated
+  preflights remain bodyless. Capture uses actual bytes rather than a MIME allowlist.
+  UTF-8 bytes are preserved
+  independently of a caller's charset label. XHR strings use native USVString
+  replacement semantics, including lone surrogates and preserved BOM.
+  Forms observe native submission collection after submit listeners, excluding
+  constructor-created FormData observations during those listeners. Pending IDs allow
+  at most 500ms for later formdata listeners to complete, off the UI thread; ambiguity,
+  cancellation, retirement and timeout reject instead of borrowing another body.
+  Native successful controls preserve submitters, named empty values and duplicates.
+  The captured body is the entry list as it stands when `formdata` dispatch ends (the
+  browser's clone): wrapped `FormData` `append`/`set`/`delete` calls during dispatch
+  update it, later edits do not, and a change through an unobserved route fails capture.
+  UTF-16 documents and labels submit UTF-8, as HTML requires.
+  The candidate preserves UTF-8 URL-encoded/text/plain and byte-identical ASCII
+  legacy forms, including charset-list selection. General non-ASCII legacy/file
+  preservation remains unverified; this description does not approve a capability
+  reduction or close the ticket.
+  Captures expire at 30 seconds, are bounded at 256, and clear on page/workload retirement
+  and script disablement. Missing/unsupported capture cannot create an empty substitute
+  request. A localized info row explains the failure and retires with the workload.
+  This uses inspector 1.1.4's native backups and recorder hooks; upgrades require
+  source and real-wire checks. It is request fidelity, not a network security boundary
+  against native mechanisms or hostile script bypass. See
+  [P-026](plan/tickets/P-026-body-capture.md).
+- **Scripts-off native forms (P-026, SPEC B-3).** No script can capture a body with
+  JavaScript off, so after explicit per-viewer consent an uncaptured scripts-off POST
+  is returned to WebView (`null`) and the browser sends the original body. The viewer
+  shows a limitation notice, an adjacent viewer-only JavaScript choice and an
+  explanation. `NativeFormProxyCoordinator` (main thread) leases one process-wide
+  AndroidX `ProxyController` override per WebView owner: Tor uses the ready loopback
+  SOCKS endpoint with no direct/implicit bypass rule, direct clears the override,
+  conflicting routes report busy and failed clears quarantine configuration. Leases
+  are released only after the WebView is blocked, stopped and destroyed. Unless forms
+  are ready, scripts-off viewers set `blockNetworkLoads`. Interception still applies
+  lifecycle/transport/route gates and STEP/DROP; response and redirect inspection is
+  unavailable, and cookies/redirects follow browser rules. Consent and recovery never
+  resend a form. `configureViewer()` re-sets the production client, which tests that
+  wrap the client must account for.
   With no `URL_TO_LOAD_IN_WEBVIEW` extra, the same activity starts in "import" mode for opening a
   saved archive.
 

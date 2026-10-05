@@ -358,7 +358,9 @@ public class RedirectIdentityTest {
     }
     private static WebView web(final WebActivity activity) { return activity.findViewById(R.id.activity_web_view); }
     private static String evaluateString(final ActivityScenario<WebActivity> scenario, final String script) throws Exception {
-        final Object value = new JSONTokener(evaluate(scenario, script)).nextValue();
+        final String raw = evaluate(scenario, script);
+        assertNotNull("JavaScript value reply was lost", raw);
+        final Object value = new JSONTokener(raw).nextValue();
         assertTrue("JavaScript result must be a JSON string", value instanceof String);
         return (String) value;
     }
@@ -366,7 +368,12 @@ public class RedirectIdentityTest {
         final var result = new AtomicReference<String>();
         final var done = new CountDownLatch(1);
         scenario.onActivity(activity -> web(activity).evaluateJavascript(script, value -> { result.set(value); done.countDown(); }));
-        assertTrue("JavaScript callback timed out", done.await(5, TimeUnit.SECONDS));
+        if (!done.await(5, TimeUnit.SECONDS)) {
+            // WebView drops a pending reply when the frame commits a new document first; the
+            // renderer stays responsive. Polling callers retry; value callers fail on null.
+            android.util.Log.w("PurlTest", "JavaScript reply lost across a navigation; continuing");
+            return null;
+        }
         return result.get();
     }
     private static void awaitTrue(final ActivityScenario<WebActivity> scenario, final String expression) throws Exception {

@@ -529,4 +529,23 @@
     <string name="redirect_cookies_used">Cookies set by this site were used during a redirect.</string>
     <string name="web_request_error">Error when processing HTTP request</string>
     <string name="web_redirect_unsupported">pURL cannot display this redirect correctly. The response was blocked without an automatic retry.</string>
+    <string name="web_request_body_unavailable">This request was blocked because its body could not be captured reliably.</string>
+    <string name="native_forms_enable">Enable forms</string>
+    <string name="native_forms_disable">Disable forms</string>
+    <string name="native_forms_retry">Retry forms</string>
+    <string name="native_forms_javascript">Enable JavaScript</string>
+    <string name="native_forms_javascript_help">Why enable JavaScript?</string>
+    <string name="native_forms_blocked">Scripts are off. Confirm form forwarding before submitting a form, or enable JavaScript for this viewer.</string>
+    <string name="native_forms_enabled">Forms enabled: bodies and successful responses cannot be inspected, and redirect requests are not counted. Cookies and redirects follow browser rules.</string>
+    <string name="native_forms_preparing">Preparing the form connection…</string>
+    <string name="native_forms_warning_title">Allow forms with limited inspection?</string>
+    <string name="native_forms_warning">For this viewer, allow the browser engine to submit forms while scripts stay off. Bodies and successful responses cannot be inspected, and redirect requests are not counted. Cookies and redirects use normal browser rules instead of pURL’s extra restrictions. This enables future submissions only; no blocked form will be resent.</string>
+    <string name="native_forms_confirm">Enable form forwarding</string>
+    <string name="native_forms_javascript_explanation">JavaScript lets websites run code and lets pURL inspect supported request bodies through its HTTP adapter. This restores adapter cookie, redirect and response controls for supported requests. Enable it only for sites you trust. The choice applies to this viewer, not your app-wide preference. Enabling scripts does not reload the page or resend a form.</string>
+    <string name="native_forms_javascript_reload">JavaScript enabled for this viewer. Reload the page to use scripts and body inspection; Reload uses GET and does not resend a form.</string>
+    <string name="native_forms_unsupported">This WebView cannot configure a form proxy. Forms remain blocked.</string>
+    <string name="native_forms_busy">Another open viewer is using a different form connection. Close it and retry here.</string>
+    <string name="native_forms_connection_unavailable">Form connection unavailable. Retry after recovery. If preparation stays stuck, close the viewer or restart the app.</string>
+    <string name="native_forms_preparing_request">Preparing a native form request; body inspection is unavailable.</string>
+    <string name="native_forms_sending">Sending the original form through the browser; response and redirect inspection are unavailable.</string>
 </resources>

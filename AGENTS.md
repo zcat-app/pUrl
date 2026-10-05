@@ -13,6 +13,11 @@ inspection, and MHT archiving. Package: `crypto.crab.app.purl`.
 - [docs/SPEC.md](docs/SPEC.md) defines the baseline product contract. Read its
   relevant requirements before behavior changes. [docs/design/](docs/design/README.md)
   holds proposed approaches and open decisions; proposals are not accepted behavior.
+- **Spec changes require the user's explicit approval.** Do not create, edit,
+  replace, or delete product-spec content without approval for the proposed change.
+  General implementation authorization does not authorize spec changes. Present
+  the proposed amendment and its behavior/capability consequences for approval;
+  never weaken the spec to fit an implementation or make a failing check pass.
 - Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing URL cleaning,
   intent routing, browsing/Tor, persistence, or localization. It includes the screen map.
 - [docs/HANDOFF.md](docs/HANDOFF.md) is a dated session record with findings and
@@ -116,6 +121,10 @@ readiness and controlled DisableNetwork recovery (`--tor-readiness`). `TorCovera
 records local browser transport observations and test-only control experiments
 (`--tor-coverage`); a passing investigation does not mean every path is protected.
 The local runner excludes these isolated probes from ordinary suites.
+`BodyCaptureTest` checks actual textual XHR/fetch/form wire fidelity and rejection;
+`MatcherLifecycleTest` checks capture consumption, pending completion and retirement.
+`NativeFormForwardingTest` checks consented scripts-off native form forwarding on the
+production viewer with controlled direct/SOCKS fixtures and a test-only TLS pin.
 This is not broad product coverage.
 `TextUtils.getTopic` needs Android context/resources and an appropriate test setup.
 
@@ -143,6 +152,16 @@ This is not broad product coverage.
   including unavailable-Tor state. The test-only proxy experiment still allowed
   STUN. These gaps require a separate accepted fix; native readiness is not a
   browser-wide routing guarantee.
+- Request-body captures use `AppRequestMatcher` and `InspectorRequestCompat` with
+  the single inspector registration. Preserve consumed exact identities and UTF-8
+  bytes; never restore latest-URL/substring guesses or send an empty body when
+  capture failed. Native formdata capture must not fire page handlers twice.
+  Clear captures on workload retirement/script disablement and preserve localized
+  failure feedback. These wrappers are not native traffic containment.
+- Scripts-off forms send natively only after the viewer's explicit consent (SPEC B-3).
+  Preserve the notice, viewer-session consent, no automatic resend, route-matched
+  `NativeFormProxyCoordinator` leases released only after WebView destruction, and
+  fail-closed behavior when the route or proxy configuration is unavailable.
 - Tor viewers require an informed choice before scripts execute when the global
   JavaScript preference is enabled. Preserve the viewer-specific decision, warning,
   recommended off choice, and ordinary-browsing preference. Consent is not network
@@ -185,8 +204,8 @@ This is not broad product coverage.
 Inspect Git state first and preserve existing edits and staging. Use a short plan
 for work spanning several behaviors, implement a focused change, run relevant
 checks, and report the result with any remaining limitations. Update this guide
-or its architecture reference when the documented behavior changes; update the spec
-when an accepted product commitment changes. Follow the lightweight workflow for
+or its architecture reference when the documented behavior changes. Update the spec
+only after the user's explicit approval of the proposed amendment. Follow the lightweight workflow for
 selected improvements and keep process proportional to the task.
 
 There is no Gradle release signing configuration; the prior guide records signing

@@ -54,6 +54,12 @@ transport, settings, and debugger behavior.
   manifest change. Historical browser-registration explanations are unverified.
 - Alternative WebView transport: compare routing coverage and inspection capability
   before selecting a replacement.
+- Script-owned capture with page scripts blocked: keep the WebView engine on but add a
+  nonce-only `Content-Security-Policy` to adapter responses so only pURL's capture
+  script runs, restoring body inspection without native form forwarding (user idea,
+  2026-10-04). Unselected: "scripts off" would then rely on CSP covering every
+  response, `<noscript>` fallbacks would stop rendering, and it would need its own
+  SPEC amendment. Compare against P-026 native forwarding before selecting.
 - Search comparison: define providers, query disclosure, ranking/provenance, and the
   external-service trust boundary. Do not assume a pURL backend or shared API secret.
 - Fingerprint resistance: establish a measurable threat model and research scope;
@@ -75,3 +81,5 @@ board; each ticket owns its status, and Git records its history.
 - [P-024: Preserve HTTP methods and response metadata](tickets/P-024-http-conversion.md).
 
 - [P-025: Deliver supported redirects under their destination identity](tickets/P-025-redirect-identity.md).
+
+- [P-026: Correlate and consume captured viewer request bodies](tickets/P-026-body-capture.md).

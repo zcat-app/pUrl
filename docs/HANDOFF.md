@@ -1,6 +1,8 @@
 # Current handoff
 
-The current continuation is [P-023 → topic 02 Tor traffic containment](handoffs/P-023-to-tor-containment.md).
+The current continuation is [P-026 — finish topic 05 before topic 02](handoffs/P-026-session-resume.md).
+P-026 was approved by independent review and integrated on 2026-10-05; see its ticket for current state.
+Topic 05 closes after P-027 (pre-existing legacy-encoding control characters); topic 02 follows.
 Use it and current Git/ticket state for a fresh orchestrator session. The record below
 is historical; its zero-commit/build/workflow statements are superseded.
 

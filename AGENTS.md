@@ -124,7 +124,9 @@ The local runner excludes these isolated probes from ordinary suites.
 `BodyCaptureTest` checks actual textual XHR/fetch/form wire fidelity and rejection;
 `MatcherLifecycleTest` checks capture consumption, pending completion and retirement.
 `NativeFormForwardingTest` checks consented scripts-off native form forwarding on the
-production viewer with controlled direct/SOCKS fixtures and a test-only TLS pin.
+production viewer with controlled direct/SOCKS fixtures and a test-only TLS pin, plus
+P-028 Tor route gating, archive links and WebRTC removal; `TorContainmentFallbackTest`
+covers unsupported proxy/document-start providers and route timeout recovery.
 This is not broad product coverage.
 `TextUtils.getTopic` needs Android context/resources and an appropriate test setup.
 
@@ -149,9 +151,12 @@ This is not broad product coverage.
   WebView traffic; local archive paths and upstream limitations need care.
   [P-007 measurements](docs/verification/P-007-tor-coverage.md) found native
   WebSocket/worker direct TCP attempts and WebRTC direct STUN with Tor selected,
-  including unavailable-Tor state. The test-only proxy experiment still allowed
-  STUN. These gaps require a separate accepted fix; native readiness is not a
-  browser-wide routing guarantee.
+  including unavailable-Tor state. [P-028](docs/plan/tickets/P-028-tor-containment.md)
+  makes every Tor viewer (archive viewers included) hold the SOCKS route lease before
+  navigating, with a recoverable error and no direct fallback, and removes WebRTC at
+  document start (scripts stay off without that support). Tor scripts wait for the
+  route and never start in a document committed with scripts off. Preserve these; the
+  WebRTC removal is page-level, and DNS/Safe Browsing remain unverified.
 - Request-body captures use `AppRequestMatcher` and `InspectorRequestCompat` with
   the single inspector registration. Preserve consumed exact identities and UTF-8
   bytes; never restore latest-URL/substring guesses or send an empty body when

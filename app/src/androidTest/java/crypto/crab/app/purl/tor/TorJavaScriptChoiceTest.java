@@ -102,7 +102,10 @@ public class TorJavaScriptChoiceTest {
                 return ready ? TorController.ProbeResult.ready(new InetSocketAddress("127.0.0.1", 19050))
                         : TorController.ProbeResult.waitingForControl();
             }
-        }, SystemClock::elapsedRealtime, new TorController.Timing(15000, 15000, 3000, 50, 60000), endpoint -> client);
+        }, SystemClock::elapsedRealtime, new TorController.Timing(15000, 15000, 3000, 50, 60000),
+                // Like production, the Tor client proxies through the endpoint (P-028 leases it);
+                // the interceptor still answers before any connection is made.
+                endpoint -> client.newBuilder().proxy(new java.net.Proxy(java.net.Proxy.Type.SOCKS, endpoint)).build());
         oldController = TorController.setInstanceForTests(controller);
     }
 
@@ -214,7 +217,10 @@ public class TorJavaScriptChoiceTest {
             tapConsentAfterTransition(android.R.id.button2);
             settle();
             assertEquals("Preference changes must not replay the document", 1, pages.get());
-            assertNotice(scenario, R.string.tor_javascript_reduced_protection);
+            // P-028: the document loaded scripts-off never ran the WebRTC removal, so scripts start
+            // only with the next document the user loads.
+            assertNotice(scenario, R.string.tor_javascript_next_document);
+            scenario.onActivity(activity -> assertFalse(webView(activity).getSettings().getJavaScriptEnabled()));
             scenario.moveToState(Lifecycle.State.CREATED);
             SharedPreferencesUtils.setAppUseJavascript(context, false);
             scenario.moveToState(Lifecycle.State.RESUMED);

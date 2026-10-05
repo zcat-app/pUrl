@@ -108,7 +108,8 @@ HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
   about connections that can bypass Tor. Observing the preference off revokes the
   opt-in. The inspector is constructed once, after the initial choice and before
   document loading, with effective settings immediately applied. Consent changes
-  and resume do not replay pages/forms. Native isolation remains separate work.
+  and resume do not replay pages/forms. Native containment is described under
+  P-028 below.
 - **WebViewExportActivity** adds MHT archiving: save the live WebView via SAF
   (`ACTION_CREATE_DOCUMENT`) or load an existing `.mht` (`ACTION_OPEN_DOCUMENT`), plus the shared
   save/info `Dialog` helpers. Subclasses supply `getWebView()` and `loadLocalFile()`.
@@ -134,8 +135,7 @@ HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
   observed proxied document/resources/frame/XHR/redirect traffic, but native
   WebSocket and worker-registration direct TCP attempts and direct WebRTC STUN,
   including after controlled Tor failure. A test-only browser SOCKS override
-  routed the measured native TCP attempts but left STUN direct. No production
-  browser-wide proxy or UDP control has been installed by that investigation.
+  routed the measured native TCP attempts but left STUN direct.
   Client construction precedes final user settings and loading, because the bundled
   inspector enables JavaScript/DOM storage in its constructor. Inspector 1.1.4
   registers a document-start script on supported WebViews, with an `onPageStarted`
@@ -173,6 +173,58 @@ HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
   source and real-wire checks. It is request fidelity, not a network security boundary
   against native mechanisms or hostile script bypass. See
   [P-026](plan/tickets/P-026-body-capture.md).
+- **Tor viewer containment (P-028).** Every Tor viewer, including an archive viewer,
+  holds the `NativeFormProxyCoordinator` SOCKS lease (below) before it navigates, so
+  native browser TCP such as WebSockets and workers uses the Tor endpoint. Until the
+  lease is ready the Tor panel shows a localized preparing/busy/unsupported/failed
+  state; nothing loads and there is no direct fallback. A route failure or the
+  10-second timeout cancels pending navigation; Retry reacquires the route without
+  replay and loading remains an explicit Load. Repeated controller updates keep an
+  acquisition in progress, and a failed route is retried only by Retry or resume.
+  Archive rendering is local and does not wait, but main-frame HTTP(S) navigation
+  from it is refused with a toast until the route is ready; the archive viewer's
+  Tor panel shows the route state with Retry and never offers a page Load. With
+  scripts on, a Tor viewer opens no import (MHT or a `file:` page) before the route
+  is ready: while the route is preparing, the import waits as one pending import
+  (see below); if Tor has failed, it is refused with a toast and opened again later.
+  WebView 153 did not execute an MHT's inline script in the probe regression.
+  Tor scripts also require the ready route, and never start in a document committed
+  while the viewer's scripts were not chosen on: such a document never ran the
+  WebRTC removal (measured: `RTCPeerConnection` stayed available after Review).
+  Review keeps it scriptless; the next explicit Load or file open first replaces it
+  with `about:blank` while scripts are off, then loads with scripts. Pausing during
+  that step cancels it and leaves an explicit Load. Any main-frame commit while a Tor
+  viewer's scripts are off (choice, pause, missing route) marks the document
+  scriptless (`doUpdateVisitedHistory`), and Tor viewers stop loading on pause. A
+  pause while a load is in progress also marks the remaining document scriptless and
+  leaves an explicit Load; the `about:blank` continuation runs only while resumed.
+  Where scripts can switch on for an existing document (route grant, script choice,
+  the native-forms script option), a navigation still in flight with scripts off
+  marks its document scriptless first, so a commit racing its callback cannot gain
+  scripts. Scripts otherwise switch on only in `configureViewer` before a new load.
+  A scripts-on import that arrives before the route is ready (the system picker
+  delivers its result after the pause, before resume) waits as one pending import and
+  opens once the route is granted while resumed; a Tor failure, route failure,
+  timeout or a later pause drops it with feedback. An explicit Load waiting for the
+  route is cancelled by a pause (the untouched startup still continues after
+  readiness). Known limits: a route lost while the viewer stays in the foreground
+  leaves the already-contained document's scripts on (native traffic stays on the
+  SOCKS endpoint, as measured in the outage phase); same-document (fragment)
+  commits while scripts are off also mark the document scriptless.
+  Every intercepted Tor request also requires this viewer's ready route, so an
+  archive's iframe or image fetches nothing before it. Because the override is
+  process-wide, other open viewers' native traffic also uses Tor while a Tor viewer
+  holds it, and a direct viewer asking for native forms sees "busy".
+  `TorBrowserContainment` installs a document-start script that removes WebRTC
+  globals in each realm and arms same-origin child frames (insertion APIs,
+  `contentWindow`/`contentDocument`, parser-inserted frames via a
+  `MutationObserver`). Without document-start support, scripts stay off in Tor
+  viewers with an explanation. On API 36/WebView 153.0.8010.36 the coverage
+  investigation measured no direct TCP and 0 UDP on 11 WebRTC escape probes in a
+  scripts-on Tor viewer; CSP `webrtc 'block'` was not enforced. WebRTC removal is a
+  page-level control, not a UDP guarantee. The override uses `socks://` (SOCKS5 at
+  the fixtures); hostname resolution through it, Safe Browsing and other unmeasured
+  native paths remain unverified (SPEC B-2). See [P-028](plan/tickets/P-028-tor-containment.md).
 - **Scripts-off native forms (P-026, SPEC B-3).** No script can capture a body with
   JavaScript off, so after explicit per-viewer consent an uncaptured scripts-off POST
   is returned to WebView (`null`) and the browser sends the original body. The viewer
@@ -185,8 +237,9 @@ HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
   are ready, scripts-off viewers set `blockNetworkLoads`. Interception still applies
   lifecycle/transport/route gates and STEP/DROP; response and redirect inspection is
   unavailable, and cookies/redirects follow browser rules. Consent and recovery never
-  resend a form. `configureViewer()` re-sets the production client, which tests that
-  wrap the client must account for.
+  resend a form. A Tor viewer reuses its P-028 containment lease for forms; only
+  direct viewers acquire one for consented forms. `configureViewer()` re-sets the
+  production client, which tests that wrap the client must account for.
   With no `URL_TO_LOAD_IN_WEBVIEW` extra, the same activity starts in "import" mode for opening a
   saved archive.
 

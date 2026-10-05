@@ -345,7 +345,9 @@ public class TorStartupTest {
         controller = new TorController(main, backend, SystemClock::elapsedRealtime,
                 new TorController.Timing(timeoutMs, timeoutMs, timeoutMs, 30, 60000), endpoint -> {
                     assertEquals("The verified SOCKS endpoint must select the client", ENDPOINT, endpoint);
-                    return fixtureClient;
+                    // Like production, the Tor client proxies through the endpoint (P-028 leases it);
+                    // the interceptor still answers before any connection is made.
+                    return fixtureClient.newBuilder().proxy(new java.net.Proxy(java.net.Proxy.Type.SOCKS, endpoint)).build();
                 });
         previousController = TorController.setInstanceForTests(controller);
     }

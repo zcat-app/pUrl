@@ -1,8 +1,9 @@
 # Current handoff
 
-The current continuation is [P-026 — finish topic 05 before topic 02](handoffs/P-026-session-resume.md).
-P-026 was approved by independent review and integrated on 2026-10-05; see its ticket for current state.
-Topic 05 closes after P-027 (pre-existing legacy-encoding control characters); topic 02 follows.
+Topic 05 is complete (P-026 `baa28c0`, P-027 `60a90c3`). Topic 02 is complete: P-028 (Tor
+traffic containment) was approved by a fresh Astra review on 2026-10-05 and integrated; see its
+[ticket](plan/tickets/P-028-tor-containment.md). The [P-028 session note](handoffs/P-028-session-resume.md)
+is historical.
 Use it and current Git/ticket state for a fresh orchestrator session. The record below
 is historical; its zero-commit/build/workflow statements are superseded.
 

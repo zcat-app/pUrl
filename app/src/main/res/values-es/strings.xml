@@ -552,4 +552,17 @@
     <string name="native_forms_connection_unavailable">Conexión de formularios no disponible. Reintente cuando se recupere. Si la preparación queda bloqueada, cierre el visor o reinicie la aplicación.</string>
     <string name="native_forms_preparing_request">Preparando una solicitud nativa; la inspección del cuerpo no está disponible.</string>
     <string name="native_forms_sending">Enviando el formulario original mediante el navegador; no se inspeccionan respuestas ni redirecciones.</string>
+    <string name="tor_route_preparing">Enrutando el navegador a través de Tor…</string>
+    <string name="tor_route_unsupported">El motor del navegador de este dispositivo no puede enrutar todas sus conexiones a través de Tor. La página sigue bloqueada.</string>
+    <string name="tor_route_busy">Otro visor abierto usa una conexión distinta. Ciérrelo y vuelva a intentarlo aquí. La página sigue bloqueada.</string>
+    <string name="tor_route_failed">No se pudo enrutar el navegador a través de Tor. La página sigue bloqueada. Reintentar no reenvía la página.</string>
+    <string name="tor_javascript_unavailable">JavaScript permanece desactivado en los visores con Tor: el motor del navegador de este dispositivo no puede desactivar WebRTC, que podría revelar su dirección IP.</string>
+    <string name="tor_archive_links_preparing">Preparando la ruta de Tor. Los enlaces de este archivo a páginas de la red están bloqueados hasta que esté lista.</string>
+    <string name="tor_archive_links_failed">Los enlaces de este archivo a páginas de la red están bloqueados porque el navegador no está enrutado a través de Tor. «Reintentar conexión» comprueba la conexión y no abre nada.</string>
+    <string name="tor_archive_links_unsupported">El motor de navegador de este dispositivo no puede enrutar todas sus conexiones a través de Tor. Los enlaces de este archivo a páginas de la red siguen bloqueados.</string>
+    <string name="tor_archive_links_busy">Otro visor abierto usa una conexión diferente. Ciérralo y vuelve a intentarlo aquí. Los enlaces de este archivo a páginas de la red siguen bloqueados.</string>
+    <string name="tor_archive_links_restart">Tor no responde. Fuerza la detención de pURL en los ajustes de aplicaciones de Android y vuelve a abrirlo. Los enlaces de este archivo a páginas de la red siguen bloqueados.</string>
+    <string name="tor_archive_scripts_wait">JavaScript está activado, así que este archivo solo se abre cuando el navegador está enrutado a través de Tor. Vuelve a abrirlo cuando la ruta esté lista.</string>
+    <string name="tor_javascript_next_document">JavaScript se activará con la siguiente página o archivo que abras en este visor, cuando la ruta de Tor esté lista. La página actual sigue sin scripts.</string>
+    <string name="tor_archive_scripts_pending">JavaScript está activado, así que este archivo se abrirá cuando el navegador esté enrutado a través de Tor.</string>
 </resources>

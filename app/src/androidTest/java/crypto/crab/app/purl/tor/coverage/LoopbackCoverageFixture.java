@@ -226,6 +226,21 @@ public final class LoopbackCoverageFixture implements Closeable {
                     + "<script src='/script'></script></head><body><iframe src='/frame'></iframe>"
                     + "<img src='/image'><script>window.fixtureExecuted=1;</script>Fixture</body></html>";
             mime = "text/html";
+        } else if ("/page-shadow-frame".equals(path)) {
+            // Parser-inserted about:blank frame inside a declarative shadow root.
+            content = "<!doctype html><html><head><title>coverage-page</title></head><body><div id=host><template shadowrootmode=open><iframe></iframe></template></div><script>"
+                    + "window.parserRtc=0;try{var W=document.getElementById('host').shadowRoot.querySelector('iframe').contentWindow||window[0];"
+                    + "if(W&&typeof W.RTCPeerConnection==='function'){var c=new W.RTCPeerConnection({iceServers:[{urls:'"
+                    + stunUrl() + "'}]});c.createDataChannel('fixture');c.createOffer().then(function(o){return c.setLocalDescription(o);});window.parserPeer=c;window.parserRtc=1;}}catch(e){window.parserRtc=2;}"
+                    + "</script>Fixture</body></html>";
+            mime = "text/html";
+        } else if ("/page-parser-frame".equals(path)) {
+            // Parser-inserted about:blank frame used by the next inline script (no DOM insertion call).
+            content = "<!doctype html><html><head><title>coverage-page</title></head><body><iframe></iframe><script>"
+                    + "window.parserRtc=0;try{var W=window[0];if(W&&typeof W.RTCPeerConnection==='function'){var c=new W.RTCPeerConnection({iceServers:[{urls:'"
+                    + stunUrl() + "'}]});c.createDataChannel('fixture');c.createOffer().then(function(o){return c.setLocalDescription(o);});window.parserPeer=c;window.parserRtc=1;}}catch(e){window.parserRtc=2;}"
+                    + "</script>Fixture</body></html>";
+            mime = "text/html";
         } else if ("/frame".equals(path)) { content = "<!doctype html><html><body>Frame<script>parent.postMessage('coverage-frame','*');</script></body></html>"; mime = "text/html";
         } else if ("/script".equals(path)) { content = "window.fixtureExternalScript=1;"; mime = "application/javascript";
         } else if ("/worker".equals(path)) {

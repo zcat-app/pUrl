@@ -85,3 +85,5 @@ board; each ticket owns its status, and Git records its history.
 - [P-026: Correlate and consume captured viewer request bodies](tickets/P-026-body-capture.md).
 
 - [P-027: Send ISO-2022-JP form control characters as the browser does](tickets/P-027-legacy-control-chars.md).
+
+- [P-028: Contain native browser traffic in scripts-on Tor viewers](tickets/P-028-tor-containment.md).

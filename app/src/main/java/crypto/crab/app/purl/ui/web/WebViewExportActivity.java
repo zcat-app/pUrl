@@ -145,7 +145,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
         dialog.show();
     }
 
-    private void resetDialog() {
+    protected void resetDialog() {
         if (dialog != null) {
             dialog.dismiss();
             dialog = null;
@@ -303,6 +303,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
         createInfoDialog(context.getString(R.string.processing_mht), false);
 
         if ("file".equalsIgnoreCase(uri.getScheme())) {
+            resetDialog(); // as for content imports: nothing is processed asynchronously here
             loadLocalFile(uri.toString(), uri.getLastPathSegment());
         }
         else {

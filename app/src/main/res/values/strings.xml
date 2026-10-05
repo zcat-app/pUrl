@@ -548,4 +548,17 @@
     <string name="native_forms_connection_unavailable">Form connection unavailable. Retry after recovery. If preparation stays stuck, close the viewer or restart the app.</string>
     <string name="native_forms_preparing_request">Preparing a native form request; body inspection is unavailable.</string>
     <string name="native_forms_sending">Sending the original form through the browser; response and redirect inspection are unavailable.</string>
+    <string name="tor_route_preparing">Routing the browser through Tor…</string>
+    <string name="tor_route_unsupported">This device\'s browser engine cannot route all of its connections through Tor. The page remains blocked.</string>
+    <string name="tor_route_busy">Another open viewer uses a different connection. Close it, then retry here. The page remains blocked.</string>
+    <string name="tor_route_failed">The browser could not be routed through Tor. The page remains blocked. Retry does not resend the page.</string>
+    <string name="tor_javascript_unavailable">JavaScript stays off in Tor viewers: this device\'s browser engine cannot disable WebRTC, which could reveal your IP address.</string>
+    <string name="tor_archive_links_preparing">Preparing the Tor route. Links from this archive to network pages are blocked until it is ready.</string>
+    <string name="tor_archive_links_failed">Links from this archive to network pages are blocked because the browser is not routed through Tor. Retry connection checks the connection and opens nothing.</string>
+    <string name="tor_archive_links_unsupported">This device\'s browser engine cannot route all of its connections through Tor. Links from this archive to network pages stay blocked.</string>
+    <string name="tor_archive_links_busy">Another open viewer uses a different connection. Close it, then retry here. Links from this archive to network pages stay blocked.</string>
+    <string name="tor_archive_links_restart">Tor is not responding. Close pURL using Force stop in Android app settings, then reopen it. Links from this archive to network pages stay blocked.</string>
+    <string name="tor_archive_scripts_wait">JavaScript is on, so this file opens only after the browser is routed through Tor. Open it again when the route is ready.</string>
+    <string name="tor_javascript_next_document">JavaScript starts with the next page or file you open in this viewer, once the Tor route is ready. The current page keeps scripts off.</string>
+    <string name="tor_archive_scripts_pending">JavaScript is on, so this file opens once the browser is routed through Tor.</string>
 </resources>

@@ -54,14 +54,19 @@ public final class NativeFormProxyCoordinator {
         this.backend = Objects.requireNonNull(backend);
     }
 
+    private static volatile NativeFormProxyCoordinator instance;
+
     public static NativeFormProxyCoordinator getInstance() {
         AndroidBackend.checkMainThread();
-        return Holder.INSTANCE;
+        if (instance == null) instance = new NativeFormProxyCoordinator(new AndroidBackend());
+        return instance;
     }
 
-    private static final class Holder {
-        private static final NativeFormProxyCoordinator INSTANCE =
-                new NativeFormProxyCoordinator(new AndroidBackend());
+    /** Instrumentation-only provider simulation; returns the previous instance for restoration. */
+    static synchronized NativeFormProxyCoordinator setInstanceForTests(final NativeFormProxyCoordinator replacement) {
+        final var previous = instance;
+        instance = replacement;
+        return previous;
     }
 
     /**

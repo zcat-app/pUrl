@@ -91,6 +91,8 @@ it must not silently retry through a direct connection. Service existence alone
 does not establish readiness. Traffic coverage must be measured before claiming
 that all WebView traffic is protected.
 
+For a viewer using Tor, the browser engine's own TCP connections that the HTTP adapter does not handle, such as WebSockets and service workers, must also use the Tor route, through the engine's proxy setting. A Tor viewer must not load network content until that route is configured; if it cannot be configured, the viewer loads no network content, shows a visible, recoverable error, and never falls back to a direct connection. A locally imported archive may still be displayed, but its links to network pages are refused until the route is ready; following one afterwards is a new user action. Because the engine's proxy setting is process-wide, while a Tor viewer is open the native connections of other open viewers also use Tor, and a viewer that needs a different native route reports a conflict instead of loading. DNS resolution, Safe Browsing lookups made by system services, and other unmeasured paths are not covered by this requirement and remain unverified.
+
 Tor startup must remain responsive and time-bounded. On failure, show a clear error
 and explicit Retry that only rechecks the connection; it must not silently replay a
 page or form. Once recovered, loading the address is a separate user action. Resume
@@ -127,11 +129,13 @@ browser containment.
 For a viewer using Tor, an enabled JavaScript preference requires an informed
 choice before page scripts execute. Recommend keeping scripts off and explain
 that some page connections can bypass Tor and reveal the user's IP address.
-JavaScript remains enableable by explicit choice, with a persistent reduced-
+JavaScript remains enableable by explicit choice, except as described below for engines that cannot remove WebRTC, with a persistent reduced-
 protection notice. Turning it off does not promise anonymity. This viewer-specific
 choice must not silently change ordinary browsing preferences. It survives that
 viewer's recreation; a new viewer requires a new choice. Cancel keeps scripts off
 without loading/replaying a page. Ordinary browsing retains its existing controls.
+
+When scripts are enabled in a Tor viewer, WebRTC is removed before page scripts run, because Tor cannot carry its UDP traffic and it can reveal the user's IP address. This removal operates at the page level and covers the measured routes; it does not guarantee protection against every possible page technique. If the browser engine cannot remove WebRTC, JavaScript stays off in Tor viewers and the viewer explains why.
 
 ### B-4 URL and archive entry modes
 

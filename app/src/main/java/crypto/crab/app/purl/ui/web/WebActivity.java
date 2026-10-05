@@ -125,6 +125,20 @@ public class WebActivity extends WebViewExportActivity {
     private boolean isImport;
     private boolean resumed;
     private boolean initialNavigationPending = true;
+    /** False when a Tor viewer's provider cannot remove WebRTC; scripts then stay off. */
+    private boolean torScriptsContainable = true;
+    /**
+     * P-028: a document committed while this Tor viewer's scripts were not chosen on never ran the
+     * WebRTC removal, so scripts may not start in it; they start with a new document instead.
+     */
+    private boolean torDocumentScriptless;
+    /** A scripted load that waits until about:blank has replaced a scriptless document. */
+    private Runnable afterTorBlank;
+    /** A scripts-on import (e.g. a picker result delivered before resume) waiting for the route. */
+    private String routePendingArchivePath;
+    private String routePendingArchiveName;
+    /** An explicit Load (not the untouched startup) waiting for the route; a pause cancels it. */
+    private boolean explicitRouteWait;
     private boolean needsExplicitLoad;
     private boolean navigationAttempted;
     private final Object navigationAdmission = new Object();
@@ -162,6 +176,10 @@ public class WebActivity extends WebViewExportActivity {
     private volatile boolean nativeFormsConsent;
     private volatile boolean nativeFormsReady;
     private volatile InetSocketAddress nativeFormsEndpoint;
+    /** Endpoint of the acquisition in progress; a refresh must not restart it (and its timeout). */
+    private InetSocketAddress nativeFormsPendingEndpoint;
+    /** Cleared by a route failure; only an explicit Retry or a resume tries the route again. */
+    private boolean routeAttemptAllowed = true;
     private boolean nativeFormsPreparing;
     private int nativeFormsFailure;
     private long nativeFormsEpoch;
@@ -198,6 +216,8 @@ public class WebActivity extends WebViewExportActivity {
         urlView = findViewById(R.id.web_url);
         loadingView = findViewById(R.id.activity_web_view_loading);
         webView = findViewById(R.id.activity_web_view);
+        // P-028: Tor viewers remove WebRTC before any page script runs.
+        torScriptsContainable = !isTorEnabled || TorBrowserContainment.install(webView);
         final TextView cookieNotice = findViewById(R.id.redirect_cookie_notice).findViewById(R.id.info_view);
         cookieNotice.setText(R.string.redirect_cookies_blocked);
         cookieNotice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -257,20 +277,24 @@ public class WebActivity extends WebViewExportActivity {
             }
         }
         findViewById(R.id.native_forms_enable).setOnClickListener(v -> {
-            if (nativeFormsReady) {
+            if (nativeFormsConsent && nativeFormsReady) {
                 nativeFormsConsent = false;
-                suspendNativeForms();
                 webView.stopLoading();
-                updateNativeFormsNotice();
-            } else if (nativeFormsConsent) refreshNativeForms();
-            else showNativeFormsConfirmation();
+                refreshNativeForms();
+            } else if (nativeFormsConsent) {
+                routeAttemptAllowed = true;
+                refreshNativeForms();
+            } else showNativeFormsConfirmation();
         });
         findViewById(R.id.native_forms_javascript).setOnClickListener(v -> showNativeScriptExplanation(true));
         findViewById(R.id.native_forms_help).setOnClickListener(v -> showNativeScriptExplanation(false));
         findViewById(R.id.tor_retry).setOnClickListener(v -> {
             initialNavigationPending = false;
-            needsExplicitLoad = true;
-            torController.retry();
+            needsExplicitLoad = !isImport;
+            if (isTorReady && !torRouteReady()) {
+                routeAttemptAllowed = true;
+                refreshNativeForms();
+            } else torController.retry();
         });
         findViewById(R.id.tor_load_page).setOnClickListener(v -> loadPageExplicitly());
         findViewById(R.id.tor_javascript_choice).setOnClickListener(v -> {
@@ -428,6 +452,7 @@ public class WebActivity extends WebViewExportActivity {
     public void onResume() {
         super.onResume();
         resumed = true;
+        routeAttemptAllowed = true;
         requestScope.resume();
         redirectHandoffs.resume();
         // Apply a preference change before a previously paused document can resume scripts.
@@ -442,9 +467,27 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     protected void onPause() {
         resumed = false;
+        if (afterTorBlank != null || explicitRouteWait) {
+            // An interrupted scripted or explicit load is not resumed automatically (B-2).
+            afterTorBlank = null;
+            explicitRouteWait = false;
+            initialNavigationPending = false;
+            needsExplicitLoad = !isImport;
+        }
+        // A pending import is the user's request for this visit; returning later does not open it.
+        dropRoutePendingArchive(false);
         suspendNativeForms();
         dismissNativeDialogs();
-        if (nativeFormsConsent) webView.stopLoading();
+        if (isTorEnabled && webView.getUrl() != null && webView.getProgress() < 100) {
+            // P-028: a navigation in flight at pause may leave a document whose containment is
+            // uncertain, so scripts wait for a new document and loading is an explicit action.
+            // (A WebView that has never loaded anything has no document and may report progress 0.)
+            torDocumentScriptless = true;
+            initialNavigationPending = false;
+            needsExplicitLoad = !isImport;
+        }
+        // Tor: no navigation may commit while scripts are paused off (it would miss the WebRTC removal).
+        if (nativeFormsConsent || isTorEnabled) webView.stopLoading();
         retireCaptures();
         redirectHandoffs.pause();
         requestScope.pause();
@@ -504,6 +547,9 @@ public class WebActivity extends WebViewExportActivity {
         if (snapshot.state == TorController.State.FAILED) {
             initialNavigationPending = false;
             needsExplicitLoad = !isImport;
+            afterTorBlank = null;
+            explicitRouteWait = false;
+            dropRoutePendingArchive(true);
             redirectCookieNotices.cancelNavigation();
             hideCookieNotice();
             webView.stopLoading();
@@ -543,7 +589,14 @@ public class WebActivity extends WebViewExportActivity {
         retry.setVisibility(GONE);
         load.setVisibility(GONE);
         panel.setVisibility(GONE);
-        if (isImport) return;
+        if (isImport) {
+            // P-028: the archive itself is local; only its network links wait for the Tor route.
+            if (!isTorEnabled || torRouteReady()) return;
+            panel.setVisibility(VISIBLE);
+            message.setText(routeBlockedMessage(snapshot));
+            if (routeFailed(snapshot)) retry.setVisibility(VISIBLE);
+            return;
+        }
         if (isTorEnabled && !isTorReady) {
             panel.setVisibility(VISIBLE);
             loadingView.setVisibility(GONE);
@@ -556,12 +609,38 @@ public class WebActivity extends WebViewExportActivity {
                         ? R.string.tor_timeout : R.string.tor_unavailable);
                 retry.setVisibility(VISIBLE);
             }
+        } else if (isTorEnabled && !torRouteReady()) {
+            panel.setVisibility(VISIBLE);
+            loadingView.setVisibility(GONE);
+            message.setText(routeBlockedMessage(snapshot));
+            if (routeFailed(snapshot)) retry.setVisibility(VISIBLE);
         } else if (needsExplicitLoad) {
             panel.setVisibility(VISIBLE);
             loadingView.setVisibility(GONE);
             message.setText(isTorEnabled ? R.string.tor_ready_load_explicitly : R.string.page_load_explicitly);
             load.setVisibility(VISIBLE);
         }
+    }
+
+    /** True when the Tor route is not merely preparing: only an explicit Retry (or resume) tries again. */
+    private boolean routeFailed(final TorController.Snapshot snapshot) {
+        if (snapshot.state == TorController.State.STARTING) return false;
+        return snapshot.state != TorController.State.READY || nativeFormsFailure != 0;
+    }
+
+    /** Explains why a Tor viewer's network loads are blocked; archive viewers keep showing the archive. */
+    private int routeBlockedMessage(final TorController.Snapshot snapshot) {
+        if (isImport) {
+            if (snapshot.state == TorController.State.FAILED
+                    && snapshot.failure == TorController.Failure.RESTART_REQUIRED) return R.string.tor_archive_links_restart;
+            if (!routeFailed(snapshot)) return R.string.tor_archive_links_preparing;
+            return nativeFormsFailure == R.string.native_forms_unsupported ? R.string.tor_archive_links_unsupported
+                    : nativeFormsFailure == R.string.native_forms_busy ? R.string.tor_archive_links_busy
+                    : R.string.tor_archive_links_failed;
+        }
+        return nativeFormsFailure == R.string.native_forms_unsupported ? R.string.tor_route_unsupported
+                : nativeFormsFailure == R.string.native_forms_busy ? R.string.tor_route_busy
+                : routeFailed(snapshot) ? R.string.tor_route_failed : R.string.tor_route_preparing;
     }
 
     private RequestInspectorWebViewClient getTorWebViewClient(final WebView webView, final boolean withTor) {
@@ -581,6 +660,13 @@ public class WebActivity extends WebViewExportActivity {
                     // Browser callbacks cannot grant authority to fetch a reserved target.
                     if (hasRedirectMarker(request.getRequestHeaders())
                             || redirectHandoffs.requiresFetchToken(request.getUrl().toString())) return false;
+                    final String scheme = request.getUrl().getScheme();
+                    if (isTorEnabled && !torRouteReady()
+                            && ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
+                        // P-028: e.g. a link from an imported archive must wait for the Tor route.
+                        Toast.makeText(context, routeBlockedMessage(torController.snapshot()), Toast.LENGTH_LONG).show();
+                        return true;
+                    }
                     url = request.getUrl().toString();
                     urlView.setText(url);
                     prepareCookieNavigation(url);
@@ -792,6 +878,13 @@ public class WebActivity extends WebViewExportActivity {
                         super.onPageFinished(view, url);
                         WebActivity.this.runOnUiThread(() -> {
                             if (isSafeContext(context)) {
+                                if (afterTorBlank != null && resumed && "about:blank".equals(url)) {
+                                    final Runnable then = afterTorBlank;
+                                    afterTorBlank = null;
+                                    torDocumentScriptless = false;
+                                    then.run();
+                                    return;
+                                }
                                 if (loadingView.getVisibility() != GONE) {
                                     loadingView.setVisibility(GONE);
                                     webView.setVisibility(VISIBLE);
@@ -808,6 +901,14 @@ public class WebActivity extends WebViewExportActivity {
                         shouldDrop = false;
                         pageLoaded = true;
                     }
+                }
+
+                @Override
+                public void doUpdateVisitedHistory(final WebView view, final String url, final boolean isReload) {
+                    super.doUpdateVisitedHistory(view, url, isReload);
+                    // P-028: a document committed while scripts are off (choice, pause or a pending
+                    // route) never ran the WebRTC removal; scripts may only start in a new document.
+                    if (isTorEnabled && !view.getSettings().getJavaScriptEnabled()) torDocumentScriptless = true;
                 }
 
                 @Override
@@ -848,6 +949,9 @@ public class WebActivity extends WebViewExportActivity {
         checkRequestActive(work);
         if (withTor && (torController.requireReadyClient() != client
                 || torController.snapshot().generation != generation)) throw new IOException("Tor connection changed");
+        // P-028: nothing network-bound (e.g. an archive's iframe) loads before this viewer's Tor route.
+        if (withTor && (!nativeFormsReady || !java.util.Objects.equals(nativeFormsEndpoint, nativeFormEndpoint())))
+            throw new IOException("Tor browser route not ready");
     }
 
     private void requestUi(final ViewerRequestScope.Handle work, final Runnable update) {
@@ -997,7 +1101,13 @@ public class WebActivity extends WebViewExportActivity {
         lastJavaScriptPreference = globalJavaScript;
         final boolean requestedJavaScript = wantsJavaScript();
         if (isTorEnabled && !requestedJavaScript) torJavaScriptChoice = JS_UNDECIDED;
-        final var allowJsAndOthers = requestedJavaScript && (!isTorEnabled || torJavaScriptChoice == JS_ON);
+        // Scripts-off states mark the document; while the initial choice is pending, a document that
+        // commits anyway (e.g. a link) is marked at commit by doUpdateVisitedHistory.
+        if (isTorEnabled && !torScriptsRequested() && !needsTorJavaScriptChoice()) torDocumentScriptless = true;
+        // Tor scripts also need the native route (P-028) and a document that started with containment.
+        final var allowJsAndOthers = requestedJavaScript && (!isTorEnabled
+                || (torJavaScriptChoice == JS_ON && torRouteReady() && !torDocumentScriptless))
+                && torScriptsContainable;
         effectiveJavaScriptEnabled = allowJsAndOthers;
         final var settings = webView.getSettings();
         if (isTorEnabled || !allowJsAndOthers) settings.setJavaScriptEnabled(false);
@@ -1017,9 +1127,10 @@ public class WebActivity extends WebViewExportActivity {
         final View scriptPanel = findViewById(R.id.tor_javascript_panel);
         scriptPanel.setVisibility(isTorEnabled ? VISIBLE : GONE);
         final TextView scriptNotice = findViewById(R.id.tor_javascript_notice);
-        scriptNotice.setText(allowJsAndOthers ? R.string.tor_javascript_reduced_protection
-                : R.string.tor_javascript_off_notice);
-        findViewById(R.id.tor_javascript_choice).setVisibility(isTorEnabled && requestedJavaScript ? VISIBLE : GONE);
+        scriptNotice.setText(!torScriptsContainable ? R.string.tor_javascript_unavailable
+                : allowJsAndOthers ? R.string.tor_javascript_reduced_protection
+                : torScriptsRequested() ? R.string.tor_javascript_next_document : R.string.tor_javascript_off_notice);
+        findViewById(R.id.tor_javascript_choice).setVisibility(isTorEnabled && requestedJavaScript && torScriptsContainable ? VISIBLE : GONE);
         if (isImport) settings.setAllowFileAccess(true);
         refreshNativeForms();
     }
@@ -1040,10 +1151,11 @@ public class WebActivity extends WebViewExportActivity {
     /** Consent authorizes future submissions only; neither this method nor callbacks navigate. */
     private void refreshNativeForms() {
         if (webView == null) return;
-        if (isImport || effectiveJavaScriptEnabled || !resumed || !nativeFormsConsent || needsTorJavaScriptChoice()) {
+        if (!routeLeaseWanted()) {
             suspendNativeForms();
             if (effectiveJavaScriptEnabled && resumed) webView.getSettings().setBlockNetworkLoads(false);
             updateNativeFormsNotice();
+            updateTorPanel();
             return;
         }
         final InetSocketAddress endpoint;
@@ -1057,17 +1169,26 @@ public class WebActivity extends WebViewExportActivity {
         }
         if (nativeFormsReady && java.util.Objects.equals(nativeFormsEndpoint, endpoint)
                 && nativeFormsProxy.isOwnerReady(webView, endpoint)) {
+            applyNativeLoadBlock();
             updateNativeFormsNotice();
+            return;
+        }
+        // Tor updates arrive repeatedly: keep an acquisition (and its timeout) already in progress,
+        // and keep a failed route failed until an explicit Retry or a resume.
+        if ((nativeFormsPreparing && java.util.Objects.equals(nativeFormsPendingEndpoint, endpoint))
+                || (nativeFormsFailure != 0 && !routeAttemptAllowed)) {
+            updateNativeFormsNotice();
+            updateTorPanel();
             return;
         }
         suspendNativeForms();
         nativeFormsFailure = 0;
         nativeFormsPreparing = true;
+        nativeFormsPendingEndpoint = endpoint;
         final long epoch = nativeFormsEpoch;
         nativeFormsProxy.acquire(webView, endpoint, new NativeFormProxyCoordinator.Callback() {
             @Override public void acquired() {
-                if (epoch != nativeFormsEpoch || !resumed || !nativeFormsConsent
-                        || effectiveJavaScriptEnabled || !isSafeContext(context)) return;
+                if (epoch != nativeFormsEpoch || !routeLeaseWanted() || !isSafeContext(context)) return;
                 try {
                     if (!java.util.Objects.equals(endpoint, nativeFormEndpoint())
                             || !nativeFormsProxy.isOwnerReady(webView, endpoint)) throw new IOException("Route changed");
@@ -1075,11 +1196,21 @@ public class WebActivity extends WebViewExportActivity {
                     nativeFormsReady = true;
                     nativeFormsPreparing = false;
                     nativeFormsHandler.removeCallbacks(nativeFormsTimeout);
-                    webView.getSettings().setBlockNetworkLoads(false);
+                    // Scripts chosen for a contained document may run once the route is ready.
+                    if (isTorEnabled && torScriptsRequested()) {
+                        markInFlightDocumentScriptless();
+                        configureViewer();
+                    }
+                    applyNativeLoadBlock();
                     updateNativeFormsNotice();
+                    updateTorPanel();
+                    loadInitialPageIfReady();
+                    loadRoutePendingArchive();
                 } catch (IOException changed) {
                     suspendNativeForms();
                     nativeFormsFailure = R.string.native_forms_connection_unavailable;
+                    routeAttemptAllowed = false;
+                    cancelPendingTorNavigation();
                     updateNativeFormsNotice();
                 }
             }
@@ -1089,17 +1220,70 @@ public class WebActivity extends WebViewExportActivity {
                 nativeFormsFailure = reason == NativeFormProxyCoordinator.Failure.UNSUPPORTED
                         ? R.string.native_forms_unsupported : reason == NativeFormProxyCoordinator.Failure.BUSY
                         ? R.string.native_forms_busy : R.string.native_forms_connection_unavailable;
+                routeAttemptAllowed = false;
+                cancelPendingTorNavigation();
                 updateNativeFormsNotice();
+                updateTorPanel();
             }
         });
         nativeFormsTimeout = () -> {
             if (epoch != nativeFormsEpoch || nativeFormsReady) return;
             suspendNativeForms();
             nativeFormsFailure = R.string.native_forms_connection_unavailable;
+            routeAttemptAllowed = false;
+            cancelPendingTorNavigation();
             updateNativeFormsNotice();
+            updateTorPanel();
         };
         nativeFormsHandler.postDelayed(nativeFormsTimeout, 10_000);
         updateNativeFormsNotice();
+    }
+
+    /** Native loads stay blocked in scripts-off viewers unless consented forms have a ready route. */
+    private void applyNativeLoadBlock() {
+        if (webView == null) return;
+        webView.getSettings().setBlockNetworkLoads(!effectiveJavaScriptEnabled && !(nativeFormsConsent && nativeFormsReady));
+    }
+
+    /** P-028: every Tor viewer routes native browser TCP through Tor; direct viewers only for consented forms. */
+    private boolean routeLeaseWanted() {
+        if (!resumed) return false;
+        // Archive viewers can follow links to network pages, so a Tor archive viewer is contained too.
+        if (isTorEnabled) return true;
+        return !isImport && nativeFormsConsent && !effectiveJavaScriptEnabled && !needsTorJavaScriptChoice();
+    }
+
+    /** After a route failure, a later recovery must not load by itself (B-2): require explicit Load. */
+    private void cancelPendingTorNavigation() {
+        if (!isTorEnabled) return;
+        initialNavigationPending = false;
+        needsExplicitLoad = !isImport;
+        afterTorBlank = null;
+        explicitRouteWait = false;
+        dropRoutePendingArchive(true);
+    }
+
+    /** Retry only rechecks the route (B-2): a failed route drops a pending import, with feedback. */
+    private void dropRoutePendingArchive(final boolean notify) {
+        if (routePendingArchivePath == null) return;
+        routePendingArchivePath = null;
+        routePendingArchiveName = null;
+        if (notify && isSafeContext(context)) Toast.makeText(context, R.string.tor_archive_scripts_wait, Toast.LENGTH_LONG).show();
+    }
+
+    /** Opens the import that waited for the route, once it is granted while this viewer is resumed. */
+    private void loadRoutePendingArchive() {
+        if (routePendingArchivePath == null || !resumed || !torRouteReady()) return;
+        final String path = routePendingArchivePath;
+        final String name = routePendingArchiveName;
+        routePendingArchivePath = null;
+        routePendingArchiveName = null;
+        loadLocalFile(path, name);
+    }
+
+    /** P-028: a Tor viewer may navigate only once its native route lease is ready. */
+    private boolean torRouteReady() {
+        return !isTorEnabled || (nativeFormsReady && nativeFormsProxy.isOwnerReady(webView, nativeFormsEndpoint));
     }
 
     private InetSocketAddress nativeFormEndpoint() throws IOException {
@@ -1127,10 +1311,11 @@ public class WebActivity extends WebViewExportActivity {
         if (notice == null) return;
         notice.setVisibility(!isImport && !effectiveJavaScriptEnabled ? VISIBLE : GONE);
         final TextView message = findViewById(R.id.native_forms_status);
-        message.setText(nativeFormsReady ? R.string.native_forms_enabled : nativeFormsFailure != 0
-                ? nativeFormsFailure : nativeFormsPreparing ? R.string.native_forms_preparing : R.string.native_forms_blocked);
+        final boolean formsActive = nativeFormsConsent && nativeFormsReady;
+        message.setText(formsActive ? R.string.native_forms_enabled : nativeFormsConsent && nativeFormsFailure != 0
+                ? nativeFormsFailure : nativeFormsConsent && nativeFormsPreparing ? R.string.native_forms_preparing : R.string.native_forms_blocked);
         final Button enable = findViewById(R.id.native_forms_enable);
-        enable.setText(nativeFormsReady ? R.string.native_forms_disable : nativeFormsConsent
+        enable.setText(formsActive ? R.string.native_forms_disable : nativeFormsConsent
                 ? R.string.native_forms_retry : R.string.native_forms_enable);
         enable.setEnabled(!nativeFormsPreparing);
     }
@@ -1167,6 +1352,7 @@ public class WebActivity extends WebViewExportActivity {
                 wakeRequestWaiters();
                 sessionJavaScriptEnabled = true;
                 if (isTorEnabled) torJavaScriptChoice = JS_ON;
+                markInFlightDocumentScriptless();
                 configureViewer();
                 Toast.makeText(context, R.string.native_forms_javascript_reload, Toast.LENGTH_LONG).show();
             }).setNegativeButton(android.R.string.cancel, null);
@@ -1193,6 +1379,7 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     protected void restCalls(final boolean withTor) {
         if (!isSafeContext(context) || isImport) return;
+        final boolean startup = initialNavigationPending && !navigationAttempted;
         if (needsTorJavaScriptChoice()) {
             showTorJavaScriptChoice();
             return;
@@ -1208,7 +1395,19 @@ public class WebActivity extends WebViewExportActivity {
             }
         }
         configureViewer();
+        if (withTor && !torRouteReady()) {
+            // The lease callback continues this requested navigation; nothing loads directly.
+            initialNavigationPending = true;
+            if (!startup) explicitRouteWait = true;
+            updateTorPanel();
+            return;
+        }
+        if (withTor && torDocumentScriptless && torScriptsRequested()) {
+            replaceScriptlessDocument(() -> restCalls(withTor));
+            return;
+        }
         initialNavigationPending = false;
+        explicitRouteWait = false;
         needsExplicitLoad = false;
         navigationAttempted = true;
         updateTorPanel();
@@ -1228,8 +1427,34 @@ public class WebActivity extends WebViewExportActivity {
         }
     }
 
+    /**
+     * P-028: before scripts may switch on for the current document (route grant, choice), a
+     * navigation still in flight with scripts off could commit without the WebRTC removal before
+     * its commit callback arrives; its document then counts as scriptless.
+     */
+    private void markInFlightDocumentScriptless() {
+        // A WebView that has never loaded anything has no document (and may report progress 0).
+        if (isTorEnabled && webView.getUrl() != null && !webView.getSettings().getJavaScriptEnabled()
+                && webView.getProgress() < 100) torDocumentScriptless = true;
+    }
+
+    /** The user chose scripts for this Tor viewer and the engine can remove WebRTC. */
+    private boolean torScriptsRequested() {
+        return isTorEnabled && torScriptsContainable && wantsJavaScript() && torJavaScriptChoice == JS_ON;
+    }
+
+    /**
+     * P-028: replace a scriptless document with about:blank while scripts are still off, then run
+     * the requested load; the old document never runs scripts without the WebRTC removal.
+     */
+    private void replaceScriptlessDocument(final Runnable then) {
+        afterTorBlank = then;
+        webView.stopLoading();
+        webView.loadUrl("about:blank");
+    }
+
     private boolean needsTorJavaScriptChoice() {
-        return isTorEnabled && wantsJavaScript()
+        return isTorEnabled && torScriptsContainable && wantsJavaScript()
                 && torJavaScriptChoice == JS_UNDECIDED;
     }
 
@@ -1266,6 +1491,7 @@ public class WebActivity extends WebViewExportActivity {
             initialNavigationPending = false;
             needsExplicitLoad = !isImport;
         }
+        markInFlightDocumentScriptless();
         configureViewer();
         updateTorPanel();
         // An informed choice can complete the original untouched startup, never replay a loaded page.
@@ -1562,6 +1788,25 @@ public class WebActivity extends WebViewExportActivity {
             return;
         }
         configureViewer();
+        if (torScriptsRequested() && !torRouteReady()) {
+            // P-028: imported page code could open native connections before the Tor route exists.
+            // The user's import waits for the route (a picker result arrives before resume, while the
+            // lease is suspended); a failed Tor connection refuses it, so Retry never opens it.
+            resetDialog();
+            if (torController.snapshot().state != TorController.State.FAILED) {
+                routePendingArchivePath = filePath;
+                routePendingArchiveName = fileName;
+                Toast.makeText(context, R.string.tor_archive_scripts_pending, Toast.LENGTH_LONG).show();
+            } else {
+                Toast.makeText(context, R.string.tor_archive_scripts_wait, Toast.LENGTH_LONG).show();
+            }
+            updateTorPanel();
+            return;
+        }
+        if (torScriptsRequested() && torDocumentScriptless) {
+            replaceScriptlessDocument(() -> loadLocalFile(filePath, fileName));
+            return;
+        }
         findViewById(R.id.open_archive).setVisibility(GONE);
         webView.setVisibility(VISIBLE);
         prepareCookieNavigation(filePath);

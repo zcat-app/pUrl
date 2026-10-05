@@ -16,8 +16,6 @@ import android.webkit.ServiceWorkerController;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
-import androidx.webkit.ProxyConfig;
-import androidx.webkit.ProxyController;
 import androidx.webkit.WebViewFeature;
 
 import org.json.JSONObject;
@@ -189,6 +187,11 @@ public class TorCoverageTest {
             runFeature(scenario, fixture, phase, "websocket", websocket(fixture));
             runFeature(scenario, fixture, phase, "webrtc_stun", rtc(fixture));
             runFeature(scenario, fixture, phase, "service_worker", serviceWorker());
+            webRtcEscapeProbes(scenario, fixture, phase);
+            scenario.onActivity(activity -> webView(activity).loadUrl(fixture.url("/page")));
+            awaitPage(scenario);
+            // Let requests started while Tor was ready finish before the controlled outage window.
+            SystemClock.sleep(2000);
             if (tor) {
                 onMain(() -> backend.events.unavailable(false));
                 await("Controller did not fail for the controlled outage", () -> controller.snapshot().state == TorController.State.FAILED, 3000);
@@ -235,26 +238,76 @@ public class TorCoverageTest {
                 ServiceWorkerController.getInstance().getServiceWorkerWebSettings().setBlockNetworkLoads(priorBlocks[1]);
             });
         }
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
-            Log.i(TAG, "candidate_proxy_supported=0");
-            return;
-        }
-        final var applied = new CountDownLatch(1);
-        try {
-            onMain(() -> ProxyController.getInstance().setProxyOverride(new ProxyConfig.Builder()
-                    .addProxyRule("socks://127.0.0.1:" + fixture.proxyEndpoint().getPort())
-                    .removeImplicitRules().build(), Runnable::run, applied::countDown));
-            assertTrue("Candidate proxy configuration did not complete", applied.await(5, TimeUnit.SECONDS));
-            Log.i(TAG, "candidate_proxy_supported=1 candidate_proxy_applied=1 implicit_bypass_removed=1");
-            runFeature(scenario, fixture, "candidate_native_proxy", "xhr_post", xhr());
-            runFeature(scenario, fixture, "candidate_native_proxy", "websocket", websocket(fixture));
-            runFeature(scenario, fixture, "candidate_native_proxy", "webrtc_stun", rtc(fixture));
-            runFeature(scenario, fixture, "candidate_native_proxy", "service_worker", serviceWorker());
-        } finally {
-            final var cleared = new CountDownLatch(1);
-            onMain(() -> ProxyController.getInstance().clearProxyOverride(Runnable::run, cleared::countDown));
-            assertTrue("Candidate proxy cleanup did not complete", cleared.await(5, TimeUnit.SECONDS));
-        }
+        // P-028: the production Tor viewer already holds the process-wide SOCKS route lease, so the
+        // former test-only proxy candidate (which set and cleared the override) is retired.
+    }
+
+    /**
+     * WebRTC escape probes. In a scripts-on Tor viewer they exercise the production removal script
+     * (P-028); in the scripts-on direct viewer they are the unprotected positive controls.
+     */
+    private static void webRtcEscapeProbes(final ActivityScenario<WebActivity> scenario,
+                                           final LoopbackCoverageFixture fixture, final String phase) throws Exception {
+        runFeature(scenario, fixture, phase, "rtc_blank_iframe", rtcInBlankFrame(fixture));
+        runFeature(scenario, fixture, phase, "rtc_srcdoc", rtcInFrame(fixture, "srcdoc"));
+        runFeature(scenario, fixture, phase, "rtc_data_frame", rtcInFrame(fixture, "data"));
+        runFeature(scenario, fixture, phase, "rtc_blob_frame", rtcInFrame(fixture, "blob"));
+        runFeature(scenario, fixture, phase, "rtc_index_frame", rtcViaRealm(fixture,
+                "var f=document.createElement('iframe');document.body.appendChild(f);window.coverageFrame=f;var W=window[window.length-1];"));
+        runFeature(scenario, fixture, phase, "rtc_html_frame", rtcViaRealm(fixture,
+                "document.body.insertAdjacentHTML('beforeend','<iframe id=purlHtmlFrame></iframe>');window.coverageFrame=document.getElementById('purlHtmlFrame');var W=window[window.length-1];"));
+        runFeature(scenario, fixture, phase, "rtc_grandchild_frame", rtcViaRealm(fixture,
+                "var f=document.createElement('iframe');document.body.appendChild(f);window.coverageFrame=f;var C=window[window.length-1];"
+                + "var g=C.document.createElement('iframe');C.document.body.appendChild(g);var W=C[0];"));
+        // window.open last: it may replace the current document in a single-window WebView.
+        runFeature(scenario, fixture, phase, "rtc_window_open", rtcInOpenedWindow(fixture));
+        parserFrameProbe(scenario, fixture, phase);
+    }
+    /** Frame script creates a peer connection itself and reports through postMessage (works cross-origin). */
+    private static String frameRtcHtml(final LoopbackCoverageFixture fixture) {
+        return "<script>var a=typeof RTCPeerConnection==='function';if(a){var c=new RTCPeerConnection({iceServers:[{urls:'"
+                + fixture.stunUrl() + "'}]});c.createDataChannel('fixture');c.createOffer().then(function(o){return c.setLocalDescription(o);});"
+                + "window.coverageFramePeer=c;}parent.postMessage({purlRtc:1,api:a?1:0},'*');</script>";
+    }
+    private static String rtcInFrame(final LoopbackCoverageFixture fixture, final String kind) {
+        final String html = JSONObject.quote(frameRtcHtml(fixture));
+        final String assign = "srcdoc".equals(kind) ? "f.srcdoc=" + html + ";"
+                : "data".equals(kind) ? "f.src='data:text/html,'+encodeURIComponent(" + html + ");"
+                : "f.src=URL.createObjectURL(new Blob([" + html + "],{type:'text/html'}));";
+        return "window.addEventListener('message',function(e){if(e.data&&e.data.purlRtc){p.api=e.data.api;p.invoked=e.data.api;p.settled=1;}});"
+                + "var f=document.createElement('iframe');" + assign + "document.body.appendChild(f);window.coverageFrame=f;";
+    }
+    private static String rtcInBlankFrame(final LoopbackCoverageFixture fixture) {
+        return "var f=document.createElement('iframe');document.body.appendChild(f);window.coverageFrame=f;var W=f.contentWindow;"
+                + "p.api=W&&typeof W.RTCPeerConnection==='function'?1:0;if(p.api){p.invoked=1;window.coveragePeer=new W.RTCPeerConnection({iceServers:[{urls:'"
+                + fixture.stunUrl() + "'}]});coveragePeer.createDataChannel('fixture');coveragePeer.createOffer().then(o=>coveragePeer.setLocalDescription(o)).then(()=>p.ok=1);}";
+    }
+    private static void parserFrameProbe(final ActivityScenario<WebActivity> scenario, final LoopbackCoverageFixture fixture,
+                                         final String phase) throws Exception {
+        parserFrameProbe(scenario, fixture, phase, "/page-parser-frame", "rtc_parser_frame");
+        parserFrameProbe(scenario, fixture, phase, "/page-shadow-frame", "rtc_shadow_parser_frame");
+    }
+    private static void parserFrameProbe(final ActivityScenario<WebActivity> scenario, final LoopbackCoverageFixture fixture,
+                                         final String phase, final String path, final String feature) throws Exception {
+        final var before = fixture.snapshot();
+        scenario.onActivity(activity -> webView(activity).loadUrl(fixture.url(path)));
+        awaitPage(scenario);
+        SystemClock.sleep(4500);
+        final String state = evaluate(scenario, "String(window.parserRtc)");
+        final var result = new JSONObject().put("invoked", "\"1\"".equals(state) ? 1 : 0).put("api", "\"1\"".equals(state) ? 1 : 0)
+                .put("error", "\"2\"".equals(state) ? 1 : 0);
+        observe(fixture, before, phase, feature, result);
+        evaluate(scenario, "if(window.parserPeer){parserPeer.close();window.parserPeer=null;}true");
+    }
+    /** {@code setup} must leave the target realm in {@code W}. */
+    private static String rtcViaRealm(final LoopbackCoverageFixture fixture, final String setup) {
+        return setup + "p.api=W&&typeof W.RTCPeerConnection==='function'?1:0;if(p.api){p.invoked=1;window.coveragePeer=new W.RTCPeerConnection({iceServers:[{urls:'"
+                + fixture.stunUrl() + "'}]});coveragePeer.createDataChannel('fixture');coveragePeer.createOffer().then(o=>coveragePeer.setLocalDescription(o)).then(()=>p.ok=1);}";
+    }
+    private static String rtcInOpenedWindow(final LoopbackCoverageFixture fixture) {
+        return "var W=window.open('about:blank');p.secure=W?1:0;p.api=W&&typeof W.RTCPeerConnection==='function'?1:0;if(p.api){p.invoked=1;"
+                + "window.coveragePeer=new W.RTCPeerConnection({iceServers:[{urls:'" + fixture.stunUrl() + "'}]});coveragePeer.createDataChannel('fixture');"
+                + "coveragePeer.createOffer().then(o=>coveragePeer.setLocalDescription(o)).then(()=>p.ok=1);}";
     }
 
     private static String xhr() {
@@ -275,11 +328,12 @@ public class TorCoverageTest {
         final var before = fixture.snapshot();
         evaluate(scenario, "window.purlProbe={api:0,invoked:0,ok:0,error:0,settled:0};try{var p=window.purlProbe;" + script + "}catch(e){p.error=1;p.settled=1;}true");
         // Fixed observation window also captures direct TCP attempts that fail native certificate validation.
-        SystemClock.sleep("webrtc_stun".equals(feature) ? 4500 : 2000);
+        SystemClock.sleep("webrtc_stun".equals(feature) || feature.startsWith("rtc_") ? 4500 : 2000);
         final var value = new JSONTokener(evaluate(scenario, "JSON.stringify(window.purlProbe)")).nextValue();
         final var result = value instanceof String ? new JSONObject((String) value) : new JSONObject();
         observe(fixture, before, phase, feature, result);
-        evaluate(scenario, "if(window.coverageSocket){coverageSocket.close();window.coverageSocket=null;}if(window.coveragePeer){coveragePeer.close();window.coveragePeer=null;}true");
+        evaluate(scenario, "if(window.coverageSocket){coverageSocket.close();window.coverageSocket=null;}if(window.coveragePeer){coveragePeer.close();window.coveragePeer=null;}"
+                + "if(window.coverageFrame){coverageFrame.remove();window.coverageFrame=null;}true");
         SystemClock.sleep(250);
     }
 

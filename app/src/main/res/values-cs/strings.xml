@@ -551,4 +551,17 @@
     <string name="native_forms_connection_unavailable">Připojení pro formuláře není dostupné. Po obnovení to zkuste znovu. Pokud příprava zůstane zaseknutá, zavřete okno nebo restartujte aplikaci.</string>
     <string name="native_forms_preparing_request">Připravuji požadavek formuláře; kontrola těla není dostupná.</string>
     <string name="native_forms_sending">Odesílám původní formulář přes prohlížeč; kontrola odpovědí a přesměrování není dostupná.</string>
+    <string name="tor_route_preparing">Směrování prohlížeče přes Tor…</string>
+    <string name="tor_route_unsupported">Prohlížečové jádro tohoto zařízení neumí směrovat všechna svá spojení přes Tor. Stránka zůstává zablokovaná.</string>
+    <string name="tor_route_busy">Jiný otevřený prohlížeč používá jiné spojení. Zavřete ho a zkuste to zde znovu. Stránka zůstává zablokovaná.</string>
+    <string name="tor_route_failed">Prohlížeč se nepodařilo nasměrovat přes Tor. Stránka zůstává zablokovaná. Opakování stránku znovu neodešle.</string>
+    <string name="tor_javascript_unavailable">JavaScript zůstává v prohlížečích přes Tor vypnutý: prohlížečové jádro tohoto zařízení neumí vypnout WebRTC, které by mohlo odhalit vaši IP adresu.</string>
+    <string name="tor_archive_links_preparing">Připravuje se směrování přes Tor. Odkazy z tohoto archivu na webové stránky jsou do té doby zablokované.</string>
+    <string name="tor_archive_links_failed">Odkazy z tohoto archivu na webové stránky jsou zablokované, protože prohlížeč není směrován přes Tor. Tlačítko „Znovu ověřit připojení“ ověří připojení a nic neotevře.</string>
+    <string name="tor_archive_links_unsupported">Prohlížečové jádro tohoto zařízení nedokáže směrovat všechna svá připojení přes Tor. Odkazy z tohoto archivu na webové stránky zůstávají zablokované.</string>
+    <string name="tor_archive_links_busy">Jiný otevřený prohlížeč používá jiné připojení. Zavřete ho a zkuste to zde znovu. Odkazy z tohoto archivu na webové stránky zůstávají zablokované.</string>
+    <string name="tor_archive_links_restart">Tor neodpovídá. V nastavení aplikací Androidu vynuťte ukončení pURL a znovu jej otevřete. Odkazy z tohoto archivu na webové stránky zůstávají zablokované.</string>
+    <string name="tor_archive_scripts_wait">JavaScript je zapnutý, proto se tento soubor otevře až po nasměrování prohlížeče přes Tor. Otevřete ho znovu, až bude směrování připravené.</string>
+    <string name="tor_javascript_next_document">JavaScript se spustí s další stránkou nebo souborem, které v tomto prohlížeči otevřete, jakmile bude směrování přes Tor připravené. Aktuální stránka zůstává bez skriptů.</string>
+    <string name="tor_archive_scripts_pending">JavaScript je zapnutý, proto se tento soubor otevře, jakmile bude prohlížeč nasměrován přes Tor.</string>
 </resources>

@@ -160,7 +160,8 @@ HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
   The captured body is the entry list as it stands when `formdata` dispatch ends (the
   browser's clone): wrapped `FormData` `append`/`set`/`delete` calls during dispatch
   update it, later edits do not, and a change through an unobserved route fails capture.
-  UTF-16 documents and labels submit UTF-8, as HTML requires.
+  UTF-16 documents and labels submit UTF-8, as HTML requires. Under ISO-2022-JP, ESC/SO/SI
+  are sent as `&#65533;`, matching that encoder's error handling ([P-027](plan/tickets/P-027-legacy-control-chars.md)).
   The candidate preserves UTF-8 URL-encoded/text/plain and byte-identical ASCII
   legacy forms, including charset-list selection. General non-ASCII legacy/file
   preservation remains unverified; this description does not approve a capability

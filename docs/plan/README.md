@@ -83,3 +83,5 @@ board; each ticket owns its status, and Git records its history.
 - [P-025: Deliver supported redirects under their destination identity](tickets/P-025-redirect-identity.md).
 
 - [P-026: Correlate and consume captured viewer request bodies](tickets/P-026-body-capture.md).
+
+- [P-027: Send ISO-2022-JP form control characters as the browser does](tickets/P-027-legacy-control-chars.md).

@@ -1029,9 +1029,14 @@ assertEquals("The new rejected body must not reach transport", before, fixture.r
     }
 
     @Test public void asciiLegacyFormsAndUtf8SelectedFromCharsetListsPreserveSuccessfulBodies() throws Exception {
-        final String[] labels = {"ISO-8859-1", "windows-1252", "UTF-8 ISO-8859-1", "UTF-8,ISO-8859-1", "not-a-charset UTF-8"};
-        final String[] values = {"plain + & =", "plain + & =", "café", "café", "café"};
-        final String[] expected = {"q=plain+%2B+%26+%3D", "q=plain+%2B+%26+%3D", "q=caf%C3%A9", "q=caf%C3%A9", "q=caf%C3%A9"};
+        // ISO-2022-JP encodes ESC/SO/SI as errors, sent as U+FFFD character references (P-027);
+        // other legacy encoders keep ASCII control characters byte-identical.
+        final String[] labels = {"ISO-8859-1", "windows-1252", "UTF-8 ISO-8859-1", "UTF-8,ISO-8859-1", "not-a-charset UTF-8",
+                "ISO-2022-JP", "ISO-2022-JP", "Shift_JIS"};
+        final String[] values = {"plain + & =", "plain + & =", "café", "café", "café",
+                "\u001Ba\u000Eb\u000F", "plain", "\u001Bx\u000E"};
+        final String[] expected = {"q=plain+%2B+%26+%3D", "q=plain+%2B+%26+%3D", "q=caf%C3%A9", "q=caf%C3%A9", "q=caf%C3%A9",
+                "q=%26%2365533%3Ba%26%2365533%3Bb%26%2365533%3B", "q=plain", "q=%1Bx%0E"};
         try (final var fixture = fixture()) {
             for (final boolean proxied : new boolean[]{false, true}) {
                 select(fixture, proxied);
@@ -1055,6 +1060,16 @@ assertEquals("The new rejected body must not reach transport", before, fixture.r
                         assertNoInternalHeaders(receipt);
                     }
                     assertEquals(labels.length, since(fixture, before).size());
+                    // text/plain uses the same ISO-2022-JP error handling.
+                    final String plainPath = "/p026/charset/plain";
+                    evaluate(scenario, "var f=document.getElementById('charsetForm');f.action=" + JSONObject.quote(plainPath)
+                            + ";f.enctype='text/plain';f.acceptCharset='ISO-2022-JP';document.getElementById('charsetValue').value="
+                            + JSONObject.quote("\u001Bx\u000E") + ";f.requestSubmit();");
+                    awaitReceipts(fixture, before, labels.length + 1);
+                    final var plain = since(fixture, before).get(labels.length);
+                    assertCaptured(plain, plainPath, "POST", "q=&#65533;x&#65533;\r\n");
+                    assertEquals(proxied, plain.proxied);
+                    assertNoInternalHeaders(plain);
                 }
                 fixture.assertHealthy();
             }

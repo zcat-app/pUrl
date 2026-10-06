@@ -250,11 +250,24 @@ HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
   a proxied same-origin frame and its script message. Cross-origin/frame body
   fidelity remains unverified.
 
-  The debug panel builds on this: when the debug switch is on, `runOrDebug()` blocks the request
-  thread on a `lock` object at each checkpoint (30 s timeout), and STEP/DROP/RUN/RELOAD buttons
-  notify it — DROP throws `WebActivity.DropException`. Every checkpoint also calls `processStatus()`,
-  which feeds the console log (preview capped at 20 rows, full list in a dialog). The author ships
-  debug mode as known-flaky; the in-app console is verbose with no levels or scopes.
+  The debug panel builds on this (P-029): when the debug switch is on, `runOrDebug(work, label, sent)`
+  pauses the request thread in `RequestDebugger`, one queue of paused checkpoints ordered by each
+  request's first pause. STEP/DROP act on the oldest live paused request (STEP lets it continue;
+  at its next checkpoint it regains its place; DROP throws `WebActivity.DropException`). RUN
+  (which also turns the debug switch off) or debug off releases all and stops pausing, and
+  reload/pause/close invalidation wakes and cancels paused work. Debug Reload stays reachable while
+  paused (including page start) and retires captures/cancels work before the load path, even when archive mode,
+  a script choice or route readiness prevents a fresh load. Nothing is released by time:
+  after 60 s paused at a checkpoint, a prompt names the oldest pause and offers Keep waiting /
+  Drop / Run; a visible prompt keeps its pause until answered or ended. Checkpoints after
+  `call.execute()` are marked as sent: their prompt and DROP feedback say only the response is
+  discarded. The last 20 DROP confirmations, with request labels and original timestamps,
+  survive page-start console resets in this Activity; recreation does not retain them. STEP/DROP/RUN are enabled while something is paused; a dedicated line shows the
+  count and next request. Recreation starts with debugging off, so an explicit Load cannot stall
+  behind a collapsed Advanced panel. Cancelling Reload resets the old workload's request counters,
+  including in archive mode. Request processing calls `processStatus()`, which feeds the console log
+  (preview capped at 20 rows, full list in a dialog); the in-app console is verbose with no levels
+  or scopes.
 
   Rendering limits are expected, not bugs to chase: some sites (Twitter/X is the author's example)
   refuse to load in a WebView at all, Tor traffic is slow and sometimes blocked outright, and
@@ -283,7 +296,7 @@ request already sent or a cookie-store write already submitted.
 
 Request-specific inspection, status, counters and cookie feedback recheck the captured
 handle on the UI thread. Obsolete debugger waiters are woken and rejected before
-execution/delivery. Global debugger selection/timeout semantics remain separate work.
+execution/delivery. Debugger selection and timeout semantics are P-029's queue and prompt.
 Workload handles are not authenticated browser document identities: late callbacks
 admitted after replacement and page-start/finish provenance remain outside this
 boundary. Local archive handling still follows its existing path.

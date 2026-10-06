@@ -564,4 +564,17 @@
     <string name="tor_archive_scripts_wait">JavaScript je zapnutý, proto se tento soubor otevře až po nasměrování prohlížeče přes Tor. Otevřete ho znovu, až bude směrování připravené.</string>
     <string name="tor_javascript_next_document">JavaScript se spustí s další stránkou nebo souborem, které v tomto prohlížeči otevřete, jakmile bude směrování přes Tor připravené. Aktuální stránka zůstává bez skriptů.</string>
     <string name="tor_archive_scripts_pending">JavaScript je zapnutý, proto se tento soubor otevře, jakmile bude prohlížeč nasměrován přes Tor.</string>
+    <string name="debug_prompt_title">Požadavek je stále pozastaven</string>
+    <string name="debug_prompt_message">Tento požadavek je pozastaven déle než minutu:\n%1$s\nNeodešle se, dokud nerozhodnete.</string>
+    <string name="debug_prompt_keep">Čekat dál</string>
+    <string name="debug_prompt_drop">Zahodit</string>
+    <string name="debug_prompt_run">Spustit vše, vypnout ladění</string>
+    <plurals name="debug_paused_head">
+        <item quantity="one">%1$d pozastavený · další: %2$s</item>
+        <item quantity="few">%1$d pozastavené · další: %2$s</item>
+        <item quantity="many">%1$d pozastaveného · další: %2$s</item>
+        <item quantity="other">%1$d pozastavených · další: %2$s</item>
+    </plurals>
+    <string name="debug_prompt_message_sent">Tento požadavek už byl odeslán; jeho odpověď je pozastavena déle než minutu:\n%1$s\nZahozením se zahodí odpověď, ale server už mohl požadavek zpracovat.</string>
+    <string name="debug_paused_response">%1$s (odpověď; požadavek už odeslán)</string>
 </resources>

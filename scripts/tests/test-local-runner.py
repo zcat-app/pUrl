@@ -69,7 +69,9 @@ if connected:
     assert os.environ['ANDROID_SERIAL'] == 'emulator-5556'
     (state / 'device-args').write_text('\n'.join(sys.argv[1:]))
 (state / ('device-called' if connected else 'build-called')).touch()
-assert '--no-daemon' in sys.argv and '--max-workers=2' in sys.argv
+assert '--no-daemon' in sys.argv and '--max-workers=1' in sys.argv
+heap = '-Xmx512m' if connected else '-Xmx1536m'
+assert '-Dorg.gradle.jvmargs=' + heap + ' -XX:MaxMetaspaceSize=384m -Dfile.encoding=UTF-8' in sys.argv
 assert (state / 'running').exists() == connected
 mode = os.environ['PURL_FIXTURE_MODE']
 if connected:
@@ -103,7 +105,7 @@ esac
     def tearDown(self):
         self.temp.cleanup()
 
-    def run_fixture(self, mode, *, threshold="8192", release=False, profile='--smoke'):
+    def run_fixture(self, mode, *, threshold="6144", release=False, profile='--smoke'):
         self.env.update(PURL_FIXTURE_MODE=mode, PURL_MIN_AVAILABLE_MIB=threshold,
                         PURL_FIXTURE_RELEASE='1' if release else '0')
         result = subprocess.run([str(self.root / 'scripts/test-local.sh'), '--release' if release else profile],
@@ -119,6 +121,13 @@ esac
         result = self.run_fixture('success', threshold="999999")
         self.assertNotEqual(0, result.returncode)
         self.assertIn('need 999999 MiB', result.stderr)
+        self.assertFalse((self.root / 'build-called').exists())
+        self.assertFalse((self.root / 'emulator.pid').exists())
+
+    def test_memory_floor_cannot_be_lowered(self):
+        result = self.run_fixture('success', threshold="6143")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('Memory threshold must be at least 6144 MiB', result.stderr)
         self.assertFalse((self.root / 'build-called').exists())
         self.assertFalse((self.root / 'emulator.pid').exists())
 
@@ -153,6 +162,10 @@ esac
         args = (self.root / 'emulator-args').read_text().splitlines()
         self.assertEqual('auto', args[args.index('-gpu') + 1])
         self.assertIn('gpu_mode_requested=auto', result.stdout)
+        limits = next((self.root / '.scratch').glob('local-test-*/limits.txt')).read_text()
+        self.assertIn('memory.high=4294967296', limits)
+        self.assertIn('memory.max=5368709120', limits)
+        self.assertIn('memory.swap.max=536870912', limits)
 
     def test_host_gpu_reaches_emulator_and_is_reported(self):
         self.env['PURL_TEST_GPU'] = 'host'

@@ -2,7 +2,7 @@
 
 Use this lightweight loop for selected improvements:
 
-`proposal → triage → reproduce/investigate → acceptance → implement → verify/review → merge → done`
+`proposal → triage → reproduce/investigate → acceptance + implementation analysis/plan → implement → verify/review → merge → done`
 
 [AGENTS.md](../../AGENTS.md) owns shared engineering rules;
 [SPEC.md](../SPEC.md) owns product commitments. Design notes propose approaches.
@@ -18,12 +18,42 @@ and appropriate checks without a ticket. Keep process proportional to the work.
    runnable probe, or device steps plus observed results. If the cause is uncertain,
    make an investigation ticket with an evidence target. For a feature, define
    examples and acceptance without inventing a defect reproduction.
-2. Define observable acceptance, out-of-scope behavior, dependencies, and validation.
-   Keep ordinary analysis in the ticket; link shared design notes for larger changes.
-   Expected files are planning information, not a numeric budget gate.
+2. Define observable acceptance, out-of-scope behavior and dependencies. Before coding,
+   write the implementation analysis and plan below in the ticket and summarize it to
+   the user. Keep ordinary analysis in the ticket; link shared design notes for larger
+   changes. Expected files are planning information, not a numeric budget gate.
 3. Resolve product choices that affect the contract before implementing them.
    Once work is authorized, routine implementation and verification proceed without
    per-step confirmation. Drafting a proposal alone does not select it for execution.
+
+## Implementation analysis and plan
+
+For substantive work, establish the following before implementation. Scale the detail
+to the change; a list of files to edit or commands to run is not sufficient analysis.
+
+- **Domain and current behavior:** trace the relevant user action through the owning
+  components. Identify affected states/transitions, data and resource ownership,
+  lifecycle, thread/lock boundaries, and external dependencies where applicable.
+- **Diagnosis and uncertainty:** separate observed facts from hypotheses. Explain the
+  causal chain, including whether the symptom originates in a caller, ownership or
+  synchronization decision rather than the lower-level component showing the failure.
+  Name the evidence that would disprove the diagnosis. Investigate material unknowns
+  before building a fix around them.
+- **Options and choice:** compare plausible approaches, including correcting the
+  original control flow or ownership instead of adding compensating behavior below it.
+  State why the chosen approach addresses the cause and what tradeoffs it introduces.
+- **What can break:** identify preserved contracts, adjacent behaviors, failure paths,
+  user-visible claims and applicable privacy/data controls. Make assumptions explicit.
+- **Implementation and tests:** give ordered steps and map acceptance and risks to
+  meaningful checks, including negative cases and real UI reachability where relevant.
+  Choose a focused check that distinguishes the proposed cause from competing causes;
+  plan broader validation after the implementation and focused checks settle.
+
+Share the diagnosis, chosen approach, main risks and validation sequence before coding
+so the user can see and steer the plan. This is not an additional approval gate for
+already authorized work. Update the plan when evidence changes the diagnosis; do not
+retrofit it merely to justify an implementation already chosen. Before submission,
+make a brief correction check; do not add a separate pre-review agent.
 
 ## Implementation and review
 
@@ -36,6 +66,14 @@ the existing staged tree as part of process setup.
 Keep changes traceable to acceptance, preserve controls on replaced paths, and add
 meaningful regression coverage. Fixing an implementation must not weaken a test to
 hide a failure; legitimate changed expectations follow the agreed behavior.
+
+Before independent review, make a brief correction check of the finished diff against
+the plan and recorded test results: obvious mistakes, unsupported claims, omissions
+and unintended changes. This is not a second full review or an exhaustive repeat of
+the implementation analysis. State/transition, control-reachability and failure-case
+analysis belongs in planning and test design; Astra performs the independent review.
+Do not run a separate pre-review agent, regardless of model. A newly discovered
+contradiction in the diagnosis still triggers the reassessment rule below.
 
 Review the full diff against acceptance, cited spec, test adequacy, and privacy
 boundaries. Substantive changes should receive an independent human or fresh-context
@@ -54,6 +92,35 @@ required behavior changes, report the finding with a recommended resolution. Ref
 split, investigate, defer, or amend the spec as appropriate. Correct routine in-scope
 defects directly. Repeated review disagreement needs a clear decision, not an
 unbounded loop or automatic acceptance after a fixed number of attempts.
+
+## Reassess after repeated failure
+
+After **three consecutive substantive review rounds requiring rework on the same
+task**, stop patching and re-evaluate the initial approach before another correction
+or review submission. Count rounds, not individual findings; a passing test run or a
+different reviewer does not reset the sequence. Reassess earlier when a finding
+contradicts the diagnosis or repeated test failures expose the same misunderstanding.
+An unavailable reviewer or a host/resource failure is not a substantive rejection of
+the design; diagnose that limitation separately instead of treating it as code evidence.
+
+Write a short reassessment in the ticket and summarize it to the user:
+
+1. Restate the original problem, acceptance, diagnosis and planned approach.
+2. Combine evidence from all rounds, including failed hypotheses and recurring classes
+   of findings. Identify which initial assumptions no longer hold or remain unproven.
+3. Trace the cause again across component boundaries. Consider an earlier ownership,
+   lock, lifecycle or control-flow mistake before adding another low-level workaround.
+4. Compare retaining, simplifying, replacing or removing the accumulated changes.
+   Choose a discriminating investigation/test where the options remain uncertain.
+5. Record the recommended direction, supporting evidence, revised implementation/test
+   plan, and which existing changes remain justified. Preserve the work for comparison;
+   do not discard it automatically or defend it because time has already been spent.
+
+The outcome may retain the original approach, but must explain why the accumulated
+evidence supports it. Resume within authorized scope only after this reassessment;
+ask the user when it exposes a product decision or when the user has explicitly
+required a stop. Record subsequent review outcomes against the revised plan. This is
+a mandatory change in reasoning, not another pre-review agent or permission ceremony.
 
 ## Verification
 

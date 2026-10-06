@@ -28,6 +28,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
@@ -112,7 +113,7 @@ public class RedirectIdentityTest {
                         // internal marker. This is an ambient load, not the app's authorized reload.
                         final String message = unsupportedMessage(scenario);
                         final int rejectedBefore = fixture.receipts().size();
-                        scenario.onActivity(activity -> web(activity).loadUrl(target));
+                        BoundedActivityAction.onActivity(scenario, activity -> web(activity).loadUrl(target));
                         awaitTrue(scenario, "document.body && document.body.textContent.indexOf(" + JSONObject.quote(message) + ")!==-1");
                         assertEquals("Missing-marker navigation must not refetch the retained target; synthetic receipts=" + fixture.receipts(),
                                 0, since(fixture, rejectedBefore, proxied).size());
@@ -127,7 +128,7 @@ public class RedirectIdentityTest {
                         // Change the served title so a stale title cannot satisfy the reload assertion.
                         fixture.page(host, path, html("explicit-reload-final", "Reloaded final GET"));
                         final int reloadBefore = fixture.receipts().size();
-                        scenario.onActivity(activity -> activity.findViewById(R.id.action_reload).performClick());
+                        BoundedActivityAction.onActivity(scenario, activity -> activity.findViewById(R.id.action_reload).performClick());
                         awaitTitle(scenario, "explicit-reload-final");
                         assertIdentity(scenario, target);
                         final var reload = since(fixture, reloadBefore, proxied);
@@ -188,7 +189,7 @@ public class RedirectIdentityTest {
                 int before = fixture.receipts().size();
                 try (final var scenario = launch(fixture.url(A, "/p025/off-start"))) {
                     awaitTitle(scenario, "off-final");
-                    scenario.onActivity(activity -> {
+                    BoundedActivityAction.onActivity(scenario, activity -> {
                         assertFalse(web(activity).getSettings().getJavaScriptEnabled());
                         assertEquals(fixture.url(B, "/p025/off-final"), web(activity).getUrl());
                     });
@@ -335,11 +336,11 @@ public class RedirectIdentityTest {
         assertEquals(target, evaluateString(scenario, "location.href"));
         assertEquals(origin, evaluateString(scenario, "location.origin"));
         assertEquals(target, evaluateString(scenario, "document.baseURI"));
-        scenario.onActivity(activity -> assertEquals(target, web(activity).getUrl()));
+        BoundedActivityAction.onActivity(scenario, activity -> assertEquals(target, web(activity).getUrl()));
     }
     private static String unsupportedMessage(final ActivityScenario<WebActivity> scenario) {
         final var message = new AtomicReference<String>();
-        scenario.onActivity(activity -> message.set(activity.getString(R.string.web_redirect_unsupported)));
+        BoundedActivityAction.onActivity(scenario, activity -> message.set(activity.getString(R.string.web_redirect_unsupported)));
         return message.get();
     }
     private void seedCookie(final String url, final String cookie, final String name) throws Exception {
@@ -367,7 +368,7 @@ public class RedirectIdentityTest {
     private static String evaluate(final ActivityScenario<WebActivity> scenario, final String script) throws Exception {
         final var result = new AtomicReference<String>();
         final var done = new CountDownLatch(1);
-        scenario.onActivity(activity -> web(activity).evaluateJavascript(script, value -> { result.set(value); done.countDown(); }));
+        BoundedActivityAction.onActivity(scenario, activity -> web(activity).evaluateJavascript(script, value -> { result.set(value); done.countDown(); }));
         if (!done.await(5, TimeUnit.SECONDS)) {
             // WebView drops a pending reply when the frame commits a new document first; the
             // renderer stays responsive. Polling callers retry; value callers fail on null.
@@ -390,7 +391,7 @@ public class RedirectIdentityTest {
         final var actual = new AtomicReference<String>();
         final long deadline = SystemClock.elapsedRealtime() + 10000;
         do {
-            scenario.onActivity(activity -> actual.set(web(activity).getTitle()));
+            BoundedActivityAction.onActivity(scenario, activity -> actual.set(web(activity).getTitle()));
             if (expected.equals(actual.get())) return;
             SystemClock.sleep(50);
         } while (SystemClock.elapsedRealtime() < deadline);

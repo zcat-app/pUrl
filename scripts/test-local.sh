@@ -24,14 +24,14 @@ emulator="$sdk_dir/emulator/emulator"
 adb="$sdk_dir/platform-tools/adb"
 avd=${PURL_TEST_AVD:-Medium_Phone_API_36.0}
 serial="emulator-5556"
-min_available_mib=${PURL_MIN_AVAILABLE_MIB:-8192}
-[[ "$min_available_mib" =~ ^[0-9]+$ && "$min_available_mib" -ge 8192 ]] || fail "Memory threshold must be at least 8192 MiB."
+min_available_mib=${PURL_MIN_AVAILABLE_MIB:-6144}
+[[ "$min_available_mib" =~ ^[0-9]+$ && "$min_available_mib" -ge 6144 ]] || fail "Memory threshold must be at least 6144 MiB."
 
 available_mib() { awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo; }
 check_memory() {
     local available
     available=$(available_mib)
-    [[ "$available" -ge "$min_available_mib" ]] || fail "Only ${available} MiB available; need ${min_available_mib} MiB. Close other workloads and retry."
+    [[ "$available" -ge "$min_available_mib" ]] || fail "Only ${available} MiB available; need ${min_available_mib} MiB. Wait for memory to become available."
     echo "Available memory: ${available} MiB (minimum ${min_available_mib})."
 }
 check_devices() {
@@ -49,7 +49,7 @@ check_devices
 echo "Requested emulator GPU mode: $gpu (inspect emulator.log for the actual renderer)."
 if [[ "$mode" == --check ]]; then
     echo "Preflight passed. No build or emulator was started."
-    echo "Run limits: 6 GiB RAM / 512 MiB swap / 300% CPU; Gradle 2 workers; emulator 2 cores / requested 2048 MiB / GPU $gpu (guest may enforce a higher floor)."
+    echo "Run limits: 5 GiB RAM / 512 MiB swap / 300% CPU; Gradle 1 worker, build heap 1536 MiB / device heap 512 MiB; emulator 2 cores / requested 2048 MiB / GPU $gpu (guest may enforce a higher floor)."
     exit 0
 fi
 
@@ -58,14 +58,14 @@ fi
 if [[ -z ${PURL_TEST_SCOPE:-} ]]; then
     scope="purl-test-$(date +%s)-$$"
     exec systemd-run --user --scope --quiet --unit="$scope" \
-        -p MemoryHigh=5G -p MemoryMax=6G -p MemorySwapMax=512M \
+        -p MemoryHigh=4G -p MemoryMax=5G -p MemorySwapMax=512M \
         -p OOMPolicy=kill -p RuntimeMaxSec=25min -p CPUQuota=300% -p CPUWeight=50 -p IOWeight=50 \
         env PURL_TEST_SCOPE="$scope" nice -n 10 "$0" "$mode"
 fi
 cgroup_path=$(awk -F: '$1 == "0" {print $3}' /proc/self/cgroup)
 cgroup_dir="/sys/fs/cgroup$cgroup_path"
 [[ "$cgroup_path" == *"/$PURL_TEST_SCOPE.scope" ]] || fail "Not running in the expected systemd scope."
-[[ $(cat "$cgroup_dir/memory.max") == 6442450944 ]] || fail "Memory cap was not applied."
+[[ $(cat "$cgroup_dir/memory.max") == 5368709120 ]] || fail "Memory cap was not applied."
 
 mkdir -p .scratch
 exec 9>.scratch/local-test.lock
@@ -139,7 +139,11 @@ printf 'timestamp,available_mib,cgroup_memory_bytes,cgroup_swap_bytes,emulator_r
 ) >> "$run_dir/resources.csv" &
 monitor_pid=$!
 
-gradle=(./gradlew "-Dorg.gradle.java.home=$JAVA_HOME" --no-daemon --max-workers=2 --no-parallel -Dorg.gradle.priority=low)
+gradle=(./gradlew "-Dorg.gradle.java.home=$JAVA_HOME" --no-daemon --max-workers=1 --no-parallel -Dorg.gradle.priority=low)
+# The build runs alone; the connected invocation shares RAM with the emulator.
+# JVM flags are runner-local, leaving ordinary developer builds unchanged.
+build_jvmargs='-Xmx1536m -XX:MaxMetaspaceSize=384m -Dfile.encoding=UTF-8'
+device_jvmargs='-Xmx512m -XX:MaxMetaspaceSize=384m -Dfile.encoding=UTF-8'
 variant=Debug
 module=app
 extra_build=()
@@ -154,7 +158,7 @@ if [[ "$mode" == --viewer-lab ]]; then
     extra_build+=(:viewerLab:assembleDebug)
 fi
 echo "Phase 1: build ($variant), JVM tests, and lint; emulator is off."
-timeout --kill-after=15s 10m "${gradle[@]}" ":$module:assemble$variant" ":$module:assemble${variant}AndroidTest" "${extra_build[@]}" \
+timeout --kill-after=15s 10m "${gradle[@]}" "-Dorg.gradle.jvmargs=$build_jvmargs" ":$module:assemble$variant" ":$module:assemble${variant}AndroidTest" "${extra_build[@]}" \
     ":$module:test${variant}UnitTest" ":$module:lint" > "$run_dir/build.log" 2>&1
 check_memory
 check_devices
@@ -211,7 +215,7 @@ else
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.tor.IsolatedTorProbe')
 fi
 export ANDROID_SERIAL="$serial"
-timeout --kill-after=15s 10m "${gradle[@]}" ":$module:connected${variant}AndroidTest" "${test_args[@]}" \
+timeout --kill-after=15s 10m "${gradle[@]}" "-Dorg.gradle.jvmargs=$device_jvmargs" ":$module:connected${variant}AndroidTest" "${test_args[@]}" \
     > "$run_dir/device-tests.log" 2>&1
 # A successful Gradle exit can still export assumption failures. Check actual selected outcomes.
 python3 - "$module/build/outputs/androidTest-results/connected/${variant,,}" "$mode" <<'PY'

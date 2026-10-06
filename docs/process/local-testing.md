@@ -33,18 +33,21 @@ current XML exporter may encode those assumptions as failures despite Gradle
 success. Inspect individual outcomes and never count skipped probes as passes.
 
 The runner checks memory before work and again before emulator launch. At least
-8192 MiB of `MemAvailable` is required; `PURL_MIN_AVAILABLE_MIB` may raise that floor.
+6144 MiB of `MemAvailable` is required; `PURL_MIN_AVAILABLE_MIB` may raise that floor.
 It refuses an already attached ADB device to avoid testing on an unintended phone
 or emulator. Close/disconnect other test devices first; it never stops them for you.
 
 Build/JVM/lint work finishes before emulator startup. Both Gradle invocations use
-two workers, no parallel project execution, low priority, and `--no-daemon` so an
+one worker, no parallel project execution, low priority, and `--no-daemon` so an
 existing unrestricted daemon cannot escape the run's resource limits. Gradle may
-still create a single-use daemon; it exits when its invocation ends.
+still create a single-use daemon; it exits when its invocation ends. Runner-local
+JVM arguments cap the build heap at 1536 MiB and the connected-test heap at 512 MiB,
+both with 384 MiB metaspace. The smaller second JVM shares RAM with the emulator;
+ordinary builds outside this runner keep their existing settings.
 
 The entire run uses a systemd user scope with:
 
-- 5 GiB RAM high watermark, 6 GiB hard memory limit, and 512 MiB swap limit.
+- 4 GiB RAM high watermark, 5 GiB hard memory limit, and 512 MiB swap limit.
 - CPU quota of 300% (three CPU cores' worth of time) and reduced CPU/I/O weights.
 - `OOMPolicy=kill` so an OOM victim inside the scope causes the whole scope to stop.
 - A 25-minute scope lifetime, bounded build/test waits, and emulator cleanup on
@@ -52,8 +55,12 @@ The entire run uses a systemd user scope with:
 
 These bounds protect against this workload growing unchecked; other applications
 can still exhaust the machine. The runner does not modify swap, terminate unrelated
-applications, or disable the OS memory protection. A refused run means reduce other
-workloads and retry, not lower the safety threshold.
+applications, or disable the OS memory protection. A refused run waits for memory
+availability; do not bypass the admission floor. The user authorized this smaller
+profile on 2026-10-06 to allow ordinary browser use alongside tests. The reduced
+heap/concurrency and job cap accompany the lower admission floor; lowering only
+the guard would not reduce consumption. See the current measurements in
+[P-029](../plan/tickets/P-029-request-debugger.md).
 
 ## SDK and emulator setup
 
@@ -74,7 +81,7 @@ At launch the runner requests 2 cores/2048 MiB, headless operation, no snapshots
 no audio/cameras, and port 5556. `PURL_TEST_GPU` accepts only `auto` (the default)
 or `host`; other values, including an explicitly empty value, fail before work.
 Emulator 37.2.12 supports automatic GPU selection while headless. On the current
-API 36 AVD it raises the requested guest RAM to 2560 MiB; the 6 GiB host scope cap
+API 36 AVD it raises the requested guest RAM to 2560 MiB; the 5 GiB host scope cap
 still applies. The requested GPU mode is reported during preflight and in the run
 summary. The actual renderer and RAM adjustment are recorded in
 `emulator.log`; automatic selection is not proof of hardware rendering. If a future

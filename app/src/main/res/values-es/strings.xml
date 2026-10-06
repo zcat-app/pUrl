@@ -565,4 +565,16 @@
     <string name="tor_archive_scripts_wait">JavaScript está activado, así que este archivo solo se abre cuando el navegador está enrutado a través de Tor. Vuelve a abrirlo cuando la ruta esté lista.</string>
     <string name="tor_javascript_next_document">JavaScript se activará con la siguiente página o archivo que abras en este visor, cuando la ruta de Tor esté lista. La página actual sigue sin scripts.</string>
     <string name="tor_archive_scripts_pending">JavaScript está activado, así que este archivo se abrirá cuando el navegador esté enrutado a través de Tor.</string>
+    <string name="debug_prompt_title">Solicitud todavía en pausa</string>
+    <string name="debug_prompt_message">Esta solicitud lleva más de un minuto en pausa:\n%1$s\nNo se envía hasta que decidas.</string>
+    <string name="debug_prompt_keep">Seguir esperando</string>
+    <string name="debug_prompt_drop">Descartar</string>
+    <string name="debug_prompt_run">Ejecutar todo, desactivar depuración</string>
+    <plurals name="debug_paused_head">
+        <item quantity="one">%1$d en pausa · siguiente: %2$s</item>
+        <item quantity="many">%1$d en pausa · siguiente: %2$s</item>
+        <item quantity="other">%1$d en pausa · siguiente: %2$s</item>
+    </plurals>
+    <string name="debug_prompt_message_sent">Esta solicitud ya se envió; su respuesta lleva más de un minuto en pausa:\n%1$s\nDescartar elimina la respuesta, pero el servidor puede haber procesado ya la solicitud.</string>
+    <string name="debug_paused_response">%1$s (respuesta; solicitud ya enviada)</string>
 </resources>

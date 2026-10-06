@@ -564,4 +564,17 @@ sear
     <string name="tor_archive_scripts_wait">JavaScript включён, поэтому этот файл откроется только после того, как браузер будет направлен через Tor. Откройте его снова, когда маршрут будет готов.</string>
     <string name="tor_javascript_next_document">JavaScript включится для следующей страницы или файла, которые вы откроете в этом просмотрщике, когда маршрут через Tor будет готов. Текущая страница остаётся без скриптов.</string>
     <string name="tor_archive_scripts_pending">JavaScript включён, поэтому этот файл откроется, как только браузер будет направлен через Tor.</string>
+    <string name="debug_prompt_title">Запрос всё ещё на паузе</string>
+    <string name="debug_prompt_message">Этот запрос на паузе больше минуты:\n%1$s\nОн не будет отправлен, пока вы не решите.</string>
+    <string name="debug_prompt_keep">Ждать дальше</string>
+    <string name="debug_prompt_drop">Отбросить</string>
+    <string name="debug_prompt_run">Запустить все, выключить отладку</string>
+    <plurals name="debug_paused_head">
+        <item quantity="one">%1$d на паузе · следующий: %2$s</item>
+        <item quantity="few">%1$d на паузе · следующий: %2$s</item>
+        <item quantity="many">%1$d на паузе · следующий: %2$s</item>
+        <item quantity="other">%1$d на паузе · следующий: %2$s</item>
+    </plurals>
+    <string name="debug_prompt_message_sent">Этот запрос уже отправлен; его ответ на паузе больше минуты:\n%1$s\nОтбрасывание удалит ответ, но сервер мог уже обработать запрос.</string>
+    <string name="debug_paused_response">%1$s (ответ; запрос уже отправлен)</string>
 </resources>

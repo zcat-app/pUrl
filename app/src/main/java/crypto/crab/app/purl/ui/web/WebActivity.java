@@ -79,7 +79,18 @@ public class WebActivity extends WebViewExportActivity {
     private WebView webView;
     private ImageView torStatus;
     private TextView requestCounterView;
-    private Object lock;
+    /** P-029: paused checkpoints (oldest request first); never released by elapsed time. */
+    private RequestDebugger debugger;
+    private RequestDebugger.Pause promptedPause;
+    private RequestDebugger.Pause promptScheduledFor;
+    private AlertDialog debugPrompt;
+    private final Handler debugPromptHandler = new Handler(Looper.getMainLooper());
+    /** Keep waiting: when each pause may be asked about again (UI thread only). */
+    private final java.util.IdentityHashMap<RequestDebugger.Pause, Long> debugSnoozedUntil = new java.util.IdentityHashMap<>();
+    private TextView debugPausedView;
+    private Runnable debugPromptCheck;
+    /** Test seam: how long a request stays paused before the user is asked (60 s). */
+    static volatile long debugPromptDelayMs = 60_000;
     //private String url; //-defined in parent
 
     private View requestLayout;
@@ -107,8 +118,6 @@ public class WebActivity extends WebViewExportActivity {
     private SwitchCompat enableDebugSwitch;
 
     private boolean showDebug;
-    private volatile boolean debugStep;
-    private volatile boolean shouldDrop;
     private RequestInspectorWebViewClient webViewClient;
 
     private int requestCounter, responseCounter;
@@ -116,6 +125,8 @@ public class WebActivity extends WebViewExportActivity {
 
     private Map<Button, Boolean> buttonMap;
 
+    // Keep the last 20 DROP confirmations through page-start/error callbacks in this Activity.
+    private final List<WebConsoleItem> debugDropFeedback = new ArrayList<>();
     private List<WebConsoleItem> consoleLogItems;
     private List<WebConsoleItem> consoleLogPreviewItems;
     private WebConsoleRecycleAdapter consoleLogPreviewAdapter;
@@ -192,10 +203,8 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        this.lock = new Object();
+        this.debugger = new RequestDebugger(() -> runOnUiThread(this::refreshDebugControls));
         this.showDebug = false;
-        this.debugStep = false;
-        this.shouldDrop = false;
         this.pageLoaded = false;
         this.requestCounter = 0;
         this.responseCounter = 0;
@@ -332,7 +341,6 @@ public class WebActivity extends WebViewExportActivity {
                 advancedIcon.setImageResource(android.R.drawable.arrow_up_float);
                 showDebug = true;
             }
-            //tryUnlock();
         });
 
         requestLayout = findViewById(R.id.request_layout);
@@ -352,57 +360,51 @@ public class WebActivity extends WebViewExportActivity {
             if (isChecked) {
                 adjustButtonMap();
                 processStatus("DEBUG: Debug turned on.");
-                shouldDrop = false;
-                debugStep = true;
+                debugger.setPausing(true);
             } else {
                 adjustButton(actionStep, false);
                 adjustButton(actionDrop, false);
                 adjustButton(actionRun, false);
-                try {
-                    //cleanup like
-                    shouldDrop = false;
-                    debugStep = false;
-                    synchronized (lock) { lock.notifyAll(); }
-                } catch (Exception e) {
-                    // fuck it
-                }
+                // Turning debugging off releases every paused request, as RUN does.
+                debugger.setPausing(false);
                 processStatus("DEBUG: Debug turned off.");
             }
         });
 
         actionStep = findViewById(R.id.action_step);
         actionStep.setOnClickListener(v-> {
-            if (debugStep) {
-                processStatus("DEBUG: STEP - continue running and pause when reaching the next checkpoint.");
-                tryUnlock();
-            }
+            if (debugger.step())
+                processStatus("DEBUG: STEP - the oldest paused request continues.");
         });
 
         actionDrop = findViewById(R.id.action_drop);
         actionDrop.setOnClickListener(v-> {
-            if (debugStep) {
-                shouldDrop = true;
-                debugStep = true;
-                processStatus("DEBUG: DROP - dropping current request. Current request will not be processed.");
-                tryUnlock();
-            }
+            final var dropped = debugger.dropOldest();
+            if (dropped != null) processDebugDrop(dropped);
         });
 
         actionRun = findViewById(R.id.action_run);
         actionRun.setOnClickListener(v-> {
-            if (debugStep) {
-                shouldDrop = false;
-                debugStep = false;
-                processStatus("DEBUG: RUN - continue running without pause on next checkpoints.");
-                tryUnlock();
-            }
+            if (debugger.isPausing()) runAllAndStopPausing();
         });
+        debugPausedView = findViewById(R.id.debug_paused);
 
         actionReload = findViewById(R.id.action_reload);
         actionReload.setOnClickListener(v -> {
-            // restCalls starts a fresh workload and wakes obsolete debugger waits.
-            shouldDrop = false;
-            processStatus("DEBUG: RELOAD - trying to reload current page.");
+            // Cancel here as well: archive/choice/readiness paths can return before restCalls.
+            if (debugger.pendingCount() > 0) {
+                synchronized (navigationAdmission) {
+                    retireCaptures();
+                    requestScope.replaceWork();
+                }
+                wakeRequestWaiters();
+                // Old completion updates are invalidated too; count only the new workload.
+                requestCounter = responseCounter = 0;
+                printRequestCounter();
+                processStatus("DEBUG: RELOAD - paused work cancelled; requesting a fresh load if available.");
+            } else {
+                processStatus("DEBUG: RELOAD - requesting a fresh load if available.");
+            }
             loadPageExplicitly();
         });
 
@@ -427,7 +429,7 @@ public class WebActivity extends WebViewExportActivity {
         consoleLogPreviewAdapter.notifyDataSetChanged();
     }
 
-    private void updateConsoleLog(final String statusInfo) {
+    private WebConsoleItem updateConsoleLog(final String statusInfo) {
         final String date = DD_MM_YY_HH_MM_DATE_FORMAT.format(new Date());
         final var consoleItem = new WebConsoleItem(date, statusInfo);
         consoleLogItems.add(consoleItem);
@@ -446,6 +448,7 @@ public class WebActivity extends WebViewExportActivity {
                 consoleLogDialogAdapter.notifyDataSetChanged();
             }
         });
+        return consoleItem;
     }
 
     @Override
@@ -478,6 +481,7 @@ public class WebActivity extends WebViewExportActivity {
         dropRoutePendingArchive(false);
         suspendNativeForms();
         dismissNativeDialogs();
+        cancelDebugPrompt();
         if (isTorEnabled && webView.getUrl() != null && webView.getProgress() < 100) {
             // P-028: a navigation in flight at pause may leave a document whose containment is
             // uncertain, so scripts wait for a new document and loading is an explicit action.
@@ -516,6 +520,7 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     protected void onDestroy() {
         dismissNativeDialogs();
+        cancelDebugPrompt();
         suspendNativeForms();
         dismissTorJavaScriptDialog();
         retireCaptures();
@@ -746,7 +751,7 @@ public class WebActivity extends WebViewExportActivity {
                                 final var selectedClient = withTor ? torController.requireReadyClient() : null;
                                 requireNativeFormRoute(work);
                                 requestStatus(work, getString(R.string.native_forms_preparing_request));
-                                runOrDebug(work);
+                                runOrDebug(work, method + " " + address, false);
                                 requestUi(work, () -> {
                                     requestUrl.setText(address);
                                     requestType.setText(method);
@@ -754,7 +759,7 @@ public class WebActivity extends WebViewExportActivity {
                                     requestProxy.setText(nativeFormsEndpoint == null ? "-" : "SOCKS:" + nativeFormsEndpoint);
                                     responseLayout.setVisibility(GONE);
                                 });
-                                runOrDebug(work);
+                                runOrDebug(work, method + " " + address, false);
                                 checkRequestTransport(work, withTor, generation, selectedClient);
                                 requireNativeFormRoute(work);
                                 requestStatus(work, getString(R.string.native_forms_sending));
@@ -770,11 +775,11 @@ public class WebActivity extends WebViewExportActivity {
                         final var requestGeneration = torController.snapshot().generation;
                         final var requestClient = withTor ? torController.requireReadyClient() : null;
                         requestStatus(work, "Creating " + method + " request for " + address);
-                        runOrDebug(work);
+                        runOrDebug(work, method + " " + address, false);
                         final var call = printRequestAndCreateCall(request, withTor, cookieNoticeToken, work);
                         if (call == null || !work.registerCall(call)) throw new IOException("Request cancelled");
                         requestStatus(work, method + " request created for " + address);
-                        runOrDebug(work);
+                        runOrDebug(work, method + " " + address, false);
                         checkRequestTransport(work, withTor, requestGeneration, requestClient);
                         requestStatus(work, "Sending " + method + " request to " + address);
                         final var response = call.execute();
@@ -782,7 +787,7 @@ public class WebActivity extends WebViewExportActivity {
                         checkRequestTransport(work, withTor, requestGeneration, requestClient);
                         requestStatus(work, "Received response for " + method + " from " + address);
                         printResponse(response, work);
-                        runOrDebug(work);
+                        runOrDebug(work, method + " " + address, true);
                         requestStatus(work, "Parsing response for " + method + " from " + address);
                         if (!WebResponseUtils.isSupportedStatus(response.code())) {
                             requestStatus(work, "Invalid HTTP code: " + response.code() + " dropping the response");
@@ -796,7 +801,7 @@ public class WebActivity extends WebViewExportActivity {
                         map.remove("Content-Type");
 
                         requestStatus(work, "Finished parsing response for " + method + " from " + address);
-                        runOrDebug(work);
+                        runOrDebug(work, method + " " + address, true);
                         checkRequestTransport(work, withTor, requestGeneration, requestClient);
                         if (hasRedirected(request.getUrl(), response)) {
                             if (!request.isForMainFrame() || !"GET".equals(response.request().method())) {
@@ -832,10 +837,9 @@ public class WebActivity extends WebViewExportActivity {
                         Log.e("WebActivity", "Request processing failed");
                     } finally {
                         if (nativeForwarded || (!delivered && !retained)) work.finish();
-                        final boolean failed = !delivered && !retained;
+                        debugger.forget(work);
                         final boolean browserForwarded = nativeForwarded;
                         requestUi(work, () -> {
-                            if (failed) shouldDrop = false;
                             if (!browserForwarded) ++responseCounter;
                             updateCompletedRequestButtons();
                         });
@@ -859,11 +863,11 @@ public class WebActivity extends WebViewExportActivity {
                             if (isSafeContext(context)) {
                                 consoleLogItems.clear();
                                 consoleLogPreviewItems.clear();
+                                consoleLogItems.addAll(debugDropFeedback);
+                                consoleLogPreviewItems.addAll(debugDropFeedback);
 
-                                buttonMap.put(actionStep, false);
-                                buttonMap.put(actionDrop, false);
-                                buttonMap.put(actionRun, false);
-                                buttonMap.put(actionReload, false);
+                                putDebugControls();
+                                buttonMap.put(actionReload, debugger.pendingCount() > 0);
                                 adjustButtonMap();
                                 //initAdvancedData();
                                 processStatus("Starting loading the webpage for " + url);
@@ -889,16 +893,13 @@ public class WebActivity extends WebViewExportActivity {
                                     loadingView.setVisibility(GONE);
                                     webView.setVisibility(VISIBLE);
                                 }
-                                buttonMap.put(actionStep, false);
-                                buttonMap.put(actionDrop, false);
-                                buttonMap.put(actionRun, false);
+                                putDebugControls();
                                 buttonMap.put(actionReload, true);
                                 adjustButtonMap();
                                 adjustButton(actionReload, true);
                             }
                         });
                         processStatus("Loading of the webpage from " + url + " was finished!");
-                        shouldDrop = false;
                         pageLoaded = true;
                     }
                 }
@@ -927,9 +928,7 @@ public class WebActivity extends WebViewExportActivity {
 
     private void updateCompletedRequestButtons() {
         if (pageLoaded && requestCounter == responseCounter) {
-            buttonMap.put(actionStep, false);
-            buttonMap.put(actionDrop, false);
-            buttonMap.put(actionRun, false);
+            putDebugControls();
             buttonMap.put(actionReload, true);
             adjustButtonMap();
             adjustButton(actionReload, true);
@@ -937,7 +936,7 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     private void wakeRequestWaiters() {
-        synchronized (lock) { lock.notifyAll(); }
+        debugger.wake();
     }
 
     private void checkRequestActive(final ViewerRequestScope.Handle work) throws IOException {
@@ -1511,17 +1510,148 @@ public class WebActivity extends WebViewExportActivity {
         }
     }
 
-    private void runOrDebug(final ViewerRequestScope.Handle work) throws InterruptedException, DropException, IOException {
+    /** A debugger checkpoint: pauses this request (oldest first) until STEP, DROP, RUN or invalidation. */
+    private void runOrDebug(final ViewerRequestScope.Handle work, final String label, final boolean sent)
+            throws InterruptedException, DropException, IOException {
         checkRequestActive(work);
-        if (isSafeContext(context)) {
-            if (debugStep) {
-                tryLock(work);
-                if (shouldDrop) {
-                    throw new DropException();
-                }
-            }
+        if (isSafeContext(context) && debugger.isPausing()) {
+            final var decision = debugger.await(work, label, sent, SystemClock.uptimeMillis(),
+                    () -> work.isCurrent() && isSafeContext(context));
+            checkRequestActive(work);
+            if (decision == RequestDebugger.Decision.DROP) throw new DropException();
         }
         checkRequestActive(work);
+    }
+
+    /** Debug console text for a DROP; after sending, only the response is discarded. */
+    private static String dropStatus(final RequestDebugger.Pause pause) {
+        return "DEBUG: DROP - " + pause.label + ": " + (pause.sent
+                ? "the response is discarded; the request was already sent."
+                : "the paused request will not be sent.");
+    }
+
+    /** Both DROP controls run on the UI thread; keep confirmation after a main-page error starts. */
+    private void processDebugDrop(final RequestDebugger.Pause pause) {
+        if (!isSafeContext(context)) return;
+        final String message = dropStatus(pause);
+        final var item = updateConsoleLog(message);
+        if (debugDropFeedback.size() == 20) debugDropFeedback.remove(0);
+        debugDropFeedback.add(item); // retain the original timestamp and request label
+        status.setText(message);
+    }
+
+    /** STEP/DROP/RUN are available exactly while a request is paused. */
+    private void putDebugControls() {
+        final boolean paused = debugger.pendingCount() > 0;
+        buttonMap.put(actionStep, paused);
+        buttonMap.put(actionDrop, paused);
+        buttonMap.put(actionRun, paused);
+    }
+
+    /** RUN (panel or prompt): release every paused request and turn pausing off, visibly. */
+    private void runAllAndStopPausing() {
+        debugger.run();
+        processStatus("DEBUG: RUN - all paused requests continue; no further pauses.");
+        // The switch listener releases again (idempotent) and disables the controls.
+        if (enableDebugSwitch.isChecked()) enableDebugSwitch.setChecked(false);
+    }
+
+    /** UI thread: reflects the queue and keeps the 60-second prompt on the current oldest pause. */
+    private void refreshDebugControls() {
+        if (!isSafeContext(context)) return;
+        putDebugControls();
+        // Reload (which cancels paused work) stays reachable while a load is held by the debugger.
+        if (debugger.pendingCount() > 0) buttonMap.put(actionReload, true);
+        adjustButtonMap();
+        final var head = debugger.head();
+        if (head != null) {
+            final int count = debugger.pendingCount();
+            final String next = head.sent ? getString(R.string.debug_paused_response, head.label) : head.label;
+            debugPausedView.setText(getResources().getQuantityString(R.plurals.debug_paused_head, count, count, next));
+            debugPausedView.setVisibility(VISIBLE);
+        } else {
+            debugPausedView.setVisibility(GONE);
+        }
+        if (debugPrompt != null && !debugger.isPaused(promptedPause)) dismissDebugPrompt();
+        debugSnoozedUntil.keySet().removeIf(pause -> !debugger.isPaused(pause));
+        if (debugPrompt != null) return; // a visible prompt keeps its pause until it is answered or ends
+        if (head == null) {
+            promptScheduledFor = null;
+            if (debugPromptCheck != null) debugPromptHandler.removeCallbacks(debugPromptCheck);
+        } else if (head != promptScheduledFor) {
+            final Long snoozed = debugSnoozedUntil.get(head);
+            scheduleDebugPrompt(head, Math.max(head.pausedAt + debugPromptDelayMs, snoozed == null ? 0 : snoozed));
+        }
+    }
+
+    private void scheduleDebugPrompt(final RequestDebugger.Pause pause, final long at) {
+        if (debugPromptCheck != null) debugPromptHandler.removeCallbacks(debugPromptCheck);
+        promptScheduledFor = pause;
+        debugPromptCheck = () -> showDebugPrompt(pause);
+        debugPromptHandler.postAtTime(debugPromptCheck, Math.max(at, SystemClock.uptimeMillis()));
+    }
+
+    /** Names the oldest paused request; nothing is sent or dropped unless the user chooses. */
+    private void showDebugPrompt(final RequestDebugger.Pause pause) {
+        if (!resumed || !isSafeContext(context) || debugPrompt != null
+                || !debugger.isPaused(pause) || debugger.head() != pause) {
+            // Re-evaluate for whatever is oldest now; nothing is lost by skipping this one.
+            promptScheduledFor = null;
+            if (resumed && isSafeContext(context) && debugPrompt == null) refreshDebugControls();
+            return;
+        }
+        promptedPause = pause;
+        debugPrompt = new AlertDialog.Builder(this)
+                .setTitle(R.string.debug_prompt_title)
+                .setMessage(getString(pause.sent ? R.string.debug_prompt_message_sent : R.string.debug_prompt_message, pause.label))
+                .setPositiveButton(R.string.debug_prompt_keep, (dialog, which) -> keepWaiting(pause))
+                .setNegativeButton(R.string.debug_prompt_drop, (dialog, which) -> {
+                    answeredDebugPrompt();
+                    if (debugger.drop(pause)) processDebugDrop(pause);
+                    refreshDebugControls();
+                })
+                .setNeutralButton(R.string.debug_prompt_run, (dialog, which) -> {
+                    answeredDebugPrompt();
+                    runAllAndStopPausing();
+                    refreshDebugControls();
+                })
+                .setOnCancelListener(dialog -> keepWaiting(pause))
+                .create();
+        debugPrompt.show();
+    }
+
+    /** Keep waiting (or dismissing the prompt): this pause is asked about again after another interval. */
+    private void keepWaiting(final RequestDebugger.Pause pause) {
+        answeredDebugPrompt();
+        debugSnoozedUntil.put(pause, SystemClock.uptimeMillis() + debugPromptDelayMs);
+        refreshDebugControls();
+    }
+
+    private void answeredDebugPrompt() {
+        clearDebugPrompt();
+        promptScheduledFor = null;
+    }
+
+    private void clearDebugPrompt() {
+        debugPrompt = null;
+        promptedPause = null;
+    }
+
+    /** Pause/destroy: paused requests are invalidated anyway; no prompt may outlive the visit. */
+    private void cancelDebugPrompt() {
+        dismissDebugPrompt();
+        if (debugPromptCheck != null) debugPromptHandler.removeCallbacks(debugPromptCheck);
+        promptScheduledFor = null;
+        debugSnoozedUntil.clear();
+    }
+
+    private void dismissDebugPrompt() {
+        final var prompt = debugPrompt;
+        clearDebugPrompt();
+        if (prompt != null) {
+            prompt.setOnCancelListener(null);
+            prompt.dismiss();
+        }
     }
 
     private void processStatus(final String statusInfo) {
@@ -1646,48 +1776,9 @@ public class WebActivity extends WebViewExportActivity {
         }
     }
 
-    private void tryUnlock() {
-        if (isSafeContext(context)) {
-            try {
-                synchronized (lock) {
-                    if (isSafeContext(context)) {
-                        lock.notify();
-                        WebActivity.this.runOnUiThread(() -> {
-                            processStatus("DEBUG: Unlocking request. Continue processing request.");
-                            buttonMap.put(actionStep, false);
-                            buttonMap.put(actionDrop, false);
-                            buttonMap.put(actionRun, false);
-                            buttonMap.put(actionReload, false);
-                            adjustButtonMap();
-                        });
-                    }
-                }
-            } catch (IllegalMonitorStateException e) {
-                Log.d("LOCK", "Not acquired lock!");
-            }
-        }
-    }
-
-    private void tryLock(final ViewerRequestScope.Handle work) throws InterruptedException {
-        if (work.isCurrent() && isSafeContext(context)) {
-            synchronized (lock) {
-                if (work.isCurrent() && isSafeContext(context)) {
-                    requestUi(work, () -> {
-                        processStatus("DEBUG:  Locked request. Request is paused. Choose: STEP (one step), DROP (request), or RUN (without stop).");
-                        buttonMap.put(actionStep, true);
-                        buttonMap.put(actionDrop, true);
-                        buttonMap.put(actionRun, true);
-                        buttonMap.put(actionReload, false);
-                        adjustButtonMap();
-                    });
-                    lock.wait(30_000);
-                }
-            }
-        }
-    }
-
     private final static float DISABLED_ALPHA = 0.6f;
     private final static float ENABLED_ALPHA = 1f;
+
     private void initButtons() {
         if (isSafeContext(context)) {
             //init map

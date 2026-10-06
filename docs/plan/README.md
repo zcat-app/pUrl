@@ -87,3 +87,5 @@ board; each ticket owns its status, and Git records its history.
 - [P-027: Send ISO-2022-JP form control characters as the browser does](tickets/P-027-legacy-control-chars.md).
 
 - [P-028: Contain native browser traffic in scripts-on Tor viewers](tickets/P-028-tor-containment.md).
+
+- [P-029: Make the request debugger target, release and cancel paused requests deterministically](tickets/P-029-request-debugger.md).

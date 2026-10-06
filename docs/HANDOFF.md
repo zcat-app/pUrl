@@ -1,7 +1,31 @@
+# Current completion — 2026-10-06
+
+P-029 is complete after fresh Astra/high CLI **APPROVE**, thread
+`01a10e81-a7a5-7f53-92a4-519227e27a2a`; no blockers or missing required checks.
+JVM171/171, full debug171/171, focused debugger13/13; lint0errors/267warnings.
+Local branch commit and fast-forward main only, no push. SPEC unchanged.
+See [the authoritative ticket](plan/tickets/P-029-request-debugger.md) for patch identity,
+resource measurements and diagnostic timing limitations. No separate pre-review agent.
+Next is topic06 archive reliability and its explicit script/network policy decision.
+Earlier checkpoint entries below are historical.
+
 # Current handoff
 
+The current continuation is [P-029 — finish topic 10 request debugger](handoffs/P-029-session-resume.md):
+uncommitted on branch `p029-request-debugger`, with current validation passed and fresh Astra
+re-review pending. JVM171/171, focused helper3/3 + redirects4/4 + debugger13/13, full debug171/171
+(XML2026-10-05T23:54:25Z), lint0errors/267warnings. The user-authorized smaller runner reduced
+measured peak from about5 to4GiB and uses a6GiB admission floor with a5GiB hard cap.
+A bounded test-only UI dispatcher addresses a captured instrumentation idle-wait dependency;
+production debugger behavior was not altered by that harness correction. The ticket records
+historical failures, the full run's brief diagnostic attachment and an unexplained90.671s Tor
+case. No broad responsiveness claim follows. Emulator cleanup is complete; no commit/merge yet.
+See the authoritative ticket's final Results section and the resume note for the review gate.
+The resume note labels its original next steps as historical. The user removed the separate
+pre-review agent from the flow, regardless of model; implementation analysis, a brief correction check,
+meaningful tests and independent Astra approval remain required.
 Topic 05 is complete (P-026 `baa28c0`, P-027 `60a90c3`). Topic 02 is complete: P-028 (Tor
-traffic containment) was approved by a fresh Astra review on 2026-10-05 and integrated; see its
+traffic containment) was approved by a fresh Astra review on 2026-10-05 and integrated (`023fc72`); see its
 [ticket](plan/tickets/P-028-tor-containment.md). The [P-028 session note](handoffs/P-028-session-resume.md)
 is historical.
 Use it and current Git/ticket state for a fresh orchestrator session. The record below

@@ -406,6 +406,7 @@
                     <androidx.appcompat.widget.SwitchCompat
                         android:layout_toEndOf="@+id/enable_debug"
                         android:id="@+id/enable_debug_switch"
+                        android:saveEnabled="false"
                         android:padding="@dimen/general_2dp"
                         android:layout_marginStart="@dimen/general_8dp"
                         android:layout_width="@dimen/general_24dp"
@@ -489,6 +490,17 @@
                         />
 
                 </LinearLayout>
+
+                <TextView
+                    android:id="@+id/debug_paused"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/general_4dp"
+                    android:accessibilityLiveRegion="polite"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:textColor="@color/cloud"
+                    android:visibility="gone" />
 
                 <LinearLayout
                     android:id="@+id/console_layout"

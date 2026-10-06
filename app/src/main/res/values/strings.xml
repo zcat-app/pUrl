@@ -561,4 +561,15 @@
     <string name="tor_archive_scripts_wait">JavaScript is on, so this file opens only after the browser is routed through Tor. Open it again when the route is ready.</string>
     <string name="tor_javascript_next_document">JavaScript starts with the next page or file you open in this viewer, once the Tor route is ready. The current page keeps scripts off.</string>
     <string name="tor_archive_scripts_pending">JavaScript is on, so this file opens once the browser is routed through Tor.</string>
+    <string name="debug_prompt_title">Request still paused</string>
+    <string name="debug_prompt_message">This request has been paused for over a minute:\n%1$s\nIt is not sent until you decide.</string>
+    <string name="debug_prompt_keep">Keep waiting</string>
+    <string name="debug_prompt_drop">Drop</string>
+    <string name="debug_prompt_run">Run all, debug off</string>
+    <plurals name="debug_paused_head">
+        <item quantity="one">%1$d paused · next: %2$s</item>
+        <item quantity="other">%1$d paused · next: %2$s</item>
+    </plurals>
+    <string name="debug_prompt_message_sent">This request was already sent; its response has been paused for over a minute:\n%1$s\nDropping discards the response, but the server may already have acted on the request.</string>
+    <string name="debug_paused_response">%1$s (response; request already sent)</string>
 </resources>

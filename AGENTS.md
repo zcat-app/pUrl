@@ -31,6 +31,9 @@ inspection, and MHT archiving. Package: `crypto.crab.app.purl`.
   (`gpt-6-astra`) agent at high reasoning effort**, following
   [the reviewer procedure](docs/process/reviewer-prompt.md). Spawn it with no
   inherited conversation history; record its actual verdict and evidence.
+  Do not run a separate pre-review agent. Implementation analysis, meaningful tests
+  and a brief implementer correction check lead directly to this independent review gate;
+  that check is not another full review.
 - [docs/agents/COMPARISON.md](docs/agents/COMPARISON.md) explains how this guide
   combines repository initialization with the previous Claude guide. Its input
   snapshots are historical evidence, not additional instruction sources.
@@ -127,6 +130,14 @@ The local runner excludes these isolated probes from ordinary suites.
 production viewer with controlled direct/SOCKS fixtures and a test-only TLS pin, plus
 P-028 Tor route gating, archive links and WebRTC removal; `TorContainmentFallbackTest`
 covers unsupported proxy/document-start providers and route timeout recovery.
+`RequestDebuggerTest` (JVM) and `RequestDebuggerDeviceTest` cover the P-029 debugger queue,
+targeted STEP/DROP, RUN, reload cancellation (including archive links), response-side feedback,
+and the never-by-time prompt.
+`BoundedActivityActionTest` checks test UI dispatch without a whole-app idle prerequisite,
+pending-action cancellation and current-Activity/assertion handling. Redirect and debugger
+tests use that helper for short UI observations/actions; lifecycle operations retain
+ActivityScenario's own synchronization. A polling deadline around a blocking `onActivity`
+call does not bound its initial instrumentation idle wait.
 This is not broad product coverage.
 `TextUtils.getTopic` needs Android context/resources and an appropriate test setup.
 
@@ -177,6 +188,9 @@ This is not broad product coverage.
   GET. Frame/script redirects and final non-GET responses fail with localized
   feedback, as accepted in SPEC B-8. Preserve lifecycle/transport checks and
   never promote an embedded frame into a top-level load.
+- The request debugger (P-029) never sends or drops a paused request by elapsed time: STEP/DROP
+  act on the oldest paused request, RUN or debug off releases all, invalidation cancels, and the
+  60-second prompt only asks. Paused requests wait on request threads, never the UI thread.
 - Use shared intent-extra constants. In particular, opening the viewer requires
   `WebActivity.URL_TO_LOAD_IN_WEBVIEW`; no URL selects archive-import mode.
 - Address-book objects returned by `UrlRecordDao` are detached Realm copies.
@@ -206,9 +220,15 @@ This is not broad product coverage.
 
 ## Working and release boundaries
 
-Inspect Git state first and preserve existing edits and staging. Use a short plan
-for work spanning several behaviors, implement a focused change, run relevant
-checks, and report the result with any remaining limitations. Update this guide
+Inspect Git state first and preserve existing edits and staging. Before substantive
+implementation, write the domain/causal analysis, alternatives, risks, ordered change
+plan and meaningful test plan in the ticket; summarize them to the user before coding.
+After three consecutive substantive review rounds requiring rework, stop patching
+and reassess the original diagnosis and approach using all accumulated findings;
+compare alternatives before continuing. Reassess sooner when evidence contradicts
+the premise. Follow [the workflow](docs/process/workflow.md) for both requirements;
+neither adds a routine approval or extra agent pre-review gate. Implement a focused
+change, run relevant checks, and report remaining limitations. Update this guide
 or its architecture reference when the documented behavior changes. Update the spec
 only after the user's explicit approval of the proposed amendment. Follow the lightweight workflow for
 selected improvements and keep process proportional to the task.

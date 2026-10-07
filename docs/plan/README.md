@@ -89,3 +89,5 @@ board; each ticket owns its status, and Git records its history.
 - [P-028: Contain native browser traffic in scripts-on Tor viewers](tickets/P-028-tor-containment.md).
 
 - [P-029: Make the request debugger target, release and cancel paused requests deterministically](tickets/P-029-request-debugger.md).
+
+- [P-030: Establish archive capability and the import/export repair plan](tickets/P-030-archive-safety.md).

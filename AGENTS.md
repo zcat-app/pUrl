@@ -138,6 +138,8 @@ pending-action cancellation and current-Activity/assertion handling. Redirect an
 tests use that helper for short UI observations/actions; lifecycle operations retain
 ActivityScenario's own synchronization. A polling deadline around a blocking `onActivity`
 call does not bound its initial instrumentation idle wait.
+`ArchiveCapabilityTest` measures synthetic MHT capture, script/image independence and
+file/content import differences for P-030; it does not verify archive network isolation.
 This is not broad product coverage.
 `TextUtils.getTopic` needs Android context/resources and an appropriate test setup.
 

@@ -5,5 +5,8 @@
         <provider android:name="crypto.crab.app.purl.tor.ArchiveFixtureProvider"
             android:authorities="crypto.crab.app.purl.test.archive_fixture"
             android:exported="true" />
+        <provider android:name="crypto.crab.app.purl.ui.web.ArchiveResearchProvider"
+            android:authorities="crypto.crab.app.purl.test.archive_research"
+            android:exported="true" />
     </application>
 </manifest>

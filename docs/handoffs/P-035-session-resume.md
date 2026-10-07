@@ -10,17 +10,14 @@ Inspect Git state first. Read `AGENTS.md`, this handoff, the authoritative
 `.scratch/journal/08-emulator-gpu/decisions.md`.
 Read [architecture](../ARCHITECTURE.md) and relevant SPEC before behavior changes.
 
-**P-029 is complete and integrated. Current work is P-035, topic 06.**
-Implementation is present but uncommitted. The user subsequently directed continued
-orchestration with restored5/6GiB limits. Complete ordinary regression validation
-passed210/210 on the first candidate. Astra/high review1 returned REWORK for two
-verified parser destination defects. Bounded refusal corrections and regressions
-pass refreshed214/214 device and220 JVM checks, assembly and lint0/267. Fresh
-independent re-review is pending.
-Read the final continuation records below for current results; older stop/proposal
-records describe earlier attempts. Independent implementation approval is still missing.
+**P-035 is complete and locally integrated.** Fresh Astra/high re-review2
+returned APPROVE after214/214 ordinary device and220 JVM passes, assembly/lint0/267.
+Integration commit `021ef3ee540a121d10a2189cd11870acabca24b2`; no push/release. This note preserves historical
+trial/rework evidence; its final completion supersedes old stop/pending instructions.
+The user authorized continued orchestration into compatibility (P036) and approved
+the independently reviewed bookmark D2 amendment (P037 isolated implementation).
 
-## Preserved Git state
+## Historical preserved Git state (before completion)
 
 - Branch: `codex/archive-online-links`.
 - HEAD and main: `d8f3b65e2b9a248b00f385c66c17ed7391774623`.
@@ -337,3 +334,10 @@ No separate pre-review agent. Executable/SPEC snapshot unchanged after approval;
 only this outcome/integration bookkeeping is added. Local branch commit and
 fast-forward main follow; no push. Raw actual verdict/evidence is ignored
 .scratch/P-035-review-2/.
+
+## Local completion — 2026-10-08
+
+P035 integrated locally at `021ef3ee540a121d10a2189cd11870acabca24b2`; no push.
+Finalsource1059f718072c546bd4f6fb20facd796a88a552e55971bbfa2c8dd2b4260cad36,
+Astra/highAPPROVE thread01a118bb-9367-7180-bce4-0410b0e8d00b,214device/220JVM.
+Continue authorized ordered orchestration; no routine permission stop.

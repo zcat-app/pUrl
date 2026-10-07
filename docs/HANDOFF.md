@@ -1,23 +1,19 @@
 # Current continuation — 2026-10-08
 
-Read [the P-035 session handoff](handoffs/P-035-session-resume.md) after inspecting
-Git and reading AGENTS.md. Preserve uncommitted work on `codex/archive-online-links`;
-P-029 is already complete.
+P-035 is complete and locally integrated at `021ef3ee540a121d10a2189cd11870acabca24b2`,
+fresh Astra/high APPROVE thread01a118bb-9367-7180-bce4-0410b0e8d00b.
+Final source passes214/214 ordinary device checks in six guarded batches and
+220 JVM tests, assembly/lint0errors/267warnings. Exact results/limitations are in
+[the ticket](plan/tickets/P-035-archive-online-links.md). No push/release.
 
-The user authorized continued orchestration and restored MemoryHigh5GiB/MemoryMax6GiB.
-The larger monolithic run still timed out under measured pressure; no final XML.
-Complete ordinary validation now uses six guarded fresh-emulator batches, retaining
-all assertions and isolated-probe exclusions. A verified active-HTML-base correction
-has passed parser and real scripts-off WebView checks; complete corrected-source coverage
-passed210/210 in six fresh-emulator batches. JVM216/0 and lint0errors/267warnings pass. First Astra/high
-review returned REWORK for verified noscript/legacy-query destination mismatches.
-Final corrections pass214/214 device and220 JVM tests, assembly and lint0/267;
-fresh Astra/high re-review2 returned APPROVE with no blockers or missing required
-checks. Local integration follows; no push.
-local integration remains pending. No push, root or
-host-setting changes. Stable SDK remains untouched; isolated preview37.3.3/Intel
-hardware is used. Continuous single-emulator stability and shared-memory ownership
-remain unresolved. Final records in the ticket/handoff supersede earlier stop notes.
+The user directed continued orchestration and restored5/6GiB limits. Next is
+topic07 compatibility (P036), then user-approved bookmark editing (P037).
+Bookmarked D2 proposal was independently approved and explicitly authorized by
+the user; its implementation is isolated pending root validation/review.
+Intel hardware/isolated preview37.3.3 and all guards remain required; no root or
+host-setting changes. Continuous single-emulator stability and shared-memory
+ownership remain unresolved. ARM hardware availability is pending.
+Older continuation/stop records below are historical.
 
 # Current completion — 2026-10-06
 

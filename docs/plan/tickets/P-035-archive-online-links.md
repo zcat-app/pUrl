@@ -1,7 +1,7 @@
 ---
 id: P-035
 title: Open saved-page links online only after explicit confirmation
-status: in-review
+status: done
 kind: feature
 blocked_by: []
 spec_refs: [../../SPEC.md#b-4-url-and-archive-entry-modes]
@@ -1126,3 +1126,9 @@ No separate pre-review agent. Executable/SPEC snapshot unchanged after approval;
 only this outcome/integration bookkeeping is added. Local branch commit and
 fast-forward main follow; no push. Raw actual verdict/evidence is ignored
 .scratch/P-035-review-2/.
+
+
+## Local completion
+
+Reviewed executable snapshot integrated on local main at `021ef3ee540a121d10a2189cd11870acabca24b2` after
+fresh Astra/high APPROVE and all required checks. No push or release.

@@ -171,7 +171,12 @@ Receipt/report: ignored `P-030-claude-host-fcf3ff11-19ec-4ba7-af55-2aecf22bc15d`
 Topic 06 is not complete merely because this investigation finishes. Ownership and
 any selected policy changes remain separate production work.
 
-## Exact policy amendment proposed for user decision — not approved
+## Original policy amendment — superseded, not approved
+
+The user requested independent assessment instead of approving this text. The
+[revised proposal and verified feedback](../../design/archive-snapshot-policy.md)
+supersede it. The original is retained here as assessment history; neither version
+has changed SPEC. P-031 ownership repair is now integrated separately at `6be43f8`.
 
 No edit to `docs/SPEC.md` is authorized by this proposal. If selected, append this
 sentence to the first paragraph of B-3:

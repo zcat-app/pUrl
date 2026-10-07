@@ -22,6 +22,7 @@ class LocalRunnerTest(unittest.TestCase):
         self.root = Path(self.temp.name)
         (self.root / "scripts").mkdir()
         shutil.copy2(RUNNER, self.root / "scripts/test-local.sh")
+        shutil.copy2(RUNNER.parent / "emulator-health.py", self.root / "scripts/emulator-health.py")
         self.write("sdk/emulator/emulator", r'''#!/usr/bin/env python3
 import os, signal, sys, time
 from pathlib import Path
@@ -51,10 +52,16 @@ elif args[-2:] == ['emu', 'kill']:
     os.kill(int((state / 'emulator.pid').read_text()), signal.SIGTERM)
 elif 'getprop' in args: print('1')
 elif 'wm' in args: print('fixture display')
+elif args[-2:] == ['activity', 'lastanr']:
+    print('ACTIVITY MANAGER LAST ANR')
+    print('Process: com.android.systemui' if os.environ['PURL_FIXTURE_MODE'] == 'health-anr' else '  <no ANR has occurred since boot>')
+elif args[-2:] == ['dumpsys', 'input']:
+    print("  DispatchEnabled: true\n  DispatchFrozen: false\n  FocusedWindows:\n    displayId=0, name='abc com.example.home/.Home'\n  Connections:\n    1: channelName='abc com.example.home/.Home', status=NORMAL, monitor=false, responsive=true")
 elif 'logcat' in args:
     assert (state / 'running').exists()
-    assert '-d' in args and 'PurlCoverage:I' in args
-    (state / 'diagnostics-captured').touch()
+    assert '-d' in args
+    if 'PurlCoverage:I' in args: (state / 'diagnostics-captured').touch()
+    if 'ActivityManager:I' in args: (state / 'ui-diagnostics-captured').touch()
 ''')
         self.write("jdk/bin/java", "#!/bin/sh\necho 'java.specification.version = 25' >&2\n")
         self.write("gradlew", r'''#!/usr/bin/env python3
@@ -150,6 +157,16 @@ esac
         result = self.run_fixture('device-fail')
         self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertTrue((self.root / 'device-called').exists(), result.stdout + result.stderr)
+        self.assertTrue((self.root / 'ui-diagnostics-captured').exists())
+
+    def test_anr_prevents_device_tests_and_preserves_diagnostics(self):
+        result = self.run_fixture('health-anr')
+        self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn('Device tests were not started', result.stderr)
+        self.assertFalse((self.root / 'device-called').exists())
+        self.assertTrue((self.root / 'ui-diagnostics-captured').exists())
+        evidence = next((self.root / '.scratch').glob('local-test-*/health-lastanr.txt')).read_text()
+        self.assertIn('Process: com.android.systemui', evidence)
 
     def test_release_uses_signed_release_tasks_and_owned_serial(self):
         result = self.run_fixture('success', release=True)

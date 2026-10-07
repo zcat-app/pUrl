@@ -78,10 +78,20 @@ done > "$run_dir/limits.txt"
 lab_output="/data/local/tmp/purl-viewer-lab-${run_dir##*/}"
 emulator_pid=
 monitor_pid=
+capture_ui_diagnostics() {
+    # Preserve failure evidence before the owned guest is stopped. Each call is bounded.
+    timeout 3 "$adb" -s "$serial" shell dumpsys activity lastanr > "$run_dir/final-lastanr.txt" 2>&1 || true
+    timeout 3 "$adb" -s "$serial" shell dumpsys input > "$run_dir/final-input.txt" 2>&1 || true
+    timeout 3 "$adb" -s "$serial" shell dumpsys window windows > "$run_dir/final-windows.txt" 2>&1 || true
+    timeout 5 "$adb" -s "$serial" logcat -d -b all -v threadtime \
+        -s ActivityManager:I InputDispatcher:I am_anr:I > "$run_dir/final-system-log.txt" 2>&1 || true
+    timeout 5 "$adb" -s "$serial" exec-out screencap -p > "$run_dir/final-screen.png" 2> "$run_dir/final-screen-error.txt" || true
+}
 cleanup() {
     local result=$?
     trap - EXIT INT TERM
     if [[ -n "$emulator_pid" ]] && kill -0 "$emulator_pid" 2>/dev/null; then
+        if [[ "$result" -ne 0 ]]; then capture_ui_diagnostics; fi
         if [[ "$mode" == --tor-readiness || "$mode" == --tor-coverage ]]; then
             timeout 5 "$adb" -s "$serial" logcat -d -v threadtime \
                 -s PurlNativeReady:I PurlCoverage:I AndroidRuntime:E > "$run_dir/probe-logcat.txt" 2>&1 || true
@@ -195,7 +205,9 @@ done
 [[ $("$adb" devices | awk 'NR>1 && NF {print $1}') == "$serial" ]] || fail "Unexpected additional ADB device; refusing to run tests on it."
 "$adb" -s "$serial" shell wm size > "$run_dir/device.txt"
 "$adb" -s "$serial" shell wm density >> "$run_dir/device.txt"
-"$adb" -s "$serial" shell input keyevent 82
+timeout 5 "$adb" -s "$serial" shell input keyevent 82
+echo "Checking current-boot ANR and foreground input health (up to 45 seconds)."
+python3 scripts/emulator-health.py "$adb" "$serial" "$run_dir" || fail "Emulator UI is unhealthy; inspect health and final diagnostics. Device tests were not started."
 
 echo "Phase 3: connected tests ($mode); emulator stops on completion or failure."
 test_args=()

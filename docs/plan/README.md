@@ -93,3 +93,5 @@ board; each ticket owns its status, and Git records its history.
 - [P-030: Establish archive capability and the import/export repair plan](tickets/P-030-archive-safety.md).
 
 - [P-031: Own archive transfers across worker, picker and viewer lifetimes](tickets/P-031-archive-transfers.md).
+
+- [P-032: Measure archive network refusal and hyperlink provenance](tickets/P-032-archive-policy-probes.md).

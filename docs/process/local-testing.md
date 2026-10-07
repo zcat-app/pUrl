@@ -37,6 +37,14 @@ The runner checks memory before work and again before emulator launch. At least
 It refuses an already attached ADB device to avoid testing on an unintended phone
 or emulator. Close/disconnect other test devices first; it never stops them for you.
 
+After boot and the existing unlock key, a read-only health gate waits at most 45
+seconds for enabled, unfrozen input dispatch and a responsive application window
+focused on display 0. Any ANR recorded in the current boot refuses the run before
+connected tests. Unavailable or unrecognized diagnostic output cannot pass. This
+checks admission conditions, not future emulator stability or rendering readiness;
+instrumentation still needs its own app-window and content checks. It neither
+dismisses system dialogs nor changes resource limits to get a pass.
+
 Build/JVM/lint work finishes before emulator startup. Both Gradle invocations use
 one worker, no parallel project execution, low priority, and `--no-daemon` so an
 existing unrestricted daemon cannot escape the run's resource limits. Gradle may
@@ -153,6 +161,7 @@ The runner's refusal and cleanup paths can be checked without a real emulator:
 
 ```bash
 shellcheck scripts/test-local.sh
+python3 scripts/tests/test-emulator-health.py
 python3 scripts/tests/test-local-runner.py
 ```
 
@@ -164,6 +173,10 @@ diagnostic capture before cleanup after a probe failure.
 They also check default/host GPU arguments and reporting, invalid GPU rejection
 before build or emulator launch, and that a successful Gradle exit cannot hide a
 failing XML result.
+Health-helper checks cover transient focus, frozen/unresponsive input, missing
+diagnostics, current-boot ANR rejection and bounded waiting. Fake-SDK integration
+also checks that an ANR prevents connected Gradle and preserves evidence before
+owned-emulator cleanup.
 
 ## Evidence and cleanup
 
@@ -173,6 +186,11 @@ OOM events, and exit status. `--check` writes no run directory. A forced group O
 or SIGKILL may prevent the summary from being written; systemd's scope still owns
 the workload. Investigate nonzero exit status and never count a missing result as a
 pass. CPU quota is a scheduling limit, not a promise about test duration.
+`health.txt`, `health-lastanr.txt` and `health-input.txt` retain admission evidence.
+On a failed run with a live owned emulator, bounded final captures preserve ANR,
+input, window, relevant system Logcat and screenshot evidence before shutdown.
+Those diagnostics may be incomplete if Android is unresponsive; capture failure
+does not replace the original run failure or prevent owned-emulator cleanup.
 The runner checks connected-test XML as well as Gradle's exit: missing results,
 zero selected tests, failures, errors or skips fail the trial. Inspect individual
 outcomes to distinguish product failures from unavailable or skipped checks.

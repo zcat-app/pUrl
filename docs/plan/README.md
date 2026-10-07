@@ -95,3 +95,5 @@ board; each ticket owns its status, and Git records its history.
 - [P-031: Own archive transfers across worker, picker and viewer lifetimes](tickets/P-031-archive-transfers.md).
 
 - [P-032: Measure archive network refusal and hyperlink provenance](tickets/P-032-archive-policy-probes.md).
+
+- [P-033: Identify actual accessible activation in archive probes](tickets/P-033-archive-accessible-activation.md).

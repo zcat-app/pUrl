@@ -27,6 +27,15 @@ check, the complete current probe class passed; accessibility actions still prod
 no navigation callbacks. The exact amendment below remains a draft,
 not ready to treat as a verified implementation approach.
 
+The [P-033 current-document probe](../verification/P-033-archive-accessible-activation.md)
+found working native button actions but no observable WebView action effects even
+with fresh unique nodes. MHT form controls survived serialization but were exposed
+disabled. This does not establish safe hyperlink provenance. The current recommended
+alternative to evaluate is a native **Links** list with in-document network navigation
+refused, or explicitly link-free snapshots. That changes the selection UX and requires
+bounded archive parsing analysis and the user's decision. The exact amendment below
+has not yet been revised to select that alternative; neither proposal is approved.
+
 ## Independent assessment and verification
 
 The user requested this design assessment; it was not a routine pre-review.

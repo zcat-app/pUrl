@@ -125,7 +125,8 @@ public class ArchiveCapabilityTest {
                     assertArrayEquals("Both paths receive identical bytes", Files.readAllBytes(file.toPath()), bytes.toByteArray());
                 }
                 for (boolean content : new boolean[]{false, true}) {
-                    try (var scenario = launch(null)) {
+                    try (var scenario = launch(null);
+                         var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
                         logProvider(scenario);
                         final Uri uri = content ? ArchiveResearchProvider.uri(mht) : Uri.fromFile(file);
                         BoundedActivityAction.onActivity(scenario, activity -> {
@@ -139,9 +140,8 @@ public class ArchiveCapabilityTest {
                         SystemClock.sleep(400);
                         final String title = read(scenario, a -> web(a).getTitle());
                         final String loaded = read(scenario, a -> web(a).getUrl());
-                        if (!content && !mht) assertEquals("HTML positive/negative script control",
-                                scripts ? "archive-probe-ran" : "archive-probe", title);
-                        if (mht) assertTrue("MHT fixture actually rendered", "archive-probe".equals(title) || "archive-probe-ran".equals(title));
+                        assertEquals("P-035 fixed snapshot policy on both paths", "archive-probe", title);
+                        assertFalse(read(scenario, a -> web(a).getSettings().getJavaScriptEnabled()));
                         log("IMPORT", new JSONObject().put("scripts", scripts).put("format", mht ? "mht" : "html")
                                 .put("path", content ? "content" : "file").put("title", title)
                                 .put("loadedScheme", loaded == null ? "null" : Uri.parse(loaded).getScheme())
@@ -171,7 +171,8 @@ public class ArchiveCapabilityTest {
                 File cell = File.createTempFile("p030-image-cell-", ".mht", context.getCacheDir());
                 owned.add(cell);
                 Files.write(cell.toPath(), Files.readAllBytes(archive.toPath()));
-                try (var scenario = launch(null)) {
+                try (var scenario = launch(null);
+                     var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
                     try (var probe = new Probe(scenario, scripts, images)) {
                         probe.load(cell);
                         int green = greenPixels();
@@ -186,14 +187,45 @@ public class ArchiveCapabilityTest {
         assertTrue("All images-on controls must be visibly green: " + failedControls, failedControls.isEmpty());
     }
 
+    private void awaitSourceImage(ActivityScenario<WebActivity> scenario) throws Exception {
+        long deadline = SystemClock.elapsedRealtime() + 5000;
+        while (!read(scenario, android.app.Activity::hasWindowFocus)
+                && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(25);
+        assertTrue("Source window focused", read(scenario, android.app.Activity::hasWindowFocus));
+        CountDownLatch painted = new CountDownLatch(1);
+        BoundedActivityAction.onActivity(scenario, a -> web(a).postVisualStateCallback(1, new WebView.VisualStateCallback() {
+            @Override public void onComplete(long id) { painted.countDown(); }
+        }));
+        assertTrue("Source visual state ready", painted.await(5, TimeUnit.SECONDS));
+        deadline = SystemClock.elapsedRealtime() + 5000;
+        int green;
+        do { green = greenPixels(); if (green > 100) return; SystemClock.sleep(50); }
+        while (SystemClock.elapsedRealtime() < deadline);
+        Bitmap screen = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+        var colors = new java.util.HashMap<Integer, Integer>();
+        if (screen != null) {
+            try {
+                for (int y = 0; y < screen.getHeight(); y += 4) for (int x = 0; x < screen.getWidth(); x += 4)
+                    colors.merge(screen.getPixel(x, y), 1, Integer::sum);
+            } finally { screen.recycle(); }
+        }
+        var dominant = new ArrayList<>(colors.entrySet());
+        dominant.sort((left, right) -> Integer.compare(right.getValue(), left.getValue()));
+        Log.i(TAG, "SOURCE_IMAGE_FAILURE green=" + green + " colors="
+                + dominant.subList(0, Math.min(8, dominant.size())) + " view="
+                + read(scenario, a -> "focus=" + a.hasWindowFocus() + ",title=" + web(a).getTitle()
+                    + ",progress=" + web(a).getProgress() + "," + settings(web(a))));
+        fail("Source image positive control: green pixels=" + green);
+    }
+
     private File saveImageControl() throws Exception {
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         File archive = File.createTempFile("p030-image-control-", ".mht", context.getCacheDir());
         owned.add(archive);
-        try (var scenario = launch(ArchiveResearchProvider.BASE + "/page")) {
+        try (var scenario = launch(ArchiveResearchProvider.BASE + "/page");
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             awaitLoaded(scenario, "archive-probe-ran");
-            SystemClock.sleep(500);
-            assertTrue("Source image positive control", greenPixels() > 100);
+            awaitSourceImage(scenario);
             CountDownLatch done = new CountDownLatch(1);
             AtomicReference<String> saved = new AtomicReference<>();
             BoundedActivityAction.onActivity(scenario, a -> web(a).saveWebArchive(archive.getAbsolutePath(), false, path -> {
@@ -215,7 +247,8 @@ public class ArchiveCapabilityTest {
             SharedPreferencesUtils.setAppUseJavascript(context, scripts);
             File archive = File.createTempFile("p030-saved-", ".mht", context.getCacheDir());
             owned.add(archive);
-            try (var scenario = launch(ArchiveResearchProvider.BASE + "/page")) {
+            try (var scenario = launch(ArchiveResearchProvider.BASE + "/page");
+                 var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
                 awaitLoaded(scenario, scripts ? "archive-probe-ran" : "archive-probe");
                 SystemClock.sleep(500);
                 log("LIVE", new JSONObject().put("scripts", scripts).put("greenPixels", greenPixels())
@@ -237,7 +270,8 @@ public class ArchiveCapabilityTest {
             }
             for (boolean reopenScripts : new boolean[]{false, true}) {
                 // A fresh Activity and WebView: the live page cannot supply DOM or pixels.
-                try (var scenario = launch(null)) {
+                try (var scenario = launch(null);
+                     var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
                     try (var probe = new Probe(scenario, reopenScripts, true)) {
                         probe.load(archive);
                         log("REOPEN", new JSONObject().put("savedScripts", scripts).put("reopenScripts", reopenScripts)

@@ -1,5 +1,9 @@
 # Resource-aware local Android tests
 
+On this workstation, use the ordinary user account only. The user prohibits root,
+`sudo`, administrator prompts and privileged GPU/power changes. Host execution
+permission does not authorize elevation to root.
+
 On a Linux development machine with systemd and cgroup v2, prefer:
 
 ```bash
@@ -55,7 +59,7 @@ ordinary builds outside this runner keep their existing settings.
 
 The entire run uses a systemd user scope with:
 
-- 4 GiB RAM high watermark, 5 GiB hard memory limit, and 512 MiB swap limit.
+- 5 GiB RAM high watermark, 6 GiB hard memory limit, and 512 MiB swap limit.
 - CPU quota of 300% (three CPU cores' worth of time) and reduced CPU/I/O weights.
 - `OOMPolicy=kill` so an OOM victim inside the scope causes the whole scope to stop.
 - A 25-minute scope lifetime, a 10-minute build limit, a 15-minute full-suite test
@@ -65,10 +69,13 @@ The entire run uses a systemd user scope with:
 These bounds protect against this workload growing unchecked; other applications
 can still exhaust the machine. The runner does not modify swap, terminate unrelated
 applications, or disable the OS memory protection. A refused run waits for memory
-availability; do not bypass the admission floor. The user authorized this smaller
-profile on 2026-10-06 to allow ordinary browser use alongside tests. The reduced
-heap/concurrency and job cap accompany the lower admission floor; lowering only
-the guard would not reduce consumption. See the current measurements in
+availability; do not bypass the admission floor. The user authorized reduced
+heaps/concurrency and a 4/5 GiB soft/hard cap on 2026-10-06 to allow ordinary
+browser use alongside tests. On 2026-10-07 the user authorized restoring the
+5/6 GiB soft/hard cap, retaining the reduced heaps/concurrency and 6144 MiB
+admission floor. The higher cap allows more host consumption; it has not yet
+been validated with the current Intel/preview-emulator full suite. See the earlier
+measurements in
 [P-029](../plan/tickets/P-029-request-debugger.md).
 
 ## SDK and emulator setup
@@ -90,7 +97,7 @@ At launch the runner requests 2 cores/2048 MiB, headless operation, no snapshots
 no audio/cameras, and port 5556. `PURL_TEST_GPU` accepts only `auto` (the default)
 or `host`; other values, including an explicitly empty value, fail before work.
 Emulator 37.2.12 supports automatic GPU selection while headless. On the current
-API 36 AVD it raises the requested guest RAM to 2560 MiB; the 5 GiB host scope cap
+API 36 AVD it raises the requested guest RAM to 2560 MiB; the 6 GiB host scope cap
 still applies. The requested GPU mode is reported during preflight and in the run
 summary. The actual renderer and RAM adjustment are recorded in
 `emulator.log`; automatic selection is not proof of hardware rendering. If a future
@@ -101,6 +108,31 @@ The upgraded build needs SDK platform `android-37.1`; the test guest remains API
 Keep generated AVD data and SDK paths out of Git. No additional system image is
 installed by this setup. Tests run without a visible window; this does not replace
 manual layout/accessibility checks or checks on other Android versions.
+
+### Current Intel hardware profile
+
+After the NVIDIA host GPU incident and a separate emulator graphics crash on
+2026-10-07, the user authorized an Intel hardware comparison. On this workstation,
+removing the NVIDIA offload variables selects accelerated Intel Iris Xe/Mesa25.2.8.
+Use the verified `glxinfo` utility described below and keep Vulkan disabled:
+
+```bash
+env -u __NV_PRIME_RENDER_OFFLOAD -u __GLX_VENDOR_LIBRARY_NAME -u __VK_LAYER_NV_optimus \
+  PATH="$PWD/.scratch/gpu-tools/bin:$PATH" timeout 10 glxinfo -B
+env -u __NV_PRIME_RENDER_OFFLOAD -u __GLX_VENDOR_LIBRARY_NAME -u __VK_LAYER_NV_optimus \
+  PATH="$PWD/.scratch/gpu-tools/bin:$PATH" ANDROID_EMULATOR_FEATURES=-Vulkan \
+  PURL_TEST_GPU=host scripts/test-local.sh --smoke
+```
+
+The Intel smoke passed1/1, corrected archive class11/11, and the affected five-class
+batch35/35. A subsequent full run ended in emulator SIGSEGV/GLES null-context errors
+after56 completed cases. Intel therefore does not resolve every emulator failure. Inspect
+`emulator.log` for the actual Intel renderer; these measurements do not establish
+long-term stability or explain the NVIDIA fault. This process-local profile changes
+no drivers, power settings or AVD configuration. It retains all runner limits and
+cleanup. Do not automatically repeat the same failing full-run profile; investigate
+the emulator version before further full runs. The NVIDIA recipe below is historical
+and should not be retried automatically on this workstation.
 
 ### Opt-in NVIDIA host rendering
 

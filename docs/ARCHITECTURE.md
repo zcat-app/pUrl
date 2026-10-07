@@ -110,25 +110,41 @@ HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
   document loading, with effective settings immediately applied. Consent changes
   and resume do not replay pages/forms. Native containment is described under
   P-028 below.
-- **WebViewExportActivity** adds MHT archiving: save the live WebView via SAF
-  (`ACTION_CREATE_DOCUMENT`) or load an existing `.mht` (`ACTION_OPEN_DOCUMENT`), plus the shared
-  save/info `Dialog` helpers. Subclasses supply `getWebView()` and `loadLocalFile()`.
-  P-031 gives content copies and export capture/copy one cancellable operation. One
-  process-wide worker accepts one provider job with no queue; a blocked provider
-  cannot accumulate workers. Provider I/O and closing run off main. WebView capture
-  stays on main, with a 30-second callback wait on the worker. Once foreground work
-  starts, pause/cancel/destroy invalidates it and suppresses late navigation/feedback.
-  The viewer first holds a selected URI while Tor script consent is pending, without
-  starting provider work or a second dialog. Accepting the choice starts the transfer;
-  Cancel/Back discards the URI and cancels any active import. A picker result before
-  resume may wait for that resume. Cancellation is best effort
-  for provider I/O and does not roll back an external destination.
-  Content imports use unique `.mht` cache files, retained through deferred route/script
-  choices and deleted after WebView destruction. File imports keep their original URI
-  and base directory; pURL does not delete them. Content exports retain a unique private
-  `SavedWebArchives` copy after destination copy and close succeed. File exports use
-  temporary cache staging and retain only the selected destination. Provider display
-  names are labels, never app-owned paths; cancelling the picker is quiet.
+- **WebViewExportActivity** owns archive transfer through SAF and file URIs. One
+  process-wide cancellable worker copies, classifies and indexes imports off main,
+  with no queue and no additional worker for a blocked provider. Both file and
+  content imports become immutable owned cache snapshots; originals are untouched.
+  Copying is limited to 16 MiB. `ArchiveDocument` accepts supported standalone HTML
+  or flat MHT based on bytes, with bounded MIME structure and decoded HTML. The
+  first MIME part must be HTML, and any explicit root must name that part, matching
+  the measured WebView renderer. Unsupported/ambiguous format rejects the import;
+  accepted snapshots can have unavailable or limited link indexes. Staging lives
+  until WebView destruction. A picker result before resume may wait for resume;
+  active transfer pause/cancel/destroy suppresses stale navigation and feedback.
+  Provider I/O cancellation remains best effort. Export retains the existing
+  30-second WebView capture wait and private SavedWebArchives copy after successful
+  content destination copy/close; file exports keep only the chosen destination.
+- **Archive document policy (P-035).** Imported pages always have scripts and DOM
+  storage off, images enabled independently of browsing preferences, native network
+  loads blocked, and file/content subresources refused. Interception permits only
+  the owned top-level snapshot GET before the normal debugger/adapter path. No
+  native form permission is offered in archive mode. Native Links lists supported
+  resolved HTTP(S) anchors; every row means online, including same-page fragments.
+  Resolution uses the first active HTML base; inert HTML-template contents and
+  foreign-namespace base/anchor elements do not define index destinations.
+  jsoup's nonstandard `noscript` interpretation makes those snapshot indexes
+  unavailable while display remains accepted. Windows-1252 references with
+  unescaped non-ASCII query characters are omitted; unsafe HTML bases prevent
+  relative resolution. ASCII/percent-escaped queries and established UTF-8/path
+  handling retain their behavior. Hostless absolute references are omitted rather
+  than choosing an origin through unverified special-scheme/base semantics.
+  Selection shows the exact destination, fixed route, shared-cookie and fresh-GET
+  disclosure. Cancel, stale dialogs and repeated confirmation cannot authorize a
+  visit. `ArchiveOnlineActivity` is a non-exported WebActivity subclass inheriting
+  the archive's route, while the public entry still uses the global setting. Both
+  Direct and Tor children require a matching process-wide route lease. The parent
+  remains alive behind the child and retains its stage/lease until destroyed.
+  This is document-load control, not a claim of process-wide offline operation.
 - **WebActivity** is the browser screen. Remote page requests are intended to pass through
   `RequestInspectorWebViewClient.shouldInterceptRequest`, which re-issues intercepted requests through
   the direct client from `TorUtils` or the verified proxy client from
@@ -190,20 +206,17 @@ HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
   against native mechanisms or hostile script bypass. See
   [P-026](plan/tickets/P-026-body-capture.md).
 - **Tor viewer containment (P-028).** Every Tor viewer, including an archive viewer,
-  holds the `NativeFormProxyCoordinator` SOCKS lease (below) before it navigates, so
+  holds the `NativeFormProxyCoordinator` SOCKS lease (below) before online navigation, so
   native browser TCP such as WebSockets and workers uses the Tor endpoint. Until the
   lease is ready the Tor panel shows a localized preparing/busy/unsupported/failed
-  state; nothing loads and there is no direct fallback. A route failure or the
+  state; no network content loads and there is no direct fallback. A route failure or the
   10-second timeout cancels pending navigation; Retry reacquires the route without
   replay and loading remains an explicit Load. Repeated controller updates keep an
   acquisition in progress, and a failed route is retried only by Retry or resume.
-  Archive rendering is local and does not wait, but main-frame HTTP(S) navigation
-  from it is refused with a toast until the route is ready; the archive viewer's
-  Tor panel shows the route state with Retry and never offers a page Load. With
-  scripts on, a Tor viewer opens no import (MHT or a `file:` page) before the route
-  is ready: while the route is preparing, the import waits as one pending import
-  (see below); if Tor has failed, it is refused with a toast and opened again later.
-  WebView 153 did not execute an MHT's inline script in the probe regression.
+  Archive rendering is local, always scriptless and does not wait for Tor. Its
+  native confirmed online action is refused until Tor and its route are ready;
+  recovery cannot replay a refused action. The archive's panel offers Retry but
+  never a page Load. Ordinary browsing retains the script-choice rules below.
   Tor scripts also require the ready route, and never start in a document committed
   while the viewer's scripts were not chosen on: such a document never ran the
   WebRTC removal (measured: `RTCPeerConnection` stayed available after Review).
@@ -218,18 +231,15 @@ HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
   the native-forms script option), a navigation still in flight with scripts off
   marks its document scriptless first, so a commit racing its callback cannot gain
   scripts. Scripts otherwise switch on only in `configureViewer` before a new load.
-  A scripts-on import that arrives before the route is ready (the system picker
-  delivers its result after the pause, before resume) waits as one pending import and
-  opens once the route is granted while resumed; a Tor failure, route failure,
-  timeout or a later pause drops it with feedback. An explicit Load waiting for the
+  An explicit browsing Load waiting for the
   route is cancelled by a pause (the untouched startup still continues after
   readiness). Known limits: a route lost while the viewer stays in the foreground
   leaves the already-contained document's scripts on (native traffic stays on the
   SOCKS endpoint, as measured in the outage phase); same-document (fragment)
   commits while scripts are off also mark the document scriptless.
-  Every intercepted Tor request also requires this viewer's ready route, so an
-  archive's iframe or image fetches nothing before it. Because the override is
-  process-wide, other open viewers' native traffic also uses Tor while a Tor viewer
+  Every intercepted Tor request also requires this viewer's ready route, so a
+  browsing request cannot bypass that gate. Archive resources remain blocked even
+  after readiness. Because the override is process-wide, other open viewers' native traffic also uses Tor while a Tor viewer
   holds it, and a direct viewer asking for native forms sees "busy".
   `TorBrowserContainment` installs a document-start script that removes WebRTC
   globals in each realm and arms same-origin child frames (insertion APIs,

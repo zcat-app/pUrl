@@ -30,15 +30,32 @@ public final class BoundedActivityAction {
     static <A extends Activity> void onActivity(final ActivityScenario<A> scenario,
                                               final ActivityScenario.ActivityAction<A> action,
                                               final long timeoutMs) {
+        dispatch(() -> scenario.onActivity(action), timeoutMs);
+    }
+
+    /** Declare after the scenario in try-with-resources so normal finish precedes close's idle wait. */
+    public static <A extends Activity> Cleanup finishBeforeClose(final ActivityScenario<A> scenario) {
+        return new Cleanup() {
+            private boolean closed;
+            @Override public void close() {
+                if (closed) return;
+                onActivity(scenario, Activity::finish);
+                closed = true;
+            }
+        };
+    }
+
+    @FunctionalInterface
+    public interface Cleanup extends AutoCloseable {
+        @Override void close();
+    }
+
+    private static void dispatch(final Runnable action, final long timeoutMs) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             throw new IllegalStateException("Wait for test UI actions off the main thread");
         }
         if (timeoutMs <= 0) throw new IllegalArgumentException("A positive timeout is required");
-        final var task = new FutureTask<Void>(() -> {
-            // The main-thread ActivityScenario path avoids Instrumentation.waitForIdleSync.
-            scenario.onActivity(action);
-            return null;
-        });
+        final var task = new FutureTask<Void>(() -> { action.run(); return null; });
         if (!MAIN.post(task)) throw new AssertionError("Main thread rejected test UI action");
         try {
             task.get(timeoutMs, TimeUnit.MILLISECONDS);

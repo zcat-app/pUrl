@@ -1,11 +1,17 @@
 # Native archive Links list — implementation analysis
 
-Status: **feasibility selected; product policy not approved**, 2026-10-07. Requested after
+Original status: **feasibility selected; product policy not approved**, 2026-10-07. Requested after
 [P-033](../verification/P-033-archive-accessible-activation.md). This note does not
 amend [SPEC](../SPEC.md) or approve the earlier
 [snapshot-policy proposal](archive-snapshot-policy.md).
 The user subsequently authorized the bounded experiment in
 [P-034](../plan/tickets/P-034-archive-links-feasibility.md).
+After that experiment and two requested design opinions, the user selected uniform
+Open online list semantics with mandatory confirmation. The current
+[P-035 plan](../plan/tickets/P-035-archive-online-links.md) and
+[approved amendment](archive-policy-B-amendment.md) supersede this note's
+unselected alternatives. The B amendment is approved and applied to SPEC;
+production implementation and verification remain outstanding in P-035.
 
 ## Diagnosis and recommendation
 

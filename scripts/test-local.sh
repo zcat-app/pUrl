@@ -49,7 +49,7 @@ check_devices
 echo "Requested emulator GPU mode: $gpu (inspect emulator.log for the actual renderer)."
 if [[ "$mode" == --check ]]; then
     echo "Preflight passed. No build or emulator was started."
-    echo "Run limits: 5 GiB RAM / 512 MiB swap / 300% CPU; Gradle 1 worker, build heap 1536 MiB / device heap 512 MiB; emulator 2 cores / requested 2048 MiB / GPU $gpu (guest may enforce a higher floor)."
+    echo "Run limits: 5 GiB RAM high watermark / 6 GiB RAM hard limit / 512 MiB swap / 300% CPU; Gradle 1 worker, build heap 1536 MiB / device heap 512 MiB; emulator 2 cores / requested 2048 MiB / GPU $gpu (guest may enforce a higher floor)."
     exit 0
 fi
 
@@ -58,14 +58,14 @@ fi
 if [[ -z ${PURL_TEST_SCOPE:-} ]]; then
     scope="purl-test-$(date +%s)-$$"
     exec systemd-run --user --scope --quiet --unit="$scope" \
-        -p MemoryHigh=4G -p MemoryMax=5G -p MemorySwapMax=512M \
+        -p MemoryHigh=5G -p MemoryMax=6G -p MemorySwapMax=512M \
         -p OOMPolicy=kill -p RuntimeMaxSec=25min -p CPUQuota=300% -p CPUWeight=50 -p IOWeight=50 \
         env PURL_TEST_SCOPE="$scope" nice -n 10 "$0" "$mode"
 fi
 cgroup_path=$(awk -F: '$1 == "0" {print $3}' /proc/self/cgroup)
 cgroup_dir="/sys/fs/cgroup$cgroup_path"
 [[ "$cgroup_path" == *"/$PURL_TEST_SCOPE.scope" ]] || fail "Not running in the expected systemd scope."
-[[ $(cat "$cgroup_dir/memory.max") == 5368709120 ]] || fail "Memory cap was not applied."
+[[ $(cat "$cgroup_dir/memory.max") == 6442450944 ]] || fail "Memory cap was not applied."
 
 mkdir -p .scratch
 exec 9>.scratch/local-test.lock

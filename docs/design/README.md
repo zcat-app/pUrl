@@ -11,6 +11,7 @@ They are working proposals unless a decision is explicitly marked accepted.
 | [Navigation lifecycle](navigation-lifecycle.md) | Shared request ownership and redirect-handoff investigation |
 | [Data and archives](data-and-archives.md) | Migrations, bookmark identity, archive handling, backup |
 | [Archive Links list analysis](archive-links-list-analysis.md) | Proposed native link selection, bounded parsing, ownership and route consequences |
+| [Archive policy B amendment](archive-policy-B-amendment.md) | Approved online-list contract in SPEC; implementation outstanding in P-035 |
 | [Usability](usability.md) | Adaptive layouts, accessibility, state restoration, device checks |
 
 ## Evidence and decisions

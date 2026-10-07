@@ -13,14 +13,17 @@ realmGradlePlugin = "10.19.0"
 # Native readiness and controlled recovery comparison: docs/verification/P-007-tor-coverage.md.
 torAndroid = "0.4.9.13"
 webkit = "1.17.1"
-jsoupProbe = "1.23.2"
-mime4jProbe = "0.8.15"
+jsoup = "1.23.2"
+mime4j = "0.8.15"
 
 geckoview = "157.0.20260924084938"
 
+desugar = "2.1.5"
+
 [libraries]
-jsoup-probe = { module = "org.jsoup:jsoup", version.ref = "jsoupProbe" }
-mime4j-probe = { module = "org.apache.james:apache-mime4j-core", version.ref = "mime4jProbe" }
+desugar = { module = "com.android.tools:desugar_jdk_libs_nio", version.ref = "desugar" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+mime4j = { module = "org.apache.james:apache-mime4j-core", version.ref = "mime4j" }
 geckoview = { module = "org.mozilla.geckoview:geckoview", version.ref = "geckoview" }
 android-request-inspector-webview = { module = "com.github.acsbendi:Android-Request-Inspector-WebView", version.ref = "androidRequestInspectorWebview" }
 browser = { module = "androidx.browser:browser", version.ref = "browser" }

@@ -51,7 +51,8 @@ public class ArchiveTransferDeviceTest {
     }
 
     @Test public void blockedImportCanBeCancelledAndNeverLoadsLate() throws Exception {
-        try (var scenario = launch()) {
+        try (var scenario = launch();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             deliver(scenario, false, Activity.RESULT_OK, ArchiveTransferProvider.uri("blocked"));
             await(() -> call("status").getInt("opened") == 1, "Provider open blocked");
             // This main-thread observation must remain responsive while a remote provider blocks.
@@ -75,7 +76,8 @@ public class ArchiveTransferDeviceTest {
 
     @Test public void contentCopyLivesUntilViewerDestruction() throws Exception {
         File imported;
-        try (var scenario = launch()) {
+        try (var scenario = launch();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             deliver(scenario, false, Activity.RESULT_OK, ArchiveTransferProvider.uri("import"));
             awaitTitle(scenario);
             imported = new File(Uri.parse(read(scenario, a -> web(a).getUrl())).getPath());
@@ -86,7 +88,7 @@ public class ArchiveTransferDeviceTest {
         assertFalse("Owned copy deleted after WebView destruction", imported.exists());
     }
 
-    @Test public void fileImportPreservesBasePathAndExternalSource() throws Exception {
+    @Test public void fileImportStagesSnapshotKeepsSourceAndDisablesSiblingScripts() throws Exception {
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         File directory = Files.createTempDirectory(context.getCacheDir().toPath(), "p031-relative-").toFile();
         File source = new File(directory, "index.html"), script = new File(directory, "relative.js");
@@ -94,17 +96,20 @@ public class ArchiveTransferDeviceTest {
         Files.write(source.toPath(), html);
         Files.write(script.toPath(), "document.title='relative-ok';".getBytes(StandardCharsets.UTF_8));
         try {
-            try (var scenario = launch()) {
+            try (var scenario = launch();
+                 var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
                 deliver(scenario, false, Activity.RESULT_OK, Uri.fromFile(source));
-                await(() -> "relative-ok".equals(read(scenario, a -> web(a).getTitle())), "Relative script uses original document directory");
-                assertEquals(Uri.fromFile(source).toString(), read(scenario, a -> web(a).getUrl()));
+                await(() -> "waiting".equals(read(scenario, a -> web(a).getTitle())), "Snapshot rendered with scripts disabled");
+                assertNotEquals(Uri.fromFile(source).toString(), read(scenario, a -> web(a).getUrl()));
+                assertFalse(read(scenario, a -> web(a).getSettings().getJavaScriptEnabled()));
             }
             assertArrayEquals("External source untouched", html, Files.readAllBytes(source.toPath()));
         } finally { Files.deleteIfExists(script.toPath()); Files.deleteIfExists(source.toPath()); Files.deleteIfExists(directory.toPath()); }
     }
 
     @Test public void pauseCancelsBlockedImportWithoutLoadingOnResume() throws Exception {
-        try (var scenario = launch()) {
+        try (var scenario = launch();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             deliver(scenario, false, Activity.RESULT_OK, ArchiveTransferProvider.uri("blocked"));
             await(() -> call("status").getInt("opened") == 1, "Provider open blocked");
             scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
@@ -118,13 +123,15 @@ public class ArchiveTransferDeviceTest {
     }
 
     @Test public void destroyedViewerDiscardsBlockedImportAndDoesNotAffectNewViewer() throws Exception {
-        try (var scenario = launch()) {
+        try (var scenario = launch();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             deliver(scenario, false, Activity.RESULT_OK, ArchiveTransferProvider.uri("blocked"));
             await(() -> call("status").getInt("opened") == 1, "Provider open blocked");
         }
         call("release");
         await(() -> call("status").getInt("closed") >= 1, "Destroyed viewer source closed");
-        try (var next = launch()) {
+        try (var next = launch();
+             var finish = BoundedActivityAction.finishBeforeClose(next)) {
             assertNull(read(next, ArchiveTransferDeviceTest::dialog));
             assertNull(read(next, a -> web(a).getUrl()));
             deliver(next, false, Activity.RESULT_OK, ArchiveTransferProvider.uri("import"));
@@ -135,7 +142,8 @@ public class ArchiveTransferDeviceTest {
     @Test public void fileExportCompletesWithoutRetainedPrivateCopy() throws Exception {
         File destination = File.createTempFile("p031-export-", ".mht", context.getCacheDir());
         try {
-            try (var scenario = launch()) {
+            try (var scenario = launch();
+                 var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
                 deliver(scenario, false, Activity.RESULT_OK, ArchiveTransferProvider.uri("import"));
                 awaitTitle(scenario);
                 deliver(scenario, true, Activity.RESULT_OK, Uri.fromFile(destination));
@@ -150,7 +158,8 @@ public class ArchiveTransferDeviceTest {
     }
 
     @Test public void cancelledPickerIsQuiet() throws Exception {
-        try (var scenario = launch()) {
+        try (var scenario = launch();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             deliver(scenario, false, Activity.RESULT_CANCELED, null);
             deliver(scenario, true, Activity.RESULT_CANCELED, null);
             assertNull(read(scenario, ArchiveTransferDeviceTest::dialog));
@@ -160,7 +169,8 @@ public class ArchiveTransferDeviceTest {
     }
 
     @Test public void exportClosesDestinationAndRoundTripsWithoutProviderChosenPath() throws Exception {
-        try (var scenario = launch()) {
+        try (var scenario = launch();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             deliver(scenario, false, Activity.RESULT_OK, ArchiveTransferProvider.uri("import"));
             awaitTitle(scenario);
             await(() -> call("status").getInt("closed") >= 1, "Import source closed");
@@ -195,7 +205,8 @@ public class ArchiveTransferDeviceTest {
     }
 
     @Test public void destinationOpenFailureShowsFailureAndRemovesNewStage() throws Exception {
-        try (var scenario = launch()) {
+        try (var scenario = launch();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             deliver(scenario, false, Activity.RESULT_OK, ArchiveTransferProvider.uri("import"));
             awaitTitle(scenario);
             deliver(scenario, true, Activity.RESULT_OK, ArchiveTransferProvider.uri("fail-export"));
@@ -208,7 +219,8 @@ public class ArchiveTransferDeviceTest {
     }
 
     @Test public void failedCaptureNeverOpensDestination() throws Exception {
-        try (var scenario = launch()) {
+        try (var scenario = launch();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             AtomicReference<WebView> original = new AtomicReference<>();
             AtomicReference<HeldCaptureView> held = new AtomicReference<>();
             BoundedActivityAction.onActivity(scenario, a -> {
@@ -231,7 +243,8 @@ public class ArchiveTransferDeviceTest {
 
     @Test public void destroyedViewerRejectsLateCaptureAndDeletesItsStage() throws Exception {
         AtomicReference<HeldCaptureView> held = new AtomicReference<>();
-        try (var scenario = launch()) {
+        try (var scenario = launch();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             AtomicReference<WebView> original = new AtomicReference<>();
             BoundedActivityAction.onActivity(scenario, a -> {
                 original.set(a.getWebView()); held.set(new HeldCaptureView(a)); setWebView(a, held.get());
@@ -250,7 +263,8 @@ public class ArchiveTransferDeviceTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> held.get().callback.onReceiveValue(held.get().path));
         assertFalse("Late native completion cleans its unique path", stage.exists());
         assertEquals("Destroyed owner never opens the selected destination", 0, call("status").getInt("opened"));
-        try (var next = launch()) { assertNull(read(next, ArchiveTransferDeviceTest::dialog)); }
+        try (var next = launch();
+             var finish = BoundedActivityAction.finishBeforeClose(next)) { assertNull(read(next, ArchiveTransferDeviceTest::dialog)); }
     }
 
     private static final class HeldCaptureView extends WebView {

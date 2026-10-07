@@ -180,8 +180,8 @@ esac
         self.assertEqual('auto', args[args.index('-gpu') + 1])
         self.assertIn('gpu_mode_requested=auto', result.stdout)
         limits = next((self.root / '.scratch').glob('local-test-*/limits.txt')).read_text()
-        self.assertIn('memory.high=4294967296', limits)
-        self.assertIn('memory.max=5368709120', limits)
+        self.assertIn('memory.high=5368709120', limits)
+        self.assertIn('memory.max=6442450944', limits)
         self.assertIn('memory.swap.max=536870912', limits)
 
     def test_host_gpu_reaches_emulator_and_is_reported(self):

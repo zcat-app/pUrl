@@ -107,6 +107,8 @@ Request-inspection features must not silently override those choices. Preserve
 request-body support when changing the current interception path; any capability
 tradeoff requires an explicit decision. The [viewer design](design/browsing.md)
 records the JavaScript/inspection conflict and proposed resolutions.
+Imported archives use B-4's script, image, form and navigation policy. The selected
+Safe Browsing setting and B-2's routing requirements still apply.
 
 With scripts off, form POSTs may use a separately confirmed native-forwarding
 path. Before enabling it, explain that the browser sends the original body,
@@ -140,9 +142,69 @@ When scripts are enabled in a Tor viewer, WebRTC is removed before page scripts 
 ### B-4 URL and archive entry modes
 
 Opening the viewer with a URL selects browsing. Opening it without a URL selects
-archive import. Preserve MHT import/export. Offline enforcement, archive script
-policy, and import limits are proposed work in the
-[data and archive design](design/data-and-archives.md), not verified guarantees.
+archive import. Support MHT/MHTML and standalone HTML import as document snapshots,
+and preserve MHT export. Other import formats must be rejected visibly. Apply
+the same byte-based format acceptance policy to file and content-provider imports;
+filenames and declared MIME types alone are insufficient.
+
+Imported archives are local document snapshots. Page JavaScript remains disabled
+regardless of browsing preferences or previous consent. Enable supported embedded
+images independently of browsing preferences. Missing content must not be fetched.
+Block HTTP(S) network resource loads through both WebView and the application's
+HTTP adapter. Embedded resources may use HTTP(S) identifiers without authorizing
+network access. Archive content must not access unrelated local files or
+content-provider documents, or launch external applications. Standalone HTML
+must not load neighboring files merely because its original base directory
+previously made them accessible. These document controls do not promise all-process
+offline operation; B-2's unverified paths remain unverified.
+
+Provide a native Links list of supported HTTP(S) anchor destinations extracted
+from the saved main HTML document. Extract from the same app-owned snapshot bytes
+used for display, without running page scripts or fetching resources. Resolve
+supported relative links from unambiguous saved document and HTML base information;
+omit destinations whose identity cannot be established. Do not list forms,
+resource loads or automatic navigation as links. Explain that the list can include
+hidden links and can omit duplicates, unsupported links or unsaved links. Distinguish
+no supported links from unavailable, failed or limited extraction.
+
+Every Links-list action means opening the live website online, not the saved
+copy. Label the list and its confirmation accordingly. Selecting a destination
+opens an “Open online?” confirmation displaying the resolved URL and route, with
+“Open online” and “Cancel” actions. Listing, selecting, or cancelling must not send
+a request to the destination. Only confirming “Open online” authorizes a fresh
+request in a separate in-app browsing viewer using the archive viewer's selected
+route, ordinary browsing controls and its own required consent.
+Start a fresh GET without forwarding archive request bodies or headers; ordinary
+browsing cookies may still apply. Back returns to the archive while its viewer
+remains available. The separate viewer is not an isolated browser profile.
+
+Refuse in-document navigation to network pages, archive forms, automatic redirects
+or refreshes, and external application launches. Network content must not replace
+the archive. Section navigation activated inside the snapshot may remain local
+where supported without network access; failure must not fall back to an online
+visit. The online Links list may include resolved HTTP(S) destinations pointing
+back to the source page or one of its sections. Do not exclude such destinations
+merely because they refer to that page. Omit destinations that cannot be resolved
+unambiguously; never invent an online origin from a cache filename. Subsequent
+browsing redirects follow the ordinary browsing policy.
+
+Preserve B-2's Tor readiness, shared proxy ownership, route-conflict and
+no-direct-fallback requirements. Local snapshot display does not require Tor
+readiness. Refused navigation is not queued; recovery never follows it automatically.
+
+Enforce a documented finite input limit during staging, before rendering, and
+documented parsing limits before publishing link results, including decoded HTML,
+MIME structure and link counts. Reject unsupported or ambiguous format structures
+visibly. Keep import and extraction off the UI thread, support cancellation, and
+prevent stale results or confirmations
+from opening a destination after its archive has been replaced or closed.
+
+Explain that saving may omit content and state, viewing cannot restore unsaved
+scripts or resources, and archives may retain sensitive information. Opening a
+listed website sends a fresh request using the selected route and can send
+ordinary browsing cookies. The URL fragment is not part of the HTTP request, but
+may be available to scripts allowed in the browsing viewer. Confirmation is not
+a safety or anonymity claim.
 
 ### B-5 Routine network logging
 

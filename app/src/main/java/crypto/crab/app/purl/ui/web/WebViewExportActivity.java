@@ -148,7 +148,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
 
     private void showArchiveProgress(ArchiveJob job) {
         if (!current(job)) return;
-        createInfoDialog(getString(R.string.processing_mht), false);
+        createInfoDialog(getString(job.exporting ? R.string.processing_mht : R.string.archive_import_progress), false);
         TextView cancel = dialog.findViewById(R.id.info_close);
         cancel.setText(R.string.archive_cancel);
         cancel.setVisibility(VISIBLE);
@@ -160,7 +160,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
         job.discardStage();
         forCurrent(job, () -> {
             archiveJob = null;
-            createInfoDialog(getString(job.exporting ? R.string.archive_export_fail : R.string.processing_mht_fail), true);
+            createInfoDialog(getString(job.exporting ? R.string.archive_export_fail : R.string.archive_import_failed), true);
         });
     }
 
@@ -404,30 +404,30 @@ public abstract class WebViewExportActivity  extends TorActivity {
     private void importWebView(final Uri uri) {
         ArchiveJob job = startArchiveJob(false);
         if (job == null) return;
-        if ("file".equalsIgnoreCase(uri.getScheme())) {
-            // No copy stream to own. Preserve the document's base path and external ownership.
-            forCurrent(job, () -> {
-                archiveJob = null;
-                resetDialog();
-                loadLocalFile(uri.toString(), uri.getLastPathSegment());
-            });
-            return;
-        }
         submitArchiveJob(job, () -> {
             try {
                 job.operation.check();
-                String name = getFileName(uri);
+                String name = "file".equalsIgnoreCase(uri.getScheme()) ? uri.getLastPathSegment() : getFileName(uri);
                 job.operation.check();
-                File stage = File.createTempFile("webview_", ".mht", getCacheDir());
+                File stage = File.createTempFile("webview_", ".pending", getCacheDir());
                 job.stage = stage;
                 ArchiveTransferWorker.copy(job.operation, () -> getContentResolver().openInputStream(uri),
-                        () -> new FileOutputStream(stage));
+                        () -> new FileOutputStream(stage), ArchiveDocument.INPUT_LIMIT);
+                final ArchiveDocument document;
+                try (var input = new FileInputStream(stage)) {
+                    document = ArchiveDocument.read(input, job.operation::isCancelled);
+                }
+                job.operation.check();
+                File display = new File(stage.getPath() + (document.format == ArchiveDocument.Format.HTML ? ".html" : ".mht"));
+                if (!stage.renameTo(display)) throw new IOException("Cannot prepare snapshot");
+                job.stage = display;
+                job.operation.check();
                 forCurrent(job, () -> {
-                    importedFiles.add(stage); // Includes documents deferred for route or script consent.
+                    importedFiles.add(display); // Retain these exact indexed bytes through WebView destruction.
                     job.stage = null;
                     archiveJob = null;
                     resetDialog();
-                    loadLocalFile(Uri.fromFile(stage).toString(), name);
+                    loadArchiveDocument(Uri.fromFile(display).toString(), name, document);
                 });
             } catch (Exception failure) {
                 archiveFailed(job);
@@ -467,5 +467,5 @@ public abstract class WebViewExportActivity  extends TorActivity {
 
     abstract protected WebView getWebView();
 
-    abstract protected void loadLocalFile(String filePath, String fileName);
+    abstract protected void loadArchiveDocument(String filePath, String fileName, ArchiveDocument document);
 }

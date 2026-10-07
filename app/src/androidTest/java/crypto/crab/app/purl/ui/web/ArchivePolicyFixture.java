@@ -31,6 +31,13 @@ final class ArchivePolicyFixture implements Closeable {
     final OkHttpClient client;
     final AtomicInteger connections = new AtomicInteger();
     final List<String> requests = Collections.synchronizedList(new ArrayList<>());
+    final List<WireRequest> wireRequests = Collections.synchronizedList(new ArrayList<>());
+    static final class WireRequest {
+        final String method, path; final Map<String,String> headers; final byte[] body;
+        WireRequest(String method, String path, Map<String,String> headers, byte[] body) {
+            this.method = method;this.path = path;this.headers = headers;this.body = body;
+        }
+    }
     private final Map<String, Payload> pages = new ConcurrentHashMap<>();
     private final Set<Socket> sockets = ConcurrentHashMap.newKeySet();
     private final AtomicReference<Throwable> failure = new AtomicReference<>();
@@ -84,15 +91,22 @@ final class ArchivePolicyFixture implements Closeable {
         if (first == null) return; // Chromium's speculative TLS connections carry no request.
         String[] parts = first.split(" ");
         if (parts.length != 3) throw new IOException("Invalid fixture request");
+        Map<String,String> headers = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         String header;
         int count = 0, length = 0;
         while ((header = line(socket.getInputStream())) != null && !header.isEmpty()) {
+            int colon = header.indexOf(':');
+            if (colon <= 0) throw new IOException("Invalid header");
+            headers.merge(header.substring(0, colon), header.substring(colon + 1).trim(), (a,b) -> a + "; " + b);
             if (++count > 64) throw new IOException("Too many headers");
             if (header.toLowerCase(java.util.Locale.ROOT).startsWith("content-length:"))
                 length = Integer.parseInt(header.substring(15).trim());
         }
         if (length < 0 || length > 8192) throw new IOException("Body limit");
-        for (int i = 0; i < length; i++) if (socket.getInputStream().read() == -1) throw new IOException("Short body");
+        byte[] body = new byte[length];
+        for (int i = 0; i < length; i++) { int value = socket.getInputStream().read();
+            if (value == -1) throw new IOException("Short body");body[i] = (byte)value; }
+        wireRequests.add(new WireRequest(parts[0], parts[1], headers, body));
         requests.add(parts[0] + " " + parts[1]);
         Payload payload = pages.get(parts[1]);
         int code = payload == null ? 404 : 200;

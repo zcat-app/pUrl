@@ -23,6 +23,17 @@ public class ArchiveTransferWorkerTest {
         assertTrue(input.closed); assertTrue(output.closed); assertTrue(output.flushed);
     }
 
+    @Test public void boundedImportRejectsOverflowClosesStreamsAndAcceptsExactLimit() throws Exception {
+        Input input = new Input(); Output output = new Output();
+        assertThrows(IOException.class, () -> ArchiveTransferWorker.copy(new ArchiveTransferWorker.Operation(),
+                () -> input, () -> output, BYTES.length - 1));
+        assertTrue(input.closed); assertTrue(output.closed);
+        assertTrue(output.bytes.size() < BYTES.length);
+        Input exact = new Input(); Output target = new Output();
+        ArchiveTransferWorker.copy(new ArchiveTransferWorker.Operation(), () -> exact, () -> target, BYTES.length);
+        assertArrayEquals(BYTES, target.bytes.toByteArray());
+    }
+
     @Test public void readFailureClosesBothStreams() throws Exception {
         Input input = new Input(); input.failRead = true; Output output = new Output();
         try {

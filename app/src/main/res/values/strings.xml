@@ -464,9 +464,6 @@
     <string name="processing_mht_ok">
         Archiving was successful! Archived file can be found here: %1$s
     </string>
-    <string name="processing_mht_fail">
-        Archiving failed!
-    </string>
     <string name="processing_pdf">
         Printing to PDF …
     </string>
@@ -484,9 +481,7 @@
     <string name="purl_intro">
         Get your browsing under control.
     </string>
-    <string name="import_mht_intro">
-        Open *.mht archive file to load website snapshot.
-    </string>
+    <string name="import_mht_intro">Open an MHT/MHTML or standalone HTML snapshot. Scripts stay off and missing resources are not fetched.</string>
     <string name="dialog_add_info">
         Select an action you want to perform.
     </string>
@@ -558,9 +553,7 @@
     <string name="tor_archive_links_unsupported">This device\'s browser engine cannot route all of its connections through Tor. Links from this archive to network pages stay blocked.</string>
     <string name="tor_archive_links_busy">Another open viewer uses a different connection. Close it, then retry here. Links from this archive to network pages stay blocked.</string>
     <string name="tor_archive_links_restart">Tor is not responding. Close pURL using Force stop in Android app settings, then reopen it. Links from this archive to network pages stay blocked.</string>
-    <string name="tor_archive_scripts_wait">JavaScript is on, so this file opens only after the browser is routed through Tor. Open it again when the route is ready.</string>
     <string name="tor_javascript_next_document">JavaScript starts with the next page or file you open in this viewer, once the Tor route is ready. The current page keeps scripts off.</string>
-    <string name="tor_archive_scripts_pending">JavaScript is on, so this file opens once the browser is routed through Tor.</string>
     <string name="debug_prompt_title">Request still paused</string>
     <string name="debug_prompt_message">This request has been paused for over a minute:\n%1$s\nIt is not sent until you decide.</string>
     <string name="debug_prompt_keep">Keep waiting</string>
@@ -575,4 +568,26 @@
     <string name="archive_cancel">Cancel</string>
     <string name="archive_busy">A previous archive operation is still finishing. Please try again later.</string>
     <string name="archive_export_fail">The archive could not be saved. The destination may be incomplete.</string>
+
+    <!-- P-035: immutable archive snapshots and explicit online visits. -->
+    <string name="archive_snapshot">Saved snapshot</string>
+    <string name="archive_links">Links — open online</string>
+    <string name="archive_links_none_loaded">Open a saved page to list its links.</string>
+    <string name="archive_links_count">Links: %1$d · unsupported or unresolved: %2$d · duplicates omitted: %3$d</string>
+    <string name="archive_links_empty">No supported online links were found in the saved main page.</string>
+    <string name="archive_links_limited">Links are unavailable because this page exceeds the indexing limits. The snapshot can still be viewed.</string>
+    <string name="archive_links_unavailable">This snapshot can be viewed, but its links cannot be interpreted reliably.</string>
+    <string name="archive_links_failed">The link list could not be prepared. No website was opened.</string>
+    <string name="archive_online_question">Open online?</string>
+    <string name="archive_open_online">Open online</string>
+    <string name="archive_route_tor">Tor</string>
+    <string name="archive_route_direct">Direct</string>
+    <string name="archive_online_confirmation">%1$s\n\nRoute: %2$s\n\nThis opens the live website in another viewer. It sends a fresh GET and may send ordinary browsing cookies. The fragment may be available to scripts enabled there. This confirmation does not promise safety or anonymity.</string>
+    <string name="archive_use_links">This is a saved snapshot. Use Links to confirm an online visit. Forms and automatic navigation are blocked.</string>
+    <string name="archive_snapshot_notice">Saved snapshot: scripts, forms and network resources are blocked. Missing content cannot be restored. Archives may contain sensitive information. Links may include hidden anchors and omit unsupported, duplicate or unsaved links.</string>
+    <string name="archive_import_progress">Opening saved snapshot…</string>
+    <string name="archive_import_failed">Cannot open this snapshot. It may be unreadable, unsupported, ambiguous or over the import limits. Try an MHT/MHTML or standalone HTML file (at most 16 MiB; HTML at most 2 MiB).</string>
+    <string name="archive_direct_preparing">Preparing the direct browser connection…</string>
+    <string name="archive_direct_unsupported">This browser cannot establish the selected direct connection. The page stays blocked.</string>
+    <string name="archive_direct_failed">The direct browser connection could not be prepared. Retry does not resend the page.</string>
 </resources>

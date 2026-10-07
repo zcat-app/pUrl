@@ -166,7 +166,7 @@ public class RequestDebuggerDeviceTest {
         }
     }
 
-    @Test public void archiveReloadCancelsAPausedLinkWithoutSendingIt() throws Exception {
+    @Test public void archiveLinksRemainBlockedThroughDebugReloadAndDebugOff() throws Exception {
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         try (final var scenario = ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class))) {
             BoundedActivityAction.onActivity(scenario, activity -> {
@@ -183,49 +183,18 @@ public class RequestDebuggerDeviceTest {
                     && web(activity).getProgress() == 100 && web(activity).getContentHeight() > 0, "Archive rendered");
             setDebug(scenario, true);
             tapArchiveLink(scenario);
-            await(scenario, activity -> "GET https://127.0.0.1:1/page".equals(headLabel(activity)), "Archive link paused");
-            final var named = new AtomicReference<RequestDebugger.Pause>();
-            final var matcher = new AtomicReference<AppRequestMatcher>();
-            final String captureUrl = BASE + "/stale-body";
-            final String token = "x-purl-00000001-00000000-00000000-00000000";
-            BoundedActivityAction.onActivity(scenario, activity -> {
-                named.set(debugger(activity).head());
-                assertFalse(named.get().sent);
-                // Synthetic bridge capture seam: a scripted archive can have another capture
-                // pending while its link is paused. Probe its actual one-use matcher after Reload.
-                matcher.set(requestMatcher(activity));
-                matcher.get().addRecordedRequest(new RecordedRequest(WebViewRequestType.XML_HTTP,
-                        Uri.parse(captureUrl), "POST", "retired=body", Map.of(),
-                        Map.of("content-language", "cs, " + token, "content-type", "text/plain"),
-                        "synthetic debugger capture", null));
-            });
-            reload(scenario); // archive reload has no remote address to load, but must still cancel
-            final var retiredCapture = matcher.get().createWebViewRequest(new WebResourceRequest() {
-                @Override public Uri getUrl() { return Uri.parse(captureUrl); }
-                @Override public String getMethod() { return "POST"; }
-                @Override public Map<String, String> getRequestHeaders() { return Map.of("Content-Language", "cs, " + token); }
-                @Override public boolean isForMainFrame() { return false; }
-                @Override public boolean isRedirect() { return false; }
-                @Override public boolean hasGesture() { return false; }
-            });
-            assertTrue("Archive Reload retires unrelated pending body captures",
-                    AppRequestMatcher.hasCaptureFailure(retiredCapture));
-            assertEquals("Retired body cannot be reused", "", retiredCapture.getBody());
-            // The failure page can pause a new request (e.g. favicon); that is not the cancelled link.
-            await(scenario, activity -> !debugger(activity).isPaused(named.get()), "Archive link cancelled");
-            BoundedActivityAction.onActivity(scenario, activity -> assertFalse("Reload did not replay the link",
-                    "GET https://127.0.0.1:1/page".equals(headLabel(activity))));
             SystemClock.sleep(500);
-            assertEquals("The cancelled archive link was never sent", 0, count("/page"));
-            // Release any error-page resource through the actual switch; cancelled work must
-            // not leave a request counted forever without its completion.
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertEquals("Snapshot navigation never enters the debugger", 0, debugger(activity).pendingCount());
+                assertEquals("Archive link fixture", web(activity).getTitle());
+            });
+            reload(scenario);
             setDebug(scenario, false);
-            await(scenario, activity -> requestCountersBalanced(activity), "Archive cancellation counters balanced");
-            assertEquals("Debug off did not replay the cancelled link", 0, count("/page"));
+            SystemClock.sleep(500);
+            assertEquals("Reload and debug off cannot authorize an archive visit", 0, count("/page"));
         }
     }
 
-    /** Deliver a late page-start callback while an actual request is paused. */
     @Test public void pageStartKeepsReloadReachableWhilePaused() throws Exception {
         try (final var scenario = launchLoaded()) {
             setDebug(scenario, true);

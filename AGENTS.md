@@ -131,22 +131,27 @@ production viewer with controlled direct/SOCKS fixtures and a test-only TLS pin,
 P-028 Tor route gating, archive links and WebRTC removal; `TorContainmentFallbackTest`
 covers unsupported proxy/document-start providers and route timeout recovery.
 `RequestDebuggerTest` (JVM) and `RequestDebuggerDeviceTest` cover the P-029 debugger queue,
-targeted STEP/DROP, RUN, reload cancellation (including archive links), response-side feedback,
+targeted STEP/DROP, RUN, reload cancellation, archive network refusal through Reload, response-side feedback,
 and the never-by-time prompt.
 `BoundedActivityActionTest` checks test UI dispatch without a whole-app idle prerequisite,
-pending-action cancellation and current-Activity/assertion handling. Redirect and debugger
-tests use that helper for short UI observations/actions; lifecycle operations retain
-ActivityScenario's own synchronization. A polling deadline around a blocking `onActivity`
+pending-action cancellation, current-Activity/assertion handling, and normal Activity
+finishing before the framework close helper waits for idle. Redirect, debugger
+and Tor startup tests use that helper for short UI observations/actions; archive/Tor test cleanup can first request normal Activity finish through that helper.
+ActivityScenario still owns lifecycle transitions and destruction tracking. A polling deadline around a blocking `onActivity`
 call does not bound its initial instrumentation idle wait.
 `ArchiveCapabilityTest` measures synthetic MHT capture, script/image independence and
 file/content import differences for P-030; it does not verify archive network isolation.
 `ArchiveTransferWorkerTest` and `ArchiveTransferDeviceTest` cover P-031 stream ownership,
-blocked-provider cancellation and admission, lifecycle invalidation, original file
-base paths, content staging cleanup, and real WebView export/roundtrip behavior.
+blocked-provider cancellation and admission, lifecycle invalidation, immutable file
+and content staging, cleanup, and real WebView export/roundtrip behavior.
 `ArchiveLinksProbeTest` and `ArchiveLinksSelectionTest` investigate P-034 bounded
 MHT anchor extraction and native selection against synthetic fixtures. Shared
-`app/src/probeFixtures/` sources and parser dependencies belong only to JVM/device
-tests. They are not production archive validation, routing or a full TalkBack check.
+`app/src/probeFixtures/` sources belong only to JVM/device tests. Released parser
+dependencies also support the separate production `ArchiveDocument`, with NIO
+core-library desugaring. `ArchiveDocumentTest` and `ArchiveSnapshotDeviceTest` cover
+production format/index bounds, fixed snapshot settings and confirmed online launches.
+The optional `purlArchiveAccessibility` source set exercises installed TalkBack;
+it is excluded from ordinary suites. See P-035 for actual results and limitations.
 This is not broad product coverage.
 `TextUtils.getTopic` needs Android context/resources and an appropriate test setup.
 
@@ -173,7 +178,7 @@ This is not broad product coverage.
   WebSocket/worker direct TCP attempts and WebRTC direct STUN with Tor selected,
   including unavailable-Tor state. [P-028](docs/plan/tickets/P-028-tor-containment.md)
   makes every Tor viewer (archive viewers included) hold the SOCKS route lease before
-  navigating, with a recoverable error and no direct fallback, and removes WebRTC at
+  online navigation, with a recoverable error and no direct fallback, and removes WebRTC at
   document start (scripts stay off without that support). Tor scripts wait for the
   route and never start in a document committed with scripts off. Preserve these; the
   WebRTC removal is page-level, and DNS/Safe Browsing remain unverified.
@@ -200,6 +205,12 @@ This is not broad product coverage.
 - The request debugger (P-029) never sends or drops a paused request by elapsed time: STEP/DROP
   act on the oldest paused request, RUN or debug off releases all, invalidation cancels, and the
   60-second prompt only asks. Paused requests wait on request threads, never the UI thread.
+- Imported MHT and standalone HTML follow the fixed snapshot policy (SPEC B-4):
+  scripts off, embedded images enabled, owned bounded staging, and refusal of online
+  resources, unrelated local files/providers and in-page online navigation. Native
+  Links requires explicit destination/route confirmation before a separate ordinary
+  browsing viewer; refusal/recovery never replays a visit. Both routes are fixed for
+  that child. This is not an isolated cookie profile or all-process offline guarantee.
 - Use shared intent-extra constants. In particular, opening the viewer requires
   `WebActivity.URL_TO_LOAD_IN_WEBVIEW`; no URL selects archive-import mode.
 - Address-book objects returned by `UrlRecordDao` are detached Realm copies.

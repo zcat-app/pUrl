@@ -538,10 +538,22 @@ public class NativeFormForwardingTest {
         }
     }
 
-    /**
-     * P-028 review finding 1: a Tor archive viewer renders an imported MHT normally, refuses its
-     * network link until the viewer holds the Tor route, and then loads the link only via SOCKS.
-     */
+    @Test public void exportedViewerIgnoresArchiveRouteExtraAndChildIsNotExported() throws Exception {
+        useFakeTor();fakeTor.markUnavailable();
+        var intent = new Intent(context, WebActivity.class)
+                .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, fixture.url(0, "/form"))
+                .putExtra("crypto.crab.app.purl.archive.ROUTE_TOR", false);
+        try (var viewer = new NativeScenario(ActivityScenario.<WebActivity>launch(intent))) {
+            await(viewer, a -> a.findViewById(R.id.tor_retry).getVisibility() == View.VISIBLE, "Global Tor still blocks public viewer");
+            viewer.onActivity(a -> assertNull(web(a).getUrl()));
+            assertTrue(fixture.receipts().isEmpty());assertEquals(0, fixture.directConnections.get());
+            var info = context.getPackageManager().getActivityInfo(new android.content.ComponentName(context,
+                    crypto.crab.app.purl.ui.web.ArchiveOnlineActivity.class), 0);
+            assertFalse("External callers cannot invoke the route-inheriting entry", info.exported);
+        }
+    }
+
+    /** P-035: explicit online confirmation refuses unavailable Tor without replay, then opens a same-route child. */
     @Test public void torArchiveLinkWaitsForRouteLeaseThenLoadsOnlyViaSocks() throws Exception {
         useFakeTor();
         fakeTor.markUnavailable();
@@ -565,7 +577,10 @@ public class NativeFormForwardingTest {
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.tor_retry).getVisibility());
                 assertEquals(View.GONE, activity.findViewById(R.id.tor_load_page).getVisibility());
             });
-            tapForm(archive, false);
+            awaitArchivePaint(archive);
+            onView(withId(R.id.archive_links)).perform(scrollTo(), click());
+            onView(withId(android.R.id.text1)).inRoot(isDialog()).perform(click());
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
             SystemClock.sleep(1500);
             archive.onActivity(activity -> {
                 assertEquals("A refused link must not leave the archive", archiveUrl.get(), web(activity).getUrl());
@@ -582,19 +597,43 @@ public class NativeFormForwardingTest {
             archive.onActivity(activity -> assertEquals("Recovery must not follow the refused link",
                     archiveUrl.get(), web(activity).getUrl()));
             assertEquals("Route recovery alone sends nothing", 0, fixture.receipts().size());
-            tapForm(archive, false);
-            awaitTitle(archive, "native-form-ready");
+            // The parent route is immutable even if Settings changed while it was open.
+            SharedPreferencesUtils.setAppUseTor(context, false);
+            SharedPreferencesUtils.setAppUseJavascript(context, true);
+            var instrumentation = InstrumentationRegistry.getInstrumentation();
+            var monitor = instrumentation.addMonitor(crypto.crab.app.purl.ui.web.ArchiveOnlineActivity.class.getName(), null, false);
+            try {
+                awaitArchivePaint(archive);
+                onView(withId(R.id.archive_links)).perform(scrollTo(), click());
+                onView(withId(android.R.id.text1)).inRoot(isDialog()).perform(click());
+                onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+                WebActivity started = (WebActivity) instrumentation.waitForMonitorWithTimeout(monitor, 10000);
+                assertNotNull("Separate confirmed viewer", started);
+                try (var child = new NativeScenario(started)) {
+                    onView(withText(R.string.tor_javascript_warning_title)).inRoot(isDialog()).check(matches(isDisplayed()));
+                    assertTrue("The new viewer waits for its own script choice", fixture.receipts().isEmpty());
+                    onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click()); // own choice: keep scripts off
+                    awaitTitle(child, "native-form-ready");
+                }
+            } finally { instrumentation.removeMonitor(monitor); }
+            archive.onActivity(activity -> assertEquals("Back preserves the snapshot", "Archive link fixture", web(activity).getTitle()));
             assertEquals(1, count("GET", "/form"));
             for (final var receipt : fixture.receipts()) assertTrue("Link traffic must use SOCKS", receipt.proxied);
             assertEquals("The archive link never connects directly", directBefore, fixture.directConnections.get());
         }
     }
 
-    /**
-     * P-028 review 2: with scripts on, a Tor viewer opens no imported file (MHT or HTML) before its
-     * route lease, recovery opens nothing, and the imported page's native WebSocket then uses only SOCKS.
-     */
-    @Test public void scriptsOnTorImportsWaitForRouteLeaseAndNativeSocketsUseOnlySocks() throws Exception {
+    private static void awaitArchivePaint(NativeScenario archive) throws Exception {
+        await(archive, a -> a.hasWindowFocus() && web(a).getProgress() == 100, "Archive foreground and load complete");
+        var painted = new CountDownLatch(1);
+        archive.onActivity(a -> web(a).postVisualStateCallback(1, new WebView.VisualStateCallback() {
+            @Override public void onComplete(long id) { painted.countDown(); }
+        }));
+        assertTrue("Archive visual state ready", painted.await(5, TimeUnit.SECONDS));
+    }
+
+    /** P-035: both imported formats stay scriptless before readiness, after recovery and after resume/reimport. */
+    @Test public void archiveScriptsRemainOffBeforeAndAfterTorRecovery() throws Exception {
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         useFakeTor();
         fakeTor.markUnavailable();
@@ -609,37 +648,22 @@ public class NativeFormForwardingTest {
         final int socksBefore = fixture.socksConnections.get();
         try (final var archive = new NativeScenario(ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)))) {
             deliverImport(archive, mhtUri);
-            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click()); // informed choice: enable scripts
-            SystemClock.sleep(1500);
-            assertImportRefused(archive);
+            awaitTitle(archive, "mht-probe");
+            assertNoDialog();
             deliverImport(archive, htmlUri);
-            SystemClock.sleep(1500);
-            assertImportRefused(archive);
-            assertEquals("No connection before the Tor route", socksBefore, fixture.socksConnections.get());
-            assertEquals("No direct connection before the Tor route", directBefore, fixture.directConnections.get());
+            awaitTitle(archive, "html-probe");
+            archive.onActivity(activity -> assertFalse(web(activity).getSettings().getJavaScriptEnabled()));
             fakeTor.recover();
             await(archive, activity -> crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator.getInstance()
                     .isOwnerReady(web(activity), endpoint), "Archive viewer holds the Tor route lease");
-            SystemClock.sleep(1000);
-            assertImportRefused(archive);
-            assertEquals("Route recovery opens nothing", socksBefore, fixture.socksConnections.get());
-            // Opening the HTML again is a new user action; its script runs and its WebSocket uses SOCKS only.
+            archive.scenario.moveToState(Lifecycle.State.CREATED);
+            archive.scenario.moveToState(Lifecycle.State.RESUMED);
             deliverImport(archive, htmlUri);
-            awaitTitle(archive, "html-probe-script-ran");
-            final long deadline = SystemClock.elapsedRealtime() + 10000;
-            while (fixture.socksConnections.get() == socksBefore && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(50);
-            assertTrue("The imported page's WebSocket reached the Tor SOCKS endpoint", fixture.socksConnections.get() > socksBefore);
-            assertEquals("The imported page never connects directly", directBefore, fixture.directConnections.get());
-            // The MHT probe: record whether the engine runs archive scripts; either way nothing is direct.
-            final int socksBeforeMht = fixture.socksConnections.get();
-            deliverImport(archive, mhtUri);
-            await(archive, activity -> String.valueOf(web(activity).getTitle()).startsWith("mht-probe"), "MHT probe rendered");
-            SystemClock.sleep(2000);
-            final var title = new java.util.concurrent.atomic.AtomicReference<String>();
-            archive.onActivity(activity -> title.set(web(activity).getTitle()));
-            android.util.Log.i("PurlP028", "mht_probe_title=" + title.get() + " socks_delta="
-                    + (fixture.socksConnections.get() - socksBeforeMht) + " direct_delta=" + (fixture.directConnections.get() - directBefore));
-            assertEquals("The MHT probe never connects directly", directBefore, fixture.directConnections.get());
+            awaitTitle(archive, "html-probe");
+            SystemClock.sleep(1000);
+            archive.onActivity(activity -> assertFalse(web(activity).getSettings().getJavaScriptEnabled()));
+            assertEquals("Snapshot never starts its WebSocket", socksBefore, fixture.socksConnections.get());
+            assertEquals("Snapshot never connects directly", directBefore, fixture.directConnections.get());
         } finally {
             assertTrue(html.delete() || !html.exists());
         }
@@ -680,12 +704,8 @@ public class NativeFormForwardingTest {
         }
     }
 
-    /**
-     * P-028 review 3 (reviewer's check): a file opened scripts-off, then Review to enable scripts
-     * before the Tor route exists. Its click handler never runs or connects; recovery runs nothing;
-     * reopening the file starts a contained document whose WebSocket uses SOCKS only.
-     */
-    @Test public void scriptsOffImportThenReviewEnableNeverConnectsBeforeANewContainedDocument() throws Exception {
+    /** P-035: ordinary JavaScript preferences and recreation cannot enable snapshot scripts. */
+    @Test public void archiveControlsCannotEnableScriptsAcrossPreferencesAndRecreation() throws Exception {
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         useFakeTor();
         fakeTor.markUnavailable();
@@ -701,45 +721,33 @@ public class NativeFormForwardingTest {
         final int socksBefore = fixture.socksConnections.get();
         try (final var archive = new NativeScenario(ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)))) {
             deliverImport(archive, htmlUri);
-            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click()); // scripts off
-            await(archive, activity -> "button-probe".equals(web(activity).getTitle()), "Scripts-off file rendered");
-            archive.onActivity(activity -> assertTrue(activity.findViewById(R.id.tor_javascript_choice).performClick()));
-            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click()); // Review: enable scripts
+            awaitTitle(archive, "button-probe");
+            assertNoDialog();
+            archive.onActivity(activity -> {
+                assertFalse(web(activity).getSettings().getJavaScriptEnabled());
+                assertEquals(View.GONE, activity.findViewById(R.id.tor_javascript_panel).getVisibility());
+                assertEquals(View.GONE, activity.findViewById(R.id.native_forms_notice).getVisibility());
+            });
+            for (boolean preference : new boolean[]{false, true}) {
+                archive.scenario.moveToState(Lifecycle.State.CREATED);
+                SharedPreferencesUtils.setAppUseJavascript(context, preference);
+                archive.scenario.moveToState(Lifecycle.State.RESUMED);
+                archive.onActivity(activity -> assertFalse(web(activity).getSettings().getJavaScriptEnabled()));
+            }
+            archive.scenario.recreate();
+            deliverImport(archive, htmlUri);
+            awaitTitle(archive, "button-probe");
             SystemClock.sleep(1000);
-            tapForm(archive, false); // asserts scripts are still off
-            SystemClock.sleep(1500);
-            archive.onActivity(activity -> assertEquals("button-probe", web(activity).getTitle()));
-            assertEquals("No connection before the route", socksBefore, fixture.socksConnections.get());
-            assertEquals("No direct connection", directBefore, fixture.directConnections.get());
-            fakeTor.recover();
-            await(archive, activity -> crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator.getInstance()
-                    .isOwnerReady(web(activity), endpoint), "Archive viewer holds the Tor route lease");
-            SystemClock.sleep(1000);
-            tapForm(archive, false); // the scriptless document stays scriptless after recovery
-            SystemClock.sleep(1500);
-            archive.onActivity(activity -> assertEquals("button-probe", web(activity).getTitle()));
-            assertEquals("Recovery runs nothing", socksBefore, fixture.socksConnections.get());
-            deliverImport(archive, htmlUri); // a new user action opens a new, contained document
-            await(archive, activity -> web(activity).getSettings().getJavaScriptEnabled()
-                    && "button-probe".equals(web(activity).getTitle()), "Reopened file with scripts");
-            assertEquals("\"undefined\"", evaluateJs(archive, "typeof RTCPeerConnection"));
-            tapForm(archive, true);
-            awaitTitle(archive, "clicked");
-            final long deadline = SystemClock.elapsedRealtime() + 10000;
-            while (fixture.socksConnections.get() == socksBefore && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(50);
-            assertTrue("The click's WebSocket reached the Tor SOCKS endpoint", fixture.socksConnections.get() > socksBefore);
-            assertEquals("Never direct", directBefore, fixture.directConnections.get());
+            archive.onActivity(activity -> assertFalse(web(activity).getSettings().getJavaScriptEnabled()));
+            assertEquals(socksBefore, fixture.socksConnections.get());
+            assertEquals(directBefore, fixture.directConnections.get());
         } finally {
             assertTrue(html.delete() || !html.exists());
         }
     }
 
-    /**
-     * P-028 review 4, finding 1: with the Tor controller READY but this viewer's route busy, a
-     * scripts-off imported page's HTTPS iframe fetches nothing; recovery fetches nothing; a fresh
-     * open loads the iframe via SOCKS only.
-     */
-    @Test public void busyRouteBlocksImportedIframeUntilAFreshOpenUsesSocks() throws Exception {
+    /** P-035: missing archive iframes stay unfetched through route conflict, recovery and reimport. */
+    @Test public void archiveIframeStaysBlockedAfterRouteRecoveryAndFreshImport() throws Exception {
         final var html = new java.io.File(context.getCacheDir(), "p028-iframe-probe.html");
         java.nio.file.Files.write(html.toPath(), ("<!doctype html><html><head><title>iframe-probe</title></head><body>"
                 + "<iframe src='" + fixture.url(0, "/form") + "'></iframe></body></html>").getBytes(StandardCharsets.UTF_8));
@@ -776,10 +784,8 @@ public class NativeFormForwardingTest {
                 SystemClock.sleep(1000);
                 assertEquals("Route recovery refetches nothing", before, fixture.receipts().size());
                 deliverImport(archive, htmlUri); // a fresh user action
-                final long deadline = SystemClock.elapsedRealtime() + 15000;
-                while (count("GET", "/form") < 1 && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(50);
-                assertEquals("The fresh open loads the iframe once", 1, count("GET", "/form"));
-                for (final var receipt : fixture.receipts().subList(before, fixture.receipts().size())) assertTrue(receipt.proxied);
+                SystemClock.sleep(1500);
+                assertEquals("Fresh imports still cannot fetch missing iframe content", before, fixture.receipts().size());
                 assertEquals("Never direct", directBefore, fixture.directConnections.get());
             } finally { archive.close(); }
         } finally {
@@ -803,8 +809,9 @@ public class NativeFormForwardingTest {
         java.nio.file.Files.write(second.toPath(), ("<!doctype html><html><head><title>pause-b</title></head><body style='margin:0'>"
                 + "<button onclick=\"document.title='b-clicked'\" style='display:block;width:100%;height:4000px'>B</button></body></html>")
                 .getBytes(StandardCharsets.UTF_8));
-        try (final var archive = new NativeScenario(ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)))) {
-            deliverImport(archive, android.net.Uri.fromFile(first));
+        try (final var archive = new NativeScenario(ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)
+                .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, android.net.Uri.fromFile(first).toString())))) {
+            archive.onActivity(activity -> web(activity).getSettings().setAllowFileAccess(true)); // test-only local document seam
             onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click()); // informed choice: scripts on
             await(archive, activity -> web(activity).getSettings().getJavaScriptEnabled()
                     && "pause-a".equals(web(activity).getTitle()), "Contained scripted document");
@@ -837,9 +844,9 @@ public class NativeFormForwardingTest {
             SystemClock.sleep(1000);
             archive.onActivity(activity -> assertEquals("Its handler never runs", "pause-b", web(activity).getTitle()));
             // Reopening is a new user action: a contained document with scripts and no WebRTC.
-            deliverImport(archive, android.net.Uri.fromFile(second));
+            archive.onActivity(activity -> assertTrue(activity.findViewById(R.id.tor_load_page).performClick()));
             await(archive, activity -> web(activity).getSettings().getJavaScriptEnabled()
-                    && "pause-b".equals(web(activity).getTitle()), "Reopened contained document");
+                    && "pause-a".equals(web(activity).getTitle()), "Explicitly loaded contained document");
             assertEquals("\"undefined\"", evaluateJs(archive, "typeof RTCPeerConnection"));
         } finally {
             assertTrue((first.delete() || !first.exists()) && (second.delete() || !second.exists()));
@@ -958,9 +965,10 @@ public class NativeFormForwardingTest {
         final var first = new java.io.File(context.getCacheDir(), "p028-inflight-a.html");
         java.nio.file.Files.write(first.toPath(), "<!doctype html><html><head><title>inflight-a</title></head><body>A</body></html>"
                 .getBytes(StandardCharsets.UTF_8));
-        // An archive viewer, because only import mode allows file: navigations.
-        try (final var tor = new NativeScenario(ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)))) {
-            deliverImport(tor, android.net.Uri.fromFile(first));
+        // Ordinary browsing regression, with test-only file access for deterministic local commits.
+        try (final var tor = new NativeScenario(ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)
+                .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, android.net.Uri.fromFile(first).toString())))) {
+            tor.onActivity(activity -> web(activity).getSettings().setAllowFileAccess(true)); // test-only local document seam
             onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click()); // informed choice: scripts on
             await(tor, activity -> web(activity).getSettings().getJavaScriptEnabled()
                     && "inflight-a".equals(web(activity).getTitle()), "Contained scripted document");
@@ -994,12 +1002,8 @@ public class NativeFormForwardingTest {
         }
     }
 
-    /**
-     * P-028 pre-review: a scripts-on import result delivered as the system file picker does —
-     * after the viewer paused for the picker and before it resumes, while its route lease is
-     * suspended — waits for the route and then opens a contained document whose WebSocket uses SOCKS.
-     */
-    @Test public void scriptsOnPickerResultBeforeResumeWaitsForRouteThenOpensContained() throws Exception {
+    /** P-035: a picker result before resume retains bounded ownership and opens only a scriptless snapshot. */
+    @Test public void pickerResultBeforeResumeOpensSnapshotWithScriptsOff() throws Exception {
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         useFakeTor();
         final String socket = fixture.url(0, "/ws").replace("https://", "wss://");
@@ -1012,8 +1016,7 @@ public class NativeFormForwardingTest {
         final int directBefore = fixture.directConnections.get();
         try (final var archive = new NativeScenario(ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)))) {
             deliverImport(archive, android.net.Uri.fromFile(first));
-            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click()); // informed choice: scripts on
-            await(archive, activity -> web(activity).getSettings().getJavaScriptEnabled()
+            await(archive, activity -> !web(activity).getSettings().getJavaScriptEnabled()
                     && "picker-a".equals(web(activity).getTitle()), "First contained document");
             final int socksBefore = fixture.socksConnections.get();
             archive.scenario.moveToState(Lifecycle.State.STARTED); // paused for the picker
@@ -1022,22 +1025,14 @@ public class NativeFormForwardingTest {
             archive.scenario.onActivity(activity -> assertEquals("Nothing opens while paused", "picker-a", web(activity).getTitle()));
             assertEquals(socksBefore, fixture.socksConnections.get());
             archive.scenario.moveToState(Lifecycle.State.RESUMED);
-            awaitTitle(archive, "picker-probe-script-ran");
-            assertEquals("\"undefined\"", evaluateJs(archive, "typeof RTCPeerConnection"));
-            final long deadline = SystemClock.elapsedRealtime() + 10000;
-            while (fixture.socksConnections.get() == socksBefore && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(50);
-            assertTrue("The WebSocket reached the Tor SOCKS endpoint", fixture.socksConnections.get() > socksBefore);
+            awaitTitle(archive, "picker-probe");
+            SystemClock.sleep(1000);
+            archive.onActivity(activity -> assertFalse(web(activity).getSettings().getJavaScriptEnabled()));
+            assertEquals("Snapshot scripts never connect", socksBefore, fixture.socksConnections.get());
             assertEquals("Never direct", directBefore, fixture.directConnections.get());
         } finally {
             assertTrue((first.delete() || !first.exists()) && (html.delete() || !html.exists()));
         }
-    }
-
-    private void assertImportRefused(final NativeScenario scenario) {
-        scenario.onActivity(activity -> {
-            assertNull("A refused import must not navigate", web(activity).getUrl());
-            assertEquals(View.VISIBLE, activity.findViewById(R.id.open_archive).getVisibility());
-        });
     }
 
     private static void deliverImport(final NativeScenario scenario, final android.net.Uri uri) {

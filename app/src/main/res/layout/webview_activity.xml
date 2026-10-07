@@ -793,6 +793,33 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/archive_panel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/archive_snapshot_notice"
+                    android:textColor="@color/cloud" />
+                <TextView
+                    android:id="@+id/archive_links_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityLiveRegion="polite"
+                    android:text="@string/archive_links_none_loaded"
+                    android:textColor="@color/cloud" />
+                <Button
+                    android:id="@+id/archive_links"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:textAllCaps="false"
+                    android:text="@string/archive_links" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:orientation="vertical"

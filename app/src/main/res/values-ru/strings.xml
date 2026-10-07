@@ -467,9 +467,6 @@
     <string name="processing_mht_ok">
         Архивирование прошло успешно! Архивированный файл можно найти здесь: %1$s
     </string>
-    <string name="processing_mht_fail">
-        Архивирование не удалось!
-    </string>
     <string name="processing_pdf">
         Печать в PDF …
     </string>
@@ -487,9 +484,7 @@ sear
     <string name="purl_intro">
         Возьмите просмотр интернет-страниц под свой контроль
     </string>
-    <string name="import_mht_intro">
-        Откройте файл архива *.mht, чтобы загрузить снимок веб-сайта.
-    </string>
+    <string name="import_mht_intro">Откройте снимок MHT/MHTML или отдельный HTML-файл. Скрипты выключены, отсутствующие ресурсы не загружаются.</string>
     <string name="dialog_add_info">
         Выберите действие, которое хотите выполнить.
     </string>
@@ -561,9 +556,7 @@ sear
     <string name="tor_archive_links_unsupported">Браузерный движок этого устройства не может направить все свои подключения через Tor. Ссылки из этого архива на веб-страницы остаются заблокированными.</string>
     <string name="tor_archive_links_busy">Другой открытый просмотрщик использует другое подключение. Закройте его и повторите здесь. Ссылки из этого архива на веб-страницы остаются заблокированными.</string>
     <string name="tor_archive_links_restart">Tor не отвечает. Принудительно остановите pURL в настройках приложений Android и откройте снова. Ссылки из этого архива на веб-страницы остаются заблокированными.</string>
-    <string name="tor_archive_scripts_wait">JavaScript включён, поэтому этот файл откроется только после того, как браузер будет направлен через Tor. Откройте его снова, когда маршрут будет готов.</string>
     <string name="tor_javascript_next_document">JavaScript включится для следующей страницы или файла, которые вы откроете в этом просмотрщике, когда маршрут через Tor будет готов. Текущая страница остаётся без скриптов.</string>
-    <string name="tor_archive_scripts_pending">JavaScript включён, поэтому этот файл откроется, как только браузер будет направлен через Tor.</string>
     <string name="debug_prompt_title">Запрос всё ещё на паузе</string>
     <string name="debug_prompt_message">Этот запрос на паузе больше минуты:\n%1$s\nОн не будет отправлен, пока вы не решите.</string>
     <string name="debug_prompt_keep">Ждать дальше</string>
@@ -580,4 +573,26 @@ sear
     <string name="archive_cancel">Отмена</string>
     <string name="archive_busy">Предыдущая операция с архивом ещё завершается. Повторите попытку позже.</string>
     <string name="archive_export_fail">Не удалось сохранить архив. Конечный файл может быть неполным.</string>
+
+    <!-- P-035: immutable archive snapshots and explicit online visits. -->
+    <string name="archive_snapshot">Сохранённый снимок</string>
+    <string name="archive_links">Ссылки — открыть онлайн</string>
+    <string name="archive_links_none_loaded">Откройте сохранённую страницу, чтобы увидеть её ссылки.</string>
+    <string name="archive_links_count">Ссылок: %1$d · неподдерживаемых или неопределённых: %2$d · пропущено дубликатов: %3$d</string>
+    <string name="archive_links_empty">На сохранённой основной странице нет поддерживаемых онлайн-ссылок.</string>
+    <string name="archive_links_limited">Ссылки недоступны: страница превышает ограничения обработки. Снимок можно просматривать.</string>
+    <string name="archive_links_unavailable">Снимок можно просматривать, но его ссылки нельзя надёжно определить.</string>
+    <string name="archive_links_failed">Не удалось подготовить список ссылок. Ни один сайт не был открыт.</string>
+    <string name="archive_online_question">Открыть онлайн?</string>
+    <string name="archive_open_online">Открыть онлайн</string>
+    <string name="archive_route_tor">Tor</string>
+    <string name="archive_route_direct">Напрямую</string>
+    <string name="archive_online_confirmation">%1$s\n\nМаршрут: %2$s\n\nТекущий сайт откроется в другом окне просмотра. Будет отправлен новый запрос GET и, возможно, обычные cookie. Фрагмент адреса может быть доступен разрешённым там скриптам. Подтверждение не гарантирует безопасность или анонимность.</string>
+    <string name="archive_use_links">Это сохранённый снимок. Для онлайн-перехода используйте Ссылки и подтвердите его. Формы и автоматические переходы заблокированы.</string>
+    <string name="archive_snapshot_notice">Сохранённый снимок: скрипты, формы и сетевые ресурсы заблокированы. Отсутствующий контент нельзя восстановить. Архивы могут содержать конфиденциальные данные. Список может включать скрытые ссылки и пропускать неподдерживаемые, повторные или несохранённые ссылки.</string>
+    <string name="archive_import_progress">Открытие сохранённого снимка…</string>
+    <string name="archive_import_failed">Не удалось открыть снимок. Возможно, он нечитаемый, неподдерживаемый, неоднозначный или превышает ограничения. Попробуйте MHT/MHTML или отдельный HTML-файл (до 16 МиБ; HTML до 2 МиБ).</string>
+    <string name="archive_direct_preparing">Подготовка прямого соединения…</string>
+    <string name="archive_direct_unsupported">Не удалось настроить выбранное прямое соединение. Страница заблокирована.</string>
+    <string name="archive_direct_failed">Не удалось подготовить прямое соединение. Повторная попытка не отправляет страницу заново.</string>
 </resources>

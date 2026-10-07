@@ -30,9 +30,13 @@ android {
         }
     }
     compileOptions {
+        coreLibraryDesugaringEnabled true
         sourceCompatibility JavaVersion.VERSION_11
         targetCompatibility JavaVersion.VERSION_11
     }
+
+    // Espresso requires stable windows for injected input and pixel observations.
+    testOptions { animationsDisabled = true }
 
     // P-034 feasibility code and corpus: never included in main/release sources.
     sourceSets {
@@ -40,6 +44,10 @@ android {
         androidTest.java.srcDir 'src/probeFixtures/java'
         test.resources.srcDir 'src/probeFixtures/resources'
         androidTest.assets.srcDir 'src/probeFixtures/resources'
+        // Explicit local check: requires installed TalkBack and temporarily changes emulator accessibility settings.
+        if (providers.gradleProperty('purlArchiveAccessibility').getOrElse('false') == 'true') {
+            androidTest.java.srcDir 'src/archiveAccessibility/java'
+        }
     }
 
 }
@@ -60,10 +68,9 @@ dependencies {
     implementation libs.android.request.inspector.webview
 
     testImplementation libs.junit
-    testImplementation libs.jsoup.probe
-    testImplementation libs.mime4j.probe
-    androidTestImplementation libs.jsoup.probe
-    androidTestImplementation libs.mime4j.probe
+    coreLibraryDesugaring libs.desugar
+    implementation libs.jsoup
+    implementation libs.mime4j
     androidTestImplementation libs.okhttp.tls
     androidTestImplementation libs.ext.junit
     androidTestImplementation libs.espresso.core

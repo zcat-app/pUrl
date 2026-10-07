@@ -29,6 +29,9 @@
 
         <!--    Homescreen with menu    -->
         <activity
+            android:name=".ui.web.ArchiveOnlineActivity"
+            android:exported="false" />
+        <activity
             android:name="crypto.crab.app.purl.ui.MainActivity"
             android:exported="true">
             <intent-filter>

@@ -34,7 +34,7 @@ public abstract class TorActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         context = this;
         isTorEnabled = savedInstanceState == null
-                ? SharedPreferencesUtils.isAppUseTor(context)
+                ? initialTorSelection()
                 : savedInstanceState.getBoolean("viewer.withTor", true);
         torController = TorController.get(getApplicationContext());
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -43,6 +43,11 @@ public abstract class TorActivity extends AppCompatActivity {
                 finish();
             }
         });
+    }
+
+    /** Public entry points keep the global choice; trusted internal viewers may inherit a route. */
+    protected boolean initialTorSelection() {
+        return SharedPreferencesUtils.isAppUseTor(context);
     }
 
     @Override

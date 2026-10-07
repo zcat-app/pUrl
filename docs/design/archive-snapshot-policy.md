@@ -1,6 +1,12 @@
 # Archive snapshot policy — revised proposal
 
-Status: **proposed, not approved**, 2026-10-07. This document does not amend
+Current direction: the user selected explicit **Open online** Links-list behavior
+on 2026-10-07. See the [B amendment](archive-policy-B-amendment.md) and
+[P-035 plan](../plan/tickets/P-035-archive-online-links.md). The exact text below is
+historical proposal evidence, superseded by the approved B amendment now in SPEC.
+Production implementation and verification remain outstanding in P-035.
+
+Historical status: **proposed, not approved**, 2026-10-07. This document does not amend
 [SPEC](../SPEC.md). It supersedes the original amendment in
 [P-030](../plan/tickets/P-030-archive-safety.md).
 

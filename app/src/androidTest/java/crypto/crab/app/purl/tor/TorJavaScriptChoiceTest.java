@@ -302,131 +302,69 @@ public class TorJavaScriptChoiceTest {
         }
     }
 
-    @Test public void pendingConsentDoesNotOpenProviderAndCancelDiscardsSelectedUri() {
-        final var blocked = android.net.Uri.parse("content://crypto.crab.app.purl.test.archive_transfer/blocked");
+    /** P-035: an archive has a fixed scriptless policy, independent of ordinary consent. */
+    @Test public void archivesImportWithoutScriptChoiceForEitherRouteAndPreference() {
+        for (boolean tor : new boolean[]{false, true}) for (boolean scripts : new boolean[]{false, true}) {
+            SharedPreferencesUtils.setAppUseTor(context, tor);
+            SharedPreferencesUtils.setAppUseJavascript(context, scripts);
+            try (var scenario = launchArchive()) {
+                onView(withText(R.string.tor_javascript_warning_title)).check(doesNotExist());
+                deliverArchiveResult(scenario);awaitArchive(scenario);
+                scenario.onActivity(a -> assertEquals(View.GONE, a.findViewById(R.id.tor_javascript_panel).getVisibility()));
+                assertEquals("Import does not rewrite browsing preference", scripts, SharedPreferencesUtils.isAppUseJavascript(context));
+            }
+        }
+    }
+
+    @Test public void blockedArchiveCanBeCancelledWithoutAnyScriptChoiceAndFreshImportStillWorks() {
+        var blocked = android.net.Uri.parse("content://crypto.crab.app.purl.test.archive_transfer/blocked");
         context.getContentResolver().call(blocked, "reset", null, null);
-        try (final var scenario = launchArchive()) {
+        try (var scenario = launchArchive()) {
             deliverArchiveResult(scenario, blocked);
-            settle();
-            assertEquals("No provider work before consent", 0,
-                    context.getContentResolver().call(blocked, "status", null, null).getInt("opened"));
-            onView(withId(android.R.id.button3)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
-            scenario.onActivity(activity -> activity.findViewById(R.id.tor_javascript_choice).performClick());
-            onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
-            settle();
-            assertEquals("Review must not revive the cancelled selection", 0,
-                    context.getContentResolver().call(blocked, "status", null, null).getInt("opened"));
-            assertArchiveNotLoaded(scenario);
-            deliverArchiveResult(scenario);
-            awaitArchive(scenario, true);
+            await("Provider starts without a script choice", () -> context.getContentResolver()
+                    .call(blocked, "status", null, null).getInt("opened") == 1);
+            // The blocked import's progress dialog owns focus, so observe that window.
+            onView(withText(R.string.tor_javascript_warning_title))
+                    .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).check(doesNotExist());
+            onView(withId(R.id.info_close)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+            context.getContentResolver().call(blocked, "release", null, null);
+            await("Cancelled provider stream closes", () -> context.getContentResolver()
+                    .call(blocked, "status", null, null).getInt("closed") >= 1);
+            settle();assertArchiveNotLoaded(scenario);
+            deliverArchiveResult(scenario);awaitArchive(scenario);
         } finally { context.getContentResolver().call(blocked, "release", null, null); }
     }
 
-    @Test public void freshSelectionReplacesUriHeldBeforePreferenceChange() {
-        final var blocked = android.net.Uri.parse("content://crypto.crab.app.purl.test.archive_transfer/blocked");
-        context.getContentResolver().call(blocked, "reset", null, null);
-        try (final var scenario = launchArchive()) {
-            deliverArchiveResult(scenario, blocked);
+    @Test public void archiveResumeKeepsScriptsOffAndRecreationRequiresNewSelection() {
+        try (var scenario = launchArchive()) {
+            deliverArchiveResult(scenario);awaitArchive(scenario);
             scenario.moveToState(Lifecycle.State.CREATED);
             SharedPreferencesUtils.setAppUseJavascript(context, false);
-            scenario.moveToState(Lifecycle.State.RESUMED);
-            deliverArchiveResult(scenario);
-            awaitArchive(scenario, false);
+            scenario.moveToState(Lifecycle.State.RESUMED);awaitArchive(scenario);
             scenario.moveToState(Lifecycle.State.CREATED);
             SharedPreferencesUtils.setAppUseJavascript(context, true);
-            scenario.moveToState(Lifecycle.State.RESUMED);
-            tapConsentAfterTransition(android.R.id.button1);
-            settle();
-            assertEquals("A later consent must not revive the replaced URI", 0,
-                    context.getContentResolver().call(blocked, "status", null, null).getInt("opened"));
-            awaitArchive(scenario, false);
-        } finally { context.getContentResolver().call(blocked, "release", null, null); }
-    }
-
-    @Test public void archivePositiveControlImportsThroughContentResult() {
-        SharedPreferencesUtils.setAppUseTor(context, false);
-        SharedPreferencesUtils.setAppUseJavascript(context, false);
-        try (final var scenario = launchArchive()) {
-            deliverArchiveResult(scenario);
-            awaitArchive(scenario, false);
+            scenario.moveToState(Lifecycle.State.RESUMED);awaitArchive(scenario);
+            onView(withText(R.string.tor_javascript_warning_title)).check(doesNotExist());
+            scenario.recreate();assertArchiveNotLoaded(scenario);
+            onView(withText(R.string.tor_javascript_warning_title)).check(doesNotExist());
+            deliverArchiveResult(scenario);awaitArchive(scenario);
         }
     }
 
-    @Test public void pendingArchiveRendersAfterEitherAllowedChoice() {
-        for (final boolean scripts : new boolean[]{false, true}) {
-            try (final var scenario = launchArchive()) {
-                deliverArchiveResult(scenario);
-                assertArchiveNotLoaded(scenario);
-                onView(withId(scripts ? android.R.id.button2 : android.R.id.button1))
-                        .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
-                awaitArchive(scenario, scripts);
-                assertNotice(scenario, scripts ? R.string.tor_javascript_reduced_protection : R.string.tor_javascript_off_notice);
-            }
-        }
-    }
-
-    @Test public void archiveCancelAndBackDiscardPendingSelection() {
-        for (final boolean back : new boolean[]{false, true}) {
-            try (final var scenario = launchArchive()) {
-                deliverArchiveResult(scenario);
-                assertArchiveNotLoaded(scenario);
-                if (back) onView(androidx.test.espresso.matcher.ViewMatchers.isRoot())
-                        .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
-                        .perform(androidx.test.espresso.action.ViewActions.pressBack());
-                else onView(withId(android.R.id.button3)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
-                settle();
-                assertArchiveNotLoaded(scenario);
-                scenario.onActivity(activity -> activity.findViewById(R.id.tor_javascript_choice).performClick());
-                onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
-                settle();
-                assertArchiveNotLoaded(scenario);
-                // A fresh explicit selection still works: cancellation did not damage import mode.
-                deliverArchiveResult(scenario);
-                awaitArchive(scenario, true);
-            }
-        }
-    }
-
-    @Test public void archivePendingLifecycleNeverLoadsWithoutChoiceOrReplaysAfterRecreation() {
-        try (final var scenario = launchArchive()) {
-            deliverArchiveResult(scenario);
-            scenario.moveToState(Lifecycle.State.CREATED);
-            scenario.moveToState(Lifecycle.State.RESUMED);
-            assertArchiveNotLoaded(scenario);
-            tapConsentAfterTransition(android.R.id.button1);
-            awaitArchive(scenario, false);
-            scenario.recreate();
-            assertArchiveNotLoaded(scenario);
-        }
-        try (final var scenario = launchArchive()) {
-            deliverArchiveResult(scenario);
-            scenario.recreate();
-            assertArchiveNotLoaded(scenario);
-            onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
-            settle();
-            assertArchiveNotLoaded(scenario);
-            deliverArchiveResult(scenario);
-            awaitArchive(scenario, true);
-        }
-    }
-
-    @Test public void dismissedWarningCannotCancelNewArchiveChoice() {
-        try (final var scenario = launchArchive()) {
-            final var oldDialog = new AtomicReference<androidx.appcompat.app.AlertDialog>();
+    @Test public void dismissedWarningCannotCancelNewOrdinaryBrowsingChoice() {
+        try (var scenario = launch()) {
+            assertPending(scenario);
+            var oldDialog = new AtomicReference<androidx.appcompat.app.AlertDialog>();
             scenario.onActivity(activity -> {
                 try {
-                    final var field = WebActivity.class.getDeclaredField("torJavaScriptDialog");
-                    field.setAccessible(true);
-                    oldDialog.set((androidx.appcompat.app.AlertDialog) field.get(activity));
+                    var field = WebActivity.class.getDeclaredField("torJavaScriptDialog");field.setAccessible(true);
+                    oldDialog.set((androidx.appcompat.app.AlertDialog)field.get(activity));
                 } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
             });
-            deliverArchiveResult(scenario);
-            scenario.moveToState(Lifecycle.State.CREATED);
-            scenario.moveToState(Lifecycle.State.RESUMED);
-            // Deliver the old dialog's asynchronous cancellation after its replacement exists.
+            scenario.moveToState(Lifecycle.State.CREATED);scenario.moveToState(Lifecycle.State.RESUMED);
             scenario.onActivity(activity -> oldDialog.get().cancel());
-            tapConsentAfterTransition(android.R.id.button1);
-            awaitArchive(scenario, false);
+            tapConsentAfterTransition(android.R.id.button1);awaitPage(scenario, false, 1);
+            assertEquals(0, executions.get());assertNotice(scenario, R.string.tor_javascript_off_notice);
         }
     }
 
@@ -480,7 +418,7 @@ public class TorJavaScriptChoiceTest {
             assertEquals(View.VISIBLE, activity.findViewById(R.id.open_archive).getVisibility());
         });
     }
-    private void awaitArchive(final ActivityScenario<WebActivity> scenario, final boolean scripts) {
+    private void awaitArchive(final ActivityScenario<WebActivity> scenario) {
         final var rendered = new AtomicBoolean();
         try {
             await("Synthetic MHT did not render through the import-result path", () -> {
@@ -500,12 +438,13 @@ public class TorJavaScriptChoiceTest {
             throw new AssertionError("Synthetic archive state: " + observed.get(), failure);
         }
         scenario.onActivity(activity -> {
-            assertEquals(scripts, webView(activity).getSettings().getJavaScriptEnabled());
+            assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
+            assertTrue(webView(activity).getSettings().getLoadsImagesAutomatically());
             assertEquals(View.GONE, activity.findViewById(R.id.open_archive).getVisibility());
             assertEquals(View.VISIBLE, webView(activity).getVisibility());
         });
         assertEquals("Offline fixture must not navigate to the HTTP fixture", 0, pages.get());
-        // MHT script execution is provider-dependent; effective settings are the contract here.
+        // Imported snapshots keep a fixed policy independent of ordinary browsing choices.
     }
 
     @Test public void localizedChoicesAndNoticesRemainReadable() throws Exception {

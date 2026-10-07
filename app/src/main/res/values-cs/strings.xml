@@ -465,9 +465,6 @@
     <string name="processing_mht_ok">
         Archivace byla úspěšná! Archivovaný soubor lze nalézt zde: %1$s
     </string>
-    <string name="processing_mht_fail">
-        Archivace se nezdařila!
-    </string>
     <string name="processing_pdf">
         Převádím do PDF…
     </string>
@@ -485,9 +482,7 @@
     <string name="purl_intro">
         Získejte zpět kontrolu nad internetovým prohlížením.
     </string>
-    <string name="import_mht_intro">
-        Otevřete soubor *.mht a načtěte archivovaný web.
-    </string>
+    <string name="import_mht_intro">Otevřete snímek MHT/MHTML nebo samostatný HTML soubor. Skripty zůstanou vypnuté a chybějící zdroje se nestahují.</string>
     <string name="dialog_add_info">
         Vyberte akci, kterou chcete provést.
     </string>
@@ -561,9 +556,7 @@
     <string name="tor_archive_links_unsupported">Prohlížečové jádro tohoto zařízení nedokáže směrovat všechna svá připojení přes Tor. Odkazy z tohoto archivu na webové stránky zůstávají zablokované.</string>
     <string name="tor_archive_links_busy">Jiný otevřený prohlížeč používá jiné připojení. Zavřete ho a zkuste to zde znovu. Odkazy z tohoto archivu na webové stránky zůstávají zablokované.</string>
     <string name="tor_archive_links_restart">Tor neodpovídá. V nastavení aplikací Androidu vynuťte ukončení pURL a znovu jej otevřete. Odkazy z tohoto archivu na webové stránky zůstávají zablokované.</string>
-    <string name="tor_archive_scripts_wait">JavaScript je zapnutý, proto se tento soubor otevře až po nasměrování prohlížeče přes Tor. Otevřete ho znovu, až bude směrování připravené.</string>
     <string name="tor_javascript_next_document">JavaScript se spustí s další stránkou nebo souborem, které v tomto prohlížeči otevřete, jakmile bude směrování přes Tor připravené. Aktuální stránka zůstává bez skriptů.</string>
-    <string name="tor_archive_scripts_pending">JavaScript je zapnutý, proto se tento soubor otevře, jakmile bude prohlížeč nasměrován přes Tor.</string>
     <string name="debug_prompt_title">Požadavek je stále pozastaven</string>
     <string name="debug_prompt_message">Tento požadavek je pozastaven déle než minutu:\n%1$s\nNeodešle se, dokud nerozhodnete.</string>
     <string name="debug_prompt_keep">Čekat dál</string>
@@ -580,4 +573,26 @@
     <string name="archive_cancel">Zrušit</string>
     <string name="archive_busy">Předchozí operace s archivem se ještě dokončuje. Zkuste to prosím později.</string>
     <string name="archive_export_fail">Archiv se nepodařilo uložit. Cílový soubor může být neúplný.</string>
+
+    <!-- P-035: immutable archive snapshots and explicit online visits. -->
+    <string name="archive_snapshot">Uložený snímek</string>
+    <string name="archive_links">Odkazy — otevřít online</string>
+    <string name="archive_links_none_loaded">Otevřete uloženou stránku a zobrazte její odkazy.</string>
+    <string name="archive_links_count">Odkazy: %1$d · nepodporované nebo neurčené: %2$d · vynechané duplicity: %3$d</string>
+    <string name="archive_links_empty">V uložené hlavní stránce nebyly nalezeny podporované online odkazy.</string>
+    <string name="archive_links_limited">Odkazy nejsou dostupné, protože stránka překračuje limity zpracování. Snímek lze nadále prohlížet.</string>
+    <string name="archive_links_unavailable">Snímek lze prohlížet, ale jeho odkazy nelze spolehlivě určit.</string>
+    <string name="archive_links_failed">Seznam odkazů se nepodařilo připravit. Žádný web nebyl otevřen.</string>
+    <string name="archive_online_question">Otevřít online?</string>
+    <string name="archive_open_online">Otevřít online</string>
+    <string name="archive_route_tor">Tor</string>
+    <string name="archive_route_direct">Přímé spojení</string>
+    <string name="archive_online_confirmation">%1$s\n\nTrasa: %2$s\n\nOtevře se živý web v jiném prohlížeči aplikace. Odešle se nový požadavek GET, případně i běžné cookies. Fragment adresy může být dostupný povoleným skriptům. Toto potvrzení nezaručuje bezpečnost ani anonymitu.</string>
+    <string name="archive_use_links">Toto je uložený snímek. Online návštěvu potvrďte přes Odkazy. Formuláře a automatické přechody jsou blokovány.</string>
+    <string name="archive_snapshot_notice">Uložený snímek: skripty, formuláře a síťové zdroje jsou blokovány. Chybějící obsah nelze obnovit. Archiv může obsahovat citlivé informace. Seznam může zahrnovat skryté odkazy a vynechat nepodporované, duplicitní nebo neuložené odkazy.</string>
+    <string name="archive_import_progress">Otevírání uloženého snímku…</string>
+    <string name="archive_import_failed">Snímek nelze otevřít. Může být nečitelný, nepodporovaný, nejednoznačný nebo překračovat limity. Zkuste MHT/MHTML nebo samostatný HTML soubor (nejvýše 16 MiB; HTML nejvýše 2 MiB).</string>
+    <string name="archive_direct_preparing">Příprava přímého spojení prohlížeče…</string>
+    <string name="archive_direct_unsupported">Prohlížeč nemůže nastavit zvolené přímé spojení. Stránka zůstává blokována.</string>
+    <string name="archive_direct_failed">Přímé spojení prohlížeče se nepodařilo připravit. Opakování znovu neodešle stránku.</string>
 </resources>

@@ -72,6 +72,45 @@ public class BoundedActivityActionTest {
         }
     }
 
+    @Test public void finishStartsNormalDestructionBeforeWaitingForIdle() throws Exception {
+        try (var scenario = ActivityScenario.launch(MainActivity.class);
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            var handler = new Handler(Looper.getMainLooper());
+            var busy = new AtomicBoolean(true);
+            var started = new CountDownLatch(1);
+            var finishSeen = new CountDownLatch(1);
+            var callback = new AtomicReference<Runnable>();
+            var destroyed = new CountDownLatch(1);
+            var observer = new AtomicReference<androidx.test.runner.lifecycle.ActivityLifecycleCallback>();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                androidx.test.runner.lifecycle.ActivityLifecycleCallback listener = (changed, stage) -> {
+                    if (changed == activity && stage == androidx.test.runner.lifecycle.Stage.DESTROYED) destroyed.countDown();
+                };
+                observer.set(listener);
+                androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(listener);
+                Runnable loop = new Runnable() {
+                    @Override public void run() {
+                        started.countDown();
+                        if (activity.isFinishing()) { finishSeen.countDown(); return; }
+                        if (busy.get()) handler.post(this);
+                    }
+                };
+                callback.set(loop);handler.post(loop);
+            });
+            try {
+                assertTrue(started.await(2, TimeUnit.SECONDS));
+                finish.close();
+                assertTrue("Normal finish reaches the busy Activity", finishSeen.await(2, TimeUnit.SECONDS));
+                assertTrue("Normal lifecycle reaches destruction", destroyed.await(5, TimeUnit.SECONDS));
+                finish.close(); // Repeated cleanup is a no-op after the resource requested finish.
+            } finally {
+                busy.set(false);handler.removeCallbacks(callback.get());
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
+                        androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(observer.get()));
+            }
+        }
+    }
+
     @Test public void timedOutQueuedActionCannotRunLater() throws Exception {
         try (final var scenario = ActivityScenario.launch(MainActivity.class)) {
             final var entered = new CountDownLatch(1);

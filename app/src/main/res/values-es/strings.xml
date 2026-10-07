@@ -468,9 +468,6 @@
     <string name="processing_mht_ok">
         ¡El archivado se ha realizado correctamente! El archivo se encuentra aquí: %1$s
     </string>
-    <string name="processing_mht_fail">
-        ¡El archivado ha fallado!
-    </string>
     <string name="processing_pdf">
         Imprimiendo en PDF…
     </string>
@@ -488,9 +485,7 @@
     <string name="purl_intro">
         Ten tu navegación bajo control.
     </string>
-    <string name="import_mht_intro">
-        Abre el archivo *.mht para cargar una instantánea del sitio web.
-    </string>
+    <string name="import_mht_intro">Abre una copia MHT/MHTML o un archivo HTML independiente. Los scripts siguen desactivados y no se descargan recursos ausentes.</string>
     <string name="dialog_add_info">
         Seleccione una acción que desee realizar.
     </string>
@@ -562,9 +557,7 @@
     <string name="tor_archive_links_unsupported">El motor de navegador de este dispositivo no puede enrutar todas sus conexiones a través de Tor. Los enlaces de este archivo a páginas de la red siguen bloqueados.</string>
     <string name="tor_archive_links_busy">Otro visor abierto usa una conexión diferente. Ciérralo y vuelve a intentarlo aquí. Los enlaces de este archivo a páginas de la red siguen bloqueados.</string>
     <string name="tor_archive_links_restart">Tor no responde. Fuerza la detención de pURL en los ajustes de aplicaciones de Android y vuelve a abrirlo. Los enlaces de este archivo a páginas de la red siguen bloqueados.</string>
-    <string name="tor_archive_scripts_wait">JavaScript está activado, así que este archivo solo se abre cuando el navegador está enrutado a través de Tor. Vuelve a abrirlo cuando la ruta esté lista.</string>
     <string name="tor_javascript_next_document">JavaScript se activará con la siguiente página o archivo que abras en este visor, cuando la ruta de Tor esté lista. La página actual sigue sin scripts.</string>
-    <string name="tor_archive_scripts_pending">JavaScript está activado, así que este archivo se abrirá cuando el navegador esté enrutado a través de Tor.</string>
     <string name="debug_prompt_title">Solicitud todavía en pausa</string>
     <string name="debug_prompt_message">Esta solicitud lleva más de un minuto en pausa:\n%1$s\nNo se envía hasta que decidas.</string>
     <string name="debug_prompt_keep">Seguir esperando</string>
@@ -580,4 +573,26 @@
     <string name="archive_cancel">Cancelar</string>
     <string name="archive_busy">La operación anterior con el archivo aún está terminando. Inténtalo más tarde.</string>
     <string name="archive_export_fail">No se pudo guardar el archivo. El archivo de destino puede estar incompleto.</string>
+
+    <!-- P-035: immutable archive snapshots and explicit online visits. -->
+    <string name="archive_snapshot">Copia guardada</string>
+    <string name="archive_links">Enlaces — abrir en línea</string>
+    <string name="archive_links_none_loaded">Abre una página guardada para ver sus enlaces.</string>
+    <string name="archive_links_count">Enlaces: %1$d · no admitidos o sin resolver: %2$d · duplicados omitidos: %3$d</string>
+    <string name="archive_links_empty">No se encontraron enlaces en línea compatibles en la página principal guardada.</string>
+    <string name="archive_links_limited">Los enlaces no están disponibles porque la página supera los límites de análisis. La copia se puede seguir viendo.</string>
+    <string name="archive_links_unavailable">Esta copia se puede ver, pero sus enlaces no se pueden interpretar de forma fiable.</string>
+    <string name="archive_links_failed">No se pudo preparar la lista de enlaces. No se abrió ningún sitio web.</string>
+    <string name="archive_online_question">¿Abrir en línea?</string>
+    <string name="archive_open_online">Abrir en línea</string>
+    <string name="archive_route_tor">Tor</string>
+    <string name="archive_route_direct">Directa</string>
+    <string name="archive_online_confirmation">%1$s\n\nRuta: %2$s\n\nSe abrirá el sitio web en vivo en otro visor. Se enviará una nueva solicitud GET y posiblemente las cookies habituales. El fragmento puede estar disponible para los scripts habilitados allí. Esta confirmación no garantiza seguridad ni anonimato.</string>
+    <string name="archive_use_links">Esta es una copia guardada. Usa Enlaces para confirmar una visita en línea. Los formularios y la navegación automática están bloqueados.</string>
+    <string name="archive_snapshot_notice">Copia guardada: scripts, formularios y recursos de red bloqueados. El contenido ausente no se puede restaurar. Los archivos pueden contener información sensible. La lista puede incluir enlaces ocultos y omitir enlaces no admitidos, duplicados o no guardados.</string>
+    <string name="archive_import_progress">Abriendo copia guardada…</string>
+    <string name="archive_import_failed">No se puede abrir esta copia. Puede ser ilegible, incompatible, ambigua o superar los límites. Prueba un archivo MHT/MHTML o HTML independiente (máximo 16 MiB; HTML máximo 2 MiB).</string>
+    <string name="archive_direct_preparing">Preparando la conexión directa del visor…</string>
+    <string name="archive_direct_unsupported">Este visor no puede establecer la conexión directa seleccionada. La página sigue bloqueada.</string>
+    <string name="archive_direct_failed">No se pudo preparar la conexión directa del visor. Reintentar no vuelve a enviar la página.</string>
 </resources>

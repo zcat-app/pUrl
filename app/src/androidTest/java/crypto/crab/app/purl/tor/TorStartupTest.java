@@ -38,6 +38,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
@@ -126,7 +127,8 @@ public class TorStartupTest {
         installController(350);
         backend.block = true;
         backend.ready = true;
-        try (final var scenario = launchViewer()) {
+        try (final var scenario = launchViewer();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             assertTrue("Probe never started", backend.entered.await(3, TimeUnit.SECONDS));
             final var heartbeat = new CountDownLatch(1);
             main.post(heartbeat::countDown);
@@ -156,18 +158,19 @@ public class TorStartupTest {
     @Test
     public void retryAfterTimeoutRequiresSeparateLoadPageAction() {
         installController(450);
-        try (final var scenario = launchViewer()) {
+        try (final var scenario = launchViewer();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             awaitState(TorController.State.FAILED);
             assertEquals(TorController.Failure.TIMEOUT, controller.snapshot().failure);
             assertUnavailable();
             assertFailurePanel(scenario);
             assertNoRequests();
             backend.ready = true;
-            scenario.onActivity(activity -> assertTrue(activity.findViewById(R.id.tor_retry).performClick()));
+            BoundedActivityAction.onActivity(scenario, activity -> assertTrue(activity.findViewById(R.id.tor_retry).performClick()));
             awaitState(TorController.State.READY);
             settle();
             assertNoRequests();
-            scenario.onActivity(activity -> {
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 final View load = activity.findViewById(R.id.tor_load_page);
                 assertEquals(View.VISIBLE, load.getVisibility());
                 assertTrue(load.isEnabled());
@@ -185,9 +188,10 @@ public class TorStartupTest {
         installController(4000);
         backend.ready = true;
         SharedPreferencesUtils.setAppUseJavascript(context, true);
-        try (final var scenario = launchViewer()) {
+        try (final var scenario = launchViewer();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             awaitPage(scenario, 1);
-            scenario.onActivity(activity -> webView(activity).evaluateJavascript("sendFixture()", ignored -> { }));
+            BoundedActivityAction.onActivity(scenario, activity -> webView(activity).evaluateJavascript("sendFixture()", ignored -> { }));
             await("Inspected POST did not reach the controlled client", () -> postRequests.get() == 1);
             assertEquals(POST_BODY, receivedBody.get());
             scenario.moveToState(Lifecycle.State.CREATED);
@@ -195,7 +199,7 @@ public class TorStartupTest {
             SharedPreferencesUtils.setAppUseJavascript(context, false);
             scenario.moveToState(Lifecycle.State.RESUMED);
             assertListenerCount(1);
-            scenario.onActivity(activity -> assertFalse("Resume must reapply the JavaScript preference",
+            BoundedActivityAction.onActivity(scenario, activity -> assertFalse("Resume must reapply the JavaScript preference",
                     webView(activity).getSettings().getJavaScriptEnabled()));
             // Repeated starts and observer reattachment must not turn READY into a new navigation.
             onMain(controller::start);
@@ -209,7 +213,7 @@ public class TorStartupTest {
             assertEquals(1, postRequests.get());
             scenario.recreate();
             assertListenerCount(1);
-            scenario.onActivity(activity -> assertFalse(webView(activity).getSettings().getJavaScriptEnabled()));
+            BoundedActivityAction.onActivity(scenario, activity -> assertFalse(webView(activity).getSettings().getJavaScriptEnabled()));
             settle();
             assertEquals("Recreation must not silently request the document again", 1, pageRequests.get());
             assertEquals("Recreation must not resend an inspected POST", 1, postRequests.get());
@@ -222,14 +226,15 @@ public class TorStartupTest {
     public void connectionLossBlocksExistingViewerRequestsAndRecoveryDoesNotReplayThem() {
         installController(4000);
         backend.ready = true;
-        try (final var scenario = launchViewer()) {
+        try (final var scenario = launchViewer();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             awaitPage(scenario, 1);
             onMain(() -> backend.events.unavailable(false));
             awaitState(TorController.State.FAILED);
             assertEquals(TorController.Failure.UNAVAILABLE, controller.snapshot().failure);
             assertUnavailable();
             final var previousIntercepted = new AtomicInteger();
-            scenario.onActivity(activity -> {
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 previousIntercepted.set(interceptedRequests(activity));
                 webView(activity).loadUrl("https://purl.invalid/blocked-after-loss");
             });
@@ -238,11 +243,11 @@ public class TorStartupTest {
             settle();
             assertEquals("An unavailable controller must not use its old Tor client", 1, pageRequests.get());
             assertEquals("An unavailable controller must not fall back directly", 0, directRequests.get());
-            scenario.onActivity(activity -> activity.findViewById(R.id.tor_retry).performClick());
+            BoundedActivityAction.onActivity(scenario, activity -> activity.findViewById(R.id.tor_retry).performClick());
             awaitState(TorController.State.READY);
             settle();
             assertEquals("Checking connectivity must not replay the blocked navigation", 1, pageRequests.get());
-            scenario.onActivity(activity -> activity.findViewById(R.id.tor_load_page).performClick());
+            BoundedActivityAction.onActivity(scenario, activity -> activity.findViewById(R.id.tor_load_page).performClick());
             awaitPage(scenario, 2);
             assertEquals(2, pageRequests.get());
             assertEquals(0, directRequests.get());
@@ -255,10 +260,11 @@ public class TorStartupTest {
         installController(4000);
         backend.ready = true;
         SharedPreferencesUtils.setAppUseJavascript(context, true);
-        try (final var scenario = launchViewer()) {
+        try (final var scenario = launchViewer();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             awaitPage(scenario, 1);
             settle();
-            scenario.onActivity(activity -> {
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 final androidx.appcompat.widget.SwitchCompat debug = activity.findViewById(R.id.enable_debug_switch);
                 debug.setChecked(true);
                 webView(activity).evaluateJavascript("sendFixture()", ignored -> { });
@@ -269,12 +275,12 @@ public class TorStartupTest {
             assertEquals(0, postRequests.get());
             onMain(() -> backend.events.unavailable(false));
             awaitState(TorController.State.FAILED);
-            scenario.onActivity(activity -> activity.findViewById(R.id.tor_retry).performClick());
+            BoundedActivityAction.onActivity(scenario, activity -> activity.findViewById(R.id.tor_retry).performClick());
             awaitState(TorController.State.READY);
-            scenario.onActivity(activity -> activity.findViewById(R.id.action_run).performClick());
+            BoundedActivityAction.onActivity(scenario, activity -> activity.findViewById(R.id.action_run).performClick());
             awaitUi(scenario, "Old request ownership survived connection recovery", activity -> activeViewerRequests(activity) == 0);
             settle();
-            scenario.onActivity(activity -> {
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 final TextView status = activity.findViewById(R.id.status);
                 assertFalse("Obsolete request updated the recovered viewer", status.getText().toString().contains("Tor connection changed"));
             });
@@ -287,7 +293,8 @@ public class TorStartupTest {
     @Test
     public void startupRecreationAndStoppedViewerDoNotRetainActivityListeners() {
         installController(12000);
-        try (final var scenario = launchViewer()) {
+        try (final var scenario = launchViewer();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             await("The bound backend was never probed", () -> backend.probes.get() > 0);
             assertEquals("Binding alone must not establish readiness", TorController.State.STARTING,
                     controller.snapshot().state);
@@ -304,7 +311,7 @@ public class TorStartupTest {
             scenario.moveToState(Lifecycle.State.RESUMED);
             settle();
             assertNoRequests();
-            scenario.onActivity(activity -> {
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 final View load = activity.findViewById(R.id.tor_load_page);
                 assertEquals(View.VISIBLE, load.getVisibility());
                 assertTrue(load.performClick());
@@ -313,7 +320,8 @@ public class TorStartupTest {
             assertListenerCount(1);
         }
         assertListenerCount(0);
-        try (final var reopened = launchViewer()) {
+        try (final var reopened = launchViewer();
+             var finish = BoundedActivityAction.finishBeforeClose(reopened)) {
             awaitPage(reopened, 2);
             assertListenerCount(1);
             settle();
@@ -362,7 +370,7 @@ public class TorStartupTest {
     }
 
     private void assertFailurePanel(final ActivityScenario<WebActivity> scenario) {
-        scenario.onActivity(activity -> {
+        BoundedActivityAction.onActivity(scenario, activity -> {
             assertEquals(View.VISIBLE, activity.findViewById(R.id.tor_connection_panel).getVisibility());
             final TextView message = activity.findViewById(R.id.tor_connection_message);
             final var reason = controller.snapshot().failure;
@@ -433,7 +441,7 @@ public class TorStartupTest {
                                 final java.util.function.Predicate<WebActivity> condition) {
         final var success = new AtomicBoolean();
         await(message, () -> {
-            scenario.onActivity(activity -> success.set(condition.test(activity)));
+            BoundedActivityAction.onActivity(scenario, activity -> success.set(condition.test(activity)));
             return success.get();
         });
     }
@@ -453,7 +461,7 @@ public class TorStartupTest {
 
     private static void settle() {
         SystemClock.sleep(500);
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        // Ongoing rendering is not a request-completion condition; UI checks use bounded dispatch.
     }
 
     private static Response response(final Request request, final String html) {

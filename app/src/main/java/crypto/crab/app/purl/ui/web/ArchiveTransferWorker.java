@@ -59,17 +59,25 @@ final class ArchiveTransferWorker {
 
     /** Own both streams, including when opening the second stream fails. */
     static void copy(Operation operation, Input source, Output destination) throws IOException {
+        copy(operation, source, destination, Long.MAX_VALUE);
+    }
+
+    /** Import bounds apply while reading, before any document is rendered or parsed. */
+    static void copy(Operation operation, Input source, Output destination, long limit) throws IOException {
         operation.check();
         try (InputStream input = requireInput(source.open());
              OutputStream output = openDestination(operation, destination)) {
             byte[] buffer = new byte[16 * 1024];
             int count;
+            long copied = 0;
             while (true) {
                 operation.check();
                 count = input.read(buffer);
                 operation.check();
                 if (count == -1) break;
+                if (count > limit - copied) throw new IOException("Archive input exceeds limit");
                 if (count != 0) output.write(buffer, 0, count);
+                copied += count;
             }
             operation.check();
             output.flush();

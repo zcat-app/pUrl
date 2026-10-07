@@ -91,3 +91,5 @@ board; each ticket owns its status, and Git records its history.
 - [P-029: Make the request debugger target, release and cancel paused requests deterministically](tickets/P-029-request-debugger.md).
 
 - [P-030: Establish archive capability and the import/export repair plan](tickets/P-030-archive-safety.md).
+
+- [P-031: Own archive transfers across worker, picker and viewer lifetimes](tickets/P-031-archive-transfers.md).

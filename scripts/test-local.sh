@@ -215,7 +215,10 @@ else
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.tor.IsolatedTorProbe')
 fi
 export ANDROID_SERIAL="$serial"
-timeout --kill-after=15s 10m "${gradle[@]}" "-Dorg.gradle.jvmargs=$device_jvmargs" ":$module:connected${variant}AndroidTest" "${test_args[@]}" \
+device_timeout=10m
+# The expanded full suite can exceed ten minutes while making steady progress.
+if [[ "$mode" == --full ]]; then device_timeout=15m; fi
+timeout --kill-after=15s "$device_timeout" "${gradle[@]}" "-Dorg.gradle.jvmargs=$device_jvmargs" ":$module:connected${variant}AndroidTest" "${test_args[@]}" \
     > "$run_dir/device-tests.log" 2>&1
 # A successful Gradle exit can still export assumption failures. Check actual selected outcomes.
 python3 - "$module/build/outputs/androidTest-results/connected/${variant,,}" "$mode" <<'PY'

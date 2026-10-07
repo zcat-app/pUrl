@@ -237,6 +237,8 @@ public class RequestDebuggerDeviceTest {
                 assertTrue("Page start must keep Reload enabled", activity.findViewById(R.id.action_reload).isEnabled());
             });
             reload(scenario);
+            await(scenario, activity -> debugger(activity).pendingCount() > 0
+                    && activity.findViewById(R.id.action_run).isEnabled(), "Replacement request paused and RUN enabled");
             run(scenario);
         }
     }

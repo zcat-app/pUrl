@@ -50,7 +50,8 @@ The entire run uses a systemd user scope with:
 - 4 GiB RAM high watermark, 5 GiB hard memory limit, and 512 MiB swap limit.
 - CPU quota of 300% (three CPU cores' worth of time) and reduced CPU/I/O weights.
 - `OOMPolicy=kill` so an OOM victim inside the scope causes the whole scope to stop.
-- A 25-minute scope lifetime, bounded build/test waits, and emulator cleanup on
+- A 25-minute scope lifetime, a 10-minute build limit, a 15-minute full-suite test
+  limit (10 minutes for other test profiles), and emulator cleanup on
   normal completion, failure, or handled interruption.
 
 These bounds protect against this workload growing unchecked; other applications

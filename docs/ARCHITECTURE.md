@@ -113,6 +113,22 @@ HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
 - **WebViewExportActivity** adds MHT archiving: save the live WebView via SAF
   (`ACTION_CREATE_DOCUMENT`) or load an existing `.mht` (`ACTION_OPEN_DOCUMENT`), plus the shared
   save/info `Dialog` helpers. Subclasses supply `getWebView()` and `loadLocalFile()`.
+  P-031 gives content copies and export capture/copy one cancellable operation. One
+  process-wide worker accepts one provider job with no queue; a blocked provider
+  cannot accumulate workers. Provider I/O and closing run off main. WebView capture
+  stays on main, with a 30-second callback wait on the worker. Once foreground work
+  starts, pause/cancel/destroy invalidates it and suppresses late navigation/feedback.
+  The viewer first holds a selected URI while Tor script consent is pending, without
+  starting provider work or a second dialog. Accepting the choice starts the transfer;
+  Cancel/Back discards the URI and cancels any active import. A picker result before
+  resume may wait for that resume. Cancellation is best effort
+  for provider I/O and does not roll back an external destination.
+  Content imports use unique `.mht` cache files, retained through deferred route/script
+  choices and deleted after WebView destruction. File imports keep their original URI
+  and base directory; pURL does not delete them. Content exports retain a unique private
+  `SavedWebArchives` copy after destination copy and close succeed. File exports use
+  temporary cache staging and retain only the selected destination. Provider display
+  names are labels, never app-owned paths; cancelling the picker is quiet.
 - **WebActivity** is the browser screen. Remote page requests are intended to pass through
   `RequestInspectorWebViewClient.shouldInterceptRequest`, which re-issues intercepted requests through
   the direct client from `TorUtils` or the verified proxy client from

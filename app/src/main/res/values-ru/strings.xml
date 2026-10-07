@@ -577,4 +577,7 @@ sear
     </plurals>
     <string name="debug_prompt_message_sent">Этот запрос уже отправлен; его ответ на паузе больше минуты:\n%1$s\nОтбрасывание удалит ответ, но сервер мог уже обработать запрос.</string>
     <string name="debug_paused_response">%1$s (ответ; запрос уже отправлен)</string>
+    <string name="archive_cancel">Отмена</string>
+    <string name="archive_busy">Предыдущая операция с архивом ещё завершается. Повторите попытку позже.</string>
+    <string name="archive_export_fail">Не удалось сохранить архив. Конечный файл может быть неполным.</string>
 </resources>

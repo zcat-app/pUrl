@@ -176,6 +176,7 @@ public class WebActivity extends WebViewExportActivity {
     // This choice belongs to this viewer, including recreation, never to ordinary browsing preferences.
     private int torJavaScriptChoice = JS_UNDECIDED;
     private AlertDialog torJavaScriptDialog;
+    private android.net.Uri pendingArchiveSelection;
     private String pendingArchivePath;
     private String pendingArchiveName;
     private static final String STATE_NATIVE_FORMS = "viewer.nativeFormsConsent";
@@ -1487,6 +1488,7 @@ public class WebActivity extends WebViewExportActivity {
         dismissTorJavaScriptDialog();
         torJavaScriptChoice = enabled ? JS_ON : JS_OFF;
         if (!allowInitialLoad) {
+            cancelArchiveImport();
             initialNavigationPending = false;
             needsExplicitLoad = !isImport;
         }
@@ -1496,8 +1498,10 @@ public class WebActivity extends WebViewExportActivity {
         // An informed choice can complete the original untouched startup, never replay a loaded page.
         if (allowInitialLoad) {
             loadInitialPageIfReady();
-            if (pendingArchivePath != null) loadLocalFile(pendingArchivePath, pendingArchiveName);
+            if (pendingArchiveSelection != null) super.onArchiveSelected(pendingArchiveSelection);
+            else if (pendingArchivePath != null) loadLocalFile(pendingArchivePath, pendingArchiveName);
         }
+        pendingArchiveSelection = null;
         pendingArchivePath = null;
         pendingArchiveName = null;
     }
@@ -1869,6 +1873,21 @@ public class WebActivity extends WebViewExportActivity {
 
     protected WebView getWebView() {
         return webView;
+    }
+
+    @Override
+    protected void onArchiveSelected(android.net.Uri uri) {
+        // A fresh explicit selection replaces any document held for an earlier choice.
+        pendingArchiveSelection = null;
+        pendingArchivePath = null;
+        pendingArchiveName = null;
+        if (needsTorJavaScriptChoice()) {
+            cancelArchiveImport();
+            pendingArchiveSelection = uri;
+            showTorJavaScriptChoice();
+            return;
+        }
+        super.onArchiveSelected(uri);
     }
 
     protected void loadLocalFile(final String filePath, final String fileName) {

@@ -15,6 +15,8 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -32,8 +34,9 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.TorActivity;
@@ -45,6 +48,24 @@ public abstract class WebViewExportActivity  extends TorActivity {
     private static final int PERMISSIONS_REQUEST_READ_FILE = 2;
 
     private Dialog dialog;
+    private static final ArchiveTransferWorker ARCHIVE_WORKER = new ArchiveTransferWorker();
+    private final Handler archiveHandler = new Handler(Looper.getMainLooper());
+    private final List<File> importedFiles = new ArrayList<>();
+    private ArchiveJob archiveJob;
+    private boolean archiveForeground;
+    private boolean archiveDestroyed;
+
+    private static final class ArchiveJob {
+        final ArchiveTransferWorker.Operation operation = new ArchiveTransferWorker.Operation();
+        final boolean exporting;
+        volatile File stage;
+        Runnable pendingUi;
+        ArchiveJob(boolean exporting) { this.exporting = exporting; }
+        void discardStage() {
+            File file = stage;
+            if (file != null) file.delete(); // Only a unique file created by this operation.
+        }
+    }
 
     protected String url;
 
@@ -68,9 +89,99 @@ public abstract class WebViewExportActivity  extends TorActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        archiveForeground = true;
+        // Run after WebActivity has restored its route/lifecycle gates.
+        archiveHandler.post(() -> {
+            ArchiveJob job = archiveJob;
+            if (current(job) && archiveForeground) {
+                showArchiveProgress(job);
+                if (job.pendingUi != null) {
+                    Runnable action = job.pendingUi;
+                    job.pendingUi = null;
+                    action.run();
+                }
+            }
+        });
+    }
+
+    @Override
     protected void onPause() {
+        // A picker result may arrive before resume. A later pause of active work cancels it.
+        if (archiveForeground) cancelArchiveJob(archiveJob);
+        archiveForeground = false;
         super.onPause();
         resetDialog();
+    }
+
+    @Override
+    protected void onDestroy() {
+        archiveDestroyed = true;
+        cancelArchiveJob(archiveJob);
+        // WebActivity destroys its WebView before calling this base implementation.
+        for (File file : importedFiles) file.delete();
+        importedFiles.clear();
+        resetDialog();
+        super.onDestroy();
+    }
+
+    private boolean current(ArchiveJob job) {
+        return job != null && archiveJob == job && !archiveDestroyed && !job.operation.isCancelled();
+    }
+
+    private void cancelArchiveJob(ArchiveJob job) {
+        if (job == null) return;
+        job.operation.cancel();
+        job.pendingUi = null;
+        job.discardStage();
+        if (archiveJob == job) archiveJob = null;
+    }
+
+    private void forCurrent(ArchiveJob job, Runnable action) {
+        archiveHandler.post(() -> {
+            if (!current(job)) { job.discardStage(); return; }
+            if (archiveForeground) action.run();
+            else job.pendingUi = action;
+        });
+    }
+
+    private void showArchiveProgress(ArchiveJob job) {
+        if (!current(job)) return;
+        createInfoDialog(getString(R.string.processing_mht), false);
+        TextView cancel = dialog.findViewById(R.id.info_close);
+        cancel.setText(R.string.archive_cancel);
+        cancel.setVisibility(VISIBLE);
+        cancel.setOnClickListener(view -> { cancelArchiveJob(job); resetDialog(); });
+        dialog.setOnCancelListener(ignored -> cancelArchiveJob(job));
+    }
+
+    private void archiveFailed(ArchiveJob job) {
+        job.discardStage();
+        forCurrent(job, () -> {
+            archiveJob = null;
+            createInfoDialog(getString(job.exporting ? R.string.archive_export_fail : R.string.processing_mht_fail), true);
+        });
+    }
+
+    private ArchiveJob startArchiveJob(boolean exporting) {
+        if (archiveDestroyed) return null;
+        if (archiveJob != null) {
+            Toast.makeText(context, R.string.archive_busy, Toast.LENGTH_LONG).show();
+            return null;
+        }
+        ArchiveJob job = new ArchiveJob(exporting);
+        archiveJob = job;
+        if (archiveForeground) showArchiveProgress(job);
+        return job;
+    }
+
+    private void submitArchiveJob(ArchiveJob job, Runnable task) {
+        if (!ARCHIVE_WORKER.submit(job.operation, task)) {
+            cancelArchiveJob(job);
+            resetDialog();
+            if (isSafeContext(context)) Toast.makeText(context, R.string.archive_busy, Toast.LENGTH_LONG).show();
+        }
     }
 
     //----------------------------------------------------------------------------------------------
@@ -161,9 +272,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
                 exportWebView(uri);
             }
         }
-        else {
-            createInfoDialog(context.getString(R.string.file_write_permission_error), true);
-        }
+        // Picker cancellation is not a permission failure.
     }
 
     private void checkExportPermissionWithArchiveWebViewIntent() {
@@ -197,77 +306,60 @@ public abstract class WebViewExportActivity  extends TorActivity {
     }
 
     private void exportWebView(Uri uri) {
-        createInfoDialog(context.getString(R.string.processing_mht), false);
-        var fileName = getFileName(uri);
-        if (fileName == null) {
-            fileName = getExportFileName(url, "mht");
-        }
-
-        if ("file".equalsIgnoreCase(uri.getScheme())) {
-            getWebView().saveWebArchive(uri.getPath());
-        }
-        else {
-            // SAF cont
+        boolean fileDestination = "file".equalsIgnoreCase(uri.getScheme());
+        ArchiveJob job = startArchiveJob(true);
+        if (job == null) return;
+        submitArchiveJob(job, () -> {
             try {
-                final var outputStream = getContentResolver().openOutputStream(uri);
-                if (outputStream == null) {
-                    createInfoDialog(context.getString(R.string.processing_mht_fail), true);
-                    return;
-                }
-
-                final var tempFilePath = getPrivateFileArchivePath(fileName);
-                getWebView().saveWebArchive(tempFilePath, false, (savedFileName) -> {
-                    if (isSafeContext(context)) {
-                        try {
-                            if (savedFileName == null) {
-                                createInfoDialog(context.getString(R.string.processing_mht_fail), true);
-                            }
-                            else {
-                                copyFileToUri(new File(savedFileName), outputStream);
-                                createInfoDialog(context.getString(R.string.processing_mht_ok, savedFileName), true);
-                            }
-                        }
-                        catch(IOException e) {
-                            createInfoDialog(context.getString(R.string.processing_mht_fail), true);
-                        }
+                job.operation.check();
+                File root = fileDestination ? getCacheDir() : getExternalFilesDir(null);
+                if (root == null) throw new IOException("Archive directory unavailable");
+                File directory = fileDestination ? root : new File(root, "SavedWebArchives");
+                if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Cannot create archive directory");
+                File stage = File.createTempFile("website-", ".mht", directory);
+                job.stage = stage;
+                job.operation.check();
+                forCurrent(job, () -> {
+                    try {
+                        getWebView().saveWebArchive(stage.getAbsolutePath(), false, saved -> {
+                            if (job.operation.isCancelled() || job.operation.saved.isCancelled() || archiveDestroyed) job.discardStage();
+                            else job.operation.saved.complete(saved);
+                        });
+                    } catch (RuntimeException failure) {
+                        job.operation.saved.completeExceptionally(failure);
                     }
                 });
+                String saved = job.operation.saved.get(30, TimeUnit.SECONDS);
+                job.operation.check();
+                if (!stage.getAbsolutePath().equals(saved)) throw new IOException("Archive save failed");
+                ArchiveTransferWorker.copy(job.operation, () -> new FileInputStream(stage),
+                        () -> getContentResolver().openOutputStream(uri, "wt"));
+                if (fileDestination) job.discardStage();
+                forCurrent(job, () -> {
+                    job.stage = null; // Only content exports retain a private copy, as before.
+                    archiveJob = null;
+                    createInfoDialog(getString(R.string.processing_mht_ok,
+                            fileDestination ? uri.getPath() : stage.getAbsolutePath()), true);
+                });
+            } catch (Exception failure) {
+                // A timed-out capture can still invoke its callback later; that callback must clean up.
+                job.operation.saved.cancel(false);
+                archiveFailed(job);
             }
-            catch (IOException e) {
-                createInfoDialog(context.getString(R.string.processing_mht_fail), true);
-            }
-        }
+        });
     }
 
     private String getFileName(Uri uri) {
-        String fileName = null;
-        var cursor = getContentResolver().query(uri, null, null, null, null);
-        if (cursor != null) {
-            int nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-            if (nameIndex != -1 && cursor.moveToFirst()) {
-                fileName = cursor.getString(nameIndex);
+        try (var cursor = getContentResolver().query(uri,
+                new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null) {
+                int column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (column != -1 && cursor.moveToFirst()) return cursor.getString(column);
             }
-            cursor.close();
+        } catch (RuntimeException unavailable) {
+            // Display metadata is optional and never controls the staging path.
         }
-        return fileName;
-    }
-
-    private String getPrivateFileArchivePath(String fileName) {
-        File dir = new File(getExternalFilesDir(null), "SavedWebArchives");
-        if (!dir.exists()) {
-            dir.mkdirs();
-        }
-        return new File(dir, fileName).getAbsolutePath();
-    }
-
-    private void copyFileToUri(File sourceFile, OutputStream outputStream) throws IOException {
-        InputStream inputStream = new FileInputStream(sourceFile);
-        byte[] buffer = new byte[1024];
-        int length;
-        while ((length = inputStream.read(buffer)) > 0) {
-            outputStream.write(buffer, 0, length);
-        }
-        outputStream.flush();
+        return uri.getLastPathSegment();
     }
 
     //-------------------------------------------------------------------------------------------------
@@ -284,12 +376,10 @@ public abstract class WebViewExportActivity  extends TorActivity {
         if (activityResult.getResultCode() == Activity.RESULT_OK && activityResult.getData() != null) {
             Uri uri = activityResult.getData().getData();
             if (uri != null) {
-                importWebView(uri);
+                onArchiveSelected(uri);
             }
         }
-        else {
-            createInfoDialog(context.getString(R.string.file_read_permission_error), true);
-        }
+        // Picker cancellation is not a permission failure.
     }
 
     private void checkImportPermissionWithArchiveWebViewIntent() {
@@ -299,47 +389,50 @@ public abstract class WebViewExportActivity  extends TorActivity {
         requestFileReadLauncher.launch(intent);
     }
 
-    private void importWebView(final Uri uri) {
-        createInfoDialog(context.getString(R.string.processing_mht), false);
+    /** The viewer can hold selection for its consent decision before any provider work starts. */
+    protected void onArchiveSelected(Uri uri) {
+        importWebView(uri);
+    }
 
-        if ("file".equalsIgnoreCase(uri.getScheme())) {
-            resetDialog(); // as for content imports: nothing is processed asynchronously here
-            loadLocalFile(uri.toString(), uri.getLastPathSegment());
-        }
-        else {
-            try {
-                final var inputStream = getContentResolver().openInputStream(uri);
-                if (inputStream == null) {
-                    createInfoDialog(context.getString(R.string.processing_mht_fail), true);
-                    return;
-                }
-
-                var tempFile = createTempFileFromInputStream(inputStream);
-                if (tempFile != null) {
-                    resetDialog();
-                    loadLocalFile(tempFile.getAbsolutePath(), getFileName(uri));
-                }
-                else {
-                    createInfoDialog(context.getString(R.string.processing_mht_fail), true);
-                }
-            }
-            catch (IOException e) {
-                createInfoDialog(context.getString(R.string.processing_mht_fail), true);
-            }
+    protected final void cancelArchiveImport() {
+        if (archiveJob != null && !archiveJob.exporting) {
+            cancelArchiveJob(archiveJob);
+            resetDialog();
         }
     }
 
-    private File createTempFileFromInputStream(InputStream inputStream) throws IOException {
-        var tempFile = File.createTempFile("webview_", ".mht", getCacheDir());
-        var outputStream = new FileOutputStream(tempFile);
-        byte[] buffer = new byte[1024];
-        int bytesRead;
-        while ((bytesRead = inputStream.read(buffer)) != -1) {
-            outputStream.write(buffer, 0, bytesRead);
+    private void importWebView(final Uri uri) {
+        ArchiveJob job = startArchiveJob(false);
+        if (job == null) return;
+        if ("file".equalsIgnoreCase(uri.getScheme())) {
+            // No copy stream to own. Preserve the document's base path and external ownership.
+            forCurrent(job, () -> {
+                archiveJob = null;
+                resetDialog();
+                loadLocalFile(uri.toString(), uri.getLastPathSegment());
+            });
+            return;
         }
-        outputStream.close();
-
-        return tempFile;
+        submitArchiveJob(job, () -> {
+            try {
+                job.operation.check();
+                String name = getFileName(uri);
+                job.operation.check();
+                File stage = File.createTempFile("webview_", ".mht", getCacheDir());
+                job.stage = stage;
+                ArchiveTransferWorker.copy(job.operation, () -> getContentResolver().openInputStream(uri),
+                        () -> new FileOutputStream(stage));
+                forCurrent(job, () -> {
+                    importedFiles.add(stage); // Includes documents deferred for route or script consent.
+                    job.stage = null;
+                    archiveJob = null;
+                    resetDialog();
+                    loadLocalFile(Uri.fromFile(stage).toString(), name);
+                });
+            } catch (Exception failure) {
+                archiveFailed(job);
+            }
+        });
     }
 
     //----------------------------------------------------------------------------------------------

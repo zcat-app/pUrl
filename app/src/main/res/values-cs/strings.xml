@@ -577,4 +577,7 @@
     </plurals>
     <string name="debug_prompt_message_sent">Tento požadavek už byl odeslán; jeho odpověď je pozastavena déle než minutu:\n%1$s\nZahozením se zahodí odpověď, ale server už mohl požadavek zpracovat.</string>
     <string name="debug_paused_response">%1$s (odpověď; požadavek už odeslán)</string>
+    <string name="archive_cancel">Zrušit</string>
+    <string name="archive_busy">Předchozí operace s archivem se ještě dokončuje. Zkuste to prosím později.</string>
+    <string name="archive_export_fail">Archiv se nepodařilo uložit. Cílový soubor může být neúplný.</string>
 </resources>

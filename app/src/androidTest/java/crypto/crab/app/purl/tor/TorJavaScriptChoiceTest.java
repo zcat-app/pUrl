@@ -302,6 +302,47 @@ public class TorJavaScriptChoiceTest {
         }
     }
 
+    @Test public void pendingConsentDoesNotOpenProviderAndCancelDiscardsSelectedUri() {
+        final var blocked = android.net.Uri.parse("content://crypto.crab.app.purl.test.archive_transfer/blocked");
+        context.getContentResolver().call(blocked, "reset", null, null);
+        try (final var scenario = launchArchive()) {
+            deliverArchiveResult(scenario, blocked);
+            settle();
+            assertEquals("No provider work before consent", 0,
+                    context.getContentResolver().call(blocked, "status", null, null).getInt("opened"));
+            onView(withId(android.R.id.button3)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+            scenario.onActivity(activity -> activity.findViewById(R.id.tor_javascript_choice).performClick());
+            onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+            settle();
+            assertEquals("Review must not revive the cancelled selection", 0,
+                    context.getContentResolver().call(blocked, "status", null, null).getInt("opened"));
+            assertArchiveNotLoaded(scenario);
+            deliverArchiveResult(scenario);
+            awaitArchive(scenario, true);
+        } finally { context.getContentResolver().call(blocked, "release", null, null); }
+    }
+
+    @Test public void freshSelectionReplacesUriHeldBeforePreferenceChange() {
+        final var blocked = android.net.Uri.parse("content://crypto.crab.app.purl.test.archive_transfer/blocked");
+        context.getContentResolver().call(blocked, "reset", null, null);
+        try (final var scenario = launchArchive()) {
+            deliverArchiveResult(scenario, blocked);
+            scenario.moveToState(Lifecycle.State.CREATED);
+            SharedPreferencesUtils.setAppUseJavascript(context, false);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            deliverArchiveResult(scenario);
+            awaitArchive(scenario, false);
+            scenario.moveToState(Lifecycle.State.CREATED);
+            SharedPreferencesUtils.setAppUseJavascript(context, true);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            tapConsentAfterTransition(android.R.id.button1);
+            settle();
+            assertEquals("A later consent must not revive the replaced URI", 0,
+                    context.getContentResolver().call(blocked, "status", null, null).getInt("opened"));
+            awaitArchive(scenario, false);
+        } finally { context.getContentResolver().call(blocked, "release", null, null); }
+    }
+
     @Test public void archivePositiveControlImportsThroughContentResult() {
         SharedPreferencesUtils.setAppUseTor(context, false);
         SharedPreferencesUtils.setAppUseJavascript(context, false);
@@ -420,13 +461,16 @@ public class TorJavaScriptChoiceTest {
         return ActivityScenario.launch(new Intent(context, WebActivity.class));
     }
     private static void deliverArchiveResult(final ActivityScenario<WebActivity> scenario) {
+        deliverArchiveResult(scenario, ArchiveFixtureProvider.URI);
+    }
+    private static void deliverArchiveResult(final ActivityScenario<WebActivity> scenario, android.net.Uri uri) {
         scenario.onActivity(activity -> {
             try {
                 final var callback = crypto.crab.app.purl.ui.web.WebViewExportActivity.class
                         .getDeclaredMethod("handleImportArchiveFileResult", androidx.activity.result.ActivityResult.class);
                 callback.setAccessible(true);
                 callback.invoke(activity, new androidx.activity.result.ActivityResult(android.app.Activity.RESULT_OK,
-                        new Intent().setData(ArchiveFixtureProvider.URI)));
+                        new Intent().setData(uri)));
             } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
         });
     }

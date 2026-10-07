@@ -572,4 +572,7 @@
     </plurals>
     <string name="debug_prompt_message_sent">This request was already sent; its response has been paused for over a minute:\n%1$s\nDropping discards the response, but the server may already have acted on the request.</string>
     <string name="debug_paused_response">%1$s (response; request already sent)</string>
+    <string name="archive_cancel">Cancel</string>
+    <string name="archive_busy">A previous archive operation is still finishing. Please try again later.</string>
+    <string name="archive_export_fail">The archive could not be saved. The destination may be incomplete.</string>
 </resources>

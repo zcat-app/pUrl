@@ -140,6 +140,9 @@ ActivityScenario's own synchronization. A polling deadline around a blocking `on
 call does not bound its initial instrumentation idle wait.
 `ArchiveCapabilityTest` measures synthetic MHT capture, script/image independence and
 file/content import differences for P-030; it does not verify archive network isolation.
+`ArchiveTransferWorkerTest` and `ArchiveTransferDeviceTest` cover P-031 stream ownership,
+blocked-provider cancellation and admission, lifecycle invalidation, original file
+base paths, content staging cleanup, and real WebView export/roundtrip behavior.
 This is not broad product coverage.
 `TextUtils.getTopic` needs Android context/resources and an appropriate test setup.
 

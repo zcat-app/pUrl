@@ -577,4 +577,7 @@
     </plurals>
     <string name="debug_prompt_message_sent">Esta solicitud ya se envió; su respuesta lleva más de un minuto en pausa:\n%1$s\nDescartar elimina la respuesta, pero el servidor puede haber procesado ya la solicitud.</string>
     <string name="debug_paused_response">%1$s (respuesta; solicitud ya enviada)</string>
+    <string name="archive_cancel">Cancelar</string>
+    <string name="archive_busy">La operación anterior con el archivo aún está terminando. Inténtalo más tarde.</string>
+    <string name="archive_export_fail">No se pudo guardar el archivo. El archivo de destino puede estar incompleto.</string>
 </resources>

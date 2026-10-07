@@ -143,6 +143,10 @@ file/content import differences for P-030; it does not verify archive network is
 `ArchiveTransferWorkerTest` and `ArchiveTransferDeviceTest` cover P-031 stream ownership,
 blocked-provider cancellation and admission, lifecycle invalidation, original file
 base paths, content staging cleanup, and real WebView export/roundtrip behavior.
+`ArchiveLinksProbeTest` and `ArchiveLinksSelectionTest` investigate P-034 bounded
+MHT anchor extraction and native selection against synthetic fixtures. Shared
+`app/src/probeFixtures/` sources and parser dependencies belong only to JVM/device
+tests. They are not production archive validation, routing or a full TalkBack check.
 This is not broad product coverage.
 `TextUtils.getTopic` needs Android context/resources and an appropriate test setup.
 

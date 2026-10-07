@@ -97,3 +97,5 @@ board; each ticket owns its status, and Git records its history.
 - [P-032: Measure archive network refusal and hyperlink provenance](tickets/P-032-archive-policy-probes.md).
 
 - [P-033: Identify actual accessible activation in archive probes](tickets/P-033-archive-accessible-activation.md).
+
+- [P-034: Test bounded archive link extraction and native selection](tickets/P-034-archive-links-feasibility.md).

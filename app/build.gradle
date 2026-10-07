@@ -34,6 +34,14 @@ android {
         targetCompatibility JavaVersion.VERSION_11
     }
 
+    // P-034 feasibility code and corpus: never included in main/release sources.
+    sourceSets {
+        test.java.srcDir 'src/probeFixtures/java'
+        androidTest.java.srcDir 'src/probeFixtures/java'
+        test.resources.srcDir 'src/probeFixtures/resources'
+        androidTest.assets.srcDir 'src/probeFixtures/resources'
+    }
+
 }
 
 dependencies {
@@ -52,6 +60,10 @@ dependencies {
     implementation libs.android.request.inspector.webview
 
     testImplementation libs.junit
+    testImplementation libs.jsoup.probe
+    testImplementation libs.mime4j.probe
+    androidTestImplementation libs.jsoup.probe
+    androidTestImplementation libs.mime4j.probe
     androidTestImplementation libs.okhttp.tls
     androidTestImplementation libs.ext.junit
     androidTestImplementation libs.espresso.core

@@ -10,6 +10,7 @@ They are working proposals unless a decision is explicitly marked accepted.
 | [Browsing](browsing.md) | Privacy settings, Tor ownership, transport, request debugger |
 | [Navigation lifecycle](navigation-lifecycle.md) | Shared request ownership and redirect-handoff investigation |
 | [Data and archives](data-and-archives.md) | Migrations, bookmark identity, archive handling, backup |
+| [Archive Links list analysis](archive-links-list-analysis.md) | Proposed native link selection, bounded parsing, ownership and route consequences |
 | [Usability](usability.md) | Adaptive layouts, accessibility, state restoration, device checks |
 
 ## Evidence and decisions

@@ -1,0 +1,2 @@
+# Preserve the exact MIME bytes used by the P-034 JVM/device evidence.
+app/src/probeFixtures/resources/p034/*.mht -text

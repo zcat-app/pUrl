@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Explicit init-script debug diagnostic only; never part of ordinary APKs. -->
+    <application android:networkSecurityConfig="@xml/p045_fixture_network_security">
+        <activity android:name="crypto.crab.app.purl.hiddenroutes.HiddenRouteDiagnosticActivity"
+            android:exported="false" />
+    </application>
+</manifest>

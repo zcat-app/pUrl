@@ -6,8 +6,8 @@ repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo_dir"
 mode=${1:---full}
 case "$mode" in
-    --check|--smoke|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility) ;;
-    *) echo "Usage: $0 [--check|--smoke|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility]" >&2; exit 2 ;;
+    --check|--smoke|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes) ;;
+    *) echo "Usage: $0 [--check|--smoke|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes]" >&2; exit 2 ;;
 esac
 [[ $# -le 1 ]] || { echo "Only one mode is supported." >&2; exit 2; }
 
@@ -137,6 +137,10 @@ cleanup() {
             timeout 5 "$adb" -s "$serial" logcat -d -v threadtime \
                 -s PurlNativeReady:I PurlCoverage:I AndroidRuntime:E > "$run_dir/probe-logcat.txt" 2>&1 || true
         fi
+        if [[ "$mode" == --hidden-routes ]]; then
+            timeout 5 "$adb" -s "$serial" logcat -d -v threadtime \
+                -s PurlHidden045:I AndroidRuntime:E > "$run_dir/hidden-route-logcat.txt" 2>&1 || true
+        fi
         if [[ "$compatibility" == true ]]; then
             timeout 5 "$adb" -s "$serial" logcat -d -v threadtime \
                 -s PurlCompatibility:I AndroidRuntime:E > "$run_dir/compatibility-logcat.txt" 2>&1 || true
@@ -195,6 +199,12 @@ printf 'timestamp,available_mib,cgroup_memory_bytes,cgroup_swap_bytes,emulator_r
 monitor_pid=$!
 
 gradle=(./gradlew "-Dorg.gradle.java.home=$JAVA_HOME" --no-daemon --max-workers=1 --no-parallel -Dorg.gradle.priority=low)
+unit_test_args=()
+if [[ "$mode" == --hidden-routes ]]; then
+    [[ -f scripts/test-hidden-routes.init.gradle ]] || fail "Hidden-route source-set init script unavailable."
+    gradle+=(--init-script scripts/test-hidden-routes.init.gradle)
+    unit_test_args+=(--tests crypto.crab.app.purl.hiddenroutes.HiddenRouteBrokerTest)
+fi
 if [[ "$compatibility" == true ]]; then
     [[ -f scripts/test-compatibility.init.gradle ]] || fail "Compatibility source-set init script unavailable."
     gradle+=(--init-script scripts/test-compatibility.init.gradle)
@@ -218,7 +228,7 @@ if [[ "$mode" == --viewer-lab ]]; then
 fi
 echo "Phase 1: build ($variant), JVM tests, and lint; emulator is off."
 timeout --kill-after=15s 10m "${gradle[@]}" "-Dorg.gradle.jvmargs=$build_jvmargs" ":$module:assemble$variant" ":$module:assemble${variant}AndroidTest" "${extra_build[@]}" \
-    ":$module:test${variant}UnitTest" ":$module:lint" > "$run_dir/build.log" 2>&1
+    ":$module:test${variant}UnitTest" "${unit_test_args[@]}" ":$module:lint" > "$run_dir/build.log" 2>&1
 check_memory
 check_devices
 # Refuse occupied ports before starting a process owned by this run.
@@ -308,6 +318,9 @@ elif [[ "$mode" == --tor-readiness ]]; then
 elif [[ "$mode" == --tor-coverage ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.tor.TorCoverageTest'
                 '-Pandroid.testInstrumentationRunnerArguments.purlCoverageProbe=true')
+elif [[ "$mode" == --hidden-routes ]]; then
+    test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.hiddenroutes.HiddenRouteWebViewTest#nativeHostnameAdmissionPrecedesLoopbackForwarding'
+                '-Pandroid.testInstrumentationRunnerArguments.purlHiddenRouteProbe=true')
 else
     # Isolated probes have separate profiles and must not share a process with the regular suite.
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.tor.IsolatedTorProbe')
@@ -329,7 +342,7 @@ if [[ "$compatibility" == true ]]; then
     exit 0
 fi
 # A successful Gradle exit can still export assumption failures. Check actual selected outcomes.
-python3 - "$module/build/outputs/androidTest-results/connected/${variant,,}" "$mode" <<'PY'
+python3 - "$module/build/outputs/androidTest-results/connected/${variant,,}" "$mode" "$results_started_ns" <<'PY'
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -339,9 +352,13 @@ if not reports:
     raise SystemExit('ERROR: No connected-test XML result was produced.')
 tests = failures = errors = skipped = 0
 classes = set()
+cases = []
 for report in reports:
+    if sys.argv[2] == '--hidden-routes' and report.stat().st_mtime_ns < int(sys.argv[3]):
+        raise SystemExit('ERROR: Stale hidden-route device report.')
     root = ET.parse(report).getroot()
     classes.update(case.get('classname', '') for case in root.iter('testcase'))
+    cases.extend(root.iter('testcase'))
     tests += int(root.get('tests', 0))
     failures += int(root.get('failures', 0))
     errors += int(root.get('errors', 0))
@@ -351,6 +368,12 @@ if sys.argv[2] == '--viewer-lab':
                 'crypto.crab.purl.lab.GeckoFeasibilityTest', 'crypto.crab.purl.lab.PurlFitTest'}
     if not required.issubset(classes):
         raise SystemExit('ERROR: A required viewer lab investigation class was not executed.')
+if sys.argv[2] == '--hidden-routes':
+    if (classes != {'crypto.crab.app.purl.hiddenroutes.HiddenRouteWebViewTest'} or tests != 1
+            or len(cases) != 1
+            or cases[0].get('name') != 'nativeHostnameAdmissionPrecedesLoopbackForwarding'
+            or any(cases[0].find(tag) is not None for tag in ('failure', 'error', 'skipped'))):
+        raise SystemExit('ERROR: The exact hidden-route device discriminator was not executed.')
 print(f'Device results: {tests} tests, {failures} failures, {errors} errors, {skipped} skipped.')
 if tests == 0 or failures or errors or skipped:
     raise SystemExit('ERROR: Selected device checks did not all pass; inspect individual XML outcomes.')

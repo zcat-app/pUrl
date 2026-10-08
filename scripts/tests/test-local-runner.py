@@ -143,7 +143,8 @@ if connected:
         assert 'notAnnotation' not in effective
         source = (state / 'app/src/compatibility/java/crypto/crab/app/purl/CompatibilitySuite.java').read_text()
         cases = re.findall(r'"(crypto[.]crab[.]app[.]purl[.][A-Za-z0-9_.]+#[A-Za-z0-9_]+)"', source)
-    elif 'TorNativeCompatibilityTest#' in selection or 'DeviceCompatibilityTest#' in selection:
+    elif ('TorNativeCompatibilityTest#' in selection or 'DeviceCompatibilityTest#' in selection
+          or 'HiddenRouteWebViewTest#' in selection):
         cases = [selection]
     else:
         cases = ['fixture.Test#example']
@@ -311,6 +312,36 @@ esac
                       'crypto.crab.app.purl.tor.IsolatedTorProbe', args)
         effective = json.loads((self.root / 'effective-instrumentation-args.json').read_text())
         self.assertEqual('crypto.crab.app.purl.tor.IsolatedTorProbe', effective['notAnnotation'])
+
+    def test_hidden_route_profile_selects_exact_gate_and_cleans_up(self):
+        self.write('scripts/test-hidden-routes.init.gradle', '// fixture source-set hook\n')
+        result = self.run_fixture('success', profile='--hidden-routes')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        for phase in ('build', 'device'):
+            args = (self.root / (phase + '-args')).read_text().splitlines()
+            self.assertIn('scripts/test-hidden-routes.init.gradle', args)
+        build_args = (self.root / 'build-args').read_text().splitlines()
+        self.assertIn('--tests', build_args)
+        self.assertIn('crypto.crab.app.purl.hiddenroutes.HiddenRouteBrokerTest', build_args)
+        effective = json.loads((self.root / 'effective-instrumentation-args.json').read_text())
+        self.assertEqual('crypto.crab.app.purl.hiddenroutes.HiddenRouteWebViewTest#'
+                         'nativeHostnameAdmissionPrecedesLoopbackForwarding', effective['class'])
+        self.assertEqual('true', effective['purlHiddenRouteProbe'])
+
+    def test_hidden_route_missing_hook_refuses_build(self):
+        result = self.run_fixture('success', profile='--hidden-routes')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('Hidden-route source-set init script unavailable', result.stderr)
+        self.assertFalse((self.root / 'build-called').exists())
+        self.assertFalse((self.root / 'emulator.pid').exists())
+
+    def test_hidden_route_wrong_missing_stale_or_skipped_results_refuse_success(self):
+        self.write('scripts/test-hidden-routes.init.gradle', '// fixture source-set hook\n')
+        for mode in ('xml-wrong-method', 'xml-empty', 'xml-stale', 'xml-lied-skip',
+                     'xml-extra', 'xml-duplicate'):
+            with self.subTest(mode=mode):
+                result = self.run_fixture(mode, profile='--hidden-routes')
+                self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
 
     def test_xml_failure_is_not_hidden_by_successful_gradle_exit(self):
         result = self.run_fixture('xml-fail')

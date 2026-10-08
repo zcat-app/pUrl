@@ -142,6 +142,10 @@ readiness and controlled DisableNetwork recovery (`--tor-readiness`). `TorCovera
 records local browser transport observations and test-only control experiments
 (`--tor-coverage`); a passing investigation does not mean every path is protected.
 The local runner excludes these isolated probes from ordinary suites.
+The opt-in `app/src/hiddenRoutes/` source set and `--hidden-routes` runner profile
+check synthetic SOCKS hostname admission against owned loopback fixtures (P-045).
+Its diagnostic Activity/cleartext overlay and test broker are excluded from normal
+APKs; a passing gate does not establish real onion/I2P readiness or DNS containment.
 P-036 `DeviceCompatibilityTest` requires explicit SDK/64-bit ABI/process-page
 facts and records the real WebView provider/features. `TorNativeCompatibilityTest`
 requires a positive authenticated version/DisableNetwork1/circuit0 response from

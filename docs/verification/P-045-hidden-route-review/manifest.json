@@ -1,0 +1,71 @@
+{
+  "base": "2ae72f51ae21ad8d4962913c155bbd43250d2c88",
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "bytes": 22114,
+      "sha256": "0b2f6772b2945698527f0554366884cec2d672443961e711de09b191166504ac"
+    },
+    {
+      "path": "docs/plan/tickets/P-045-hidden-route-feasibility.md",
+      "bytes": 8194,
+      "sha256": "a8f3effb7ae3cb4e6b3d6d0b77fb5ed4d2af81bde359978d169e7c5103b54606"
+    },
+    {
+      "path": "docs/process/local-testing.md",
+      "bytes": 20366,
+      "sha256": "a58f751527be8d8250d5dc346fd8d7bb76ac9e0266f9cb36f39717b61af565ab"
+    },
+    {
+      "path": "scripts/test-local.sh",
+      "bytes": 22344,
+      "sha256": "80ea81a7d58edb05e797d15b20100e0b1882bd3a5c07373b526bc8a85c00c876"
+    },
+    {
+      "path": "scripts/tests/test-local-runner.py",
+      "bytes": 35770,
+      "sha256": "eb58cd13cf60dcc1021b0d577f041ee0d8206e11c6c93b1b599708ad79a65e78"
+    },
+    {
+      "path": "scripts/test-hidden-routes.init.gradle",
+      "bytes": 1158,
+      "sha256": "7aadde6368718009c81ad577ce992c1f11cb39554e137ea6dc63757207a67572"
+    },
+    {
+      "path": "app/src/hiddenRoutes/AndroidManifest.xml",
+      "bytes": 448,
+      "sha256": "77d3b7c16836c2a3954a5c4f860af9038840b22396cca1ddc28a1bfed9f7ed39"
+    },
+    {
+      "path": "app/src/hiddenRoutes/diagnostic/java/crypto/crab/app/purl/hiddenroutes/HiddenRouteDiagnosticActivity.java",
+      "bytes": 2332,
+      "sha256": "43b173142821d15a1a22bd3f1d127a47719f7387b451c982b1c2accab75a1010"
+    },
+    {
+      "path": "app/src/hiddenRoutes/java/crypto/crab/app/purl/hiddenroutes/HiddenRouteFixture.java",
+      "bytes": 9786,
+      "sha256": "8be2435601a436df5efbb19ef98923d7bb090f18accb649565d6b37ab324504f"
+    },
+    {
+      "path": "app/src/hiddenRoutes/java/crypto/crab/app/purl/hiddenroutes/HiddenRouteWebViewTest.java",
+      "bytes": 9250,
+      "sha256": "0f37898afa352effa2ecb02aace3404e64b104e17d5b5292efc26894df513657"
+    },
+    {
+      "path": "app/src/hiddenRoutes/res/xml/p045_fixture_network_security.xml",
+      "bytes": 401,
+      "sha256": "47afe1444b0a6cd745d86c0bd564e2d8a5d71df7cb25aa252a27d13de43d94a8"
+    },
+    {
+      "path": "app/src/hiddenRoutes/shared/java/crypto/crab/app/purl/hiddenroutes/HiddenRouteBroker.java",
+      "bytes": 13209,
+      "sha256": "def1c408701e8d4240e9357e3381fa80f16ea32ff5b8279cd4afac57acb3e7ca"
+    },
+    {
+      "path": "app/src/hiddenRoutes/test/java/crypto/crab/app/purl/hiddenroutes/HiddenRouteBrokerTest.java",
+      "bytes": 15991,
+      "sha256": "ba430f251059e170c5403b9739519b326351173fd4cbf74e527489ece09e9f4a"
+    }
+  ],
+  "diff_sha256": "b99489691f426694ed8ebb40e7cacfff0d9393758465adfc053d194b18a2131e"
+}

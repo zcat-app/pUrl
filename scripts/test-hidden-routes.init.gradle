@@ -1,0 +1,15 @@
+// P-045 synthetic diagnostic build only. Never distribute an APK made with this script.
+// Apply identically to assembly, focused host tests and connected device tests.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        project.plugins.withId('com.android.application') {
+            project.android.sourceSets.test.java.srcDir new File(project.rootDir, 'app/src/hiddenRoutes/shared/java')
+            project.android.sourceSets.test.java.srcDir new File(project.rootDir, 'app/src/hiddenRoutes/test/java')
+            project.android.sourceSets.androidTest.java.srcDir new File(project.rootDir, 'app/src/hiddenRoutes/shared/java')
+            project.android.sourceSets.androidTest.java.srcDir new File(project.rootDir, 'app/src/hiddenRoutes/java')
+            project.android.sourceSets.debug.java.srcDir new File(project.rootDir, 'app/src/hiddenRoutes/diagnostic/java')
+            project.android.sourceSets.debug.manifest.srcFile new File(project.rootDir, 'app/src/hiddenRoutes/AndroidManifest.xml')
+            project.android.sourceSets.debug.res.srcDir new File(project.rootDir, 'app/src/hiddenRoutes/res')
+        }
+    }
+}

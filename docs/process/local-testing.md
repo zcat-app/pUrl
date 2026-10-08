@@ -13,6 +13,7 @@ scripts/test-local.sh --full   # build + all JVM/lint checks + full debug device
 scripts/test-local.sh --release # same limits; non-debuggable release device suite
 scripts/test-local.sh --tor-readiness # isolated real Tor bootstrap/public diagnostic
 scripts/test-local.sh --tor-coverage # isolated local browser/proxy traffic matrix
+scripts/test-local.sh --hidden-routes # opt-in synthetic native hostname policy gate
 ```
 
 The smoke command is an actual controlled trial, not a simulated execution. It
@@ -276,6 +277,16 @@ also checks that an ANR prevents connected Gradle and preserves evidence before
 owned-emulator cleanup.
 
 ## Evidence and cleanup
+
+The `--hidden-routes` profile applies `scripts/test-hidden-routes.init.gradle` to
+both diagnostic assembly and connected testing, selects the10 protocol host tests
+and one native WebView test, and requires a current exact passing XML result.
+Its broker forwards only a fixed synthetic hostname/port to owned loopback HTTP/WS
+fixtures; the diagnostic cleartext exceptions and Activity are absent from ordinary
+APKs. Safe Browsing is disabled for this isolated synthetic control. It is not a
+production onion/I2P implementation, real Tor test or DNS/UDP containment result.
+Fixed aggregate logs are retained in `hidden-route-logcat.txt`. See
+[P-045](../plan/tickets/P-045-hidden-route-feasibility.md) for observed scope/failures.
 
 Each execution writes ignored `.scratch/local-test-*` evidence: build/device logs,
 renderer log, display information, sampled memory, actual cgroup limits, peak memory,

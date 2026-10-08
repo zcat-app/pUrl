@@ -1,3 +1,32 @@
+# 2026-10-08 — Full authorized implementation plan completed locally
+
+All 13 selected topics in the user-authorized implementation plan are complete,
+validated for their bounded scope, independently reviewed and integrated locally.
+P-040 explanations and session-only Undo are integrated at `40c737c` after explicit
+approval of revised C-4 and fresh Astra/high APPROVE with no blockers or missing
+required checks. The final combined source passed 239 JVM tests, 18 portrait and 18
+landscape focused device tests (API 36 / font scale 2), debug/test assembly and lint
+0 errors/263 warnings. Original-checkout debug/ordinary-test APK assembly also
+passed with the exact reviewed source preserved. See
+[the P-040 completion record](plan/tickets/P-040-cleaning-explanations-undo.md).
+
+Undo restores exact source/output/ordered selections and reasons, groups field edits,
+retains at most 20 predecessors/256 KiB of accounted payload, survives recreation,
+and saves only the current draft across process-state decoding. Oversized predecessors
+interrupt history visibly without truncating input. All four locales and both editor
+modes retain existing accessibility controls. No outgoing action is replayed.
+
+P-036 compatibility, P-038 cleaner accessibility and P-039 bookmark transfer are also
+complete locally. Recorded limits remain explicit: older API 26 provider viewer
+failures, unavailable physical ARM/strict 16 KiB assistance-OFF checks, unverified
+installed TalkBack/real process-kill and huge unbroken-word responsiveness. Earlier
+Tor/DNS/Safe Browsing/renderer coverage limitations are unchanged. Completion means
+the selected bounded plan is implemented; it is not universal device/privacy coverage.
+
+One heavy job was used at a time, with 6144 MiB admission and 5/6 GiB memory caps.
+Owned emulators are stopped. No push, distribution signing, publication or release.
+Older pending/parked records below are historical and superseded by this completion.
+
 # 2026-10-08 — P-036 compatibility completed locally
 
 P-036 is locally integrated at d532a45 after fresh Astra/high APPROVE. Published

@@ -14,7 +14,8 @@ Current disposition: all selected available checks have terminal outcomes.
 API26 regular4 retains two failures and its separate inspected-POST failure;
 strict assistance OFF and physical ARM remain unavailable. The final candidate
 packaging/controlled13 sections supersede earlier at-the-time pending statements.
-Independent Astra/high review and integration remain pending.
+Fresh Astra/high review approved the bounded results, and local integration is
+complete at `d532a45`; the final completion section records the actual evidence.
 
 ## Problem and evidence
 

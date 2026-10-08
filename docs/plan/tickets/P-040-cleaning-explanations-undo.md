@@ -1,7 +1,7 @@
 ---
 id: P-040
 title: Explain cleaning choices and restore bounded editor states
-status: in-review
+status: done
 kind: feature
 blocked_by: []
 spec_refs: ["../../SPEC.md#c-2-selection-policy", "../../SPEC.md#c-4-cleaning-explanations-and-undo"]
@@ -71,12 +71,12 @@ Preserve both current modes, raw syntax/duplicates/location and P-038 layout.
 
 ## Acceptance
 
-- [ ] Actual per-occurrence rule/manual explanations, location and direct-output warning.
-- [ ] Exact full-state explicit Undo with approved grouping and bounds.
-- [ ] Retained recreation history; draft-only restoration has no predecessors.
-- [ ] Visible oversized interruption without truncating input.
-- [ ] Four locales and preserved P-038 accessibility/mode behavior.
-- [ ] Meaningful validation, independent review and local integration recorded.
+- [x] Actual per-occurrence rule/manual explanations, location and direct-output warning.
+- [x] Exact full-state explicit Undo with approved grouping and bounds.
+- [x] Retained recreation history; draft-only restoration has no predecessors.
+- [x] Visible oversized interruption without truncating input.
+- [x] Four locales and preserved P-038 accessibility/mode behavior.
+- [x] Meaningful validation, independent review and local integration recorded.
 
 ## Verification
 
@@ -103,7 +103,8 @@ all-device coverage are not claimed.
 
 ## Review and completion
 
-Implementation, validation, review and integration pending.
+Completed locally at `40c737c`; final evidence and actual independent approval
+are recorded below. Earlier pending entries retain the validation history.
 
 ### First focused device run and discriminating correction
 
@@ -195,3 +196,46 @@ Landscape validation is currently running: no result or actual profile is claime
 yet. Fresh Astra/high independent implementation review and local integration are
 pending. Real OS process kill, installed TalkBack speech, all-device/older-API/night
 coverage and universal huge unbroken-input responsiveness remain unclaimed.
+
+
+### Final validation, independent approval and local completion — 2026-10-08
+
+The final landscape batch `.scratch/P-040-focused-landscape-1` passed exactly all
+18 methods (6 Undo, 9 existing cleaner, 3 accessibility). Fresh XML timestamp
+2026-10-08T11:57:30 follows supervisor start 11:49:39 UTC. Actual API 36 profile:
+1600x720 pixels, 914x411 dp, font scale 2, landscape. Source and catalog were unchanged
+before/after and match the portrait batch and frozen review. Build/test compilation,
+239 JVM methods and lint (0 errors/263 warnings) passed. Peak scope memory
+5034758144 bytes, High/Max/OOM 0, minimum host availability 5619 MiB; owned emulator
+stopped, settings restored, Intel rendering and final power auto recorded.
+
+Fresh independent reviewer `/root/cleaning_undo_implementation_review`, explicitly
+`gpt-6-astra`/high/fresh context, returned **APPROVE** with no blocking findings or
+missing required checks. Actual report: `.scratch/P-040-review-1/actual-verdict.md`.
+Base `d532a45`, snapshot `/tmp/purl-astra-ug5t3t2f`, full-patch SHA256
+`83b75969e1b35dbc65321e5b69352c0c216f8bb800a48d302a4ddc656a3ee59a`.
+Reviewer independently verified 386 snapshot hashes, approved amendment equivalence,
+raw exact 18 + 18 device identities/freshness, 239 JVM/lint, actual configurations,
+resource/cleanup records and relevant state/lifecycle/counterexample behavior.
+
+Root integrated the reviewed implementation locally at `40c737c`, preserving the
+entire tested/reviewed combined app/src tree exactly:
+`3d85587b1bc743d7d5cd0721f241fbbd5911f6741d21f5782c901702357a4016`.
+SPEC preserves exactly approved D-2/D-3/C-4, SHA256
+`1cc4b41c0812e1a23d299ad1fe6a883e7d649da86a46dfc6d9d661173db05735`;
+catalog SHA256 `8493ef8d3e7c362135e8431ae5f12738caf96880fa03c0af4daf668085ddf466`.
+
+Final original-checkout assembly `.scratch/P-040-integration-assembly-1` passed
+`:app:assembleDebug :app:assembleDebugAndroidTest` at unchanged source/catalog.
+Receipt start 12:00:55 / finish 12:01:32 UTC, UID 1000, no emulator or distribution signing.
+Peak 1534849024 bytes, High/Max/OOM 0; same 6144 MiB admission and 5/6 GiB caps.
+The ordinary test APK's actual class definitions across every DEX contain none of
+the optional compatibility/P040 discriminator/cleanup suites. This job verifies
+integration assembly only; JVM/device/lint evidence comes from the identical frozen
+source above, rather than stale root reports. Final debug APK SHA256
+`14d7b73e1decfb684b09b93d4666e928aab4f0aa6facfde5e2fb4b4ede3b0bb8`.
+
+Acceptance and required validation/review/integration are complete. Earlier pending
+statements are superseded by this completion. Earlier failures and scoped limits
+remain as recorded: no universal huge-word responsiveness, real process-kill,
+installed TalkBack, all-device or new privacy claim. No push, release or distribution.

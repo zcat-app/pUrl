@@ -110,4 +110,4 @@ board; each ticket owns its status, and Git records its history.
 
 - [P-039: Bounded create-only bookmark transfer](tickets/P-039-bookmark-transfer.md) — complete locally; independently approved.
 
-- [P-040: Cleaning explanations and bounded Undo](tickets/P-040-cleaning-explanations-undo.md) — implementation in progress; exact amendment approved.
+- [P-040: Cleaning explanations and bounded Undo](tickets/P-040-cleaning-explanations-undo.md) — complete locally; approved amendment implemented and independently approved.

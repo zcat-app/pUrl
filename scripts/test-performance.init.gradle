@@ -1,0 +1,9 @@
+// P-044 opt-in measurement fixture. No main/variant source or manifest changes.
+// Use with test-release.init.gradle for non-debuggable, locally test-signed release.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        project.plugins.withId('com.android.application') {
+            project.android.sourceSets.androidTest.java.srcDir new File(project.rootDir, 'app/src/performanceProbe/java')
+        }
+    }
+}

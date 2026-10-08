@@ -4,8 +4,6 @@ import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
 import static crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW;
-import static crypto.crab.app.purl.utils.ParseURLUtils.parseURLWithParams;
-import static crypto.crab.app.purl.utils.ParseURLUtils.rebuildURL;
 import static crypto.crab.app.purl.utils.LanguageUtils.updateBaseContextLocale;
 import static crypto.crab.app.purl.utils.ViewUtils.URL_TO_PROCESS;
 import static crypto.crab.app.purl.utils.ViewUtils.isSafeContext;
@@ -24,22 +22,29 @@ import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
+
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import java.util.Objects;
-
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.ui.web.WebActivity;
+import crypto.crab.app.purl.ui.cleaning.CleaningSession;
 import crypto.crab.app.purl.url.Parameter;
 import crypto.crab.app.purl.url.UrlWithParams;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
 public class PurlActivity extends AppCompatActivity {
+    private static final String NON_HTTP_NOTICE = "cleaning.nonhttp";
 
     private Context context;
+    private CleaningSession session;
+    private boolean rendering;
+    private TextView undoAction;
+    private TextView outputExplanation;
+    private TextView historyNotice;
     //UI
     private EditText originalUrlEditText;
     private EditText editedURLEditText;
@@ -70,14 +75,21 @@ public class PurlActivity extends AppCompatActivity {
         context = this;
         dynamicLayout = findViewById(R.id.dynamicLayout);
 
-        originalUrl = "";
-
+        final Object retained = getLastCustomNonConfigurationInstance();
+        session = retained instanceof CleaningSession ? (CleaningSession) retained
+                : savedInstanceState == null ? new CleaningSession(getIntent().getStringExtra(URL_TO_PROCESS))
+                : new CleaningSession(readDraft(savedInstanceState));
+        detailsVisible = savedInstanceState != null && savedInstanceState.getBoolean("cleaning.details");
+        rendering = true;
         initTor();
         initTextFields();
         processIntent();
         initButtons();
+        rendering = false;
+        renderState(true);
 
         findViewById(R.id.back_arrow).setOnClickListener(v->{
+            session.closeField();
             getOnBackPressedDispatcher().onBackPressed();
         });
     }
@@ -132,49 +144,25 @@ public class PurlActivity extends AppCompatActivity {
         torConnectionInfo = findViewById(R.id.tor_connection_info);
         torSwitch = findViewById(R.id.tor_switch);
         torSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            session.closeField();
             SharedPreferencesUtils.setAppUseTor(context, isChecked);
         });
     }
 
     private void initTextFields() {
         originalUrlEditText = findViewById(R.id.original_url);
-        originalUrlEditText.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-                //empty
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                final var nextUrl = s.toString();
-                if (urlWithParams == null || !Objects.equals(originalUrl, nextUrl)) {
-                    originalUrl = nextUrl;
-                    updateUrls();
-                }
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                //empty
-            }
-        });
         editedURLEditText = findViewById(R.id.base_url);
-        editedURLEditText.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-                //empty
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                resultUrl = s.toString();
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                //empty
-            }
+        originalUrlEditText.addTextChangedListener(fieldWatcher(CleaningSession.Field.SOURCE));
+        editedURLEditText.addTextChangedListener(fieldWatcher(CleaningSession.Field.OUTPUT));
+        originalUrlEditText.setOnFocusChangeListener((v, focused) -> {
+            if (!rendering && !focused) session.closeField();
         });
+        editedURLEditText.setOnFocusChangeListener((v, focused) -> {
+            if (!rendering && !focused) session.closeField();
+        });
+        undoAction = findViewById(R.id.action_undo);
+        outputExplanation = findViewById(R.id.cleaning_output_explanation);
+        historyNotice = findViewById(R.id.cleaning_history_notice);
         attentionImageView = findViewById(R.id.alert_params);
         refreshImageView = findViewById(R.id.action_refresh);
         infoImageView = findViewById(R.id.action_info);
@@ -182,44 +170,67 @@ public class PurlActivity extends AppCompatActivity {
             //createDialog();
         });
     }
+    private TextWatcher fieldWatcher(final CleaningSession.Field field) {
+        return new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                if (!rendering) captureSelections();
+            }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (rendering) return;
+                session.edit(field, s.toString());
+                renderState(false);
+            }
+            @Override public void afterTextChanged(Editable s) {
+                if (!rendering) captureSelections();
+            }
+        };
+    }
+
     private void processIntent() {
-        var intent = getIntent();
-        if (intent != null) {
-            if (intent.hasExtra(URL_TO_PROCESS)) {
-                isTriggeredFromOutside = true;
-                originalUrl = intent.getStringExtra(URL_TO_PROCESS);
-                originalUrlEditText.setText(originalUrl);
-                editedURLEditText.setHint(R.string.cleaning_output_hint);
-                originalUrlEditText.setEnabled(false);
-                refreshImageView.setOnClickListener(v -> {
-                    dynamicLayout.removeAllViews();
-                    updateUrls();
-                    showDetail();
-                });
-                updateUrls();
-                showDetail();
-            }
-            else {
-                editedURLEditText.setEnabled(false);
-                originalUrlEditText.setHint(R.string.insert_url);
-                refreshImageView.setVisibility(GONE);
-            }
+        isTriggeredFromOutside = getIntent().hasExtra(URL_TO_PROCESS);
+        if (isTriggeredFromOutside) {
+            editedURLEditText.setHint(R.string.cleaning_output_hint);
+            originalUrlEditText.setEnabled(false);
+            refreshImageView.setOnClickListener(v -> {
+                captureSelections();
+                session.reset();
+                detailsVisible = true;
+                renderState(false);
+            });
+            detailsVisible = true;
+        } else {
+            editedURLEditText.setEnabled(false);
+            originalUrlEditText.setHint(R.string.insert_url);
+            refreshImageView.setVisibility(GONE);
         }
     }
 
-    private void updateUrls() {
-        // A changed source or explicit reset starts a new set of automatic defaults.
-        urlWithParams = parseURLWithParams(originalUrl);
+    private void captureSelections() {
+        session.selections(originalUrlEditText.getSelectionStart(), originalUrlEditText.getSelectionEnd(),
+                editedURLEditText.getSelectionStart(), editedURLEditText.getSelectionEnd());
+    }
+
+    private void renderState(final boolean restoreSelections) {
+        rendering = true;
+        final var state = session.state();
+        originalUrl = state.source;
+        resultUrl = state.output;
+        urlWithParams = state.parsed();
+        if (!originalUrlEditText.getText().toString().equals(originalUrl)) originalUrlEditText.setText(originalUrl);
+        if (!editedURLEditText.getText().toString().equals(resultUrl)) editedURLEditText.setText(resultUrl);
+        if (restoreSelections) {
+            originalUrlEditText.setSelection(state.sourceStart, state.sourceEnd);
+            editedURLEditText.setSelection(state.outputStart, state.outputEnd);
+        }
         attentionImageView.setVisibility(urlWithParams.parameters.isEmpty() ? GONE : VISIBLE);
-        updateOutput();
-        if (detailsVisible) {
-            createDetailLayout();
+        outputExplanation.setVisibility(state.directOutput ? VISIBLE : GONE);
+        undoAction.setEnabled(session.canUndo());
+        if (session.takeInterruption()) {
+            historyNotice.setVisibility(VISIBLE);
+            Toast.makeText(context, R.string.cleaning_undo_interrupted, Toast.LENGTH_LONG).show();
         }
-    }
-
-    private void updateOutput() {
-        resultUrl = rebuildURL(urlWithParams);
-        editedURLEditText.setText(resultUrl);
+        if (detailsVisible) createDetailLayout();
+        rendering = false;
     }
 
     private void showDetail() {
@@ -231,10 +242,16 @@ public class PurlActivity extends AppCompatActivity {
     }
 
     private void initButtons() {
+        undoAction.setOnClickListener(v -> {
+            captureSelections();
+            if (session.undo()) renderState(true);
+        });
         findViewById(R.id.action_detail).setOnClickListener(v->{
+            session.closeField();
             showDetail();
         });
         findViewById(R.id.action_preview).setOnClickListener(v->{
+            session.closeField();
             if (resultUrl == null || resultUrl.isEmpty()) {
                 showInfoView(R.string.error_empty_url);
                 return;
@@ -242,6 +259,7 @@ public class PurlActivity extends AppCompatActivity {
             showPreview();
         });
         findViewById(R.id.action_share).setOnClickListener(v->{
+            session.closeField();
             if (resultUrl == null || resultUrl.isEmpty()) {
                 showInfoView(R.string.error_empty_url);
                 return;
@@ -249,6 +267,7 @@ public class PurlActivity extends AppCompatActivity {
             share();
         });
         findViewById(R.id.action_info).setOnClickListener(v->{
+            session.closeField();
             final var intent = new Intent(this, UserGuideActivity.class);
             startActivity(intent);
         });
@@ -291,9 +310,7 @@ public class PurlActivity extends AppCompatActivity {
     }
 
     private void initDetail() {
-        if (!(resultUrl.startsWith("http://") || resultUrl.startsWith("https://"))) {
-            showInfoView(R.string.warning_not_http, false);
-        }
+        updateNonHttpNotice();
 
         if (urlWithParams.parameters == null || urlWithParams.parameters.isEmpty()) {
             showInfoView(R.string.no_parameters, false);
@@ -311,10 +328,27 @@ public class PurlActivity extends AppCompatActivity {
             ((RelativeLayout.LayoutParams) heading.getLayoutParams()).addRule(RelativeLayout.START_OF, actionView.getId());
             updateParameterControl(view, actionView, parameter, occurrence);
             actionView.setOnClickListener(v -> {
-                parameter.shouldBeAdded = !parameter.shouldBeAdded;
+                captureSelections();
+                session.toggle(occurrence - 1);
+                // Keep the existing action identity and focus, as required by P-038.
+                final var state = session.state();
+                final var restored = state.occurrences.get(occurrence - 1);
+                parameter.shouldBeAdded = restored.selected;
+                resultUrl = state.output;
+                rendering = true;
+                editedURLEditText.setText(resultUrl);
+                outputExplanation.setVisibility(GONE);
                 updateParameterControl(view, actionView, parameter, occurrence);
-                updateOutput();
+                updateExplanation(view, occurrence - 1);
+                updateNonHttpNotice();
+                undoAction.setEnabled(session.canUndo());
+                if (session.takeInterruption()) {
+                    historyNotice.setVisibility(VISIBLE);
+                    Toast.makeText(context, R.string.cleaning_undo_interrupted, Toast.LENGTH_LONG).show();
+                }
+                rendering = false;
             });
+            updateExplanation(view, index);
 
             TextView nameTextView = view.findViewById(R.id.parameter_name);
             TextView valueTextView = view.findViewById(R.id.parameter_value);
@@ -328,6 +362,36 @@ public class PurlActivity extends AppCompatActivity {
 
             dynamicLayout.addView(view);
         }
+    }
+
+    private void updateNonHttpNotice() {
+        final View existing = dynamicLayout.findViewWithTag(NON_HTTP_NOTICE);
+        final boolean needed = !(resultUrl.startsWith("http://") || resultUrl.startsWith("https://"));
+        if (needed && existing == null) {
+            final View notice = createDynamicLayout(R.layout.info_layout);
+            ((TextView) notice.findViewById(R.id.info_view)).setText(R.string.warning_not_http);
+            notice.setBackground(getDrawable(R.drawable.background_violet));
+            notice.setTag(NON_HTTP_NOTICE);
+            dynamicLayout.addView(notice, 0);
+        } else if (!needed && existing != null) {
+            dynamicLayout.removeView(existing);
+        }
+    }
+
+    private void updateExplanation(final View row, final int index) {
+        final var occurrence = session.state().occurrences.get(index);
+        final int resource;
+        switch (occurrence.reason) {
+            case RULE_KEEP: resource = R.string.cleaning_reason_rule_keep; break;
+            case RULE_LATER: resource = R.string.cleaning_reason_rule_later; break;
+            case MANUAL_KEEP: resource = R.string.cleaning_reason_manual_keep; break;
+            case MANUAL_DROP: resource = R.string.cleaning_reason_manual_drop; break;
+            default: resource = R.string.cleaning_reason_default_drop;
+        }
+        final var reason = occurrence.rule == null ? getString(resource) : getString(resource, occurrence.rule);
+        final var location = getString(occurrence.inFragment ? R.string.cleaning_fragment : R.string.cleaning_query);
+        ((TextView) row.findViewById(R.id.cleaning_parameter_explanation)).setText(
+                getString(R.string.cleaning_occurrence_reason, index + 1, location, reason));
     }
 
     private String parameterName(final Parameter parameter) {
@@ -373,38 +437,53 @@ public class PurlActivity extends AppCompatActivity {
 
     @Override
     protected void onSaveInstanceState(final Bundle state) {
-        super.onSaveInstanceState(state);
-        state.putString("cleaning.source", originalUrl);
-        state.putString("cleaning.output", resultUrl);
+        captureSelections();
+        // Saving a background draft does not end a field step. Actual recreation
+        // closes it in onRetainCustomNonConfigurationInstance below.
+        final var draft = session.state();
+        state.putString("cleaning.source", draft.source);
+        state.putString("cleaning.output", draft.output);
         state.putBoolean("cleaning.details", detailsVisible);
-        if (urlWithParams != null) {
-            final var selected = new boolean[urlWithParams.parameters.size()];
-            for (int i = 0; i < selected.length; i++) {
-                selected[i] = urlWithParams.parameters.get(i).shouldBeAdded;
-            }
-            state.putBooleanArray("cleaning.selected", selected);
+        state.putBoolean("cleaning.direct", draft.directOutput);
+        final var selected = new boolean[draft.occurrences.size()];
+        final var manual = new boolean[selected.length];
+        for (int i = 0; i < selected.length; i++) {
+            selected[i] = draft.occurrences.get(i).selected;
+            manual[i] = draft.occurrences.get(i).manual();
         }
+        state.putBooleanArray("cleaning.selected", selected);
+        state.putBooleanArray("cleaning.manual", manual);
+        state.putIntArray("cleaning.carets", new int[]{draft.sourceStart, draft.sourceEnd, draft.outputStart, draft.outputEnd});
+        super.onSaveInstanceState(state);
+    }
+
+    private static CleaningSession.State readDraft(final Bundle state) {
+        final var carets = state.getIntArray("cleaning.carets");
+        return CleaningSession.draft(state.getString("cleaning.source", ""), state.getString("cleaning.output"),
+                state.getBooleanArray("cleaning.selected"), state.getBooleanArray("cleaning.manual"),
+                state.getBoolean("cleaning.direct"), carets == null ? 0 : carets[0],
+                carets == null ? 0 : carets[1], carets == null ? 0 : carets[2], carets == null ? 0 : carets[3]);
     }
 
     @Override
     protected void onRestoreInstanceState(final Bundle state) {
+        // Framework restores field text too; only the complete session draft is authoritative.
+        rendering = true;
         super.onRestoreInstanceState(state);
-        originalUrlEditText.setText(state.getString("cleaning.source", ""));
-        originalUrl = originalUrlEditText.getText().toString();
-        urlWithParams = parseURLWithParams(originalUrl);
-        final var selected = state.getBooleanArray("cleaning.selected");
-        if (selected != null && selected.length == urlWithParams.parameters.size()) {
-            for (int i = 0; i < selected.length; i++) {
-                urlWithParams.parameters.get(i).shouldBeAdded = selected[i];
-            }
-        }
-        attentionImageView.setVisibility(urlWithParams.parameters.isEmpty() ? GONE : VISIBLE);
-        updateOutput();
-        editedURLEditText.setText(state.getString("cleaning.output", resultUrl));
-        detailsVisible = state.getBoolean("cleaning.details");
-        if (detailsVisible) {
-            createDetailLayout();
-        }
+        rendering = false;
+        renderState(true);
+    }
+
+    @Override
+    public Object onRetainCustomNonConfigurationInstance() {
+        session.closeField();
+        return session;
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (!isChangingConfigurations()) session.clear();
+        super.onDestroy();
     }
 
     @Override

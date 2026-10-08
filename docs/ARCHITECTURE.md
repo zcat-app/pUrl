@@ -31,7 +31,18 @@ The editor and clipboard route both call the shared rebuilder. OpenLinkActivity
 forwards to the editor; its unused duplicate fast-clean/rebuild methods were removed.
 Editor keep/drop updates serialize the current occurrences without reparsing or
 reapplying defaults. Source changes/reset create fresh defaults; saved Activity state
-preserves selection, source, output edits, and detail visibility across recreation.
+preserves selection, source, output edits, explanation provenance and detail visibility.
+`CleaningSession` owns immutable ordered editing states and bounded Undo predecessors
+on the UI thread. Default explanations follow the parser's actual first selected
+occurrence; explicit Keep/Drop stays manual even when returning to a default value.
+Direct output edits carry a warning until source editing, Keep/Drop or Reset rebuilds.
+The session has no View/Activity references and is retained through custom
+nonconfiguration state. Only the current draft enters saved state: fresh process
+restoration has empty history. Field changes group until focus/control/recreation;
+Undo restores complete prior state and never calls outgoing actions. Deterministic
+UTF-16/scalar snapshot payload is limited to 20 predecessors/256 KiB, including
+active groups; whole-step eviction and visible oversized interruption retain the
+current input without truncation. See [P-040](plan/tickets/P-040-cleaning-explanations-undo.md).
 
 ## Entry points (all declared in AndroidManifest.xml)
 
@@ -61,7 +72,9 @@ targets and system-bar/IME insets. Its Detail/Preview/Share row stacks when the
 translated labels do not fit equal horizontal slots; text can wrap. The bounded
 URL viewports remain independent of the main scroll region. The existing header
 and editor share that outer scroll region so the header can scroll away when the
-keyboard leaves little vertical space. Result can be shared,
+keyboard leaves little vertical space. A separate wrapping 48 dp Undo button and
+output/history notices share that scroll region; row explanations include ordered
+location and actual rule/manual provenance. Result can be shared,
 or previewed in `WebActivity`.
 
 ## Screen map (UI label → class)

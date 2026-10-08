@@ -626,4 +626,15 @@ sear
     <string name="transfer_ambiguous">Неоднозначная группа URL — исключена</string>
     <string name="transfer_invalid">Неверная строка — исключена</string>
     <string name="transfer_null">(null)</string>
+
+    <!-- P-040: local explanations and bounded session-only Undo. -->
+    <string name="cleaning_undo">Отменить изменение</string>
+    <string name="cleaning_occurrence_reason">Вхождение %1$d · %2$s: %3$s</string>
+    <string name="cleaning_reason_default_drop">По умолчанию: удалено. Это не означает, что параметр служит для отслеживания.</string>
+    <string name="cleaning_reason_rule_keep">Сохранено встроенным правилом %1$s: первое совпадающее вхождение.</string>
+    <string name="cleaning_reason_rule_later">По умолчанию удалено: встроенное правило %1$s сохраняет только первое совпадающее вхождение.</string>
+    <string name="cleaning_reason_manual_keep">Сохранено по вашему явному выбору.</string>
+    <string name="cleaning_reason_manual_drop">Удалено по вашему явному выбору.</string>
+    <string name="cleaning_direct_output_warning">Изменённый URL отредактирован напрямую. Выбор параметров исходного URL может больше не описывать этот результат.</string>
+    <string name="cleaning_undo_interrupted">Предыдущая история очищена: полный предыдущий текст превысил ограничение размера состояния. Следующие изменения могут начать новую историю.</string>
 </resources>

@@ -621,4 +621,15 @@
     <string name="transfer_ambiguous">Ambiguous same-URL group — excluded</string>
     <string name="transfer_invalid">Invalid row — excluded</string>
     <string name="transfer_null">(null)</string>
+
+    <!-- P-040: local explanations and bounded session-only Undo. -->
+    <string name="cleaning_undo">Undo</string>
+    <string name="cleaning_occurrence_reason">Occurrence %1$d · %2$s: %3$s</string>
+    <string name="cleaning_reason_default_drop">Default: dropped. This does not classify it as tracking.</string>
+    <string name="cleaning_reason_rule_keep">Kept by the bundled %1$s rule: first matching occurrence.</string>
+    <string name="cleaning_reason_rule_later">Dropped by default: the bundled %1$s rule keeps only the first matching occurrence.</string>
+    <string name="cleaning_reason_manual_keep">Kept by your explicit choice.</string>
+    <string name="cleaning_reason_manual_drop">Dropped by your explicit choice.</string>
+    <string name="cleaning_direct_output_warning">Edited URL was changed directly. Source parameter choices may no longer describe this output.</string>
+    <string name="cleaning_undo_interrupted">Earlier Undo history was cleared because a complete previous state exceeded its size limit. Later changes can start new history.</string>
 </resources>

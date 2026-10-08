@@ -74,4 +74,12 @@
         android:textColor="@color/white"
         />
 
+    <TextView
+        android:id="@+id/cleaning_parameter_explanation"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="@dimen/general_14"
+        android:padding="@dimen/general_4dp"
+        android:textColor="@color/white" />
+
 </LinearLayout>

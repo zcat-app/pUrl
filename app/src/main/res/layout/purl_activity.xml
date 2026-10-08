@@ -223,6 +223,38 @@
                 </RelativeLayout>
 
 
+                <TextView
+                    android:id="@+id/cleaning_output_explanation"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:padding="@dimen/general_5dp"
+                    android:text="@string/cleaning_direct_output_warning"
+                    android:textColor="@color/cloud"
+                    android:accessibilityLiveRegion="polite"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/action_undo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="@dimen/general_5dp"
+                    android:minHeight="@dimen/cleaning_touch_target"
+                    android:singleLine="false"
+                    android:text="@string/cleaning_undo"
+                    android:enabled="false"
+                    android:textColor="@color/sand"
+                    android:backgroundTint="@color/violet" />
+
+                <TextView
+                    android:id="@+id/cleaning_history_notice"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:padding="@dimen/general_5dp"
+                    android:text="@string/cleaning_undo_interrupted"
+                    android:textColor="@color/cloud"
+                    android:accessibilityLiveRegion="polite"
+                    android:visibility="gone" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

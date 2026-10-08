@@ -626,4 +626,15 @@
     <string name="transfer_ambiguous">Nejednoznačná skupina stejné URL — vyloučena</string>
     <string name="transfer_invalid">Neplatný řádek — vyloučen</string>
     <string name="transfer_null">(null)</string>
+
+    <!-- P-040: local explanations and bounded session-only Undo. -->
+    <string name="cleaning_undo">Zpět</string>
+    <string name="cleaning_occurrence_reason">Výskyt %1$d · %2$s: %3$s</string>
+    <string name="cleaning_reason_default_drop">Výchozí volba: odstranit. Nejde o označení sledování.</string>
+    <string name="cleaning_reason_rule_keep">Ponecháno pravidlem %1$s: první odpovídající výskyt.</string>
+    <string name="cleaning_reason_rule_later">Výchozí volba: odstranit. Pravidlo %1$s ponechává jen první odpovídající výskyt.</string>
+    <string name="cleaning_reason_manual_keep">Ponecháno na základě vaší výslovné volby.</string>
+    <string name="cleaning_reason_manual_drop">Odstraněno na základě vaší výslovné volby.</string>
+    <string name="cleaning_direct_output_warning">Upravená URL byla přímo změněna. Volby parametrů původní URL již nemusí popisovat tento výstup.</string>
+    <string name="cleaning_undo_interrupted">Starší historie změn byla vymazána, protože úplný předchozí stav překročil limit velikosti. Další změny mohou zahájit novou historii.</string>
 </resources>

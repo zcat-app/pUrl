@@ -1,0 +1,319 @@
+package crypto.crab.app.purl.ui;
+
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static crypto.crab.app.purl.utils.ViewUtils.URL_TO_PROCESS;
+import static org.junit.Assert.*;
+
+import android.app.Instrumentation;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Rect;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import java.lang.reflect.Field;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ui.cleaning.CleaningSession;
+import crypto.crab.app.purl.utils.SharedPreferencesUtils;
+
+/** Synthetic local editing; outgoing actions are never needed to validate Undo. */
+@RunWith(AndroidJUnit4.class)
+public class CleaningUndoTest {
+    private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+    private final Context context = instrumentation.getTargetContext();
+
+    @Test public void localizedReasonsDescribeActualOccurrenceAndManualReturnToDefault() {
+        final var language = SharedPreferencesUtils.getAppLanguage(context);
+        final var locale = Locale.getDefault();
+        try {
+            for (final var next : new String[]{"en", "cs", "es", "ru"}) {
+                assertTrue(SharedPreferencesUtils.setAppLanguage(context, next));
+                try (final var scenario = launch("https://youtube.com/watch?v=%2f&v=%2f&flag&empty=");
+                     final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+                    BoundedActivityAction.onActivity(scenario, activity -> {
+                        assertReason(activity, 0, R.string.cleaning_reason_rule_keep, "YOUTUBE");
+                        assertReason(activity, 1, R.string.cleaning_reason_rule_later, "YOUTUBE");
+                        assertReason(activity, 2, R.string.cleaning_reason_default_drop, null);
+                        assertEquals(activity.getString(R.string.cleaning_undo), ((TextView) activity.findViewById(R.id.action_undo)).getText());
+                        toggle(activity, 0); assertReason(activity, 0, R.string.cleaning_reason_manual_drop, null);
+                        toggle(activity, 0); assertReason(activity, 0, R.string.cleaning_reason_manual_keep, null);
+                    });
+                    touchUndo();
+                    BoundedActivityAction.onActivity(scenario, activity -> {
+                        assertReason(activity, 0, R.string.cleaning_reason_manual_drop, null);
+                        assertEquals("https://youtube.com/watch", output(activity));
+                        final View undo = activity.findViewById(R.id.action_undo);
+                        final float density = activity.getResources().getDisplayMetrics().density;
+                        assertTrue(undo.getHeight() >= Math.round(48 * density));
+                        assertTrue(undo.getWidth() >= Math.round(48 * density));
+                        final var visible = new Rect(); assertTrue(undo.getGlobalVisibleRect(visible));
+                        assertEquals(undo.getHeight(), visible.height());
+                        assertTrue(undo.isFocusable()); assertTrue(undo.isClickable());
+                    });
+                    touchUndo();
+                    BoundedActivityAction.onActivity(scenario, activity -> {
+                        assertReason(activity, 0, R.string.cleaning_reason_rule_keep, "YOUTUBE");
+                        assertEquals("https://youtube.com/watch?v=%2f", output(activity));
+                        assertFalse(activity.findViewById(R.id.action_undo).isEnabled());
+                    });
+                }
+            }
+        } finally { SharedPreferencesUtils.setAppLanguage(context, language); Locale.setDefault(locale); }
+    }
+
+    @Test public void activeOutputGroupControlAndResetUndoRestoreExactWarningAndRawChoices() {
+        final String source = "https://www.novinky.cz/p?a=%2f&flag&empty=&a=%2f#a=%2B&x=";
+        final String draft = "exact://draft%2f?flag&empty=#opaque";
+        try (final var scenario = launch(source);
+             final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final EditText output = activity.findViewById(R.id.base_url);
+                output.requestFocus(); output.setSelection(1, 3);
+                output.setText("first paste"); output.setText(draft);
+                assertTrue(activity.findViewById(R.id.cleaning_output_explanation).isShown());
+                assertNonHttpNotice(activity, true);
+                assertEquals(1, owner(activity).historySize());
+            });
+            touchUndo(); // Undo the active group itself, not just a closed predecessor.
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertEquals("https://www.novinky.cz/p", output(activity));
+                assertEquals(View.GONE, activity.findViewById(R.id.cleaning_output_explanation).getVisibility());
+                assertNonHttpNotice(activity, false);
+                assertEquals(1, ((EditText) activity.findViewById(R.id.base_url)).getSelectionStart());
+                assertEquals(3, ((EditText) activity.findViewById(R.id.base_url)).getSelectionEnd());
+                final EditText field = activity.findViewById(R.id.base_url); field.setText(draft); field.setSelection(5, 9);
+                toggle(activity, 1); // valueless query flag
+                assertEquals("https://www.novinky.cz/p?flag", output(activity));
+                assertEquals(View.GONE, activity.findViewById(R.id.cleaning_output_explanation).getVisibility());
+                assertNonHttpNotice(activity, false);
+            });
+            touchUndo();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertEquals(draft, output(activity));
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.cleaning_output_explanation).getVisibility());
+                assertNonHttpNotice(activity, true);
+                assertEquals(5, ((EditText) activity.findViewById(R.id.base_url)).getSelectionStart());
+                assertEquals(9, ((EditText) activity.findViewById(R.id.base_url)).getSelectionEnd());
+                toggle(activity, 4); // recognized fragment kept after #
+                assertEquals("https://www.novinky.cz/p#a=%2B", output(activity));
+                assertReason(activity, 4, R.string.cleaning_reason_manual_keep, null);
+                activity.findViewById(R.id.action_refresh).performClick();
+                assertEquals("https://www.novinky.cz/p", output(activity));
+            });
+            touchUndo();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertEquals("https://www.novinky.cz/p#a=%2B", output(activity));
+                assertReason(activity, 4, R.string.cleaning_reason_manual_keep, null);
+                assertEquals(source, ((EditText) activity.findViewById(R.id.original_url)).getText().toString());
+            });
+        }
+    }
+
+    @Test public void sourceGroupingAndRecreationRetainOwnerAndCloseCurrentStep() {
+        try (final var scenario = ActivityScenario.<PurlActivity>launch(PurlActivity.class);
+             final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final EditText source = activity.findViewById(R.id.original_url);
+                assertTrue(source.isEnabled()); assertFalse(activity.findViewById(R.id.base_url).isEnabled());
+                source.requestFocus(); source.setText("h"); source.setText("https://example.org/?a=1");
+                source.setText("https://example.org/?a=paste");
+                assertEquals(1, owner(activity).historySize());
+                // A background draft save alone is not a focus/control/config boundary.
+                instrumentation.callActivityOnSaveInstanceState(activity, new Bundle());
+                source.setText("https://example.org/?a=after_saved_draft");
+                assertEquals("Draft saving keeps the same active field step", 1, owner(activity).historySize());
+            });
+            final var originalOwner = read(scenario, CleaningUndoTest::owner);
+            scenario.recreate();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertSame(originalOwner, owner(activity));
+                assertEquals("https://example.org/?a=after_saved_draft", ((EditText) activity.findViewById(R.id.original_url)).getText().toString());
+                ((EditText) activity.findViewById(R.id.original_url)).setText("https://youtube.com/watch?v=new");
+                assertEquals(2, owner(activity).historySize());
+            });
+            touchUndo();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertEquals("https://example.org/?a=after_saved_draft", ((EditText) activity.findViewById(R.id.original_url)).getText().toString());
+                assertEquals("https://example.org/", output(activity));
+            });
+            touchUndo();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertEquals("", ((EditText) activity.findViewById(R.id.original_url)).getText().toString());
+                assertEquals("", output(activity)); assertFalse(activity.findViewById(R.id.action_undo).isEnabled());
+            });
+        }
+    }
+
+    @Test public void savedDraftPreservesProvenanceButFreshOwnerAndClosingHaveNoHistory() throws Exception {
+        final var bundle = new Bundle();
+        final CleaningSession retained;
+        try (final var scenario = launch("https://youtube.com/watch?v=one&v=one");
+             final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                toggle(activity, 0); toggle(activity, 0); toggle(activity, 1);
+                ((EditText) activity.findViewById(R.id.base_url)).setText("exact://draft?flag&empty=");
+                instrumentation.callActivityOnSaveInstanceState(activity, bundle);
+            });
+            retained = read(scenario, CleaningUndoTest::owner);
+            assertTrue(retained.canUndo());
+            final var restore = PurlActivity.class.getDeclaredMethod("readDraft", Bundle.class);
+            restore.setAccessible(true);
+            final var fresh = new CleaningSession((CleaningSession.State) restore.invoke(null, bundle));
+            assertTrue(fresh.state().sameContent(retained.state())); assertFalse(fresh.canUndo());
+            assertEquals(CleaningSession.Reason.MANUAL_KEEP, fresh.state().occurrences.get(0).reason);
+            assertEquals(CleaningSession.Reason.MANUAL_KEEP, fresh.state().occurrences.get(1).reason);
+            assertTrue(fresh.state().directOutput);
+            for (final String key : bundle.keySet()) assertFalse("History is not saved", bundle.get(key) instanceof CleaningSession);
+        }
+        instrumentation.waitForIdleSync();
+        assertFalse("Normal editor close clears retained predecessors", retained.canUndo());
+        // This tests the actual saved-draft decoding path; it does not claim an OS process-kill run.
+    }
+
+    @Test public void oversizedPredecessorShowsInterruptionAndLaterBoundedHistoryRemainsUsable() {
+        try (final var scenario = ActivityScenario.<PurlActivity>launch(PurlActivity.class);
+             final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            // A real one-occurrence URL exceeds the history payload cap while its
+            // default output remains short. Short slash-separated raw chunks avoid
+            // turning this history/UI test into an unbounded-word shaping benchmark.
+            final var rawValue = "chunk/".repeat(12000);
+            final var huge = "https://example.org/?payload=" + rawValue;
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final long start = SystemClock.uptimeMillis();
+                ((EditText) activity.findViewById(R.id.original_url)).setText(huge);
+                Log.i("P040Undo", "set-large-source elapsedMs=" + (SystemClock.uptimeMillis() - start)
+                        + " payload=" + owner(activity).state().payload());
+                assertEquals(huge, ((EditText) activity.findViewById(R.id.original_url)).getText().toString());
+                assertEquals("https://example.org/", output(activity));
+                assertEquals(1, owner(activity).state().occurrences.size());
+                assertEquals(rawValue, owner(activity).state().occurrences.get(0).value);
+                assertFalse(owner(activity).state().occurrences.get(0).selected);
+                assertTrue(owner(activity).state().payload() > CleaningSession.MAX_PAYLOAD);
+            });
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final long start = SystemClock.uptimeMillis();
+                activity.findViewById(R.id.action_detail).performClick();
+                Log.i("P040Undo", "show-large-detail elapsedMs=" + (SystemClock.uptimeMillis() - start));
+                assertEquals(huge, ((EditText) activity.findViewById(R.id.original_url)).getText().toString());
+            });
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final long start = SystemClock.uptimeMillis();
+                final EditText source = activity.findViewById(R.id.original_url);
+                source.setText("new");
+                Log.i("P040Undo", "replace-large-source elapsedMs=" + (SystemClock.uptimeMillis() - start));
+                assertEquals("new", source.getText().toString());
+                assertFalse(activity.findViewById(R.id.action_undo).isEnabled());
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.cleaning_history_notice).getVisibility());
+                assertEquals(activity.getString(R.string.cleaning_undo_interrupted),
+                        ((TextView) activity.findViewById(R.id.cleaning_history_notice)).getText().toString());
+            });
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                activity.findViewById(R.id.action_detail).performClick();
+                ((EditText) activity.findViewById(R.id.original_url)).setText("recordable");
+                assertEquals(1, owner(activity).historySize());
+            });
+            touchUndo();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertEquals("new", ((EditText) activity.findViewById(R.id.original_url)).getText().toString());
+                assertFalse(activity.findViewById(R.id.action_undo).isEnabled());
+            });
+        }
+    }
+
+    @Test public void keyboardUndoHasNoOutgoingActionOrTorPreferenceSideEffectAndResetNoOp() {
+        final boolean tor = SharedPreferencesUtils.isAppUseTor(context);
+        final var launches = new AtomicInteger();
+        try (final var scenario = launch("https://youtube.com/watch?v=one");
+             final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            final var monitor = new Instrumentation.ActivityMonitor() {
+                @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                    launches.incrementAndGet(); return new Instrumentation.ActivityResult(0, null);
+                }
+            };
+            instrumentation.addMonitor(monitor);
+            try {
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    activity.findViewById(R.id.action_refresh).performClick();
+                    assertFalse(owner(activity).canUndo()); toggle(activity, 0);
+                });
+                onView(withId(R.id.action_undo)).perform(scrollTo());
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB);
+                BoundedActivityAction.onActivity(scenario, activity -> assertTrue(activity.findViewById(R.id.action_undo).requestFocus()));
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    assertEquals("https://youtube.com/watch?v=one", output(activity));
+                    assertFalse(owner(activity).canUndo());
+                    assertEquals(tor, SharedPreferencesUtils.isAppUseTor(context));
+                });
+                assertEquals(0, launches.get());
+            } finally { instrumentation.removeMonitor(monitor); }
+        }
+    }
+
+    private ActivityScenario<PurlActivity> launch(String source) {
+        return ActivityScenario.launch(new Intent(context, PurlActivity.class).putExtra(URL_TO_PROCESS, source));
+    }
+    private static void touchUndo() { onView(withId(R.id.action_undo)).perform(scrollTo(), click()); }
+    private static CleaningSession owner(PurlActivity activity) {
+        try { final Field f = PurlActivity.class.getDeclaredField("session"); f.setAccessible(true); return (CleaningSession) f.get(activity); }
+        catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+    }
+    private static <T> T read(ActivityScenario<PurlActivity> scenario, Function<PurlActivity, T> action) {
+        final var result = new AtomicReference<T>(); BoundedActivityAction.onActivity(scenario, a -> result.set(action.apply(a))); return result.get();
+    }
+    private static String output(PurlActivity activity) { return ((EditText) activity.findViewById(R.id.base_url)).getText().toString(); }
+    private static void assertNonHttpNotice(PurlActivity activity, boolean expected) {
+        final View notice = activity.findViewById(R.id.dynamicLayout).findViewWithTag("cleaning.nonhttp");
+        if (!expected) { assertNull("Valid rebuilt output has no stale non-HTTP notice", notice); return; }
+        assertNotNull(notice);
+        assertEquals(activity.getString(R.string.warning_not_http), ((TextView) notice.findViewById(R.id.info_view)).getText().toString());
+    }
+    private static void assertReason(PurlActivity activity, int index, int reason, String rule) {
+        final var rows = (LinearLayout) activity.findViewById(R.id.dynamicLayout);
+        View row = null; int found = 0;
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            final var candidate = rows.getChildAt(i);
+            if (candidate.findViewById(R.id.cleaning_parameter_explanation) != null && found++ == index) { row = candidate; break; }
+        }
+        assertNotNull(row);
+        final var expected = rule == null ? activity.getString(reason) : activity.getString(reason, rule);
+        final var location = activity.getString(owner(activity).state().occurrences.get(index).inFragment
+                ? R.string.cleaning_fragment : R.string.cleaning_query);
+        assertEquals(activity.getString(R.string.cleaning_occurrence_reason, index + 1, location, expected),
+                ((TextView) row.findViewById(R.id.cleaning_parameter_explanation)).getText().toString());
+    }
+    private static void toggle(PurlActivity activity, int index) {
+        final var rows = (LinearLayout) activity.findViewById(R.id.dynamicLayout);
+        int found = 0;
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            final var row = rows.getChildAt(i);
+            if (row.findViewById(R.id.cleaning_parameter_explanation) == null) continue;
+            if (found++ != index) continue;
+            final var heading = (ViewGroup) ((ViewGroup) row).getChildAt(0);
+            for (int j = 0; j < heading.getChildCount(); j++) if (heading.getChildAt(j) instanceof ImageView) {
+                assertTrue(heading.getChildAt(j).performClick()); return;
+            }
+        }
+        fail("Missing occurrence action " + index);
+    }
+}

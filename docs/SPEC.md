@@ -62,7 +62,8 @@ modes require an explicit product decision. Automatic defaults apply to each new
 original input and to an explicit reset. On the same input, manual choices—including
 an empty selection—survive output updates and Activity recreation. Changing the
 original URL resets choices to defaults for the new input; it never reuses old
-parameter values.
+parameter values. An explicitly selected Undo action instead restores an earlier
+complete editing state as defined in C-4.
 
 ### C-3 Consistent output
 
@@ -75,6 +76,17 @@ are preserved verbatim, including ones containing `?` or `=`. Only explicit
 host-specific rules interpret fragment content as parameters; kept fragment
 parameters remain after `#`, separate from any server query. The current Novinky.cz
 exception and extension criteria are in the [cleaning design](design/cleaning.md).
+
+### C-4 Cleaning explanations and Undo
+
+Parameter explanations identify the actual bundled default or explicit user choice applied to each ordered occurrence, distinguishing query and recognized fragment occurrences. Default removal does not identify a parameter as tracking. Explanations reflect the occurrence actually retained by a bundled rule, including its first-occurrence policy. Directly changed Edited URL output carries an explanation that source-parameter choices may no longer describe that output. A subsequent source edit, Keep/Drop or Reset rebuilds the output under the existing selection policy.
+
+The editor offers bounded Undo for source edits, parameter Keep/Drop, Reset and direct Edited URL edits wherever those actions are available. Typing, deletion and paste in one field form one step until focus leaves it, another editor control is used, or configuration recreation occurs. Another editor control first closes that field step; a changing Keep/Drop or Reset forms its own step. Undo during an active field step restores its starting state. No-op actions create no step, and elapsed time does not divide steps.
+
+Only an explicit Undo action restores an earlier editing state: exact source and output, ordered occurrence identities and selections, and explanation provenance including the direct-output warning state. C-3's raw encoding, duplicate, location and flag/empty-value distinctions remain preserved. Undo does not change Tor settings, open, fetch, share, copy or save a URL, or reverse those actions.
+
+Undo history is memory-only for the current editor session and survives configuration recreation while the process lives. Closing the editor or ending the process clears history; existing current-draft restoration remains intact, including the draft's explanation state. Retain at most 20 complete predecessor snapshots and 256 KiB of deterministically accounted snapshot payload, including an active field step's predecessor. Evict only complete oldest steps. If a required predecessor cannot be retained, clear older history and visibly explain the interruption; later recordable changes begin new history. The history limit does not truncate the current input or a restored snapshot. The first version provides Undo without Redo or a history browser.
+
 
 ## Browsing and privacy
 

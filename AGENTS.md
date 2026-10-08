@@ -108,6 +108,9 @@ For documentation-only changes, check instructions, paths, links, and the diff.
 
 CleaningAccessibilityTest covers P-038 localized labels, occurrence/state metadata,
 real touch and keyboard/node activation, full targets and keyboard-open scrolling.
+CleaningSessionTest and CleaningUndoTest cover P-040 grouped/bounded full-state Undo,
+actual rule/manual explanations, draft provenance and retained recreation ownership.
+Saved-draft decoding coverage does not claim a real OS process-kill experiment.
 The recorded portrait, landscape, large-font and wider profiles are scoped emulator
 evidence; they do not establish installed TalkBack speech or all-device coverage.
 

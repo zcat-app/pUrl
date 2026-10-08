@@ -208,6 +208,9 @@ public class CleaningAccessibilityTest {
                     try (final var scenario = launch(external);
                          final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
                         awaitReady(scenario);
+                        // Initial window layout/hide requests must settle before a new
+                        // editor's one explicit IME show. This is not a retry loop.
+                        awaitGeometrySettled(scenario, null, "before editor IME focus");
                         BoundedActivityAction.onActivity(scenario, activity -> {
                             final var config = activity.getResources().getConfiguration();
                             Log.i("P038Cleaner", "layout " + language + " external=" + external + " font="
@@ -222,12 +225,30 @@ public class CleaningAccessibilityTest {
                                     R.id.action_preview, R.id.action_share}) assertTextFits(activity.findViewById(id));
                             final EditText field = activity.findViewById(external ? R.id.base_url : R.id.original_url);
                             assertEquals(android.view.Gravity.TOP, field.getGravity() & android.view.Gravity.VERTICAL_GRAVITY_MASK);
-                            field.requestFocus();
-                            ((InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE))
-                                    .showSoftInput(field, InputMethodManager.SHOW_IMPLICIT);
+                            assertTrue(field.requestFocus());
                         });
-                        await(() -> read(scenario, activity -> androidx.core.view.ViewCompat.getRootWindowInsets(
-                                activity.findViewById(R.id.cleaning_root)).isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())), "IME visible");
+                        await(() -> read(scenario, activity -> {
+                            final EditText field = activity.findViewById(external ? R.id.base_url : R.id.original_url);
+                            return activity.hasWindowFocus() && field.isFocused()
+                                    && ((InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE)).isActive(field);
+                        }), "Focused editor is served by IME");
+                        final var imeFacts = new AtomicReference<String>();
+                        BoundedActivityAction.onActivity(scenario, activity -> {
+                            final EditText field = activity.findViewById(external ? R.id.base_url : R.id.original_url);
+                            final var imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+                            final boolean requested = imm.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT);
+                            final String facts = "showAccepted=" + requested + " served=" + imm.isActive(field)
+                                    + " focused=" + field.isFocused() + " " + geometryFacts(activity, field);
+                            imeFacts.set(facts); Log.i("P038Ime", facts);
+                        });
+                        await(() -> read(scenario, activity -> {
+                            final EditText field = activity.findViewById(external ? R.id.base_url : R.id.original_url);
+                            final var imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+                            imeFacts.set("served=" + imm.isActive(field) + " focused=" + field.isFocused()
+                                    + " " + geometryFacts(activity, field));
+                            return androidx.core.view.ViewCompat.getRootWindowInsets(activity.findViewById(R.id.cleaning_root))
+                                    .isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
+                        }), "IME visible after single show; initial=" + imeFacts.get());
                         // Use the outer-scroll margin, avoiding the two independent URL viewports.
                         for (int swipe = 0; swipe < 40 && !read(scenario, activity -> fullyVisible(activity, parameterAction(activity, 8))); swipe++) {
                             dragOuterToward(scenario, activity -> parameterAction(activity, 8));

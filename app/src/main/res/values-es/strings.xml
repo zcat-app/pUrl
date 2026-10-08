@@ -626,4 +626,15 @@
     <string name="transfer_ambiguous">Grupo ambiguo con la misma URL — excluido</string>
     <string name="transfer_invalid">Fila inválida — excluida</string>
     <string name="transfer_null">(null)</string>
+
+    <!-- P-040: local explanations and bounded session-only Undo. -->
+    <string name="cleaning_undo">Deshacer</string>
+    <string name="cleaning_occurrence_reason">Aparición %1$d · %2$s: %3$s</string>
+    <string name="cleaning_reason_default_drop">Predeterminado: eliminado. Esto no lo clasifica como seguimiento.</string>
+    <string name="cleaning_reason_rule_keep">Conservado por la regla incluida %1$s: primera aparición coincidente.</string>
+    <string name="cleaning_reason_rule_later">Eliminado por defecto: la regla incluida %1$s conserva solo la primera aparición coincidente.</string>
+    <string name="cleaning_reason_manual_keep">Conservado por tu elección explícita.</string>
+    <string name="cleaning_reason_manual_drop">Eliminado por tu elección explícita.</string>
+    <string name="cleaning_direct_output_warning">La URL editada se cambió directamente. Las elecciones de parámetros de origen pueden dejar de describir esta salida.</string>
+    <string name="cleaning_undo_interrupted">Se borró el historial anterior porque un estado previo completo superó el límite de tamaño. Los cambios posteriores pueden iniciar un nuevo historial.</string>
 </resources>

@@ -1,0 +1,204 @@
+package crypto.crab.app.purl.ui.cleaning;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+
+import crypto.crab.app.purl.enums.FastCleanEnum;
+import crypto.crab.app.purl.url.Parameter;
+import crypto.crab.app.purl.url.UrlWithParams;
+import crypto.crab.app.purl.utils.ParseURLUtils;
+
+/** UI-thread-owned editor data. Contains no Activity, View, saved-history or global owner. */
+public final class CleaningSession {
+    public static final int MAX_STEPS = 20;
+    public static final long MAX_PAYLOAD = 256 * 1024;
+    public enum Field { SOURCE, OUTPUT }
+    public enum Reason { DEFAULT_DROP, RULE_KEEP, RULE_LATER, MANUAL_KEEP, MANUAL_DROP }
+
+    public static final class Occurrence {
+        public final String key, value, rule;
+        public final boolean inFragment, selected;
+        public final Reason reason;
+        private Occurrence(String key, String value, boolean inFragment, boolean selected,
+                           Reason reason, String rule) {
+            this.key = key; this.value = value; this.inFragment = inFragment;
+            this.selected = selected; this.reason = reason; this.rule = rule;
+        }
+        public boolean manual() { return reason == Reason.MANUAL_KEEP || reason == Reason.MANUAL_DROP; }
+        private Occurrence choose(boolean keep) {
+            return new Occurrence(key, value, inFragment, keep,
+                    keep ? Reason.MANUAL_KEEP : Reason.MANUAL_DROP, rule);
+        }
+        private Parameter parameter() {
+            final var p = new Parameter(key, value, inFragment);
+            p.shouldBeAdded = selected;
+            return p;
+        }
+        private boolean same(Occurrence other) {
+            return Objects.equals(key, other.key) && Objects.equals(value, other.value)
+                    && inFragment == other.inFragment && selected == other.selected
+                    && reason == other.reason && Objects.equals(rule, other.rule);
+        }
+    }
+
+    public static final class State {
+        public final String source, output, base, fragment;
+        public final List<Occurrence> occurrences;
+        public final boolean directOutput;
+        public final int sourceStart, sourceEnd, outputStart, outputEnd;
+        private State(String source, String output, String base, String fragment,
+                      List<Occurrence> occurrences, boolean directOutput,
+                      int sourceStart, int sourceEnd, int outputStart, int outputEnd) {
+            this.source = source; this.output = output; this.base = base; this.fragment = fragment;
+            this.occurrences = Collections.unmodifiableList(new ArrayList<>(occurrences));
+            this.directOutput = directOutput;
+            this.sourceStart = sourceStart; this.sourceEnd = sourceEnd;
+            this.outputStart = outputStart; this.outputEnd = outputEnd;
+        }
+        public UrlWithParams parsed() {
+            final var list = new ArrayList<Parameter>();
+            for (final var o : occurrences) list.add(o.parameter());
+            return new UrlWithParams(base, fragment, list);
+        }
+        private State with(String output, List<Occurrence> rows, boolean direct) {
+            return new State(source, output, base, fragment, rows, direct,
+                    sourceStart, sourceEnd, outputStart, outputEnd);
+        }
+        public State selections(int ss, int se, int os, int oe) {
+            return new State(source, output, base, fragment, occurrences, directOutput,
+                    clamp(ss, source.length()), clamp(se, source.length()),
+                    clamp(os, output.length()), clamp(oe, output.length()));
+        }
+        /** Deterministic serialized payload accounting; never claims JVM allocation size. */
+        public long payload() {
+            long size = stringSize(source) + stringSize(output) + stringSize(base)
+                    + stringSize(fragment) + 1 + 4 * 4 + 4;
+            for (final var o : occurrences)
+                size += stringSize(o.key) + stringSize(o.value) + stringSize(o.rule) + 2 + 4;
+            return size;
+        }
+        public boolean sameContent(State other) {
+            if (!source.equals(other.source) || !output.equals(other.output)
+                    || !base.equals(other.base) || !fragment.equals(other.fragment)
+                    || directOutput != other.directOutput || occurrences.size() != other.occurrences.size()) return false;
+            for (int i = 0; i < occurrences.size(); i++)
+                if (!occurrences.get(i).same(other.occurrences.get(i))) return false;
+            return true;
+        }
+    }
+
+    private State current;
+    private final ArrayDeque<State> predecessors = new ArrayDeque<>();
+    private long payload;
+    private Field activeField;
+    private State activePredecessor;
+    private boolean interrupted;
+
+    public CleaningSession(String source) { current = defaults(source == null ? "" : source); }
+    /** A draft-only restore deliberately creates no predecessor history. */
+    public CleaningSession(State draft) { current = Objects.requireNonNull(draft); }
+    public State state() { return current; }
+    public int historySize() { return predecessors.size(); }
+    public long historyPayload() { return payload; }
+    public boolean canUndo() { return !predecessors.isEmpty(); }
+    public boolean takeInterruption() { final boolean value = interrupted; interrupted = false; return value; }
+    public void selections(int ss, int se, int os, int oe) { current = current.selections(ss, se, os, oe); }
+
+    public void edit(Field field, String text) {
+        if (text.equals(field == Field.SOURCE ? current.source : current.output)) return;
+        final var next = field == Field.SOURCE ? defaults(text) : current.with(text, current.occurrences, true);
+        if (current.sameContent(next)) return;
+        if (activeField != field) {
+            closeField();
+            activePredecessor = retain(current) ? current : null;
+            activeField = field;
+        }
+        current = next;
+        // Return to the exact starting editing state: discard the net-no-op group.
+        if (activePredecessor != null && current.sameContent(activePredecessor)) {
+            removeLast();
+            activePredecessor = null;
+            activeField = null;
+        }
+    }
+    public void closeField() { activeField = null; activePredecessor = null; }
+    public void toggle(int index) {
+        closeField();
+        final var rows = new ArrayList<>(current.occurrences);
+        rows.set(index, rows.get(index).choose(!rows.get(index).selected));
+        final var parsed = new ArrayList<Parameter>();
+        for (final var row : rows) parsed.add(row.parameter());
+        change(current.with(ParseURLUtils.rebuildURL(new UrlWithParams(current.base, current.fragment, parsed)), rows, false));
+    }
+    public void reset() {
+        closeField();
+        change(defaults(current.source).selections(current.sourceStart, current.sourceEnd,
+                current.outputStart, current.outputEnd));
+    }
+    private void change(State next) {
+        if (current.sameContent(next)) return;
+        retain(current);
+        current = next;
+    }
+    public boolean undo() {
+        closeField();
+        if (!canUndo()) return false;
+        current = removeLast();
+        return true;
+    }
+    public void clear() { predecessors.clear(); payload = 0; closeField(); }
+    private boolean retain(State state) {
+        final long bytes = state.payload();
+        if (bytes > MAX_PAYLOAD) {
+            clear();
+            interrupted = true;
+            return false;
+        }
+        while (!predecessors.isEmpty()
+                && (predecessors.size() >= MAX_STEPS || payload + bytes > MAX_PAYLOAD)) {
+            payload -= predecessors.removeFirst().payload();
+        }
+        predecessors.addLast(state);
+        payload += bytes;
+        return true;
+    }
+    private State removeLast() {
+        final var state = predecessors.removeLast();
+        payload -= state.payload();
+        return state;
+    }
+    private static State defaults(String source) {
+        final var parsed = ParseURLUtils.parseURLWithParams(source);
+        final var rule = FastCleanEnum.forUrl(parsed.baseUrl);
+        final var rows = new ArrayList<Occurrence>();
+        for (final var p : parsed.parameters) {
+            final boolean matching = rule != null && rule.keptParameter.equals(p.key);
+            final Reason reason = p.shouldBeAdded ? Reason.RULE_KEEP
+                    : matching ? Reason.RULE_LATER : Reason.DEFAULT_DROP;
+            rows.add(new Occurrence(p.key, p.value, p.inFragment, p.shouldBeAdded,
+                    reason, matching ? rule.name() : null));
+        }
+        final var output = ParseURLUtils.rebuildURL(parsed);
+        return new State(source, output, parsed.baseUrl, parsed.fragmentSuffix, rows, false,
+                source.length(), source.length(), output.length(), output.length());
+    }
+    /** Restore current draft selections and explicit provenance without creating history. */
+    public static State draft(String source, String output, boolean[] selected, boolean[] manual,
+                              boolean direct, int ss, int se, int os, int oe) {
+        final var initial = defaults(source == null ? "" : source);
+        final var rows = new ArrayList<>(initial.occurrences);
+        if (selected != null && manual != null && selected.length == rows.size() && manual.length == rows.size()) {
+            for (int i = 0; i < rows.size(); i++) {
+                final var row = rows.get(i);
+                if (manual[i]) rows.set(i, row.choose(selected[i]));
+                // Automatic provenance must agree with the parser's actual default.
+            }
+        }
+        return initial.with(output == null ? initial.output : output, rows, direct).selections(ss, se, os, oe);
+    }
+    private static int clamp(int n, int length) { return Math.max(0, Math.min(n, length)); }
+    private static long stringSize(String text) { return 4L + (text == null ? 0 : 2L * text.length()); }
+}

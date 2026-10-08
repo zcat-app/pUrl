@@ -1,7 +1,7 @@
 ---
 id: P-038
 title: Make cleaning-editor controls identifiable and reachable
-status: in-review
+status: done
 kind: defect
 blocked_by: []
 spec_refs:
@@ -218,7 +218,7 @@ the switch describes Use Tor preference, and Reset describes restoring defaults.
 - [x] Manual keep/drop, all-dropped selection, external manual output, details and
   recreation remain consistent with C-1/C-2/C-3; no activation visits/shares/resets
   without the existing explicit user action.
-- [ ] Required validation and independent review pass with documented limits;
+- [x] Required validation and independent review pass with documented limits;
   architecture/agent references match any implemented UI changes and integration
   is recorded. SPEC is unchanged.
 
@@ -679,3 +679,39 @@ Ticket status is `in-review`. Documentation, production and test source are froz
 for the required fresh independent Astra/high review packet. No independent verdict,
 commit/integration result or completion claim is recorded yet. The review and
 integration acceptance item remains open. SPEC and unrelated features are unchanged.
+
+
+## Independent review and local completion — 2026-10-08
+
+Fresh independent /root/cleaning_accessibility_review, configured gpt-6-astra at
+high effort with no inherited conversation, returned APPROVE. There were no blocking
+findings or missing required checks for the selected one-screen scope. The reviewer
+verified all 358 source-manifest entries, the full patch hash, exact device method
+coverage, actual locale/mode/configuration logs, 222 JVM passes and lint results.
+
+Reviewed base: 1ec51b3d4b1c318e4a94ece3915daf86fb90da26.
+Full patch: ef54536645f6aa29f2e7122e2f7c7fc3985373466883dc3f10522b16c8a154b8.
+App source: 9ac7d19cdc657a11aac04634c4af54c5e4832425a4017489ab5062eb22ccc084.
+Unchanged review SPEC: f7c369798cc72c957a810c5afbddc96d8b36632d8a6337dbfc0ec601d475124b.
+The actual verdict/runtime and raw evidence remain in ignored .scratch/P-038-review-1;
+no separate session UUID is exposed by the collaboration tool.
+
+Local integration commit: 9cfaa7d398924037ba7f8b5c43a786c329d227e4. Original checkout
+and local main preserve all previously integrated P-039 source and its approved D-3
+amendment. The P-038 and P-039 source deltas are disjoint; every changed source file
+matches its respective reviewed snapshot byte-for-byte. Architecture merged cleanly.
+The combined app-source identity is
+4418dd81958004de760da56890c6534c6d75f62a67925244acff78a832f13aef.
+
+Post-integration debug and normal test-APK assembly, 229 JVM cases and lint passed
+with zero errors / 263 warnings, under the existing resource scope with no emulator.
+Source/catalog stayed unchanged. Evidence is ignored
+.scratch/P-038-P-039-integration-build-1. This is compilation/JVM/lint evidence,
+not another device run: actual device verification remains the four exact reviewed
+profiles (12 + 3 + 3 + 3 methods) on identical feature sources.
+
+Optional installed TalkBack interaction/speech, representative older-API and night
+theme/IME checks remain unverified. They are not findings or new gates from this
+review. Parsing, routing, persistence and product requirements are preserved.
+Acceptance, required validation, independent review and local integration are complete.
+No push, release or distribution signing.

@@ -106,6 +106,11 @@ and archive import/export need device checks when those behaviors change. State
 which checks ran, failed, or were unavailable; a build is not runtime verification.
 For documentation-only changes, check instructions, paths, links, and the diff.
 
+CleaningAccessibilityTest covers P-038 localized labels, occurrence/state metadata,
+real touch and keyboard/node activation, full targets and keyboard-open scrolling.
+The recorded portrait, landscape, large-font and wider profiles are scoped emulator
+evidence; they do not establish installed TalkBack speech or all-device coverage.
+
 JVM tests include `ParseURLUtilsTest` regressions for raw URL components, selection,
 known defaults, and fragment exceptions, plus the original template. Device tests
 include `CleaningActivityTest` for editor state, clipboard, and explicit open-link

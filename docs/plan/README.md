@@ -104,4 +104,6 @@ board; each ticket owns its status, and Git records its history.
 
 - [P-037: Save bookmark edits atomically and use visible drafts](tickets/P-037-bookmark-editing.md).
 
+- [P-038: Cleaner accessibility and layout](tickets/P-038-cleaning-accessibility.md) — complete locally; independently approved.
+
 - [P-039: Bounded create-only bookmark transfer](tickets/P-039-bookmark-transfer.md) — complete locally; independently approved.

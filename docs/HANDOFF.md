@@ -1,3 +1,28 @@
+# Cleaner accessibility completion — 2026-10-08
+
+P-038 is complete and locally integrated at
+9cfaa7d398924037ba7f8b5c43a786c329d227e4; no push.
+Fresh independent Astra/high review returned APPROVE with no blockers or missing
+required checks. Four final profiles pass on the same source: large-font portrait
+12 methods, large-font landscape 3, normal-font portrait 3, wider/tablet 3.
+Actual configurations and all four locales/both editor modes are recorded.
+Installed TalkBack/speech and older-API/night-theme coverage remain unverified.
+See [the authoritative ticket](plan/tickets/P-038-cleaning-accessibility.md).
+
+P-039 remains complete. Integration preserves both features' exact reviewed source
+files and approved D-3 SPEC. Combined debug/test assembly, 229 JVM tests and lint
+with zero errors / 263 warnings pass; this post-merge job did not start an emulator.
+The implementation plan now has 11 of 13 topics complete locally.
+
+Continue P-036 candidate Tor 0.4.9.13.2 readiness/recovery, controlled Tor checks,
+fresh unsigned release/ordinary-test APK inventory and independent review before
+integration. Candidate API 26 native passes; regular 11/13 retains two old-provider
+failures. Candidate simulated 16 KiB regular 13/13 and native 1/1 pass; assistance
+is unknown, not strict OFF or physical ARM evidence. Topic 12 explanations/Undo
+still requires explicit approval of its proposed SPEC amendment before code.
+Preserve serialized heavy jobs, 6144 MiB admission, 5/6 GiB caps, Intel hardware,
+ordinary UID, owned cleanup and local-only integration. Older records follow.
+
 # Bookmark transfer completion — 2026-10-08
 
 P-039 is complete and locally integrated at

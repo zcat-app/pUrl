@@ -115,7 +115,9 @@ privacy with synthetic traffic and both client configurations. `RealmUpgradeTest
 opens a synthetic legacy database through the production configuration and checks
 preservation and writes. `AddressBookPreservationTest` covers detached DAO records,
 rejected databases and visible load/save/delete failures;
-`TorTransportTest` checks the real HTTP clients against a local endpoint with the
+`BookmarkEditingDaoTest`, `BookmarkEditingActivityTest` and JVM `BookmarkUrlValidatorTest`
+cover P-037 atomic original-key edits, collision/missing-source refusal, actual rollback,
+visible draft actions, URL admission and recreation. `TorTransportTest` checks the real HTTP clients against a local endpoint with the
 production Tor port unavailable; it does not verify native-service/circuit readiness.
 `TorStartupTest` covers controlled readiness, deadlines, lifecycle and explicit recovery
 without replay. `TorNativeStartupTest` is an opt-in, isolated real-native failure

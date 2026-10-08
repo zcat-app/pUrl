@@ -298,6 +298,22 @@ databases remain intact with a visible failure; an unavailable database must not
 be shown as an empty book or a successful save/delete. Failed saves preserve the
 editable draft.
 
+### D-2 Bookmark editing
+
+Saving edits updates the original bookmark. Changing its URL replaces the old
+URL and stores the edited fields in one atomic operation. If the destination URL
+belongs to another bookmark, or a new bookmark uses an existing URL, saving makes
+no changes and shows a conflict while preserving the editable draft. A missing
+original bookmark is reported rather than silently recreated. The bookmark
+editor's Copy and Visit actions use the validated visible URL without saving;
+copying does not fetch it, and visiting requires a separate explicit opening
+action. Draft fields and original edit identity survive Activity recreation.
+
+URL validation requires an HTTP(S) destination with a host; entered URL identity
+is preserved without automatic cleaning or normalization. Save still requires
+a bookmark name; Copy/Visit validate only the URL. Existing action availability
+is retained. Save updates the existing last-save timestamp only on success.
+
 ### U-1 Language choice
 
 User-facing screens honor the selected supported language. User-facing text belongs

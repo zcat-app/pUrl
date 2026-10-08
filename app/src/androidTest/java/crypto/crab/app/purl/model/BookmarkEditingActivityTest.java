@@ -1,0 +1,629 @@
+package crypto.crab.app.purl.model;
+
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static org.junit.Assert.*;
+
+import android.app.Instrumentation;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.os.SystemClock;
+import android.view.View;
+import android.webkit.WebView;
+import android.widget.EditText;
+import android.widget.TextView;
+
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.File;
+import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+
+import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.ui.addressbook.AddressBookActivity;
+import crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity;
+import crypto.crab.app.purl.ui.web.WebActivity;
+import crypto.crab.app.purl.utils.SharedPreferencesUtils;
+import crypto.crab.app.purl.utils.TorUtils;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Protocol;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
+import io.realm.Realm;
+import io.realm.RealmConfiguration;
+
+@RunWith(AndroidJUnit4.class)
+public class BookmarkEditingActivityTest {
+    private static final String A = "https://example.invalid/a";
+    private static final String B = "https://example.invalid/b?q=%2f&q=2#part?x=3";
+    private static final String C = "https://example.invalid/c";
+    private Context context;
+    private File directory;
+    private RealmConfiguration configuration;
+    private RealmConfiguration previous;
+
+    @Before public void setUp() throws Exception {
+        context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        directory = Files.createTempDirectory(context.getCacheDir().toPath(), "bookmark-edit-ui-").toFile();
+        configuration = AddressBookDatabase.configuration(directory, "fixture.realm");
+        previous = Realm.getDefaultConfiguration();
+        Realm.setDefaultConfiguration(configuration);
+    }
+
+    @After public void tearDown() {
+        Realm.setDefaultConfiguration(previous);
+        if (configuration != null) Realm.deleteRealm(configuration);
+        if (directory != null) {
+            final var files = directory.listFiles();
+            if (files != null) for (final var file : files) file.delete();
+            directory.delete();
+        }
+    }
+
+    @Test public void visibleSaveRenamesAndListRefreshShowsOnlyDestination() {
+        seed(A, "original");
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var monitor = instrumentation.addMonitor(AddressBookDetailActivity.class.getName(), null, false);
+        final var openedEditor = new AtomicReference<AddressBookDetailActivity>();
+        final var originalList = new AtomicReference<AddressBookActivity>();
+        try (final var list = ActivityScenario.launch(AddressBookActivity.class)) {
+            try {
+                awaitListRow(list, A);
+                BoundedActivityAction.onActivity(list, activity -> {
+                    originalList.set(activity);
+                    final RecyclerView rows = activity.findViewById(R.id.address_list);
+                    final var holder = rows.findViewHolderForAdapterPosition(0);
+                    assertNotNull("Original bookmark row must be laid out", holder);
+                    assertTrue("Use the real list-row edit action", holder.itemView.performClick());
+                });
+                final var editor = (AddressBookDetailActivity) instrumentation.waitForMonitorWithTimeout(monitor, 10000);
+                assertNotNull("List row did not open the bookmark editor", editor);
+                openedEditor.set(editor);
+                BoundedActivityAction.onActivity(list, activity -> {
+                    assertEquals(A, editor.getIntent().getStringExtra(AddressBookDetailActivity.EDIT_URL_DETAIL));
+                    assertTrue(editor.getIntent().getBooleanExtra(AddressBookDetailActivity.EDIT_EXISTING, false));
+                    draft(editor, B);
+                    editor.findViewById(R.id.add_save).performClick();
+                });
+                awaitEditorDestroyed(list, editor);
+                awaitListRow(list, B);
+                BoundedActivityAction.onActivity(list, activity -> {
+                    assertSame("Save must return to the original list Activity", originalList.get(), activity);
+                    assertTrue("Original list must resume visibly", activity.hasWindowFocus());
+                    final RecyclerView rows = activity.findViewById(R.id.address_list);
+                    assertEquals(View.VISIBLE, rows.getVisibility());
+                    assertEquals(1, rows.getAdapter().getItemCount());
+                    final var holder = rows.findViewHolderForAdapterPosition(0);
+                    assertNotNull("Refreshed row must be laid out", holder);
+                    assertEquals(B, ((TextView) holder.itemView.findViewById(R.id.address_url)).getText().toString());
+                });
+            } finally {
+                final var editor = openedEditor.get();
+                if (editor != null && !editor.isDestroyed()) {
+                    BoundedActivityAction.onActivity(list, activity -> editor.finish());
+                    awaitEditorDestroyed(list, editor);
+                }
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor);
+        }
+        assertNull(UrlRecordDao.findByUrl(A));
+        assertSaved(B);
+    }
+
+    private static void awaitListRow(final ActivityScenario<AddressBookActivity> list, final String expectedUrl) {
+        final var visible = new AtomicBoolean();
+        final long deadline = SystemClock.elapsedRealtime() + 10000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            BoundedActivityAction.onActivity(list, activity -> {
+                final RecyclerView rows = activity.findViewById(R.id.address_list);
+                final var holder = rows.findViewHolderForAdapterPosition(0);
+                visible.set(activity.hasWindowFocus() && rows.getVisibility() == View.VISIBLE
+                        && rows.getAdapter() != null && rows.getAdapter().getItemCount() == 1
+                        && holder != null && expectedUrl.equals(
+                        ((TextView) holder.itemView.findViewById(R.id.address_url)).getText().toString()));
+            });
+            if (visible.get()) return;
+            SystemClock.sleep(50);
+        }
+        fail("Expected bookmark row did not become visible in the original list");
+    }
+
+    private static void awaitEditorDestroyed(final ActivityScenario<AddressBookActivity> list,
+                                              final AddressBookDetailActivity editor) {
+        final var destroyed = new AtomicBoolean();
+        final long deadline = SystemClock.elapsedRealtime() + 10000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            BoundedActivityAction.onActivity(list, activity -> destroyed.set(editor.isDestroyed()));
+            if (destroyed.get()) return;
+            SystemClock.sleep(50);
+        }
+        fail("List-launched bookmark editor did not finish");
+    }
+
+    @Test public void sameKeyVisibleSaveUpdatesFieldsAndSuccessfulTimestamp() {
+        seed(A, "source");
+        try (final var editor = edit(A)) {
+            editor.onActivity(activity -> {
+                draft(activity, A);
+                activity.findViewById(R.id.add_save).performClick();
+            });
+        }
+        assertSaved(A);
+        try (final var reopened = Realm.getInstance(configuration)) {
+            assertEquals(1, reopened.where(UrlRecord.class).count());
+        }
+    }
+
+    @Test public void recreatedConflictPreservesAllFieldsAndOriginalIdentityThenCorrectionSucceeds() {
+        seed(A, "source");
+        seed(B, "destination");
+        try (final var editor = edit(A)) {
+            editor.onActivity(activity -> {
+                draft(activity, B);
+                activity.findViewById(R.id.add_save).performClick();
+                assertError(activity, R.id.address_storage_error, R.string.address_book_url_conflict);
+            });
+            editor.recreate();
+            editor.onActivity(activity -> {
+                assertDraft(activity, B);
+                assertError(activity, R.id.address_storage_error, R.string.address_book_url_conflict);
+                set(activity, R.id.add_url, C);
+                activity.findViewById(R.id.add_save).performClick();
+            });
+        }
+        assertNull(UrlRecordDao.findByUrl(A));
+        assertOriginal(B, "destination");
+        assertSaved(C);
+    }
+
+    @Test public void newDraftStaysNewAcrossRecreationAndRefusesNewlyOccupiedUrl() {
+        try (final var editor = ActivityScenario.launch(AddressBookDetailActivity.class)) {
+            editor.onActivity(activity -> draft(activity, B));
+            seed(B, "destination");
+            editor.recreate();
+            editor.onActivity(activity -> {
+                assertDraft(activity, B);
+                assertEquals(View.GONE, activity.findViewById(R.id.add_visit).getVisibility());
+                assertEquals(View.GONE, activity.findViewById(R.id.add_clipboard).getVisibility());
+                assertEquals(View.GONE, activity.findViewById(R.id.remove_address).getVisibility());
+                activity.findViewById(R.id.add_save).performClick();
+                assertError(activity, R.id.address_storage_error, R.string.address_book_url_conflict);
+                assertDraft(activity, B);
+            });
+        }
+        assertOriginal(B, "destination");
+    }
+
+    @Test public void deletedSourceBeforeRecreationRemainsMissingEdit() {
+        seed(A, "source");
+        try (final var editor = edit(A)) {
+            editor.onActivity(activity -> draft(activity, B));
+            UrlRecordDao.deleteAddress(A);
+            editor.recreate();
+            editor.onActivity(activity -> {
+                assertDraft(activity, B);
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.remove_address).getVisibility());
+                activity.findViewById(R.id.add_save).performClick();
+                assertError(activity, R.id.address_storage_error, R.string.address_book_missing_original);
+                assertDraft(activity, B);
+                assertFalse(activity.isFinishing());
+            });
+        }
+        assertNull(UrlRecordDao.findByUrl(A));
+        assertNull(UrlRecordDao.findByUrl(B));
+    }
+
+    @Test public void staleExistingLaunchDiffersFromIntentionalViewerPrefilledAdd() {
+        try (final var editor = edit(A)) {
+            editor.onActivity(activity -> {
+                assertError(activity, R.id.address_storage_error, R.string.address_book_missing_original);
+                draft(activity, B);
+                activity.findViewById(R.id.add_save).performClick();
+                assertError(activity, R.id.address_storage_error, R.string.address_book_missing_original);
+            });
+        }
+        assertNull(UrlRecordDao.findByUrl(B));
+        try (final var editor = ActivityScenario.<AddressBookDetailActivity>launch(new Intent(context, AddressBookDetailActivity.class)
+                .putExtra(AddressBookDetailActivity.EDIT_URL_DETAIL, B)
+                .putExtra(AddressBookDetailActivity.EDIT_URL_NAME, "Viewer title"))) {
+            editor.onActivity(activity -> {
+                assertEquals("Viewer title", text(activity, R.id.add_name));
+                assertEquals(View.GONE, activity.findViewById(R.id.add_visit).getVisibility());
+            });
+            editor.recreate();
+            editor.onActivity(activity -> activity.findViewById(R.id.add_save).performClick());
+        }
+        assertEquals("Viewer title", UrlRecordDao.findByUrl(B).name);
+    }
+
+    @Test public void failedRenameAndRecreationPreserveDraftAndAllowExplicitRetry() {
+        seed(A, "source");
+        try (final var editor = edit(A)) {
+            Realm.setDefaultConfiguration(new RealmConfiguration.Builder().directory(directory).name("fixture.realm")
+                    .schemaVersion(1).allowWritesOnUiThread(false).build());
+            editor.onActivity(activity -> {
+                draft(activity, B);
+                activity.findViewById(R.id.add_save).performClick();
+                assertError(activity, R.id.address_storage_error, R.string.address_book_save_failed);
+            });
+            editor.recreate();
+            editor.onActivity(activity -> {
+                assertDraft(activity, B);
+                assertError(activity, R.id.address_storage_error, R.string.address_book_save_failed);
+            });
+            assertOriginal(A, "source");
+            assertNull(UrlRecordDao.findByUrl(B));
+            Realm.setDefaultConfiguration(configuration);
+            editor.onActivity(activity -> activity.findViewById(R.id.add_save).performClick());
+        }
+        assertNull(UrlRecordDao.findByUrl(A));
+        assertSaved(B);
+    }
+
+    @Test public void copyAndCapturedExplicitVisitUseVisibleUrlWithBlankNameWithoutWrites() {
+        seed(A, "source");
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var launched = new AtomicReference<Intent>();
+        final var monitor = viewerMonitor(launched);
+        instrumentation.addMonitor(monitor);
+        try (final var editor = edit(A)) {
+            awaitFocus(editor);
+            editor.onActivity(activity -> {
+                draft(activity, B);
+                set(activity, R.id.add_name, "");
+                final var clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+                final var previousClip = clipboard.getPrimaryClip();
+                try {
+                    activity.findViewById(R.id.add_save).performClick();
+                    assertError(activity, R.id.add_name_error, R.string.error_add_empty_name);
+                    activity.findViewById(R.id.add_clipboard).performClick();
+                    assertEquals(B, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+                    activity.findViewById(R.id.add_visit).performClick();
+                    assertNotNull(launched.get());
+                    assertEquals(WebActivity.class.getName(), launched.get().getComponent().getClassName());
+                    assertEquals(B, launched.get().getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
+                } finally {
+                    clipboard.setPrimaryClip(previousClip == null ? ClipData.newPlainText("", "") : previousClip);
+                }
+            });
+            editor.recreate();
+            editor.onActivity(activity -> {
+                assertEquals("", text(activity, R.id.add_name));
+                assertEquals(B, text(activity, R.id.add_url));
+                assertEquals("  topic draft  ", text(activity, R.id.add_topic));
+                assertEquals("draft description\nsecond line", text(activity, R.id.add_description));
+            });
+        } finally {
+            instrumentation.removeMonitor(monitor);
+        }
+        assertOriginal(A, "source");
+        assertNull(UrlRecordDao.findByUrl(B));
+    }
+
+    @Test public void actualViewerBackReturnsUnsavedDraftAndRecreatedSaveKeepsOriginalIdentity() throws Exception {
+        seed(A, "source");
+        final var fixtureUrl = "https://127.0.0.1/p037-draft?q=%2f&q=2#part";
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final boolean previousTor = SharedPreferencesUtils.isAppUseTor(context);
+        final boolean previousScripts = SharedPreferencesUtils.isAppUseJavascript(context);
+        final boolean previousSafeBrowsing = SharedPreferencesUtils.isAppUseSafeBrowsing(context);
+        final Field clientField = TorUtils.class.getDeclaredField("httpClientNoTor");
+        clientField.setAccessible(true);
+        final var previousClient = (OkHttpClient) clientField.get(null);
+        final var fixtureClient = new OkHttpClient.Builder().addInterceptor(chain -> {
+            final var request = chain.request();
+            if (!"127.0.0.1".equals(request.url().host())) {
+                throw new java.io.IOException("Unexpected bookmark fixture destination");
+            }
+            // Never call proceed: supply only local bytes, without a socket or DNS lookup.
+            return new Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                    .code(200).message("OK").header("Content-Type", "text/html; charset=UTF-8")
+                    .header("Cache-Control", "no-store")
+                    .body(ResponseBody.create(MediaType.parse("text/html"),
+                            "<!doctype html><title>p037-local-draft</title><p>Local bookmark fixture</p>"))
+                    .build();
+        }).build();
+        final var monitor = instrumentation.addMonitor(WebActivity.class.getName(), null, false);
+        final var openedViewer = new AtomicReference<WebActivity>();
+        try {
+            SharedPreferencesUtils.setAppUseTor(context, false);
+            SharedPreferencesUtils.setAppUseJavascript(context, false);
+            SharedPreferencesUtils.setAppUseSafeBrowsing(context, false);
+            clientField.set(null, fixtureClient);
+            try (final var editor = edit(A)) {
+                try {
+                    BoundedActivityAction.onActivity(editor, activity -> {
+                        draft(activity, fixtureUrl);
+                        activity.findViewById(R.id.add_visit).performClick();
+                    });
+                    final var viewer = (WebActivity) instrumentation.waitForMonitorWithTimeout(monitor, 10000);
+                    assertNotNull("Explicit Visit did not launch the actual viewer", viewer);
+                    openedViewer.set(viewer);
+                    final var rendered = new AtomicBoolean();
+                    final long pageDeadline = SystemClock.elapsedRealtime() + 10000;
+                    while (SystemClock.elapsedRealtime() < pageDeadline && !rendered.get()) {
+                        BoundedActivityAction.onActivity(editor, activity -> {
+                            final WebView web = viewer.findViewById(R.id.activity_web_view);
+                            rendered.set("p037-local-draft".equals(web.getTitle()) && web.getProgress() == 100);
+                        });
+                        if (!rendered.get()) SystemClock.sleep(50);
+                    }
+                    assertTrue("Actual viewer did not render local fixture bytes", rendered.get());
+                    assertEquals(fixtureUrl, viewer.getIntent().getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
+                    assertOriginal(A, "source");
+                    assertNull(UrlRecordDao.findByUrl(fixtureUrl));
+                    BoundedActivityAction.onActivity(editor, activity -> viewer.findViewById(R.id.back_arrow).performClick());
+                    awaitViewerDestroyed(editor, viewer);
+                    awaitFocus(editor);
+                    editor.onActivity(activity -> assertDraft(activity, fixtureUrl));
+                    assertOriginal(A, "source");
+                    assertNull(UrlRecordDao.findByUrl(fixtureUrl));
+                    editor.recreate();
+                    editor.onActivity(activity -> {
+                        assertDraft(activity, fixtureUrl);
+                        activity.findViewById(R.id.add_save).performClick();
+                    });
+                } finally {
+                    final var viewer = openedViewer.get();
+                    if (viewer != null && !viewer.isDestroyed()) {
+                        BoundedActivityAction.onActivity(editor, activity -> viewer.finish());
+                        awaitViewerDestroyed(editor, viewer);
+                    }
+                }
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor);
+            clientField.set(null, previousClient);
+            SharedPreferencesUtils.setAppUseTor(context, previousTor);
+            SharedPreferencesUtils.setAppUseJavascript(context, previousScripts);
+            SharedPreferencesUtils.setAppUseSafeBrowsing(context, previousSafeBrowsing);
+            fixtureClient.connectionPool().evictAll();
+            fixtureClient.dispatcher().executorService().shutdownNow();
+        }
+        assertNull(UrlRecordDao.findByUrl(A));
+        assertSaved(fixtureUrl);
+    }
+
+    private static void awaitViewerDestroyed(final ActivityScenario<AddressBookDetailActivity> editor,
+                                             final WebActivity viewer) {
+        final var destroyed = new AtomicBoolean();
+        final long deadline = SystemClock.elapsedRealtime() + 10000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            BoundedActivityAction.onActivity(editor, activity -> destroyed.set(viewer.isDestroyed()));
+            if (destroyed.get()) return;
+            SystemClock.sleep(50);
+        }
+        fail("Bookmark Visit viewer did not finish before transport restoration");
+    }
+
+    @Test public void invalidUrlBlocksSaveCopyAndVisitAndRetainsErrorsAfterRecreation() {
+        seed(A, "source");
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var launched = new AtomicReference<Intent>();
+        final var monitor = viewerMonitor(launched);
+        instrumentation.addMonitor(monitor);
+        try (final var editor = edit(A)) {
+            awaitFocus(editor);
+            editor.onActivity(activity -> {
+                final var clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+                final var previousClip = clipboard.getPrimaryClip();
+                try {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("fixture", "unchanged"));
+                    for (final var url : new String[]{"", "https://", "ftp://example.invalid/", "https://host/%zz"}) {
+                        draft(activity, url);
+                        activity.findViewById(R.id.add_save).performClick();
+                        activity.findViewById(R.id.add_clipboard).performClick();
+                        activity.findViewById(R.id.add_visit).performClick();
+                        assertEquals("unchanged", clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+                        assertNull(launched.get());
+                        assertFalse(activity.isFinishing());
+                        assertError(activity, R.id.add_url_error, url.isEmpty()
+                                ? R.string.error_add_empty_url : R.string.error_add_not_valid_url);
+                    }
+                } finally {
+                    clipboard.setPrimaryClip(previousClip == null ? ClipData.newPlainText("", "") : previousClip);
+                }
+            });
+            editor.recreate();
+            editor.onActivity(activity -> {
+                assertDraft(activity, "https://host/%zz");
+                assertError(activity, R.id.add_url_error, R.string.error_add_not_valid_url);
+            });
+        } finally {
+            instrumentation.removeMonitor(monitor);
+        }
+        assertOriginal(A, "source");
+    }
+
+    @Test public void languageRecreationPreservesDraftIdentityAndLocalizesConflict() {
+        seed(A, "source");
+        seed(B, "destination");
+        final var previousLanguage = SharedPreferencesUtils.getAppLanguage(context);
+        final var previousLocale = Locale.getDefault();
+        try {
+            SharedPreferencesUtils.setAppLanguage(context, "en");
+            try (final var editor = edit(A)) {
+                editor.onActivity(activity -> {
+                    draft(activity, B);
+                    activity.findViewById(R.id.add_save).performClick();
+                });
+                for (final var language : new String[]{"cs", "es", "ru", "en"}) {
+                    SharedPreferencesUtils.setAppLanguage(context, language);
+                    editor.recreate();
+                    editor.onActivity(activity -> {
+                        assertEquals(language, activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
+                        assertDraft(activity, B);
+                        assertError(activity, R.id.address_storage_error, R.string.address_book_url_conflict);
+                    });
+                }
+                editor.onActivity(activity -> {
+                    set(activity, R.id.add_url, C);
+                    activity.findViewById(R.id.add_save).performClick();
+                });
+            }
+        } finally {
+            SharedPreferencesUtils.setAppLanguage(context, previousLanguage);
+            Locale.setDefault(previousLocale);
+        }
+        assertNull(UrlRecordDao.findByUrl(A));
+        assertOriginal(B, "destination");
+        assertSaved(C);
+    }
+
+    @Test public void rejectedInitialLoadRemainsDisabledAcrossRecreation() {
+        final var newer = new RealmConfiguration.Builder().directory(directory).name("fixture.realm")
+                .schemaVersion(2).allowWritesOnUiThread(true).build();
+        try (final var realm = Realm.getInstance(newer)) {
+            realm.executeTransaction(database -> {
+                final var record = new UrlRecord();
+                record.url = A;
+                record.name = "preserved";
+                database.copyToRealm(record);
+            });
+        }
+        try (final var editor = edit(A)) {
+            editor.onActivity(activity -> {
+                draft(activity, B);
+                assertFalse(activity.findViewById(R.id.add_save).isEnabled());
+                assertError(activity, R.id.address_storage_error, R.string.address_book_unavailable);
+            });
+            editor.recreate();
+            editor.onActivity(activity -> {
+                assertDraft(activity, B);
+                assertFalse(activity.findViewById(R.id.add_save).isEnabled());
+                assertError(activity, R.id.address_storage_error, R.string.address_book_unavailable);
+                assertEquals(View.GONE, activity.findViewById(R.id.remove_address).getVisibility());
+            });
+        }
+        try (final var realm = Realm.getInstance(newer)) {
+            assertEquals(1, realm.where(UrlRecord.class).count());
+            assertEquals("preserved", realm.copyFromRealm(realm.where(UrlRecord.class).findFirst()).name);
+        }
+    }
+
+    @Test public void deleteAfterDraftRenameAndRecreationTargetsOriginalOnly() {
+        seed(A, "source");
+        seed(B, "destination");
+        try (final var editor = edit(A)) {
+            editor.onActivity(activity -> draft(activity, B));
+            editor.recreate();
+            editor.onActivity(activity -> activity.findViewById(R.id.remove_address).performClick());
+            onView(withId(R.id.address_remove_yes)).inRoot(isDialog()).perform(new androidx.test.espresso.ViewAction() {
+                @Override public org.hamcrest.Matcher<View> getConstraints() { return isDisplayed(); }
+                @Override public String getDescription() { return "confirm deletion of original bookmark"; }
+                @Override public void perform(final androidx.test.espresso.UiController controller, final View view) {
+                    assertTrue(view.performClick());
+                    controller.loopMainThreadUntilIdle();
+                }
+            });
+        }
+        assertNull(UrlRecordDao.findByUrl(A));
+        assertOriginal(B, "destination");
+    }
+
+    private ActivityScenario<AddressBookDetailActivity> edit(final String url) {
+        return ActivityScenario.launch(new Intent(context, AddressBookDetailActivity.class)
+                .putExtra(AddressBookDetailActivity.EDIT_URL_DETAIL, url)
+                .putExtra(AddressBookDetailActivity.EDIT_EXISTING, true));
+    }
+
+    private static Instrumentation.ActivityMonitor viewerMonitor(final AtomicReference<Intent> launched) {
+        // Blocks the explicit launch before WebView/network work. Captures the real Activity intent.
+        return new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(final Intent intent) {
+                if (intent.getComponent() != null && WebActivity.class.getName().equals(intent.getComponent().getClassName())) {
+                    launched.set(new Intent(intent));
+                    return new Instrumentation.ActivityResult(0, null);
+                }
+                return null;
+            }
+        };
+    }
+
+    private static void seed(final String url, final String name) {
+        final var record = new UrlRecord();
+        record.url = url;
+        record.name = name;
+        record.topic = "original topic";
+        record.description = "original description";
+        record.timestamp = 123;
+        assertEquals(UrlRecordDao.SaveResult.SAVED, UrlRecordDao.create(record));
+    }
+
+    private static void draft(final AddressBookDetailActivity activity, final String url) {
+        set(activity, R.id.add_name, "draft name");
+        set(activity, R.id.add_topic, "  topic draft  ");
+        set(activity, R.id.add_url, url);
+        set(activity, R.id.add_description, "draft description\nsecond line");
+    }
+
+    private static void assertDraft(final AddressBookDetailActivity activity, final String url) {
+        assertEquals("draft name", text(activity, R.id.add_name));
+        assertEquals("  topic draft  ", text(activity, R.id.add_topic));
+        assertEquals(url, text(activity, R.id.add_url));
+        assertEquals("draft description\nsecond line", text(activity, R.id.add_description));
+    }
+
+    private static void assertSaved(final String url) {
+        final var saved = UrlRecordDao.findByUrl(url);
+        assertNotNull(saved);
+        assertEquals(url, saved.url);
+        assertEquals("draft name", saved.name);
+        assertEquals("topic draft", saved.topic);
+        assertEquals("draft description\nsecond line", saved.description);
+        assertTrue(saved.timestamp > 123);
+    }
+
+    private static void assertOriginal(final String url, final String name) {
+        final var saved = UrlRecordDao.findByUrl(url);
+        assertNotNull(saved);
+        assertEquals(url, saved.url);
+        assertEquals(name, saved.name);
+        assertEquals("original topic", saved.topic);
+        assertEquals("original description", saved.description);
+        assertEquals(123, saved.timestamp);
+    }
+
+    private static void assertError(final AddressBookDetailActivity activity, final int viewId, final int stringId) {
+        final TextView error = activity.findViewById(viewId);
+        assertEquals(View.VISIBLE, error.getVisibility());
+        assertEquals(activity.getString(stringId), error.getText().toString());
+    }
+
+    private static void set(final AddressBookDetailActivity activity, final int viewId, final String value) {
+        ((EditText) activity.findViewById(viewId)).setText(value);
+    }
+
+    private static String text(final AddressBookDetailActivity activity, final int viewId) {
+        return ((EditText) activity.findViewById(viewId)).getText().toString();
+    }
+
+    private static void awaitFocus(final ActivityScenario<AddressBookDetailActivity> scenario) {
+        final var focused = new AtomicBoolean();
+        final long deadline = SystemClock.elapsedRealtime() + 5000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            scenario.onActivity(activity -> focused.set(activity.hasWindowFocus()));
+            if (focused.get()) return;
+            SystemClock.sleep(50);
+        }
+        fail("Bookmark editor did not receive clipboard access focus");
+    }
+}

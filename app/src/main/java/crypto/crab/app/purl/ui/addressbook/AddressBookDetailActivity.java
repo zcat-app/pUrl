@@ -23,23 +23,28 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import java.util.Date;
-
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.model.UrlRecord;
 import crypto.crab.app.purl.model.UrlRecordDao;
 import crypto.crab.app.purl.model.AddressBookException;
 import crypto.crab.app.purl.ui.web.WebActivity;
+import crypto.crab.app.purl.utils.BookmarkUrlValidator;
 
 
 public class AddressBookDetailActivity extends AppCompatActivity {
 
     public static final String EDIT_URL_DETAIL = "crypto.crab.app.purl.EDIT_URL_DETAIL";
     public static final String EDIT_URL_NAME = "crypto.crab.app.purl.EDIT_URL_NAME";
+    public static final String EDIT_EXISTING = "crypto.crab.app.purl.EDIT_EXISTING";
     private Context context;
     private Dialog deleteDialog;
-
-    private UrlRecord urlRecord;
+    private boolean editMode;
+    private String originalUrl;
+    private String originalName;
+    private boolean storageAvailable = true;
+    private int storageError;
+    private int nameError;
+    private int urlError;
     private View removeButton;
     private EditText addressName;
     private TextView addressNameError;
@@ -55,28 +60,45 @@ public class AddressBookDetailActivity extends AppCompatActivity {
 
         commonLayout();
 
+        if (savedInstanceState != null && savedInstanceState.containsKey("bookmark.edit")) {
+            editMode = savedInstanceState.getBoolean("bookmark.edit");
+            originalUrl = savedInstanceState.getString("bookmark.originalUrl");
+            originalName = savedInstanceState.getString("bookmark.originalName");
+            storageAvailable = savedInstanceState.getBoolean("bookmark.available");
+            configureMode();
+            restoreDraft(savedInstanceState);
+            return;
+        }
+
         final var intentUrl = getIntent().getStringExtra(EDIT_URL_DETAIL);
-        //add
         if (intentUrl == null) {
-            addUrl();
+            configureMode();
             return;
         }
-
+        // A list row is always an edit, even if another editor deleted it before launch.
+        editMode = getIntent().getBooleanExtra(EDIT_EXISTING, false);
+        originalUrl = editMode ? intentUrl : null;
+        originalName = getIntent().getStringExtra(EDIT_URL_NAME);
         try {
-            urlRecord = UrlRecordDao.findByUrl(intentUrl);
+            final var record = UrlRecordDao.findByUrl(intentUrl);
+            if (record == null) {
+                addressUrl.setText(intentUrl);
+                addressName.setText(originalName);
+                if (editMode) showStorageFailure(R.string.address_book_missing_original);
+            } else {
+                editMode = true;
+                originalUrl = record.url;
+                originalName = record.name;
+                addressName.setText(record.name);
+                addressTopic.setText(record.topic);
+                addressUrl.setText(record.url);
+                addressDescription.setText(record.description);
+            }
         } catch (AddressBookException failure) {
+            storageAvailable = false;
             showStorageFailure(R.string.address_book_unavailable);
-            findViewById(R.id.add_save).setEnabled(false);
-            removeButton.setVisibility(View.GONE);
-            return;
         }
-        if (urlRecord == null) {
-            final var intentName = getIntent().getStringExtra(EDIT_URL_NAME);
-            addUrl(intentUrl, intentName);
-            return;
-        }
-
-        editUrl();
+        configureMode();
     }
 
     private void commonLayout() {
@@ -110,10 +132,16 @@ public class AddressBookDetailActivity extends AppCompatActivity {
                 newRecordUrl.topic = addressTopic.getText().toString().trim();
                 newRecordUrl.url = addressUrl.getText().toString();
                 newRecordUrl.description = addressDescription.getText().toString();
-                newRecordUrl.timestamp = new Date().getTime();
+                newRecordUrl.timestamp = System.currentTimeMillis();
                 try {
-                    UrlRecordDao.updateOrCreate(newRecordUrl);
-                    finish();
+                    final var result = editMode ? UrlRecordDao.edit(originalUrl, newRecordUrl)
+                            : UrlRecordDao.create(newRecordUrl);
+                    if (result == UrlRecordDao.SaveResult.SAVED) {
+                        finish();
+                    } else {
+                        showStorageFailure(result == UrlRecordDao.SaveResult.CONFLICT
+                                ? R.string.address_book_url_conflict : R.string.address_book_missing_original);
+                    }
                 } catch (AddressBookException failure) {
                     showStorageFailure(R.string.address_book_save_failed);
                 }
@@ -121,53 +149,71 @@ public class AddressBookDetailActivity extends AppCompatActivity {
         });
     }
 
-    private void addUrl(final String url, final String name) {
-        addressUrl.setText(url);
-        if (name != null) {
-            addressName.setText(name);
-        }
-        addUrl();
-    }
-    private void addUrl() {
-        removeButton.setVisibility(View.GONE);
-    }
-
-    private void editUrl () {
-        TextView labelTextView = findViewById(R.id.label);
-        labelTextView.setText(R.string.edit_address_record);
-
-        //fill
-        addressName.setText(urlRecord.name);
-        addressTopic.setText(urlRecord.topic);
-        addressUrl.setText(urlRecord.url);
-        addressDescription.setText(urlRecord.description);
-
-        removeButton.setVisibility(View.VISIBLE);
-        removeButton.setOnClickListener(v->{
-            showDeleteDialog();
-        });
-
-        final var visitButton = findViewById(R.id.add_visit);
-        visitButton.setVisibility(View.VISIBLE);
-        visitButton.setOnClickListener(v -> {
-            if (isSafeContext(context)) {
-                var intent = new Intent(this, WebActivity.class);
-                intent.putExtra(URL_TO_LOAD_IN_WEBVIEW, urlRecord.url);
+    private void configureMode() {
+        findViewById(R.id.add_save).setEnabled(storageAvailable);
+        removeButton.setVisibility(editMode && storageAvailable ? View.VISIBLE : View.GONE);
+        findViewById(R.id.add_visit).setVisibility(editMode && storageAvailable ? View.VISIBLE : View.GONE);
+        findViewById(R.id.add_clipboard).setVisibility(editMode && storageAvailable ? View.VISIBLE : View.GONE);
+        if (!editMode) return;
+        ((TextView) findViewById(R.id.label)).setText(R.string.edit_address_record);
+        removeButton.setOnClickListener(v -> showDeleteDialog());
+        findViewById(R.id.add_visit).setOnClickListener(v -> {
+            if (isSafeContext(context) && validateUrl()) {
+                final var intent = new Intent(this, WebActivity.class);
+                intent.putExtra(URL_TO_LOAD_IN_WEBVIEW, addressUrl.getText().toString());
                 startActivity(intent);
             }
         });
-
-        final var clipboardButton = findViewById(R.id.add_clipboard);
-        clipboardButton.setVisibility(View.VISIBLE);
-        clipboardButton.setOnClickListener(v -> {
-            if (isSafeContext(context)) {
-                final var clipData = ClipData.newPlainText("text", urlRecord.url);
+        findViewById(R.id.add_clipboard).setOnClickListener(v -> {
+            if (isSafeContext(context) && validateUrl()) {
+                final var visibleUrl = addressUrl.getText().toString();
                 final var clipboardManager = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                clipboardManager.setPrimaryClip(clipData);
-
-                Toast.makeText(context, context.getString(R.string.copied_clipboard, urlRecord.url), Toast.LENGTH_SHORT).show();
+                clipboardManager.setPrimaryClip(ClipData.newPlainText("text", visibleUrl));
+                Toast.makeText(context, context.getString(R.string.copied_clipboard, visibleUrl),
+                        Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    @Override
+    protected void onSaveInstanceState(final Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean("bookmark.edit", editMode);
+        state.putString("bookmark.originalUrl", originalUrl);
+        state.putString("bookmark.originalName", originalName);
+        state.putBoolean("bookmark.available", storageAvailable);
+        state.putString("bookmark.name", addressName.getText().toString());
+        state.putString("bookmark.topic", addressTopic.getText().toString());
+        state.putString("bookmark.url", addressUrl.getText().toString());
+        state.putString("bookmark.description", addressDescription.getText().toString());
+        state.putInt("bookmark.storageError", storageError);
+        state.putInt("bookmark.nameError", nameError);
+        state.putInt("bookmark.urlError", urlError);
+    }
+
+    @Override
+    protected void onRestoreInstanceState(final Bundle state) {
+        super.onRestoreInstanceState(state);
+        // Explicit draft state wins over the framework's widget restoration ordering.
+        restoreDraft(state);
+    }
+
+    private void restoreDraft(final Bundle state) {
+        addressName.setText(state.getString("bookmark.name", ""));
+        addressTopic.setText(state.getString("bookmark.topic", ""));
+        addressUrl.setText(state.getString("bookmark.url", ""));
+        addressDescription.setText(state.getString("bookmark.description", ""));
+        storageError = state.getInt("bookmark.storageError");
+        nameError = state.getInt("bookmark.nameError");
+        urlError = state.getInt("bookmark.urlError");
+        renderError(findViewById(R.id.address_storage_error), storageError);
+        renderError(addressNameError, nameError);
+        renderError(addressUrlError, urlError);
+    }
+
+    private static void renderError(final TextView view, final int message) {
+        view.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
+        if (message != 0) view.setText(message);
     }
 
     @Override
@@ -183,31 +229,18 @@ public class AddressBookDetailActivity extends AppCompatActivity {
     }
 
     private boolean validate() {
-        boolean result = true;
-        if (addressName.getText().length() == 0) {
-            addressNameError.setText(R.string.error_add_empty_name);
-            addressNameError.setVisibility(View.VISIBLE);
-            result = false;
-        }
-        else {
-            addressNameError.setVisibility(View.GONE);
-        }
+        nameError = addressName.getText().length() == 0 ? R.string.error_add_empty_name : 0;
+        renderError(addressNameError, nameError);
+        final boolean validUrl = validateUrl();
+        return nameError == 0 && validUrl;
+    }
 
-        final var addressUrlString = addressUrl.getText().toString();
-        if (addressUrlString.length() == 0) {
-            addressUrlError.setText(R.string.error_add_empty_url);
-            addressUrlError.setVisibility(View.VISIBLE);
-            result = false;
-        }
-        else if (!(addressUrlString.startsWith("http://") || addressUrlString.startsWith("https://"))) {
-            addressUrlError.setText(R.string.error_add_not_valid_url);
-            addressUrlError.setVisibility(View.VISIBLE);
-            result = false;
-        }
-        else {
-            addressUrlError.setVisibility(View.GONE);
-        }
-        return result;
+    private boolean validateUrl() {
+        final var entered = addressUrl.getText().toString();
+        urlError = entered.isEmpty() ? R.string.error_add_empty_url
+                : BookmarkUrlValidator.isValid(entered) ? 0 : R.string.error_add_not_valid_url;
+        renderError(addressUrlError, urlError);
+        return urlError == 0;
     }
 
     private void showDeleteDialog() {
@@ -221,12 +254,12 @@ public class AddressBookDetailActivity extends AppCompatActivity {
         deleteDialog.setCanceledOnTouchOutside(true);
 
         ((TextView)deleteDialog.findViewById(R.id.address_remove_label)).setText(
-                context.getString(R.string.address_remove_label, urlRecord.name)
+                context.getString(R.string.address_remove_label, originalName == null ? originalUrl : originalName)
         );
 
         deleteDialog.findViewById(R.id.address_remove_yes).setOnClickListener(v1 -> {
             try {
-                UrlRecordDao.deleteAddress(urlRecord.url);
+                UrlRecordDao.deleteAddress(originalUrl);
                 resetDeleteDialog();
                 finish();
             } catch (AddressBookException failure) {
@@ -257,9 +290,8 @@ public class AddressBookDetailActivity extends AppCompatActivity {
     }
 
     private void showStorageFailure(final int messageResource) {
-        final TextView error = findViewById(R.id.address_storage_error);
-        error.setText(messageResource);
-        error.setVisibility(View.VISIBLE);
+        storageError = messageResource;
+        renderError(findViewById(R.id.address_storage_error), storageError);
     }
 
 }

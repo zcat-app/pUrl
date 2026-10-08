@@ -404,6 +404,18 @@ opening a link: Tor on → in-app `WebActivity`; Tor off → Chrome Custom Tab, 
   disable Save after failure. Failed saves keep drafts and failed deletes keep
   records visible with localized feedback. New record drafts may be entered, but
   a failed write never closes the screen as if saved.
+  Bookmark create/edit saves check exact destination occupancy inside the mutation
+  transaction. An edit supplies its original key: same-key saves update it; a rename
+  inserts the edited destination and removes the source atomically. Collision and
+  missing-source results remain distinct from storage failure. Schema stays at 1.
+  Detail retains its original identity/mode, all draft fields and localized feedback
+  across Activity recreation. List launches mark existing edits explicitly; viewer
+  bookmark launches can intentionally prefill an add draft when the URL is absent.
+  Copy/Visit remain edit-only and validate the visible URL without saving; Delete
+  targets the original identity. `BookmarkUrlValidator` checks HTTP(S), host syntax
+  and port locally, including Unicode DNS and IPv4/IPv6, while stored/copied/opened
+  strings retain their entered form. Last-save timestamps change on successful Save.
+  See [D-2](SPEC.md#d-2-bookmark-editing) and [P-037](plan/tickets/P-037-bookmark-editing.md).
 - **SharedPreferences** via `utils.SharedPreferencesUtils` only (Tor on/off, JavaScript, Safe
   Browsing, language). Add new settings as a constant + getter/setter pair there; the file is the
   de-facto settings schema.

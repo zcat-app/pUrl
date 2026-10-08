@@ -18,6 +18,38 @@ public final class UrlRecordDao {
         });
     }
 
+    public enum SaveResult { SAVED, CONFLICT, MISSING_ORIGINAL }
+
+    public static SaveResult create(final UrlRecord draft) {
+        return save(null, draft);
+    }
+
+    public static SaveResult edit(final String originalUrl, final UrlRecord draft) {
+        if (originalUrl == null) throw new IllegalArgumentException("Original bookmark is required");
+        return save(originalUrl, draft);
+    }
+
+    private static SaveResult save(final String originalUrl, final UrlRecord draft) {
+        return withRealm(realm -> {
+            final var result = new SaveResult[1];
+            realm.executeTransaction(database -> result[0] = saveInTransaction(database, originalUrl, draft));
+            return result[0];
+        });
+    }
+
+    // Caller owns the transaction. Kept separate to exercise real rollback before commit.
+    static SaveResult saveInTransaction(final Realm database, final String originalUrl,
+                                        final UrlRecord draft) {
+        final var source = originalUrl == null ? null : database.where(UrlRecord.class)
+                .equalTo("url", originalUrl).findFirst();
+        if (originalUrl != null && source == null) return SaveResult.MISSING_ORIGINAL;
+        final var destination = database.where(UrlRecord.class).equalTo("url", draft.url).findFirst();
+        if (destination != null && !draft.url.equals(originalUrl)) return SaveResult.CONFLICT;
+        database.copyToRealmOrUpdate(draft);
+        if (source != null && !draft.url.equals(originalUrl)) source.deleteFromRealm();
+        return SaveResult.SAVED;
+    }
+
     public static UrlRecord findByUrl(final String url) {
         return withRealm(realm -> {
             final var record = realm.where(UrlRecord.class).equalTo("url", url).findFirst();

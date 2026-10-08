@@ -391,9 +391,7 @@
     <string name="error_add_empty_url">
         Error: La URL no puede estar vacía.
     </string>
-    <string name="error_add_not_valid_url">
-        Error: ¡La URL no es válida! ¡Debe empezar con http o https!
-    </string>
+    <string name="error_add_not_valid_url">Error: Introduce una URL HTTP o HTTPS válida con un host.</string>
 
     <string name="add_address_record">
         Añadir dirección
@@ -573,6 +571,8 @@
     <string name="archive_cancel">Cancelar</string>
     <string name="archive_busy">La operación anterior con el archivo aún está terminando. Inténtalo más tarde.</string>
     <string name="archive_export_fail">No se pudo guardar el archivo. El archivo de destino puede estar incompleto.</string>
+    <string name="address_book_url_conflict">Esta URL ya pertenece a una dirección guardada. No se guardó ningún cambio. Tus cambios siguen aquí.</string>
+    <string name="address_book_missing_original">La dirección original ya no está guardada. No se guardó ningún cambio. Tus cambios siguen aquí.</string>
 
     <!-- P-035: immutable archive snapshots and explicit online visits. -->
     <string name="archive_snapshot">Copia guardada</string>

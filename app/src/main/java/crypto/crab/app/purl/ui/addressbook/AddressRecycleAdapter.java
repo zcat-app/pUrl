@@ -105,6 +105,7 @@ public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAd
         holder.itemView.setOnClickListener(v -> {
             final var intent = new Intent(context, AddressBookDetailActivity.class);
             intent.putExtra(EDIT_URL_DETAIL, urlRecord.url);
+            intent.putExtra(AddressBookDetailActivity.EDIT_EXISTING, true);
             context.startActivity(intent);
         });
     }

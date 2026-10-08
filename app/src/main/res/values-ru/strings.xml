@@ -390,9 +390,7 @@
     <string name="error_add_empty_url">
         Ошибка: URL не может быть пустым!
     </string>
-    <string name="error_add_not_valid_url">
-        Ошибка: URL недействителен! Должен начинаться с http или https!
-    </string>
+    <string name="error_add_not_valid_url">Ошибка: Введите корректный URL HTTP или HTTPS с именем хоста.</string>
 
     <string name="add_address_record">
         Добавить адрес
@@ -573,6 +571,8 @@ sear
     <string name="archive_cancel">Отмена</string>
     <string name="archive_busy">Предыдущая операция с архивом ещё завершается. Повторите попытку позже.</string>
     <string name="archive_export_fail">Не удалось сохранить архив. Конечный файл может быть неполным.</string>
+    <string name="address_book_url_conflict">Этот URL уже принадлежит сохранённому адресу. Изменения не сохранены. Ваши правки остались на экране.</string>
+    <string name="address_book_missing_original">Исходный адрес больше не сохранён. Изменения не сохранены. Ваши правки остались на экране.</string>
 
     <!-- P-035: immutable archive snapshots and explicit online visits. -->
     <string name="archive_snapshot">Сохранённый снимок</string>

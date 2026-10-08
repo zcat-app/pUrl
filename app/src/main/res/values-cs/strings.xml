@@ -388,9 +388,7 @@
     <string name="error_add_empty_url">
         Chyba: Adresa URL nemůže být prázdná!
     </string>
-    <string name="error_add_not_valid_url">
-        Chyba: Adresa URL není platná! Musí začínat s http nebo https!
-    </string>
+    <string name="error_add_not_valid_url">Chyba: Zadejte platnou adresu HTTP nebo HTTPS s hostitelem.</string>
 
     <string name="add_address_record">
         Přidat adresu
@@ -573,6 +571,8 @@
     <string name="archive_cancel">Zrušit</string>
     <string name="archive_busy">Předchozí operace s archivem se ještě dokončuje. Zkuste to prosím později.</string>
     <string name="archive_export_fail">Archiv se nepodařilo uložit. Cílový soubor může být neúplný.</string>
+    <string name="address_book_url_conflict">Tato URL již patří uložené adrese. Nic nebylo uloženo. Vaše úpravy zůstaly zachovány.</string>
+    <string name="address_book_missing_original">Původní adresa již není uložena. Nic nebylo uloženo. Vaše úpravy zůstaly zachovány.</string>
 
     <!-- P-035: immutable archive snapshots and explicit online visits. -->
     <string name="archive_snapshot">Uložený snímek</string>

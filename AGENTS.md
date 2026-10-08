@@ -139,6 +139,17 @@ readiness and controlled DisableNetwork recovery (`--tor-readiness`). `TorCovera
 records local browser transport observations and test-only control experiments
 (`--tor-coverage`); a passing investigation does not mean every path is protected.
 The local runner excludes these isolated probes from ordinary suites.
+P-036 `DeviceCompatibilityTest` requires explicit SDK/64-bit ABI/process-page
+facts and records the real WebView provider/features. `TorNativeCompatibilityTest`
+requires a positive authenticated version/DisableNetwork1/circuit0 response from
+the real native service in a fresh isolated process; it does not prove circuit
+readiness. Both carry `CompatibilityProbe` and the historical `IsolatedTorProbe`
+marker used by the single ordinary exclusion. The regular compatibility Suite
+is compiled only through the compatibility init script and uses an exact method
+filter; see P-036 for discovery guards.
+Use `--compatibility` for the exact focused 13-method batch or
+`--tor-compatibility` for only positive local native proof. Strict 16 KiB mode is
+unavailable on this AGP installation engine; see the local runner guide.
 `BodyCaptureTest` checks actual textual XHR/fetch/form wire fidelity and rejection;
 `MatcherLifecycleTest` checks capture consumption, pending completion and retirement.
 `NativeFormForwardingTest` checks consented scripts-off native form forwarding on the

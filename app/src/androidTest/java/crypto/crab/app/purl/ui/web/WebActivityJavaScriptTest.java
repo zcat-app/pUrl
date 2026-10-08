@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import android.content.Context;
 import android.content.Intent;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.View;
 import android.webkit.WebView;
 import android.widget.TextView;
@@ -15,13 +16,17 @@ import androidx.lifecycle.Lifecycle;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.webkit.WebViewFeature;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.json.JSONObject;
+import org.json.JSONTokener;
 
 import java.lang.reflect.Field;
+import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -29,6 +34,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
 import okhttp3.MediaType;
@@ -50,6 +56,37 @@ public class WebActivityJavaScriptTest {
             + "x.setRequestHeader('Content-Type','application/x-www-form-urlencoded');"
             + "x.send('fixture=value');}</script>Fixture</body></html>";
 
+    private static final String DIAGNOSTIC_ARGUMENT = "purlJavascriptCompatibilityDiagnostic";
+    private static final String DIAGNOSTIC_TAG = "PurlJavascriptCompat";
+    // Synthetic fixture observation only. No response, URL, headers, body or exception text.
+    private static final String XHR_OBSERVATION = "window.__purlFixtureDiagnostic={stage:'created',"
+            + "readyState:0,status:0,stateChanges:0,load:false,error:false,abort:false,timeout:false};"
+            + "var d=window.__purlFixtureDiagnostic;"
+            + "x.addEventListener('readystatechange',function(){d.readyState=x.readyState;"
+            + "d.status=x.status;d.stateChanges++;});"
+            + "['load','error','abort','timeout'].forEach(function(event){"
+            + "x.addEventListener(event,function(){d[event]=true;});});";
+    private static final String DIAGNOSTIC_SEND = String.join("\n",
+            "(function(){var p=XMLHttpRequest.prototype;var d={};",
+            "d.bridge=typeof RequestInspection;",
+            "d.recordXhr=typeof RequestInspection==='undefined'?'undefined':typeof RequestInspection.recordXhr;",
+            "d.nativeOpen=typeof p._open;d.nativeHeader=typeof p._setRequestHeader;d.nativeSend=typeof p._send;",
+            "d.appOpen=String(p.open).indexOf('states.set')>=0;",
+            "d.appSend=String(p.send).indexOf('state.capture')>=0;",
+            "d.url=typeof URL;d.weakMap=typeof WeakMap;d.textEncoder=typeof TextEncoder;",
+            "d.textDecoder=typeof TextDecoder;d.crypto=typeof crypto;",
+            "d.random=typeof crypto==='undefined'?'undefined':typeof crypto.getRandomValues;",
+            "d.padStart=typeof String.prototype.padStart;d.arrayFrom=typeof Array.from;",
+            "d.objectAssign=typeof Object.assign;d.secureContext=window.isSecureContext===true;",
+            "try{sendFixture();d.invocation='returned';}catch(e){d.invocation='threw';",
+            "var names=['Error','TypeError','ReferenceError','SyntaxError','RangeError','DOMException',",
+            "'SecurityError','InvalidStateError','NetworkError'];",
+            "d.exceptionName=names.indexOf(e.name)>=0?e.name:'Other';}",
+            "return JSON.stringify(d);})()");
+    private static final String DIAGNOSTIC_XHR = "JSON.stringify(window.__purlFixtureDiagnostic"
+            + "||{stage:'not-created'})";
+
+    private boolean compatibilityDiagnostic;
     private Context context;
     private boolean previousJavaScript;
     private boolean previousTor;
@@ -66,6 +103,10 @@ public class WebActivityJavaScriptTest {
         previousJavaScript = SharedPreferencesUtils.isAppUseJavascript(context);
         previousTor = SharedPreferencesUtils.isAppUseTor(context);
         previousSafeBrowsing = SharedPreferencesUtils.isAppUseSafeBrowsing(context);
+        final var argument = InstrumentationRegistry.getArguments().getString(DIAGNOSTIC_ARGUMENT);
+        assertTrue(DIAGNOSTIC_ARGUMENT + " must be true or false when supplied",
+                argument == null || "true".equals(argument) || "false".equals(argument));
+        compatibilityDiagnostic = "true".equals(argument);
         SharedPreferencesUtils.setAppUseTor(context, false);
         SharedPreferencesUtils.setAppUseJavascript(context, false);
         clientField = TorUtils.class.getDeclaredField("httpClientNoTor");
@@ -85,10 +126,10 @@ public class WebActivityJavaScriptTest {
                 receivedBody.set(buffer.readUtf8());
                 postReceived.countDown();
             }
-            var responseHtml = HTML;
+            var responseHtml = compatibilityDiagnostic ? diagnosticHtml() : HTML;
             if ("/fixture".equals(request.url().encodedPath())) {
                 final var documentId = pageRequests.incrementAndGet();
-                responseHtml = HTML.replace(BLOCKED_TITLE, BLOCKED_TITLE + "-" + documentId)
+                responseHtml = responseHtml.replace(BLOCKED_TITLE, BLOCKED_TITLE + "-" + documentId)
                         .replace(EXECUTED_TITLE, EXECUTED_TITLE + "-" + documentId);
             }
             return new Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
@@ -167,16 +208,118 @@ public class WebActivityJavaScriptTest {
     @Test
     public void javascriptOnExecutesScriptsAndPreservesPostBodyInspection() throws Exception {
         SharedPreferencesUtils.setAppUseJavascript(context, true);
-        try (final var scenario = launchViewer()) {
+        try (final var scenario = launchViewer();
+             final BoundedActivityAction.Cleanup finish = compatibilityDiagnostic
+                     ? BoundedActivityAction.finishBeforeClose(scenario) : () -> { }) {
             awaitPage(scenario, EXECUTED_TITLE, 1);
-            scenario.onActivity(activity -> {
-                assertTrue(webView(activity).getSettings().getJavaScriptEnabled());
-                assertTrue(webView(activity).getSettings().getDomStorageEnabled());
-                assertInspectionNotice(activity, View.GONE);
-                webView(activity).evaluateJavascript("sendFixture()", value -> { });
-            });
-            assertTrue("Inspected POST did not reach the adapter", postReceived.await(15, TimeUnit.SECONDS));
-            assertEquals("Inspector must preserve the request body", POST_BODY, receivedBody.get());
+            if (compatibilityDiagnostic) {
+                diagnoseInspectedPost(scenario);
+            } else {
+                scenario.onActivity(activity -> {
+                    assertTrue(webView(activity).getSettings().getJavaScriptEnabled());
+                    assertTrue(webView(activity).getSettings().getDomStorageEnabled());
+                    assertInspectionNotice(activity, View.GONE);
+                    webView(activity).evaluateJavascript("sendFixture()", value -> { });
+                });
+                assertTrue("Inspected POST did not reach the adapter", postReceived.await(15, TimeUnit.SECONDS));
+                assertEquals("Inspector must preserve the request body", POST_BODY, receivedBody.get());
+            }
+        }
+    }
+
+    private static String diagnosticHtml() {
+        return HTML.replace("var x=new XMLHttpRequest();", "var x=new XMLHttpRequest();" + XHR_OBSERVATION)
+                .replace("x.open('POST','/body');", "x.open('POST','/body');d.stage='opened';")
+                .replace("x.setRequestHeader('Content-Type','application/x-www-form-urlencoded');",
+                        "x.setRequestHeader('Content-Type','application/x-www-form-urlencoded');d.stage='header-set';")
+                .replace("x.send('fixture=value');", "d.stage='sending';x.send('fixture=value');d.stage='sent';");
+    }
+
+    private void diagnoseInspectedPost(final ActivityScenario<WebActivity> scenario) throws Exception {
+        final var invocation = new DiagnosticResult("invocation");
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            assertTrue(webView(activity).getSettings().getJavaScriptEnabled());
+            assertTrue(webView(activity).getSettings().getDomStorageEnabled());
+            assertInspectionNotice(activity, View.GONE);
+            final var provider = WebView.getCurrentWebViewPackage();
+            assertTrue("Diagnostic provider identity unavailable", provider != null);
+            Log.i(DIAGNOSTIC_TAG, "provider=" + provider.packageName + "; version=" + provider.versionName
+                    + "; versionCode=" + provider.versionCode);
+            for (final var feature : new String[]{WebViewFeature.DOCUMENT_START_SCRIPT,
+                    WebViewFeature.PROXY_OVERRIDE, WebViewFeature.START_SAFE_BROWSING,
+                    WebViewFeature.SERVICE_WORKER_BASIC_USAGE}) {
+                Log.i(DIAGNOSTIC_TAG, "feature=" + feature + "; supported="
+                        + WebViewFeature.isFeatureSupported(feature));
+            }
+            webView(activity).evaluateJavascript(DIAGNOSTIC_SEND, invocation::accept);
+        });
+        // Exactly the original POST admission window. Later observations cannot turn failure into success.
+        final boolean received = postReceived.await(15, TimeUnit.SECONDS);
+        final var xhr = new DiagnosticResult("xhr-after-window");
+        try {
+            BoundedActivityAction.onActivity(scenario, activity ->
+                    webView(activity).evaluateJavascript(DIAGNOSTIC_XHR, xhr::accept));
+            xhr.arrived.await(2, TimeUnit.SECONDS);
+        } catch (AssertionError observationFailure) {
+            // Preserve the primary POST assertion; do not log an Activity/error message or external content.
+            Log.i(DIAGNOSTIC_TAG, "xhr-after-window=ui-observation-unavailable");
+        }
+        Log.i(DIAGNOSTIC_TAG, "invocationCallback=" + (invocation.arrived.getCount() == 0)
+                + "; xhrCallback=" + (xhr.arrived.getCount() == 0) + "; postWithinWindow=" + received);
+        assertTrue("Inspected POST did not reach the adapter", received);
+        assertEquals("Inspector must preserve the request body", POST_BODY, receivedBody.get());
+        assertTrue("Diagnostic invocation callback absent/invalid", invocation.valid.get());
+        assertTrue("Diagnostic XHR callback absent/invalid", xhr.valid.get());
+    }
+
+    private static final class DiagnosticResult {
+        private final String phase;
+        private final CountDownLatch arrived = new CountDownLatch(1);
+        private final AtomicBoolean valid = new AtomicBoolean();
+
+        private DiagnosticResult(final String phase) { this.phase = phase; }
+
+        private void accept(final String value) {
+            try {
+                final var decoded = new JSONTokener(value).nextValue();
+                final var raw = new JSONObject((String) decoded);
+                final var safe = new JSONObject();
+                for (final var key : new String[]{"bridge", "recordXhr", "nativeOpen", "nativeHeader",
+                        "nativeSend", "url", "weakMap", "textEncoder", "textDecoder", "crypto", "random",
+                        "padStart", "arrayFrom", "objectAssign", "invocation", "exceptionName", "stage"}) {
+                    if (!raw.has(key)) continue;
+                    final var item = raw.getString(key);
+                    assertTrue("Unexpected diagnostic category", Arrays.asList("undefined", "object", "function",
+                            "boolean", "number", "string", "symbol", "bigint", "returned", "threw", "Error",
+                            "TypeError", "ReferenceError", "SyntaxError", "RangeError", "DOMException",
+                            "SecurityError", "InvalidStateError", "NetworkError", "Other", "created", "opened",
+                            "header-set", "sending", "sent", "not-created").contains(item));
+                    safe.put(key, item);
+                }
+                for (final var key : new String[]{"appOpen", "appSend", "secureContext", "load", "error",
+                        "abort", "timeout"}) {
+                    if (raw.has(key)) {
+                        assertTrue("Unexpected diagnostic boolean", raw.get(key) instanceof Boolean);
+                        safe.put(key, raw.getBoolean(key));
+                    }
+                }
+                for (final var key : new String[]{"readyState", "status", "stateChanges"}) {
+                    if (raw.has(key)) {
+                        assertTrue("Unexpected diagnostic integer", raw.get(key) instanceof Number);
+                        final int item = raw.getInt(key);
+                        assertTrue("Unexpected diagnostic range", item >= 0
+                                && item <= ("readyState".equals(key) ? 4 : "status".equals(key) ? 599 : 1000));
+                        safe.put(key, item);
+                    }
+                }
+                assertTrue("Empty diagnostic receipt", safe.length() > 0);
+                valid.set(true);
+                Log.i(DIAGNOSTIC_TAG, phase + "=" + safe);
+            } catch (Exception | AssertionError invalidReceipt) {
+                Log.i(DIAGNOSTIC_TAG, phase + "=invalid-receipt");
+            } finally {
+                arrived.countDown();
+            }
         }
     }
 

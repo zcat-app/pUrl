@@ -78,6 +78,68 @@ been validated with the current Intel/preview-emulator full suite. See the earli
 measurements in
 [P-029](../plan/tickets/P-029-request-debugger.md).
 
+## Focused compatibility investigation
+
+`--compatibility` explicitly selects one CompatibilitySuite, which filters to
+exactly the 13 P-036 methods (environment, cleaner,
+Realm, ordinary viewer, snapshots/Links and controlled unsupported-provider paths).
+`--tor-compatibility` selects only positive native control proof under
+DisableNetwork1, in a fresh isolated process. It does not bootstrap public circuits.
+Both CompatibilityProbe fixtures also carry the historical IsolatedTorProbe
+marker; ordinary modes retain that one exclusion, avoiding lossy comma-valued
+AGP arguments. The Suite lives in `app/src/compatibility/java/`, added only by
+`scripts/test-compatibility.init.gradle` for both compatibility assembly and
+connected tests; ordinary source sets do not add its source. **After an opt-in
+compatibility build, clean ordinary androidTest compilation is required before
+using an ordinary test APK.** An actual no-init incremental packaging run retained
+four Suite class descriptors because test compilation/dex outputs were up to date.
+Do not infer absence from the source-set configuration or a successful assembly;
+inspect the clean ordinary APK's defined DEX class descriptors. The stale artifact
+and pending clean-build check are recorded in [P-036 verification](../verification/P-036-device-compatibility.md).
+Exact XML preserves scope.
+Unfiltered raw instrumentation fails missing required
+matrix arguments. See [P-036](../plan/tickets/P-036-device-compatibility.md) for exact
+selectors, scope and the unavailable strict-mode boundary.
+
+Guest page admission uses one valid `getconf PAGE_SIZE` result where available,
+otherwise a bounded binary auxv observation with strict native32/64-bit AT_PAGESZ
+parsing. Unknown/malformed/duplicate/timeout/mismatched receipts refuse the run;
+the target process still independently asserts `Os.sysconf` and64-bit execution.
+These are observed userspace interfaces. The x86_64 16KiB image emulates that
+interface over4KiB backing; it does not establish native16KiB hardware or assistance
+off. Physical ARM16KiB and strict assistance continuity remain separate evidence.
+
+For a prepared API26/x86_64/4KiB AVD, apply the current Intel environment described below
+and these arguments (replace the AVD with the actual prepared cell):
+
+```bash
+env PURL_TEST_AVD=Purl_Compat_API26_x64 \
+  ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedSdk=26 \
+  ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedAbi=x86_64 \
+  ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedPageSize=4096 \
+  scripts/test-local.sh --compatibility
+```
+
+Use the same cell arguments with `--tor-compatibility` for isolated native proof.
+Both preserve all build/resource/health/ownership guards and record the built APK
+hash and guest/process/provider facts. AGP owns APK installation. The runner's
+raw package dump occurs before AGP and may describe an absent package or prior
+state; its package status explicitly records unknown/not-installed and unknown
+assistance. It does not preinstall APKs. XML must be fresh and contain exactly the
+selected methods, with no assumptions/skips/errors/failures or extra/duplicate
+cases. These debug profiles are focused investigations, not a full suite or
+release-variant result.
+
+Strict 16 KiB classification is unavailable on this AGP engine. The compatibility
+profiles refuse `purlRequireStrictPageMode=true` or a nonempty
+`PURL_COMPATIBILITY_PRETEST` before building or launching the guest, with an
+explicit installation-continuity reason. Pre/post observations cannot establish
+that assistance stayed off across AGP-owned installation and instrumentation;
+no runtime hook/JSON gate or privileged workaround is supplied. Ordinary modes
+ignore that compatibility-hook environment variable. A successful non-strict run
+records observed pages and makes no assistance-off claim. Physical ARM requires
+a separate procedure; x86_64 results cannot fill its hardware cells.
+
 ## SDK and emulator setup
 
 Provide JDK 25 via `PURL_TEST_JAVA_HOME` and the SDK via `ANDROID_HOME` (or
@@ -204,7 +266,10 @@ cleanup, release-task/owned-device selection, isolated probe selection, and
 diagnostic capture before cleanup after a probe failure.
 They also check default/host GPU arguments and reporting, invalid GPU rejection
 before build or emulator launch, and that a successful Gradle exit cannot hide a
-failing XML result.
+failing XML result. Compatibility cases additionally cover argument admission,
+exact selected XML identities (including hidden skips and stale reports), current
+built APK/guest/page facts, strict/hook request refusal before build, AGP-owned
+installation admission/failure, and ignored compatibility hooks in ordinary modes.
 Health-helper checks cover transient focus, frozen/unresponsive input, missing
 diagnostics, current-boot ANR rejection and bounded waiting. Fake-SDK integration
 also checks that an ANR prevents connected Gradle and preserves evidence before

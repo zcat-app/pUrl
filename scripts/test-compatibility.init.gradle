@@ -1,0 +1,9 @@
+// Opt-in P-036 test selection only; the Suite is absent from ordinary androidTest compilation.
+// Apply this same script to assembly and connected-test invocations in the guarded runner.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        project.plugins.withId('com.android.application') {
+            project.android.sourceSets.androidTest.java.srcDir new File(project.rootDir, 'app/src/compatibility/java')
+        }
+    }
+}

@@ -100,6 +100,10 @@ HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
   repeated Retry from accumulating blocked workers; stale results cannot reopen
   the request gate. The controller checks health while Activities observe it and
   refuses requests when readiness is stale or failed.
+  P-036 selects published tor-android 0.4.9.13.2 to replace its control-socket
+  observer's API-29 File constructor with the API-1 String constructor. Native
+  libraries were rebuilt and require fresh runtime evidence; the existing service
+  ownership and readiness/routing policy apply. See the P-036 ticket and verification.
 - **TorActivity** subscribes only between `onStart` and `onStop`; state updates do
   not themselves navigate. The viewer retains its selected routing across
   recreation. Native Tor stays alive for the process lifetime: stopping/reopening

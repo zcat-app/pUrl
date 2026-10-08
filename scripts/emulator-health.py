@@ -7,23 +7,117 @@ import sys
 import time
 
 
-def classify(anr, inputs):
+def _single_field(text, field, expected, indent=2):
+    values = re.findall(r"^" + " " * indent + re.escape(field) + r": (.*)$", text, re.M)
+    return values == [expected]
+
+
+def _section(text, label):
+    matches = list(re.finditer(r"^  " + re.escape(label) + r":(?:[^\n]*)\n(.*?)(?=^  \S|\Z)",
+                               text, re.M | re.S))
+    return matches[0][1] if len(matches) == 1 else None
+
+
+def _attributes_match(text, expected):
+    # Match exact individual values, refusing duplicate/contradictory critical fields.
+    for key, value in expected.items():
+        values = re.findall(r"(?:^|, )" + re.escape(key) + r"=([^, ]+)", text)
+        if values != [value]:
+            return False
+    return True
+
+
+def _legacy_ready(inputs, max_age_ms):
+    headers = list(re.finditer(r"^Input Dispatcher State:\n", inputs, re.M))
+    if len(headers) != 1:
+        return "waiting", "legacy input dispatcher schema unavailable"
+    dispatcher = inputs[headers[0].end():]
+    if not _single_field(dispatcher, "DispatchEnabled", "1") or not _single_field(
+            dispatcher, "DispatchFrozen", "0"):
+        return "waiting", "legacy input dispatch unavailable, disabled or frozen"
+    focus_lines = re.findall(r"^  FocusedWindow: (.*)$", dispatcher, re.M)
+    if len(focus_lines) != 1:
+        return "waiting", "legacy focused application window unavailable or ambiguous"
+    focused_name = re.fullmatch(r"name='([^']+)'", focus_lines[0])
+    if not focused_name:
+        return "waiting", "legacy focused application window schema unknown"
+    focus = focused_name[1]
+    identity = re.fullmatch(r"Window\{([\da-f]+) u0 ([\w.]+/[\w.$]+)\}", focus)
+    if not identity:
+        return "waiting", "legacy focus is not a recognized application window"
+    windows = _section(dispatcher, "Windows")
+    if windows is None:
+        return "waiting", "legacy windows unavailable or ambiguous"
+    entries = re.findall(r"^    \d+: name='([^']+)', (.*)$", windows, re.M)
+    matching = [attributes for name, attributes in entries if name == focus]
+    focused_on_display = [name for name, attributes in entries
+                          if _attributes_match(attributes, {"displayId": "0", "hasFocus": "true"})]
+    if (focused_on_display != [focus] or len(matching) != 1
+            or not _attributes_match(matching[0], {
+            "displayId": "0", "paused": "false", "hasFocus": "true",
+            "visible": "true", "canReceiveKeys": "true"})):
+        return "waiting", "legacy focused window is missing, hidden, paused or cannot receive keys"
+    if not _single_field(dispatcher, "PendingEvent", "<none>") or not _single_field(
+            dispatcher, "InboundQueue", "<empty>"):
+        return "waiting", "legacy dispatcher still has pending or inbound input"
+    connections = _section(dispatcher, "Connections")
+    if connections is None:
+        return "waiting", "legacy connections unavailable or ambiguous"
+    entries = re.findall(r"^    \d+: channelName='([^']+)', windowName='([^']+)', ([^\n]+)\n"
+                         r"((?:^      .*\n?)*)", connections, re.M)
+    matching = [(channel, attributes, queues) for channel, window, attributes, queues in entries
+                if window == focus]
+    expected_channel = identity[1] + " " + identity[2] + " (server)"
+    if (len(matching) != 1 or matching[0][0] != expected_channel
+            or not _attributes_match(matching[0][1], {
+                "status": "NORMAL", "monitor": "false", "inputPublisherBlocked": "false"})):
+        return "waiting", "legacy focused input channel is missing, blocked or unhealthy"
+    if matching[0][2].splitlines() != ["      OutboundQueue: <empty>", "      WaitQueue: <empty>"]:
+        return "waiting", "legacy focused channel has undrained or unknown queues"
+    recent = _section(dispatcher, "RecentQueue")
+    counts = re.findall(r"^  RecentQueue: length=(\d+)$", dispatcher, re.M)
+    if recent is None or len(counts) != 1 or int(counts[0]) != len(recent.splitlines()):
+        return "waiting", "legacy recent input evidence unavailable or unknown"
+    # The runner injects virtual-device MENU82 before polling. A down/up pair plus
+    # drained dispatcher/channel queues supplies positive legacy acknowledgement
+    # evidence; it never manufactures the missing modern responsive=true field.
+    menu = [line for line in recent.splitlines() if re.search(r"\bkeyCode=82(?:,|\))", line)]
+    event_pattern = (r"    KeyEvent\(deviceId=-1, source=0x00000101, action=([01]), "
+                     r"flags=0x[\da-f]+, keyCode=82, scanCode=0, metaState=0x00000000, repeatCount=0\), "
+                     r"policyFlags=0x[\da-f]+, age=(\d+(?:\.\d+)?)ms")
+    pair = [re.fullmatch(event_pattern, line) for line in menu[-2:]]
+    if len(pair) != 2 or not all(pair) or [event[1] for event in pair] != ["0", "1"]:
+        return "waiting", "legacy injected MENU down/up acknowledgement unavailable"
+    down_age, up_age = (float(event[2]) for event in pair)
+    if not 0 <= up_age <= down_age <= max_age_ms or down_age - up_age > 1000:
+        return "waiting", "legacy injected MENU acknowledgement is stale or mismatched"
+    return "ready", identity[2] + " (legacy acknowledged/drained MENU input)"
+
+
+def classify(anr, inputs, *, legacy_max_age_ms=45_000):
     """Return ready, waiting, or failed; unknown dump formats cannot pass."""
-    if "ACTIVITY MANAGER LAST ANR" not in anr:
+    header = anr.splitlines()[0] if anr.splitlines() else ""
+    if not (re.fullmatch(r"ACTIVITY MANAGER LAST ANR(?: \(dumpsys activity lastanr\))?", header)
+            or header == "ACTIVITY MANAGER ACTIVITIES (dumpsys activity lastanr)"):
         return "waiting", "ANR state unavailable"
-    if "<no ANR has occurred since boot>" not in anr:
+    if (not re.search(r"^\s*<no ANR has occurred since boot>$", anr, re.M)
+            or re.search(r"^\s*Process:", anr, re.M)):
         return "failed", "Android recorded an ANR in this boot"
-    if not re.search(r"^\s*DispatchEnabled: true$", inputs, re.M) or not re.search(
-            r"^\s*DispatchFrozen: false$", inputs, re.M):
-        return "waiting", "input dispatch unavailable, disabled or frozen"
-    focus = re.search(r"^  FocusedWindows:\n    displayId=0, name='([^']+)'", inputs, re.M)
-    if not focus or not re.fullmatch(r"[\da-f]+ [\w.]+/[\w.$]+", focus[1]):
-        return "waiting", "no application window focused on display 0"
-    channel = re.search(r"channelName='" + re.escape(focus[1]) +
-                        r"', status=NORMAL, monitor=false, responsive=true(?:\s|$)", inputs)
-    if not channel:
-        return "waiting", "focused input channel is not responsive"
-    return "ready", focus[1]
+    # A declared modern format must satisfy its own responsiveness check. An
+    # incomplete/unhealthy modern dump never falls back to the legacy branch.
+    if re.search(r"^\s*FocusedWindows:", inputs, re.M):
+        if not re.search(r"^\s*DispatchEnabled: true$", inputs, re.M) or not re.search(
+                r"^\s*DispatchFrozen: false$", inputs, re.M):
+            return "waiting", "input dispatch unavailable, disabled or frozen"
+        focus = re.search(r"^  FocusedWindows:\n    displayId=0, name='([^']+)'", inputs, re.M)
+        if not focus or not re.fullmatch(r"[\da-f]+ [\w.]+/[\w.$]+", focus[1]):
+            return "waiting", "no application window focused on display 0"
+        channel = re.search(r"channelName='" + re.escape(focus[1]) +
+                            r"', status=NORMAL, monitor=false, responsive=true(?:\s|$)", inputs)
+        if not channel:
+            return "waiting", "focused input channel is not responsive"
+        return "ready", focus[1]
+    return _legacy_ready(inputs, legacy_max_age_ms)
 
 
 def wait_ready(query, record, *, budget=45, clock=time.monotonic, sleep=time.sleep):
@@ -31,7 +125,7 @@ def wait_ready(query, record, *, budget=45, clock=time.monotonic, sleep=time.sle
     while clock() < deadline:
         anr = query("lastanr", min(3, max(0.01, deadline - clock())))
         inputs = query("input", min(3, max(0.01, deadline - clock()))) if clock() < deadline else ""
-        state, reason = classify(anr, inputs)
+        state, reason = classify(anr, inputs, legacy_max_age_ms=budget * 1000)
         record(state, reason)
         if state == "failed":
             return False

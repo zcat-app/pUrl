@@ -5,6 +5,8 @@ Requires the same Linux/systemd environment as the runner. All work still runs i
 real resource-limited scopes. Only the fixture's MemAvailable reading is simulated.
 """
 import os
+import json
+import re
 from pathlib import Path
 import shutil
 import socket
@@ -23,6 +25,11 @@ class LocalRunnerTest(unittest.TestCase):
         (self.root / "scripts").mkdir()
         shutil.copy2(RUNNER, self.root / "scripts/test-local.sh")
         shutil.copy2(RUNNER.parent / "emulator-health.py", self.root / "scripts/emulator-health.py")
+        for helper in ('compatibility-results.py', 'compatibility-page-size.py', 'test-compatibility.init.gradle'):
+            shutil.copy2(RUNNER.parent / helper, self.root / 'scripts' / helper)
+        suite_path = Path('app/src/compatibility/java/crypto/crab/app/purl/CompatibilitySuite.java')
+        (self.root / suite_path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(RUNNER.parent.parent / suite_path, self.root / suite_path)
         self.write("sdk/emulator/emulator", r'''#!/usr/bin/env python3
 import os, signal, sys, time
 from pathlib import Path
@@ -41,7 +48,7 @@ signal.signal(signal.SIGTERM, stop)
 while True: time.sleep(1)
 ''')
         self.write("sdk/platform-tools/adb", r'''#!/usr/bin/env python3
-import os, signal, sys
+import os, signal, struct, sys
 from pathlib import Path
 state = Path(os.environ['PURL_FIXTURE_STATE'])
 args = sys.argv[1:]
@@ -50,7 +57,31 @@ if args == ['devices']:
     if (state / 'running').exists(): print('emulator-5556\tdevice')
 elif args[-2:] == ['emu', 'kill']:
     os.kill(int((state / 'emulator.pid').read_text()), signal.SIGTERM)
-elif 'getprop' in args: print('1')
+elif 'getprop' in args:
+    prop = args[-1]
+    print({'sys.boot_completed': '1', 'ro.build.version.sdk': os.environ.get('PURL_FIXTURE_SDK', '26'),
+           'ro.product.cpu.abi': 'x86_64', 'ro.build.fingerprint': 'fixture/fingerprint',
+           'bionic.linker.16kb.app_compat.enabled': 'true', 'pm.16kb.app_compat.disabled': 'false'}.get(prop, ''))
+elif args[-2:] == ['getconf', 'PAGE_SIZE']:
+    if os.environ['PURL_FIXTURE_MODE'].startswith('getconf-absent'):
+        print('/system/bin/sh: getconf: not found', file=sys.stderr); sys.exit(127)
+    print('16384' if os.environ['PURL_FIXTURE_MODE'] == 'guest-wrong-page' else os.environ.get('PURL_FIXTURE_PAGE_SIZE', '4096'))
+elif args[-3:] == ['exec-out', 'cat', '/proc/self/auxv']:
+    (state / 'auxv-read').touch()
+    mode = os.environ['PURL_FIXTURE_MODE']
+    page = 16384 if mode == 'getconf-absent-wrong-page' else int(os.environ.get('PURL_FIXTURE_PAGE_SIZE', '4096'))
+    payload = struct.pack('<QQQQ', 6, page, 0, 0)
+    if mode == 'getconf-absent-corrupt': payload = payload[:-1]
+    sys.stdout.buffer.write(payload)
+elif 'install' in args:
+    assert (state / 'running').exists()
+    (state / 'installed').touch(); print('Success')
+elif args[-3:] == ['dumpsys', 'package', 'crypto.crab.app.purl']:
+    print('Unable to find package: crypto.crab.app.purl')
+elif args[-2:] == ['dumpsys', 'webviewupdate']:
+    print('fixture provider receipt')
+elif 'force-stop' in args:
+    with (state / 'force-stopped').open('a') as output: output.write(args[-1] + '\n')
 elif 'wm' in args: print('fixture display')
 elif args[-2:] == ['activity', 'lastanr']:
     print('ACTIVITY MANAGER LAST ANR')
@@ -62,10 +93,11 @@ elif 'logcat' in args:
     assert '-d' in args
     if 'PurlCoverage:I' in args: (state / 'diagnostics-captured').touch()
     if 'ActivityManager:I' in args: (state / 'ui-diagnostics-captured').touch()
+    if 'PurlCompatibility:I' in args: (state / 'compatibility-diagnostics-captured').touch()
 ''')
         self.write("jdk/bin/java", "#!/bin/sh\necho 'java.specification.version = 25' >&2\n")
         self.write("gradlew", r'''#!/usr/bin/env python3
-import os, sys
+import json, os, re, sys, xml.etree.ElementTree as ET
 from pathlib import Path
 state = Path(os.environ['PURL_FIXTURE_STATE'])
 connected = any(arg.startswith(':app:connected') for arg in sys.argv)
@@ -75,6 +107,15 @@ if os.environ.get('PURL_FIXTURE_RELEASE') == '1':
 if connected:
     assert os.environ['ANDROID_SERIAL'] == 'emulator-5556'
     (state / 'device-args').write_text('\n'.join(sys.argv[1:]))
+else:
+    (state / 'build-args').write_text('\n'.join(sys.argv[1:]))
+if os.environ.get('PURL_FIXTURE_COMPATIBILITY') == '1':
+    assert '--init-script' in sys.argv
+    assert 'scripts/test-compatibility.init.gradle' in sys.argv
+    assert (state / 'scripts/test-compatibility.init.gradle').is_file()
+else:
+    assert 'scripts/test-compatibility.init.gradle' not in sys.argv
+    assert not (state / 'app/src/androidTest/java/crypto/crab/app/purl/CompatibilitySuite.java').exists()
 (state / ('device-called' if connected else 'build-called')).touch()
 assert '--no-daemon' in sys.argv and '--max-workers=1' in sys.argv
 heap = '-Xmx512m' if connected else '-Xmx1536m'
@@ -82,10 +123,50 @@ assert '-Dorg.gradle.jvmargs=' + heap + ' -XX:MaxMetaspaceSize=384m -Dfile.encod
 assert (state / 'running').exists() == connected
 mode = os.environ['PURL_FIXTURE_MODE']
 if connected:
+    if os.environ.get('PURL_FIXTURE_COMPATIBILITY') == '1':
+        if (state / 'installed').exists() or mode == 'agp-install-fail':
+            print('INSTALL_FAILED_ALREADY_EXISTS: AGP installation failed', file=sys.stderr)
+            sys.exit(19)
+        # Model AGP installation separately from the adb preinstall marker.
+        (state / 'agp-installed').touch()
+    (state / 'instrumentation-called').touch()
     variant = 'release' if os.environ.get('PURL_FIXTURE_RELEASE') == '1' else 'debug'
     report = state / 'app/build/outputs/androidTest-results/connected' / variant / 'TEST-fixture.xml'
     report.parent.mkdir(parents=True, exist_ok=True)
-    report.write_text('<testsuites tests="1" failures="' + ('1' if mode == 'xml-fail' else '0') + '" errors="0" skipped="0"/>')
+    # Actual AGP 9.4.1 serializes key=value entries with commas; engine 1.0.1 drops non-pairs.
+    prefix = '-Pandroid.testInstrumentationRunnerArguments.'
+    serialized = ','.join(arg[len(prefix):] for arg in sys.argv if arg.startswith(prefix))
+    effective = dict(token.split('=', 1) for token in serialized.split(',') if '=' in token)
+    (state / 'effective-instrumentation-args.json').write_text(json.dumps(effective))
+    selection = effective.get('class', '')
+    if selection == 'crypto.crab.app.purl.CompatibilitySuite':
+        assert 'notAnnotation' not in effective
+        source = (state / 'app/src/compatibility/java/crypto/crab/app/purl/CompatibilitySuite.java').read_text()
+        cases = re.findall(r'"(crypto[.]crab[.]app[.]purl[.][A-Za-z0-9_.]+#[A-Za-z0-9_]+)"', source)
+    elif 'TorNativeCompatibilityTest#' in selection or 'DeviceCompatibilityTest#' in selection:
+        cases = [selection]
+    else:
+        cases = ['fixture.Test#example']
+    if mode == 'xml-first-only': cases = cases[:1]
+    if mode == 'xml-empty': cases = []
+    if mode == 'xml-wrong-method': cases[0] = 'fixture.Wrong#unselected'
+    if mode == 'xml-extra': cases.append('fixture.Extra#unselected')
+    if mode == 'xml-duplicate': cases.append(cases[0])
+    root = ET.Element('testsuite', tests=str(len(cases)), failures='1' if mode == 'xml-fail' else '0',
+                      errors='0', skipped='1' if mode == 'xml-skip' else '0')
+    for selected in cases:
+        classname, name = selected.split('#', 1)
+        case = ET.SubElement(root, 'testcase', classname=classname, name=name)
+        if mode in ('xml-skip', 'xml-lied-skip'): ET.SubElement(case, 'skipped')
+    if mode == 'xml-count': root.set('tests', '0')
+    if mode != 'xml-no-report': report.write_text(ET.tostring(root, encoding='unicode'))
+    if mode == 'xml-stale': os.utime(report, (1, 1))
+else:
+    for relative in ('app/build/outputs/apk/debug/app-debug.apk',
+                     'app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk'):
+        apk = state / relative
+        apk.parent.mkdir(parents=True, exist_ok=True)
+        apk.write_bytes(b'fixture APK')
 sys.exit(7 if mode == ('device-fail' if connected else 'build-fail') else 0)
 ''')
         # A fake memory reading allows safe, low-cost refusal/cleanup tests even
@@ -96,12 +177,17 @@ case "$*" in
     *) exec {REAL_AWK} "$@" ;;
 esac
 ''')
+        self.write("compatibility-hook", "#!/bin/sh\nexit 99\n")
         self.env = dict(os.environ, ANDROID_HOME=str(self.root / "sdk"),
                         PURL_TEST_JAVA_HOME=str(self.root / "jdk"), PURL_FIXTURE_STATE=str(self.root),
                         PATH=str(self.root / "bin") + os.pathsep + os.environ['PATH'])
         self.env.pop('PURL_TEST_SCOPE', None)
         self.env.pop('PURL_MIN_AVAILABLE_MIB', None)
         self.env.pop('PURL_TEST_GPU', None)
+        self.env.pop('PURL_COMPATIBILITY_PRETEST', None)
+        for key in tuple(self.env):
+            if key.startswith('ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.'):
+                self.env.pop(key)
 
     def write(self, relative, content):
         path = self.root / relative
@@ -114,7 +200,8 @@ esac
 
     def run_fixture(self, mode, *, threshold="6144", release=False, profile='--smoke'):
         self.env.update(PURL_FIXTURE_MODE=mode, PURL_MIN_AVAILABLE_MIB=threshold,
-                        PURL_FIXTURE_RELEASE='1' if release else '0')
+                        PURL_FIXTURE_RELEASE='1' if release else '0',
+                        PURL_FIXTURE_COMPATIBILITY='1' if profile in ('--compatibility', '--tor-compatibility') else '0')
         result = subprocess.run([str(self.root / 'scripts/test-local.sh'), '--release' if release else profile],
                                 env=self.env, text=True, capture_output=True, timeout=40)
         self.assertFalse((self.root / 'running').exists(), result.stdout + result.stderr)
@@ -222,11 +309,250 @@ esac
         args = (self.root / 'device-args').read_text().splitlines()
         self.assertIn('-Pandroid.testInstrumentationRunnerArguments.notAnnotation='
                       'crypto.crab.app.purl.tor.IsolatedTorProbe', args)
+        effective = json.loads((self.root / 'effective-instrumentation-args.json').read_text())
+        self.assertEqual('crypto.crab.app.purl.tor.IsolatedTorProbe', effective['notAnnotation'])
 
     def test_xml_failure_is_not_hidden_by_successful_gradle_exit(self):
         result = self.run_fixture('xml-fail')
         self.assertNotEqual(0, result.returncode)
         self.assertIn('Selected device checks did not all pass', result.stderr)
+
+
+    def compatibility_cell(self, *, strict=False):
+        prefix = 'ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.'
+        self.env.update({prefix + 'purlExpectedSdk': '26' if not strict else '36',
+                         prefix + 'purlExpectedAbi': 'x86_64',
+                         prefix + 'purlExpectedPageSize': '4096' if not strict else '16384',
+                         prefix + 'purlRequireStrictPageMode': 'true' if strict else 'false',
+                         'PURL_FIXTURE_SDK': '26' if not strict else '36',
+                         'PURL_FIXTURE_PAGE_SIZE': '4096' if not strict else '16384'})
+        if strict:
+            self.env['PURL_COMPATIBILITY_PRETEST'] = str(self.root / 'compatibility-hook')
+
+    def test_compatibility_requires_arguments_before_build_or_guest(self):
+        result = self.run_fixture('success', profile='--compatibility')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('Required compatibility argument absent', result.stderr)
+        self.assertFalse((self.root / 'build-called').exists())
+        self.assertFalse((self.root / 'emulator.pid').exists())
+
+    def test_strict_is_unavailable_before_build_even_with_hook(self):
+        for profile in ('--compatibility', '--tor-compatibility'):
+            for with_hook in (False, True):
+                with self.subTest(profile=profile, with_hook=with_hook):
+                    self.compatibility_cell(strict=True)
+                    if not with_hook: self.env.pop('PURL_COMPATIBILITY_PRETEST')
+                    result = self.run_fixture('success', profile=profile)
+                    self.assertNotEqual(0, result.returncode)
+                    self.assertIn('Strict page mode unavailable: AGP owns installation', result.stderr)
+                    self.assertFalse((self.root / 'build-called').exists())
+                    self.assertFalse((self.root / 'emulator.pid').exists())
+                    self.assertFalse((self.root / 'instrumentation-called').exists())
+
+    def test_compatibility_rejects_conflicting_filter_before_build(self):
+        self.compatibility_cell()
+        self.env['ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.class'] = 'fixture.Other'
+        result = self.run_fixture('success', profile='--compatibility')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('Compatibility selection owns class', result.stderr)
+        self.assertFalse((self.root / 'build-called').exists())
+
+    def test_invalid_matrix_facts_refuse_before_build(self):
+        prefix = 'ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.'
+        for argument, value in (('purlExpectedSdk', '25'), ('purlExpectedAbi', 'arm64-v8a'),
+                                ('purlExpectedPageSize', '8192'), ('purlRequireStrictPageMode', 'yes'),
+                                ('purlExpectedWebViewVersion', 'fixture,class=other')):
+            with self.subTest(argument=argument):
+                self.compatibility_cell()
+                self.env[prefix + argument] = value
+                result = self.run_fixture('success', profile='--compatibility')
+                self.assertNotEqual(0, result.returncode)
+                self.assertFalse((self.root / 'build-called').exists())
+                self.assertFalse((self.root / 'emulator.pid').exists())
+
+    def test_regular_compatibility_selects_exact_focused_methods(self):
+        self.compatibility_cell()
+        result = self.run_fixture('success', profile='--compatibility')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertFalse((self.root / 'installed').exists())
+        self.assertTrue((self.root / 'agp-installed').exists())
+        self.assertTrue((self.root / 'instrumentation-called').exists())
+        package_status = next((self.root / '.scratch').glob('local-test-*/compatibility-package-status.txt')).read_text()
+        self.assertIn('pretest_package_state=unknown_or_not_installed', package_status)
+        self.assertIn('assistance=unknown', package_status)
+        args = (self.root / 'device-args').read_text().splitlines()
+        effective = json.loads((self.root / 'effective-instrumentation-args.json').read_text())
+        self.assertEqual('crypto.crab.app.purl.CompatibilitySuite', effective['class'])
+        self.assertIn('scripts/test-compatibility.init.gradle', (self.root / 'build-args').read_text())
+        self.assertIn('scripts/test-compatibility.init.gradle', args)
+        self.assertFalse(any('notAnnotation=' in arg for arg in args))
+        source = (self.root / 'app/src/compatibility/java/crypto/crab/app/purl/CompatibilitySuite.java').read_text()
+        selected = re.findall(r'"(crypto[.]crab[.]app[.]purl[.][A-Za-z0-9_.]+#[A-Za-z0-9_]+)"', source)
+        expected = {
+            'DeviceCompatibilityTest#environmentMatchesRequestedMatrixCell',
+            'ui.CleaningActivityTest#clipboardAndOpenLinkRoutesAgreeWithEditorDefaults',
+            'ui.CleaningActivityTest#flagsAndDuplicateSelectionsKeepTheirOriginalOrder',
+            'ui.CleaningActivityTest#emptySelectionSurvivesRecreationAndResetRestoresDefaults',
+            'ui.CleaningActivityTest#queryAndFragmentRowsAreIndependentlySelectable',
+            'model.RealmUpgradeTest#legacyRecordsSurviveUpgradeAndReopen',
+            'model.AddressBookPreservationTest#productionPolicyRetainsLegacyRecordsAndDetachedDaoWrites',
+            'ui.web.WebActivityJavaScriptTest#javascriptOffBlocksScriptsOnInitialLoadReloadAndRecreation',
+            'ui.web.ArchiveSnapshotDeviceTest#htmlBlocksMissingResourcesLocalFilesProvidersAndRefresh',
+            'ui.web.ArchiveSnapshotDeviceTest#realSavedEmbeddedImageRendersWithGlobalScriptsOffWithoutRefetch',
+            'ui.web.ArchiveSnapshotDeviceTest#touchCancelThenConfirmOpensExactUrlAndBackKeepsSnapshot',
+            'ui.web.TorContainmentFallbackTest#unsupportedProxyOverrideBlocksTorViewerWithoutAnyRequest',
+            'ui.web.TorContainmentFallbackTest#missingDocumentStartScriptsKeepTorScriptsOffWithExplanation',
+        }
+        self.assertEqual(13, len(selected))
+        self.assertEqual({'crypto.crab.app.purl.' + method for method in expected}, set(selected))
+        self.assertTrue((self.root / 'force-stopped').exists())
+        self.assertTrue((self.root / 'compatibility-diagnostics-captured').exists())
+        self.assertIn('exact 13 selected methods passed', result.stdout)
+
+    def test_compatibility_suite_missing_or_wrong_method_source_refuses_exact_receipt(self):
+        self.compatibility_cell()
+        path = self.root / 'app/src/compatibility/java/crypto/crab/app/purl/CompatibilitySuite.java'
+        original = path.read_text()
+        for mutation in ('missing', 'wrong'):
+            with self.subTest(mutation=mutation):
+                selected = '"crypto.crab.app.purl.DeviceCompatibilityTest#environmentMatchesRequestedMatrixCell"'
+                path.write_text(original.replace(selected,
+                        '"fixture.Wrong#unselected"' if mutation == 'wrong' else '""'))
+                result = self.run_fixture('success', profile='--compatibility')
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn('Compatibility XML selection mismatch', result.stderr)
+                self.assertTrue((self.root / 'ui-diagnostics-captured').exists())
+        path.write_text(original)
+
+    def test_ordinary_single_marker_covers_all_opt_in_fixtures(self):
+        java = RUNNER.parent.parent / 'app/src/androidTest/java/crypto/crab/app/purl'
+        expected = {'DeviceCompatibilityTest.java',
+                    'TorNativeCompatibilityTest.java', 'TorNativeStartupTest.java',
+                    'TorNativeReadinessTest.java', 'TorCoverageTest.java', 'NativePostProxyTest.java'}
+        isolated = {p.name for p in java.rglob('*.java') if '@IsolatedTorProbe' in p.read_text()}
+        self.assertTrue(expected.issubset(isolated))
+        suite = RUNNER.parent.parent / 'app/src/compatibility/java/crypto/crab/app/purl/CompatibilitySuite.java'
+        self.assertTrue(suite.is_file())
+        self.assertFalse((java / 'CompatibilitySuite.java').exists())
+        for path in [*java.rglob('*.java'), suite]:
+            if '@CompatibilityProbe' in path.read_text():
+                self.assertIn('@IsolatedTorProbe', path.read_text(), str(path))
+        for profile, release in (('--full', False), ('--release', True), ('--smoke', False)):
+            with self.subTest(profile=profile):
+                result = self.run_fixture('success', profile=profile, release=release)
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                effective = json.loads((self.root / 'effective-instrumentation-args.json').read_text())
+                self.assertEqual('crypto.crab.app.purl.tor.IsolatedTorProbe', effective['notAnnotation'])
+                self.assertNotIn('test-compatibility.init.gradle', (self.root / 'build-args').read_text())
+                self.assertNotIn('test-compatibility.init.gradle', (self.root / 'device-args').read_text())
+
+    def test_missing_compatibility_init_refuses_before_build_or_guest(self):
+        self.compatibility_cell()
+        (self.root / 'scripts/test-compatibility.init.gradle').unlink()
+        result = self.run_fixture('success', profile='--compatibility')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('Compatibility source-set init script unavailable', result.stderr)
+        self.assertFalse((self.root / 'build-called').exists())
+        self.assertFalse((self.root / 'emulator.pid').exists())
+
+    def test_suite_in_ordinary_source_location_refuses_fake_discovery(self):
+        optional = self.root / 'app/src/compatibility/java/crypto/crab/app/purl/CompatibilitySuite.java'
+        ordinary = self.root / 'app/src/androidTest/java/crypto/crab/app/purl/CompatibilitySuite.java'
+        ordinary.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(optional, ordinary)
+        result = self.run_fixture('success', profile='--full')
+        self.assertNotEqual(0, result.returncode)
+        self.assertFalse((self.root / 'device-called').exists())
+        self.assertFalse((self.root / 'emulator.pid').exists())
+
+    def test_native_compatibility_selects_only_positive_opt_in(self):
+        self.compatibility_cell()
+        result = self.run_fixture('success', profile='--tor-compatibility')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertFalse((self.root / 'installed').exists())
+        self.assertTrue((self.root / 'agp-installed').exists())
+        self.assertTrue((self.root / 'instrumentation-called').exists())
+        package_status = next((self.root / '.scratch').glob('local-test-*/compatibility-package-status.txt')).read_text()
+        self.assertIn('pretest_package_state=unknown_or_not_installed', package_status)
+        self.assertIn('assistance=unknown', package_status)
+        args = (self.root / 'device-args').read_text().splitlines()
+        selections = [arg for arg in args if arg.startswith('-Pandroid.testInstrumentationRunnerArguments.class=')]
+        self.assertEqual(['-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.tor.'
+                          'TorNativeCompatibilityTest#disabledNetworkExecutesNativeTorAndAnswersControl'], selections)
+        self.assertIn('-Pandroid.testInstrumentationRunnerArguments.purlTorCompatibility=true', args)
+        self.assertFalse(any('notAnnotation=' in arg for arg in args))
+        self.assertIn('crypto.crab.app.purl\ncrypto.crab.app.purl.test\n',
+                      (self.root / 'force-stopped').read_text())
+
+    def test_compatibility_observer_hook_is_unavailable_before_build(self):
+        self.compatibility_cell()
+        self.env['PURL_COMPATIBILITY_PRETEST'] = str(self.root / 'compatibility-hook')
+        result = self.run_fixture('success', profile='--compatibility')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('Compatibility observer hooks unavailable: AGP owns installation', result.stderr)
+        self.assertFalse((self.root / 'build-called').exists())
+        self.assertFalse((self.root / 'emulator.pid').exists())
+
+    def test_agp_install_failure_never_instruments_and_preserves_cleanup(self):
+        self.compatibility_cell()
+        result = self.run_fixture('agp-install-fail', profile='--compatibility')
+        self.assertNotEqual(0, result.returncode)
+        self.assertTrue((self.root / 'device-called').exists())
+        self.assertFalse((self.root / 'installed').exists())
+        self.assertFalse((self.root / 'instrumentation-called').exists())
+        self.assertTrue((self.root / 'ui-diagnostics-captured').exists())
+        self.assertTrue((self.root / 'compatibility-diagnostics-captured').exists())
+        log = next((self.root / '.scratch').glob('local-test-*/device-tests.log')).read_text()
+        self.assertIn('INSTALL_FAILED_ALREADY_EXISTS', log)
+        self.assertFalse(list(self.root.glob('app/build/outputs/androidTest-results/connected/debug/TEST*.xml')))
+
+    def test_wrong_guest_page_refuses_before_instrumentation(self):
+        self.compatibility_cell()
+        result = self.run_fixture('guest-wrong-page', profile='--compatibility')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('Guest page-size interface differs', result.stderr)
+        self.assertFalse((self.root / 'device-called').exists())
+        self.assertFalse((self.root / 'hook-pretest').exists())
+
+    def test_absent_getconf_observes_auxv_and_keeps_exact_selection(self):
+        self.compatibility_cell()
+        result = self.run_fixture('getconf-absent', profile='--compatibility')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertTrue((self.root / 'auxv-read').exists())
+        receipt = next((self.root / '.scratch').glob('local-test-*/compatibility-page-interface-initial.json'))
+        evidence = json.loads(receipt.read_text())
+        self.assertEqual({'source': 'auxv', 'pageSize': 4096, 'getconfReturnCode': 127,
+                          'auxvNativeWordBytes': 8, 'auxvByteCount': 32}, evidence)
+        self.assertIn('exact 13 selected methods passed', result.stdout)
+
+    def test_absent_getconf_wrong_or_corrupt_auxv_never_starts_instrumentation(self):
+        self.compatibility_cell()
+        for mode in ('getconf-absent-wrong-page', 'getconf-absent-corrupt'):
+            with self.subTest(mode=mode):
+                result = self.run_fixture(mode, profile='--compatibility')
+                self.assertNotEqual(0, result.returncode)
+                self.assertFalse((self.root / 'device-called').exists())
+                self.assertFalse((self.root / 'installed').exists())
+                self.assertTrue((self.root / 'ui-diagnostics-captured').exists())
+
+    def test_compatibility_xml_must_match_exact_real_passes(self):
+        self.compatibility_cell()
+        for mode in ('xml-empty', 'xml-first-only', 'xml-skip', 'xml-lied-skip', 'xml-wrong-method', 'xml-extra',
+                     'xml-duplicate', 'xml-count', 'xml-stale', 'xml-no-report', 'xml-fail'):
+            with self.subTest(mode=mode):
+                # Prevent a no-report fixture from inheriting a previous loop's result.
+                for old in self.root.glob('app/build/outputs/androidTest-results/connected/debug/TEST*.xml'):
+                    old.unlink()
+                result = self.run_fixture(mode, profile='--compatibility')
+                self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
+                self.assertTrue((self.root / 'ui-diagnostics-captured').exists())
+
+    def test_ordinary_mode_does_not_execute_compatibility_hook(self):
+        self.env['PURL_COMPATIBILITY_PRETEST'] = str(self.root / 'compatibility-hook')
+        result = self.run_fixture('success', profile='--full')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertFalse((self.root / 'hook-pretest').exists())
+        self.assertFalse((self.root / 'hook-posttest').exists())
 
 
 if __name__ == '__main__':

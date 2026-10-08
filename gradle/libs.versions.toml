@@ -11,7 +11,7 @@ material = "1.14.0"
 okhttp = "5.5.0"
 realmGradlePlugin = "10.19.0"
 # Native readiness and controlled recovery comparison: docs/verification/P-007-tor-coverage.md.
-torAndroid = "0.4.9.13"
+torAndroid = "0.4.9.13.2"
 webkit = "1.17.1"
 jsoup = "1.23.2"
 mime4j = "0.8.15"

@@ -167,7 +167,10 @@ public class CleaningActivityTest {
                 {"https://example.org/?utm=x#x=1", "https://example.org/#x=1"},
                 {"https://www.novinky.cz/clanek/fixture#dop_ab_variant=0&dop_req_id=synthetic", "https://www.novinky.cz/clanek/fixture"}
         };
-        final var clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+        final var clipboardReference = new AtomicReference<ClipboardManager>();
+        instrumentation.runOnMainSync(() -> clipboardReference.set(
+                (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE)));
+        final var clipboard = clipboardReference.get();
         for (final var fixture : fixtures) {
             try (final var scenario = launch(fixture[0])) {
                 final var previousClip = new AtomicReference<ClipData>();

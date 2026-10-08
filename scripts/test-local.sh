@@ -6,12 +6,53 @@ repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo_dir"
 mode=${1:---full}
 case "$mode" in
-    --check|--smoke|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab) ;;
-    *) echo "Usage: $0 [--check|--smoke|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab]" >&2; exit 2 ;;
+    --check|--smoke|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility) ;;
+    *) echo "Usage: $0 [--check|--smoke|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility]" >&2; exit 2 ;;
 esac
 [[ $# -le 1 ]] || { echo "Only one mode is supported." >&2; exit 2; }
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
+compatibility=false
+compatibility_profile=regular
+compatibility_args=()
+compatibility_strict=false
+if [[ "$mode" == --compatibility || "$mode" == --tor-compatibility ]]; then
+    compatibility=true
+    [[ "$mode" != --tor-compatibility ]] || compatibility_profile=native
+    argument_prefix=ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.
+    for key in purlExpectedSdk purlExpectedAbi purlExpectedPageSize; do
+        value=$(printenv "$argument_prefix$key") || fail "Required compatibility argument absent: $key"
+        [[ -n "$value" ]] || fail "Required compatibility argument empty: $key"
+        compatibility_args+=("-Pandroid.testInstrumentationRunnerArguments.$key=$value")
+        case "$key" in
+            purlExpectedSdk) expected_sdk=$value ;;
+            purlExpectedAbi) expected_abi=$value ;;
+            purlExpectedPageSize) expected_page_size=$value ;;
+        esac
+    done
+    [[ "$expected_sdk" =~ ^[1-9][0-9]*$ && "$expected_sdk" -ge 26 ]] || fail "Expected compatibility SDK must be >=26."
+    [[ "$expected_abi" == x86_64 ]] || fail "Owned compatibility emulator requires expected ABI x86_64. Physical ARM uses a separate procedure."
+    [[ "$expected_page_size" == 4096 || "$expected_page_size" == 16384 ]] || fail "Expected compatibility page size must be 4096 or 16384."
+    compatibility_strict=$(printenv "${argument_prefix}purlRequireStrictPageMode" || true)
+    compatibility_strict=${compatibility_strict:-false}
+    [[ "$compatibility_strict" == true || "$compatibility_strict" == false ]] || fail "purlRequireStrictPageMode must be true or false."
+    [[ "$compatibility_strict" == false ]] || fail "Strict page mode unavailable: AGP owns installation; this runner cannot establish assistance off through instrumentation."
+    [[ -z "${PURL_COMPATIBILITY_PRETEST:-}" ]] || fail "Compatibility observer hooks unavailable: AGP owns installation; pre/post hooks cannot establish assistance-off continuity."
+    for key in class annotation notAnnotation; do
+        [[ -z $(printenv "$argument_prefix$key" || true) ]] || fail "Compatibility selection owns $key; remove conflicting instrumentation filter."
+    done
+    for key in purlExpectedWebViewPackage purlExpectedWebViewVersion purlExpectedProxyOverride purlExpectedDocumentStartScript purlExpectedSafeBrowsing purlExpectedServiceWorker; do
+        if value=$(printenv "$argument_prefix$key"); then
+            [[ -n "$value" ]] || fail "Optional compatibility expectation empty: $key"
+            [[ "$value" != *,* ]] || fail "Compatibility expectation cannot contain an instrumentation delimiter: $key"
+            case "$key" in
+                purlExpectedProxyOverride|purlExpectedDocumentStartScript|purlExpectedSafeBrowsing|purlExpectedServiceWorker)
+                    [[ "$value" == true || "$value" == false ]] || fail "$key must be true or false." ;;
+            esac
+            compatibility_args+=("-Pandroid.testInstrumentationRunnerArguments.$key=$value")
+        fi
+    done
+fi
 gpu=${PURL_TEST_GPU-auto}
 case "$gpu" in
     auto|host) ;;
@@ -96,6 +137,10 @@ cleanup() {
             timeout 5 "$adb" -s "$serial" logcat -d -v threadtime \
                 -s PurlNativeReady:I PurlCoverage:I AndroidRuntime:E > "$run_dir/probe-logcat.txt" 2>&1 || true
         fi
+        if [[ "$compatibility" == true ]]; then
+            timeout 5 "$adb" -s "$serial" logcat -d -v threadtime \
+                -s PurlCompatibility:I AndroidRuntime:E > "$run_dir/compatibility-logcat.txt" 2>&1 || true
+        fi
         if [[ "$mode" == --viewer-lab ]]; then
             timeout 5 "$adb" -s "$serial" logcat -d -v threadtime \
                 -s P018ViewerLab:I P019CdpGates:I P020GeckoGates:I P021PurlFit:I AndroidRuntime:E > "$run_dir/viewer-lab-logcat.txt" 2>&1 || true
@@ -150,6 +195,10 @@ printf 'timestamp,available_mib,cgroup_memory_bytes,cgroup_swap_bytes,emulator_r
 monitor_pid=$!
 
 gradle=(./gradlew "-Dorg.gradle.java.home=$JAVA_HOME" --no-daemon --max-workers=1 --no-parallel -Dorg.gradle.priority=low)
+if [[ "$compatibility" == true ]]; then
+    [[ -f scripts/test-compatibility.init.gradle ]] || fail "Compatibility source-set init script unavailable."
+    gradle+=(--init-script scripts/test-compatibility.init.gradle)
+fi
 # The build runs alone; the connected invocation shares RAM with the emulator.
 # JVM flags are runner-local, leaving ordinary developer builds unchanged.
 build_jvmargs='-Xmx1536m -XX:MaxMetaspaceSize=384m -Dfile.encoding=UTF-8'
@@ -209,9 +258,46 @@ timeout 5 "$adb" -s "$serial" shell input keyevent 82
 echo "Checking current-boot ANR and foreground input health (up to 45 seconds)."
 python3 scripts/emulator-health.py "$adb" "$serial" "$run_dir" || fail "Emulator UI is unhealthy; inspect health and final diagnostics. Device tests were not started."
 
+if [[ "$compatibility" == true ]]; then
+    compatibility_sdk=$(timeout 5 "$adb" -s "$serial" shell getprop ro.build.version.sdk | tr -d '\r')
+    compatibility_abi=$(timeout 5 "$adb" -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')
+    compatibility_page_size=$(python3 scripts/compatibility-page-size.py "$adb" "$serial" "$run_dir" initial --expected "$expected_page_size")
+    compatibility_fingerprint=$(timeout 5 "$adb" -s "$serial" shell getprop ro.build.fingerprint | tr -d '\r')
+    [[ "$compatibility_sdk" == "$expected_sdk" ]] || fail "Guest SDK differs from required compatibility cell."
+    [[ "$compatibility_abi" == "$expected_abi" ]] || fail "Guest ABI differs from required compatibility cell."
+    [[ "$compatibility_page_size" == "$expected_page_size" ]] || fail "Guest page-size interface differs from required compatibility cell."
+    [[ -n "$compatibility_fingerprint" ]] || fail "Guest fingerprint unavailable."
+    timeout 5 "$adb" -s "$serial" shell dumpsys webviewupdate > "$run_dir/compatibility-webview.txt"
+    timeout 5 "$adb" -s "$serial" shell getprop bionic.linker.16kb.app_compat.enabled > "$run_dir/compatibility-linker-property.txt"
+    timeout 5 "$adb" -s "$serial" shell getprop pm.16kb.app_compat.disabled > "$run_dir/compatibility-package-property.txt"
+    # AGP owns installation; preinstalling here collides with its non-replacement install.
+    compatibility_apk="$repo_dir/app/build/outputs/apk/debug/app-debug.apk"
+    compatibility_test_apk="$repo_dir/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+    [[ -f "$compatibility_apk" && -f "$compatibility_test_apk" ]] || fail "Built compatibility APKs unavailable."
+    compatibility_apk_sha=$(sha256sum "$compatibility_apk" | awk '{print $1}')
+    # This raw pre-AGP dump may name an absent package or prior state; it establishes no install/policy fact.
+    timeout 5 "$adb" -s "$serial" shell dumpsys package crypto.crab.app.purl > "$run_dir/compatibility-package-before-agp.txt" 2>&1 || true
+    printf 'installation_owner=AGP\npretest_package_state=unknown_or_not_installed\nassistance=unknown\n' \
+        > "$run_dir/compatibility-package-status.txt"
+    printf 'sdk=%s\nabi=%s\npage_size=%s\nfingerprint=%s\napk_sha256=%s\nstrict_requested=%s\n' \
+        "$compatibility_sdk" "$compatibility_abi" "$compatibility_page_size" "$compatibility_fingerprint" \
+        "$compatibility_apk_sha" "$compatibility_strict" > "$run_dir/compatibility-cell.txt"
+fi
+if [[ "$compatibility" == true ]]; then
+    # Stop prior app processes before AGP-owned installation/instrumentation; never restart native code in-test.
+    timeout 5 "$adb" -s "$serial" shell am force-stop crypto.crab.app.purl
+    timeout 5 "$adb" -s "$serial" shell am force-stop crypto.crab.app.purl.test
+fi
+
 echo "Phase 3: connected tests ($mode); emulator stops on completion or failure."
 test_args=()
-if [[ "$mode" == --viewer-lab ]]; then
+if [[ "$compatibility" == true ]]; then
+    compatibility_class=$(python3 scripts/compatibility-results.py "$compatibility_profile" --instrumentation-class)
+    test_args+=("-Pandroid.testInstrumentationRunnerArguments.class=$compatibility_class" "${compatibility_args[@]}")
+    if [[ "$mode" == --tor-compatibility ]]; then
+        test_args+=('-Pandroid.testInstrumentationRunnerArguments.purlTorCompatibility=true')
+    fi
+elif [[ "$mode" == --viewer-lab ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.purl.lab.ViewerLabSuite'
                 "-Pandroid.testInstrumentationRunnerArguments.purlLabOutput=$lab_output")
 elif [[ "$mode" == --smoke ]]; then
@@ -226,12 +312,22 @@ else
     # Isolated probes have separate profiles and must not share a process with the regular suite.
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.tor.IsolatedTorProbe')
 fi
+if [[ "$mode" == --smoke ]]; then
+    test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.tor.IsolatedTorProbe')
+fi
 export ANDROID_SERIAL="$serial"
 device_timeout=10m
 # The expanded full suite can exceed ten minutes while making steady progress.
 if [[ "$mode" == --full ]]; then device_timeout=15m; fi
+results_started_ns=$(python3 -c 'import time; print(time.time_ns())')
 timeout --kill-after=15s "$device_timeout" "${gradle[@]}" "-Dorg.gradle.jvmargs=$device_jvmargs" ":$module:connected${variant}AndroidTest" "${test_args[@]}" \
     > "$run_dir/device-tests.log" 2>&1
+if [[ "$compatibility" == true ]]; then
+    python3 scripts/compatibility-results.py "$compatibility_profile" \
+        --results "$module/build/outputs/androidTest-results/connected/${variant,,}" --started-ns "$results_started_ns"
+    echo "Compatibility cell completed; assistance=unknown (strict mode unavailable on this installation engine)."
+    exit 0
+fi
 # A successful Gradle exit can still export assumption failures. Check actual selected outcomes.
 python3 - "$module/build/outputs/androidTest-results/connected/${variant,,}" "$mode" <<'PY'
 from pathlib import Path

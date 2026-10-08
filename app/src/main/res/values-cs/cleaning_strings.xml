@@ -1,0 +1,17 @@
+<resources>
+    <string name="cleaning_reset_defaults">Obnovit automatický výběr parametrů</string>
+    <string name="cleaning_use_tor">Použít Tor</string>
+    <string name="cleaning_output_hint">Upravit vyčištěnou URL</string>
+    <string name="cleaning_parameters_available">Nalezeny parametry URL</string>
+    <string name="cleaning_keep_parameter">Ponechat parametr %1$d z %2$d, %3$s, %4$s</string>
+    <string name="cleaning_drop_parameter">Vynechat parametr %1$d z %2$d, %3$s, %4$s</string>
+    <string name="cleaning_kept">Ponechán</string>
+    <string name="cleaning_dropped">Vynechán</string>
+    <string name="cleaning_query">dotaz</string>
+    <string name="cleaning_fragment">fragment</string>
+    <string name="cleaning_empty_name">prázdný název</string>
+    <string name="cleaning_flag_value">bez hodnoty (příznak)</string>
+    <string name="cleaning_empty_value">prázdná hodnota</string>
+    <string name="cleaning_parameter_name">Název: %1$s</string>
+    <string name="cleaning_parameter_value">Hodnota: %1$s</string>
+</resources>

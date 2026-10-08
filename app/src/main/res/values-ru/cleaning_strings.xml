@@ -1,0 +1,17 @@
+<resources>
+    <string name="cleaning_reset_defaults">Восстановить автоматический выбор параметров</string>
+    <string name="cleaning_use_tor">Использовать Tor</string>
+    <string name="cleaning_output_hint">Редактировать очищенный URL</string>
+    <string name="cleaning_parameters_available">Найдены параметры URL</string>
+    <string name="cleaning_keep_parameter">Сохранить параметр %1$d из %2$d, %3$s, %4$s</string>
+    <string name="cleaning_drop_parameter">Удалить параметр %1$d из %2$d, %3$s, %4$s</string>
+    <string name="cleaning_kept">Сохранён</string>
+    <string name="cleaning_dropped">Удалён</string>
+    <string name="cleaning_query">запрос</string>
+    <string name="cleaning_fragment">фрагмент</string>
+    <string name="cleaning_empty_name">пустое имя</string>
+    <string name="cleaning_flag_value">без значения (флаг)</string>
+    <string name="cleaning_empty_value">пустое значение</string>
+    <string name="cleaning_parameter_name">Имя: %1$s</string>
+    <string name="cleaning_parameter_value">Значение: %1$s</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <dimen name="cleaning_touch_target">48dp</dimen>
+    <dimen name="cleaning_action_icon_padding">13dp</dimen>
+    <dimen name="cleaning_parameter_icon_padding">11dp</dimen>
+</resources>

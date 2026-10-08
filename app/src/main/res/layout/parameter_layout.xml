@@ -14,7 +14,10 @@
         android:layout_height="wrap_content">
 
         <TextView
-            android:layout_width="wrap_content"
+            android:id="@+id/cleaning_parameter_label"
+            android:layout_width="match_parent"
+            android:layout_toStartOf="@id/parameter_name_add"
+            android:labelFor="@id/parameter_name"
             android:layout_height="wrap_content"
             android:textSize="@dimen/general_15"
             android:textStyle="bold"
@@ -25,26 +28,17 @@
 
         <ImageView
             android:id="@+id/parameter_name_add"
-            android:layout_width="@dimen/general_26dp"
-            android:layout_height="@dimen/general_26dp"
+            android:layout_width="@dimen/cleaning_touch_target"
+            android:layout_height="@dimen/cleaning_touch_target"
+            android:padding="@dimen/cleaning_parameter_icon_padding"
+            android:focusable="true"
+            android:importantForAccessibility="yes"
             android:src="@android:drawable/ic_menu_add"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
             android:layout_marginEnd="@dimen/general_5dp"
             app:tint="@color/white"
             />
-
-        <ImageView
-            android:id="@+id/parameter_name_remove"
-            android:layout_width="@dimen/general_26dp"
-            android:layout_height="@dimen/general_26dp"
-            android:src="@android:drawable/ic_delete"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true"
-            android:layout_marginEnd="@dimen/general_5dp"
-            app:tint="@color/white"
-            android:visibility="gone"
-        />
 
     </RelativeLayout>
 

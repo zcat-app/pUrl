@@ -52,8 +52,17 @@ and `finish()`. Intent extra keys are public constants — `ViewUtils.URL_TO_PRO
 `WebActivity.URL_TO_LOAD_IN_WEBVIEW`, `AddressBookDetailActivity.EDIT_URL_DETAIL` / `EDIT_URL_NAME`.
 
 `PurlActivity` is the editor screen: it re-parses on every keystroke and renders one row per
-parameter into a `LinearLayout` (`R.id.dynamicLayout`), green = kept, red = dropped, toggled by the
-add/remove icons. Result can be shared, or previewed in `WebActivity`.
+parameter into a `LinearLayout` (`R.id.dynamicLayout`), green = kept, red = dropped, toggled by
+one stable keep/drop icon per occurrence. That control updates its icon and localized
+next-effect/current-state semantics without replacing the view or reparsing selections.
+The editor associates source/output labels with the existing mode-specific fields,
+names its controls (including the Use Tor preference), and uses screen-local 48 dp
+targets and system-bar/IME insets. Its Detail/Preview/Share row stacks when the
+translated labels do not fit equal horizontal slots; text can wrap. The bounded
+URL viewports remain independent of the main scroll region. The existing header
+and editor share that outer scroll region so the header can scroll away when the
+keyboard leaves little vertical space. Result can be shared,
+or previewed in `WebActivity`.
 
 ## Screen map (UI label → class)
 

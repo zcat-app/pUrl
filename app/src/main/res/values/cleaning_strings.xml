@@ -1,0 +1,17 @@
+<resources>
+    <string name="cleaning_reset_defaults">Restore automatic parameter choices</string>
+    <string name="cleaning_use_tor">Use Tor</string>
+    <string name="cleaning_output_hint">Edit cleaned URL</string>
+    <string name="cleaning_parameters_available">URL parameters found</string>
+    <string name="cleaning_keep_parameter">Keep parameter %1$d of %2$d, %3$s, %4$s</string>
+    <string name="cleaning_drop_parameter">Drop parameter %1$d of %2$d, %3$s, %4$s</string>
+    <string name="cleaning_kept">Kept</string>
+    <string name="cleaning_dropped">Dropped</string>
+    <string name="cleaning_query">query</string>
+    <string name="cleaning_fragment">fragment</string>
+    <string name="cleaning_empty_name">empty name</string>
+    <string name="cleaning_flag_value">no value (flag)</string>
+    <string name="cleaning_empty_value">empty value</string>
+    <string name="cleaning_parameter_name">Name: %1$s</string>
+    <string name="cleaning_parameter_value">Value: %1$s</string>
+</resources>

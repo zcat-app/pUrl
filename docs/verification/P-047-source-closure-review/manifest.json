@@ -1,0 +1,32 @@
+{
+  "reviewer_task": "/root/scanner_source_closure_review",
+  "model": "gpt-6-astra",
+  "reasoning_effort": "high",
+  "fresh_context": true,
+  "base": "d2385d2fa7cdce7225a326d4188f84b029fd0dcc",
+  "diff_sha256": "4bf84414cb64dcc38984843ec7358d7627302e7ebaa4426fb52fda41a7b43b85",
+  "files": {
+    "docs/plan/tickets/P-047-local-archive-scanning-feasibility.md": "0cdcc896254978caa37e69e1d11ef0f1e57077955a07f63d80281c2ebbcb41b8",
+    "docs/verification/P-047-source-closure/report.md": "55c91aebc15618f7e17d95e4399e2e6adfed9daabbf865638e2161aeb8bfe19c",
+    "docs/verification/P-047-source-closure/manifest.json": "c39a7e5433e73412d312ccc212eabafcb6b5409fefaaf0aa482b6054ff9d26d1"
+  },
+  "verdict": "APPROVE",
+  "scope": "P-047 source-only closure; Android/scan/full-generation acceptance remains unchecked",
+  "findings": [],
+  "required_checks_missing_for_bounded_gate": [],
+  "checks": {
+    "manifest_file_entries_verified": 64,
+    "extracted_source_files_verified_against_tar": 1892,
+    "package_git_blob_identities_verified": 13,
+    "reverse_patch_dry_runs_passed": 9,
+    "cargo_lock_packages": 291,
+    "vendor_manifest_count": 290,
+    "git_diff_check": "PASS"
+  },
+  "report_sha256": "4d19f1e891aa56eab2ced690fb695d8c9c4b0e9fa399b20dd5ce28fb6ef2d022",
+  "limitations": [
+    "No Android compile/JNI/ELF/APK/runtime evidence",
+    "No scanner execution or definition authentication",
+    "No broad P-047 completion, distribution/license approval, or SPEC approval"
+  ]
+}

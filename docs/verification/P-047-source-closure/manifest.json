@@ -1,0 +1,448 @@
+{
+  "observed_date": "2026-10-08",
+  "scope": "source-only; no installed toolchain/native compile/engine execution/full CVDs",
+  "clamav_release": "1.5.4",
+  "clamav_tag_commit": "fa59fca15872bb8a914ba4c68188bcc8a502cbdf",
+  "source_tar": {
+    "url": "https://www.clamav.net/downloads/production/clamav-1.5.4.tar.gz",
+    "date": "2026-10-08",
+    "bytes": 63702396,
+    "sha256": "1af1117a228f1b5bc7fa91a0dabc37848a99e7d25188e9be8043332ce721dfd3",
+    "expected_sha256": "1af1117a228f1b5bc7fa91a0dabc37848a99e7d25188e9be8043332ce721dfd3",
+    "headers": {
+      "x-amz-id-2": "WI5LX44AAvXnK+DJ1ot19YhPN6SoZ6yO/i09rivm/ETxbQJQpDmsFE9syOD7YB3WJmo7ElKnS/sfl0GekkBBYZ9c/4kO4WDF",
+      "x-amz-request-id": "YJ7CRBR42AS1VNXC",
+      "Server": "AmazonS3",
+      "Date": "Thu, 08 Oct 2026 18:07:17 GMT",
+      "Last-Modified": "Fri, 07 Aug 2026 14:54:43 GMT",
+      "ETag": "\"1267f2386ed3c71d233d1e9cb53199f8\"",
+      "x-amz-server-side-encryption": "AES256",
+      "Accept-Ranges": "bytes",
+      "Content-Type": "binary/octet-stream",
+      "Content-Length": "63702396",
+      "Connection": "close"
+    },
+    "complete": true,
+    "matches_expected": true
+  },
+  "termux_commit": {
+    "sha": "12b5f6165976ce4e626aa4485820bb6787079654",
+    "date": "2026-08-08T02:21:18Z",
+    "message": "bump(main/clamav): 1.5.4\n\nThis commit has been automatically submitted by Github Actions."
+  },
+  "patch_order": "sorted *.patch as scripts/build/termux_step_patch_package.sh; no bitness/debug/ondevice patch files in frozen package dir",
+  "patches": [
+    {
+      "path": "packages/clamav/CMakeLists.txt.patch",
+      "bytes": 321,
+      "sha256": "4957a1aa7fa05babba0e6ed832c7d65ff036a34949d2a621cfabe5e229ccf0d8",
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/CMakeLists.txt.patch"
+    },
+    {
+      "path": "packages/clamav/cmake-FindRust.cmake.patch",
+      "bytes": 809,
+      "sha256": "b1d57726c8f8c84284c8d8e758960c787d5eb0b567e6b6ca5f1aa0b9d8580637",
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/cmake-FindRust.cmake.patch"
+    },
+    {
+      "path": "packages/clamav/docs-CMakeLists.txt.patch",
+      "bytes": 372,
+      "sha256": "d6199f39ae3740c0afd91bce12e216e5dc91b0f924c34c9e926a21f06ca84fb6",
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/docs-CMakeLists.txt.patch"
+    },
+    {
+      "path": "packages/clamav/fix-hardcoded-paths.patch",
+      "bytes": 11978,
+      "sha256": "4a42d85c38b1504cf0fe1870d121434336ace31163db509a21b5a02e5474a6a3",
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/fix-hardcoded-paths.patch"
+    },
+    {
+      "path": "packages/clamav/libfreshclam-CMakeLists.txt.patch",
+      "bytes": 367,
+      "sha256": "317f97b666dd46aba5b9cc73e08cea34d170df6c18aa3b27d5b1b26cf334cfd1",
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/libfreshclam-CMakeLists.txt.patch"
+    },
+    {
+      "path": "packages/clamav/no-c89.patch",
+      "bytes": 447,
+      "sha256": "6726973e196c0a75bb444450306b1c6ed131c001d6d5ea6cd0873a698e296e64",
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/no-c89.patch"
+    },
+    {
+      "path": "packages/clamav/no-inline-cli_dbgmsg.patch",
+      "bytes": 824,
+      "sha256": "555860e6c0f3b318c3a3e838be62de114d0b21b6cb70e59801b20788b8ce5b5f",
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/no-inline-cli_dbgmsg.patch"
+    },
+    {
+      "path": "packages/clamav/no-link-resolv.patch",
+      "bytes": 540,
+      "sha256": "d8ffbcc0727a32b53bd29d514e3ea2d0539a76c5911dabd517b508e1fd39bcfa",
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/no-link-resolv.patch"
+    },
+    {
+      "path": "packages/clamav/no-lutimes.patch",
+      "bytes": 431,
+      "sha256": "f6d36b0bd10b17a07cb8542060d789e6a4352a1d9236b17b13cb3c7500f8d6d0",
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/no-lutimes.patch"
+    }
+  ],
+  "syncfs_shim": {
+    "path": "packages/clamav/syncfs.c",
+    "bytes": 160,
+    "sha256": "56cc86119a233d71320fbc7133d9e512455b01338f887c88be9f10417458c70d"
+  },
+  "patch_result": {
+    "all_nine_sequential_apply": true,
+    "proof": {
+      "path": "patch-sequential.txt",
+      "bytes": 1366,
+      "sha256": "3b3784c8b7806078d51e1428744df39834c0d0e795dd00615b44e0f9a659e56e"
+    },
+    "limitations": "literal placeholder patch data applied; Termux prefix substitution recorded in source helper but no configured APK prefix or full port build proven"
+  },
+  "rust": {
+    "cargo_lock": {
+      "path": "source/Cargo.lock",
+      "bytes": 68940,
+      "sha256": "4d1d83e531d18e793f348db5a4baa6ec8c5d14345a285eb6959fcd4af12e1e28"
+    },
+    "config": {
+      "path": "source/.cargo/config.toml",
+      "bytes": 524,
+      "sha256": "1432231c7da05ee7dda6e9c344cba321a97b5f7f1efe93287166b669774e5f7b"
+    },
+    "licenses": {
+      "path": "rust-license-manifest.json",
+      "bytes": 154047,
+      "sha256": "36c7d6245d3cdbadaf19181f6e54ac79a1b8c26cad581869798e1103d0874085"
+    },
+    "lock_count": 291,
+    "vendor_manifest_count": 290,
+    "highest_declared_msrv": "1.87.0",
+    "termux_recipe_rust": "1.97.1",
+    "host_only_rust": "1.88.0"
+  },
+  "trust": {
+    "source_certificate": {
+      "path": "source/certs/clamav.crt",
+      "bytes": 1976,
+      "sha256": "60200e4b4b1b1b7257bb4550487aeb142034341f3300a8526e77a3134a940e9d"
+    },
+    "der_sha256_fingerprint": "6B3D4E1B5E26318C0BB6A22FB1206D287FA3FB0C5FE34EEBBF8613954F8A64A7",
+    "subject_equals_issuer": "OU=Arbor,O=Cisco,CN=Cisco Software Identity Root CA RSA 4096 SHA512 2099",
+    "valid_not_before": "2024-01-24T18:45:25Z",
+    "valid_not_after": "2099-01-24T18:45:25Z",
+    "verified_definitions": false,
+    "companion_format": "<database-name>-<CVD-header-version>.cvd.sign beside CVD",
+    "external_only_verify_flag": "CL_DB_FIPS_LIMITS",
+    "flag_warning": "also disables .fp false-positive signatures and MD5/SHA1 trust methods; verify-only usage does not select engine-load policy",
+    "libonly_certs_install": false
+  },
+  "toolchain_recipe": {
+    "ndk": "r29",
+    "default_api": 24,
+    "cmake": "4.4.2",
+    "clang_rust_targets": [
+      "aarch64-linux-android",
+      "x86_64-linux-android"
+    ],
+    "planned_purl_min_api": 26,
+    "toolchain_installed": false
+  },
+  "dependency_closure": {
+    "status": "required engine libraries and immutable recipe source identities pinned; actual Android build/configuration/transitive ELF closure not established",
+    "recipes": [
+      {
+        "path": "packages/clamav/build.sh",
+        "bytes": 1818,
+        "sha256": "15045c54f27af348d526efee92ce562cede2f923da657c5181e163bfa149c58f"
+      },
+      {
+        "path": "packages/json-c/build.sh",
+        "bytes": 604,
+        "sha256": "bfc00f467dfb35664fcc3486151913cc8986fc8110d0e8a08c54ae85e5d8d096"
+      },
+      {
+        "path": "packages/libandroid-glob/build.sh",
+        "bytes": 930,
+        "sha256": "d21990594578e13a1b792508e023c9b385fd837c7f2ac0b851ada50a5c953132"
+      },
+      {
+        "path": "packages/libandroid-support/build.sh",
+        "bytes": 1486,
+        "sha256": "23f10711528bcc66a3a8728d218f43efea8467bfbb7db222796e5f5b89ac0d79"
+      },
+      {
+        "path": "packages/libbz2/build.sh",
+        "bytes": 1883,
+        "sha256": "a882852dee5a3a2636f3d3185341eabbfa1c0b0936df9a489986772b2e50dc13"
+      },
+      {
+        "path": "packages/libc++/build.sh",
+        "bytes": 1209,
+        "sha256": "69ef19e3e5c312cec3a3536657cea0c8b248d5ee321adf0cb2ab3c48a52536e0"
+      },
+      {
+        "path": "packages/libcurl/build.sh",
+        "bytes": 1938,
+        "sha256": "bab0c7f2efb54e85e6faf3e4f5f0e756cfd4b2337f298621d3a6cdd2db101863"
+      },
+      {
+        "path": "packages/libiconv/build.sh",
+        "bytes": 707,
+        "sha256": "62b4d6e9a0da31dba6e78654761172194b27e28370d069718b2f2764729e396b"
+      },
+      {
+        "path": "packages/libicu/build.sh",
+        "bytes": 1518,
+        "sha256": "400ce1208f3c046b20a3875abbb3a3a17eefede53163bae9eab4032c8f322769"
+      },
+      {
+        "path": "packages/libxml2/build.sh",
+        "bytes": 2666,
+        "sha256": "c6da8fa5afae8af97c67d8e62e4f701b7ec6dfff63e5d60d03dc39df0b21cdcd"
+      },
+      {
+        "path": "packages/ncurses/build.sh",
+        "bytes": 7117,
+        "sha256": "350a65eb4f5d5086d95c2b05db129557c62dbbbf0c5f82ee7163e0de12f4ea34"
+      },
+      {
+        "path": "packages/openssl/build.sh",
+        "bytes": 2313,
+        "sha256": "bd40d1e62064baa49c06bce55c892dbb75fa54b42601da9cc6c4e4e7b0bd8c20"
+      },
+      {
+        "path": "packages/pcre2/build.sh",
+        "bytes": 1313,
+        "sha256": "1f26e90ba9f58ed6ae62805fca4205f1b86b51216fe59c9b0d95b5feac1cdd76"
+      },
+      {
+        "path": "packages/rust/build.sh",
+        "bytes": 12816,
+        "sha256": "9104d379e7296ba83c2c3a706d3a34c369ef4079507f5e86acf9721a2284d80d"
+      },
+      {
+        "path": "packages/zlib/build.sh",
+        "bytes": 988,
+        "sha256": "9edf6e044f5ca08c91bde6e6b0d99c2569ba0f6bbbc57700bb9a0c5b3b4c27ec"
+      }
+    ]
+  },
+  "first_missing_seam": "no Android NDK/sysroot/clang or Android Rust target std installed; target dependencies not built",
+  "source_receipts": [
+    {
+      "url": "https://api.github.com/repos/termux/termux-packages/contents/packages/clamav?ref=12b5f6165976ce4e626aa4485820bb6787079654",
+      "path": "termux-files-api.json",
+      "bytes": 14435,
+      "sha256": "02a6ebb4aa8c94ab79e6095889e0588ac6de668dd11a8736f282d7ea1399dd7f"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/CMakeLists.txt.patch",
+      "path": "packages/clamav/CMakeLists.txt.patch",
+      "bytes": 321,
+      "sha256": "4957a1aa7fa05babba0e6ed832c7d65ff036a34949d2a621cfabe5e229ccf0d8"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/build.sh",
+      "path": "packages/clamav/build.sh",
+      "bytes": 1818,
+      "sha256": "15045c54f27af348d526efee92ce562cede2f923da657c5181e163bfa149c58f"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/clamd.conf.in",
+      "path": "packages/clamav/clamd.conf.in",
+      "bytes": 746,
+      "sha256": "b828c691d5b6f2fa58db025328a439d06ac1941fc67eb9262071e2ec24533fa9"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/cmake-FindRust.cmake.patch",
+      "path": "packages/clamav/cmake-FindRust.cmake.patch",
+      "bytes": 809,
+      "sha256": "b1d57726c8f8c84284c8d8e758960c787d5eb0b567e6b6ca5f1aa0b9d8580637"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/docs-CMakeLists.txt.patch",
+      "path": "packages/clamav/docs-CMakeLists.txt.patch",
+      "bytes": 372,
+      "sha256": "d6199f39ae3740c0afd91bce12e216e5dc91b0f924c34c9e926a21f06ca84fb6"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/fix-hardcoded-paths.patch",
+      "path": "packages/clamav/fix-hardcoded-paths.patch",
+      "bytes": 11978,
+      "sha256": "4a42d85c38b1504cf0fe1870d121434336ace31163db509a21b5a02e5474a6a3"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/freshclam.conf.in",
+      "path": "packages/clamav/freshclam.conf.in",
+      "bytes": 370,
+      "sha256": "cf2a310876152da48f5a81954f38c3b79c2ca3d28be67e718d6515ce55b381de"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/libfreshclam-CMakeLists.txt.patch",
+      "path": "packages/clamav/libfreshclam-CMakeLists.txt.patch",
+      "bytes": 367,
+      "sha256": "317f97b666dd46aba5b9cc73e08cea34d170df6c18aa3b27d5b1b26cf334cfd1"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/no-c89.patch",
+      "path": "packages/clamav/no-c89.patch",
+      "bytes": 447,
+      "sha256": "6726973e196c0a75bb444450306b1c6ed131c001d6d5ea6cd0873a698e296e64"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/no-inline-cli_dbgmsg.patch",
+      "path": "packages/clamav/no-inline-cli_dbgmsg.patch",
+      "bytes": 824,
+      "sha256": "555860e6c0f3b318c3a3e838be62de114d0b21b6cb70e59801b20788b8ce5b5f"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/no-link-resolv.patch",
+      "path": "packages/clamav/no-link-resolv.patch",
+      "bytes": 540,
+      "sha256": "d8ffbcc0727a32b53bd29d514e3ea2d0539a76c5911dabd517b508e1fd39bcfa"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/no-lutimes.patch",
+      "path": "packages/clamav/no-lutimes.patch",
+      "bytes": 431,
+      "sha256": "f6d36b0bd10b17a07cb8542060d789e6a4352a1d9236b17b13cb3c7500f8d6d0"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/clamav/syncfs.c",
+      "path": "packages/clamav/syncfs.c",
+      "bytes": 160,
+      "sha256": "56cc86119a233d71320fbc7133d9e512455b01338f887c88be9f10417458c70d"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/scripts/properties.sh",
+      "path": "scripts/properties.sh",
+      "bytes": 92447,
+      "sha256": "af3fc8006fa45814cbfb5c8f59e80fdf1c4a551fb1bd047b641a228fff892932"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/scripts/build/setup/termux_setup_rust.sh",
+      "path": "scripts/build/setup/termux_setup_rust.sh",
+      "bytes": 1373,
+      "sha256": "7bd4f4748b83a9c7b2c199f4c697b538e61d86d56732c0da0bde7cc40c8fc603"
+    },
+    {
+      "url": "scripts/build/termux_setup_rust.sh",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/scripts/build/setup/termux_setup_cmake.sh",
+      "path": "scripts/build/setup/termux_setup_cmake.sh",
+      "bytes": 1912,
+      "sha256": "b2c8133693a155e50d131324a3d1844e298296b39a42efebeaa07d541eca451b"
+    },
+    {
+      "url": "scripts/build/setup/termux_setup_toolchain.sh",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/json-c/build.sh",
+      "path": "packages/json-c/build.sh",
+      "bytes": 604,
+      "sha256": "bfc00f467dfb35664fcc3486151913cc8986fc8110d0e8a08c54ae85e5d8d096"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/libandroid-support/build.sh",
+      "path": "packages/libandroid-support/build.sh",
+      "bytes": 1486,
+      "sha256": "23f10711528bcc66a3a8728d218f43efea8467bfbb7db222796e5f5b89ac0d79"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/libbz2/build.sh",
+      "path": "packages/libbz2/build.sh",
+      "bytes": 1883,
+      "sha256": "a882852dee5a3a2636f3d3185341eabbfa1c0b0936df9a489986772b2e50dc13"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/libc++/build.sh",
+      "path": "packages/libc++/build.sh",
+      "bytes": 1209,
+      "sha256": "69ef19e3e5c312cec3a3536657cea0c8b248d5ee321adf0cb2ab3c48a52536e0"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/libcurl/build.sh",
+      "path": "packages/libcurl/build.sh",
+      "bytes": 1938,
+      "sha256": "bab0c7f2efb54e85e6faf3e4f5f0e756cfd4b2337f298621d3a6cdd2db101863"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/libiconv/build.sh",
+      "path": "packages/libiconv/build.sh",
+      "bytes": 707,
+      "sha256": "62b4d6e9a0da31dba6e78654761172194b27e28370d069718b2f2764729e396b"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/libxml2/build.sh",
+      "path": "packages/libxml2/build.sh",
+      "bytes": 2666,
+      "sha256": "c6da8fa5afae8af97c67d8e62e4f701b7ec6dfff63e5d60d03dc39df0b21cdcd"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/ncurses/build.sh",
+      "path": "packages/ncurses/build.sh",
+      "bytes": 7117,
+      "sha256": "350a65eb4f5d5086d95c2b05db129557c62dbbbf0c5f82ee7163e0de12f4ea34"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/openssl/build.sh",
+      "path": "packages/openssl/build.sh",
+      "bytes": 2313,
+      "sha256": "bd40d1e62064baa49c06bce55c892dbb75fa54b42601da9cc6c4e4e7b0bd8c20"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/pcre2/build.sh",
+      "path": "packages/pcre2/build.sh",
+      "bytes": 1313,
+      "sha256": "1f26e90ba9f58ed6ae62805fca4205f1b86b51216fe59c9b0d95b5feac1cdd76"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/zlib/build.sh",
+      "path": "packages/zlib/build.sh",
+      "bytes": 988,
+      "sha256": "9edf6e044f5ca08c91bde6e6b0d99c2569ba0f6bbbc57700bb9a0c5b3b4c27ec"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/rust/build.sh",
+      "path": "packages/rust/build.sh",
+      "bytes": 12816,
+      "sha256": "9104d379e7296ba83c2c3a706d3a34c369ef4079507f5e86acf9721a2284d80d"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/scripts/build/termux_step_setup_toolchain.sh",
+      "path": "scripts/build/termux_step_setup_toolchain.sh",
+      "bytes": 1297,
+      "sha256": "f00f27f9b6af82fe6f46769a38135807f2745bdd37867ddfea4a0b7d3bf8e2bd"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/scripts/build/termux_step_setup_variables.sh",
+      "path": "scripts/build/termux_step_setup_variables.sh",
+      "bytes": 11205,
+      "sha256": "d991368371c6f88c69049eefed25e3db0f1afdda6df7e2a1de7af2579dbba45d"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/libandroid-glob/build.sh",
+      "path": "packages/libandroid-glob/build.sh",
+      "bytes": 930,
+      "sha256": "d21990594578e13a1b792508e023c9b385fd837c7f2ac0b851ada50a5c953132"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/packages/libicu/build.sh",
+      "path": "packages/libicu/build.sh",
+      "bytes": 1518,
+      "sha256": "400ce1208f3c046b20a3875abbb3a3a17eefede53163bae9eab4032c8f322769"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/termux/termux-packages/12b5f6165976ce4e626aa4485820bb6787079654/scripts/build/termux_step_patch_package.sh",
+      "path": "scripts/build/termux_step_patch_package.sh",
+      "bytes": 1678,
+      "sha256": "9aac97b26c181cedb3767619ae1750357874b67f9fd59785738eff754302e40f"
+    }
+  ]
+}

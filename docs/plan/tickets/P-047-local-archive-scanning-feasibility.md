@@ -43,8 +43,9 @@ and [CMake entry](https://raw.githubusercontent.com/Cisco-Talos/clamav/clamav-1.
 expose the libclamav-only/interpreter seam and require CMake>=3.17 and Rust. Engine
 dependencies include OpenSSL,zlib,bzip2,libxml2,PCRE2,Iconv and JSONC. Termux uses
 additional Android patches, support libraries and a syncfs shim; full patch bodies
-and an immutable recipe commit were unavailable through the source tool. There is
-no established APK dependency closure from this source recipe alone.
+and an immutable recipe commit were initially unavailable through the source tool.
+The follow-up below freezes them and verifies sequential source application.
+There is still no established APK dependency closure from the recipe alone.
 
 The current archive parser admits at most16MiB input,2MiB HTML,256parts and512links.
 Existing B-4 archive behavior and privacy limitations remain authoritative. Current
@@ -128,6 +129,17 @@ to establish feasibility. Require current external `.sign` verification with an
 app-owned trust store, reject unsigned/legacy fallback, missing companion signatures,
 incompatible functionality, partial files and rollback. A hash is integrity metadata,
 not update authority. Trust-root rotation needs a reviewed app/update mechanism.
+Exact1.5.4 source supplies `certs/clamav.crt`, PEM SHA256
+60200e4b4b1b1b7257bb4550487aeb142034341f3300a8526e77a3134a940e9d and certificate
+SHA256 fingerprint6B3D4E1B5E26318C0BB6A22FB1206D287FA3FB0C5FE34EEBBF8613954F8A64A7.
+Lib-only does not install it; provision an exact owned trust directory explicitly.
+The companion path is `<name>-<authenticated-CVD-version>.cvd.sign` beside the CVD.
+`cl_cvdverify_ex(..., ownedCertDir, CL_DB_FIPS_LIMITS)` requires external verification
+without legacy fallback. Applying that same flag to engine loading also disables
+`.fp` and MD5/SHA1 trust methods; separate immutable-generation authentication from
+the engine-load policy and test both. No definition/container companion was acquired
+or authenticated in this source gate. See the [source closure report](../../verification/P-047-source-closure/report.md)
+for exact source, root identity/validity, policy and memory limitations.
 The [upstream1.5 signing explanation](https://blog.clamav.net/2025/10/clamav-150-released.html)
 documents the new external-signature path and the legacy fallback when absent.
 
@@ -233,18 +245,38 @@ ordinary user: **CMake4.4.4 is available**. Snap confinement was a sandbox limit
 not a missing host installation. Android NDK/Rust targets and frozen port dependency
 closure remain unestablished; no scanner build or toolchain installation occurred.
 
-Existing P-036 documentation identifies the shipped four native ABIs and accurately
-limits emulated16KiB evidence. It does not validate this new engine. Expected digests
-in the source receipt have not been calculated locally; Termux master patch bodies
-and commit remain unfrozen because the source-tool fetch failed. No Android library
-size, memory, full-generation size, scan coverage/latency or cancellation measurement
-is presently available. Planned checks above remain planned.
+Follow-up source-only closure froze Termux commit
+12b5f6165976ce4e626aa4485820bb6787079654 and all nine patch bodies/recipe helpers.
+The official63,702,396-byte ClamAV1.5.4 source tar was downloaded within128MiB/120s
+bounds; calculated SHA256
+1af1117a228f1b5bc7fa91a0dabc37848a99e7d25188e9be8043332ce721dfd3 matches the
+immutable recipe. Nine patches apply sequentially in actual sorted recipe order to
+a fresh selected-source copy, with offsets and three fuzz2 hunks recorded. Literal
+path tokens remain unadopted; this is source-operation evidence, not a configured
+Android build or independent source-signature proof. Cargo.lock pins291 packages,
+with290 vendored manifests and highest declared MSRV1.87.0. Local host Rust1.88 is
+above that metadata floor; no Android target is installed. Termux's NDKr29/API24/
+CMake4.4.2/Rust1.97.1 context is not pURL API26 verification. Dependency recipes and
+their hashes are frozen, but target sources/binaries/transitive ELF closure remain
+unestablished. No installation, compile, scanner execution or full feed acquisition
+ran. Durable [report](../../verification/P-047-source-closure/report.md) and
+[manifest](../../verification/P-047-source-closure/manifest.json); raw receipts under
+`.scratch/P-047-port-closure-1/`.
+
+P-036's four-native-ABI and limited emulated16KiB records do not validate this new
+engine. No Android library size, RAM, full-generation size, scan coverage/latency or
+cancellation measurement is presently available. Runtime checks remain planned.
 
 **Executable now:** the saved read-only inventory and documentation/link checks.
 **Next native executable experiment, currently unavailable locally:** the pinned
-standalone API26 JNI tiny-rule load/scan from steps1–3. It needs an Android NDK,
-Android Rust targets, frozen port patches/dependencies and the owner's heavy-job
-slot. Host CMake was verified above; the missing prerequisites were not bootstrapped.
+standalone API26x86_64 lib-only interpreter/JNI configure/link and target ELF/API/
+dependency/alignment checks, then separately arm64 cross-link and actual API26 tiny
+scan. It needs a pinned NDK, Android Rust targets, bounded target dependency builds
+and the orchestrator's heavy slot. Force locked/offline Cargo, explicit target
+library/feature/license receipts and documented cross-run assumptions; a recipe
+`test_run_result=0` override is not runtime evidence. Stop at the first actual missing
+API/library/patch rather than broaden a port loop. Host CMake works; missing Android
+prerequisites were not bootstrapped. A compiler smoke is not engine feasibility.
 The YARA alternative has documented source,
 Android recipe and API evidence only; it is not a verified lightweight Android
 scanner and no curated subset has passed a coverage or resource test. If the full
@@ -255,7 +287,14 @@ raising limits requires that decision; this ticket does neither automatically.
 
 ## Review and completion
 
-In progress. Parent orchestrator integrates the ticket and selects the next bounded
-execution using its one heavy slot. No reviewer verdict has been generated for this
-ticket; proposal and final implementation review gates remain applicable. This stage
-does not pick a transfer protocol, project license, targeted subset or product caps.
+In progress. Fresh-context Astra/high `/root/scanner_source_closure_review`
+**APPROVE** for the three-file source-only closure, reviewed diff SHA256
+4bf84414cb64dcc38984843ec7358d7627302e7ebaa4426fb52fda41a7b43b85.
+Actual [report](../../verification/P-047-source-closure-review/report.md) and
+[manifest](../../verification/P-047-source-closure-review/manifest.json) preserve
+the independent checks and verdict. No blockers or required missing checks for
+that bounded source gate; all Android/scan/feed/resource/owner gates remain open.
+This post-review record changes no reviewed source claim or acceptance checkbox.
+Parent orchestrator selects the next bounded execution using its one heavy slot.
+Proposal and final production review gates remain applicable. This stage does not
+pick a transfer protocol, project license, targeted subset or product caps.

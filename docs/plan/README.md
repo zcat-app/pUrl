@@ -101,3 +101,5 @@ board; each ticket owns its status, and Git records its history.
 - [P-034: Test bounded archive link extraction and native selection](tickets/P-034-archive-links-feasibility.md).
 
 - [P-035: Open saved-page links online only after explicit confirmation](tickets/P-035-archive-online-links.md).
+
+- [P-037: Save bookmark edits atomically and use visible drafts](tickets/P-037-bookmark-editing.md).

@@ -1,7 +1,7 @@
 ---
 id: P-037
 title: Save bookmark edits atomically and use visible drafts
-status: in-review
+status: done
 kind: feature
 blocked_by: []
 spec_refs: [../../SPEC.md#d-1-data-preservation, ../../SPEC.md#d-2-bookmark-editing, ../../SPEC.md#u-1-language-choice]
@@ -93,7 +93,7 @@ shared extras, existing topic trimming and last-successful-Save timestamp semant
 - [x] Save/Copy/Visit validate HTTP(S)+host locally and preserve entered URL identity; Name gates only Save.
 - [x] Copy/Visit use visible URL without saving, retain existing availability, and Visit remains explicit ordinary routing.
 - [x] Draft fields, original identity/mode and failure feedback survive Activity recreation; Delete targets original identity.
-- [ ] Required independent implementation review and integration are complete (D-1 preservation regressions and required validation have passed).
+- [x] Required independent implementation review and integration are complete (D-1 preservation regressions and required validation have passed).
 
 ## Verification
 
@@ -250,3 +250,12 @@ or source/Git mutations. Actual verdict/evidence are in ignored
 
 Executable and SPEC identities remain unchanged after approval; only this review
 outcome/integration bookkeeping is added. Root integrates locally; no push.
+
+## Local completion — 2026-10-08
+
+Reviewed implementation was squashed locally at
+`9906d066eb18b86e5515c6fd7d3916922474ca83` and local main fast-forwarded.
+Integrated executable/SPEC identities exactly match the approved snapshot.
+Acceptance, required checks and independent review are complete. No push, release
+or distribution signing. This completion bookkeeping changes no executable or
+product-spec text.

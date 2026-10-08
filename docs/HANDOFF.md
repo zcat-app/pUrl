@@ -1,3 +1,26 @@
+# Bookmark completion — 2026-10-08
+
+P-037 implements the explicitly approved D-2 amendment and is complete locally at
+`9906d066eb18b86e5515c6fd7d3916922474ca83`; main fast-forwarded, no push.
+Fresh independent Astra/high review `/root/bookmark_implementation_review` returned
+APPROVE with no blockers/missing required checks. Exactly27 focused device cases
+and222 JVM cases pass; assembly/lint0errors/268warnings. Atomic rename/conflict
+refusal, visible-draft Copy/Visit and recreation are covered, including actual
+list-row launch/return and a local viewer/Back/recreated Save. API36/x86_64 only;
+no broad network, power-loss or minimum-API claim. Reviewed source
+`b2b40473001bdef70952c5a280360d20a1c92d4d7c7f2899ec338b1a76169c73`.
+See [the authoritative ticket](plan/tickets/P-037-bookmark-editing.md).
+
+P-035 remains complete. P-036 compatibility investigation continues in its
+isolated checkout: API26 Chrome69 reached the unchanged POST smoke but failed
+capture; test-only diagnostic confirms absent injection hooks in the committed
+document without identifying parse/runtime/timing cause. Current suite selector
+repair addresses observed AGP comma truncation and ordinary-probe isolation.
+No API26 POST/ARM/strict16KiB pass is claimed. All owned emulators stopped before
+review; retained5/6GiB caps,6144MiB admission and Intel-only hardware rendering.
+Continue authorized orchestration, one heavy job, no root/host settings/push.
+Older pending-bookmark continuation below is historical.
+
 # Current continuation — 2026-10-08
 
 P-035 is complete and locally integrated at `021ef3ee540a121d10a2189cd11870acabca24b2`,

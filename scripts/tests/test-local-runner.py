@@ -94,6 +94,7 @@ elif 'logcat' in args:
     if 'PurlCoverage:I' in args: (state / 'diagnostics-captured').touch()
     if 'ActivityManager:I' in args: (state / 'ui-diagnostics-captured').touch()
     if 'PurlCompatibility:I' in args: (state / 'compatibility-diagnostics-captured').touch()
+    if 'PurlScannerIsolation:I' in args: (state / 'scanner-diagnostics-captured').touch()
 ''')
         self.write("jdk/bin/java", "#!/bin/sh\necho 'java.specification.version = 25' >&2\n")
         self.write("gradlew", r'''#!/usr/bin/env python3
@@ -144,7 +145,8 @@ if connected:
         source = (state / 'app/src/compatibility/java/crypto/crab/app/purl/CompatibilitySuite.java').read_text()
         cases = re.findall(r'"(crypto[.]crab[.]app[.]purl[.][A-Za-z0-9_.]+#[A-Za-z0-9_]+)"', source)
     elif ('TorNativeCompatibilityTest#' in selection or 'DeviceCompatibilityTest#' in selection
-          or 'HiddenRouteWebViewTest#' in selection):
+          or 'HiddenRouteWebViewTest#' in selection
+          or 'ScannerIsolationTest#' in selection):
         cases = [selection]
     else:
         cases = ['fixture.Test#example']
@@ -186,6 +188,7 @@ esac
         self.env.pop('PURL_MIN_AVAILABLE_MIB', None)
         self.env.pop('PURL_TEST_GPU', None)
         self.env.pop('PURL_COMPATIBILITY_PRETEST', None)
+        self.env.pop('PURL_SCANNER_EXPECTED_SDK', None)
         for key in tuple(self.env):
             if key.startswith('ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.'):
                 self.env.pop(key)
@@ -341,6 +344,70 @@ esac
                      'xml-extra', 'xml-duplicate'):
             with self.subTest(mode=mode):
                 result = self.run_fixture(mode, profile='--hidden-routes')
+                self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
+
+    def scanner_cell(self):
+        self.env['PURL_SCANNER_EXPECTED_SDK'] = '26'
+        self.write('scripts/test-scanner-isolation.init.gradle', '// fixture source-set hook\n')
+
+    def test_scanner_profile_selects_exact_cell_and_captures_before_cleanup(self):
+        self.scanner_cell()
+        result = self.run_fixture('success', profile='--scanner-isolation')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        for phase in ('build', 'device'):
+            args = (self.root / (phase + '-args')).read_text().splitlines()
+            self.assertIn('scripts/test-scanner-isolation.init.gradle', args)
+            self.assertIn('-PpurlScannerIsolation=true', args)
+        effective = json.loads((self.root / 'effective-instrumentation-args.json').read_text())
+        self.assertEqual('crypto.crab.app.purl.scannerisolation.ScannerIsolationTest#'
+                         'descriptorsPathsScratchAndNumericNetworkAreMeasured', effective['class'])
+        self.assertEqual('true', effective['purlScannerIsolation'])
+        self.assertEqual('26', effective['purlScannerIsolationExpectedSdk'])
+        self.assertTrue((self.root / 'scanner-diagnostics-captured').exists())
+        self.assertIn('crypto.crab.app.purl.scannerisolation', (self.root / 'force-stopped').read_text())
+
+    def test_scanner_missing_invalid_or_conflicting_cell_refuses_before_build(self):
+        for sdk in ('', '25', '37', '26,class=other'):
+            with self.subTest(sdk=sdk):
+                self.env['PURL_SCANNER_EXPECTED_SDK'] = sdk
+                result = self.run_fixture('success', profile='--scanner-isolation')
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn('PURL_SCANNER_EXPECTED_SDK', result.stderr)
+                self.assertFalse((self.root / 'build-called').exists())
+                self.assertFalse((self.root / 'emulator.pid').exists())
+        self.scanner_cell()
+        self.env['ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.class'] = 'fixture.Other'
+        result = self.run_fixture('success', profile='--scanner-isolation')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('Scanner isolation selection owns class', result.stderr)
+        self.assertFalse((self.root / 'build-called').exists())
+
+    def test_scanner_missing_hook_refuses_before_build(self):
+        self.env['PURL_SCANNER_EXPECTED_SDK'] = '26'
+        result = self.run_fixture('success', profile='--scanner-isolation')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('Scanner isolation source-set init script unavailable', result.stderr)
+        self.assertFalse((self.root / 'build-called').exists())
+        self.assertFalse((self.root / 'emulator.pid').exists())
+
+    def test_scanner_guest_mismatch_refuses_instrumentation_and_stops_emulator(self):
+        self.scanner_cell()
+        self.env['PURL_SCANNER_EXPECTED_SDK'] = '36'
+        result = self.run_fixture('success', profile='--scanner-isolation')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('Guest SDK differs from required scanner isolation cell', result.stderr)
+        self.assertFalse((self.root / 'device-called').exists())
+        self.assertTrue((self.root / 'scanner-diagnostics-captured').exists())
+
+    def test_scanner_wrong_missing_stale_or_skipped_results_refuse_success(self):
+        self.scanner_cell()
+        for mode in ('xml-wrong-method', 'xml-empty', 'xml-stale', 'xml-lied-skip',
+                     'xml-extra', 'xml-duplicate', 'xml-no-report'):
+            with self.subTest(mode=mode):
+                # Avoid an earlier synthetic report satisfying a missing-output case.
+                reports = self.root / 'app/build/outputs/androidTest-results/connected/debug'
+                if reports.exists(): shutil.rmtree(reports)
+                result = self.run_fixture(mode, profile='--scanner-isolation')
                 self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
 
     def test_xml_failure_is_not_hidden_by_successful_gradle_exit(self):

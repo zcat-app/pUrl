@@ -6,12 +6,19 @@ repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo_dir"
 mode=${1:---full}
 case "$mode" in
-    --check|--smoke|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes) ;;
-    *) echo "Usage: $0 [--check|--smoke|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes]" >&2; exit 2 ;;
+    --check|--smoke|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes|--scanner-isolation) ;;
+    *) echo "Usage: $0 [--check|--smoke|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes|--scanner-isolation]" >&2; exit 2 ;;
 esac
 [[ $# -le 1 ]] || { echo "Only one mode is supported." >&2; exit 2; }
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
+if [[ "$mode" == --scanner-isolation ]]; then
+    scanner_expected_sdk=${PURL_SCANNER_EXPECTED_SDK:-}
+    [[ "$scanner_expected_sdk" == 26 || "$scanner_expected_sdk" == 36 ]] || fail "PURL_SCANNER_EXPECTED_SDK must identify the scanner isolation cell (26 or 36)."
+    for key in class annotation notAnnotation; do
+        [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "Scanner isolation selection owns $key; remove conflicting instrumentation filter."
+    done
+fi
 compatibility=false
 compatibility_profile=regular
 compatibility_args=()
@@ -141,6 +148,10 @@ cleanup() {
             timeout 5 "$adb" -s "$serial" logcat -d -v threadtime \
                 -s PurlHidden045:I AndroidRuntime:E > "$run_dir/hidden-route-logcat.txt" 2>&1 || true
         fi
+        if [[ "$mode" == --scanner-isolation ]]; then
+            timeout 5 "$adb" -s "$serial" logcat -d -v threadtime \
+                -s PurlScannerIsolation:I AndroidRuntime:E > "$run_dir/scanner-isolation-logcat.txt" 2>&1 || true
+        fi
         if [[ "$compatibility" == true ]]; then
             timeout 5 "$adb" -s "$serial" logcat -d -v threadtime \
                 -s PurlCompatibility:I AndroidRuntime:E > "$run_dir/compatibility-logcat.txt" 2>&1 || true
@@ -204,6 +215,10 @@ if [[ "$mode" == --hidden-routes ]]; then
     [[ -f scripts/test-hidden-routes.init.gradle ]] || fail "Hidden-route source-set init script unavailable."
     gradle+=(--init-script scripts/test-hidden-routes.init.gradle)
     unit_test_args+=(--tests crypto.crab.app.purl.hiddenroutes.HiddenRouteBrokerTest)
+fi
+if [[ "$mode" == --scanner-isolation ]]; then
+    [[ -f scripts/test-scanner-isolation.init.gradle ]] || fail "Scanner isolation source-set init script unavailable."
+    gradle+=(--init-script scripts/test-scanner-isolation.init.gradle -PpurlScannerIsolation=true)
 fi
 if [[ "$compatibility" == true ]]; then
     [[ -f scripts/test-compatibility.init.gradle ]] || fail "Compatibility source-set init script unavailable."
@@ -299,6 +314,17 @@ if [[ "$compatibility" == true ]]; then
     timeout 5 "$adb" -s "$serial" shell am force-stop crypto.crab.app.purl.test
 fi
 
+if [[ "$mode" == --scanner-isolation ]]; then
+    scanner_guest_sdk=$(timeout 5 "$adb" -s "$serial" shell getprop ro.build.version.sdk | tr -d '\r')
+    scanner_guest_abi=$(timeout 5 "$adb" -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')
+    [[ "$scanner_guest_sdk" == "$scanner_expected_sdk" ]] || fail "Guest SDK differs from required scanner isolation cell."
+    [[ "$scanner_guest_abi" == x86_64 ]] || fail "Scanner isolation emulator cell requires actual x86_64."
+    python3 scripts/compatibility-page-size.py "$adb" "$serial" "$run_dir" initial --expected 4096 > "$run_dir/scanner-isolation-page-size.txt"
+    printf 'sdk=%s\nabi=%s\n' "$scanner_guest_sdk" "$scanner_guest_abi" > "$run_dir/scanner-isolation-cell.txt"
+    timeout 5 "$adb" -s "$serial" shell am force-stop crypto.crab.app.purl.scannerisolation
+    timeout 5 "$adb" -s "$serial" shell am force-stop crypto.crab.app.purl.scannerisolation.test
+fi
+
 echo "Phase 3: connected tests ($mode); emulator stops on completion or failure."
 test_args=()
 if [[ "$compatibility" == true ]]; then
@@ -321,6 +347,10 @@ elif [[ "$mode" == --tor-coverage ]]; then
 elif [[ "$mode" == --hidden-routes ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.hiddenroutes.HiddenRouteWebViewTest#nativeHostnameAdmissionPrecedesLoopbackForwarding'
                 '-Pandroid.testInstrumentationRunnerArguments.purlHiddenRouteProbe=true')
+elif [[ "$mode" == --scanner-isolation ]]; then
+    test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.scannerisolation.ScannerIsolationTest#descriptorsPathsScratchAndNumericNetworkAreMeasured'
+                '-Pandroid.testInstrumentationRunnerArguments.purlScannerIsolation=true'
+                "-Pandroid.testInstrumentationRunnerArguments.purlScannerIsolationExpectedSdk=$scanner_expected_sdk")
 else
     # Isolated probes have separate profiles and must not share a process with the regular suite.
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.tor.IsolatedTorProbe')
@@ -354,8 +384,8 @@ tests = failures = errors = skipped = 0
 classes = set()
 cases = []
 for report in reports:
-    if sys.argv[2] == '--hidden-routes' and report.stat().st_mtime_ns < int(sys.argv[3]):
-        raise SystemExit('ERROR: Stale hidden-route device report.')
+    if sys.argv[2] in ('--hidden-routes', '--scanner-isolation') and report.stat().st_mtime_ns < int(sys.argv[3]):
+        raise SystemExit('ERROR: Stale focused device report.')
     root = ET.parse(report).getroot()
     classes.update(case.get('classname', '') for case in root.iter('testcase'))
     cases.extend(root.iter('testcase'))
@@ -374,6 +404,12 @@ if sys.argv[2] == '--hidden-routes':
             or cases[0].get('name') != 'nativeHostnameAdmissionPrecedesLoopbackForwarding'
             or any(cases[0].find(tag) is not None for tag in ('failure', 'error', 'skipped'))):
         raise SystemExit('ERROR: The exact hidden-route device discriminator was not executed.')
+if sys.argv[2] == '--scanner-isolation':
+    if (classes != {'crypto.crab.app.purl.scannerisolation.ScannerIsolationTest'} or tests != 1
+            or len(cases) != 1
+            or cases[0].get('name') != 'descriptorsPathsScratchAndNumericNetworkAreMeasured'
+            or any(cases[0].find(tag) is not None for tag in ('failure', 'error', 'skipped'))):
+        raise SystemExit('ERROR: The exact scanner isolation discriminator was not executed.')
 print(f'Device results: {tests} tests, {failures} failures, {errors} errors, {skipped} skipped.')
 if tests == 0 or failures or errors or skipped:
     raise SystemExit('ERROR: Selected device checks did not all pass; inspect individual XML outcomes.')

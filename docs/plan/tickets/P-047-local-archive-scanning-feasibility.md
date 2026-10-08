@@ -164,6 +164,53 @@ pending cleanup exclude backups and must not evict user archives silently.
 
 ## Implementation and test plan
 
+### Earlier isolation discriminator after prerequisite execution
+
+The pinned NDKr29 and isolated Rust1.88/x86_64 Android target are now provisioned
+only in ignored scratch. JSON-C0.19, zlib1.3.2, bzip2 1.0.8 and libiconv1.18 have
+actual static-PIC API26 target builds and owned-prefix receipts. These are
+prerequisites, not ClamAV/JNI or scanning results. The initial Snap CMake launcher
+escaped the resource scope; retain that invalid resource measurement. A direct,
+pinned installed CMake executable and per-compiler scope assertions corrected it;
+the relevant builds then passed within the unchanged limits.
+
+Before larger engine builds, test the process/filesystem premise. Exact1.5.4 public
+`cl_load` and external authentication use paths, sibling signatures and a certificate
+directory. Its HTML/MIME parsers create and reopen temporary files even with memory
+input. Internal CVD descriptor streaming/`cli_dbio` are adaptation seams, not an
+existing public descriptor-only loader. [API26 isolated-app policy](https://android.googlesource.com/platform/system/sepolicy/+/android-8.0.0_r1/private/isolated_app.te)
+and [API36 policy](https://android.googlesource.com/platform/system/sepolicy/+/android16-release/private/isolated_app_all.te)
+allow supplied app-data descriptor operations while forbidding file opening;
+app-data create rules exclude isolated services. `Context.getCacheDir()` returns
+package cache rather than proving isolated-UID writable scratch. These source facts
+predict a mismatch; vendor/runtime results remain unmeasured.
+
+Run one small diagnostic APK with plain Application, owner INTERNET permission and
+one non-exported isolated Service, before proceeding with broad port work. Use only
+owned synthetic no-backup fixtures below16KiB, bounded result8KiB, one transaction,
+10-second owner deadline, no sockets/resource-opening broker delegated to the worker
+and no public/private destination. Positive controls prove owner file operations,
+exact supplied RO-descriptor reads and separate supplied RW-descriptor writes.
+Independently record absolute/proc-FD definition reopen, sibling/certificate lookup,
+cache/scratch mkdir/create/reopen and directory-FD-path attempts. Owned numeric
+IPv4/IPv6 loopback TCP/UDP fixtures must establish owner-positive receipts beside
+isolated native socket-creation errno. Require EACCES/EPERM at creation in this
+selected gate; close and record an unexpectedly created socket, fail the hypothesis
+and reassess rather than inferring later connect/send containment. Those later
+calls are not measured. Unavailable IPv6 is not a negative pass.
+Record SDK/ABI/page size/UID/domain where readable and bounded status/errno only.
+Observe worker/Binder death and descriptor retirement before cleanup/replacement.
+Run API26 and36, under the existing serialized memory guard; clean ordinary APKs
+must exclude diagnostic code afterward. No production or SPEC change is selected.
+
+If descriptor reads pass but required reopen/create paths fail, reassess the
+unmodified public-API isolated-worker approach before further native builds. Compare
+explicit FD/trust/unpacker-I/O adaptation against named targeted coverage; neither
+moving hostile parsing into the network-permitted owner nor disabling unpackers
+silently preserves the chosen contract. Unexpected access requires UID/domain/flag
+investigation. This discriminator does not establish native scan or full-feed
+resources, and its result cannot close the remaining acceptance boxes below.
+
 1. Freeze all Termux Android patch bodies/commit and a verified official1.5.4 source
    tar, dependency/Rust lock/trust-store/license manifest. Establish usable pinned
    NDK and CMake without modifying production dependencies. Stop at an unsupported
@@ -207,8 +254,10 @@ pending cleanup exclude backups and must not evict user archives silently.
    forced crash/OOM, process death, recreation, owned cleanup, blocked replacement
    and UI responsiveness need runtime proof before integration.
 
-**First executable discriminator:** steps1–2 and step3's tiny-rule scan, capped to
-one source version and one standalone harness. If it fails the Android seam, report
+**Next executable discriminator:** the earlier synthetic isolated-service gate
+above, on API26 and36. Only after its filesystem/process premise is resolved may
+steps1–2 and step3's tiny-rule scan proceed, capped to one source version and one
+standalone harness. If that native gate fails the Android seam, report
 the exact missing API/library/patch/toolchain and compare YARA before more port work.
 If it passes, standard-generation load is the next independent resource discriminator.
 If that fails, the owner must choose explicit targeted coverage versus a different
@@ -267,8 +316,8 @@ P-036's four-native-ABI and limited emulated16KiB records do not validate this n
 engine. No Android library size, RAM, full-generation size, scan coverage/latency or
 cancellation measurement is presently available. Runtime checks remain planned.
 
-**Executable now:** the saved read-only inventory and documentation/link checks.
-**Next native executable experiment, currently unavailable locally:** the pinned
+**At that source-only checkpoint:** the saved read-only inventory and documentation/link checks were executable.
+**Planned next native experiment at that checkpoint, then unavailable locally:** the pinned
 standalone API26x86_64 lib-only interpreter/JNI configure/link and target ELF/API/
 dependency/alignment checks, then separately arm64 cross-link and actual API26 tiny
 scan. It needs a pinned NDK, Android Rust targets, bounded target dependency builds
@@ -285,6 +334,46 @@ scope/rule set with stated exclusions and limits, or retain full-definition cove
 and choose different supported resource/device requirements. Reducing rules or
 raising limits requires that decision; this ticket does neither automatically.
 
+### Executed prerequisites and earlier platform gate, 2026-10-08
+
+Scratch-only NDKr29 and isolated Rust1.88 Android x86_64 are provisioned. Four
+static-PIC API26 prerequisite libraries completed; no ClamAV/JNI or official-feed
+scan ran. Initial Snap CMake escaped its resource scope; that measurement is
+invalid and preserved. Direct pinned installed CMake plus per-compiler cgroup
+assertions corrected the applicable builds. No host SDK/global Rust change.
+
+The new opt-in `--scanner-isolation` platform discriminator passed its exact single
+method on API26 and36, actual x86_64/4KiB, without skips. Passed-descriptor
+read/fstat/dup/seek and separate RW output worked. Private absolute reopen and named
+scratch operations failed (EACCES on26, ENOENT on36); proc-FD reopen returned EACCES
+on both. Cache File return was not writable scratch. Optional directory-FD send
+failed independently with DeadObjectException; the same worker completed baseline
+controls, so alias operations remain unmeasured, not denial proof. Native IPv4/IPv6
+TCP/UDP creation returned EACCES in all four cells beside owner-positive receipts.
+Connect/send after creation are not measured. Descriptor EOF, explicit worker
+retirement ack, Binder death and PID disappearance preceded owned cleanup.
+
+Actual debug/test assembly,239 JVM tests and lint passed. Earlier diagnostic
+compile/public-SDK/minimum-API failures are preserved; API-version audit and real
+API26 execution followed correction. Eleven runner fixture checks passed (five
+scanner selection/result cases and six existing admission/cleanup/exclusion cases).
+A host-GPU emulator startup crashed before instrumentation. Existing GPU auto then
+selected SwiftShader on both passed cells; no hardware/battery/scanner performance
+claim follows. Resource bounds/admission remained unchanged, no OOM occurred, and
+the runner stopped its emulator after every cell. Fresh clean normal debug/test/
+unsigned-release assembly and actual DEX/resource/APK-manifest exclusion passed.
+No signing, publication, production source or SPEC change occurred.
+
+The [runtime report](../../verification/P-047-isolation-discriminator/report.md)
+and [manifest](../../verification/P-047-isolation-discriminator/manifest.json)
+bind exact observations and evidence/artifact identities. Raw failed/passed logs
+and compiler receipts remain ignored under `.scratch/P-047-isolation-root-1/` and
+`.scratch/P-047-root-prereq-1/`. The unmodified public-ClamAV/private-directory
+isolated-worker premise failed these two platform cells. Reassess explicit
+FD/trust/unpacker-I/O adaptation versus a separately named targeted scanner before
+remaining full-engine builds. No alternative or coverage reduction is adopted;
+all remaining full-scanner acceptance boxes stay open.
+
 ## Review and completion
 
 In progress. Fresh-context Astra/high `/root/scanner_source_closure_review`
@@ -298,3 +387,16 @@ This post-review record changes no reviewed source claim or acceptance checkbox.
 Parent orchestrator selects the next bounded execution using its one heavy slot.
 Proposal and final production review gates remain applicable. This stage does not
 pick a transfer protocol, project license, targeted subset or product caps.
+
+
+Fresh-context Astra/high `/root/scanner_isolation_gate_review` **APPROVE** for the
+15-file synthetic isolated-service/runner/evidence gate, reviewed diff SHA256
+02c0e3e6a7e58b8ac01d25d5a87e52dd6df01a8f5d9cbd448aff76fe932e7a64,
+base52aba74535af9ddf2fbbb0e29b13e987104f114a. Actual
+[review](../../verification/P-047-isolation-review/report.md) and
+[manifest](../../verification/P-047-isolation-review/manifest.json) record verdict,
+checks and file identities. No blockers or missing checks for the bounded gate.
+Optional early-setup acquisition cleanup matters if this disposable diagnostic is
+expanded; no executable correction was required or selected. All full scanner,
+product approval and owner decisions remain open. Subsequent edits only record
+this actual review; reviewed executable files are unchanged.

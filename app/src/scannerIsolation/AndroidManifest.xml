@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Owner INTERNET remains for numeric loopback positive controls. No sockets are delegated. -->
+    <application android:name="android.app.Application" android:allowBackup="false"
+        tools:replace="android:name,android:allowBackup">
+        <activity android:name="crypto.crab.app.purl.scannerisolation.ScannerIsolationActivity"
+            android:exported="false" android:label="@string/scanner_isolation_diagnostic"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <service android:name="crypto.crab.app.purl.scannerisolation.ScannerIsolationService"
+            android:process=":scannerIsolation" android:isolatedProcess="true"
+            android:exported="false" />
+    </application>
+</manifest>

@@ -146,6 +146,12 @@ The opt-in `app/src/hiddenRoutes/` source set and `--hidden-routes` runner profi
 check synthetic SOCKS hostname admission against owned loopback fixtures (P-045).
 Its diagnostic Activity/cleartext overlay and test broker are excluded from normal
 APKs; a passing gate does not establish real onion/I2P readiness or DNS containment.
+The opt-in `app/src/scannerIsolation/` and `--scanner-isolation` profile (P-047)
+measure passed synthetic descriptors, private pathname/scratch access and actual
+numeric-loopback socket refusal in a non-exported isolated Service. Require the
+selected actual API26/36 x86_64/4KiB cell, descriptor closure and worker retirement.
+This does not verify ClamAV, definitions or archive scanning. Never distribute it;
+clean ordinary artifacts and verify diagnostic exclusion after opt-in builds.
 P-036 `DeviceCompatibilityTest` requires explicit SDK/64-bit ABI/process-page
 facts and records the real WebView provider/features. `TorNativeCompatibilityTest`
 requires a positive authenticated version/DisableNetwork1/circuit0 response from

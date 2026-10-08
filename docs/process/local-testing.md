@@ -14,6 +14,7 @@ scripts/test-local.sh --release # same limits; non-debuggable release device sui
 scripts/test-local.sh --tor-readiness # isolated real Tor bootstrap/public diagnostic
 scripts/test-local.sh --tor-coverage # isolated local browser/proxy traffic matrix
 scripts/test-local.sh --hidden-routes # opt-in synthetic native hostname policy gate
+PURL_SCANNER_EXPECTED_SDK=36 scripts/test-local.sh --scanner-isolation # synthetic isolated-process filesystem/network seam
 ```
 
 The smoke command is an actual controlled trial, not a simulated execution. It
@@ -327,3 +328,28 @@ This does not run the production suite or establish Tor isolation. See
 [P-019](../plan/tickets/P-019-cdp-gates.md), and
 [P-020](../plan/tickets/P-020-gecko-gates.md), and
 [P-021](../plan/tickets/P-021-purl-fit.md). Do not distribute the lab APKs.
+
+## Opt-in scanner isolation discriminator
+
+`--scanner-isolation` applies `scripts/test-scanner-isolation.init.gradle` with
+`-PpurlScannerIsolation=true` in both build and connected phases. Set
+`PURL_SCANNER_EXPECTED_SDK=26` or `36`; guest admission requires that actual SDK,
+x86_64 and4KiB pages. The separate `.scannerisolation` debug package uses plain
+Application and no backup, retaining owner INTERNET for numeric loopback positive
+controls. A non-exported isolated Service receives only synthetic file descriptors,
+never sockets or a resource-opening broker. The exact single method measures
+passed-descriptor access, private pathname/certificate/scratch operations and
+IPv4/IPv6 TCP/UDP socket-creation refusal with independent owner-positive receipts.
+Unexpected creation fails this selected hypothesis; later connect/send calls are
+not measured. Descriptor EOF,
+Binder death and PID disappearance precede owned-fixture deletion.
+
+The runner rejects conflicting filters and missing/stale/extra/duplicate/skipped
+XML results, saves `scanner-isolation-logcat.txt` before stopping its owned emulator,
+and retains the ordinary memory guard, resource limits and build-first order.
+This is a platform discriminator, not ClamAV/JNI, authenticated definitions,
+archive scanning, scanner coverage or universal vendor isolation verification.
+Never distribute its APK. After opt-in compilation, clean ordinary debug, test
+and release assembly and inspect actual DEX/manifest/resource exclusion before
+using normal APKs; source-set declarations alone cannot prove artifact exclusion.
+See [P-047](../plan/tickets/P-047-local-archive-scanning-feasibility.md).

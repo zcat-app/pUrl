@@ -1,7 +1,7 @@
 ---
 id: P-043
 title: Publish only selected Android projects with preserved and audited history
-status: in-review
+status: done
 kind: investigation
 blocked_by: []
 spec_refs: []
@@ -125,7 +125,7 @@ APK, or change product SPEC.
       exact original dates/messages, unless specifically approved redaction.
 - [x] Candidate source and file modes/blob IDs match the selected original source;
       ignore policy excludes other local projects, secrets and build artifacts.
-- [ ] Fresh independent review and root integration are recorded before done.
+- [x] Fresh independent review and root integration are recorded before done.
 
 ## Verification
 
@@ -297,3 +297,53 @@ contains the history plan. Final candidate, final audit/review and guarded
 parent integration remain pending. No remote publication is authorized by
 this checkpoint. New onion/I2P/archive-sharing/screenshot ideas are planning
 only and are excluded from this committed publication source.
+
+
+## Final audit, review and local integration completion
+
+The final selected source was `ff210373f770b187ccf46b4b42917de833ad717b`,
+including approved P-041/P-042/P-044 and this preparation record. The frozen
+candidate `a0bda806eb928a5fe7d06308738bd52b87f923bd` preserves all51 exact
+pURL mappings (47baseline unchanged), all57 historical tree/identity checks,
+unchanged parent/Samples history and all21 ignore cases. Its public history uses
+`ubuntu5 <zcat-app@tuta.io>`. Final complete object scans found only the same
+seven original and six candidate synthetic fixture objects, zero parent findings,
+no sensitive tracked paths, skipped ZIP members or malformed archives. The
+original unreachable earlier-identity commit remains local, outside publication.
+Pattern/obfuscation limits still apply; no universal secret-absence claim is made.
+
+Fresh Astra/high `/root/history_final_publication_review` returned **APPROVE**
+for the exact candidate and bundle SHA-256
+`cbddeea2a4618aad69a8e05f6ff4b3efa20349d8de0edb8b217a457c40da6069`.
+Actual report and24-file frozen packet are retained under ignored
+`.scratch/P-043-final-review-1/`.
+
+The first live migration preflight stopped before mutation on the existing
+Samples `gradlew.bat` checkout's CRLF bytes versus its unchanged LF Git blob.
+The file was not rewritten. A narrowly scoped operation correction initially
+assumed mode100644; fresh Astra/high `/root/history_migration_review` returned
+**REWORK** because both approved trees and the live file use100755. Root corrected
+that exact guard and verified the complete497-entry read-only preflight plus
+rejection of another path/mode/old blob or non-CRLF content change. Fresh
+Astra/high `/root/history_migration_review_r2` returned **APPROVE** for executable
+SHA-256 `01982502d728019b9f996eb0d61f0c24c8ce75c2b9b73b3c23cf53018c140546`.
+Both actual operation reports and failed/corrected generations remain preserved.
+
+Root executed the approved guarded operation successfully: explicit local bundle
+import, prepared index without checkout, exclusive lock, old-index backup and
+expected-old main update. Parent main advanced to the exact reviewed candidate;
+all497 tracked live entries passed with only the proven existing CRLF conversion.
+Post-install checks passed: parent tracked index/worktree clean, nested HEAD/refs/
+index and all nine worktrees unchanged, Samples untracked files preserved, batch
+raw bytes/metadata and keystore metadata unchanged, no gitlinks/private paths,
+expected parent refs only and fsck successful. Actual completion/phase receipt:
+ignored `.scratch/P-043-final-migration-2/phase.json`. No original working file
+was replaced by the migration.
+
+This status-only documentation follow-up records the completed bounded acceptance;
+it does not change source executables or root policy. Its ordinary commits in
+both retained Git owners are distinct from migration preservation checks. Future
+monorepo commands must still explicitly target the parent, because nested Git
+is deliberately retained. No remote push, release tag, distribution signature
+or publication has occurred. New networking/sharing/screenshot ideas remain
+ignored candidate analysis and are not accepted product behavior.

@@ -1,7 +1,7 @@
 ---
 id: P-039
 title: Bounded create-only bookmark transfer
-status: in-review
+status: done
 kind: feature
 blocked_by: []
 spec_refs: [../../SPEC.md#d-1-data-preservation, ../../SPEC.md#d-2-bookmark-editing, ../../SPEC.md#d-3-local-bookmark-export-and-import, ../../SPEC.md#u-1-language-choice]
@@ -462,3 +462,33 @@ short leaf and both concrete review-1 corrections; all intended physical-selecti
 and immutable/atomic transfer postconditions remain intact. Ticket is in-review.
 The entire tree is frozen for fresh-context Astra/high review-2; no review-2 verdict
 or integration approval is claimed and no further code/test/host/Git work was done.
+
+
+## Independent review2 and local completion — 2026-10-08
+
+Fresh-context independent reviewer /root/bookmark_transfer_review_2 ran with
+gpt-6-astra at high reasoning effort and returned **APPROVE**, with no blocking
+findings or missing required checks. This supersedes the preceding pending-review
+record. Both review1 findings are resolved: bounded ignored-material accounting
+and short-screen control reachability. The reviewer independently ran 21 exact-source
+boundary/reproduction checks and verified all 365 source-manifest entries, the full
+patch hash and exact user-approved D-3 insertion.
+
+Reviewed base 1ec51b3d4b1c318e4a94ece3915daf86fb90da26; full patch
+cedbc300c788b94d380bdfa7af32e3a1d5e415203a3e65e57b19f2c36b4ad403;
+app-source identity b572b0be087fec3abf6e77c09b9a9ee8f19f2354bdf860e9495e14d0cc43a3dc.
+Actual verdict/runtime and sanitized raw evidence are retained in ignored
+.scratch/P-039-review-2. There is no separate reviewer session UUID exposed by the
+collaboration tool; the canonical agent run identifier is recorded above.
+
+Locally integrated at 41b7bf3b80f06ded415ad0678299a5cc3dcfc209 on the original
+checkout and local main. Integration verified identical reviewed/tested app source
+and exact approved SPEC SHA 046b89742e0ffdc1fbff9b110e5bcfa06567f1b2fb1e6f42384a5074af378ade,
+with no intervening executable changes. Final validation is 31/31 exact device
+identities and 229 JVM cases, debug assembly and lint with 0 errors / 273 warnings; actual final
+UI profile 800 × 320 dp / font scale 1.0 landscape. Owned emulator cleanup completed.
+No push, publication or distribution signing.
+
+Broader provider/device coverage, API 26 transfer checks, TalkBack, actual process
+kill recovery and normal portrait remain unverified limitations of this bounded
+change. Neither the short-screen results nor review imply those broader claims.

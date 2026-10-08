@@ -1,3 +1,25 @@
+# Bookmark transfer completion — 2026-10-08
+
+P-039 is complete and locally integrated at
+41b7bf3b80f06ded415ad0678299a5cc3dcfc209; local main fast-forwarded, no push.
+Fresh independent gpt-6-astra/high/fresh-context review2 returned APPROVE, with no
+blockers or missing required checks. Both original blockers were corrected.
+Final exact 31 device cases and 229 JVM cases passed, with assembly and lint with 0 errors /
+273 warnings. Actual final UI profile 800 × 320 dp / font scale 1.0 landscape; broader provider,
+API 26 transfer, TalkBack, process-kill and normal-portrait coverage remain unverified.
+Integration app source matches the reviewed/tested snapshot. See
+[the authoritative ticket](plan/tickets/P-039-bookmark-transfer.md).
+
+Continue the full authorized plan: P-038 cleaner accessibility final profiles/review,
+P-036 published Tor constructor fix and remaining compatibility/runtime/packaging
+checks/review, and topic12 explanations/Undo after explicit SPEC approval. P-038
+final large-font portrait suite (12 tests) and landscape suite (3 tests) have passed; normal-font portrait and
+tablet remain pending. P-036 candidate tor-android 0.4.9.13.2 API 26 native passes; regular 11/13 result retains
+Safe Browsing and archive GET failures. Physical ARM and strict 16 KiB OFF are unavailable.
+Preserve one heavy job, 6144 MiB admission, and 5/6 GiB caps, Intel-only hardware, ordinary UID,
+owned cleanup, fresh independent review and local-only integration. Older records
+below are historical and superseded where their state conflicts with this completion.
+
 # Bookmark completion — 2026-10-08
 
 P-037 implements the explicitly approved D-2 amendment and is complete locally at

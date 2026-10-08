@@ -1,0 +1,166 @@
+# pURL releases from zcat-app/android
+
+This is the prepared local procedure. No distribution APK has been signed or
+published by P-042. Real signing identity, historical exposure clearance and an
+old-to-new installation check remain prerequisites for the first release.
+
+Use one universal APK per stable pURL release. Keep project-independent source
+history but project-specific tags and assets:
+
+| Item | Convention (example, not a selected version) |
+| --- | --- |
+| Repository | `https://github.com/zcat-app/android` |
+| Source directory | `pUrl/` |
+| Tag | `purl-v1.2.0` |
+| Release title | `pURL 1.2.0` |
+| APK | `purl-1.2.0.apk` |
+| Additional public assets | `SHA256SUMS`, `verification.json`, public signing certificate |
+
+GitHub releases reference repository tags; automatically generated source archives
+include the entire repository. The attached APK can contain only pURL. The release
+notes must identify the exact source commit, package, versionCode/versionName,
+certificate SHA-256, APK checksum, validation and unresolved limits.
+[GitHub documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
+
+## Establish the signing identity
+
+Obtain a trusted previously distributed APK and inspect its signature with SDK
+`apksigner verify --verbose --print-certs`. Compare its certificate SHA-256 with
+the existing distribution keystore's public certificate. Enter the keystore
+password locally into a private terminal or Android Studio, never chat, shell
+arguments, checked-in properties, captured agent output or logs. A password manager
+and secure local backup can hold the private material. Public X.509 certificates
+and their SHA-256 digests are publishable; private keys and keystores are not.
+
+Do not assume `purlKeystore.jks` is the correct or safe key merely because it exists.
+Complete the historical-secret audit first. An exposed key needs a deliberate
+identity/update decision; deleting history does not revoke the exposure. Do not
+generate or replace keys as an automatic fallback. If the old APK or trustworthy
+signer baseline is unavailable, record the missing baseline and ask the owner.
+The candidate's certificate cannot establish its own trust.
+
+Local inventory on 2026-10-08 found two previously signed AABs under `app/release/`
+with the same certificate SHA-256
+`90b5e94e6a3cd83188f863ed9b0975e6269b8efcb2d949a82f75d1d1237aa260`.
+An AAB signer may be the upload key rather than the installed application's key;
+this is a public provenance lead, not a confirmed APK update baseline. The existing
+`purlKeystore.jks` reports PKCS12 and exposes no certificate chain with blank
+password input. Its certificate match and secure unlock remain unresolved.
+
+Matching certificates is necessary for the chosen single-signer update flow; it
+does not prove data preservation. Rotation or multiple signers require a separate
+reviewed procedure, especially because API 26 is supported.
+[Android signing and update identity](https://developer.android.com/studio/publish/app-signing).
+
+## Freeze and build the candidate
+
+1. Finish the clean monorepo import and secret rescan before selecting a source
+   commit or tag. Preserve the old/new commit mapping for earlier test evidence.
+   Select a new versionName and strictly increasing versionCode in
+   `pUrl/app/build.gradle`; current baseline is 1.1.1/code 9. The highest previously
+   distributed code must be checked, not inferred from that baseline.
+2. Record the clean full source commit, source-tree hash, dependency catalog and
+   JDK/SDK/provider identities. Build from that source without concurrent edits.
+   Run meaningful JVM, build, lint and release-variant device checks through the
+   [resource-aware runner](local-testing.md); record the limitations of those checks. Its debug-key
+   signed release instrumentation artifacts must stay in a separate evidence area.
+3. Build a fresh **ordinary unsigned** release without any init script or probe
+   property. Root schedules the heavy resource slot. From `pUrl/`, use the wrapper
+   and JDK 25 to clean and assemble `:app:assembleRelease` under the documented
+   runner-equivalent resource limits. Check the ordinary test APK inventory after
+   optional suites if that APK is included in validation evidence. Do not run an
+   unbounded raw Gradle build alongside an emulator.
+4. Stage the unsigned APK in a new ignored/local directory. Verify package
+   `crypto.crab.app.purl`, selected versions, min SDK 26, target 36,
+   `debuggable=false`, `testOnly=false`, no instrumentation manifest and all four
+   current ABIs. Confirm native-library dependency provenance and 64-bit ELF LOAD
+   alignment; ZIP alignment alone does not establish native runtime compatibility.
+   Record its hash. A reused `app/build/outputs/apk/release/app-release.apk` may be
+   the debug-key test artifact: that was observed during P-042 inventory.
+
+## Sign and check the exact output
+
+The operator runs these SDK operations on the frozen unsigned input in a private,
+uncaptured terminal. Use the existing cleared distribution keystore and explicit
+alias. Keep paths and key passwords outside Git. Replace metavariables locally;
+these are instructions, not commands already executed.
+
+```text
+zipalign -P 16 4 UNSIGNED.apk ALIGNED.apk
+apksigner sign --ks EXISTING.jks --ks-key-alias EXISTING_ALIAS --v4-signing-enabled false --out purl-VERSION.apk ALIGNED.apk
+apksigner verify --verbose --print-certs -Werr purl-VERSION.apk
+zipalign -c -P 16 4 purl-VERSION.apk
+```
+
+The signer prompts locally for passwords. Never use inline `pass:` arguments.
+Avoid recording the terminal. This flow does not use a new key or signing lineage.
+Alignment must precede signing; any later APK modification requires verification
+again. SDK signing verification uses the APK's manifest API range; do not override
+its minimum upward to hide a lower-API failure.
+[SDK apksigner](https://developer.android.com/tools/apksigner),
+[SDK zipalign](https://developer.android.com/tools/zipalign).
+
+Record the final APK hash, then run the offline verifier from `pUrl/`:
+It requires Python 3.11 or newer (`hashlib.file_digest`) and trusted Android SDK
+Build Tools providing `aapt2`, `apksigner` and `zipalign -P 16`.
+
+```text
+python3 scripts/release-verify.py --apk PATH/purl-VERSION.apk --build-tools SDK/build-tools/36.0.0 --version-code CODE --version-name VERSION --cert-sha256 TRUSTED_CERT_SHA256 --apk-sha256 FROZEN_APK_SHA256 --source-commit FULL_COMMIT --out-dir NEW_RECEIPT_DIRECTORY
+```
+
+It copies a bounded snapshot, checks identity/flags/signature/signer/alignment and
+all eight current native files, and confirms the original hash did not change.
+It retains full manifest-range signature verification and independently checks
+the authenticated API-26 signer using `--min-sdk-version 26 --max-sdk-version 26`.
+Both must match the independently trusted certificate. This refuses rotated keys
+that use one identity for API 26 and another for newer Android releases. Android
+Debug subjects are refused in both checks even if passed as the expected digest. On success
+the new explicit output directory contains a public `verification.json` and
+`SHA256SUMS`. Supply the APK itself separately. The receipt records artifact checks,
+not publication permission, reproducible-build proof or runtime/update results.
+Use a trusted SDK; hashes of tool launchers in the receipt are identification aids,
+not authentication of every Java/native SDK dependency.
+
+The complete-range check uses `-Werr`. The API-26 projection requires SDK success
+and rejects warnings except one exact v2 anti-stripping reference to scheme ID 3
+when the complete-range check already authenticated v3. API 26 does not understand
+v3; SDK 36.0.0 emits that warning even for an ordinary same-key v2/v3 APK. The
+exception does not accept invalid signatures, unknown warning types or a missing
+authenticated v3 block. Any accepted projection warning appears in the receipt.
+
+On an owned test device or isolated emulator, install the trusted old APK, create
+synthetic bookmarks and selected settings, then install the exact final APK as an
+update without uninstalling or clearing data. Confirm package/signing compatibility,
+bookmark field/timestamp preservation, settings, startup and representative
+cleaning/viewer behavior. Do not replace a user's live installation without their
+agreement. Record exact APK hashes and device/provider facts. Repeat the final
+hash/signature checks before upload. A debug-key instrumentation run does not
+substitute for this real distribution-signed update check.
+
+## Obtainium and publication
+
+In Obtainium add `https://github.com/zcat-app/android` using the GitHub source:
+
+- Release-title regular expression: `^pURL [0-9]+\.[0-9]+\.[0-9]+$`.
+- APK regular expression: `^purl-[0-9]+\.[0-9]+\.[0-9]+\.apk$`.
+- Disable prereleases for stable installs; choose date sorting and keep the
+  repository-global **Verify Latest Tag** option off for this multi-project repo.
+
+The title filter uses the release name, falling back to tag only when the name is
+empty. Always provide the conventional title. The APK filter should yield exactly
+one universal asset; test that Samples releases/assets are excluded. Verify the
+displayed signer digest against the published trusted fingerprint. These filters
+were checked against current Obtainium source and documentation on 2026-10-08;
+installed Obtainium selection/download/update is still a separate required manual
+check. No generated import deep link is claimed tested.
+[Obtainium source](https://github.com/ImranR98/Obtainium/blob/main/lib/app_sources/github.dart),
+[Obtainium filtering documentation](https://wiki.obtainium.imranr.dev/sources/).
+
+Prepare the exact source tag, release notes and asset list locally for the owner's
+publication decision. After authorization, push the reviewed tag and create the
+repository release with that existing tag; upload only the verified APK, checksum,
+public certificate and sanitized receipt. Do not publish private validation data,
+test APKs, keystores or unsigned APKs. Fetch the uploaded APK and repeat its checksum
+and signature checks. Obtainium should select the pURL release even if a Samples
+release is newer. Use tag-specific download links; `/releases/latest` is repository
+wide. Never overwrite a released APK/version: publish a new version for corrections.

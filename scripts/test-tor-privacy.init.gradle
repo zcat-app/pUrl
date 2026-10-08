@@ -1,0 +1,12 @@
+// P-041 isolated fixture APK: never use for ordinary tests or distribution.
+// Both assembly and connected-test commands must opt in with this same script.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        project.plugins.withId('com.android.application') {
+            project.android.sourceSets.androidTest.java.srcDir new File(project.rootDir, 'app/src/torPrivacy/java')
+            project.android.sourceSets.debug.manifest.srcFile new File(project.rootDir, 'app/src/torPrivacy/AndroidManifest.xml')
+            project.android.sourceSets.debug.res.srcDir new File(project.rootDir, 'app/src/torPrivacy/res')
+            project.android.sourceSets.debug.java.srcDir new File(project.rootDir, 'app/src/torPrivacy/diagnostic/java')
+        }
+    }
+}

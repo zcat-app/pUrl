@@ -210,7 +210,13 @@ This is not broad product coverage.
   online navigation, with a recoverable error and no direct fallback, and removes WebRTC at
   document start (scripts stay off without that support). Tor scripts wait for the
   route and never start in a document committed with scripts off. Preserve these; the
-  WebRTC removal is page-level, and DNS/Safe Browsing remain unverified.
+  WebRTC removal is page-level. [P-041 measurements](docs/verification/P-041-tor-privacy-measurements.md)
+  confirmed direct system-resolver DNS from manual page DNS-prefetch with Tor ready
+  and unavailable; static hints also leaked with scripts off, and an off response
+  header did not contain either measured hint mechanism. The measured native
+  destination paths delivered hostnames through SOCKS; this does not contain every
+  DNS mechanism. Safe Browsing threat detection
+  worked on both routes, but its Google/system-service lookup route remains unattributed.
 - Request-body captures use `AppRequestMatcher` and `InspectorRequestCompat` with
   the single inspector registration. Preserve consumed exact identities and UTF-8
   bytes; never restore latest-URL/substring guesses or send an empty body when

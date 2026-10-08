@@ -276,8 +276,16 @@ HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
   investigation measured no direct TCP and 0 UDP on 11 WebRTC escape probes in a
   scripts-on Tor viewer; CSP `webrtc 'block'` was not enforced. WebRTC removal is a
   page-level control, not a UDP guarantee. The override uses `socks://` (SOCKS5 at
-  the fixtures); hostname resolution through it, Safe Browsing and other unmeasured
-  native paths remain unverified (SPEC B-2). See [P-028](plan/tickets/P-028-tor-containment.md).
+  the fixtures). [P-041](verification/P-041-tor-privacy-measurements.md) measured
+  successful native WebSocket and active service-worker exchanges through that
+  route, and domain-address SOCKS delivery for the tested native destinations.
+  Manual page DNS-prefetch nevertheless emitted direct system-resolver A/AAAA
+  questions with Tor ready and unavailable. Static hints also leaked with scripts
+  off; an off DNS-prefetch response header did not contain the measured static or
+  dynamic hints. Safe Browsing detected the official
+  test threat on both routes; its Google/system-service lookup route remains
+  unattributed. Other unmeasured native/DNS paths remain unverified, outside
+  SPEC B-2's TCP requirement. See [P-028](plan/tickets/P-028-tor-containment.md).
 - **Scripts-off native forms (P-026, SPEC B-3).** No script can capture a body with
   JavaScript off, so after explicit per-viewer consent an uncaptured scripts-off POST
   is returned to WebView (`null`) and the browser sends the original body. The viewer

@@ -119,3 +119,5 @@ board; each ticket owns its status, and Git records its history.
 - [P-047: Local archive scanner feasibility](tickets/P-047-local-archive-scanning-feasibility.md).
 
 - [P-048: Selected saved-post content and owned private library](tickets/P-048-selected-post-and-library.md).
+
+- [P-049: Public v3 onion routing and archive route ownership](tickets/P-049-public-onion-routing.md).

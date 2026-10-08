@@ -1,6 +1,6 @@
 # Proposed first amendment: public onion visits and guarded route ownership
 
-2026-10-08. UNAPPROVED. This is the first implementable product-contract slice of
+2026-10-08. APPROVED by the user: “Approve exact amendment”. This is the first implementable product-contract slice of
 the selected onion/I2P/archive-sharing work, not a reduction of its final scope.
 It proposes no I2P production router, native post format, scanner, transfer-service
 choice, library quota or licensing decision. Those outputs remain separate selected

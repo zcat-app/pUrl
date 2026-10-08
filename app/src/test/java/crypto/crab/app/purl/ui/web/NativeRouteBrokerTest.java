@@ -1,0 +1,470 @@
+package crypto.crab.app.purl.ui.web;
+
+import static org.junit.Assert.*;
+
+import crypto.crab.app.purl.utils.ViewerDestination;
+
+import org.junit.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.SocketException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+
+/** Owned numeric-loopback wire tests. No DNS, Tor bootstrap or external destination. */
+public final class NativeRouteBrokerTest {
+    private static final String ONION = "pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion";
+
+    @Test public void forwardsExactRequestResponseAndPreservesClientHalfClose() throws Exception {
+        try (final var fixture = server()) {
+            final var calls = new AtomicInteger();
+            final var request = new CompletableFuture<byte[]>();
+            final var fixtureWorker = daemon(() -> {
+                try (final var upstream = fixture.accept()) {
+                    upstream.setSoTimeout(2000);
+                    final var bytes = new ByteArrayOutputStream();
+                    int value;
+                    while ((value = upstream.getInputStream().read()) != -1) bytes.write(value);
+                    request.complete(bytes.toByteArray());
+                    // A response after EOF proves the broker did not close both directions.
+                    upstream.getOutputStream().write(new byte[]{9, 0, (byte) 255, 8});
+                    upstream.shutdownOutput();
+                } catch (Exception failure) { request.completeExceptionally(failure); }
+            });
+            try (final var broker = broker(false, fixture, calls); final var client = client(broker)) {
+                greet(client);
+                domain(client, 1, "EXAMPLE.COM.", 443);
+                assertEquals(0, read(client, 10)[1]);
+                client.getOutputStream().write(new byte[]{0, (byte) 255, 2, 3});
+                client.shutdownOutput();
+                assertArrayEquals(new byte[]{9, 0, (byte) 255, 8}, read(client, 4));
+                assertEquals(-1, client.getInputStream().read());
+                assertArrayEquals(new byte[]{0, (byte) 255, 2, 3}, request.get(2, TimeUnit.SECONDS));
+                assertEquals(1, calls.get());
+                stopped(broker);
+            } finally { fixtureWorker.join(2000); assertFalse(fixtureWorker.isAlive()); }
+        }
+    }
+
+    @Test public void upstreamHalfCloseStillAllowsTheRemainingClientUpload() throws Exception {
+        try (final var fixture = server(); final var broker = broker(false, fixture, new AtomicInteger());
+             final var client = client(broker)) {
+            greet(client); domain(client, 1, "example.com", 443); assertEquals(0, read(client, 10)[1]);
+            try (final var upstream = fixture.accept()) {
+                upstream.setSoTimeout(2000);
+                upstream.getOutputStream().write(9); upstream.shutdownOutput();
+                assertEquals(9, client.getInputStream().read());
+                assertEquals(-1, client.getInputStream().read());
+                client.getOutputStream().write(new byte[]{10, 11}); client.shutdownOutput();
+                assertArrayEquals(new byte[]{10, 11}, read(upstream, 2));
+                assertEquals(-1, upstream.getInputStream().read());
+                await(() -> broker.activeSessions() == 0); stopped(broker);
+            }
+        }
+    }
+
+    @Test public void directAndTorPolicyDenialsNeverInvokeConnector() throws Exception {
+        for (final boolean tor : new boolean[]{false, true}) {
+            final var calls = new AtomicInteger();
+            try (final var broker = new NativeRouteBroker(tor, () -> true, (host, port, owner) -> {
+                calls.incrementAndGet(); throw new IOException("Unexpected connector");
+            })) {
+                final var hosts = new ArrayList<>(Arrays.asList("site.i2p", "SITE.I2P.", "a.onion",
+                        "3g2upl4pq6kufc4m.onion", "pc6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion",
+                        "a..example.com", "example.com%2e", "127.1", "0177.0.0.1", "0x7f000001",
+                        "a\\example.com", "example.com:443", "[::1%lo]"));
+                if (!tor) hosts.addAll(Arrays.asList(ONION, "news." + ONION.toUpperCase(Locale.ROOT) + "."));
+                for (final var host : hosts) {
+                    try (final var client = client(broker)) {
+                        greet(client); domain(client, 1, host, 443);
+                        assertEquals(host, 2, read(client, 10)[1]);
+                    }
+                }
+                assertEquals(0, calls.get());
+                stopped(broker);
+            }
+        }
+    }
+
+    @Test public void torAdmitsCanonicalOrdinaryAndOnionNamesWithoutBrokerDns() throws Exception {
+        for (final var name : new String[]{"EXAMPLE.COM.", "NEWS." + ONION.toUpperCase(Locale.ROOT) + ".", ONION}) {
+            try (final var fixture = server()) {
+                final var seen = new CompletableFuture<String>();
+                final var calls = new AtomicInteger();
+                try (final var broker = new NativeRouteBroker(true, () -> true, (host, port, owner) -> {
+                    calls.incrementAndGet(); seen.complete(host);
+                    assertEquals(443, port);
+                    return connect(fixture, owner);
+                }); final var client = client(broker)) {
+                    greet(client); domain(client, 1, name, 443); assertEquals(0, read(client, 10)[1]);
+                    try (final var upstream = fixture.accept()) {
+                        assertEquals(ViewerDestination.classifyUrl("https://" + name + "/").host(),
+                                seen.get(1, TimeUnit.SECONDS));
+                        assertEquals(1, calls.get());
+                        stopped(broker);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test public void ipv4AndIpv6LiteralsUseTheSameAdmissionAsUrls() throws Exception {
+        final byte[][] literals = {new byte[]{127, 0, 0, 1},
+                new byte[]{0x20, 1, 0x0d, (byte) 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+                new byte[]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte) 255, (byte) 255, 127, 0, 0, 1}};
+        final String[] expected = {"127.0.0.1", "2001:db8:0:0:0:0:0:1", "0:0:0:0:0:ffff:7f00:1"};
+        for (final boolean tor : new boolean[]{false, true}) {
+            for (int i = 0; i < literals.length; i++) {
+                final int index = i;
+                try (final var fixture = server()) {
+                    final var seen = new CompletableFuture<String>();
+                    try (final var broker = new NativeRouteBroker(tor, () -> true, (host, port, owner) -> {
+                        seen.complete(host); return connect(fixture, owner);
+                    }); final var client = client(broker)) {
+                        greet(client); literal(client, literals[i], 443);
+                        assertEquals(0, read(client, 10)[1]);
+                        try (final var upstream = fixture.accept()) {
+                            assertEquals(expected[index], seen.get(1, TimeUnit.SECONDS));
+                            final var url = "https://" + (index == 0 ? expected[index] : "[" + expected[index] + "]") + "/";
+                            assertEquals(ViewerDestination.classifyUrl(url).host(), seen.get());
+                            stopped(broker);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test public void unsupportedCommandsAuthAndAddressTypeNeverInvokeConnector() throws Exception {
+        final var calls = new AtomicInteger();
+        try (final var broker = denyUnexpectedConnector(calls)) {
+            try (final var client = client(broker)) {
+                client.getOutputStream().write(new byte[]{5, 1, 2});
+                assertArrayEquals(new byte[]{5, (byte) 255}, read(client, 2));
+            }
+            for (final int command : new int[]{0, 2, 3, 255}) {
+                try (final var client = client(broker)) {
+                    greet(client); domain(client, command, "example.com", 443);
+                    assertEquals(7, read(client, 10)[1]);
+                }
+            }
+            try (final var client = client(broker)) {
+                greet(client); client.getOutputStream().write(new byte[]{5, 1, 0, 9});
+                assertEquals(8, read(client, 10)[1]);
+            }
+            assertEquals(0, calls.get());
+            stopped(broker);
+        }
+    }
+
+    @Test public void malformedTruncatedNonAsciiAndZeroPortFramesNeverInvokeConnector() throws Exception {
+        final var calls = new AtomicInteger();
+        try (final var broker = denyUnexpectedConnector(calls)) {
+            for (final byte[] frame : new byte[][]{{4}, {5, 0}, {5, 1},
+                    {5, 1, 0, 4, 1, 0, 3}, {5, 1, 0, 5, 1, 1, 3},
+                    {5, 1, 0, 5, 1, 0, 3, 0}, {5, 1, 0, 5, 1, 0, 3, 1, (byte) 255, 0, 80},
+                    {5, 1, 0, 5, 1, 0, 3, 1, 32, 0, 80},
+                    {5, 1, 0, 5, 1, 0, 3, 1, 97, 0, 0},
+                    {5, 1, 0, 5, 1, 0, 3, 5, 97}, {5, 1, 0, 5, 1, 0, 4, 0}}) {
+                try (final var client = client(broker)) {
+                    client.getOutputStream().write(frame); client.shutdownOutput();
+                    try { while (client.getInputStream().read() != -1) { } }
+                    catch (SocketException malformedFrameClosed) { /* Early refusal may reset unread framing. */ }
+                }
+            }
+            assertEquals(0, calls.get());
+            stopped(broker);
+        }
+    }
+
+    @Test public void maximalBoundedFramesAndDnsRootDotAreParsedWithoutTruncation() throws Exception {
+        final var label = "a".repeat(63);
+        final var canonical = label + "." + label + "." + label + "." + "a".repeat(61);
+        assertEquals(253, canonical.length());
+        try (final var fixture = server(); final var broker = new NativeRouteBroker(false, () -> true,
+                (host, port, owner) -> {
+                    assertEquals(canonical, host); return connect(fixture, owner);
+                }); final var client = client(broker)) {
+            final var greeting = new byte[257]; greeting[0] = 5; greeting[1] = (byte) 255;
+            Arrays.fill(greeting, 2, greeting.length, (byte) 2); greeting[256] = 0;
+            client.getOutputStream().write(greeting); assertArrayEquals(new byte[]{5, 0}, read(client, 2));
+            domain(client, 1, canonical + ".", 443); assertEquals(0, read(client, 10)[1]);
+            try (final var upstream = fixture.accept()) { stopped(broker); }
+        }
+    }
+
+    @Test public void framingAbsoluteDeadlineClosesPartialProgressAndReusesSlot() throws Exception {
+        final var calls = new AtomicInteger();
+        try (final var broker = new NativeRouteBroker(false, () -> true, (host, port, owner) -> {
+            calls.incrementAndGet(); throw new IOException("Fixture refusal");
+        }, limits(1, 160, 1000, 3000))) {
+            final long start = System.nanoTime();
+            try (final var client = client(broker)) {
+                client.getOutputStream().write(5); Thread.sleep(90); client.getOutputStream().write(1);
+                assertEquals(-1, client.getInputStream().read());
+            }
+            assertTrue(System.nanoTime() - start < TimeUnit.MILLISECONDS.toNanos(700));
+            await(() -> broker.activeSessions() == 0);
+            try (final var replacement = client(broker)) {
+                greet(replacement); domain(replacement, 1, "example.com", 443);
+                assertEquals(-1, replacement.getInputStream().read());
+            }
+            assertEquals(1, calls.get());
+            stopped(broker);
+        }
+    }
+
+    @Test public void generationLossClosesActiveSocketsAndStopsAdmission() throws Exception {
+        final var current = new AtomicBoolean(true);
+        final var calls = new AtomicInteger();
+        try (final var fixture = server(); final var broker = new NativeRouteBroker(true, current::get,
+                (host, port, owner) -> { calls.incrementAndGet(); return connect(fixture, owner); });
+             final var client = client(broker)) {
+            greet(client); domain(client, 1, ONION, 443); assertEquals(0, read(client, 10)[1]);
+            try (final var upstream = fixture.accept()) {
+                upstream.setSoTimeout(2000); current.set(false);
+                assertEquals(-1, client.getInputStream().read());
+                assertEquals(-1, upstream.getInputStream().read());
+                assertTrue(broker.awaitStopped(2000)); assertEquals(1, calls.get());
+                try (final var refused = client(broker)) { fail("Stale listener still admitted"); }
+                catch (IOException expected) { }
+            }
+        }
+    }
+
+    @Test public void staleGenerationBeforeConnectNeverInvokesConnector() throws Exception {
+        final var current = new AtomicBoolean(true);
+        final var calls = new AtomicInteger();
+        try (final var broker = new NativeRouteBroker(true, current::get, (host, port, owner) -> {
+            calls.incrementAndGet(); throw new IOException("Unexpected");
+        }); final var client = client(broker)) {
+            greet(client); current.set(false);
+            try { domain(client, 1, ONION, 443); assertEquals(-1, client.getInputStream().read()); }
+            catch (SocketException retiredSocket) { }
+            assertTrue(broker.awaitStopped(2000)); assertEquals(0, calls.get());
+        }
+    }
+
+    @Test public void closeOwnsRegisteredPendingSocketAndRejectsLateReturnWithoutBlocking() throws Exception {
+        final var registered = new CompletableFuture<Socket>();
+        final var release = new CountDownLatch(1);
+        final var second = new CompletableFuture<Socket>();
+        final var calls = new AtomicInteger();
+        try (final var broker = new NativeRouteBroker(false, () -> true, (host, port, owner) -> {
+            calls.incrementAndGet();
+            final var upstream = new Socket(); assertTrue(owner.own(upstream)); registered.complete(upstream);
+            // Model bounded blocking native work that ignores an interrupt, without network I/O.
+            final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            while (release.getCount() != 0 && System.nanoTime() < deadline) {
+                try { release.await(20, TimeUnit.MILLISECONDS); }
+                catch (InterruptedException ignored) { }
+            }
+            final var late = new Socket(); assertFalse(owner.own(late)); second.complete(late);
+            return upstream;
+        }); final var client = client(broker)) {
+            greet(client); domain(client, 1, "example.com", 443);
+            final var upstream = registered.get(1, TimeUnit.SECONDS);
+            final long started = System.nanoTime(); broker.close();
+            assertTrue("Close blocked behind connector", System.nanoTime() - started < TimeUnit.MILLISECONDS.toNanos(250));
+            assertTrue(upstream.isClosed()); assertEquals(-1, client.getInputStream().read());
+            assertFalse("Unfinished connector incorrectly reported retired", broker.awaitStopped(50));
+            assertEquals(1, broker.activeSessions());
+            release.countDown();
+            assertTrue(second.get(1, TimeUnit.SECONDS).isClosed());
+            assertTrue(broker.awaitStopped(2000)); assertEquals(1, calls.get());
+        } finally { release.countDown(); }
+    }
+
+    @Test public void saturationHasNoQueueAndHandshakeFailureFreesOwnedSlot() throws Exception {
+        final var calls = new AtomicInteger();
+        try (final var fixture = server(); final var broker = new NativeRouteBroker(false, () -> true,
+                (host, port, owner) -> { calls.incrementAndGet(); return connect(fixture, owner); },
+                limits(2, 2000, 2000, 5000))) {
+            final var held = new ArrayList<Socket>();
+            try {
+                for (int i = 0; i < 2; i++) { final var socket = client(broker); greet(socket); held.add(socket); }
+                await(() -> broker.activeSessions() == 2);
+                for (int i = 0; i < 4; i++) {
+                    try (final var excess = client(broker)) { assertEquals(-1, excess.getInputStream().read()); }
+                }
+                assertEquals(2, broker.activeSessions()); assertTrue(broker.workerCount() <= 2);
+                assertEquals(0, broker.pumpCount()); assertEquals(0, calls.get());
+                held.get(0).getOutputStream().write(new byte[]{4}); held.get(0).shutdownOutput();
+                assertEquals(-1, held.get(0).getInputStream().read());
+                await(() -> broker.activeSessions() == 1);
+                try (final var replacement = client(broker)) {
+                    greet(replacement); domain(replacement, 1, "example.com", 443);
+                    assertEquals(0, read(replacement, 10)[1]);
+                    try (final var upstream = fixture.accept()) {
+                        assertEquals(1, calls.get()); assertTrue(broker.workerCount() <= 2);
+                        assertTrue(broker.pumpCount() <= 2); stopped(broker);
+                    }
+                }
+            } finally { for (final var socket : held) socket.close(); }
+        }
+    }
+
+    @Test public void closeCancelsBothDirectionsOfAnAdmittedActiveStream() throws Exception {
+        try (final var fixture = server(); final var broker = broker(false, fixture, new AtomicInteger());
+             final var client = client(broker)) {
+            greet(client); domain(client, 1, "example.com", 443); assertEquals(0, read(client, 10)[1]);
+            try (final var upstream = fixture.accept()) {
+                upstream.setSoTimeout(2000);
+                client.getOutputStream().write(11); assertEquals(11, upstream.getInputStream().read());
+                upstream.getOutputStream().write(12); assertEquals(12, client.getInputStream().read());
+                stopped(broker);
+                assertEquals(-1, client.getInputStream().read());
+                assertEquals(-1, upstream.getInputStream().read());
+            }
+        }
+    }
+
+    @Test public void inactivityClosesIdleRelayWithoutWaitingForAbsoluteDeadline() throws Exception {
+        try (final var fixture = server(); final var broker = new NativeRouteBroker(false, () -> true,
+                (host, port, owner) -> connect(fixture, owner), limits(1, 1000, 150, 3000));
+             final var client = client(broker)) {
+            greet(client); domain(client, 1, "example.com", 443); assertEquals(0, read(client, 10)[1]);
+            try (final var upstream = fixture.accept()) {
+                upstream.setSoTimeout(2000); final long start = System.nanoTime();
+                assertEquals(-1, client.getInputStream().read());
+                assertTrue(System.nanoTime() - start < TimeUnit.MILLISECONDS.toNanos(700));
+                assertEquals(-1, upstream.getInputStream().read());
+                stopped(broker);
+            }
+        }
+    }
+
+    @Test public void activeBidirectionalTrafficStillExpiresAtAbsoluteDeadline() throws Exception {
+        try (final var fixture = server(); final var broker = new NativeRouteBroker(false, () -> true,
+                (host, port, owner) -> connect(fixture, owner), limits(1, 500, 250, 650));
+             final var client = client(broker)) {
+            final long start = System.nanoTime();
+            greet(client); domain(client, 1, "example.com", 443); assertEquals(0, read(client, 10)[1]);
+            try (final var upstream = fixture.accept()) {
+                upstream.setSoTimeout(2000);
+                final var echoWorker = daemon(() -> {
+                    try {
+                        int value;
+                        while ((value = upstream.getInputStream().read()) != -1) upstream.getOutputStream().write(value);
+                    } catch (IOException closedStream) { }
+                });
+                try {
+                    int replies = 0; long largestGap = 0, lastReply = start; boolean expired = false;
+                    while (System.nanoTime() - start < TimeUnit.MILLISECONDS.toNanos(1500)) {
+                        try {
+                            client.getOutputStream().write(42);
+                            final int value = client.getInputStream().read();
+                            if (value == -1) { expired = true; break; }
+                            assertEquals(42, value); replies++;
+                            final long now = System.nanoTime(); largestGap = Math.max(largestGap, now - lastReply); lastReply = now;
+                        } catch (SocketException closedStream) { expired = true; break; }
+                        Thread.sleep(20);
+                    }
+                    final long elapsed = System.nanoTime() - start;
+                    largestGap = Math.max(largestGap, System.nanoTime() - lastReply);
+                    assertTrue("Missing traffic positive control", replies >= 5);
+                    assertTrue("Active relay outlived absolute limit", expired);
+                    assertTrue("Early retirement could be idle timeout", elapsed >= TimeUnit.MILLISECONDS.toNanos(500));
+                    assertTrue("Absolute retirement exceeded bound", elapsed < TimeUnit.MILLISECONDS.toNanos(1000));
+                    assertTrue("Traffic gap could satisfy inactivity limit", largestGap < TimeUnit.MILLISECONDS.toNanos(200));
+                    stopped(broker);
+                } finally { broker.close(); upstream.close(); echoWorker.join(2000); assertFalse(echoWorker.isAlive()); }
+            }
+        }
+    }
+
+    @Test public void connectorFailureClosesRegisteredSocketAndPermitsReplacement() throws Exception {
+        final var sockets = new ArrayList<Socket>();
+        final var calls = new AtomicInteger();
+        try (final var fixture = server(); final var broker = new NativeRouteBroker(false, () -> true,
+                (host, port, owner) -> {
+                    calls.incrementAndGet(); final var socket = new Socket(); sockets.add(socket);
+                    if (!owner.own(socket)) throw new IOException("Retired");
+                    throw new IOException("Controlled handshake failure");
+                }, limits(1, 1000, 1000, 3000))) {
+            for (int i = 0; i < 2; i++) {
+                try (final var client = client(broker)) {
+                    greet(client); domain(client, 1, "example.com", 443);
+                    assertEquals(-1, client.getInputStream().read());
+                    await(() -> broker.activeSessions() == 0);
+                }
+            }
+            assertEquals(2, calls.get()); assertEquals(2, sockets.size());
+            for (final var socket : sockets) assertTrue(socket.isClosed());
+            stopped(broker);
+        }
+    }
+
+    private static NativeRouteBroker broker(final boolean tor, final ServerSocket fixture,
+                                             final AtomicInteger calls) throws IOException {
+        return new NativeRouteBroker(tor, () -> true, (host, port, owner) -> {
+            calls.incrementAndGet(); return connect(fixture, owner);
+        });
+    }
+    private static NativeRouteBroker denyUnexpectedConnector(final AtomicInteger calls) throws IOException {
+        return new NativeRouteBroker(false, () -> true, (host, port, owner) -> {
+            calls.incrementAndGet(); throw new IOException("Unexpected connector");
+        });
+    }
+    private static NativeRouteBroker.Limits limits(final int sessions, final int framingMs,
+                                                   final int idleMs, final long lifetimeMs) {
+        return new NativeRouteBroker.Limits(sessions, framingMs, idleMs, lifetimeMs, 16 * 1024);
+    }
+    private static Socket connect(final ServerSocket fixture, final NativeRouteBroker.SocketOwner owner) throws IOException {
+        final var socket = new Socket();
+        if (!owner.own(socket)) throw new IOException("Retired socket owner");
+        try { socket.connect(new InetSocketAddress(loopback(), fixture.getLocalPort()), 1000); return socket; }
+        catch (IOException failedConnect) { socket.close(); throw failedConnect; }
+    }
+    private static InetAddress loopback() throws IOException { return InetAddress.getByAddress(new byte[]{127, 0, 0, 1}); }
+    private static ServerSocket server() throws IOException {
+        final var socket = new ServerSocket(); socket.bind(new InetSocketAddress(loopback(), 0)); socket.setSoTimeout(2000); return socket;
+    }
+    private static Socket client(final NativeRouteBroker broker) throws IOException {
+        final var socket = new Socket(); socket.connect(new InetSocketAddress(loopback(), broker.port()), 1000);
+        socket.setSoTimeout(2000); return socket;
+    }
+    private static void greet(final Socket socket) throws IOException {
+        socket.getOutputStream().write(new byte[]{5, 1, 0}); assertArrayEquals(new byte[]{5, 0}, read(socket, 2));
+    }
+    private static void domain(final Socket socket, final int command, final String host, final int port) throws IOException {
+        final var bytes = new ByteArrayOutputStream(); final byte[] name = host.getBytes(StandardCharsets.US_ASCII);
+        bytes.write(new byte[]{5, (byte) command, 0, 3, (byte) name.length}); bytes.write(name);
+        bytes.write(port >> 8); bytes.write(port); socket.getOutputStream().write(bytes.toByteArray());
+    }
+    private static void literal(final Socket socket, final byte[] address, final int port) throws IOException {
+        final var bytes = new ByteArrayOutputStream(); bytes.write(new byte[]{5, 1, 0, (byte) (address.length == 4 ? 1 : 4)});
+        bytes.write(address); bytes.write(port >> 8); bytes.write(port); socket.getOutputStream().write(bytes.toByteArray());
+    }
+    private static byte[] read(final Socket socket, final int count) throws IOException {
+        final byte[] bytes = new byte[count]; int offset = 0;
+        while (offset < count) { final int n = socket.getInputStream().read(bytes, offset, count - offset);
+            if (n < 0) throw new EOFException(); offset += n; }
+        return bytes;
+    }
+    private static Thread daemon(final Runnable work) {
+        final var thread = new Thread(work, "p049-broker-fixture"); thread.setDaemon(true); thread.start(); return thread;
+    }
+    private static void stopped(final NativeRouteBroker broker) throws Exception {
+        broker.close(); assertTrue("Broker ownership survived cleanup", broker.awaitStopped(2000));
+    }
+    private static void await(final BooleanSupplier condition) throws Exception {
+        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while (!condition.getAsBoolean() && System.nanoTime() < deadline) Thread.sleep(10);
+        assertTrue("Bounded observation did not finish", condition.getAsBoolean());
+    }
+}

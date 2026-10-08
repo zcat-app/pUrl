@@ -45,6 +45,7 @@ public final class NativeFormProxyCoordinator {
     private final IdentityHashMap<Object, Member> members = new IdentityHashMap<>();
     private State state = State.IDLE;
     private InetSocketAddress route;
+    private NativeRouteIdentity routeIdentity;
     private long operation;
     // Once the last old owner releases, its pending application must be cleaned up
     // even if a same-route replacement joins before the application callback.
@@ -75,14 +76,20 @@ public final class NativeFormProxyCoordinator {
      * an owner replaces/suppresses its older pending callback without navigation.
      */
     public void acquire(Object owner, InetSocketAddress endpoint, Callback callback) {
+        acquire(owner, NativeRouteIdentity.legacy(endpoint), endpoint, callback);
+    }
+
+    /** Explicit fixed policy/generation; endpoint is the admitted broker, not the Tor upstream. */
+    public void acquire(Object owner, NativeRouteIdentity identity, InetSocketAddress endpoint, Callback callback) {
         backend.assertMainThread();
+        Objects.requireNonNull(identity, "route identity");
         Objects.requireNonNull(owner);
         Objects.requireNonNull(callback);
         if (state == State.CLEAR_FAILED) {
             fail(callback, Failure.CONFIG);
             return;
         }
-        if (state != State.IDLE && !Objects.equals(route, endpoint)) {
+        if (state != State.IDLE && (!Objects.equals(route, endpoint) || !Objects.equals(routeIdentity, identity))) {
             fail(callback, Failure.BUSY);
             return;
         }
@@ -103,6 +110,7 @@ public final class NativeFormProxyCoordinator {
                 return;
             }
             route = endpoint;
+            routeIdentity = identity;
         }
         final var member = members.computeIfAbsent(owner, ignored -> new Member());
         member.pending = callback;
@@ -116,10 +124,14 @@ public final class NativeFormProxyCoordinator {
     }
 
     public boolean isOwnerReady(Object owner, InetSocketAddress endpoint) {
+        return isOwnerReady(owner, NativeRouteIdentity.legacy(endpoint), endpoint);
+    }
+
+    public boolean isOwnerReady(Object owner, NativeRouteIdentity identity, InetSocketAddress endpoint) {
         backend.assertMainThread();
         final var member = members.get(owner);
         return state == State.READY && !draining && member != null && member.ready
-                && Objects.equals(route, endpoint);
+                && Objects.equals(route, endpoint) && Objects.equals(routeIdentity, identity);
     }
 
     /** Suppress late acquisition after pause/timeout; ownership stays reserved. */
@@ -210,6 +222,7 @@ public final class NativeFormProxyCoordinator {
         draining = false;
         if (members.isEmpty()) {
             route = null;
+            routeIdentity = null;
             state = State.IDLE;
         } else {
             beginApply();

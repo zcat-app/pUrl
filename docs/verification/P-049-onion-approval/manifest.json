@@ -1,0 +1,9 @@
+{
+  "date": "2026-10-08",
+  "approval": "Approve exact amendment",
+  "approved_proposal": "docs/design/onion-routing-amendment.md",
+  "approved_unmodified_proposal_sha256": "51b8d191230ca5bacff69769c679081e9d68aff77a8df809300b7104e21a6643",
+  "spec_before_sha256": "1cc4b41c0812e1a23d299ad1fe6a883e7d649da86a46dfc6d9d661173db05735",
+  "spec_after_sha256": "7bdcaa095a94d34a1ad17b7c44cb2d0c89ce419a5f9bba613f8a27df4497196b",
+  "implementation_verified": false
+}

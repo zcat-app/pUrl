@@ -58,6 +58,7 @@ dependencies {
     implementation libs.material
 
     implementation libs.okhttp
+    implementation libs.bouncycastle
 
     implementation libs.browser
 

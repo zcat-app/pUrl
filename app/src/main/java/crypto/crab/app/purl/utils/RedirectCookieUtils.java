@@ -4,6 +4,8 @@ import android.webkit.CookieManager;
 
 import java.io.IOException;
 import java.net.ProtocolException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -12,11 +14,18 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
+import okhttp3.Authenticator;
 import okhttp3.Call;
+import okhttp3.CookieJar;
+import okhttp3.Interceptor;
 import okhttp3.Cookie;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
+import okhttp3.MediaType;
+import okio.BufferedSource;
 
 /** Scopes redirected credentials and referrers, optionally accepting original-site page cookies. */
 public final class RedirectCookieUtils {
@@ -79,6 +88,223 @@ public final class RedirectCookieUtils {
                 throw failure;
             }
         }).build().newCall(original);
+    }
+
+    /** Local destination admission. A refusal must throw before any connection is acquired. */
+    @FunctionalInterface
+    public interface Admission {
+        void check(Request request) throws IOException;
+    }
+
+    /** The caller checks its fixed route generation and workload, without replaying either. */
+    @FunctionalInterface
+    public interface HopGuard {
+        void check() throws IOException;
+    }
+
+    /**
+     * Explicit redirect traversal with pre-connection destination and workload admission.
+     * The selected client's proxy, pool, dispatcher and TLS validators are retained.
+     * The returned single Call owns cancellation across every hop. Existing overloads
+     * deliberately retain their previous behavior until the viewer adopts this path.
+     * HTTP 421, 503 with Retry-After numeric zero, and overflowing numeric 503
+     * Retry-After values fail with ProtocolException instead of an automatic replay.
+     */
+    public static Call createCall(final OkHttpClient selectedClient, final Request original,
+                                  final boolean topLevel, final Runnable onCookiesBlocked,
+                                  final Runnable onIssuedCookieUsed, final Admission admission,
+                                  final HopGuard guard) {
+        return createCall(selectedClient, original, topLevel, onCookiesBlocked, onIssuedCookieUsed,
+                admission, guard, new CookieAccess() {
+                    @Override public String get(final String url) {
+                        return CookieManager.getInstance().getCookie(url);
+                    }
+                    @Override public boolean store(final String url, final String header,
+                                                   final long deadline) throws IOException {
+                        return ResponseCookieStore.store(url, header, deadline);
+                    }
+                });
+    }
+
+    // Package-private injection only for owned wire fixtures; Android's CookieManager
+    // does not run in local JVM tests. Production always delegates to the browser store.
+    interface CookieAccess {
+        String get(String url);
+        boolean store(String url, String header, long deadline) throws IOException;
+    }
+
+    static Call createCall(final OkHttpClient selectedClient, final Request original,
+                           final boolean topLevel, final Runnable onCookiesBlocked,
+                           final Runnable onIssuedCookieUsed, final Admission admission,
+                           final HopGuard guard, final CookieAccess cookies) {
+        java.util.Objects.requireNonNull(admission);
+        java.util.Objects.requireNonNull(guard);
+        java.util.Objects.requireNonNull(cookies);
+        final var client = selectedClient.newBuilder()
+                .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
+                // Only this adapter's original/accepted cookie authority may be sent.
+                .cookieJar(CookieJar.NO_COOKIES)
+                .authenticator(Authenticator.NONE).proxyAuthenticator(Authenticator.NONE)
+                .addInterceptor(chain -> followAdmittedRedirects(chain, selectedClient, original,
+                        topLevel, onCookiesBlocked, onIssuedCookieUsed, admission, guard, cookies))
+                .addNetworkInterceptor(chain -> {
+                    // An additional guard prevents a generation retired during connection
+                    // acquisition from transmitting. Pre-connection admission lives above.
+                    checkActive(chain, guard);
+                    final var response = chain.proceed(chain.request());
+                    // OkHttp 5.5 retries 503 Retry-After:0 and coalesced 421 even when
+                    // retryOnConnectionFailure is false. Refuse these follow-up seams
+                    // before its retry engine can issue an unadmitted exchange.
+                    try {
+                        if (response.code() == 421 || response.code() == 503
+                                && retryAfterZero(response.header("Retry-After"))) {
+                            throw new ProtocolException("Automatic response retry refused");
+                        }
+                        return response;
+                    } catch (IOException | RuntimeException failure) {
+                        response.close();
+                        throw failure;
+                    }
+                }).build();
+        return client.newCall(original);
+    }
+
+    private static Response followAdmittedRedirects(final Interceptor.Chain chain,
+                                                    final OkHttpClient selectedClient,
+                                                    final Request original, final boolean topLevel,
+                                                    final Runnable onBlocked, final Runnable onUsed,
+                                                    final Admission admission, final HopGuard guard,
+                                                    final CookieAccess cookies) throws IOException {
+        final var session = topLevel ? new Session(original) : null;
+        final var referrer = new RedirectReferrerPolicy();
+        var request = original;
+        Response prior = null;
+        int followed = 0;
+        while (true) {
+            final boolean first = followed == 0;
+            checkActive(chain, guard);
+            request = referrer.apply(session == null
+                    ? forHop(original, request, first, cookies::get, onBlocked)
+                    : session.forHop(request, first, cookies::get, onBlocked, onUsed), first);
+            admission.check(request);
+            // Admission can be nontrivial local work; retirement/cancellation during it
+            // cannot authorize a connection. The workload owner also cancels this Call.
+            checkActive(chain, guard);
+            final var response = chain.proceed(request).newBuilder().priorResponse(prior).build();
+            boolean retained = false;
+            try {
+                checkActive(chain, guard);
+                referrer.onResponse(response);
+                if (session != null && sameOrigin(original.url(), response.request().url())) {
+                    final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+                    for (final var header : response.headers("Set-Cookie")) {
+                        checkActive(chain, guard);
+                        final var cookie = unambiguousCookie(response.request().url(), header);
+                        final var pair = responsePair(header);
+                        if (cookie != null && pair != null && cookies.store(
+                                response.request().url().toString(), header, deadline)) {
+                            session.accept(cookie, pair);
+                        }
+                    }
+                    checkActive(chain, guard);
+                }
+                final var next = redirectRequest(response, selectedClient);
+                if (next == null || next.body() != null && next.body().isOneShot()) {
+                    retained = true;
+                    return response;
+                }
+                if (++followed > 20) throw new ProtocolException("Too many redirect requests");
+                // Response history has metadata only, never a readable live stream.
+                prior = response.newBuilder().body(historyBody(response.body())).build();
+                request = next;
+            } catch (RuntimeException error) {
+                final var failure = new ProtocolException("Redirect processing unavailable");
+                failure.initCause(error);
+                throw failure;
+            } finally {
+                if (!retained) response.close();
+            }
+        }
+    }
+
+    private static void checkActive(final Interceptor.Chain chain, final HopGuard guard) throws IOException {
+        if (chain.call().isCanceled()) throw new IOException("Request cancelled");
+        guard.check();
+        if (chain.call().isCanceled()) throw new IOException("Request cancelled");
+    }
+
+    private static ResponseBody historyBody(final ResponseBody body) {
+        final var type = body.contentType();
+        final long length = body.contentLength();
+        return new ResponseBody() {
+            @Override public MediaType contentType() { return type; }
+            @Override public long contentLength() { return length; }
+            @Override public BufferedSource source() {
+                throw new IllegalStateException("Redirect history body unavailable");
+            }
+            @Override public void close() { }
+        };
+    }
+
+    private static boolean retryAfterZero(final String value) throws ProtocolException {
+        if (value == null || value.isEmpty()) return false;
+        // OkHttp recognizes only ASCII digits. Check the same integer bound without
+        // allowing its Integer.valueOf overflow to escape as an unchecked crash.
+        long number = 0;
+        for (int i = 0; i < value.length(); i++) {
+            final char c = value.charAt(i);
+            if (c < '0' || c > '9') return false;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            number = number * 10 + value.charAt(i) - '0';
+            if (number > Integer.MAX_VALUE) throw new ProtocolException("Invalid response retry delay");
+        }
+        return number == 0;
+    }
+
+    /** Pinned OkHttp 5.5 redirect method rules, without its automatic follow-up engine. */
+    private static Request redirectRequest(final Response response, final OkHttpClient selectedClient) throws IOException {
+        final int code = response.code();
+        if (!selectedClient.followRedirects() || code != 300 && code != 301 && code != 302
+                && code != 303 && code != 307 && code != 308) return null;
+        final var location = response.header("Location");
+        if (location == null) return null;
+        final var previous = response.request();
+        final var target = previous.url().resolve(location);
+        if (target == null || !selectedClient.followSslRedirects()
+                && !previous.url().scheme().equals(target.scheme())) return null;
+        validateRawRedirect(previous.url(), location, target);
+        final var builder = previous.newBuilder().url(target);
+        final var method = previous.method();
+        if (!method.equals("GET") && !method.equals("HEAD")) {
+            final boolean toGet = code == 303 ? !method.equals("PROPFIND")
+                    : code != 307 && code != 308 && !method.equals("PROPFIND") && !method.equals("QUERY");
+            if (toGet) {
+                builder.method("GET", null).removeHeader("Transfer-Encoding")
+                        .removeHeader("Content-Length").removeHeader("Content-Type");
+            }
+        }
+        if (!sameOrigin(previous.url(), target)) builder.removeHeader("Authorization");
+        return builder.build();
+    }
+
+    /** Validate spelling before HttpUrl normalization can erase special-host ambiguity. */
+    private static void validateRawRedirect(final HttpUrl previous, final String location,
+                                            final HttpUrl canonicalTarget) throws ProtocolException {
+        try {
+            final var raw = new URI(previous.toString()).resolve(new URI(location)).toString();
+            if (ViewerDestination.classifyUrl(raw).kind() == ViewerDestination.Kind.INVALID
+                    || !HttpUrl.get(raw).host().equals(canonicalTarget.host())) {
+                throw new ProtocolException("Ambiguous redirect destination refused");
+            }
+            // URI is used only for raw authority/scheme admission. Its query-only
+            // resolution changes paths differently from OkHttp; the actual request
+            // must retain canonicalTarget and the pinned client's wire semantics.
+        } catch (URISyntaxException | IllegalArgumentException invalid) {
+            final var failure = new ProtocolException("Ambiguous redirect destination refused");
+            failure.initCause(invalid);
+            throw failure;
+        }
     }
 
     static boolean sameOrigin(final HttpUrl first, final HttpUrl second) {

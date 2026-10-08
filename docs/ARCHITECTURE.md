@@ -104,6 +104,14 @@ HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
 
 ## Browsing stack — three-level inheritance
 
+P-049's approved onion contract is under implementation. `ViewerDestination`,
+`NativeRouteBroker`, `NativeRouteConnector`, `NativeRouteIdentity`, explicit
+coordinator overloads and an additive preconnection redirect overload form reviewed
+**unexposed foundations**. Existing viewer/entry callers still use the older paths
+below. These helpers do not establish usable onion support, all-viewer fixed leases,
+archive suspension/recreation or a DNS/Safe Browsing guarantee. Full integration
+and its runtime/review gate remain required; see [P-049](plan/tickets/P-049-public-onion-routing.md).
+
 `tor.TorActivity` (abstract) → `ui.web.WebViewExportActivity` (abstract) → `ui.web.WebActivity`
 
 - **TorController** owns the application-context service binding for the process

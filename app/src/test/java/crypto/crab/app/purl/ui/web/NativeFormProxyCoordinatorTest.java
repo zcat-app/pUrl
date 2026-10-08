@@ -255,6 +255,67 @@ public class NativeFormProxyCoordinatorTest {
         assertTrue(h.backend.calls.isEmpty());
     }
 
+    @Test public void reusedPortDoesNotAdmitAnotherControllerGeneration() {
+        final var h = new Harness();
+        final var owner = new Object();
+        final var route = NativeRouteIdentity.tor(7, TOR);
+        final var callback = new Capture();
+        h.coordinator.acquire(owner, route, OTHER, callback);
+        h.backend.complete(0);
+        h.backend.flush();
+        assertTrue(h.coordinator.isOwnerReady(owner, route, OTHER));
+        final var newer = NativeRouteIdentity.tor(8, TOR);
+        final var denied = new Capture();
+        h.coordinator.acquire(new Object(), newer, OTHER, denied);
+        h.backend.flush();
+        assertEquals(List.of("BUSY"), denied.events);
+        assertFalse(h.coordinator.isOwnerReady(owner, newer, OTHER));
+        assertEquals(1, h.backend.calls.size());
+        h.coordinator.releaseAfterDestroy(owner);
+        h.backend.complete(1);
+        final var replacement = new Object();
+        h.coordinator.acquire(replacement, newer, OTHER, new Capture());
+        h.backend.complete(2);
+        h.backend.flush();
+        assertTrue(h.coordinator.isOwnerReady(replacement, newer, OTHER));
+    }
+
+    @Test public void fixedPoliciesAndLegacyCohortsCannotShareAnEndpointAccidentally() {
+        final var h = new Harness();
+        final var owner = new Object();
+        h.coordinator.acquire(owner, NativeRouteIdentity.direct(), OTHER, new Capture());
+        h.backend.complete(0);
+        h.backend.flush();
+        final var tor = new Capture();
+        h.coordinator.acquire(new Object(), NativeRouteIdentity.tor(0, TOR), OTHER, tor);
+        final var legacy = h.acquire(new Object(), OTHER);
+        final var wrongBroker = new Capture();
+        h.coordinator.acquire(new Object(), NativeRouteIdentity.direct(), TOR, wrongBroker);
+        h.backend.flush();
+        assertEquals(List.of("BUSY"), tor.events);
+        assertEquals(List.of("BUSY"), legacy.events);
+        assertEquals(List.of("BUSY"), wrongBroker.events);
+        assertFalse(h.coordinator.isOwnerReady(owner, OTHER));
+        assertEquals(1, h.backend.calls.size());
+    }
+
+    @Test public void sameExplicitPolicyGenerationAndBrokerShareOneLease() {
+        final var h = new Harness();
+        final var first = new Object();
+        final var second = new Object();
+        final var a = new Capture();
+        final var b = new Capture();
+        h.coordinator.acquire(first, NativeRouteIdentity.tor(3, TOR), OTHER, a);
+        h.coordinator.acquire(second, NativeRouteIdentity.tor(3, TOR), OTHER, b);
+        h.backend.complete(0);
+        h.backend.flush();
+        assertEquals(List.of("ready"), a.events);
+        assertEquals(List.of("ready"), b.events);
+        h.coordinator.releaseAfterDestroy(first);
+        assertTrue(h.coordinator.isOwnerReady(second, NativeRouteIdentity.tor(3, TOR), OTHER));
+        assertEquals(1, h.backend.calls.size());
+    }
+
     private static final class Capture implements NativeFormProxyCoordinator.Callback {
         final List<String> events = new ArrayList<>();
         @Override public void acquired() { events.add("ready"); }

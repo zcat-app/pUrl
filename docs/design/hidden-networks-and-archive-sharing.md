@@ -39,8 +39,9 @@ tests, verdict and status; a plan is not a passed check.
 The first exact amendment covers public v3 HTTP(S), required embedded Tor routing,
 fixed viewer policy and archive session ownership. I2P remains a selected subsequent
 integration; temporary refusal in this first slice does not omit it from the goal.
-The [exact proposed amendment](onion-routing-amendment.md) remains **unapproved**
-until the user's explicit SPEC decision. Its compatibility consequences include
+The [exact amendment](onion-routing-amendment.md) was **explicitly approved** by
+the user on 2026-10-08 (“Approve exact amendment”) and adopted in SPEC. Production
+implementation and its required evidence remain pending. Its compatibility consequences include
 requiring a supported native proxy for every in-app online viewer, including Direct.
 
 Local v3 checksum/version validation establishes an identifier, not reachability or

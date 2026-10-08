@@ -19,8 +19,11 @@ mime4j = "0.8.15"
 geckoview = "157.0.20260924084938"
 
 desugar = "2.1.5"
+bouncycastle = "1.86"
 
 [libraries]
+# Lightweight SHA3 for local v3 onion validation; no provider registration.
+bouncycastle = { module = "org.bouncycastle:bcprov-jdk15to18", version.ref = "bouncycastle" }
 desugar = { module = "com.android.tools:desugar_jdk_libs_nio", version.ref = "desugar" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 mime4j = { module = "org.apache.james:apache-mime4j-core", version.ref = "mime4j" }

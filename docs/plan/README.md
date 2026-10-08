@@ -65,7 +65,7 @@ transport, settings, and debugger behavior.
 - Fingerprint resistance: establish a measurable threat model and research scope;
   it is not a property established by Tor routing alone.
 - Smaller features: cleaning explanations/undo, per-site keep rules, alternative
-  cleaning modes, request-domain summaries, offline bookmark transfer, and explicit
+  cleaning modes, request-domain summaries, and explicit
   redirect inspection remain unselected ideas.
 - Distribution: license, release automation, signing setup, Obtainium/F-Droid
   support, and store assets are separate decisions, not part of this foundation.
@@ -103,3 +103,5 @@ board; each ticket owns its status, and Git records its history.
 - [P-035: Open saved-page links online only after explicit confirmation](tickets/P-035-archive-online-links.md).
 
 - [P-037: Save bookmark edits atomically and use visible drafts](tickets/P-037-bookmark-editing.md).
+
+- [P-039: Bounded create-only bookmark transfer](tickets/P-039-bookmark-transfer.md).

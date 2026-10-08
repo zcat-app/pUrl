@@ -70,6 +70,7 @@ and may be absent in a fresh clone. The product-background links illustrate the 
 | Advanced panel: Enable Debug, STEP / DROP / RUN / RELOAD, Console Log, Request + Response info | `WebActivity.setAdvancedLayout` |
 | "Address Book": topic filter chips ("All" + topics) over the record list, "+" to add | `AddressBookActivity` |
 | "Add Address" / edit: Name*, Topic, URL*, Description, SAVE (+ visit / clipboard / remove when editing) | `AddressBookDetailActivity` |
+| "Bookmark transfer": Import / Export all, counts, selected new rows and Apply | `BookmarkTransferActivity` |
 | "Settings": TOR / JavaScript / Safe Browsing switches + four language flags | `SettingsActivity` |
 
 Notes the screenshots make concrete: `MainActivity`'s OPEN ARCHIVE launches the *same* `WebActivity`
@@ -416,6 +417,21 @@ opening a link: Tor on → in-app `WebActivity`; Tor off → Chrome Custom Tab, 
   and port locally, including Unicode DNS and IPv4/IPv6, while stored/copied/opened
   strings retain their entered form. Last-save timestamps change on successful Save.
   See [D-2](SPEC.md#d-2-bookmark-editing) and [P-037](plan/tickets/P-037-bookmark-editing.md).
+  The address-book transfer button launches non-exported `BookmarkTransferActivity`.
+  `BookmarkTransferCoordinator` owns one no-queue background worker, application
+  context, immutable bounded stage/DTOs, session token, selection and terminal state;
+  the Activity polls while resumed and never lives inside the retained coordinator.
+  Rotation reattaches by token without replay. Final departure cancels before
+  transaction admission; an already admitted explicit import may finish afterwards.
+  `BookmarkTransferCodec` strictly streams JSON v1 and `BookmarkTransferPreview`
+  classifies every row. DAO export traverses unfiltered native-sorted managed results
+  inside one worker read version; occupancy analysis retains equality/conflict markers
+  for incoming identities rather than copying the book. Create-only batch import
+  validates and checks every selected identity before inserting within one transaction.
+  Schema remains 1 and manual edit timestamp behavior is unchanged. See
+  [D-3](SPEC.md#d-3-local-bookmark-export-and-import),
+  [format/bounds/provider limits](bookmark-transfer-format.md) and
+  [P-039](plan/tickets/P-039-bookmark-transfer.md).
 - **SharedPreferences** via `utils.SharedPreferencesUtils` only (Tor on/off, JavaScript, Safe
   Browsing, language). Add new settings as a constant + getter/setter pair there; the file is the
   de-facto settings schema.

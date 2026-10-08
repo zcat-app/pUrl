@@ -314,6 +314,56 @@ is preserved without automatic cleaning or normalization. Save still requires
 a bookmark name; Copy/Visit validate only the URL. Existing action availability
 is retained. Save updates the existing last-save timestamp only on success.
 
+### D-3 Local bookmark export and import
+
+The address book offers explicit Export all bookmarks and Import actions through
+the system document picker, requesting locally available storage. pURL makes no
+network requests, opens no bookmarked destinations, and adds no synchronization
+service for these actions. A selected document provider remains outside pURL's
+network control; this is not an all-process offline guarantee.
+
+Export produces version-1 `purl-address-book` UTF-8 JSON containing every saved
+record's exact URL, name, optional topic and description, and signed 64-bit
+millisecond timestamp. It preserves Unicode, null versus empty optional values,
+URL identity and timestamps without cleaning, normalization or silent truncation.
+An unsupported or oversized full export fails before destination writing.
+Legacy-invalid URL/name values may be exported unchanged with an explanation
+that they cannot be admitted as new bookmarks. The export is readable JSON.
+
+Import analyzes an owned snapshot and shows all result counts before any write.
+Valid new HTTP(S) records with a host and required name may be selected; exact
+identity follows D-2. The import adds the selected new records in one atomic
+transaction, preserving supplied timestamps. It never overwrites, merges or
+deletes existing records. Already-saved records and existing-URL conflicts are
+excluded and explained. Identical repeated file records become one candidate;
+same-URL file groups with differing or invalid alternatives are entirely
+excluded. Individually invalid rows remain excluded, while other valid rows can
+be confirmed. No empty selection is applied.
+
+Malformed or unsupported files, invalid UTF-8/Unicode, duplicate JSON object
+members and exceeded admission limits are rejected without database writes.
+Version 1 permits bounded unknown fields with an explicit preview notice that
+they are ignored and not retained. Files are limited to 8 MiB and 10,000 rows;
+decoded URL/name/topic/description are limited to 16,384/4,096/4,096/65,536 UTF-8
+bytes. JSON nesting is limited to 16 levels, objects to 32 members, and aggregate
+ignored material to 1 MiB. Further parser/token bounds are documented with the
+versioned format.
+
+The transaction rechecks selected URL occupancy. A newly conflicting selected
+URL or any write failure applies none of the selected batch and requires a new
+explicit confirmation after reanalysis. Cancellation before application changes
+no bookmarks. After explicit Apply begins the transaction, it may finish even
+if the screen leaves; there is no automatic retry or replay after lifecycle
+changes. Loss of success feedback is not evidence that an authorized transaction
+did not commit. Storage unavailability is reported distinctly from an empty
+book or successful transfer.
+
+Provider I/O runs off the UI thread with bounded staging and owned cleanup;
+cancellation is best effort for uncooperative providers. Export success requires
+completed writing and stream close, but a failed provider export may leave an
+incomplete new document. Database atomicity does not promise atomic provider
+file delivery.
+
 ### U-1 Language choice
 
 User-facing screens honor the selected supported language. User-facing text belongs

@@ -68,6 +68,8 @@ public class AddressBookActivity extends AppCompatActivity {
         });
 
         addressRecyclerView = findViewById(R.id.address_list);
+        findViewById(R.id.bookmark_transfer).setOnClickListener(view ->
+                startActivity(new Intent(this, BookmarkTransferActivity.class)));
         addressListInfo = findViewById(R.id.address_list_info);
 
         topicRecyclerView = findViewById(R.id.topic_list);

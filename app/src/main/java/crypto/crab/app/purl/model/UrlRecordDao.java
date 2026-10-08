@@ -1,6 +1,11 @@
 package crypto.crab.app.purl.model;
 
 import java.util.ArrayList;
+import java.io.IOException;
+import java.io.Writer;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -8,6 +13,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import io.realm.Realm;
+import io.realm.Sort;
 
 /** Opens each operation independently and returns only detached records. */
 public final class UrlRecordDao {
@@ -80,6 +86,91 @@ public final class UrlRecordDao {
             return null;
         });
     }
+
+    /** One owning read version, unfiltered native sort; no whole-book detached copy. */
+    public static boolean exportAll(final Writer output) throws IOException {
+        try (final var realm = Realm.getDefaultInstance()) {
+            final var records = realm.where(UrlRecord.class).sort("url", Sort.ASCENDING).findAll();
+            if (records.size() > BookmarkTransferCodec.MAX_ROWS)
+                throw new IOException("Bookmark export exceeds limits");
+            BookmarkTransferCodec.start(output);
+            boolean legacyInvalid = false;
+            for (int i = 0; i < records.size(); i++) {
+                final var record = records.get(i);
+                final var value = new BookmarkTransferRecord(record.url, record.name, record.topic,
+                        record.description, record.timestamp, true);
+                BookmarkTransferCodec.writeRecord(output, value, i != 0);
+                legacyInvalid |= !value.valid;
+            }
+            BookmarkTransferCodec.finish(output);
+            return legacyInvalid;
+        } catch (RuntimeException failure) {
+            throw new AddressBookException();
+        }
+    }
+
+    /** Occupancy/equality only for bounded incoming identities, in one read version. */
+    public static Map<String, BookmarkTransferRecord> transferOccupancy(
+            final List<BookmarkTransferRecord> rows) {
+        return withRealm(realm -> {
+            final var saved = new HashMap<String, BookmarkTransferRecord>();
+            final var checked = new HashSet<String>();
+            for (final var row : rows) {
+                if (row.url == null || !checked.add(row.url)) continue;
+                final var existing = realm.where(UrlRecord.class).equalTo("url", row.url).findFirst();
+                if (existing != null) {
+                    // Do not retain large preexisting legacy values in a preview snapshot.
+                    final boolean equal = java.util.Objects.equals(row.name, existing.name)
+                            && java.util.Objects.equals(row.topic, existing.topic)
+                            && java.util.Objects.equals(row.description, existing.description)
+                            && row.timestamp == existing.timestamp;
+                    saved.put(row.url, equal ? row
+                            : new BookmarkTransferRecord(row.url, null, null, null, 0, false));
+                }
+            }
+            return saved;
+        });
+    }
+
+    public enum ImportResult { IMPORTED, CONFLICT }
+
+    public static ImportResult importNew(final List<BookmarkTransferRecord> rows) {
+        try (final var realm = Realm.getDefaultInstance()) {
+            try {
+                realm.executeTransaction(database -> importInTransaction(database, rows));
+                return ImportResult.IMPORTED;
+            } catch (TransferConflict conflict) {
+                return ImportResult.CONFLICT;
+            }
+        } catch (RuntimeException failure) {
+            throw new AddressBookException();
+        }
+    }
+
+    // Caller owns transaction; shared with rollback regressions.
+    static void importInTransaction(final Realm database, final List<BookmarkTransferRecord> rows) {
+        if (rows.isEmpty() || rows.size() > BookmarkTransferCodec.MAX_ROWS)
+            throw new IllegalArgumentException("Invalid bookmark batch");
+        final var identities = new HashSet<String>();
+        for (final var row : rows) {
+            if (!row.valid || !identities.add(row.url)) throw new IllegalArgumentException("Invalid bookmark batch");
+            try {
+                BookmarkTransferCodec.checkString(row.url, BookmarkTransferCodec.MAX_URL);
+                BookmarkTransferCodec.checkString(row.name, BookmarkTransferCodec.MAX_NAME);
+                BookmarkTransferCodec.checkString(row.topic, BookmarkTransferCodec.MAX_TOPIC);
+                BookmarkTransferCodec.checkString(row.description, BookmarkTransferCodec.MAX_DESCRIPTION);
+            } catch (IOException failure) { throw new IllegalArgumentException("Invalid bookmark batch"); }
+            if (database.where(UrlRecord.class).equalTo("url", row.url).findFirst() != null)
+                throw new TransferConflict();
+        }
+        for (final var row : rows) {
+            final var record = database.createObject(UrlRecord.class, row.url);
+            record.name = row.name; record.topic = row.topic; record.description = row.description;
+            record.timestamp = row.timestamp;
+        }
+    }
+
+    private static final class TransferConflict extends RuntimeException { }
 
     private static <T> T withRealm(final Function<Realm, T> operation) {
         try (final var realm = Realm.getDefaultInstance()) {

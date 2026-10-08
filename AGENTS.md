@@ -117,7 +117,15 @@ preservation and writes. `AddressBookPreservationTest` covers detached DAO recor
 rejected databases and visible load/save/delete failures;
 `BookmarkEditingDaoTest`, `BookmarkEditingActivityTest` and JVM `BookmarkUrlValidatorTest`
 cover P-037 atomic original-key edits, collision/missing-source refusal, actual rollback,
-visible draft actions, URL admission and recreation. `TorTransportTest` checks the real HTTP clients against a local endpoint with the
+visible draft actions, URL admission and recreation.
+`BookmarkTransferCodecTest` covers P-039 strict JSON bounds, exact fields and complete
+classification. `BookmarkTransferDaoTest` and `BookmarkTransferDeviceTest` cover
+create-only atomic batches, coherent full export, actual rollback/late conflicts,
+legacy bounds, owned provider I/O, immutable previews, cancellation/admission,
+picker entry and rotation without replay. Android-test Realm fixtures use detached
+copies for field assertions and unmanaged values plus Realm/DAO writes for seeding;
+compiled test direct managed fields bypass native Realm access in this configuration.
+`TorTransportTest` checks the real HTTP clients against a local endpoint with the
 production Tor port unavailable; it does not verify native-service/circuit readiness.
 `TorStartupTest` covers controlled readiness, deadlines, lifecycle and explicit recovery
 without replay. `TorNativeStartupTest` is an opt-in, isolated real-native failure

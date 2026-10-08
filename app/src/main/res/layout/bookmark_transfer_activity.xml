@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/main" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/background">
+    <ScrollView android:id="@+id/transfer_scroll" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+    <Button android:id="@+id/transfer_back" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/transfer_back" />
+    <TextView android:id="@+id/transfer_title_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/transfer_title" android:textColor="@color/cloud" android:textSize="20sp" android:padding="12dp" />
+    <Button android:id="@+id/transfer_import" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/transfer_import" />
+    <Button android:id="@+id/transfer_export" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/transfer_export" />
+    <Button android:id="@+id/transfer_destination" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/transfer_destination" android:visibility="gone" />
+    <TextView android:id="@+id/transfer_info" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/cloud" android:padding="12dp" android:accessibilityLiveRegion="polite" />
+    <TextView android:id="@+id/transfer_counts" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/cloud" android:padding="12dp" android:visibility="gone" />
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/transfer_rows" android:layout_width="match_parent" android:layout_height="240dp" android:visibility="gone" />
+    <Button android:id="@+id/transfer_apply" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/transfer_import" android:visibility="gone" />
+    <Button android:id="@+id/transfer_cancel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/transfer_cancel" />
+    </LinearLayout>
+    </ScrollView>
+</FrameLayout>

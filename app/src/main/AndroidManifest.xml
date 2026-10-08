@@ -59,6 +59,8 @@
         </activity>
 
         <!--    Setting screen to set preferences of the pURL app    -->
+        <activity android:name=".ui.addressbook.BookmarkTransferActivity" android:exported="false" />
+
         <activity
             android:name="crypto.crab.app.purl.ui.SettingsActivity"
             android:exported="true">

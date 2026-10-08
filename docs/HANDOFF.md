@@ -1,3 +1,16 @@
+# 2026-10-08 — P-036 compatibility completed locally
+
+P-036 is locally integrated at d532a45 after fresh Astra/high APPROVE. Published
+Tor wrapper0.4.9.13.2 fixes the observed API26 FileObserver constructor failure;
+positive API26 native control, simulated16KiB13+1, real current-API36 readiness/
+recovery and controlled13 pass. Clean unsigned release/ordinary-test inventories
+preserve native provenance/alignment and all-DEX optional Suite absence.
+API26 old-provider Safe Browsing/archive GET/inspected POST failures and unavailable
+physical ARM/strict assistance-OFF remain explicit; no universal/privacy guarantee.
+Merged sources passed229 JVM/build/lint0errors262warnings. No push/signing/release.
+Topic12 revised C4 is explicitly approved and its isolated implementation/validation
+is underway; the prior11 completed topics plus P036 now total12 of13.
+
 # Cleaner accessibility completion — 2026-10-08
 
 P-038 is complete and locally integrated at

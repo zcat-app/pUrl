@@ -1,7 +1,7 @@
 ---
 id: P-036
 title: Measure minimum-API and native page-size compatibility
-status: in-review
+status: done
 kind: investigation
 blocked_by: []
 spec_refs: [../../SPEC.md#b-2-no-direct-fallback-from-tor, ../../SPEC.md#b-3-viewer-controls, ../../SPEC.md#b-4-url-and-archive-entry-modes, ../../SPEC.md#d-1-data-preservation]
@@ -169,19 +169,19 @@ Native mode selects only
 
 ## Acceptance
 
-- [ ] Current debug and fresh ordinary release identities/signatures/SDK metadata
+- [x] Current debug and fresh ordinary release identities/signatures/SDK metadata
   and all ABI ZIP/ELF/library provenance are recorded.
-- [ ] API 26/x86_64/4 KiB focused checks have exact selected-method XML and observed
+- [x] API 26/x86_64/4 KiB focused checks have exact selected-method XML and observed
   pass/fail/unavailable results, plus a named/versioned provider/features receipt.
-- [ ] API 36/x86_64/16 KiB emulated userspace interface and target-process pages, assistance setting,
+- [x] API 36/x86_64/16 KiB emulated userspace interface and target-process pages, assistance setting,
   Realm write/reopen and positive authenticated Tor native control have outcomes.
-- [ ] Missing opt-in/expected facts, empty/mismatched/assumed selections and failed
+- [x] Missing opt-in/expected facts, empty/mismatched/assumed selections and failed
   control calls never count as passes; required native proof stays isolated.
-- [ ] Assistance unknown/on never counts as strict; loading never counts as circuit
+- [x] Assistance unknown/on never counts as strict; loading never counts as circuit
   readiness; static evidence never substitutes for runtime or ARM hardware evidence.
-- [ ] ARM64/4 KiB, ARM64/16 KiB and optional ARM32 rows name actual hardware/results
+- [x] ARM64/4 KiB, ARM64/16 KiB and optional ARM32 rows name actual hardware/results
   or unavailable scope; no emulator extrapolation.
-- [ ] Cause/limitations, resource/renderer/cleanup evidence, independent review and
+- [x] Cause/limitations, resource/renderer/cleanup evidence, independent review and
   integration are recorded with the authorized dependency correction and without
   production Java/SPEC/minimum-API/release-version changes.
 
@@ -1001,9 +1001,21 @@ pending; universal device compatibility is not claimed.
 
 ## Review and completion
 
-Selected root validation is complete; fresh-context Astra/high review and
-integration remain pending. P-035 baseline was locally merged at `05e5b08a215244189e11e376c32bf9fae2c607b5`
-before runner edits. Keep the full topic's missing
-hardware scope explicit even if the bounded local investigation is integrated.
-Follow the repository reassessment rule after three substantive rework rounds,
-or earlier when evidence contradicts the premise.
+Fresh independent `/root/compatibility_implementation_review`, Astra
+(`gpt-6-astra`)/high/fresh context, returned APPROVE with no blockers or missing
+required checks. Reviewed full patch SHA256
+`9f1f3df96ecacf5d24f16491a6c8fc8cea9d6ba60300aca930e7a8e5bc725f77`, source8f38c720...,
+catalog8493ef... and canonical runnerbc41bff4.... Reviewer independently rehashed
+361 source and33 evidence entries, exact XML selections and preserved all-DEX
+Suite absence, and reran12 page/18 health helper checks plus Bash syntax.
+The optional guide wording correction now records the completed clean-artifact
+check while retaining the actual incremental-artifact failure.
+
+Exact reviewed executable/configuration changes were locally squashed at
+`d532a45`; existing P038/P039 source and approved D2/D3 SPEC were preserved.
+Combined-source identity14ab4ac2... and catalog8493ef... remained unchanged during
+post-integration debug/ordinary-test assembly,229 JVM passes and lint0errors/
+262warnings. This build/JVM/lint evidence is separate from the affected-source
+runtime receipts above. No push, distribution signing or release-runtime claim.
+Selected acceptance is complete as a bounded investigation with recorded failures
+and unavailable cells; it does not claim universal device compatibility.

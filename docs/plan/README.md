@@ -102,7 +102,7 @@ board; each ticket owns its status, and Git records its history.
 
 - [P-035: Open saved-page links online only after explicit confirmation](tickets/P-035-archive-online-links.md).
 
-- [P-036: Measure minimum-API and native page-size compatibility](tickets/P-036-device-compatibility.md).
+- [P-036: Measure minimum-API and native page-size compatibility](tickets/P-036-device-compatibility.md), completed locally with fresh Astra/high approval; failures and unavailable cells remain explicit.
 
 - [P-037: Save bookmark edits atomically and use visible drafts](tickets/P-037-bookmark-editing.md).
 

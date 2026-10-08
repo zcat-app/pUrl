@@ -1,7 +1,7 @@
 # P-036 device compatibility verification
 
-Status: in-review. Selected root validation is complete; fresh-context Astra/high
-review and integration remain pending. Application/test sources are frozen at
+Status: completed locally; fresh-context Astra/high APPROVE and local integration
+are recorded below. Application/test sources are frozen at
 SHA256`8f38c7203cb3ad11d22d6666381b1ee5d2cedc72458986a55533e852526ccb55`
 after the authorized clipboard fixture acquisition correction. Earlier receipts
 retain their own source identities; they are not relabeled to this snapshot.
@@ -9,7 +9,7 @@ The catalog now pins tor-android 0.4.9.13.2 at SHA256
 `8493ef8d3e7c362135e8431ae5f12738caf96880fa03c0af4daf668085ddf466`;
 its API26, simulated16KiB and current-API36 readiness results are recorded below;
 clean candidate packaging and the controlled Tor normal-profile retry are recorded
-below; independent review and integration remain pending.
+below; independent review and local integration are complete.
 This record separates infrastructure/static evidence, actual runtime failures,
 unavailable hardware/strict-policy evidence. Chronological sections retain their
 at-the-time pending statements; the final candidate packaging/controlled13
@@ -524,3 +524,19 @@ failures/unavailable strict/hardware cells in the final record.
 This work includes the explicitly authorized catalog maintenance correction to
 tor-android0.4.9.13.2 and the scoped test/runner fixes. Production Java, SPEC,
 schema, ABI/minimum-API policy and release version were not changed.
+
+
+## Independent review and local integration
+
+Fresh `/root/compatibility_implementation_review` ran Astra/high without inherited
+conversation and returned APPROVE, no blockers or unresolved required checks.
+It verified the full reviewed patch9f1f3df9...,361 source-manifest and33 evidence
+entries, raw exact XML identities, preserved APK hashes and actual defined-class
+Suite absence. Its read-only helper checks passed12 page-size and18 health cases
+plus Bash syntax. Physical/strict/release-runtime gaps and real API26 failures
+remain explicit outcomes, not passes.
+
+Local squash `d532a45` preserves all reviewed source/configuration/script bytes
+and prior P038/P039 changes. The combined14ab4ac2... source/catalog8493ef... build
+passed debug/ordinary-test assembly,229 JVM tests and lint0errors/262warnings.
+Build validation is not new runtime evidence. No push or distribution signing.

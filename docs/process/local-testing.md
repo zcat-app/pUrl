@@ -95,7 +95,7 @@ using an ordinary test APK.** An actual no-init incremental packaging run retain
 four Suite class descriptors because test compilation/dex outputs were up to date.
 Do not infer absence from the source-set configuration or a successful assembly;
 inspect the clean ordinary APK's defined DEX class descriptors. The stale artifact
-and pending clean-build check are recorded in [P-036 verification](../verification/P-036-device-compatibility.md).
+and completed clean-build check for the identified ordinary APK are recorded in [P-036 verification](../verification/P-036-device-compatibility.md).
 Exact XML preserves scope.
 Unfiltered raw instrumentation fails missing required
 matrix arguments. See [P-036](../plan/tickets/P-036-device-compatibility.md) for exact

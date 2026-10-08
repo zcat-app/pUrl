@@ -1,0 +1,74 @@
+{
+  "review": "selected-post-proposal-review-1",
+  "date": "2026-10-08",
+  "agent": "/root/selected_post_proposal_review",
+  "requested_runtime": {
+    "model": "gpt-6-astra",
+    "reasoning_effort": "medium",
+    "context": "fresh; proposal-only user override supplied by parent"
+  },
+  "head": "2ae72f51ae21ad8d4962913c155bbd43250d2c88",
+  "hash_algorithm": "sha256",
+  "files": {
+    "AGENTS.md": {
+      "sha256": "a3f0471dac8e8f6b6ac319a179cb7ff2617e500773e30081c92113d44d26ca84",
+      "bytes": 21781
+    },
+    "docs/process/reviewer-prompt.md": {
+      "sha256": "e6afa1c55c49c96dd68de4d9e37b109fca0f3e0daa484fd8f6fe5f2ab9d19b90",
+      "bytes": 3246
+    },
+    "docs/SPEC.md": {
+      "sha256": "1cc4b41c0812e1a23d299ad1fe6a883e7d649da86a46dfc6d9d661173db05735",
+      "bytes": 26787
+    },
+    "docs/ARCHITECTURE.md": {
+      "sha256": "6a6ab7a540fde943651ecd01a1f2723df3838a8d6ba42b8eb854b401be63e9eb",
+      "bytes": 39055
+    },
+    "docs/plan/tickets/P-048-selected-post-and-library.md": {
+      "sha256": "b70bd3c6aa5892fa5942cc62fa8fd42829950e0e5de4915421647f5aad6c6295",
+      "bytes": 19450
+    },
+    "docs/plan/tickets/P-047-local-archive-scanning-feasibility.md": {
+      "sha256": "56ae5452599085d7878c7352156fe4b91c70f81f1db71cd6c9d6fa8e6ff64b5d",
+      "bytes": 18167
+    },
+    ".scratch/selected-post-contract-1/candidate-amendment.md": {
+      "sha256": "059bdf303e04bcd1a6301275398ba56b5b8c38f9331e3a1b3918ef2537ba01bf",
+      "bytes": 11809
+    },
+    ".scratch/selected-post-contract-1/codec-and-ownership.md": {
+      "sha256": "53be395a0ee3230b24a0cef1657809768ddc79844457e8de9bebab3a0add999c",
+      "bytes": 9893
+    },
+    ".scratch/selected-post-contract-1/source-evidence.md": {
+      "sha256": "a4171e75f82d29d3f963fe6ce29e837194f79ccaa0d10ebbae674648308ee288",
+      "bytes": 4339
+    },
+    "app/src/main/java/crypto/crab/app/purl/ui/web/ArchiveDocument.java": {
+      "sha256": "3363d272529d4ad04d5356aef4fcd9914fff605d34a3d67aaee1f59ba8921f70",
+      "bytes": 17761
+    },
+    "app/src/main/java/crypto/crab/app/purl/ui/web/WebViewExportActivity.java": {
+      "sha256": "1a2d566da608adfa8ef2e0b3132fa5cf30bfb9a20d8a9e5436b71406f3aa757e",
+      "bytes": 19206
+    },
+    "app/src/main/java/crypto/crab/app/purl/ui/web/ArchiveTransferWorker.java": {
+      "sha256": "cf997a163b33d48aa8e4220d6e8a693ed2c50bdf43d6a98ab442358eec247d38",
+      "bytes": 4109
+    },
+    "app/src/main/AndroidManifest.xml": {
+      "sha256": "ba354880628fa06f8a2b6cec3e92578022cc291285c4b7034fd427b5aa8fe5a3",
+      "bytes": 6042
+    },
+    "app/src/main/res/xml/backup_rules.xml": {
+      "sha256": "9f7e4c84c8fd2c81478d15962383f47cc6ff55d62abcd40c8ffa6fc08a8c35b7",
+      "bytes": 478
+    },
+    "app/src/main/res/xml/data_extraction_rules.xml": {
+      "sha256": "cb1fc47ab4a984530ed60e0e6ee638929c3038290e7e7e0b4b03a3a30fbe7381",
+      "bytes": 551
+    }
+  }
+}

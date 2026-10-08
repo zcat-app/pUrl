@@ -111,3 +111,11 @@ board; each ticket owns its status, and Git records its history.
 - [P-039: Bounded create-only bookmark transfer](tickets/P-039-bookmark-transfer.md) — complete locally; independently approved.
 
 - [P-040: Cleaning explanations and bounded Undo](tickets/P-040-cleaning-explanations-undo.md) — complete locally; approved amendment implemented and independently approved.
+
+- [P-045: Native hostname admission before hidden-network forwarding](tickets/P-045-hidden-route-feasibility.md).
+
+- [P-046: Embedded I2P feasibility](tickets/P-046-embedded-i2p-feasibility.md).
+
+- [P-047: Local archive scanner feasibility](tickets/P-047-local-archive-scanning-feasibility.md).
+
+- [P-048: Selected saved-post content and owned private library](tickets/P-048-selected-post-and-library.md).

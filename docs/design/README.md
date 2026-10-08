@@ -12,6 +12,8 @@ They are working proposals unless a decision is explicitly marked accepted.
 | [Data and archives](data-and-archives.md) | Migrations, bookmark identity, archive handling, backup |
 | [Archive Links list analysis](archive-links-list-analysis.md) | Proposed native link selection, bounded parsing, ownership and route consequences |
 | [Archive policy B amendment](archive-policy-B-amendment.md) | Approved online-list contract in SPEC; implementation outstanding in P-035 |
+| [Hidden networks and archive sharing](hidden-networks-and-archive-sharing.md) | Selected scope, reviewed planning and unresolved contracts; exact onion amendment awaits approval |
+| [Selected-post/library amendment](selected-post-library-amendment.md) | Freshly reviewed conditional native content/library contract; awaiting human SPEC approval and material runtime gates |
 | [Usability](usability.md) | Adaptive layouts, accessibility, state restoration, device checks |
 
 ## Evidence and decisions

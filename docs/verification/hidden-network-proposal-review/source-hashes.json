@@ -1,0 +1,17 @@
+{
+  "AGENTS.md": "a3f0471dac8e8f6b6ac319a179cb7ff2617e500773e30081c92113d44d26ca84",
+  "docs/SPEC.md": "1cc4b41c0812e1a23d299ad1fe6a883e7d649da86a46dfc6d9d661173db05735",
+  "docs/ARCHITECTURE.md": "6a6ab7a540fde943651ecd01a1f2723df3838a8d6ba42b8eb854b401be63e9eb",
+  "docs/design/README.md": "7b633c8ee7909bf5cf211be99d5900610243ff9108afd5e8e2f9ca68f5455c82",
+  ".scratch/network-sharing-proposal-2/manifest.json": "feb2f6567c887c1f3e850f1952b443f3ec26efe7499d91357b0c5263d5a6b73b",
+  ".scratch/network-sharing-proposal-2/onion-amendment.md": "51b8d191230ca5bacff69769c679081e9d68aff77a8df809300b7104e21a6643",
+  ".scratch/network-sharing-proposal-2/archive-state-table.md": "b17f5aaca02f8f2f3988808180f438ad56270f61d6df832fc996861f3e4b57ab",
+  ".scratch/network-sharing-proposal-2/gated-next-work.md": "a3064086f5a4b2f7d844b5dc0bde0eb9ba8221a56658b3be256f9f92cf0471c4",
+  ".scratch/network-sharing-proposal-1/reviewer-report.md": "d4d5c01296cb083b35b7e09800f23b281672886e2fe9552f24d5cb7abbcb8f84",
+  ".scratch/network-sharing-proposal-2/reviewer-report.md": "aed2caa1356905246e28760b07a09b1c80327ee8a18c570b256ffab298fda1f7",
+  ".scratch/hidden-network-selection-1/report.md": "f7cff9966f5b010efa513a2b6e0b8c7769cd76078ee9a6fc2ed3d9fb1d9aca65",
+  ".scratch/archive-transfer-selection-1/android-transfer-research.md": "5d37dae93c0675582107136f166e6a9f39e925a05f15227002177594b092580b",
+  ".scratch/archive-transfer-selection-1/product-contract-input.md": "340f76373d3559402f4cf8b2ee74ca0499521ce7eeec09bf8b91b50a237543ab",
+  ".scratch/lightweight-archive-scanning-1/report.md": "1a7ded030355a437eac65ceb638cbe380782cf8930e3ab2f4afeaebeb4533b55",
+  ".scratch/lightweight-archive-scanning-1/port-followup.md": "4f641ac3fe103915df6944338a9d04494a52983664c883dfcadf0954cd6369b6"
+}

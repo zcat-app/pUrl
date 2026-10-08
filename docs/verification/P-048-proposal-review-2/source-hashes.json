@@ -1,0 +1,75 @@
+{
+  "review": "selected-post-proposal-review-2",
+  "date": "2026-10-08",
+  "agent": "/root/selected_post_proposal_review_r2",
+  "requested_runtime": {
+    "model": "gpt-6-astra",
+    "reasoning_effort": "medium",
+    "context": "fresh; explicit user proposal-review override supplied by parent"
+  },
+  "baseline_and_head": "2ae72f51ae21ad8d4962913c155bbd43250d2c88",
+  "hash_algorithm": "sha256",
+  "correction_integrity": "All four before snapshots match round1 hashes; all four current inputs match after hashes; exact unified diff reproduced; prior report/hash receipt unchanged.",
+  "files": {
+    "AGENTS.md": {
+      "sha256": "0b2f6772b2945698527f0554366884cec2d672443961e711de09b191166504ac",
+      "bytes": 22114
+    },
+    "docs/process/reviewer-prompt.md": {
+      "sha256": "e6afa1c55c49c96dd68de4d9e37b109fca0f3e0daa484fd8f6fe5f2ab9d19b90",
+      "bytes": 3246
+    },
+    "docs/SPEC.md": {
+      "sha256": "1cc4b41c0812e1a23d299ad1fe6a883e7d649da86a46dfc6d9d661173db05735",
+      "bytes": 26787
+    },
+    "docs/plan/tickets/P-048-selected-post-and-library.md": {
+      "sha256": "fe653f42bbd5a8e57a3edc5837960dd444a1332d45cc32ccb54f1d2794d8548b",
+      "bytes": 24533
+    },
+    ".scratch/selected-post-contract-1/candidate-amendment.md": {
+      "sha256": "bc761fdf3634cc2439976476fbd37c60eeaec9145fc2c0ecbe0b91f0b281b419",
+      "bytes": 14668
+    },
+    ".scratch/selected-post-contract-1/codec-and-ownership.md": {
+      "sha256": "29663e787115d83a84278757035ffe01d641c48bcdf79e08a2893c99a6e9f30e",
+      "bytes": 14888
+    },
+    ".scratch/selected-post-contract-1/source-evidence.md": {
+      "sha256": "03a41aeea9a06d96b2a5a26f6104b08a82a6ee581d2275e82061b7fe6baa0dc7",
+      "bytes": 7030
+    },
+    ".scratch/selected-post-proposal-review-1/report.md": {
+      "sha256": "10aff145e9f159e6cc2526faa0fa05a06bf51bef333ff7f211b3593308d71d01",
+      "bytes": 11498
+    },
+    ".scratch/selected-post-proposal-review-1/source-hashes.json": {
+      "sha256": "cd524bdb5663de370110b483a2bc7f7265fa6da9e75e464a0dc018107448a4b4",
+      "bytes": 2883
+    },
+    ".scratch/selected-post-contract-1/review-1-corrections/correction.diff": {
+      "sha256": "eeca2f7b66ca4a1073af6087073355f7c1800e11c1ea76bc04b6d4c036b5dff6",
+      "bytes": 32899
+    },
+    ".scratch/selected-post-contract-1/review-1-corrections/before-hashes.json": {
+      "sha256": "d12f16a76331f3ee3414d29e743424731303c02057b6acc256823ce8da90e389",
+      "bytes": 866
+    },
+    ".scratch/selected-post-contract-1/review-1-corrections/after-hashes.json": {
+      "sha256": "420724e97f9633c5c2f6d34e34e76fb54dc42b6dfca2b47e7f750eaec121dc9d",
+      "bytes": 1170
+    },
+    "app/src/main/java/crypto/crab/app/purl/ui/web/ArchiveDocument.java": {
+      "sha256": "3363d272529d4ad04d5356aef4fcd9914fff605d34a3d67aaee1f59ba8921f70",
+      "bytes": 17761
+    },
+    "app/src/main/java/crypto/crab/app/purl/ui/web/WebViewExportActivity.java": {
+      "sha256": "1a2d566da608adfa8ef2e0b3132fa5cf30bfb9a20d8a9e5436b71406f3aa757e",
+      "bytes": 19206
+    },
+    "app/src/main/java/crypto/crab/app/purl/ui/web/ArchiveTransferWorker.java": {
+      "sha256": "cf997a163b33d48aa8e4220d6e8a693ed2c50bdf43d6a98ab442358eec247d38",
+      "bytes": 4109
+    }
+  }
+}

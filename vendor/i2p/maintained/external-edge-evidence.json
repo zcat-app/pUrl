@@ -1,0 +1,360 @@
+{
+  "status": "ACTUAL_SIX_SOURCE_RETAINED_CALLERS_RESOLVE_AND_PRIOR_EDGES_PRESERVED",
+  "obsolete": [
+    "net/i2p/router/transport/ntcp/EventPumper$1.class",
+    "net/i2p/router/transport/ntcp/NTCPConnection$1.class"
+  ],
+  "original_classes": 1836,
+  "current_classes": 1842,
+  "external_edges": [
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "recvEncryptedI2NP",
+      "descriptor": "(Ljava/nio/ByteBuffer;)V",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 0
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "wantsWrite",
+      "descriptor": "([B)V",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 0
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "name": "getXDHFactory",
+      "descriptor": "()Lnet/i2p/router/transport/crypto/X25519KeyFactory;",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "access": 0
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "name": "getPumper",
+      "descriptor": "()Lnet/i2p/router/transport/ntcp/EventPumper;",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "access": 0
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "name": "getNTCP2StaticIV",
+      "descriptor": "()[B",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "access": 0
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "name": "getNTCP2StaticPrivkey",
+      "descriptor": "()[B",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "access": 0
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "name": "getNTCP2StaticPubkey",
+      "descriptor": "()[B",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "access": 0
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "name": "setLastBadSkew",
+      "descriptor": "(J)V",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "access": 0
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "name": "isHXHIValid",
+      "descriptor": "([B)Z",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "access": 0
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/Reader",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "getNextReadBuf",
+      "descriptor": "()Ljava/nio/ByteBuffer;",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 0
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/Reader",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "getEstablishState",
+      "descriptor": "()Lnet/i2p/router/transport/ntcp/EstablishState;",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 0
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/Reader",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "recvEncryptedI2NP",
+      "descriptor": "(Ljava/nio/ByteBuffer;)V",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 0
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/Writer$Runner",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "prepareNextWrite",
+      "descriptor": "(Lnet/i2p/router/transport/ntcp/NTCPConnection$PrepBuffer;)V",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 0
+    },
+    {
+      "caller": "net/i2p/router/transport/TransportManager",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "name": "<init>",
+      "descriptor": "(Lnet/i2p/router/RouterContext;Lnet/i2p/router/transport/crypto/X25519KeyFactory;)V",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/EstablishBase",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "toString",
+      "descriptor": "()Ljava/lang/String;",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/EstablishBase",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "isEstablished",
+      "descriptor": "()Z",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/EstablishBase",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "isInbound",
+      "descriptor": "()Z",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "name": "markUnreachable",
+      "descriptor": "(Lnet/i2p/data/Hash;)V",
+      "declaring": "net/i2p/router/transport/TransportImpl",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "name": "setIP",
+      "descriptor": "(Lnet/i2p/data/Hash;[B)V",
+      "declaring": "net/i2p/router/transport/TransportImpl",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/EventPumper",
+      "name": "blockIP",
+      "descriptor": "([B)V",
+      "declaring": "net/i2p/router/transport/ntcp/EventPumper",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "getCreated",
+      "descriptor": "()J",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "getRemoteIP",
+      "descriptor": "()[B",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "setVersion",
+      "descriptor": "(I)V",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "setRemotePeer",
+      "descriptor": "(Lnet/i2p/data/router/RouterIdentity;)V",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/NTCPSendFinisher$RunnableEvent",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "name": "afterSend",
+      "descriptor": "(Lnet/i2p/router/OutNetMessage;ZZJ)V",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/Reader",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "close",
+      "descriptor": "()V",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/Reader",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "isClosed",
+      "descriptor": "()Z",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/Reader",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "isEstablished",
+      "descriptor": "()Z",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/Reader",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "isInbound",
+      "descriptor": "()Z",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/Writer$Runner",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection$PrepBuffer",
+      "name": "<init>",
+      "descriptor": "()V",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection$PrepBuffer",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/Writer$Runner",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection$PrepBuffer",
+      "name": "init",
+      "descriptor": "()V",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection$PrepBuffer",
+      "access": 1
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 9,
+      "owner": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "name": "NTCP2_VERSION",
+      "descriptor": "Ljava/lang/String;",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "access": 24
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 9,
+      "owner": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "name": "NTCP2_VERSION_ALT",
+      "descriptor": "Ljava/lang/String;",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPTransport",
+      "access": 24
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 9,
+      "owner": "net/i2p/router/transport/ntcp/OutboundNTCP2State",
+      "name": "ZEROKEY",
+      "descriptor": "[B",
+      "declaring": "net/i2p/router/transport/ntcp/OutboundNTCP2State",
+      "access": 25
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "finishInboundEstablishment",
+      "descriptor": "(Lcom/southernstorm/noise/protocol/CipherState;Lcom/southernstorm/noise/protocol/CipherState;[B[BJLnet/i2p/router/transport/ntcp/NTCP2Options;)V",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 32
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "name": "failInboundEstablishment",
+      "descriptor": "(Lcom/southernstorm/noise/protocol/CipherState;[BI)V",
+      "declaring": "net/i2p/router/transport/ntcp/NTCPConnection",
+      "access": 32
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/InboundEstablishState",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/OutboundNTCP2State",
+      "name": "generateSipHashKeys",
+      "descriptor": "(Lnet/i2p/router/RouterContext;Lcom/southernstorm/noise/protocol/HandshakeState;)[[B",
+      "declaring": "net/i2p/router/transport/ntcp/OutboundNTCP2State",
+      "access": 8
+    },
+    {
+      "caller": "net/i2p/router/transport/ntcp/Reader",
+      "kind": 10,
+      "owner": "net/i2p/router/transport/ntcp/EventPumper",
+      "name": "releaseBuf",
+      "descriptor": "(Ljava/nio/ByteBuffer;)V",
+      "declaring": "net/i2p/router/transport/ntcp/EventPumper",
+      "access": 9
+    }
+  ],
+  "edge_count": 38,
+  "prior_edge_count": 49,
+  "prior_edges_preserved": true,
+  "original_owned_classes": 16,
+  "new_owned_classes": 22,
+  "parser_sha256": "21d45d7fee4c5eefe5ef2d4ff8f4535522e52bd9e9d1ec5004075491dafab704",
+  "class_or_Android_runtime_executed": false
+}

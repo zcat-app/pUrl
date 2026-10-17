@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/sharing_main" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/background">
+    <ScrollView android:id="@+id/sharing_scroll" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:fillViewport="true" android:clipToPadding="false">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="12dp">
+            <Button android:id="@+id/sharing_back" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:singleLine="false" android:ellipsize="none" android:text="@string/sharing_back" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/sharing_title"
+                android:textColor="@color/cloud" android:textSize="20sp" android:textStyle="bold" android:paddingTop="12dp" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/sharing_official_help"
+                android:textColor="@color/cloud" android:textSize="16sp" android:paddingTop="12dp" />
+            <TextView android:id="@+id/sharing_official_addresses" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/cloud" android:textSize="16sp" android:textDirection="ltr" android:paddingTop="8dp" />
+            <RadioGroup android:id="@+id/sharing_mode" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:paddingTop="12dp">
+                <RadioButton android:id="@+id/sharing_official" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:singleLine="false" android:ellipsize="none" android:text="@string/sharing_official" android:textColor="@color/cloud" android:textSize="16sp" />
+                <RadioButton android:id="@+id/sharing_custom" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:singleLine="false" android:ellipsize="none" android:checked="true" android:text="@string/sharing_custom" android:textColor="@color/cloud" android:textSize="16sp" />
+            </RadioGroup>
+            <TextView android:id="@+id/sharing_mailbox_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:labelFor="@id/sharing_mailbox" android:text="@string/sharing_mailbox_label" android:textColor="@color/cloud" android:textSize="16sp" android:paddingTop="12dp" />
+            <EditText android:id="@+id/sharing_mailbox" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:minLines="2" android:maxLines="4" android:maxLength="2050" android:inputType="textUri|textMultiLine"
+                android:imeOptions="flagNoExtractUi" android:textColor="@color/cloud" android:textSize="16sp" android:textDirection="ltr" android:saveEnabled="false" />
+            <TextView android:id="@+id/sharing_host_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:labelFor="@id/sharing_host" android:text="@string/sharing_host_label" android:textColor="@color/cloud" android:textSize="16sp" android:paddingTop="12dp" />
+            <EditText android:id="@+id/sharing_host" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:minLines="2" android:maxLines="4" android:maxLength="257" android:inputType="textUri|textMultiLine"
+                android:imeOptions="flagNoExtractUi" android:textColor="@color/cloud" android:textSize="16sp" android:textDirection="ltr" android:saveEnabled="false" />
+            <TextView android:id="@+id/sharing_port_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:labelFor="@id/sharing_port" android:text="@string/sharing_port_label" android:textColor="@color/cloud" android:textSize="16sp" android:paddingTop="12dp" />
+            <EditText android:id="@+id/sharing_port" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:maxLength="2050" android:inputType="textNoSuggestions" android:imeOptions="flagNoExtractUi"
+                android:textColor="@color/cloud" android:textSize="16sp" android:textDirection="ltr" android:saveEnabled="false" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/sharing_effective_title"
+                android:textColor="@color/cloud" android:textSize="16sp" android:textStyle="bold" android:paddingTop="12dp" />
+            <TextView android:id="@+id/sharing_effective" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/cloud" android:textSize="16sp" android:textDirection="ltr" android:paddingTop="8dp" android:accessibilityLiveRegion="polite" />
+            <TextView android:id="@+id/sharing_matching_help" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="@string/sharing_matching_help" android:textColor="@color/cloud" android:textSize="16sp" android:paddingTop="12dp" />
+            <TextView android:id="@+id/sharing_roles_help" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="@string/sharing_roles_help" android:textColor="@color/cloud" android:textSize="16sp" android:paddingTop="12dp" />
+            <TextView android:id="@+id/sharing_privacy_help" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="@string/sharing_privacy_help" android:textColor="@color/cloud" android:textSize="16sp" android:paddingTop="12dp" />
+            <TextView android:id="@+id/sharing_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/cloud" android:textSize="16sp" android:paddingTop="12dp" android:accessibilityLiveRegion="polite" />
+            <Button android:id="@+id/sharing_save" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:singleLine="false" android:ellipsize="none" android:text="@string/sharing_save" />
+            <Button android:id="@+id/sharing_restore" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:singleLine="false" android:ellipsize="none" android:text="@string/sharing_restore" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

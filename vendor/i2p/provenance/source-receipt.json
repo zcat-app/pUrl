@@ -1,0 +1,350 @@
+{
+  "commit": "9134f808337b401e8e53c73734c81fab04280c9d",
+  "source": "official raw GitHub",
+  "network_read_only": true,
+  "mapped_class_count": 55,
+  "source_file_count": 56,
+  "complete": true,
+  "files": [
+    {
+      "path": "LICENSE.txt",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/LICENSE.txt",
+      "bytes": 12895,
+      "sha256": "26be886ca69249de7213d244455a71e53d8a9ed85ac1a52545f0e00c8e098a55"
+    },
+    {
+      "path": "licenses/LICENSE-Bouncycastle.txt",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/licenses/LICENSE-Bouncycastle.txt",
+      "bytes": 1207,
+      "sha256": "90d17bd43f1e05e5d24a0d6dfb424d1f6e4c46adfd1c659e2e8039be79890a3a"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/AsymmetricCipherKeyPair.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/AsymmetricCipherKeyPair.java",
+      "bytes": 1596,
+      "sha256": "7c898609c9a6377f9b8be32459b428c752bb980595a0c322931b4edf25c17212"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/AsymmetricCipherKeyPairGenerator.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/AsymmetricCipherKeyPairGenerator.java",
+      "bytes": 585,
+      "sha256": "97debb19427049ed4cc25b02f95458ef7a5b25a11a00b0b3e6fe2419ef50bfe2"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/CipherParameters.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/CipherParameters.java",
+      "bytes": 121,
+      "sha256": "30d32bdb9c782a37b1c8437bc522b344767418b06f0ee5d0f710023c89041a7e"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/CryptoException.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/CryptoException.java",
+      "bytes": 954,
+      "sha256": "857f18f114ad040390576b7776c26dc0692ca4490266249405ec138be2df84fc"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/CryptoServiceProperties.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/CryptoServiceProperties.java",
+      "bytes": 200,
+      "sha256": "3f02cbe8cbadec24d7378891ca22a81104275c94a02cddaeed3d26abb89ed739"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/CryptoServicePurpose.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/CryptoServicePurpose.java",
+      "bytes": 280,
+      "sha256": "80c4489dea3c90b0cce10ecdf09fb6e22cb50b92f3e03f26817bbe2618b6dd82"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/CryptoServicesRegistrar.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/CryptoServicesRegistrar.java",
+      "bytes": 503,
+      "sha256": "8dc3e34808ef3d51755c721fa97cc34b606af381c0645ec3caf26503b1901b8e"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/DataLengthException.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/DataLengthException.java",
+      "bytes": 695,
+      "sha256": "3441db3c532ab5990a8e14d2f0b63dddd8a853510c14b4c8546a708a8e20fe96"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/Digest.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/Digest.java",
+      "bytes": 1339,
+      "sha256": "c402f28cde7ff452c23d8c3095d3a83926002d98112d9b0175ef54685401c1f8"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/EncapsulatedSecretExtractor.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/EncapsulatedSecretExtractor.java",
+      "bytes": 458,
+      "sha256": "ba69318204e88acb844ca475f21a07fa3dd85db1dce64ed612a29128efa590f1"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/EncapsulatedSecretGenerator.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/EncapsulatedSecretGenerator.java",
+      "bytes": 409,
+      "sha256": "f83a4315bf355a156e37284ed57d671a61e2f1118b34ba93b43ad2d1e5ff4695"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/EncodableService.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/EncodableService.java",
+      "bytes": 646,
+      "sha256": "e96f0b85af5a50250c4a3384a7288926bdd76c3681c975529d29d7eb7dbed9b7"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/ExtendedDigest.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/ExtendedDigest.java",
+      "bytes": 316,
+      "sha256": "c9d627426df7274d14d8b77609040e715137778136a7399b83516739d1f62b4b"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/KeyGenerationParameters.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/KeyGenerationParameters.java",
+      "bytes": 1144,
+      "sha256": "9194caee9ce205b9cd46166222fe2d706f26edd7b62c0642637b34a25e88b8c8"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/RuntimeCryptoException.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/RuntimeCryptoException.java",
+      "bytes": 526,
+      "sha256": "492f2f4073f4a87de9d3c87d9c321d04eb5c251da6670f5c11b716eb65d683e9"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/SavableDigest.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/SavableDigest.java",
+      "bytes": 316,
+      "sha256": "58cb0b7165ea6f6470a52b517bf3d2b6e8e5e308ce512937e13f29ef5791ac6c"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/SecretWithEncapsulation.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/SecretWithEncapsulation.java",
+      "bytes": 546,
+      "sha256": "ef61fe1b698085acf07aeb997be3e51eaed43f10c7d11ee0fe7cce7aff5f4530"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/Xof.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/Xof.java",
+      "bytes": 1230,
+      "sha256": "051fed9c3ba60e19317623d524155bbb847293e698267fca053c8ef83e9a8542"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/digests/EncodableDigest.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/digests/EncodableDigest.java",
+      "bytes": 728,
+      "sha256": "dc809eafdccd2c5214cad4c4f093fe0b70af8c76b03cd662123b88a60cf0929e"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/digests/KeccakDigest.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/digests/KeccakDigest.java",
+      "bytes": 15581,
+      "sha256": "773ac3a3f7f43088e5ea92e5c97d94d359570fdda2cecf59e12c7dba0742eec8"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/digests/LongDigest.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/digests/LongDigest.java",
+      "bytes": 10993,
+      "sha256": "d1f4784bb7f6c668dcc40414bfd3e2556583d56ae2a7cdba7f426290b3072a8e"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/digests/SHA3Digest.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/digests/SHA3Digest.java",
+      "bytes": 2732,
+      "sha256": "001f610517a595e0e2f29abc308aa9029ca5b60dd45c2ebf8d2a0817f20b6f8e"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/digests/SHA512Digest.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/digests/SHA512Digest.java",
+      "bytes": 3529,
+      "sha256": "523a0e7f5369a6d912882d4666698ed5bdd8d6a675a98e097b97d3d8b180c126"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/digests/SHAKEDigest.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/digests/SHAKEDigest.java",
+      "bytes": 4117,
+      "sha256": "e1eef4f74d96ecb99688729325ab31f75235914679a9d321c2f5b60dc2ea6e63"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/digests/package-info.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/digests/package-info.java",
+      "bytes": 76,
+      "sha256": "1e9c7335c8b099333e89ec6c02241434349056831038c439ca294adf3494406c"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/package-info.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/package-info.java",
+      "bytes": 82,
+      "sha256": "f6247c81759514950b276f2a193a434f4cc0cc26c156e60c6e7e9cb33a405b87"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/params/AsymmetricKeyParameter.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/params/AsymmetricKeyParameter.java",
+      "bytes": 372,
+      "sha256": "75adec82d927cbef515bada736330880594966aa12723b5b4640a7338f6f98dd"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/params/ParametersWithContext.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/params/ParametersWithContext.java",
+      "bytes": 1058,
+      "sha256": "a79cee7cfa4c2b21f8c6b8f9d3764b402b23122794fe6aa3003f6bb862eac5d6"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/params/ParametersWithRandom.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/params/ParametersWithRandom.java",
+      "bytes": 842,
+      "sha256": "7e1dba31471d0ca9672c89670652b5d3ade05145b3cc072a01e9be2b726dbf37"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/crypto/params/package-info.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/crypto/params/package-info.java",
+      "bytes": 109,
+      "sha256": "f3984890e588709bac1ac0302792a53e47b3dc589570bcebf5596c335238e500"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/package-info.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/package-info.java",
+      "bytes": 146,
+      "sha256": "d9858d9d2aab320e3e55506ce458d53fa830579b257404a8b132600786e53ec7"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/KEMParameters.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/KEMParameters.java",
+      "bytes": 152,
+      "sha256": "81b888010266847c7ba8fb70a1c2eb0b7c921e3c8f71822b88b18b8efade018d"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/CBD.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/CBD.java",
+      "bytes": 1158,
+      "sha256": "88b9917707aa8600fabae4922ae315a829d171a53754124c5a9b649588a3a5a4"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMEngine.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMEngine.java",
+      "bytes": 7608,
+      "sha256": "6dfac091f8fe53c7ee514d91a51547418c272699af872c60b700c24f82357aae"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMExtractor.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMExtractor.java",
+      "bytes": 1052,
+      "sha256": "0ca097658e64f77db5e14b581bf60b62355f8d8fafea0376863d8a335cebf23e"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMGenerator.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMGenerator.java",
+      "bytes": 1876,
+      "sha256": "c53debc6b98a414a59a086353d4a5a3f68a50d4a57b2f2f0a960f1e5ff9a5413"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMIndCpa.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMIndCpa.java",
+      "bytes": 9070,
+      "sha256": "c6bcdb7aca1beaa75347324064b6a9594c820225b52c67dd053f843aac42389d"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyGenerationParameters.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyGenerationParameters.java",
+      "bytes": 630,
+      "sha256": "ee0bf492481efb3a98ba62acfa14abd2c21b7c8fe7f4f97f1d7bffdce92ce08d"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyPairGenerator.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyPairGenerator.java",
+      "bytes": 1433,
+      "sha256": "0e142f3667d6e76a15991ac63ddd791b3bb62a03b6708feb74c6f9a746a66c2c"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyParameters.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyParameters.java",
+      "bytes": 542,
+      "sha256": "4c77d503b961c5397f7b92d7d0f08de0f379dfea639fd68a74a68237a919731d"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMParameters.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMParameters.java",
+      "bytes": 1124,
+      "sha256": "168a350f5f3539ac6c580614c161167b0ac9eaaf33952dbc8fb2eeb50055322b"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters.java",
+      "bytes": 5457,
+      "sha256": "5139ce1756fc157cf4c0c4460c50ea8e87324130a53e8be00c9f0107db3a0cc0"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters.java",
+      "bytes": 2024,
+      "sha256": "d59d1329cf8e6c587c7f5d2fa36827929c9b0dcebe582d6e9b34b4bc07a7dc32"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/Ntt.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/Ntt.java",
+      "bytes": 3424,
+      "sha256": "f9823118c3332fdfba9553d36703020d43b1afb8acc23ca6b5097e0f35ce7e1b"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/Poly.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/Poly.java",
+      "bytes": 8888,
+      "sha256": "6bbd444fc298cf0b1d85628a3a5fa4e05fb34885e57c86b693c779ee1ae31f35"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/PolyVec.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/PolyVec.java",
+      "bytes": 8166,
+      "sha256": "cd6999664c64b894a8c0e2cc0957a2a473adcd11045cd8ea9468567fe7d87259"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/Reduce.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/Reduce.java",
+      "bytes": 831,
+      "sha256": "f946ab54a091bea0896dba7fdeb89c6150f77b7a3f50a7a63f6acdb420743e6d"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/Symmetric.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/Symmetric.java",
+      "bytes": 2612,
+      "sha256": "1c67630db8004ca702fae461656387909c549664d3631b6085e8e9035318232a"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/mlkem/package-info.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/mlkem/package-info.java",
+      "bytes": 211,
+      "sha256": "766687e27b20ea11aeaf42424a971c1610585b6de2272cab8303b26435e3cd9a"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/pqc/crypto/util/SecretWithEncapsulationImpl.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/pqc/crypto/util/SecretWithEncapsulationImpl.java",
+      "bytes": 1439,
+      "sha256": "239af6fae524e1eea9e21d35f18c8ea35ec4db8de586f3e570e5c25280c6d1f1"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/util/Memoable.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/util/Memoable.java",
+      "bytes": 997,
+      "sha256": "e46664630d2146ca0cec72602c6e37cc0bb2a44d9ec49cbd51183742a2969a37"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/util/Pack.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/util/Pack.java",
+      "bytes": 13540,
+      "sha256": "283b152e9a9d5ab29a29a5b58ab0268b13de00c44d5e20740b29cbf1ea3b3cdd"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/util/Util.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/util/Util.java",
+      "bytes": 1356,
+      "sha256": "ccfbb38fcebd29ddca4e053ea312e286ca0868828c12acc1f5bef66344977e01"
+    },
+    {
+      "path": "router/java/src/org/bouncycastle/util/package-info.java",
+      "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/org/bouncycastle/util/package-info.java",
+      "bytes": 100,
+      "sha256": "471c8f085b1ce7eae5ce64b56d18465e33618f0ce4b4fe055b9b3bb755ab289e"
+    }
+  ],
+  "failures": [],
+  "elapsed_seconds": 62.99567908300378,
+  "map_sha256": "759c6cbf74a79cee5380f9045e53e87fda19f7b1592dcf8c56992d5f12db09c6",
+  "claim": "pinned source/header/license byte receipt; no source-to-binary equivalence or application license selection"
+}

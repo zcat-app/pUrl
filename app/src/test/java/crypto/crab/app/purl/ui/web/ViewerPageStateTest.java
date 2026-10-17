@@ -1,0 +1,167 @@
+package crypto.crab.app.purl.ui.web;
+
+import static org.junit.Assert.*;
+import org.junit.Test;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+public class ViewerPageStateTest {
+    private static final String URL = "https://purl.invalid/page";
+
+    @Test public void mainHttpAndRequestFailureSurviveProviderCompletion() {
+        final var cookies = cookies(); final var page = new ViewerPageState();
+        final var token = navigation(cookies, URL); page.request(token, URL);
+        page.response(token, 503); page.finished(URL);
+        assertEquals(ViewerPageState.Outcome.FAILED, page.outcome()); assertEquals(503, page.httpStatus());
+        page.fail(token, 123); page.providerFailure(URL, 0, 502); page.finished(URL);
+        assertEquals(ViewerPageState.Outcome.FAILED, page.outcome()); assertEquals(123, page.failureMessage());
+        assertEquals("Actual adapter-observed HTTP status remains authoritative", 503, page.httpStatus());
+        page.prepare(); final var failedToken = navigation(cookies, URL); page.request(failedToken, URL);
+        page.fail(failedToken, 321); page.providerFailure(URL, 0, 502); page.finished(URL);
+        assertEquals(ViewerPageState.Outcome.FAILED, page.outcome()); assertEquals(321, page.failureMessage());
+        assertEquals("Owned TLS/request failure has no destination HTTP response", 0, page.httpStatus());
+        // Provider observation may arrive before the posted app-owned failure, too.
+        page.prepare(); final var earlyToken = navigation(cookies, URL); page.request(earlyToken, URL);
+        page.providerFailure(URL, 0, 502); page.fail(earlyToken, 123); page.finished(URL);
+        assertEquals(ViewerPageState.Outcome.FAILED, page.outcome()); assertEquals(123, page.failureMessage());
+        assertEquals(0, page.httpStatus());
+    }
+
+    @Test public void oldRequestTokenCannotOverwriteNewSameAddressNavigation() {
+        final var cookies = cookies(); final var page = new ViewerPageState();
+        final var old = navigation(cookies, URL); page.request(old, URL); page.response(old, 200);
+        page.prepare(); final var current = navigation(cookies, URL); page.request(current, URL);
+        page.fail(old, 123); page.response(old, 500); page.finished(URL);
+        assertEquals("Finish alone cannot prove the unobserved new main response", ViewerPageState.Outcome.LOADING, page.outcome());
+        page.response(current, 200); page.finished(URL);
+        assertEquals(ViewerPageState.Outcome.LOADED, page.outcome()); assertEquals(0, page.failureMessage());
+    }
+
+    @Test public void containmentBlankAndDifferentAddressCallbacksCannotFinishCurrentPage() {
+        final var cookies = cookies(); final var page = new ViewerPageState();
+        final var token = navigation(cookies, URL); page.request(token, URL); page.response(token, 200);
+        page.finished("about:blank"); page.finished("https://purl.invalid/old");
+        page.providerFailure("https://purl.invalid/old", 123, 500);
+        assertEquals(ViewerPageState.Outcome.LOADING, page.outcome());
+        page.finished(URL + "#same-document"); assertEquals(ViewerPageState.Outcome.LOADED, page.outcome());
+    }
+
+    @Test public void nativeForwardedFormUsesOnlyScopedBrowserCompletionObservation() {
+        final var cookies = cookies(); final var page = new ViewerPageState();
+        final var token = navigation(cookies, URL); page.request(token, URL);
+        page.finished(URL); assertEquals(ViewerPageState.Outcome.LOADING, page.outcome());
+        page.forwarded(token); page.finished(URL); assertEquals(ViewerPageState.Outcome.LOADED, page.outcome());
+        page.providerFailure(URL, 321, 0); page.finished(URL);
+        assertEquals(ViewerPageState.Outcome.FAILED, page.outcome());
+        page.reset(); page.finished(URL); assertEquals(ViewerPageState.Outcome.NOT_LOADED, page.outcome());
+    }
+
+    @Test public void finishAndResponseOrderingIsIndependentButRedirectMustFinishItsDestination() {
+        final var cookies = cookies(); final var page = new ViewerPageState();
+        final var token = navigation(cookies, URL); page.request(token, URL);
+        page.finished(URL); page.response(token, 200);
+        assertEquals(ViewerPageState.Outcome.LOADED, page.outcome());
+        final String destination = "https://purl.invalid/destination";
+        assertTrue(page.retainedResponse(token, destination, 200));
+        assertEquals("Source finish cannot complete retained destination", ViewerPageState.Outcome.LOADING, page.outcome());
+        page.finished(destination); assertEquals(ViewerPageState.Outcome.LOADED, page.outcome());
+    }
+
+    @Test public void retainedWorkerAdmittedBeforeCancelCannotRestorePageOrAcceptDelayedFinish() throws Exception {
+        retainedReplacementInterleaving(false);
+    }
+
+    @Test public void retainedWorkerAdmittedBeforeNewLoadCannotReplaceNewObservation() throws Exception {
+        retainedReplacementInterleaving(true);
+    }
+
+    private void retainedReplacementInterleaving(boolean newLoad) throws Exception {
+        final var cookies = cookies(); final var page = new ViewerPageState();
+        final var old = navigation(cookies, URL); page.request(old, URL); page.response(old, 200);
+        final String destination = "https://purl.invalid/retained";
+        final var admitted = new CountDownLatch(1); final var release = new CountDownLatch(1);
+        final var worker = Executors.newSingleThreadExecutor();
+        try {
+            final var result = worker.submit(() -> {
+                // Existing renderer/work/cookie eligibility may already have been checked.
+                assertTrue(cookies.isCurrent(old)); admitted.countDown();
+                assertTrue(release.await(5, TimeUnit.SECONDS));
+                return page.retainedResponse(old, destination, 503);
+            });
+            assertTrue(admitted.await(5, TimeUnit.SECONDS));
+            final RedirectCookieNoticeState.Token current;
+            if (newLoad) {
+                page.prepare(); current = navigation(cookies, URL); page.request(current, URL);
+            } else { cookies.cancelNavigation(); page.reset(); current = null; }
+            release.countDown(); assertFalse(result.get(5, TimeUnit.SECONDS));
+            page.finished(destination); page.providerFailure(destination, 321, 502);
+            assertEquals(newLoad ? ViewerPageState.Outcome.LOADING : ViewerPageState.Outcome.NOT_LOADED, page.outcome());
+            assertEquals(0, page.httpStatus()); assertEquals(0, page.failureMessage());
+            if (newLoad) {
+                page.finished(URL); assertEquals(ViewerPageState.Outcome.LOADING, page.outcome());
+                page.response(current, 200); assertEquals(ViewerPageState.Outcome.LOADED, page.outcome());
+            }
+        } finally {
+            release.countDown(); worker.shutdownNow(); assertTrue(worker.awaitTermination(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test public void reservedRevisitRefusalCannotBecomeSyntheticHttpOrAdoptAnotherPage() {
+        final var cookies = cookies(); final var page = new ViewerPageState();
+        final var token = navigation(cookies, URL); page.request(token, URL);
+        page.response(token, 200); page.finished(URL);
+        assertTrue(page.refuse(token, URL, 123)); page.providerFailure(URL, 0, 502); page.finished(URL);
+        assertEquals(ViewerPageState.Outcome.FAILED, page.outcome()); assertEquals(123, page.failureMessage());
+        assertEquals(0, page.httpStatus());
+        page.prepare(); final var current = navigation(cookies, URL); page.request(current, URL);
+        assertFalse(page.refuse(token, URL, 321));
+        assertFalse(page.refuse(current, "https://purl.invalid/old", 321));
+        assertEquals(ViewerPageState.Outcome.LOADING, page.outcome()); assertEquals(0, page.failureMessage());
+        page.reset(); assertFalse(page.refuse(current, URL, 321));
+        assertEquals(ViewerPageState.Outcome.NOT_LOADED, page.outcome());
+    }
+
+    @Test public void observedCrossAddressRefusalIsTerminalToPriorSameTokenWork() {
+        final var cookies = cookies(); final var page = new ViewerPageState();
+        final String target = "https://purl.invalid/reserved";
+        final var token = navigation(cookies, URL); page.request(token, URL);
+        page.response(token, 503); page.finished(URL);
+        page.observeRefusalNavigation(token, URL, target);
+        assertTrue(page.refuseNavigation(token, target, 123));
+        page.response(token, 503); page.fail(token, 321); page.request(token, URL);
+        assertFalse("Old same-token retained response cannot replace refusal", page.retainedResponse(token, URL, 503));
+        page.providerFailure(URL, 321, 503); page.finished(URL);
+        page.providerFailure(target, 0, 502); page.finished(target);
+        assertEquals(ViewerPageState.Outcome.FAILED, page.outcome());
+        assertEquals(123, page.failureMessage()); assertEquals("Prior source status is not refused target HTTP", 0, page.httpStatus());
+        // Repeated observation/claim must preserve the already terminal reason.
+        page.observeRefusalNavigation(token, target, target); assertTrue(page.refuseNavigation(token, target, 321));
+        assertEquals(123, page.failureMessage());
+        page.prepare(); final var fresh = navigation(cookies, URL); page.request(fresh, URL);
+        page.response(fresh, 200); page.finished(URL); assertEquals(ViewerPageState.Outcome.LOADED, page.outcome());
+    }
+
+    @Test public void crossAddressRefusalRequiresObservedSourceTargetAndExistingToken() {
+        final var cookies = cookies(); final var page = new ViewerPageState();
+        final String target = "https://purl.invalid/reserved", other = "https://purl.invalid/other";
+        final var old = navigation(cookies, URL); page.request(old, URL); page.response(old, 200); page.finished(URL);
+        assertFalse("Unobserved different target cannot adopt page", page.refuseNavigation(old, target, 123));
+        page.observeRefusalNavigation(old, other, target);
+        assertFalse("Wrong source cannot authorize refusal observation", page.refuseNavigation(old, target, 123));
+        page.observeRefusalNavigation(old, URL, target);
+        assertFalse("Observation is exact target", page.refuseNavigation(old, other, 123));
+        page.prepare(); final var current = navigation(cookies, URL); page.request(current, URL);
+        page.observeRefusalNavigation(old, URL, target); assertFalse(page.refuseNavigation(old, target, 123));
+        assertFalse("Preparation discarded old target receipt", page.refuseNavigation(current, target, 123));
+        assertEquals(ViewerPageState.Outcome.LOADING, page.outcome()); assertEquals(0, page.failureMessage());
+        page.observeRefusalNavigation(current, URL, target); page.reset();
+        assertFalse("Cancel discarded receipt and ownership", page.refuseNavigation(current, target, 123));
+        assertEquals(ViewerPageState.Outcome.NOT_LOADED, page.outcome());
+    }
+
+    private RedirectCookieNoticeState cookies() { final var state = new RedirectCookieNoticeState(); state.resume(); return state; }
+    private RedirectCookieNoticeState.Token navigation(RedirectCookieNoticeState state, String address) {
+        state.prepareNavigation(address); return state.requestStarted(address, true, false);
+    }
+}

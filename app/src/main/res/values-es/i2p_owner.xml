@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_visit_cancelled_owner">Se canceló la actividad I2P de este visor. Cancelar un visor no detiene los demás visores I2P.</string>
+</resources>

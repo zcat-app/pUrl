@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_wire_byte_limit">I2P stopped: the 256 MiB combined router/reseed traffic limit was reached.</string>
+    <string name="i2p_wire_channel_limit">I2P stopped: the router peer/reseed channel limit was reached.</string>
+    <string name="i2p_wire_ownership">I2P stopped: wire-channel ownership could not be verified.</string>
+    <string name="i2p_wire_close_unproved">I2P stopped: wire-channel closure could not be verified.</string>
+    <string name="i2p_wire_counter_overflow">I2P stopped: the traffic counter overflowed.</string>
+    <string name="i2p_wire_stopped">I2P stopped: the wire budget was closed.</string>
+    <string name="i2p_wire_unknown">Router/reseed traffic counters: not observed.</string>
+    <string name="i2p_wire_last_observed">Last observed router/reseed channel bytes: received %1$d, sent %2$d, combined %3$d. Peer slots %4$d/%5$d; reseed slots %6$d/1. Observation age: %7$d seconds. These are channel bytes, not all network/IP traffic or an exact terminal total.</string>
+</resources>

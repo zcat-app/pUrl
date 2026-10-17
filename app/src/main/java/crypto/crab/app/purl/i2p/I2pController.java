@@ -1,0 +1,1055 @@
+package crypto.crab.app.purl.i2p;
+
+import android.app.Activity;
+import android.app.Application;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.net.Network;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.Message;
+import android.os.Messenger;
+import android.os.Process;
+import android.os.SystemClock;
+
+import java.util.UUID;
+import java.util.IdentityHashMap;
+import java.util.ArrayList;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.io.IOException;
+import android.webkit.WebView;
+import android.view.ViewGroup;
+import crypto.crab.app.purl.ui.web.NativeRouteIdentity;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+
+import crypto.crab.app.purl.ui.web.I2pRoutePolicy;
+import crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator;
+
+/** One production private-generation owner. RUN stays behind named missing admission proofs; no Visit API.
+ * Action methods are package-private until the complete B-12 flow has passed its separate gates.
+ */
+public final class I2pController {
+    private static I2pController instance;
+    private final Application app;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Executor observations = worker("purl-i2p-observation"), commands = worker("purl-i2p-command");
+    private final AndroidI2pParentAdmission parentFacts;
+    private volatile Preparation active;
+    private I2pNamingCodec.Snapshot naming;
+    private I2pNamingStore.Status namingStatus = I2pNamingStore.Status.UNAVAILABLE;
+    private boolean namingRead;
+    private long namingRevision;
+    private I2pNamingSession namingSession;
+    private NamingRead namingObservation;
+    private static final class NamingRead {
+        final Consumer<I2pNamingStore.Status> completed;
+        I2pNamingSession.Editor editor;
+        I2pNamingSession.Watch watch;
+        Runnable changed;
+        I2pNamingCodec.Snapshot snapshot;
+        I2pNamingStore.Status status = I2pNamingStore.Status.UNAVAILABLE;
+        boolean closing;
+        NamingRead(Consumer<I2pNamingStore.Status> completed) { this.completed = completed; }
+    }
+    private I2pWriterOwnership.Retired lastRetiredWriter;
+
+    public static void install(Application app) {
+        requireMain();
+        if (instance != null) throw new IllegalStateException("I2P parent already installed");
+        // Worker App branches do not reach installation. Observer installation must precede Activities.
+        if (I2pPreparationService.isWorkerProcess(app)) throw new IllegalStateException("Parent process required");
+        instance = new I2pController(app);
+    }
+    static I2pController get() { requireMain(); if (instance == null) throw new IllegalStateException("Parent unavailable"); return instance; }
+    private I2pController(Application app) {
+        this.app = app;
+        AndroidI2pParentAdmission observed = null;
+        try { observed = AndroidI2pParentAdmission.observe(app, this::parentEvent, this::owningActivityStopped, this::beforeOwningActivityStopped); }
+        catch (RuntimeException unavailable) { /* No I2P action may proceed; ordinary routes still open normally. */ }
+        parentFacts = observed;
+    }
+
+    record StartAuthority(I2pWriterOwnership.IdentityAdmission identity, I2pNamingStore.Status naming) { }
+
+    /** One synchronously claimed local read spans both asynchronous observations. It is not a
+     * native reservation or writer promise. A second visible Start cannot queue a competing read.
+     */
+    void readStartAuthority(boolean explicitFirstIdentity, Consumer<StartAuthority> completed) {
+        requireMain(); java.util.Objects.requireNonNull(completed); claimNamingRead();
+        try {
+            observations.execute(() -> {
+                final var result = I2pWriterOwnership.identityAdmission(app, explicitFirstIdentity);
+                main.post(() -> {
+                    if (result != I2pWriterOwnership.IdentityAdmission.ADMITTED) {
+                        namingRead = false;
+                        completed.accept(new StartAuthority(result, I2pNamingStore.Status.UNAVAILABLE));
+                    } else {
+                        // Retain the same shared admission; no Activity callback or main-loop yield
+                        // separates identity observation from acquiring the actual naming reader.
+                        beginNamingRead(status -> completed.accept(new StartAuthority(result, status)));
+                    }
+                });
+            });
+        } catch (RuntimeException rejected) {
+            namingRead = false;
+            completed.accept(new StartAuthority(I2pWriterOwnership.IdentityAdmission.UNAVAILABLE,
+                    I2pNamingStore.Status.UNAVAILABLE));
+        }
+    }
+
+    /** Explicit local read via the existing single naming writer/route-exclusion owner. No setup,
+     * empty-store initialization, reset, mapping acceptance or network action is inferred here.
+     */
+    void readNamingAuthority(Consumer<I2pNamingStore.Status> completed) {
+        requireMain(); java.util.Objects.requireNonNull(completed); claimNamingRead();
+        beginNamingRead(completed);
+    }
+    private void claimNamingRead() {
+        requireMain();
+        if (namingRead || (active != null
+                && active.owner.snapshot().retirement != I2pGenerationOwner.Retirement.COMPLETE))
+            throw new IllegalStateException("Naming observation unavailable while preparation is owned");
+        namingRead = true; naming = null; namingStatus = I2pNamingStore.Status.UNAVAILABLE;
+    }
+    private void beginNamingRead(Consumer<I2pNamingStore.Status> completed) {
+        if (namingSession == null) namingSession = AndroidI2pNamingSession.get(app);
+        final var read = new NamingRead(completed); namingObservation = read;
+        read.changed = () -> main.post(() -> progressNamingRead(read));
+        read.watch = namingSession.observe(read.changed);
+        read.editor = namingSession.tryOpen();
+        if (read.editor == null) { finishNamingRead(read); return; }
+        main.post(() -> progressNamingRead(read));
+    }
+    private void progressNamingRead(NamingRead read) {
+        requireMain(); if (read != namingObservation || read.editor == null) return;
+        final var view = read.editor.view();
+        if (!read.closing && view.phase != I2pNamingSession.Phase.READING) {
+            read.status = view.status;
+            read.snapshot = view.phase == I2pNamingSession.Phase.READY
+                    && view.status == I2pNamingStore.Status.PRESENT ? view.snapshot : null;
+            read.closing = true; read.editor.close();
+        }
+        if (read.closing && !read.editor.isWorking() && !namingSession.isBusy()) {
+            if (namingSession.isWriterBlocked() || view.phase == I2pNamingSession.Phase.CLOSE_FAILED) {
+                read.status = I2pNamingStore.Status.UNAVAILABLE; read.snapshot = null;
+            }
+            finishNamingRead(read);
+        }
+    }
+    private void finishNamingRead(NamingRead read) {
+        if (read != namingObservation) return;
+        if (read.watch != null) read.watch.close();
+        namingObservation = null; namingRead = false; naming = read.snapshot; namingStatus = read.status;
+        namingRevision = namingSession.revision();
+        read.completed.accept(namingStatus);
+    }
+
+    static final class Preparation {
+        final I2pGenerationOwner owner;
+        final I2pPreparationAdmission admission;
+        final Network network;
+        final long confirmedStart;
+        final String epoch = UUID.randomUUID().toString().replace("-", "");
+        final AtomicBoolean binderDead = new AtomicBoolean();
+        final AtomicBoolean polling = new AtomicBoolean();
+        I2pGenerationOwner.Cohort cohort;
+        NativeFormProxyCoordinator registry;
+        NativeFormProxyCoordinator.PreparationReservation reservation;
+        I2pProcessIdentity.Snapshot parentIdentity, workerIdentity;
+        I2pGenerationOwner.Worker worker;
+        String boot, workerNonce;
+        IBinder binder, conflictingBinder;
+        Messenger remote, replies;
+        ServiceConnection connection;
+        boolean bound, dispatched, identityPending, prepared, stopQueued,
+                observationTimeoutPosted, observationFailed, nativeCleanupFailed, protocolConflict, tickPosted, runRequested, firstReadySent;
+        volatile boolean processAbsent, engineReadyObserved;
+        ReadyRoute readyRoute;
+        NativeFormProxyCoordinator.I2pCohort nativeCohort;
+        final IdentityHashMap<WebView, RendererRoute> renderers = new IdentityHashMap<>();
+        String runRefusal, observedStage;
+        int brokerPort;
+        boolean explicitFirstIdentity;
+        I2pRunFence runFence;
+        boolean terminalPending, terminalObserved;
+        I2pWireTerminalMap terminalMap;
+        I2pWriterOwnership.Retired priorWriter, retiredWriter;
+        I2pNamingSession.RouteUse namingUse;
+        I2pNamingSession.Watch namingWatch;
+        Runnable namingChanged;
+        boolean namingReleased;
+        boolean writerObservationPending, writerObservationFailed;
+        Preparation(Activity activity, long start, I2pRoutePolicy policy,
+                    I2pParentAdmissionFacts.Snapshot facts, Network network,
+                    Consumer<I2pGenerationOwner.Snapshot> changed) {
+            confirmedStart = start; this.network = network;
+            owner = new I2pGenerationOwner(start, SystemClock::elapsedRealtime, policy, facts.network.token, activity);
+            admission = new I2pPreparationAdmission(facts, owner, activity);
+            admission.observe(admission.initialOwner(), activity, changed);
+        }
+    }
+
+    /** Exact authenticated engine incarnation. Not a renderer lease or navigation permission.
+     * The identity/endpoint cannot be supplied by an Activity or reconstructed from its intent.
+     */
+    static final class ReadyRoute {
+        private final Preparation preparation;
+        private final NativeRouteIdentity identity;
+        private ReadyRoute(Preparation preparation, NativeRouteIdentity identity) {
+            this.preparation = preparation; this.identity = identity;
+        }
+        boolean isCurrent() {
+            final var cohort = preparation.nativeCohort;
+            return engineCurrent(preparation) && cohort != null && cohort.isCurrent();
+        }
+    }
+    interface RendererCallback {
+        void ready(RendererRoute route);
+        /** Invalidate captures/calls/retained responses immediately. Controller then destroys view. */
+        void refused(NativeFormProxyCoordinator.Failure reason);
+    }
+    /** Actual renderer + exact owner session + native lease. No caller-provided ready booleans. */
+    public static final class RendererRoute {
+        private final Preparation preparation;
+        private final WebView view;
+        private final I2pGenerationOwner.Session session;
+        private final I2pPreparationAdmission.Owner visibleOwner;
+        private final Object activity;
+        private final RendererCallback callback;
+        private volatile boolean retired;
+        private volatile NativeFormProxyCoordinator.RouteLease lease;
+        private volatile I2pGenerationOwner.Ready ready;
+        private volatile okhttp3.OkHttpClient client;
+        private RendererRoute(Preparation preparation, WebView view, I2pGenerationOwner.Session session,
+                              RendererCallback callback, I2pPreparationAdmission.Owner visibleOwner, Object activity) {
+            this.preparation = preparation; this.view = view; this.session = session; this.callback = callback;
+            this.visibleOwner = visibleOwner; this.activity = activity;
+        }
+        /** Safe on request threads, with no WebView access or main-thread wait. */
+        public boolean isCurrent() {
+            final var currentLease = lease; final var currentReady = ready;
+            return !retired && preparation.admission.current(visibleOwner, activity) && engineCurrent(preparation)
+                    && currentLease != null && currentLease.isCurrent() && currentReady != null
+                    && preparation.owner.isCurrent(currentReady) && !retired;
+        }
+        public InetSocketAddress endpoint() throws IOException {
+            if (!isCurrent()) throw new IOException("I2P renderer route unavailable");
+            return lease.endpoint();
+        }
+        public boolean admits(String exactUrl) {
+            final var destination = I2pVisitDestination.parse(exactUrl);
+            return destination != null && I2pBrowsingCapabilities.supportsPort(destination.port) && isCurrent()
+                    && preparation.owner.policy().admit(destination.host, destination.port) != null;
+        }
+        public okhttp3.OkHttpClient client() throws IOException {
+            if (!isCurrent() || client == null) throw new IOException("I2P renderer client retired");
+            return client;
+        }
+        NativeFormProxyCoordinator.RouteLease nativeLease() { return lease; }
+        boolean owns(WebView expected) { return view == expected; }
+    }
+    ReadyRoute readyRoute(Preparation value) {
+        requireMain();
+        return value == active && value != null && value.admission.current()
+                && value.readyRoute != null && value.readyRoute.isCurrent() ? value.readyRoute : null;
+    }
+    ReadyRoute readyRoute(Preparation value, I2pPreparationAdmission.Owner owner, Activity activity) {
+        requireMain(); return value != null && value.admission.current(owner, activity) ? readyRoute(value) : null;
+    }
+    NativeRouteIdentity readyIdentity(Preparation value, I2pPreparationAdmission.Owner owner,
+                                      Activity activity) throws IOException {
+        final var route = readyRoute(value, owner, activity);
+        if (route == null) throw new IOException("Exact I2P owner route unavailable");
+        return route.identity;
+    }
+    NativeRouteIdentity readyIdentity(Preparation value) throws IOException {
+        final var route = readyRoute(value);
+        if (route == null) throw new IOException("Exact I2P engine route unavailable");
+        return route.identity;
+    }
+
+    private static boolean engineCurrent(Preparation value) {
+        return value != null && value.runRequested && value.engineReadyObserved && value.worker != null
+                && value.namingUse != null && value.namingUse.isCurrent()
+                && !value.binderDead.get() && value.owner.snapshot().cause == null
+                && (value.admission.current() || value.admission.configurationGap());
+    }
+
+    /** Acquisition performs no navigation. Only the current attached owner may add a renderer. */
+    RendererRoute acquireRenderer(Preparation value, I2pPreparationAdmission.Owner visibleOwner,
+                                  Activity activity, WebView view, RendererCallback callback) throws IOException {
+        requireMain();
+        if (value == null || value != active || !value.admission.current(visibleOwner, activity)
+                || !parentFacts.isVisibleActivity(activity) || view == null || callback == null
+                || value.readyRoute == null || !value.readyRoute.isCurrent() || value.renderers.containsKey(view))
+            throw new IOException("Exact I2P generation and renderer required");
+        final var session = value.owner.join(view);
+        if (session == null) throw new IOException("I2P owner retired");
+        final var renderer = new RendererRoute(value, view, session, callback, visibleOwner, activity);
+        value.renderers.put(view, renderer);
+        value.registry.acquireI2p(view, value.nativeCohort, new NativeFormProxyCoordinator.RouteCallback() {
+            @Override public void acquired(NativeFormProxyCoordinator.RouteLease lease) {
+                if (renderer.retired || value != active || !value.admission.current(visibleOwner, activity)
+                        || !value.readyRoute.isCurrent() || !lease.isCurrent()
+                        || !value.readyRoute.identity.equals(lease.identity())
+                        || !value.registry.isRouteReady(view, lease)) { invalidated(NativeFormProxyCoordinator.Failure.STALE); return; }
+                final var full = value.owner.reportFullReady(session, value.worker, value.cohort, view, lease);
+                if (full == null) { invalidated(NativeFormProxyCoordinator.Failure.STALE); return; }
+                renderer.lease = lease; renderer.ready = full;
+                // Fixed SOCKS only; normal platform TLS verification is unchanged. Redirects are
+                // traversed by the existing pre-connection admission helper, never by OkHttp.
+                renderer.client = new okhttp3.OkHttpClient.Builder()
+                        .proxy(new java.net.Proxy(java.net.Proxy.Type.SOCKS, lease.endpoint()))
+                        .dns(host -> { throw new java.net.UnknownHostException("Ordinary I2P destination DNS refused"); })
+                        .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false)
+                        .connectTimeout(30, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
+                        .writeTimeout(30, TimeUnit.SECONDS)
+                        .addInterceptor(chain -> {
+                            if (!renderer.admits(chain.request().url().toString())) throw new IOException("I2P request refused");
+                            return chain.proceed(chain.request());
+                        }).build();
+                try { callback.ready(renderer); }
+                catch (RuntimeException failedDisplay) { destroyRenderer(renderer); }
+                progress(value); // Original full-ready observation is sent to the same worker clock.
+            }
+            @Override public void failed(NativeFormProxyCoordinator.Failure reason) { invalidated(reason); }
+            @Override public void invalidated(NativeFormProxyCoordinator.Failure reason) {
+                if (renderer.retired) return;
+                try { callback.refused(reason); } catch (RuntimeException ignored) { }
+                destroyRenderer(renderer); progress(value);
+            }
+        });
+        return renderer;
+    }
+
+    /** Must follow the caller's capture/call/response invalidation. Never releases on failed destroy. */
+    boolean destroyRenderer(RendererRoute renderer) {
+        requireMain();
+        if (renderer == null) return true;
+        final var value = renderer.preparation;
+        if (renderer.retired) return !value.nativeCleanupFailed;
+        renderer.retired = true;
+        value.registry.cancelPending(renderer.view);
+        try {
+            renderer.view.getSettings().setJavaScriptEnabled(false);
+            renderer.view.getSettings().setBlockNetworkLoads(true); renderer.view.stopLoading();
+            if (renderer.view.getParent() instanceof ViewGroup)
+                ((ViewGroup) renderer.view.getParent()).removeView(renderer.view);
+            renderer.view.destroy();
+        } catch (RuntimeException failedDestroy) {
+            value.nativeCleanupFailed = true; value.owner.nativeClearFailed(value.cohort); return false;
+        }
+        return releaseRendererAfterDestroy(renderer);
+    }
+    /** Shared WebActivity calls only after its actual successful WebView.destroy and workload
+     * invalidation. No status/timeout/acknowledgement calls this release boundary.
+     */
+    boolean releaseRendererAfterDestroy(RendererRoute renderer) {
+        requireMain();
+        if (renderer == null) return true;
+        final var value = renderer.preparation;
+        renderer.retired = true;
+        if (value.nativeCleanupFailed) return false;
+        if (renderer.client != null) {
+            renderer.client.dispatcher().cancelAll(); renderer.client.connectionPool().evictAll();
+        }
+        value.registry.releaseAfterDestroy(renderer.view);
+        value.owner.closeSession(renderer.session); value.renderers.remove(renderer.view);
+        return true;
+    }
+
+    /** A fresh explicit Load is a one-use owner receipt; status callbacks never call this method. */
+    String consumeLoad(RendererRoute renderer, String exactUrl) throws IOException {
+        requireMain();
+        final var destination = I2pVisitDestination.parse(exactUrl);
+        if (renderer == null || destination == null || !renderer.isCurrent()
+                || renderer.preparation.owner.policy().admit(destination.host, destination.port) == null)
+            throw new IOException("I2P Load refused");
+        final var owner = renderer.preparation.owner;
+        final var visit = owner.prepareLoad(renderer.ready, exactUrl);
+        final var accepted = owner.consume(visit, renderer.ready);
+        if (accepted == null || !renderer.isCurrent()) throw new IOException("I2P Load retired");
+        return accepted;
+    }
+
+    /** Exact handle and actual Activity incarnation; one display cannot replace another. */
+    I2pPreparationAdmission.Owner ownerFor(Preparation value, Activity activity) {
+        requireMain(); return value != null && value == active ? value.admission.find(activity) : null;
+    }
+    boolean observePreparation(Preparation value, I2pPreparationAdmission.Owner owner, Activity activity,
+                               Consumer<I2pGenerationOwner.Snapshot> changed) {
+        requireMain();
+        if (value == null || value != active || !value.admission.observe(owner, activity, changed)) return false;
+        progress(value); return true;
+    }
+    void removePreparationObserver(Preparation value, I2pPreparationAdmission.Owner owner, Activity activity,
+                                   Consumer<I2pGenerationOwner.Snapshot> changed) {
+        requireMain(); if (value != null && value == active) value.admission.removeObserver(owner, activity, changed);
+    }
+    // Existing PREPARE fixture initial-owner API, never used by the shared production Activity path.
+    boolean observePreparation(Preparation value, Consumer<I2pGenerationOwner.Snapshot> changed) {
+        requireMain();
+        if (value == null || value != active) return false;
+        final var owner = value.admission.initialOwner();
+        if (!value.admission.observe(owner, value.admission.activity(owner), changed)) return false;
+        progress(value); return true;
+    }
+    void removePreparationObserver(Preparation value, Consumer<I2pGenerationOwner.Snapshot> changed) {
+        requireMain(); if (value != null && value == active) {
+            final var owner = value.admission.initialOwner();
+            value.admission.removeObserver(owner, value.admission.activity(owner), changed);
+        }
+    }
+    I2pGenerationOwner.Snapshot preparationSnapshot(Preparation value) {
+        requireMain(); return value != null && value == active ? value.owner.snapshot() : null;
+    }
+
+    enum StartRefusal { NONE, OBSERVATION, OTHER_OWNER, FOREGROUND, DEVICE_LOCKED, DEVICE_INACTIVE,
+        NETWORK, METERED, NATIVE_CONFLICT, NATIVE_UNSUPPORTED, NATIVE_CONFIGURATION, UNSUPPORTED_PORT }
+    /** Prompt explicit-action preflight only, no retained permission, reservation or startup effect. */
+    StartRefusal startRefusal(Activity activity) { return startRefusal(activity, null); }
+    StartRefusal startRefusal(Activity activity, I2pVisitDestination destination) {
+        requireMain();
+        if (destination != null && !I2pBrowsingCapabilities.supportsPort(destination.port))
+            return StartRefusal.UNSUPPORTED_PORT;
+        if (parentFacts == null) return StartRefusal.OBSERVATION;
+        if (namingRead) return StartRefusal.OTHER_OWNER;
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()
+                || !parentFacts.isVisibleActivity(activity)) return StartRefusal.FOREGROUND;
+        final var facts = parentFacts.refreshDeviceState();
+        final var condition = switch (facts.refusal) {
+            case NONE -> StartRefusal.NONE;
+            case VISIBILITY -> StartRefusal.FOREGROUND;
+            case DEVICE_LOCKED -> StartRefusal.DEVICE_LOCKED;
+            case DEVICE_INACTIVE -> StartRefusal.DEVICE_INACTIVE;
+            case METERED -> StartRefusal.METERED;
+            case CLOSED, DEVICE_UNKNOWN, OBSERVATION_FAILED -> StartRefusal.OBSERVATION;
+            default -> StartRefusal.NETWORK;
+        };
+        if (condition != StartRefusal.NONE) return condition;
+        if (parentFacts.networkFor(facts) == null) return StartRefusal.NETWORK;
+        if (active != null && active.owner.snapshot().retirement != I2pGenerationOwner.Retirement.COMPLETE)
+            return compatible(active, activity, destination, facts) ? StartRefusal.NONE : StartRefusal.OTHER_OWNER;
+        final var failure = NativeFormProxyCoordinator.getInstance(app).preparationFailure();
+        return failure == null ? StartRefusal.NONE : switch (failure) {
+            case UNSUPPORTED -> StartRefusal.NATIVE_UNSUPPORTED;
+            case BUSY -> StartRefusal.NATIVE_CONFLICT;
+            default -> StartRefusal.NATIVE_CONFIGURATION;
+        };
+    }
+
+    private boolean compatible(Preparation value, Activity activity, I2pVisitDestination destination,
+                               I2pParentAdmissionFacts.Snapshot facts) {
+        return destination != null && parentFacts.isVisibleActivity(activity)
+                && value.network.equals(parentFacts.networkFor(facts)) && value.namingUse != null && value.namingUse.isCurrent()
+                && value.admission.compatible(facts, destination.host, destination.port)
+                && (value.nativeCohort != null ? value.nativeCohort.isCurrent()
+                    : value.reservation != null && value.reservation.isCurrent());
+    }
+    /** Explicit compatible join only: no naming writer, new reservation, dispatch, RUN or clock. */
+    Preparation joinPreparation(Activity activity, I2pVisitDestination destination,
+                                Consumer<I2pGenerationOwner.Snapshot> changed) {
+        requireMain(); final var value = active;
+        if (value == null || value.owner.snapshot().retirement == I2pGenerationOwner.Retirement.COMPLETE) return null;
+        if (changed == null || activity == null || activity.isFinishing() || activity.isDestroyed()
+                || !compatible(value, activity, destination, parentFacts.refreshDeviceState()))
+            throw new IllegalStateException("Existing I2P generation is incompatible or unavailable");
+        final var joined = value.admission.join(parentFacts.snapshot(), destination.host, destination.port, activity);
+        if (joined == null) throw new IllegalStateException("Current visible I2P owner required");
+        value.admission.observe(joined, activity, changed); progress(value); return value;
+    }
+
+    /** Already-read local authority only; no DNS, lookup or implicit mapping trust. */
+    boolean admitsNaming(I2pVisitDestination destination) {
+        requireMain();
+        return destination != null && naming != null && namingStatus == I2pNamingStore.Status.PRESENT
+                && naming.policy().admit(destination.host, destination.port) != null;
+    }
+
+    /** Called only after an explicit preparation decision; consumes a real previously read authority. */
+    Preparation beginPreparation(Activity activity, Consumer<I2pGenerationOwner.Snapshot> changed) {
+        requireMain();
+        if (parentFacts == null) throw new IllegalStateException("Parent network/device observation unavailable");
+        if (activity == null || changed == null || activity.isFinishing() || activity.isDestroyed()
+                || namingRead || namingStatus != I2pNamingStore.Status.PRESENT || naming == null
+                || !parentFacts.isVisibleActivity(activity)
+                || (active != null && active.owner.snapshot().retirement != I2pGenerationOwner.Retirement.COMPLETE))
+            throw new IllegalStateException("Preparation owner or accepted naming authority unavailable");
+        final var facts = parentFacts.refreshDeviceState();
+        final var network = parentFacts.networkFor(facts);
+        if (network == null) throw new IllegalStateException("Current required default-network facts unavailable: " + facts.refusal);
+        final var use = namingSession == null ? null : namingSession.tryJoin(namingRevision, naming.generation);
+        if (use == null) throw new IllegalStateException("Exact local naming authority is busy or changed");
+        final Preparation value;
+        try {
+            value = new Preparation(activity, SystemClock.elapsedRealtime(), use.snapshot.policy(), facts, network, changed);
+        } catch (RuntimeException refused) {
+            // External callbacks can revoke the captured fence during construction. This use has
+            // not reached native reservation, active ownership or dispatch, so no writer exists.
+            use.releaseAfterRetirement();
+            throw new IllegalStateException("Preparation admission changed before ownership transfer", refused);
+        }
+        value.namingUse = use; value.priorWriter = lastRetiredWriter;
+        // The snapshot is consumed for this one attempt, never a permanent cached Start permission.
+        naming = null; namingStatus = I2pNamingStore.Status.UNAVAILABLE;
+        value.registry = NativeFormProxyCoordinator.getInstance(app);
+        value.reservation = value.registry.reservePreparation(value.owner.epoch());
+        if (value.reservation == null) {
+            use.releaseAfterRetirement(); throw new IllegalStateException("Incompatible native registry ownership");
+        }
+        value.cohort = value.owner.reserveNative(value.owner.epoch());
+        if (value.cohort == null) {
+            final var released = value.registry.releasePreparation(value.owner.epoch(), value.reservation);
+            if (released != null && released.matches(value.reservation)) use.releaseAfterRetirement();
+            throw new IllegalStateException("Preparation expired before registry reservation");
+        }
+        active = value;
+        value.namingChanged = () -> {
+            if (!value.namingUse.isCurrent()) value.owner.revoke(I2pGenerationOwner.Cause.MAPPING_CHANGED);
+            main.post(() -> progress(value));
+        };
+        value.namingWatch = namingSession.observe(value.namingChanged);
+        try {
+            observations.execute(() -> {
+                I2pProcessIdentity.Snapshot identity = null; String boot = null;
+                try { identity = I2pProcessIdentity.read(Process.myPid(), Process.myUid()); boot = I2pPreparationProtocol.boot(); }
+                catch (Exception unavailable) { /* No dispatch has become possible. */ }
+                final var captured = identity; final var capturedBoot = boot;
+                main.post(() -> dispatch(value, captured, capturedBoot));
+            });
+        } catch (RuntimeException rejected) { value.owner.revoke(I2pGenerationOwner.Cause.START_FAILED); }
+        progress(value);
+        return value;
+    }
+
+    /** Original confirmed attempt only. Missing proofs refuse before RUN/writer/state/network effects. */
+    void run(Preparation value, boolean explicitFirstIdentity) {
+        requireMain();
+        if (value == null || value != active || !value.prepared || value.worker == null || value.runRequested || value.terminalPending
+                || !value.admission.current() || value.namingUse == null || !value.namingUse.isCurrent()
+                || value.owner.snapshot().cause != null || !value.reservation.isCurrent())
+            throw new IllegalStateException("Current prepared owner required");
+        try { I2pRunAdmission.requireAvailable(); }
+        catch (java.io.IOException missing) {
+            value.runRefusal = missing.getMessage();
+            terminate(value, I2pGenerationOwner.Cause.RESOURCE_REFUSAL); return;
+        }
+        value.runFence = new I2pRunFence(() -> {
+            if (value != active || value.owner.snapshot().cause != null || value.namingUse == null
+                    || !value.namingUse.isCurrent()) return I2pRunFence.TERMINAL;
+            if (value.admission.current()) return I2pRunFence.OWNED;
+            return value.admission.configurationGap() ? I2pRunFence.CONFIGURATION_GAP : I2pRunFence.TERMINAL;
+        });
+        value.terminalPending = true;
+        try {
+            observations.execute(() -> {
+                I2pWireTerminalMap created = null;
+                try {
+                    created = I2pWireTerminalMap.create(app, I2pPreparationProtocol.terminalRecord(
+                            value.epoch, value.workerNonce, value.boot, value.parentIdentity.pid,
+                            value.parentIdentity.startTicks, value.worker.pid, value.worker.startTicks,
+                            value.worker.uid, value.confirmedStart, value.owner.policy().namingGeneration()));
+                } catch (Exception unavailable) { /* No engine/state effect; admission will close. */ }
+                final var preparedMap = created;
+                main.post(() -> {
+                    value.terminalPending = false;
+                    if (value != active || value.owner.snapshot().cause != null || !value.admission.current()
+                            || value.namingUse == null || !value.namingUse.isCurrent()
+                            || !value.reservation.isCurrent() || preparedMap == null
+                            || !value.owner.claimRun(value.worker)) {
+                        closeTerminalMap(preparedMap);
+                        value.owner.revoke(I2pGenerationOwner.Cause.RESOURCE_REFUSAL); progress(value); return;
+                    }
+                    value.terminalMap = preparedMap;
+                    value.runRequested = true; value.explicitFirstIdentity = explicitFirstIdentity;
+                    queueCommand(value, I2pPreparationProtocol.RUN); progress(value);
+                });
+            });
+        } catch (RuntimeException rejected) {
+            value.terminalPending = false; value.owner.revoke(I2pGenerationOwner.Cause.RESOURCE_REFUSAL);
+        }
+        progress(value);
+    }
+
+    void cancel(Preparation value) { terminate(value, I2pGenerationOwner.Cause.CANCEL); }
+    void stop(Preparation value) { terminate(value, I2pGenerationOwner.Cause.STOP); }
+    void stop(Preparation value, I2pPreparationAdmission.Owner owner, Activity activity) {
+        requireMain();
+        if (value != null && value == active && value.admission.current(owner, activity)) stop(value);
+    }
+    private void terminate(Preparation value, I2pGenerationOwner.Cause reason) {
+        requireMain(); if (value == null || value != active) return;
+        value.owner.revoke(reason); progress(value);
+    }
+    boolean ownerWithdrawn(Preparation value, I2pPreparationAdmission.Owner owner, Activity activity) {
+        requireMain(); return value != null && value == active && value.admission.withdrawn(owner, activity);
+    }
+    void cancelOwner(Preparation value, I2pPreparationAdmission.Owner owner, Activity activity) {
+        requireMain(); if (value == null || value != active || !value.admission.cancelOwner(owner, activity)) return;
+        retireOwnerRenderers(value, owner); progress(value);
+    }
+    void closeOwner(Preparation value, I2pPreparationAdmission.Owner owner, Activity activity) {
+        requireMain(); if (value == null || value != active || !value.admission.close(owner, activity)) return;
+        retireOwnerRenderers(value, owner); progress(value);
+    }
+    private void retireOwnerRenderers(Preparation value, I2pPreparationAdmission.Owner owner) {
+        for (final var renderer : new ArrayList<>(value.renderers.values())) {
+            if (renderer.visibleOwner != owner || renderer.retired) continue;
+            try { renderer.callback.refused(NativeFormProxyCoordinator.Failure.STALE); }
+            catch (RuntimeException ignored) { }
+            destroyRenderer(renderer);
+        }
+    }
+    I2pGenerationOwner.Reattach configurationReceipt(Preparation value, I2pPreparationAdmission.Owner owner) {
+        requireMain(); return value != null && value == active ? value.admission.receipt(owner) : null;
+    }
+    I2pGenerationOwner.Reattach configurationReceipt(Preparation value) {
+        return value == null ? null : configurationReceipt(value, value.admission.initialOwner());
+    }
+    boolean reattach(Preparation value, I2pGenerationOwner.Reattach receipt, Activity activity) {
+        return value != null && reattach(value, value.admission.initialOwner(), receipt, activity);
+    }
+    boolean reattach(Preparation value, I2pPreparationAdmission.Owner owner,
+                     I2pGenerationOwner.Reattach receipt, Activity activity) {
+        requireMain();
+        if (value == null || value != active || receipt == null || activity == null
+                || activity.isFinishing() || activity.isDestroyed() || !parentFacts.isVisibleActivity(activity)) return false;
+        final var facts = parentFacts.refreshDeviceState();
+        if (!value.network.equals(parentFacts.networkFor(facts))
+                || !value.admission.reattachOwner(owner, facts, receipt, activity)) return false;
+        if (!value.dispatched && value.parentIdentity != null) dispatch(value, value.parentIdentity, value.boot);
+        else progress(value);
+        return true;
+    }
+
+    private void parentEvent(I2pParentAdmissionFacts.Snapshot event) {
+        final var value = active;
+        if (value == null) return;
+        value.admission.accept(event); // Irreversible negative event before any deferred main callback.
+        main.post(() -> {
+            if (value != active) return;
+            progress(value);
+        });
+    }
+
+    /** Fence only the actual stopping owner's work before facts publication/callbacks. */
+    private void beforeOwningActivityStopped(Activity activity) {
+        requireMain(); final var value = active;
+        if (value == null) return;
+        final var owner = value.admission.find(activity);
+        if (owner == null) return;
+        if (activity.isChangingConfigurations()) {
+            if (value.admission.detachBeforeConfigurationStop(owner, activity, parentFacts.snapshot()) == null)
+                value.admission.fenceStopping(owner, activity);
+        } else value.admission.fenceStopping(owner, activity);
+        // No renderer/observer callback or I/O before genuine stop/network facts are published.
+    }
+    /** Genuine background facts latch before closing the last ordinary owner session. */
+    private void owningActivityStopped(Activity activity) {
+        requireMain(); final var value = active;
+        if (value == null) return;
+        final var owner = value.admission.stoppedOwner(activity);
+        if (owner != null) {
+            if (value.admission.receipt(owner) == null) value.admission.close(owner, activity);
+            retireOwnerRenderers(value, owner); value.admission.finishStop(owner, activity);
+        }
+        progress(value);
+    }
+
+    private void dispatch(Preparation value, I2pProcessIdentity.Snapshot identity, String boot) {
+        requireMain();
+        if (value != active || value.owner.snapshot().cause != null) { progress(value); return; }
+        if (identity == null || boot == null || !value.reservation.isCurrent()) {
+            value.owner.revoke(I2pGenerationOwner.Cause.START_FAILED); progress(value); return;
+        }
+        value.parentIdentity = identity; value.boot = boot;
+        if (!value.admission.current()) {
+            final var facts = parentFacts.snapshot(); value.admission.accept(facts);
+            if (facts.visibility != I2pParentAdmissionFacts.Visibility.CONFIGURATION_GAP)
+                value.owner.revoke(I2pGenerationOwner.Cause.START_FAILED);
+            progress(value); return; // A valid reattach may resume only this not-yet-dispatched PREPARE.
+        }
+        value.replies = new Messenger(new Handler(Looper.getMainLooper(), message -> receipt(value, message)));
+        value.connection = connection(value);
+        if (!value.owner.beginServiceStart(value.owner.epoch(), value.cohort)) { progress(value); return; }
+        value.dispatched = true; // Set before any framework effect; exceptions cannot undo this obligation.
+        try {
+            final var intent = new Intent(app, I2pPreparationService.class);
+            if (app.startService(intent) == null) throw new IllegalStateException("Explicit private start refused");
+            value.bound = app.bindService(intent, value.connection, 0);
+            if (!value.bound) value.owner.revoke(I2pGenerationOwner.Cause.START_FAILED);
+        } catch (RuntimeException uncertainDispatch) { value.owner.revoke(I2pGenerationOwner.Cause.START_FAILED); }
+        progress(value);
+    }
+
+    private ServiceConnection connection(Preparation value) {
+        return new ServiceConnection() {
+            @Override public void onServiceConnected(ComponentName component, IBinder binder) {
+                if (!new ComponentName(app, I2pPreparationService.class).equals(component) || binder == null) {
+                    protocolConflict(value, binder); progress(value); return;
+                }
+                if (value.binder != null) {
+                    if (value.binder != binder) protocolConflict(value, binder);
+                    progress(value); return;
+                }
+                value.binder = binder; value.remote = new Messenger(binder);
+                try {
+                    binder.linkToDeath(() -> {
+                        value.binderDead.set(true); value.owner.revoke(I2pGenerationOwner.Cause.PROCESS_LOST);
+                        main.post(() -> progress(value));
+                    }, 0);
+                    queueCommand(value, I2pPreparationProtocol.PREPARE);
+                } catch (Exception unavailable) {
+                    value.binderDead.set(true); value.owner.revoke(I2pGenerationOwner.Cause.PROCESS_LOST);
+                }
+                progress(value);
+            }
+            @Override public void onServiceDisconnected(ComponentName component) {
+                value.owner.revoke(I2pGenerationOwner.Cause.PROCESS_LOST); progress(value); // Not Binder death proof.
+            }
+            @Override public void onBindingDied(ComponentName component) { onServiceDisconnected(component); }
+            @Override public void onNullBinding(ComponentName component) { onServiceDisconnected(component); }
+        };
+    }
+
+    private boolean receipt(Preparation value, Message message) {
+        if (value != active || message.sendingUid != Process.myUid()
+                || (message.what != I2pPreparationProtocol.IDENTITY && message.what != I2pPreparationProtocol.PREPARED
+                && message.what != I2pPreparationProtocol.STAGE && message.what != I2pPreparationProtocol.ENGINE_READY)) return true;
+        final var data = new Bundle(message.getData());
+        if (!value.epoch.equals(data.getString("epoch")) || !value.boot.equals(data.getString("boot"))
+                || data.getInt("parentPid", -1) != value.parentIdentity.pid
+                || data.getLong("parentTicks", -1) != value.parentIdentity.startTicks
+                || data.getLong("confirmedStart", -1) != value.confirmedStart
+                || data.getInt("uid", -1) != Process.myUid()
+                || !value.network.equals(data.getParcelable("network"))
+                || !I2pPreparationProtocol.nonce(data.getString("nonce")) || value.binder == null) return true;
+        if (value.worker != null) {
+            if (data.getInt("pid", -1) != value.worker.pid || data.getLong("ticks", -1) != value.worker.startTicks
+                    || !value.workerNonce.equals(data.getString("nonce"))) {
+                protocolConflict(value, value.binder);
+                progress(value); return true;
+            } else if (message.what == I2pPreparationProtocol.PREPARED && value.owner.snapshot().cause == null
+                    && value.admission.current()) { value.prepared = true; value.observedStage = "private-worker-prepared"; }
+            // A delayed stage is only presentation for this exact authenticated incarnation.
+            // It cannot revive readiness or admission after a terminal callback.
+            if ((message.what == I2pPreparationProtocol.STAGE || message.what == I2pPreparationProtocol.ENGINE_READY)
+                    && value.runRequested && data.getLong("namingGeneration", -1) == value.owner.policy().namingGeneration()) {
+                final var stage = data.getString("stage");
+                if (stage != null && stage.length() <= 96) value.observedStage = stage;
+            }
+            if ((message.what == I2pPreparationProtocol.STAGE || message.what == I2pPreparationProtocol.ENGINE_READY)
+                    && value.runRequested && value.owner.snapshot().cause == null && value.admission.current()
+                    && data.getLong("namingGeneration", -1) == value.owner.policy().namingGeneration()) {
+                try {
+                    final var observed = new I2pGenerationOwner.WireObservation(data.getLong("wireAt", -1),
+                            data.getLong("wireReceived", -1), data.getLong("wireSent", -1),
+                            data.getLong("wireTotal", -1), data.getInt("wirePeers", -1),
+                            data.getInt("wireReseeds", -1), data.getInt("wirePeerLimit", -1));
+                    if (observed.at >= value.confirmedStart && observed.at <= SystemClock.elapsedRealtime())
+                        value.owner.observeWire(value.worker, observed);
+                } catch (IllegalArgumentException invalidObservation) { /* Unknown, no authority. */ }
+                if (message.what == I2pPreparationProtocol.ENGINE_READY) {
+                    int port = data.getInt("brokerPort", -1);
+                    if (port < 1 || port > 65535 || !value.owner.engineReady(value.worker, value.owner.policy(), parentFacts.snapshot().network.token))
+                        protocolConflict(value, value.binder);
+                    else if (value.engineReadyObserved) {
+                        if (value.brokerPort != port) protocolConflict(value, value.binder);
+                    } else {
+                        value.brokerPort = port; value.engineReadyObserved = true;
+                        try {
+                            // Numeric address construction only; receipt authentication above fixed this worker.
+                            final var endpoint = new InetSocketAddress(InetAddress.getByAddress(new byte[]{127, 0, 0, 1}), port);
+                            final var identity = NativeRouteIdentity.i2p(value.owner.epoch(),
+                                    value.owner.policy().namingGeneration(), endpoint);
+                            value.nativeCohort = value.registry.convertPreparation(value.owner.epoch(), value.reservation,
+                                    identity, () -> engineCurrent(value),
+                                    () -> value.binderDead.get() && value.processAbsent);
+                            if (value.nativeCohort == null) value.owner.revoke(I2pGenerationOwner.Cause.NATIVE_LOST);
+                            else value.readyRoute = new ReadyRoute(value, identity);
+                        } catch (IOException | RuntimeException failedRoute) {
+                            value.owner.revoke(I2pGenerationOwner.Cause.NATIVE_LOST);
+                        }
+                    } // Engine readiness alone never confers full viewer readiness or Load.
+                }
+            }
+            progress(value); return true;
+        }
+        if (message.what != I2pPreparationProtocol.IDENTITY || value.identityPending) return true;
+        value.identityPending = true;
+        try {
+            observations.execute(() -> {
+                I2pProcessIdentity.Snapshot observed = null;
+                try {
+                    final int pid = data.getInt("pid", -1);
+                    if (pid == Process.myPid() || !I2pPreparationProtocol.boot().equals(value.boot)
+                            || !(app.getPackageName() + I2pPreparationProtocol.PROCESS_SUFFIX)
+                            .equals(I2pPreparationProtocol.processName(pid))) throw new IllegalStateException("Foreign private incarnation");
+                    observed = I2pProcessIdentity.read(pid, Process.myUid());
+                    if (observed.startTicks != data.getLong("ticks", -1)) observed = null;
+                } catch (Exception unavailable) { /* A receipt alone is not a live identity observation. */ }
+                final var identity = observed;
+                main.post(() -> {
+                    value.identityPending = false;
+                    if (identity == null) value.owner.missingWorkerRetirementFailed(value.owner.epoch());
+                    else {
+                        final var accepted = value.owner.acceptWorker(value.owner.epoch(), identity.pid, identity.uid,
+                                identity.startTicks, value.binder);
+                        value.worker = accepted.worker; value.workerIdentity = identity;
+                        value.workerNonce = data.getString("nonce");
+                        if (accepted.acceptance == I2pGenerationOwner.Acceptance.ACCEPTED)
+                            queueCommand(value, value.owner.snapshot().cause == null
+                                    && value.admission.current() ? I2pPreparationProtocol.ACCEPT : I2pPreparationProtocol.STOP);
+                    }
+                    progress(value);
+                });
+            });
+        } catch (RuntimeException rejected) {
+            value.identityPending = false; value.owner.missingWorkerRetirementFailed(value.owner.epoch()); progress(value);
+        }
+        return true;
+    }
+
+    private void queueCommand(Preparation value, int kind) {
+        if (kind == I2pPreparationProtocol.STOP) { if (value.stopQueued) return; value.stopQueued = true; }
+        final var remote = value.remote;
+        if (remote == null) return;
+        final var command = Message.obtain(null, kind); command.replyTo = value.replies;
+        final var data = new Bundle();
+        data.putString("epoch", value.epoch); data.putString("boot", value.boot);
+        data.putInt("parentPid", value.parentIdentity.pid); data.putLong("parentTicks", value.parentIdentity.startTicks);
+        data.putLong("confirmedStart", value.confirmedStart); data.putParcelable("network", value.network);
+        if (value.worker != null) {
+            data.putString("nonce", value.workerNonce); data.putInt("pid", value.worker.pid); data.putLong("ticks", value.worker.startTicks);
+        }
+        if (kind == I2pPreparationProtocol.RUN) {
+            data.putBinder("admissionBinder", value.runFence);
+            data.putBoolean("explicitFirstIdentity", value.explicitFirstIdentity);
+            data.putLong("namingGeneration", value.owner.policy().namingGeneration());
+            if (value.priorWriter != null) value.priorWriter.put(data);
+        }
+        if (kind == I2pPreparationProtocol.FIRST_READY) {
+            final var ready = value.owner.snapshot().firstReady;
+            if (ready == null) return;
+            try { data.putLong("firstReady", I2pPreparationProtocol.firstReadyAt(ready)); }
+            catch (java.io.IOException invalidClock) {
+                value.owner.revoke(I2pGenerationOwner.Cause.PROTOCOL_FAILURE);
+                return; // progress observes the sticky cause and retires; never send a fabricated time.
+            }
+        }
+        command.setData(data);
+        try {
+            commands.execute(() -> {
+                // A queued ACCEPT cannot regain preparation admission after Cancel or a negative callback.
+                if ((kind == I2pPreparationProtocol.ACCEPT || kind == I2pPreparationProtocol.RUN) && (value.owner.snapshot().cause != null
+                        || !value.admission.current())) command.what = I2pPreparationProtocol.STOP;
+                try {
+                    if (command.what == I2pPreparationProtocol.RUN) value.terminalMap.putRun(data);
+                    command.setData(data); remote.send(command);
+                } catch (Exception unavailable) {
+                    value.owner.revoke(I2pGenerationOwner.Cause.PROCESS_LOST); main.post(() -> progress(value));
+                } finally {
+                    final android.os.ParcelFileDescriptor sent = data.getParcelable("terminalRecord");
+                    if (sent != null) try { sent.close(); } catch (IOException ignored) { }
+                }
+            });
+        } catch (RuntimeException rejected) { value.owner.revoke(I2pGenerationOwner.Cause.PROCESS_LOST); }
+    }
+
+    private void progress(Preparation value) {
+        requireMain(); if (value == null || value != active) return;
+        final var facts = parentFacts.snapshot(); value.admission.accept(facts);
+        if (value.namingUse != null && !value.namingUse.isCurrent()) value.owner.revoke(I2pGenerationOwner.Cause.MAPPING_CHANGED);
+        for (final var owner : value.admission.owners()) {
+            final var actor = value.admission.activity(owner);
+            if (actor instanceof Activity activity && (activity.isDestroyed() || activity.isFinishing())) {
+                value.admission.close(owner, activity); retireOwnerRenderers(value, owner);
+            }
+        }
+        var state = value.owner.snapshot();
+        if (value.worker != null && value.binderDead.get()) value.owner.binderDied(value.worker);
+        if (value.worker != null && value.binderDead.get() && value.processAbsent
+                && value.terminalMap != null && !value.terminalObserved) {
+            value.terminalObserved = true;
+            // Memory-only decode after original kernel retirement. The record proves no barrier.
+            try { value.owner.observeWireTerminal(value.worker, value.terminalMap.readAfterRetirement()); }
+            catch (RuntimeException invalidObservation) { /* Unknown, no action/grant/retry. */ }
+            finally { closeTerminalMap(value.terminalMap); }
+        }
+        if (state.cause != null) {
+            value.prepared = false; value.engineReadyObserved = false;
+            if (value.nativeCohort != null) {
+                value.registry.retireI2p(value.nativeCohort); // Revoke before STOP or renderer callbacks.
+                for (final var renderer : new ArrayList<>(value.renderers.values())) {
+                    if (renderer.retired) continue;
+                    try { renderer.callback.refused(NativeFormProxyCoordinator.Failure.STALE); }
+                    catch (RuntimeException ignored) { }
+                    destroyRenderer(renderer);
+                }
+            }
+            if (!value.dispatched) clearReservation(value);
+            else if (value.worker != null) {
+                queueCommand(value, I2pPreparationProtocol.STOP);
+                if (value.binderDead.get() && value.processAbsent) {
+                    if (value.runRequested) {
+                        if (value.retiredWriter != null) clearReservation(value);
+                        else if (!value.writerObservationFailed) observeWriterRetirement(value);
+                    } else clearReservation(value); // Existing PREPARE-only cleanup is unchanged.
+                }
+                else if (!value.observationFailed) observeRetirement(value);
+            } else if (!value.observationTimeoutPosted) {
+                value.observationTimeoutPosted = true;
+                main.postDelayed(() -> {
+                    if (value.worker == null) value.owner.missingWorkerRetirementFailed(value.owner.epoch());
+                    progress(value);
+                }, I2pPreparationProtocol.OBSERVATION_MS);
+            }
+        }
+        state = value.owner.snapshot();
+        if (state.retirement == I2pGenerationOwner.Retirement.COMPLETE && !value.namingReleased) {
+            value.namingReleased = true;
+            if (value.namingWatch != null) value.namingWatch.close();
+            if (value.namingUse != null) value.namingUse.releaseAfterRetirement();
+        }
+        if (value.runRequested && state.cause == null && state.firstReady != null && !value.firstReadySent) {
+            value.firstReadySent = true; queueCommand(value, I2pPreparationProtocol.FIRST_READY);
+        }
+        value.admission.publish();
+        if (state.retirement == I2pGenerationOwner.Retirement.ACTIVE
+                || state.retirement == I2pGenerationOwner.Retirement.STOPPING) {
+            if (!value.tickPosted) {
+                value.tickPosted = true;
+                main.postDelayed(() -> { value.tickPosted = false; progress(value); }, 250);
+            }
+        }
+    }
+
+    /** Filesystem observations stay off main; successful publication is exact-attempt and one-use.
+     * RUN remains gated by the independent descriptor/no-delegation/runtime prerequisites.
+     */
+    private void observeWriterRetirement(Preparation value) {
+        if (value.writerObservationPending || value.retiredWriter != null) return;
+        value.writerObservationPending = true;
+        try {
+            observations.execute(() -> {
+                I2pWriterOwnership.Retired observed = null;
+                try {
+                    if (!value.binderDead.get() || !value.processAbsent || value.protocolConflict)
+                        throw new java.io.IOException("Exact old worker observations missing");
+                    observed = I2pWriterOwnership.observeRetired(app, value.boot, value.workerIdentity,
+                            value.epoch, value.workerNonce, value.binder);
+                } catch (Exception unavailable) { /* No record/retirement guess or parent filesystem mutation. */ }
+                final var receipt = observed;
+                main.post(() -> {
+                    value.writerObservationPending = false;
+                    if (value != active) return;
+                    if (receipt != null && !value.protocolConflict && value.binderDead.get() && value.processAbsent
+                            && value.owner.writersRetired(value.worker)) {
+                        value.retiredWriter = receipt; lastRetiredWriter = receipt;
+                    } else {
+                        value.writerObservationFailed = true;
+                        value.owner.retirementFailed(value.worker, I2pGenerationOwner.Barrier.WRITERS);
+                    }
+                    progress(value);
+                });
+            });
+        } catch (RuntimeException rejected) {
+            value.writerObservationPending = false; value.writerObservationFailed = true;
+            value.owner.retirementFailed(value.worker, I2pGenerationOwner.Barrier.WRITERS);
+        }
+    }
+
+    private void observeRetirement(Preparation value) {
+        if (value.processAbsent || !value.polling.compareAndSet(false, true)) return;
+        try {
+            observations.execute(() -> {
+                boolean absent = false;
+                final long end = SystemClock.elapsedRealtime() + I2pPreparationProtocol.OBSERVATION_MS;
+                try {
+                    do {
+                        if (I2pProcessIdentity.retired(value.workerIdentity)) { absent = true; break; }
+                        SystemClock.sleep(25);
+                    } while (SystemClock.elapsedRealtime() < end);
+                } catch (Exception unavailable) { /* Not positive retirement evidence. */ }
+                final boolean retired = absent;
+                main.post(() -> {
+                    value.polling.set(false);
+                    if (retired) {
+                        value.processAbsent = true; value.owner.processAbsent(value.worker);
+                    }
+                    else {
+                        value.observationFailed = true;
+                        value.owner.retirementFailed(value.worker, I2pGenerationOwner.Barrier.PROCESS);
+                    }
+                    // Do not automatically repeat a failed observation, spawn workers or retry Start.
+                    if (retired) progress(value);
+                    else value.admission.publish();
+                });
+            });
+        } catch (RuntimeException rejected) {
+            value.polling.set(false); value.observationFailed = true;
+            value.owner.retirementFailed(value.worker, I2pGenerationOwner.Barrier.PROCESS);
+        }
+    }
+
+    /** Explicit check of the same retained incarnation; never dispatches a replacement. */
+    void checkRetirement(Preparation value) {
+        requireMain(); if (value != active || value.worker == null || value.owner.snapshot().cause == null) return;
+        value.observationFailed = false;
+        value.writerObservationFailed = false;
+        if (value.processAbsent) progress(value);
+        else observeRetirement(value);
+    }
+
+    private void clearReservation(Preparation value) {
+        if (value.protocolConflict || value.nativeCleanupFailed) return; // Failed cleanup never retries automatically.
+        if (value.reservation == null || !value.reservation.isCurrent()) return;
+        if (value.bound) {
+            try { app.unbindService(value.connection); value.bound = false; }
+            catch (RuntimeException uncertain) { value.nativeCleanupFailed = true; value.owner.nativeClearFailed(value.cohort); return; }
+        }
+        if (value.nativeCohort != null) {
+            value.registry.checkI2pRetirement(value.nativeCohort);
+            final var proof = value.registry.releaseI2p(value.owner.epoch(), value.nativeCohort);
+            if (proof != null && proof.matches(value.reservation)) value.owner.nativeCleared(value.cohort);
+            else if (value.registry.availability() == NativeFormProxyCoordinator.Availability.QUARANTINED
+                    || value.registry.availability() == NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED) {
+                value.nativeCleanupFailed = true; value.owner.nativeClearFailed(value.cohort);
+            } // Pending worker/member/proxy barriers remain amber; no releasePreparation bypass.
+        } else {
+            final var proof = value.registry.releasePreparation(value.owner.epoch(), value.reservation);
+            if (proof != null && proof.matches(value.reservation)) value.owner.nativeCleared(value.cohort);
+            else { value.nativeCleanupFailed = true; value.owner.nativeClearFailed(value.cohort); }
+        }
+    }
+
+    private void protocolConflict(Preparation value, IBinder offered) {
+        value.protocolConflict = true;
+        if (value.conflictingBinder == null) value.conflictingBinder = offered;
+        value.owner.revoke(I2pGenerationOwner.Cause.PROTOCOL_FAILURE);
+        value.owner.nativeClearFailed(value.cohort);
+    }
+
+    private static void closeTerminalMap(I2pWireTerminalMap map) {
+        if (map != null) try { map.close(); } catch (IOException ignored) { }
+    }
+
+    private static Executor worker(String name) {
+        final var executor = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(1),
+                action -> { final var thread = new Thread(action, name); thread.setDaemon(true); return thread; },
+                new ThreadPoolExecutor.AbortPolicy());
+        executor.allowCoreThreadTimeOut(true); return executor;
+    }
+    private static void requireMain() {
+        if (Looper.myLooper() != Looper.getMainLooper()) throw new IllegalStateException("Parent main thread required");
+    }
+}

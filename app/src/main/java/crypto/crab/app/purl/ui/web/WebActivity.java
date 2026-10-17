@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.ui.web;
 
+import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
@@ -7,6 +8,7 @@ import static crypto.crab.app.purl.utils.TextUtils.DD_MM_YY_HH_MM_DATE_FORMAT;
 import static crypto.crab.app.purl.utils.ViewUtils.isSafeContext;
 
 import android.app.Dialog;
+import android.net.Uri;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.Build;
@@ -22,6 +24,7 @@ import android.view.accessibility.AccessibilityManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.SafeBrowsingResponse;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.widget.Button;
@@ -31,7 +34,6 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.content.res.AppCompatResources;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.core.graphics.Insets;
@@ -54,14 +56,19 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.lang.ref.WeakReference;
+import java.util.function.Consumer;
 
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.i2p.I2pController;
+import crypto.crab.app.purl.i2p.I2pVisitDestination;
 import crypto.crab.app.purl.tor.TorController;
 import crypto.crab.app.purl.utils.RedirectCookieUtils;
 import crypto.crab.app.purl.utils.WebResponseUtils;
 import crypto.crab.app.purl.utils.WebRequestUtils;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
+import crypto.crab.app.purl.utils.ViewerDestination;
 import okhttp3.Call;
 import okhttp3.Headers;
 import okhttp3.Response;
@@ -72,12 +79,59 @@ import okhttp3.Response;
 public class WebActivity extends WebViewExportActivity {
 
     public static final String URL_TO_LOAD_IN_WEBVIEW = "crypto.crab.app.purl.URL_TO_LOAD_IN_WEBVIEW";
+    /** Fixed lifetime policy; I2P specialization cannot enter a Direct/Tor branch. */
+    protected enum ViewerRoute { DIRECT, TOR, I2P }
+    protected boolean isI2pViewer() { return false; }
+    @Override protected boolean permitsOnlineArchiveExport() { return !isI2pViewer(); }
+    protected final ViewerRoute viewerRoute() {
+        return isI2pViewer() ? ViewerRoute.I2P : isTorEnabled ? ViewerRoute.TOR : ViewerRoute.DIRECT;
+    }
+    private boolean privateViewer() { return viewerRoute() != ViewerRoute.DIRECT; }
+    protected NativeRouteIdentity i2pReadyIdentity() throws IOException { throw new IOException("I2P owner unavailable"); }
+    protected I2pController.RendererRoute i2pRendererRoute(WebView view) { return null; }
+    protected void acquireI2pRenderer(WebView view, NativeFormProxyCoordinator.RouteCallback callback) {
+        callback.failed(NativeFormProxyCoordinator.Failure.STALE);
+    }
+    protected void releaseI2pRendererAfterDestroy(WebView view) { }
+    protected void authorizeI2pLoad(String exactUrl) throws IOException { throw new IOException("I2P Load unavailable"); }
+    protected String i2pDetailsText() { return getString(R.string.i2p_visit_details_text); }
+    protected String i2pStatusText() { return getString(R.string.i2p_visit_not_started); }
+    protected ViewerNetworkDisplay.Stage i2pNetworkStage() { return ViewerNetworkDisplay.Stage.BLOCKED; }
+    protected final void refreshI2pRoute() {
+        if (!isI2pViewer() || !resumed || !isSafeContext(context)) return;
+        initialNavigationPending = false; explicitRouteWait = false; needsExplicitLoad = true;
+        routeAttemptAllowed = true;
+        if (ensureRenderer()) { configureViewer(); refreshNativeForms(); }
+        updateTorPanel();
+    }
+    protected final void refreshI2pStatus() { if (isI2pViewer()) updateTorPanel(); }
+    private boolean permitsViewerDestination(String exactUrl) {
+        if (!isI2pViewer()) return ViewerDestination.classifyUrl(exactUrl).permits(isTorEnabled);
+        final var active = renderer;
+        final var route = active == null ? null : i2pRendererRoute(active.view);
+        return route != null && route.admits(exactUrl);
+    }
+    private okhttp3.OkHttpClient rendererRequestClient(Renderer owner, boolean tor) throws IOException {
+        if (isI2pViewer()) {
+            final var route = owner == null ? null : i2pRendererRoute(owner.view);
+            if (route == null) throw new IOException("I2P renderer unavailable");
+            return route.client();
+        }
+        return tor ? requireRendererTransport(owner).client() : null;
+    }
     private static final String DEFAULT_URL = "https://check.torproject.org";
     private View addAddress;
     private TextView urlView;
     private TextView loadingView;
     private WebView webView;
-    private ImageView torStatus;
+    private DefaultNetworkVpnObserver vpnObserver;
+    private VpnObservation.Result vpnResult = VpnObservation.Result.UNKNOWN;
+    private NativeFormProxyCoordinator.Observation routeDisplayObservation;
+    private boolean displayingNetwork;
+    private ViewerPageState displayedPage;
+    /** Observation only; the existing failure message still owns recovery behavior. */
+    private NativeFormProxyCoordinator.Failure displayedRouteFailure;
+    private int displayedRouteProblem;
     private TextView requestCounterView;
     /** P-029: paused checkpoints (oldest request first); never released by elapsed time. */
     private RequestDebugger debugger;
@@ -121,6 +175,31 @@ public class WebActivity extends WebViewExportActivity {
     private RequestInspectorWebViewClient webViewClient;
 
     private int requestCounter, responseCounter;
+    // BEGIN selected admitted-counter observation
+    /** Inactive unless an instrumentation test installs a bounded passive observer. */
+    private volatile Consumer<AdmittedRequestObservation> admittedRequestObserverForTests;
+    private static final class AdmittedRequestObservation {
+        final String method, url;
+        final boolean mainFrame;
+        AdmittedRequestObservation(String method, String url, boolean mainFrame) {
+            this.method = method; this.url = url; this.mainFrame = mainFrame;
+        }
+    }
+    // END selected admitted-counter observation
+    // BEGIN selected returned-main observation
+    /** Inactive unless an instrumentation test installs a bounded passive observer. */
+    private volatile Consumer<ReturnedMainResponseObservation> returnedMainResponseObserverForTests;
+    private static final class ReturnedMainResponseObservation {
+        final String method, url, mime, charset;
+        final boolean mainFrame;
+        final int status;
+        ReturnedMainResponseObservation(String method, String url, boolean mainFrame,
+                                        int status, String mime, String charset) {
+            this.method = method; this.url = url; this.mainFrame = mainFrame;
+            this.status = status; this.mime = mime; this.charset = charset;
+        }
+    }
+    // END selected returned-main observation
     private boolean pageLoaded;
 
     private Map<Button, Boolean> buttonMap;
@@ -153,17 +232,16 @@ public class WebActivity extends WebViewExportActivity {
     private boolean navigationAttempted;
     private final Object navigationAdmission = new Object();
     private final java.util.concurrent.atomic.AtomicLong captureEpoch = new java.util.concurrent.atomic.AtomicLong();
-    private final AppRequestMatcher requestMatcher = new AppRequestMatcher(this::onCaptureUnavailable);
-    private final ViewerRequestScope requestScope = new ViewerRequestScope();
-    private final RedirectHandoffRegistry<RetainedRedirect> redirectHandoffs =
-            new RedirectHandoffRegistry<>(retained -> retained.work.finish());
+    private AppRequestMatcher requestMatcher;
+    private ViewerRequestScope requestScope;
+    private RedirectHandoffRegistry<RetainedRedirect> redirectHandoffs;
     private final Handler redirectExpiryHandler = new Handler(Looper.getMainLooper());
     private final Runnable expireRedirects = () -> {
         redirectHandoffs.expire(SystemClock.uptimeMillis());
         scheduleRedirectExpiry();
     };
     private long observedTorGeneration = Long.MIN_VALUE;
-    private final RedirectCookieNoticeState redirectCookieNotices = new RedirectCookieNoticeState();
+    private RedirectCookieNoticeState redirectCookieNotices;
     private RedirectCookieNoticeState.Token displayedCookieNotice;
     private final Runnable dismissCookieNotice = this::hideCookieNotice;
     private static final String STATE_NAVIGATION = "viewer.navigationAttempted";
@@ -189,17 +267,114 @@ public class WebActivity extends WebViewExportActivity {
     /** Cleared by a route failure; only an explicit Retry or a resume tries the route again. */
     private boolean routeAttemptAllowed = true;
     private boolean nativeFormsPreparing;
+    private RouteRecovery routeRecovery;
+    private static final class RouteRecovery {
+        final long deadline = SystemClock.elapsedRealtime() + 10_000;
+        NativeFormProxyCoordinator.Observation observation;
+        Runnable timeout;
+    }
     private int nativeFormsFailure;
     private long nativeFormsEpoch;
     private AlertDialog nativeFormsDialog;
     private AlertDialog nativeScriptDialog;
     private final Handler nativeFormsHandler = new Handler(Looper.getMainLooper());
     private Runnable nativeFormsTimeout;
-    private final NativeFormProxyCoordinator nativeFormsProxy = NativeFormProxyCoordinator.getInstance();
+    private NativeFormProxyCoordinator nativeFormsProxy;
+
+    private volatile Renderer renderer;
+    private ViewGroup rendererContainer;
+    private ViewGroup.LayoutParams rendererParams;
+    private int rendererIndex;
+    private long rendererGeneration;
+    private boolean rendererDestructionFailed;
+    private boolean entryAdmitted;
+    private boolean onionOverridePending;
+    private AlertDialog onionOverrideDialog;
+    private boolean archiveSuspended;
+    private ArchiveSnapshotOwners.ReadRequest localRead;
+    private PendingChild pendingChild;
+    private long childEpoch;
+    private final Handler childHandler = new Handler(Looper.getMainLooper());
+    static volatile boolean deferChildLaunchForTests;
+    static volatile Consumer<WebView> afterRendererDestroyForTests;
+    static volatile Consumer<Intent> beforeArchiveChildLaunchForTests;
+    private static final String STATE_ARCHIVE_SUSPENDED = "archive.rendererSuspended";
+
+    /** No Activity escapes through snapshot retention. Each actual WebView owns fresh request state. */
+    private final class Renderer {
+        final long generation = ++rendererGeneration;
+        final WebView view;
+        final AppRequestMatcher matcher;
+        final ViewerRequestScope scope = new ViewerRequestScope();
+        final RedirectHandoffRegistry<RetainedRedirect> handoffs = new RedirectHandoffRegistry<>(value -> value.work.finish());
+        final RedirectCookieNoticeState cookies = new RedirectCookieNoticeState();
+        final ViewerPageState page = new ViewerPageState();
+        final List<ArchiveSnapshotOwners.Reader> readers = new ArrayList<>();
+        volatile boolean retired;
+        volatile NativeFormProxyCoordinator.RouteLease lease;
+        volatile TorController.ReadyRoute transport;
+        NativeRouteIdentity requestedIdentity;
+        Renderer(WebView view) {
+            this.view = view;
+            matcher = new AppRequestMatcher(() -> { if (renderer == this && !retired) onCaptureUnavailable(); });
+        }
+    }
+    private void bindRenderer(WebView view) {
+        final var next = new Renderer(view);
+        renderer = next; webView = view; webViewClient = null;
+        displayedPage = next.page;
+        requestMatcher = next.matcher; requestScope = next.scope; redirectHandoffs = next.handoffs; redirectCookieNotices = next.cookies;
+        torDocumentScriptless = false;
+        torScriptsContainable = !privateViewer() || TorBrowserContainment.install(view);
+        view.getSettings().setJavaScriptEnabled(false); view.getSettings().setBlockNetworkLoads(true);
+        if (resumed) { next.scope.resume(); next.handoffs.resume(); next.cookies.resume(); }
+    }
+    private boolean ensureRenderer() {
+        if (renderer != null && !renderer.retired) return true;
+        if (rendererDestructionFailed || rendererContainer == null) return false;
+        final var view = new WebView(this); view.setId(R.id.activity_web_view); view.setVisibility(GONE);
+        rendererContainer.addView(view, Math.min(rendererIndex, rendererContainer.getChildCount()), rendererParams);
+        bindRenderer(view); return true;
+    }
+    private boolean currentRenderer(Renderer expected) { return expected != null && renderer == expected && !expected.retired; }
+    private boolean retireRenderer(Renderer expected) {
+        if (expected == null) return !rendererDestructionFailed;
+        if (expected.retired) return !rendererDestructionFailed;
+        expected.retired = true;
+        if (localRead != null) { localRead.close(); localRead = null; }
+        afterTorBlank = null; explicitRouteWait = false;
+        nativeFormsReady = false; nativeFormsPreparing = false; nativeFormsEpoch++;
+        nativeFormsHandler.removeCallbacksAndMessages(null);
+        nativeFormsProxy.cancelPending(expected.view);
+        expected.matcher.clear(); captureEpoch.incrementAndGet();
+        expected.handoffs.close(); expected.scope.close(); expected.cookies.destroy();
+        redirectExpiryHandler.removeCallbacks(expireRedirects); wakeRequestWaiters();
+        cancelDebugPrompt(); dismissNativeDialogs(); dismissTorJavaScriptDialog(); hideCookieNotice();
+        try {
+            expected.view.getSettings().setJavaScriptEnabled(false);
+            expected.view.getSettings().setBlockNetworkLoads(true); expected.view.stopLoading();
+            if (expected.view.getParent() instanceof ViewGroup) ((ViewGroup) expected.view.getParent()).removeView(expected.view);
+            expected.view.destroy();
+        } catch (RuntimeException failedDestroy) {
+            rendererDestructionFailed = true; loadingView.setVisibility(GONE); return false;
+        }
+        final var observer = afterRendererDestroyForTests;
+        if (observer != null) observer.accept(expected.view);
+        for (final var reader : expected.readers) reader.close(); expected.readers.clear();
+        if (isI2pViewer()) releaseI2pRendererAfterDestroy(expected.view);
+        else nativeFormsProxy.releaseAfterDestroy(expected.view);
+        if (renderer == expected) { renderer = null; webView = null; webViewClient = null; }
+        return true;
+    }
+    boolean hasRendererForTests() { return renderer != null && !renderer.retired; }
+    long rendererGenerationForTests() { return rendererGeneration; }
+    ArchiveSnapshotSession.Snapshot archiveSnapshotForTests() { return archiveCommitted == null ? null : archiveCommitted.snapshot; }
+    boolean hasPendingArchiveChildForTests() { return pendingChild != null; }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        nativeFormsProxy = NativeFormProxyCoordinator.getInstance(getApplicationContext());
         this.debugger = new RequestDebugger(() -> runOnUiThread(this::refreshDebugControls));
         this.showDebug = false;
         this.pageLoaded = false;
@@ -222,23 +397,29 @@ public class WebActivity extends WebViewExportActivity {
         urlView = findViewById(R.id.web_url);
         loadingView = findViewById(R.id.activity_web_view_loading);
         webView = findViewById(R.id.activity_web_view);
-        // P-028: Tor viewers remove WebRTC before any page script runs.
-        torScriptsContainable = !isTorEnabled || TorBrowserContainment.install(webView);
+        rendererContainer = (ViewGroup) webView.getParent(); rendererIndex = rendererContainer.indexOfChild(webView);
+        rendererParams = webView.getLayoutParams(); bindRenderer(webView);
         final TextView cookieNotice = findViewById(R.id.redirect_cookie_notice).findViewById(R.id.info_view);
         cookieNotice.setText(R.string.redirect_cookies_blocked);
         cookieNotice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        torStatus = findViewById(R.id.tor_status);
+        vpnObserver = new DefaultNetworkVpnObserver(this, nativeFormsHandler, result -> {
+            if (!displayingNetwork || isImport || !isSafeContext(context)) return;
+            vpnResult = result; updateNetworkDisplay();
+        });
+        findViewById(R.id.viewer_network_details_toggle).setOnClickListener(v -> {
+            final var details = findViewById(R.id.viewer_network_details);
+            final boolean expanded = details.getVisibility() != VISIBLE;
+            details.setVisibility(expanded ? VISIBLE : GONE);
+            ((Button) v).setText(expanded ? R.string.viewer_network_details_hide : R.string.viewer_network_details);
+            updateNetworkDisplay();
+        });
+        findViewById(R.id.viewer_cancel_loading).setOnClickListener(v -> cancelViewerLoad());
+        findViewById(R.id.viewer_close).setOnClickListener(v -> finish());
         requestCounterView = findViewById(R.id.request_counter_value);
 
         addAddress.setOnClickListener(v -> {
-            createSaveDialog(url, webView.getTitle());
+            if (webView != null && currentRenderer(renderer)) createSaveDialog(url, webView.getTitle());
         });
-
-        if (isTorEnabled) {
-            torStatus.setImageDrawable(AppCompatResources.getDrawable(context, R.drawable.circle_orange));
-        } else {
-            torStatus.setImageDrawable(AppCompatResources.getDrawable(context, R.drawable.circle_red));
-        }
 
         setAdvancedLayout();
 
@@ -267,7 +448,15 @@ public class WebActivity extends WebViewExportActivity {
             });
         }
 
+        if (!isImport) {
+            final var destination = ViewerDestination.classifyUrl(url);
+            entryAdmitted = (isI2pViewer() ? I2pVisitDestination.parse(url) != null : destination.permits(isTorEnabled)) && initialEntryAllowed();
+            onionOverridePending = initialEntryAllowed() && destination.kind() == ViewerDestination.Kind.ONION && !isTorEnabled;
+            if (onionOverridePending) entryAdmitted = false;
+            if (!entryAdmitted) { initialNavigationPending = false; needsExplicitLoad = false; }
+        } else entryAdmitted = true;
         if (savedInstanceState != null) {
+            archiveSuspended = savedInstanceState.getBoolean(STATE_ARCHIVE_SUSPENDED);
             // Do not restore WebView history: restoration can resend navigation/form data.
             url = savedInstanceState.getString(STATE_URL, url);
             urlView.setText(url);
@@ -285,7 +474,7 @@ public class WebActivity extends WebViewExportActivity {
         findViewById(R.id.native_forms_enable).setOnClickListener(v -> {
             if (nativeFormsConsent && nativeFormsReady) {
                 nativeFormsConsent = false;
-                webView.stopLoading();
+                if (webView != null) webView.stopLoading();
                 refreshNativeForms();
             } else if (nativeFormsConsent) {
                 routeAttemptAllowed = true;
@@ -294,14 +483,7 @@ public class WebActivity extends WebViewExportActivity {
         });
         findViewById(R.id.native_forms_javascript).setOnClickListener(v -> showNativeScriptExplanation(true));
         findViewById(R.id.native_forms_help).setOnClickListener(v -> showNativeScriptExplanation(false));
-        findViewById(R.id.tor_retry).setOnClickListener(v -> {
-            initialNavigationPending = false;
-            needsExplicitLoad = !isImport;
-            if ((!isTorEnabled || isTorReady) && !torRouteReady()) {
-                routeAttemptAllowed = true;
-                refreshNativeForms();
-            } else torController.retry();
-        });
+        findViewById(R.id.tor_retry).setOnClickListener(v -> retryRouteExplicitly());
         findViewById(R.id.tor_load_page).setOnClickListener(v -> loadPageExplicitly());
         findViewById(R.id.tor_javascript_choice).setOnClickListener(v -> {
             torJavaScriptChoice = JS_UNDECIDED;
@@ -315,7 +497,18 @@ public class WebActivity extends WebViewExportActivity {
                 () -> resumed && isSafeContext(context), this::openArchiveLink);
         findViewById(R.id.archive_panel).setVisibility(isImport ? VISIBLE : GONE);
         archiveLinks.replace(null);
+        findViewById(R.id.archive_display_snapshot).setOnClickListener(v -> displayCommittedArchive());
+        findViewById(R.id.archive_pending_cancel).setOnClickListener(v -> cancelArchiveChild(R.string.archive_child_cancelled));
         configureViewer();
+        if (isImport) {
+            archiveCommittedChanged();
+            if (archiveCommitted != null && !archiveSuspended) displayCommittedArchive();
+            else if (lostArchiveAuthority(savedInstanceState)) archiveRecovery(R.string.archive_import_again);
+            if (archiveSuspended) retireRenderer(renderer);
+        } else if (!entryAdmitted && !onionOverridePending) {
+            Toast.makeText(this, ViewerDestination.classifyUrl(url).kind() == ViewerDestination.Kind.UNSUPPORTED_I2P
+                    ? R.string.destination_i2p_unsupported : R.string.destination_invalid, Toast.LENGTH_LONG).show();
+        }
 
         backButton.setOnClickListener(v -> {
             getOnBackPressedDispatcher().onBackPressed();
@@ -358,6 +551,11 @@ public class WebActivity extends WebViewExportActivity {
 
         enableDebugSwitch = findViewById(R.id.enable_debug_switch);
         enableDebugSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (isI2pViewer() && isChecked) {
+                // Programmatic activation cannot bypass the visible unavailable control.
+                enableDebugSwitch.setChecked(false);
+                return;
+            }
             if (isChecked) {
                 adjustButtonMap();
                 processStatus("DEBUG: Debug turned on.");
@@ -371,6 +569,12 @@ public class WebActivity extends WebViewExportActivity {
                 processStatus("DEBUG: Debug turned off.");
             }
         });
+
+        if (isI2pViewer()) {
+            enableDebugSwitch.setChecked(false);
+            enableDebugSwitch.setEnabled(false);
+            findViewById(R.id.i2p_debugger_unavailable).setVisibility(VISIBLE);
+        }
 
         actionStep = findViewById(R.id.action_step);
         actionStep.setOnClickListener(v-> {
@@ -453,6 +657,28 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        displayingNetwork = !isImport;
+        if (displayingNetwork) {
+            vpnObserver.start();
+            routeDisplayObservation = nativeFormsProxy.observeAvailability(() -> {
+                if (displayingNetwork && isSafeContext(context)) updateNetworkDisplay();
+            });
+            updateNetworkDisplay();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        displayingNetwork = false;
+        if (vpnObserver != null) vpnObserver.stop();
+        vpnResult = VpnObservation.Result.UNKNOWN;
+        if (routeDisplayObservation != null) { routeDisplayObservation.close(); routeDisplayObservation = null; }
+        super.onStop();
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
         resumed = true;
@@ -462,7 +688,8 @@ public class WebActivity extends WebViewExportActivity {
         // Apply a preference change before a previously paused document can resume scripts.
         redirectCookieNotices.resume();
         configureViewer();
-        webView.onResume();
+        if (webView != null) webView.onResume();
+        showOnionOverride();
         updateTorPanel();
         showTorJavaScriptChoice();
         loadInitialPageIfReady();
@@ -471,6 +698,14 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     protected void onPause() {
         resumed = false;
+        if (routeRecovery != null) nativeFormsFailure = R.string.native_forms_connection_unavailable;
+        cancelRouteRecovery();
+        cancelArchiveChild(0);
+        if (!isImport && initialNavigationPending && !navigationAttempted) {
+            initialNavigationPending = false; needsExplicitLoad = entryAdmitted;
+        }
+        if (localRead != null) { localRead.close(); localRead = null; }
+        if (onionOverrideDialog != null) { onionOverrideDialog.dismiss(); onionOverrideDialog = null; }
         if (archiveLinks != null) archiveLinks.dismiss();
         if (afterTorBlank != null || explicitRouteWait) {
             // An interrupted scripted or explicit load is not resumed automatically (B-2).
@@ -483,7 +718,7 @@ public class WebActivity extends WebViewExportActivity {
         suspendNativeForms();
         dismissNativeDialogs();
         cancelDebugPrompt();
-        if (isTorEnabled && webView.getUrl() != null && webView.getProgress() < 100) {
+        if (webView != null && privateViewer() && webView.getUrl() != null && webView.getProgress() < 100) {
             // P-028: a navigation in flight at pause may leave a document whose containment is
             // uncertain, so scripts wait for a new document and loading is an explicit action.
             // (A WebView that has never loaded anything has no document and may report progress 0.)
@@ -492,16 +727,16 @@ public class WebActivity extends WebViewExportActivity {
             needsExplicitLoad = !isImport;
         }
         // Tor: no navigation may commit while scripts are paused off (it would miss the WebRTC removal).
-        if (nativeFormsConsent || isTorEnabled) webView.stopLoading();
+        if (webView != null && (nativeFormsConsent || privateViewer())) webView.stopLoading();
         retireCaptures();
         redirectHandoffs.pause();
         requestScope.pause();
         redirectExpiryHandler.removeCallbacks(expireRedirects);
         wakeRequestWaiters();
-        if (isTorEnabled) webView.getSettings().setJavaScriptEnabled(false);
+        if (webView != null && privateViewer()) webView.getSettings().setJavaScriptEnabled(false);
         redirectCookieNotices.pause();
         hideCookieNotice();
-        webView.onPause();
+        if (webView != null) webView.onPause();
         dismissTorJavaScriptDialog();
         super.onPause();
         resetConsoleDialog();
@@ -509,6 +744,7 @@ public class WebActivity extends WebViewExportActivity {
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle state) {
+        state.putBoolean(STATE_ARCHIVE_SUSPENDED, archiveSuspended);
         state.putBoolean(STATE_NAVIGATION, navigationAttempted);
         state.putString(STATE_URL, url);
         state.putInt(STATE_TOR_JAVASCRIPT, torJavaScriptChoice);
@@ -520,28 +756,23 @@ public class WebActivity extends WebViewExportActivity {
 
     @Override
     protected void onDestroy() {
+        // BEGIN selected admitted-counter observation
+        admittedRequestObserverForTests = null;
+        // END selected admitted-counter observation
+        // BEGIN selected returned-main observation
+        returnedMainResponseObserverForTests = null;
+        // END selected returned-main observation
+        cancelArchiveChild(0);
+        cancelRouteRecovery();
         if (archiveLinks != null) archiveLinks.dismiss();
-        dismissNativeDialogs();
-        cancelDebugPrompt();
-        suspendNativeForms();
-        dismissTorJavaScriptDialog();
-        retireCaptures();
-        redirectHandoffs.close();
-        requestScope.close();
-        redirectExpiryHandler.removeCallbacks(expireRedirects);
-        wakeRequestWaiters();
-        redirectCookieNotices.destroy();
-        hideCookieNotice();
-        webView.stopLoading();
-        webView.getSettings().setBlockNetworkLoads(true);
-        if (webView.getParent() instanceof ViewGroup) ((ViewGroup) webView.getParent()).removeView(webView);
-        webView.destroy();
-        nativeFormsProxy.releaseAfterDestroy(webView);
+        retireRenderer(renderer);
         super.onDestroy();
     }
 
     @Override
     protected void onTorStateChanged(TorController.Snapshot snapshot) {
+        if (isImport) return;
+        retireStaleTorRenderer(renderer);
         if (isTorEnabled && (snapshot.state != TorController.State.READY
                 || observedTorGeneration != snapshot.generation)) {
             retireCaptures();
@@ -558,7 +789,7 @@ public class WebActivity extends WebViewExportActivity {
             explicitRouteWait = false;
             redirectCookieNotices.cancelNavigation();
             hideCookieNotice();
-            webView.stopLoading();
+            if (webView != null) webView.stopLoading();
         }
         updateTorPanel();
         refreshNativeForms();
@@ -566,21 +797,17 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     /** Internal confirmed viewers also require a matching native route for direct browsing. */
-    protected boolean requiresFixedNativeRoute() { return false; }
+    protected boolean requiresFixedNativeRoute() { return !isImport; }
 
     private void loadInitialPageIfReady() {
-        if (requiresFixedNativeRoute() && isTorEnabled && initialNavigationPending
-                && torController.snapshot().state != TorController.State.READY) {
-            initialNavigationPending = false;
-            needsExplicitLoad = true;
-            updateTorPanel();
-        }
-        if (resumed && !isImport && initialNavigationPending && !needsTorJavaScriptChoice()) {
+        if (!isI2pViewer() && resumed && !isImport && initialNavigationPending && !needsTorJavaScriptChoice()) {
             torProtectedRestCalls();
         }
     }
 
-    private void loadPageExplicitly() {
+    protected final void loadPageExplicitly() {
+        if (!resumed || !isSafeContext(context) || isImport || !entryAdmitted || !ensureRenderer()) return;
+        routeAttemptAllowed = true;
         if (needsTorJavaScriptChoice()) {
             showTorJavaScriptChoice();
             return;
@@ -591,12 +818,18 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     private void updateTorPanel() {
+        if (isI2pViewer()) {
+            final TextView privacy = findViewById(R.id.tor_privacy_notice);
+            privacy.setText(R.string.i2p_visit_privacy_limits); privacy.setVisibility(VISIBLE);
+            findViewById(R.id.tor_connection_panel).setVisibility(GONE);
+            updateNetworkDisplay(); return;
+        }
+        final TextView privacyNotice = findViewById(R.id.tor_privacy_notice);
+        privacyNotice.setText(R.string.tor_network_privacy_limits);
+        privacyNotice.setVisibility(isTorEnabled && !isImport && entryAdmitted ? VISIBLE : GONE);
         final var snapshot = torController.snapshot();
         isTorReady = isTorEnabled && snapshot.state == TorController.State.READY;
-        torStatus.setImageResource(!isTorEnabled ? R.drawable.circle_red
-                : isTorReady ? R.drawable.circle_green
-                : snapshot.state == TorController.State.STARTING ? R.drawable.circle_orange
-                : R.drawable.circle_red);
+        updateNetworkDisplay();
         final var panel = findViewById(R.id.tor_connection_panel);
         final TextView message = findViewById(R.id.tor_connection_message);
         final var retry = findViewById(R.id.tor_retry);
@@ -604,16 +837,11 @@ public class WebActivity extends WebViewExportActivity {
         retry.setVisibility(GONE);
         load.setVisibility(GONE);
         panel.setVisibility(GONE);
-        if (isImport) {
-            // P-028: the archive itself is local; only its network links wait for the Tor route.
-            if (!isTorEnabled || torRouteReady()) return;
-            panel.setVisibility(VISIBLE);
-            message.setText(routeBlockedMessage(snapshot));
-            if (routeFailed(snapshot)) retry.setVisibility(VISIBLE);
-            return;
-        }
+        message.setVisibility(GONE);
+        if (isImport || !entryAdmitted) return;
         if (isTorEnabled && !isTorReady) {
             panel.setVisibility(VISIBLE);
+            message.setVisibility(VISIBLE);
             loadingView.setVisibility(GONE);
             if (snapshot.state == TorController.State.STARTING) {
                 message.setText(R.string.tor_connecting_blocked);
@@ -627,14 +855,181 @@ public class WebActivity extends WebViewExportActivity {
         } else if ((isTorEnabled || requiresFixedNativeRoute()) && !torRouteReady()) {
             panel.setVisibility(VISIBLE);
             loadingView.setVisibility(GONE);
-            message.setText(routeBlockedMessage(snapshot));
+            // Ordinary Direct acquisition has no compact bootstrap sequence.
+            if (!isTorEnabled && !routeFailed(snapshot)) message.setText("");
+            else message.setText(routeBlockedMessage(snapshot));
+            message.setVisibility(isTorEnabled || routeFailed(snapshot) ? VISIBLE : GONE);
             if (routeFailed(snapshot)) retry.setVisibility(VISIBLE);
         } else if (needsExplicitLoad) {
             panel.setVisibility(VISIBLE);
+            message.setVisibility(VISIBLE);
             loadingView.setVisibility(GONE);
             message.setText(isTorEnabled ? R.string.tor_ready_load_explicitly : R.string.page_load_explicitly);
             load.setVisibility(VISIBLE);
         }
+        if ((isTorEnabled && torRouteReady()) || (!isTorEnabled && entryAdmitted && !routeFailed(snapshot))) {
+            panel.setVisibility(VISIBLE); load.setVisibility(VISIBLE); load.setEnabled(resumed && torRouteReady());
+        } else load.setEnabled(true);
+    }
+
+    /** All reads here are observational. This method cannot acquire/retry a route or load a page. */
+    private void updateNetworkDisplay() {
+        final var panel = findViewById(R.id.viewer_network_panel);
+        if (panel == null) return;
+        panel.setVisibility(isImport ? GONE : VISIBLE);
+        findViewById(R.id.viewer_online_actions).setVisibility(isImport ? GONE : VISIBLE);
+        if (isImport) return;
+        final var snapshot = torController.snapshot();
+        final var active = renderer;
+        final boolean lease = currentRenderer(active) && nativeFormsReady && active.lease != null
+                && active.lease.isCurrent() && nativeFormsProxy.isRouteReady(active.view, active.lease);
+        boolean verifiedTransport = !isTorEnabled;
+        if (isTorEnabled) {
+            try { verifiedTransport = torController.requireReadyRoute().isCurrent(); }
+            catch (IOException unavailable) { /* Read only: no freshness recovery or request. */ }
+        }
+        final boolean matchingLease = lease && active.lease.identity().policy() == (isTorEnabled
+                ? NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION : NativeRouteIdentity.Policy.DIRECT_HTTP)
+                && (!isTorEnabled || (active.transport != null && active.transport.isCurrent()
+                && active.lease.identity().equals(NativeRouteIdentity.tor(active.transport.generation, active.transport.endpoint))));
+        final var availability = nativeFormsProxy.availability();
+        final boolean staleLease = currentRenderer(active) && active.lease != null
+                && (!active.lease.isCurrent() || !nativeFormsProxy.isRouteReady(active.view, active.lease)
+                    || (isTorEnabled && (active.transport == null || !active.transport.isCurrent())));
+        final var stage = isI2pViewer() ? i2pNetworkStage() : ViewerNetworkDisplay.stage(isTorEnabled, snapshot.state, matchingLease, verifiedTransport,
+                (isTorEnabled && snapshot.state == TorController.State.STARTING
+                        ? displayedRouteFailure != null : nativeFormsFailure != 0) || !entryAdmitted || staleLease, availability);
+        final int summary = stage == ViewerNetworkDisplay.Stage.DIRECT ? R.string.viewer_route_direct
+                : stage == ViewerNetworkDisplay.Stage.CONNECTING ? R.string.viewer_tor_connecting
+                : stage == ViewerNetworkDisplay.Stage.PREPARING ? R.string.viewer_tor_preparing
+                : stage == ViewerNetworkDisplay.Stage.READY ? R.string.viewer_tor_ready
+                : stage == ViewerNetworkDisplay.Stage.RETIRING ? R.string.viewer_tor_retiring
+                : isTorEnabled ? R.string.viewer_tor_blocked : R.string.viewer_direct_blocked;
+        String routeText = isI2pViewer() ? i2pStatusText() : getString(summary);
+        if (!isI2pViewer() && stage == ViewerNetworkDisplay.Stage.BLOCKED) {
+            final int reason = staleLease && snapshot.state != TorController.State.FAILED
+                    && availability != NativeFormProxyCoordinator.Availability.QUARANTINED
+                    && availability != NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED
+                    ? R.string.viewer_route_stale : displayedBlockingReason(snapshot, availability);
+            routeText += "\n" + getString(reason);
+        }
+        setNetworkText(R.id.viewer_route_summary, routeText);
+        final int vpn = vpnResult == VpnObservation.Result.VPN_REPORTED ? R.string.viewer_vpn_reported
+                : vpnResult == VpnObservation.Result.NO_VPN_REPORTED ? R.string.viewer_vpn_none
+                : vpnResult == VpnObservation.Result.NO_DEFAULT_NETWORK ? R.string.viewer_vpn_no_default : R.string.viewer_vpn_unknown;
+        setNetworkText(R.id.viewer_vpn_compact, getString(vpn));
+        findViewById(R.id.viewer_vpn_details).setAccessibilityLiveRegion(privateViewer()
+                && findViewById(R.id.viewer_network_details).getVisibility() == VISIBLE
+                ? View.ACCESSIBILITY_LIVE_REGION_POLITE : View.ACCESSIBILITY_LIVE_REGION_NONE);
+        setNetworkText(R.id.viewer_vpn_details, getString(vpn));
+        findViewById(R.id.viewer_direct_checks).setVisibility(privateViewer() ? GONE : VISIBLE);
+        setNetworkText(R.id.viewer_route_details, isI2pViewer() ? i2pDetailsText() : getString(isTorEnabled ? R.string.viewer_tor_details : R.string.viewer_direct_details));
+        updatePageDisplay();
+    }
+
+    private int displayedBlockingReason(TorController.Snapshot snapshot, NativeFormProxyCoordinator.Availability availability) {
+        if (!entryAdmitted) return ViewerDestination.classifyUrl(url).kind() == ViewerDestination.Kind.UNSUPPORTED_I2P
+                ? R.string.destination_i2p_unsupported : R.string.destination_invalid;
+        if (isTorEnabled && snapshot.state == TorController.State.FAILED)
+            return snapshot.failure == TorController.Failure.RESTART_REQUIRED ? R.string.tor_restart_required
+                    : snapshot.failure == TorController.Failure.TIMEOUT ? R.string.tor_timeout : R.string.tor_unavailable;
+        if (availability == NativeFormProxyCoordinator.Availability.QUARANTINED) return R.string.viewer_route_quarantined;
+        if (availability == NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED) return R.string.viewer_route_retirement_blocked;
+        if (displayedRouteProblem != 0) return displayedRouteProblem;
+        if (displayedRouteFailure == NativeFormProxyCoordinator.Failure.RETIREMENT_BLOCKED) return R.string.viewer_route_retirement_blocked;
+        if (displayedRouteFailure == NativeFormProxyCoordinator.Failure.STALE) return R.string.viewer_route_stale;
+        if (displayedRouteFailure == NativeFormProxyCoordinator.Failure.CONFIG) return R.string.viewer_route_configuration_failed;
+        if (displayedRouteFailure == NativeFormProxyCoordinator.Failure.BROKER_START) return R.string.viewer_route_broker_failed;
+        return routeBlockedMessage(snapshot);
+    }
+
+    private void setNetworkText(int id, String text) {
+        final TextView view = findViewById(id);
+        // Polite live regions announce only an actual changed summary, without moving focus.
+        if (!text.contentEquals(view.getText())) view.setText(text);
+    }
+
+    private void updatePageDisplay() {
+        if (isImport || displayedPage == null) return;
+        final var state = displayedPage.outcome();
+        String text = getString(state == ViewerPageState.Outcome.NOT_LOADED ? R.string.viewer_page_not_loaded
+                : state == ViewerPageState.Outcome.LOADING ? R.string.viewer_page_loading
+                : state == ViewerPageState.Outcome.LOADED ? R.string.viewer_page_loaded : R.string.viewer_page_failed);
+        if (state == ViewerPageState.Outcome.FAILED) {
+            if (displayedPage.failureMessage() != 0) text += "\n" + getString(displayedPage.failureMessage());
+            if (displayedPage.httpStatus() != 0) text += "\n" + getString(R.string.viewer_page_http_error, displayedPage.httpStatus());
+        }
+        setNetworkText(R.id.viewer_page_summary, text);
+        findViewById(R.id.viewer_cancel_loading).setVisibility(state == ViewerPageState.Outcome.LOADING
+                || explicitRouteWait || initialNavigationPending || routeRecovery != null ? VISIBLE : GONE);
+    }
+
+    private void cancelViewerLoad() {
+        if (isImport) return;
+        initialNavigationPending = false; explicitRouteWait = false; afterTorBlank = null;
+        cancelRouteRecovery();
+        needsExplicitLoad = entryAdmitted;
+        synchronized (navigationAdmission) {
+            retireCaptures(); redirectHandoffs.invalidate(); requestScope.replaceWork(); redirectCookieNotices.cancelNavigation();
+        }
+        wakeRequestWaiters();
+        if (webView != null) webView.stopLoading();
+        if (displayedPage != null) displayedPage.reset();
+        loadingView.setVisibility(GONE); updateTorPanel();
+    }
+
+    /** Explicit recovery only prepares an empty owner; Load is a separate fresh GET. */
+    private void retryRouteExplicitly() {
+        if (isI2pViewer()) return; // I2P Start/Stop belongs to the authoritative controller controls.
+        if (!resumed || isImport || !entryAdmitted || !isSafeContext(context) || routeRecovery != null) return;
+        initialNavigationPending = false; needsExplicitLoad = true;
+        explicitRouteWait = false; afterTorBlank = null; routeAttemptAllowed = false;
+        if (!retireRenderer(renderer)) {
+            nativeFormsFailure = R.string.native_forms_connection_unavailable;
+            updateTorPanel(); return;
+        }
+        if (isTorEnabled && torController.snapshot().state != TorController.State.READY) torController.retry();
+        final var recovery = new RouteRecovery();
+        routeRecovery = recovery; nativeFormsFailure = 0; displayedRouteFailure = null; displayedRouteProblem = 0;
+        recovery.observation = nativeFormsProxy.observeAvailability(() -> continueRouteRecovery(recovery));
+        recovery.timeout = () -> failRouteRecovery(recovery);
+        nativeFormsHandler.postDelayed(recovery.timeout, 10_000);
+        // Existing runtime check is bounded/coalesced and never starts a replacement broker.
+        nativeFormsProxy.retryRetirement();
+        continueRouteRecovery(recovery);
+        updateTorPanel();
+    }
+
+    private void continueRouteRecovery(RouteRecovery recovery) {
+        if (routeRecovery != recovery || !resumed || isImport || !entryAdmitted || !isSafeContext(context)) return;
+        if (SystemClock.elapsedRealtime() >= recovery.deadline) { failRouteRecovery(recovery); return; }
+        final var availability = nativeFormsProxy.availability();
+        if (availability == NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED
+                || availability == NativeFormProxyCoordinator.Availability.QUARANTINED
+                || availability == NativeFormProxyCoordinator.Availability.FAILED) {
+            failRouteRecovery(recovery); return;
+        }
+        if (availability != NativeFormProxyCoordinator.Availability.IDLE
+                && availability != NativeFormProxyCoordinator.Availability.READY) return;
+        cancelRouteRecovery();
+        routeAttemptAllowed = true;
+        if (!ensureRenderer()) { nativeFormsFailure = R.string.native_forms_connection_unavailable; updateTorPanel(); return; }
+        configureViewer(); updateTorPanel();
+    }
+
+    private void failRouteRecovery(RouteRecovery recovery) {
+        if (routeRecovery != recovery) return;
+        cancelRouteRecovery(); routeAttemptAllowed = false;
+        nativeFormsFailure = R.string.native_forms_connection_unavailable;
+        displayedRouteProblem = R.string.viewer_route_recovery_failed;
+        updateTorPanel();
+    }
+
+    private void cancelRouteRecovery() {
+        final var recovery = routeRecovery; routeRecovery = null;
+        if (recovery == null) return;
+        if (recovery.timeout != null) nativeFormsHandler.removeCallbacks(recovery.timeout);
+        if (recovery.observation != null) recovery.observation.close();
     }
 
     /** True when the Tor route is not merely preparing: only an explicit Retry (or resume) tries again. */
@@ -646,6 +1041,7 @@ public class WebActivity extends WebViewExportActivity {
 
     /** Explains why a Tor viewer's network loads are blocked; archive viewers keep showing the archive. */
     private int routeBlockedMessage(final TorController.Snapshot snapshot) {
+        if (nativeFormsFailure == R.string.viewer_route_conflict) return R.string.viewer_route_conflict;
         if (!isTorEnabled && requiresFixedNativeRoute()) {
             return nativeFormsFailure == R.string.native_forms_unsupported ? R.string.archive_direct_unsupported
                     : nativeFormsFailure == R.string.native_forms_busy ? R.string.tor_route_busy
@@ -666,27 +1062,46 @@ public class WebActivity extends WebViewExportActivity {
 
     private RequestInspectorWebViewClient getTorWebViewClient(final WebView webView, final boolean withTor) {
         if (webViewClient == null) {
+            final Renderer owner = renderer;
+            final var requestMatcher = owner.matcher;
+            final var requestScope = owner.scope;
+            final var redirectHandoffs = owner.handoffs;
+            final var redirectCookieNotices = owner.cookies;
             webViewClient = new RequestInspectorWebViewClient(webView, requestMatcher,
                     new RequestInspectorOptions(InspectorRequestCompat.SCRIPT)) {
 
                 @Override
                 public void onSafeBrowsingHit(final WebView view, final WebResourceRequest request, final int threatType, final SafeBrowsingResponse callback) {
+                    if (!currentRenderer(owner)) return;
                     super.onSafeBrowsingHit(view, request, threatType, callback);
                 }
 
                 @Override
                 public boolean shouldOverrideUrlLoading(final WebView view, final WebResourceRequest request) {
+                    if (!currentRenderer(owner)) return true;
                     if (isImport) {
                         // Native rows own online intent. Forms, refresh and links in the document
                         // cannot replace it; same-document fragment handling may stay inside WebView.
                         Toast.makeText(context, R.string.archive_use_links, Toast.LENGTH_SHORT).show();
                         return true;
                     }
+                    if (!permitsViewerDestination(request.getUrl().toString())) {
+                        Toast.makeText(context, R.string.destination_invalid, Toast.LENGTH_LONG).show(); return true;
+                    }
                     if (!request.isForMainFrame()) return false;
                     // Internal/ambiguous loads must reach the interception gate unchanged.
                     // Browser callbacks cannot grant authority to fetch a reserved target.
-                    if (hasRedirectMarker(request.getRequestHeaders())
-                            || redirectHandoffs.requiresFetchToken(request.getUrl().toString())) return false;
+                    if (hasRedirectMarker(request.getRequestHeaders())) return false;
+                    if (redirectHandoffs.requiresFetchToken(request.getUrl().toString())) {
+                        synchronized (navigationAdmission) {
+                            if (currentRenderer(owner)) {
+                                final var token = owner.cookies.requestStarted(request.getUrl().toString(), false, false);
+                                if (owner.cookies.isCurrent(token)) owner.page.observeRefusalNavigation(
+                                        token, view.getUrl(), request.getUrl().toString());
+                            }
+                        }
+                        return false;
+                    }
                     final String scheme = request.getUrl().getScheme();
                     if ((isTorEnabled || requiresFixedNativeRoute()) && !torRouteReady()
                             && ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
@@ -704,6 +1119,7 @@ public class WebActivity extends WebViewExportActivity {
                 @Nullable
                 @Override
                 public WebResourceResponse shouldInterceptRequest(@NonNull final WebView view, @NonNull final WebViewRequest request) {
+                    if (!currentRenderer(owner)) return failedRequest();
                     if (isImport) {
                         // This precedes retained responses, debugger admission and the HTTP adapter.
                         // Only the owned initial main file reaches the platform file/archive loader.
@@ -711,10 +1127,14 @@ public class WebActivity extends WebViewExportActivity {
                                 && request.getUrl().equals(archivePath)) return null;
                         return failedRequest(R.string.archive_use_links);
                     }
+                    if (!permitsViewerDestination(request.getUrl()))
+                        return failedRequest(R.string.destination_invalid);
                     final var handoff = redirectHandoffs.claim(request.getHeaders(), request.getUrl(),
                             request.isForMainFrame(), request.getMethod(), SystemClock.uptimeMillis());
-                    if (handoff.outcome == RedirectHandoffRegistry.Outcome.REJECT)
+                    if (handoff.outcome == RedirectHandoffRegistry.Outcome.REJECT) {
+                        recordReservedRedirectRefusal(owner, request, handoff);
                         return failedRequest(R.string.web_redirect_unsupported);
+                    }
                     if (handoff.outcome == RedirectHandoffRegistry.Outcome.RETAINED)
                         return deliverRetainedRedirect(handoff.payload);
                     // FETCH is a one-use explicit app authorization. Its marker is stripped
@@ -732,15 +1152,18 @@ public class WebActivity extends WebViewExportActivity {
                         cookieNoticeToken = redirectCookieNotices.requestStarted(
                                 request.getUrl(), request.isForMainFrame(), request.isRedirect());
                         if (!local && request.isForMainFrame()
-                                && redirectCookieNotices.isCurrent(cookieNoticeToken)) retireCaptures();
+                                && redirectCookieNotices.isCurrent(cookieNoticeToken)) retireCaptures(owner);
                         work = local ? null : request.isForMainFrame()
                                 ? (redirectCookieNotices.isCurrent(cookieNoticeToken)
                                     ? requestScope.beginNavigation() : null)
                                 : requestScope.beginRequest();
+                        if (!local && request.isForMainFrame() && work != null
+                                && redirectCookieNotices.isCurrent(cookieNoticeToken))
+                            owner.page.request(cookieNoticeToken, request.getUrl());
                     }
                     if (request.isForMainFrame()) {
                         WebActivity.this.runOnUiThread(() -> {
-                            if (isSafeContext(context) && redirectCookieNotices.isCurrent(cookieNoticeToken)) {
+                            if (currentRenderer(owner) && isSafeContext(context) && redirectCookieNotices.isCurrent(cookieNoticeToken)) {
                                 // Native form POSTs skip shouldOverrideUrlLoading too.
                                 if (!local) {
                                     url = request.getUrl();
@@ -750,6 +1173,7 @@ public class WebActivity extends WebViewExportActivity {
                                 if (!RedirectCookieNoticeState.samePage(displayedCookieNotice, cookieNoticeToken)) {
                                     hideCookieNotice();
                                 }
+                                updatePageDisplay();
                             }
                         });
                     }
@@ -759,6 +1183,7 @@ public class WebActivity extends WebViewExportActivity {
                     }
 
                     if (requiresFixedNativeRoute() && !nativeFormsReady) {
+                        recordMainPageFailure(owner, request, cookieNoticeToken, work, R.string.native_forms_connection_unavailable);
                         if (work != null) work.finish();
                         return failedRequest(R.string.native_forms_connection_unavailable);
                     }
@@ -769,7 +1194,16 @@ public class WebActivity extends WebViewExportActivity {
                         work.finish();
                         return failedRequest(R.string.web_redirect_unsupported);
                     }
-                    requestUi(work, () -> { ++requestCounter; printRequestCounter(); });
+                    // BEGIN selected admitted-counter observation
+                    final var admittedObserver = admittedRequestObserverForTests;
+                    final var admittedObservation = admittedObserver == null ? null : new AdmittedRequestObservation(
+                            request.getMethod(), request.getUrl(), request.isForMainFrame());
+                    requestUi(work, () -> {
+                        ++requestCounter; printRequestCounter();
+                        if (admittedObserver != null && admittedRequestObserverForTests == admittedObserver)
+                            admittedObserver.accept(admittedObservation);
+                    });
+                    // END selected admitted-counter observation
                     final var method = request.getMethod();
                     final var address = request.getUrl();
                     boolean delivered = false;
@@ -781,7 +1215,7 @@ public class WebActivity extends WebViewExportActivity {
                             if (!effectiveJavaScriptEnabled && nativeFormsConsent && !isImport
                                     && "POST".equals(method)) {
                                 final long generation = torController.snapshot().generation;
-                                final var selectedClient = withTor ? torController.requireReadyClient() : null;
+                                final var selectedClient = rendererRequestClient(owner, withTor);
                                 requireNativeFormRoute(work);
                                 requestStatus(work, getString(R.string.native_forms_preparing_request));
                                 runOrDebug(work, method + " " + address, false);
@@ -800,13 +1234,15 @@ public class WebActivity extends WebViewExportActivity {
                                 // guessed/reconstructed body or second call is created.
                                 nativeForwarded = true;
                                 delivered = true;
+                                owner.page.forwarded(cookieNoticeToken);
                                 return null;
                             }
                             requestUi(work, () -> showCaptureFailure(false));
+                            recordMainPageFailure(owner, request, cookieNoticeToken, work, R.string.web_request_body_unavailable);
                             return failedRequest(R.string.web_request_body_unavailable);
                         }
                         final var requestGeneration = torController.snapshot().generation;
-                        final var requestClient = withTor ? torController.requireReadyClient() : null;
+                        final var requestClient = rendererRequestClient(owner, withTor);
                         requestStatus(work, "Creating " + method + " request for " + address);
                         runOrDebug(work, method + " " + address, false);
                         final var call = printRequestAndCreateCall(request, withTor, cookieNoticeToken, work);
@@ -824,6 +1260,7 @@ public class WebActivity extends WebViewExportActivity {
                         requestStatus(work, "Parsing response for " + method + " from " + address);
                         if (!WebResponseUtils.isSupportedStatus(response.code())) {
                             requestStatus(work, "Invalid HTTP code: " + response.code() + " dropping the response");
+                            recordMainPageFailure(owner, request, cookieNoticeToken, work, R.string.web_request_error);
                             return failedRequest();
                         }
                         WebResponseUtils.requireDecodedBody(response);
@@ -838,6 +1275,7 @@ public class WebActivity extends WebViewExportActivity {
                         checkRequestTransport(work, withTor, requestGeneration, requestClient);
                         if (hasRedirected(request.getUrl(), response)) {
                             if (!request.isForMainFrame() || !"GET".equals(response.request().method())) {
+                                recordMainPageFailure(owner, request, cookieNoticeToken, work, R.string.web_redirect_unsupported);
                                 requestUi(work, () -> Toast.makeText(context, R.string.web_redirect_unsupported,
                                         Toast.LENGTH_SHORT).show());
                                 return failedRequest(R.string.web_redirect_unsupported);
@@ -857,15 +1295,37 @@ public class WebActivity extends WebViewExportActivity {
                         }
                         final var result = new WebResourceResponse(contentType.mimeType, contentType.charset, response.code(),
                                 WebResponseUtils.reasonPhrase(response.message()), map, work.transferBody());
+                        if (request.isForMainFrame() && redirectCookieNotices.isCurrent(cookieNoticeToken) && work.isCurrent()) {
+                            owner.page.response(cookieNoticeToken, response.code());
+                            requestUi(work, () -> {
+                                if (currentRenderer(owner) && redirectCookieNotices.isCurrent(cookieNoticeToken)) updatePageDisplay();
+                            });
+                        }
+                        // BEGIN selected returned-main observation
+                        final var returnedObserver = returnedMainResponseObserverForTests;
+                        if (returnedObserver != null && request.isForMainFrame()) {
+                            final var returnedObservation = new ReturnedMainResponseObservation(
+                                    request.getMethod(), request.getUrl(), request.isForMainFrame(),
+                                    result.getStatusCode(), result.getMimeType(), result.getEncoding());
+                            requestUi(work, () -> {
+                                if (returnedMainResponseObserverForTests == returnedObserver)
+                                    returnedObserver.accept(returnedObservation);
+                            });
+                        }
+                        // END selected returned-main observation
                         delivered = true;
                         requestStatus(work, "Response for " + method + " request from " + address + " was successfully finished.");
                         return result;
                     } catch (DropException dropped) {
+                        recordMainPageFailure(owner, request, cookieNoticeToken, work, R.string.viewer_page_dropped);
                         requestStatus(work, method + " request for " + address + " was dropped!");
                     } catch (Exception error) {
+                        recordMainPageFailure(owner, request, cookieNoticeToken, work,
+                                error instanceof javax.net.ssl.SSLException ? R.string.viewer_page_tls_error : R.string.web_request_error);
                         requestStatus(work, method + " request for " + address + " failed: " + error.getMessage());
                         requestUi(work, () -> Toast.makeText(context, R.string.web_request_error, Toast.LENGTH_SHORT).show());
                     } catch (Error error) {
+                        recordMainPageFailure(owner, request, cookieNoticeToken, work, R.string.web_request_error);
                         requestStatus(work, method + " request for " + address + " failed.");
                         Log.e("WebActivity", "Request processing failed");
                     } finally {
@@ -882,10 +1342,11 @@ public class WebActivity extends WebViewExportActivity {
 
                 @Override
                 public void onPageStarted(final WebView view, final String url, final Bitmap favicon) {
+                    if (!currentRenderer(owner)) return;
                     // Notice identity is reserved before app loads and adopted at
                     // main-frame interception. This callback may arrive after the
                     // intercepted redirect: resetting here would allow duplicates.
-                    if (isSafeContext(context)) {
+                    if (currentRenderer(owner) && isSafeContext(context)) {
                         if (view.getSettings().getJavaScriptEnabled()) {
                             // Inspector 1.1.4 uses this argument only for its URL log and
                             // the platform no-op callback. Injection uses the actual view.
@@ -893,7 +1354,7 @@ public class WebActivity extends WebViewExportActivity {
                             super.onPageStarted(view, "[redacted]", favicon);
                         }
                         WebActivity.this.runOnUiThread(() -> {
-                            if (isSafeContext(context)) {
+                            if (currentRenderer(owner) && isSafeContext(context)) {
                                 consoleLogItems.clear();
                                 consoleLogPreviewItems.clear();
                                 consoleLogItems.addAll(debugDropFeedback);
@@ -911,10 +1372,11 @@ public class WebActivity extends WebViewExportActivity {
 
                 @Override
                 public void onPageFinished(final WebView view, final String url) {
-                    if (isSafeContext(context)) {
+                    if (!currentRenderer(owner)) return;
+                    if (currentRenderer(owner) && isSafeContext(context)) {
                         super.onPageFinished(view, url);
                         WebActivity.this.runOnUiThread(() -> {
-                            if (isSafeContext(context)) {
+                            if (currentRenderer(owner) && isSafeContext(context)) {
                                 if (afterTorBlank != null && resumed && "about:blank".equals(url)) {
                                     final Runnable then = afterTorBlank;
                                     afterTorBlank = null;
@@ -926,33 +1388,68 @@ public class WebActivity extends WebViewExportActivity {
                                     loadingView.setVisibility(GONE);
                                     webView.setVisibility(VISIBLE);
                                 }
+                                if (!isImport && !"about:blank".equals(url)) {
+                                    owner.page.finished(url); updatePageDisplay();
+                                }
                                 putDebugControls();
                                 buttonMap.put(actionReload, true);
                                 adjustButtonMap();
                                 adjustButton(actionReload, true);
                             }
                         });
-                        processStatus("Loading of the webpage from " + url + " was finished!");
+                        if (currentRenderer(owner)) processStatus("Loading of the webpage from " + url + " was finished!");
                         pageLoaded = true;
                     }
                 }
 
                 @Override
+                public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                    if (!currentRenderer(owner)) return;
+                    super.onReceivedError(view, request, error);
+                    if (!isImport && request.isForMainFrame()) {
+                        owner.page.providerFailure(request.getUrl().toString(),
+                                error.getErrorCode() == ERROR_FAILED_SSL_HANDSHAKE ? R.string.viewer_page_tls_error : R.string.web_request_error, 0);
+                        updatePageDisplay();
+                    }
+                }
+
+                @Override
+                public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                    if (!currentRenderer(owner)) return;
+                    super.onReceivedHttpError(view, request, response);
+                    if (!isImport && request.isForMainFrame()) {
+                        owner.page.providerFailure(request.getUrl().toString(), 0, response.getStatusCode());
+                        updatePageDisplay();
+                    }
+                }
+
+                @Override
+                public void onReceivedSslError(WebView view, android.webkit.SslErrorHandler handler, android.net.http.SslError error) {
+                    if (!currentRenderer(owner)) { handler.cancel(); return; }
+                    super.onReceivedSslError(view, handler, error);
+                    if (!isImport) { owner.page.providerFailure(error.getUrl(), R.string.viewer_page_tls_error, 0); updatePageDisplay(); }
+                }
+
+                @Override
                 public void doUpdateVisitedHistory(final WebView view, final String url, final boolean isReload) {
+                    if (!currentRenderer(owner)) return;
                     super.doUpdateVisitedHistory(view, url, isReload);
                     // P-028: a document committed while scripts are off (choice, pause or a pending
                     // route) never ran the WebRTC removal; scripts may only start in a new document.
-                    if (isTorEnabled && !view.getSettings().getJavaScriptEnabled()) torDocumentScriptless = true;
+                    if (privateViewer() && !view.getSettings().getJavaScriptEnabled()) torDocumentScriptless = true;
                 }
 
                 @Override
                 public boolean onRenderProcessGone(final WebView view, final RenderProcessGoneDetail detail) {
-                    retireCaptures();
-                    redirectHandoffs.close();
-                    requestScope.close();
-                    redirectExpiryHandler.removeCallbacks(expireRedirects);
-                    wakeRequestWaiters();
-                    return super.onRenderProcessGone(view, detail);
+                    if (!currentRenderer(owner)) return true;
+                    cancelArchiveChild(0); initialNavigationPending = false; needsExplicitLoad = !isImport;
+                    if (!isImport) {
+                        routeAttemptAllowed = false;
+                        nativeFormsFailure = R.string.native_forms_connection_unavailable;
+                    }
+                    retireRenderer(owner);
+                    if (isImport) archiveRecovery(R.string.archive_display_failed); else updateTorPanel();
+                    return true;
                 }
             };
         }
@@ -979,11 +1476,18 @@ public class WebActivity extends WebViewExportActivity {
     private void checkRequestTransport(final ViewerRequestScope.Handle work, final boolean withTor,
                                        final long generation, final okhttp3.OkHttpClient client) throws IOException {
         checkRequestActive(work);
-        if (withTor && (torController.requireReadyClient() != client
-                || torController.snapshot().generation != generation)) throw new IOException("Tor connection changed");
-        // P-028: nothing network-bound (e.g. an archive's iframe) loads before this viewer's Tor route.
-        if (withTor && (!nativeFormsReady || !java.util.Objects.equals(nativeFormsEndpoint, nativeFormEndpoint())))
-            throw new IOException("Tor browser route not ready");
+        final var owner = renderer;
+        if (!currentRenderer(owner) || owner.lease == null || !owner.lease.isCurrent() || !nativeFormsReady)
+            throw new IOException("Browser route retired");
+        if (isI2pViewer()) {
+            final var route = i2pRendererRoute(owner.view);
+            if (route == null || !route.isCurrent() || route.client() != client)
+                throw new IOException("I2P transport changed");
+        } else if (withTor) {
+            final var transport = requireRendererTransport(owner);
+            if (transport.client() != client || transport.generation != generation)
+                throw new IOException("Tor transport changed");
+        }
     }
 
     private void requestUi(final ViewerRequestScope.Handle work, final Runnable update) {
@@ -994,6 +1498,34 @@ public class WebActivity extends WebViewExportActivity {
 
     private void requestStatus(final ViewerRequestScope.Handle work, final String message) {
         requestUi(work, () -> processStatus(message));
+    }
+
+    private void recordMainPageFailure(Renderer owner, WebViewRequest request,
+                                       RedirectCookieNoticeState.Token token, ViewerRequestScope.Handle work, int message) {
+        if (isImport || !request.isForMainFrame() || !currentRenderer(owner) || work == null
+                || !work.isCurrent() || !owner.cookies.isCurrent(token)) return;
+        owner.page.fail(token, message);
+        requestUi(work, () -> {
+            if (currentRenderer(owner) && owner.cookies.isCurrent(token)) updatePageDisplay();
+        });
+    }
+
+    private void recordReservedRedirectRefusal(Renderer owner, WebViewRequest request,
+                                                RedirectHandoffRegistry.Decision<RetainedRedirect> decision) {
+        // A rejected internal marker has lost its original page identity. Do not
+        // assign its old failure to whichever same-address page is current now.
+        if (isImport || !request.isForMainFrame() || hasRedirectMarker(request.getHeaders())) return;
+        final RedirectCookieNoticeState.Token token;
+        synchronized (navigationAdmission) {
+            if (!currentRenderer(owner) || !redirectHandoffs.isCurrent(decision)) return;
+            // Observe the existing page only; refusal grants neither a navigation nor work.
+            token = owner.cookies.requestStarted(request.getUrl(), false, false);
+            if (!owner.cookies.isCurrent(token)
+                    || !owner.page.refuseNavigation(token, request.getUrl(), R.string.web_redirect_unsupported)) return;
+        }
+        runOnUiThread(() -> {
+            if (currentRenderer(owner) && owner.cookies.isCurrent(token)) updatePageDisplay();
+        });
     }
 
     private static final class RetainedRedirect {
@@ -1017,6 +1549,7 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     private static boolean hasRedirectMarker(final Map<String, String> headers) {
+        if (headers == null) return false;
         for (final var name : headers.keySet()) {
             if (RedirectHandoffRegistry.HEADER.equalsIgnoreCase(name)) return true;
         }
@@ -1055,7 +1588,11 @@ public class WebActivity extends WebViewExportActivity {
                 }
             } catch (IOException | RuntimeException error) {
                 redirectHandoffs.cancel(ticket);
+                final var owner = renderer;
+                if (currentRenderer(owner) && owner.cookies.isCurrent(retained.navigation) && retained.work.isCurrent())
+                    owner.page.fail(retained.navigation, R.string.web_redirect_unsupported);
                 requestUi(retained.work, () -> {
+                    updatePageDisplay();
                     if (resumed) Toast.makeText(context, R.string.web_redirect_unsupported,
                             Toast.LENGTH_SHORT).show();
                 });
@@ -1080,6 +1617,13 @@ public class WebActivity extends WebViewExportActivity {
             checkRequestTransport(retained.work, retained.withTor, retained.generation, retained.client);
             final var result = new WebResourceResponse(contentType.mimeType, contentType.charset, response.code(),
                     WebResponseUtils.reasonPhrase(response.message()), headers, retained.work.transferBody());
+            final var owner = renderer;
+            if (currentRenderer(owner) && owner.cookies.isCurrent(retained.navigation) && retained.work.isCurrent()) {
+                owner.page.retainedResponse(retained.navigation, response.request().url().toString(), response.code());
+                requestUi(retained.work, () -> {
+                    if (currentRenderer(owner) && owner.cookies.isCurrent(retained.navigation)) updatePageDisplay();
+                });
+            }
             delivered = true;
             return result;
         } catch (IOException | RuntimeException error) {
@@ -1107,7 +1651,7 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     private void showCaptureFailure(final boolean scriptNotice) {
-        if (!resumed || !isSafeContext(context)
+        if (!resumed || webView == null || !isSafeContext(context)
                 || (scriptNotice && !webView.getSettings().getJavaScriptEnabled())) return;
         final View notice = findViewById(R.id.request_body_failure_notice);
         if (notice.getVisibility() == VISIBLE) return;
@@ -1117,32 +1661,35 @@ public class WebActivity extends WebViewExportActivity {
         notice.setVisibility(VISIBLE);
     }
 
-    private void retireCaptures() {
+    private void retireCaptures() { retireCaptures(renderer); }
+    private void retireCaptures(Renderer owner) {
+        if (!currentRenderer(owner)) return;
         final long epoch = captureEpoch.incrementAndGet();
-        requestMatcher.clear();
+        owner.matcher.clear();
         runOnUiThread(() -> {
-            if (epoch != captureEpoch.get()) return;
+            if (!currentRenderer(owner) || epoch != captureEpoch.get()) return;
             final View notice = findViewById(R.id.request_body_failure_notice);
             if (notice != null) notice.setVisibility(GONE);
         });
     }
 
     private void configureViewer() {
+        if (webView == null || renderer == null || renderer.retired) return;
         final boolean globalJavaScript = SharedPreferencesUtils.isAppUseJavascript(context);
         if (lastJavaScriptPreference && !globalJavaScript) sessionJavaScriptEnabled = false;
         lastJavaScriptPreference = globalJavaScript;
         final boolean requestedJavaScript = wantsJavaScript();
-        if (isTorEnabled && !requestedJavaScript) torJavaScriptChoice = JS_UNDECIDED;
+        if (privateViewer() && !requestedJavaScript) torJavaScriptChoice = JS_UNDECIDED;
         // Scripts-off states mark the document; while the initial choice is pending, a document that
         // commits anyway (e.g. a link) is marked at commit by doUpdateVisitedHistory.
-        if (isTorEnabled && !torScriptsRequested() && !needsTorJavaScriptChoice()) torDocumentScriptless = true;
+        if (privateViewer() && !torScriptsRequested() && !needsTorJavaScriptChoice()) torDocumentScriptless = true;
         // Tor scripts also need the native route (P-028) and a document that started with containment.
-        final var allowJsAndOthers = requestedJavaScript && (!isTorEnabled
+        final var allowJsAndOthers = requestedJavaScript && (!privateViewer()
                 || (torJavaScriptChoice == JS_ON && torRouteReady() && !torDocumentScriptless))
                 && torScriptsContainable && (!requiresFixedNativeRoute() || torRouteReady());
         effectiveJavaScriptEnabled = allowJsAndOthers;
         final var settings = webView.getSettings();
-        if (isTorEnabled || !allowJsAndOthers) settings.setJavaScriptEnabled(false);
+        if (privateViewer() || !allowJsAndOthers) settings.setJavaScriptEnabled(false);
         // Pending consent leaves the new WebView empty and its inspector unconstructed.
         // The inspector enables scripts in its constructor; it is constructed once, before
         // the first document load, then immediately receives the effective user setting.
@@ -1157,12 +1704,12 @@ public class WebActivity extends WebViewExportActivity {
         settings.setSafeBrowsingEnabled(SharedPreferencesUtils.isAppUseSafeBrowsing(context));
         findViewById(R.id.request_body_inspection_notice).setVisibility(isImport || allowJsAndOthers ? GONE : VISIBLE);
         final View scriptPanel = findViewById(R.id.tor_javascript_panel);
-        scriptPanel.setVisibility(isTorEnabled && !isImport ? VISIBLE : GONE);
+        scriptPanel.setVisibility(privateViewer() && !isImport ? VISIBLE : GONE);
         final TextView scriptNotice = findViewById(R.id.tor_javascript_notice);
-        scriptNotice.setText(!torScriptsContainable ? R.string.tor_javascript_unavailable
-                : allowJsAndOthers ? R.string.tor_javascript_reduced_protection
-                : torScriptsRequested() ? R.string.tor_javascript_next_document : R.string.tor_javascript_off_notice);
-        findViewById(R.id.tor_javascript_choice).setVisibility(isTorEnabled && requestedJavaScript && torScriptsContainable ? VISIBLE : GONE);
+        scriptNotice.setText(!torScriptsContainable ? privateScriptText(R.string.tor_javascript_unavailable, R.string.i2p_javascript_unavailable)
+                : allowJsAndOthers ? privateScriptText(R.string.tor_javascript_reduced_protection, R.string.i2p_javascript_reduced_protection)
+                : torScriptsRequested() ? privateScriptText(R.string.tor_javascript_next_document, R.string.i2p_javascript_next_document) : privateScriptText(R.string.tor_javascript_off_notice, R.string.i2p_javascript_off_notice));
+        findViewById(R.id.tor_javascript_choice).setVisibility(privateViewer() && requestedJavaScript && torScriptsContainable ? VISIBLE : GONE);
         if (isImport) {
             settings.setDefaultTextEncodingName("UTF-8");
             settings.setAllowFileAccess(true);
@@ -1183,98 +1730,88 @@ public class WebActivity extends WebViewExportActivity {
         nativeFormsPreparing = false;
         nativeFormsEpoch++;
         if (nativeFormsTimeout != null) nativeFormsHandler.removeCallbacks(nativeFormsTimeout);
-        nativeFormsProxy.cancelPending(webView);
+        if (webView != null) nativeFormsProxy.cancelPending(webView);
         if (webView != null && !effectiveJavaScriptEnabled) webView.getSettings().setBlockNetworkLoads(true);
+    }
+
+    /** Pending acquisition and granted ownership retain the same exact Tor transport authority. */
+    private boolean retireStaleTorRenderer(Renderer owner) {
+        if (!isTorEnabled || !currentRenderer(owner) || owner.transport == null || owner.transport.isCurrent()) return false;
+        initialNavigationPending = false; needsExplicitLoad = true; routeAttemptAllowed = false;
+        displayedRouteProblem = R.string.viewer_route_stale;
+        nativeFormsFailure = R.string.native_forms_connection_unavailable; retireRenderer(owner);
+        return true;
     }
 
     /** Consent authorizes future submissions only; neither this method nor callbacks navigate. */
     private void refreshNativeForms() {
-        if (webView == null) return;
-        if (!routeLeaseWanted()) {
-            suspendNativeForms();
-            if (effectiveJavaScriptEnabled && resumed) webView.getSettings().setBlockNetworkLoads(false);
-            updateNativeFormsNotice();
-            updateTorPanel();
-            return;
-        }
-        final InetSocketAddress endpoint;
+        final Renderer owner = renderer;
+        if (owner == null || owner.retired || webView == null) return;
+        if (retireStaleTorRenderer(owner)) { updateNativeFormsNotice(); updateTorPanel(); return; }
+        if (!routeLeaseWanted()) { suspendNativeForms(); updateNativeFormsNotice(); return; }
+        final NativeRouteIdentity identity;
+        final TorController.ReadyRoute requestedTransport;
         try {
-            endpoint = nativeFormEndpoint();
+            identity = isI2pViewer() ? i2pReadyIdentity() : nativeFormsProxy.readyIdentity(isTorEnabled ? NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION : NativeRouteIdentity.Policy.DIRECT_HTTP);
+            requestedTransport = isTorEnabled ? torController.requireReadyRoute() : null;
+            if (isTorEnabled && (!identity.equals(NativeRouteIdentity.tor(requestedTransport.generation, requestedTransport.endpoint))
+                    || !requestedTransport.isCurrent())) throw new IOException("Transport stale");
         } catch (IOException unavailable) {
-            suspendNativeForms();
-            nativeFormsFailure = R.string.native_forms_connection_unavailable;
-            updateNativeFormsNotice();
-            return;
+            if (!retireStaleTorRenderer(owner)) suspendNativeForms();
+            nativeFormsFailure = R.string.native_forms_connection_unavailable; updateNativeFormsNotice(); updateTorPanel(); return;
         }
-        if (nativeFormsReady && java.util.Objects.equals(nativeFormsEndpoint, endpoint)
-                && nativeFormsProxy.isOwnerReady(webView, endpoint)) {
-            applyNativeLoadBlock();
-            updateNativeFormsNotice();
-            return;
+        if (owner.lease != null && nativeFormsProxy.isRouteReady(owner.view, owner.lease)) {
+            nativeFormsReady = true; applyNativeLoadBlock(); updateNativeFormsNotice(); return;
         }
-        // Tor updates arrive repeatedly: keep an acquisition (and its timeout) already in progress,
-        // and keep a failed route failed until an explicit Retry or a resume.
-        if ((nativeFormsPreparing && java.util.Objects.equals(nativeFormsPendingEndpoint, endpoint))
-                || (nativeFormsFailure != 0 && !routeAttemptAllowed)) {
-            updateNativeFormsNotice();
-            updateTorPanel();
-            return;
-        }
-        suspendNativeForms();
-        nativeFormsFailure = 0;
-        nativeFormsPreparing = true;
-        nativeFormsPendingEndpoint = endpoint;
-        final long epoch = nativeFormsEpoch;
-        nativeFormsProxy.acquire(webView, endpoint, new NativeFormProxyCoordinator.Callback() {
-            @Override public void acquired() {
-                if (epoch != nativeFormsEpoch || !routeLeaseWanted() || !isSafeContext(context)) return;
+        if (nativeFormsPreparing && identity.equals(owner.requestedIdentity)) return;
+        if (nativeFormsFailure != 0 && !routeAttemptAllowed) return;
+        suspendNativeForms(); nativeFormsPreparing = true; nativeFormsFailure = 0; displayedRouteFailure = null; displayedRouteProblem = 0;
+        owner.requestedIdentity = identity; owner.transport = requestedTransport; final long epoch = nativeFormsEpoch;
+        final var routeCallback = new NativeFormProxyCoordinator.RouteCallback() {
+            @Override public void acquired(NativeFormProxyCoordinator.RouteLease lease) {
+                if (!currentRenderer(owner) || epoch != nativeFormsEpoch || !routeLeaseWanted() || !isSafeContext(context)) return;
                 try {
-                    if (!java.util.Objects.equals(endpoint, nativeFormEndpoint())
-                            || !nativeFormsProxy.isOwnerReady(webView, endpoint)) throw new IOException("Route changed");
-                    nativeFormsEndpoint = endpoint;
-                    nativeFormsReady = true;
-                    nativeFormsPreparing = false;
-                    nativeFormsHandler.removeCallbacks(nativeFormsTimeout);
-                    // Scripts chosen for a contained document may run once the route is ready.
-                    if ((isTorEnabled && torScriptsRequested()) || requiresFixedNativeRoute()) {
-                        markInFlightDocumentScriptless();
-                        configureViewer();
+                    if (!lease.isCurrent() || !nativeFormsProxy.isRouteReady(owner.view, lease)) throw new IOException("Route stale");
+                    if (isTorEnabled) {
+                        final var ready = torController.requireReadyRoute();
+                        if (owner.transport == null || !owner.transport.isCurrent()
+                                || !identity.equals(NativeRouteIdentity.tor(ready.generation, ready.endpoint)) || !ready.isCurrent()) throw new IOException("Transport stale");
+                        owner.transport = ready;
                     }
-                    applyNativeLoadBlock();
-                    updateNativeFormsNotice();
-                    updateTorPanel();
-                    loadInitialPageIfReady();
-                } catch (IOException changed) {
-                    suspendNativeForms();
-                    nativeFormsFailure = R.string.native_forms_connection_unavailable;
-                    routeAttemptAllowed = false;
-                    cancelPendingTorNavigation();
-                    updateNativeFormsNotice();
-                }
+                    owner.lease = lease; nativeFormsEndpoint = lease.endpoint(); nativeFormsReady = true;
+                    nativeFormsPreparing = false; nativeFormsHandler.removeCallbacks(nativeFormsTimeout);
+                    configureViewer(); applyNativeLoadBlock(); updateNativeFormsNotice(); updateTorPanel(); loadInitialPageIfReady();
+                } catch (IOException stale) { invalidated(NativeFormProxyCoordinator.Failure.STALE); }
             }
             @Override public void failed(NativeFormProxyCoordinator.Failure reason) {
-                if (epoch != nativeFormsEpoch || !resumed || !isSafeContext(context)) return;
-                suspendNativeForms();
-                nativeFormsFailure = reason == NativeFormProxyCoordinator.Failure.UNSUPPORTED
-                        ? R.string.native_forms_unsupported : reason == NativeFormProxyCoordinator.Failure.BUSY
-                        ? R.string.native_forms_busy : R.string.native_forms_connection_unavailable;
-                routeAttemptAllowed = false;
+                if (!currentRenderer(owner) || epoch != nativeFormsEpoch) return;
+                displayedRouteFailure = reason;
+                displayedRouteProblem = 0;
+                nativeFormsPreparing = false; nativeFormsReady = false; routeAttemptAllowed = false;
+                nativeFormsFailure = reason == NativeFormProxyCoordinator.Failure.UNSUPPORTED ? R.string.native_forms_unsupported
+                        : reason == NativeFormProxyCoordinator.Failure.BUSY ? R.string.viewer_route_conflict : R.string.native_forms_connection_unavailable;
                 cancelPendingTorNavigation();
-                updateNativeFormsNotice();
-                updateTorPanel();
+                retireRenderer(owner);
+                applyNativeLoadBlock(); updateNativeFormsNotice(); updateTorPanel();
             }
-        });
-        nativeFormsTimeout = () -> {
-            if (epoch != nativeFormsEpoch || nativeFormsReady) return;
-            suspendNativeForms();
-            nativeFormsFailure = R.string.native_forms_connection_unavailable;
-            routeAttemptAllowed = false;
-            cancelPendingTorNavigation();
-            updateNativeFormsNotice();
-            updateTorPanel();
+            @Override public void invalidated(NativeFormProxyCoordinator.Failure reason) {
+                if (!currentRenderer(owner)) return;
+                displayedRouteFailure = reason;
+                displayedRouteProblem = 0;
+                initialNavigationPending = false; needsExplicitLoad = true; routeAttemptAllowed = false;
+                nativeFormsFailure = R.string.native_forms_connection_unavailable; retireRenderer(owner); updateTorPanel();
+            }
         };
-        nativeFormsHandler.postDelayed(nativeFormsTimeout, 10_000);
-        updateNativeFormsNotice();
+        if (isI2pViewer()) acquireI2pRenderer(owner.view, routeCallback);
+        else nativeFormsProxy.acquire(owner.view, identity, routeCallback);
+        nativeFormsTimeout = () -> {
+            if (!currentRenderer(owner) || epoch != nativeFormsEpoch || nativeFormsReady) return;
+            suspendNativeForms(); nativeFormsFailure = R.string.native_forms_connection_unavailable;
+            displayedRouteProblem = R.string.viewer_route_timeout;
+            routeAttemptAllowed = false; cancelPendingTorNavigation();
+            retireRenderer(owner); updateNativeFormsNotice(); updateTorPanel();
+        };
+        nativeFormsHandler.postDelayed(nativeFormsTimeout, 10_000); updateNativeFormsNotice();
     }
 
     /** Native loads stay blocked in scripts-off viewers unless consented forms have a ready route. */
@@ -1284,12 +1821,7 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     /** Tor viewers and confirmed archive children retain matching native route leases. */
-    private boolean routeLeaseWanted() {
-        if (!resumed) return false;
-        // A Tor archive keeps its route lease for the separate confirmed online child.
-        if (isTorEnabled || requiresFixedNativeRoute()) return true;
-        return !isImport && nativeFormsConsent && !effectiveJavaScriptEnabled && !needsTorJavaScriptChoice();
-    }
+    private boolean routeLeaseWanted() { return resumed && entryAdmitted && !isImport && renderer != null && !renderer.retired; }
 
     /** After a route failure, a later recovery must not load by itself (B-2): require explicit Load. */
     private void cancelPendingTorNavigation() {
@@ -1302,19 +1834,24 @@ public class WebActivity extends WebViewExportActivity {
 
     /** P-028: a Tor viewer may navigate only once its native route lease is ready. */
     private boolean torRouteReady() {
-        return (!isTorEnabled && !requiresFixedNativeRoute())
-                || (nativeFormsReady && nativeFormsProxy.isOwnerReady(webView, nativeFormsEndpoint));
+        final var active = renderer;
+        return active != null && !active.retired && active.lease != null && active.lease.isCurrent()
+                && nativeFormsReady && (isI2pViewer() ? i2pRendererRoute(active.view) != null
+                    && i2pRendererRoute(active.view).isCurrent()
+                    : !isTorEnabled || (active.transport != null && active.transport.isCurrent()));
     }
 
     private InetSocketAddress nativeFormEndpoint() throws IOException {
-        if (!isTorEnabled) return null;
-        final Proxy proxy = torController.requireReadyClient().proxy();
-        if (proxy == null || proxy.type() != Proxy.Type.SOCKS || !(proxy.address() instanceof InetSocketAddress))
-            throw new IOException("Tor proxy unavailable");
-        final var endpoint = (InetSocketAddress) proxy.address();
-        if (endpoint.isUnresolved() || !endpoint.getAddress().isLoopbackAddress() || endpoint.getPort() < 1)
-            throw new IOException("Tor endpoint unavailable");
-        return endpoint;
+        final var active = renderer;
+        if (active == null || active.retired || active.lease == null || !active.lease.isCurrent()) throw new IOException("Route unavailable");
+        if (isTorEnabled) requireRendererTransport(active);
+        if (isI2pViewer() && (i2pRendererRoute(active.view) == null || !i2pRendererRoute(active.view).isCurrent()))
+            throw new IOException("I2P form route unavailable");
+        return active.lease.endpoint();
+    }
+    private TorController.ReadyRoute requireRendererTransport(Renderer active) throws IOException {
+        if (!currentRenderer(active) || active.transport == null || !active.transport.isCurrent()) throw new IOException("Transport unavailable");
+        return active.transport;
     }
 
     /** Interception-thread gate; coordinator/WebView settings are main-thread only. */
@@ -1353,13 +1890,13 @@ public class WebActivity extends WebViewExportActivity {
                 }).setNegativeButton(android.R.string.cancel, null).create();
         final var shown = nativeFormsDialog;
         shown.setOnDismissListener(dialog -> { if (nativeFormsDialog == shown) nativeFormsDialog = null; });
-        shown.show();
+        ScreenCapturePolicy.showDialog(shown, this);
     }
 
     private void showNativeScriptExplanation(final boolean enableChoice) {
         if (!resumed || !isSafeContext(context) || nativeScriptDialog != null) return;
         final String explanation = getString(R.string.native_forms_javascript_explanation)
-                + (isTorEnabled ? "\n\n" + getString(R.string.tor_javascript_warning) : "");
+                + (privateViewer() ? "\n\n" + getString(privateScriptText(R.string.tor_javascript_warning, R.string.i2p_javascript_warning)) : "");
         final var builder = new AlertDialog.Builder(this).setTitle(R.string.native_forms_javascript)
                 .setMessage(explanation);
         if (enableChoice) {
@@ -1367,11 +1904,11 @@ public class WebActivity extends WebViewExportActivity {
                 if (dialog != nativeScriptDialog || !resumed) return;
                 dismissNativeDialogs();
                 suspendNativeForms();
-                webView.stopLoading();
+                if (webView != null) webView.stopLoading();
                 requestScope.replaceWork();
                 wakeRequestWaiters();
                 sessionJavaScriptEnabled = true;
-                if (isTorEnabled) torJavaScriptChoice = JS_ON;
+                if (privateViewer()) torJavaScriptChoice = JS_ON;
                 markInFlightDocumentScriptless();
                 configureViewer();
                 Toast.makeText(context, R.string.native_forms_javascript_reload, Toast.LENGTH_LONG).show();
@@ -1380,7 +1917,7 @@ public class WebActivity extends WebViewExportActivity {
         nativeScriptDialog = builder.create();
         final var shown = nativeScriptDialog;
         shown.setOnDismissListener(dialog -> { if (nativeScriptDialog == shown) nativeScriptDialog = null; });
-        shown.show();
+        ScreenCapturePolicy.showDialog(shown, this);
     }
 
     private void dismissNativeDialogs() {
@@ -1398,15 +1935,24 @@ public class WebActivity extends WebViewExportActivity {
 
     @Override
     protected void restCalls(final boolean withTor) {
-        if (!isSafeContext(context) || isImport) return;
-        final boolean startup = initialNavigationPending && !navigationAttempted;
+        if (!isSafeContext(context) || isImport || !entryAdmitted) return;
+        if (!permitsViewerDestination(url)) {
+            initialNavigationPending = false; needsExplicitLoad = true;
+            Toast.makeText(this, R.string.destination_invalid, Toast.LENGTH_LONG).show(); return;
+        }
+        if (!ensureRenderer()) return;
+        // A current explicit Load waiting for acquisition is separate from untouched startup.
+        final boolean startup = initialNavigationPending && !navigationAttempted && !explicitRouteWait;
+        if (startup && !initialNavigationAllowed()) {
+            initialNavigationPending = false; needsExplicitLoad = true; updateTorPanel(); return;
+        }
         if (needsTorJavaScriptChoice()) {
             showTorJavaScriptChoice();
             return;
         }
         if (withTor) {
             try {
-                torController.requireReadyClient();
+                torController.requireReadyRoute();
             } catch (IOException unavailable) {
                 initialNavigationPending = false;
                 needsExplicitLoad = true;
@@ -1422,9 +1968,13 @@ public class WebActivity extends WebViewExportActivity {
             updateTorPanel();
             return;
         }
-        if (withTor && torDocumentScriptless && torScriptsRequested()) {
+        if (privateViewer() && torDocumentScriptless && torScriptsRequested()) {
             replaceScriptlessDocument(() -> restCalls(withTor));
             return;
+        }
+        if (isI2pViewer()) {
+            try { authorizeI2pLoad(url); }
+            catch (IOException refused) { initialNavigationPending = false; needsExplicitLoad = true; updateTorPanel(); return; }
         }
         initialNavigationPending = false;
         explicitRouteWait = false;
@@ -1454,13 +2004,13 @@ public class WebActivity extends WebViewExportActivity {
      */
     private void markInFlightDocumentScriptless() {
         // A WebView that has never loaded anything has no document (and may report progress 0).
-        if (isTorEnabled && webView.getUrl() != null && !webView.getSettings().getJavaScriptEnabled()
+        if (webView != null && privateViewer() && webView.getUrl() != null && !webView.getSettings().getJavaScriptEnabled()
                 && webView.getProgress() < 100) torDocumentScriptless = true;
     }
 
     /** The user chose scripts for this Tor viewer and the engine can remove WebRTC. */
     private boolean torScriptsRequested() {
-        return isTorEnabled && torScriptsContainable && wantsJavaScript() && torJavaScriptChoice == JS_ON;
+        return privateViewer() && torScriptsContainable && wantsJavaScript() && torJavaScriptChoice == JS_ON;
     }
 
     /**
@@ -1473,19 +2023,21 @@ public class WebActivity extends WebViewExportActivity {
         webView.loadUrl("about:blank");
     }
 
+    private int privateScriptText(int tor, int i2p) { return isI2pViewer() ? i2p : tor; }
+
     private boolean needsTorJavaScriptChoice() {
-        return isTorEnabled && torScriptsContainable && wantsJavaScript()
+        return privateViewer() && torScriptsContainable && wantsJavaScript()
                 && torJavaScriptChoice == JS_UNDECIDED;
     }
 
     private void showTorJavaScriptChoice() {
-        if (!resumed || !isSafeContext(context) || !needsTorJavaScriptChoice()
+        if (!resumed || !entryAdmitted || webView == null || !isSafeContext(context) || !needsTorJavaScriptChoice()
                 || torJavaScriptDialog != null) return;
         retireCaptures();
         webView.getSettings().setJavaScriptEnabled(false);
         torJavaScriptDialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.tor_javascript_warning_title)
-                .setMessage(R.string.tor_javascript_warning)
+                .setTitle(privateScriptText(R.string.tor_javascript_warning_title, R.string.i2p_javascript_warning_title))
+                .setMessage(privateScriptText(R.string.tor_javascript_warning, R.string.i2p_javascript_warning))
                 .setPositiveButton(R.string.tor_javascript_choose_off, (dialog, which) -> resolveTorJavaScript(dialog, false, true))
                 .setNegativeButton(R.string.tor_javascript_continue, (dialog, which) -> resolveTorJavaScript(dialog, true, true))
                 .setNeutralButton(android.R.string.cancel, (dialog, which) -> resolveTorJavaScript(dialog, false, false))
@@ -1495,7 +2047,7 @@ public class WebActivity extends WebViewExportActivity {
         shownDialog.setOnDismissListener(dialog -> {
             if (torJavaScriptDialog == shownDialog) torJavaScriptDialog = null;
         });
-        torJavaScriptDialog.show();
+        ScreenCapturePolicy.showDialog(torJavaScriptDialog, this);
     }
 
     private void resolveTorJavaScript(final android.content.DialogInterface source,
@@ -1533,6 +2085,16 @@ public class WebActivity extends WebViewExportActivity {
     private void runOrDebug(final ViewerRequestScope.Handle work, final String label, final boolean sent)
             throws InterruptedException, DropException, IOException {
         checkRequestActive(work);
+        if (isI2pViewer()) {
+            // No supported finite HTTP/2 debugging resource policy is admitted yet.
+            // Ordinary HTTP/1.1 and HTTP/2 requests continue without debugger holds.
+            if (debugger.isPausing()) {
+                requestStatus(work, getString(R.string.i2p_debugger_unavailable));
+                throw new IOException("I2P debugger unavailable");
+            }
+            checkRequestActive(work);
+            return;
+        }
         if (isSafeContext(context) && debugger.isPausing()) {
             final var decision = debugger.await(work, label, sent, SystemClock.uptimeMillis(),
                     () -> work.isCurrent() && isSafeContext(context));
@@ -1636,7 +2198,7 @@ public class WebActivity extends WebViewExportActivity {
                 })
                 .setOnCancelListener(dialog -> keepWaiting(pause))
                 .create();
-        debugPrompt.show();
+        ScreenCapturePolicy.showDialog(debugPrompt, this);
     }
 
     /** Keep waiting (or dismissing the prompt): this pause is asked about again after another interval. */
@@ -1688,11 +2250,13 @@ public class WebActivity extends WebViewExportActivity {
             redirectHandoffs.invalidate();
             requestScope.replaceWork();
             redirectCookieNotices.prepareNavigation(address);
+            if (!isImport && renderer != null) renderer.page.prepare();
         }
         redirectExpiryHandler.removeCallbacks(expireRedirects);
         wakeRequestWaiters();
         requestCounter = responseCounter = 0;
         pageLoaded = false;
+        updatePageDisplay();
         printRequestCounter();
         hideCookieNotice();
     }
@@ -1745,10 +2309,21 @@ public class WebActivity extends WebViewExportActivity {
                     .removeAll(RedirectHandoffRegistry.HEADER).build();
             final var okHttpRequest = WebRequestUtils.build(request.getUrl(), request.getMethod(),
                     headers, request.getBody());
-            final var client = withTor ? torController.requireReadyClient() : TorUtils.getHttpClient(false);
+            final Renderer owner = renderer;
+            final var lease = owner == null ? null : owner.lease;
+            final var ready = withTor ? requireRendererTransport(owner) : null;
+            if (!currentRenderer(owner) || lease == null || !lease.isCurrent()) throw new IOException("Route unavailable");
+            final var i2p = isI2pViewer() ? i2pRendererRoute(owner.view) : null;
+            final var client = isI2pViewer() ? rendererRequestClient(owner, false) : withTor ? ready.client() : TorUtils.getHttpClient(false);
             final var call = RedirectCookieUtils.createCall(client, okHttpRequest, request.isForMainFrame(),
                     () -> requestUi(work, () -> onRedirectCookiesBlocked(cookieNoticeToken)),
-                    () -> requestUi(work, () -> onRedirectCookiesUsed(cookieNoticeToken)));
+                    () -> requestUi(work, () -> onRedirectCookiesUsed(cookieNoticeToken)),
+                    hop -> { if (!permitsViewerDestination(hop.url().toString())) throw new IOException("Destination refused"); },
+                    () -> { checkRequestActive(work); if (!currentRenderer(owner) || owner.lease != lease || !lease.isCurrent()
+                            || (ready != null && !ready.isCurrent()) || (isI2pViewer() && (i2p == null
+                                || i2p != i2pRendererRoute(owner.view) || !i2p.isCurrent()))) throw new IOException("Route retired"); },
+                    isI2pViewer() ? RedirectCookieUtils.RedirectPolicy.ADMITTED_HTTP_HTTPS
+                            : RedirectCookieUtils.RedirectPolicy.SELECTED_CLIENT);
 
             final var url = request.getUrl().toString();
             final var method = request.getMethod();
@@ -1868,7 +2443,7 @@ public class WebActivity extends WebViewExportActivity {
         params.width = ViewGroup.LayoutParams.MATCH_PARENT;
         params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
         consoleDialog.getWindow().setAttributes(params);
-        consoleDialog.show();
+        ScreenCapturePolicy.showDialog(consoleDialog, this);
     }
     private void resetConsoleDialog() {
         if (consoleDialog != null) {
@@ -1893,36 +2468,193 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     protected void onArchiveSelected(android.net.Uri uri) {
         // A new selection invalidates every old dialog, even if the replacement later fails.
-        archiveLinks.dismiss();
+        archiveLinks.dismiss(); cancelArchiveChild(0); closeLocalRead();
         super.onArchiveSelected(uri);
     }
 
-    @Override
-    protected void loadArchiveDocument(String path, String name, ArchiveDocument document) {
-        archiveLinks.replace(document);
-        archivePath = path;
-        loadLocalFile(path, name);
+    protected boolean initialEntryAllowed() { return true; }
+    protected boolean initialNavigationAllowed() { return true; }
+    @Override protected boolean shouldStartTor() { return !isImport && entryAdmitted; }
+    int archiveReadersForTests() { final var owners = snapshotOwners(); return owners == null ? 0 : owners.status().readers; }
+    void continueArchiveChildForTests() { progressArchiveChild(pendingChild); }
+
+    private void showOnionOverride() {
+        if (!resumed || !isSafeContext(this) || !onionOverridePending || onionOverrideDialog != null) return;
+        final String destination = url;
+        onionOverrideDialog = new AlertDialog.Builder(this).setTitle(R.string.onion_route_confirmation_title)
+                .setMessage(getString(R.string.onion_route_confirmation_message, destination)
+                        + "\n\n" + getString(R.string.tor_network_privacy_limits))
+                .setPositiveButton(R.string.onion_route_open, (dialog, which) -> {
+                    if (!resumed || dialog != onionOverrideDialog || !onionOverridePending || !destination.equals(url)) return;
+                    onionOverridePending = false; onionOverrideDialog = null;
+                    isTorEnabled = true; entryAdmitted = true; initialNavigationPending = true;
+                    retireRenderer(renderer);
+                    if (!ensureRenderer()) return;
+                    configureViewer(); beginTorObservation(); loadInitialPageIfReady();
+                }).setNegativeButton(android.R.string.cancel, (dialog, which) -> {
+                    onionOverridePending = false; onionOverrideDialog = null; finish();
+                }).setOnCancelListener(dialog -> { onionOverridePending = false; onionOverrideDialog = null; finish(); })
+                .create();
+        ScreenCapturePolicy.showDialog(onionOverrideDialog, this);
     }
 
-    private void loadLocalFile(final String filePath, final String fileName) {
-        // Only a validated, owned snapshot is a display authority.
-        if (!isImport || !filePath.equals(archivePath)) return;
-        configureViewer();
-        findViewById(R.id.open_archive).setVisibility(GONE);
-        webView.setVisibility(VISIBLE);
-        webView.loadUrl(filePath);
-        urlView.setText(fileName != null ? fileName : getString(R.string.archive_snapshot));
-    }
-
-    private void openArchiveLink(String destination) {
-        if (!isImport || !resumed || archivePath == null) return;
-        if (isTorEnabled && (!isTorReady || !torRouteReady()
-                || torController.snapshot().state != TorController.State.READY)) {
-            Toast.makeText(context, routeBlockedMessage(torController.snapshot()), Toast.LENGTH_LONG).show();
-            return; // Refused destinations are never queued for readiness/recovery.
+    @Override protected ArchiveSnapshotOwners.Committed acceptArchiveSnapshot(ArchiveSnapshotOwners.Ready ready) throws IOException {
+        if (!isImport || !resumed || !isSafeContext(this) || !ensureRenderer()) throw new IOException("Archive renderer unavailable");
+        cancelArchiveChild(0);
+        if (!ready.reader.attach()) throw new IOException("Archive reader retired");
+        final var owner = renderer;
+        owner.readers.add(ready.reader);
+        archivePath = Uri.fromFile(ready.snapshot.file).toString();
+        try {
+            configureViewer(); owner.view.setVisibility(VISIBLE);
+            owner.view.loadUrl(Uri.fromFile(ready.snapshot.file).toString());
+            final var committed = ready.commit();
+            archiveSuspended = false;
+            return committed;
+        } catch (RuntimeException | IOException failure) {
+            retireRenderer(owner); archivePath = archiveCommitted == null ? null : Uri.fromFile(archiveCommitted.snapshot.file).toString();
+            throw new IOException("Archive display refused", failure);
         }
-        startActivity(ArchiveOnlineActivity.intent(this, destination, isTorEnabled));
     }
+    @Override protected void archiveCommittedChanged() {
+        if (archiveLinks == null) return;
+        archiveLinks.replace(archiveCommitted == null ? null : archiveCommitted.snapshot.document);
+        if (archiveCommitted != null) urlView.setText(archiveCommitted.snapshot.name == null
+                ? getString(R.string.archive_snapshot) : archiveCommitted.snapshot.name);
+        archiveRecovery(archiveCommitted == null ? 0 : archiveSuspended ? R.string.archive_local_display : 0);
+    }
+    @Override protected void archiveDisplayFailed() { archiveRecovery(R.string.archive_display_failed); }
+    private void archiveRecovery(int message) {
+        final View row = findViewById(R.id.archive_recovery_panel);
+        row.setVisibility(isImport && (message != 0 || archiveCommitted != null && renderer == null) ? VISIBLE : GONE);
+        final TextView text = findViewById(R.id.archive_recovery_status);
+        if (message != 0) text.setText(message);
+        findViewById(R.id.archive_display_snapshot).setVisibility(archiveCommitted == null ? GONE : VISIBLE);
+        findViewById(R.id.archive_pending_cancel).setVisibility(pendingChild == null ? GONE : VISIBLE);
+    }
+    private void closeLocalRead() {
+        if (localRead != null) { localRead.close(); localRead = null; }
+    }
+    private void displayCommittedArchive() {
+        if (!isImport || archiveCommitted == null || pendingChild != null || rendererDestructionFailed) return;
+        if (currentRenderer(renderer) && Uri.fromFile(archiveCommitted.snapshot.file).toString().equals(archivePath)
+                && webView.getVisibility() == VISIBLE) { archiveRecovery(0); return; }
+        closeLocalRead();
+        final var committed = archiveCommitted;
+        final ArchiveSnapshotOwners.ReadRequest request;
+        try { request = snapshotOwners().prepareReader(committed); }
+        catch (IOException failure) { archiveDisplayFailed(); return; }
+        localRead = request;
+        childHandler.post(new LocalCompletion(new WeakReference<>(this), committed, request));
+    }
+    private static final class LocalCompletion implements Runnable {
+        final WeakReference<WebActivity> activity;
+        final ArchiveSnapshotOwners.Committed committed;
+        final ArchiveSnapshotOwners.ReadRequest request;
+        LocalCompletion(WeakReference<WebActivity> activity, ArchiveSnapshotOwners.Committed committed, ArchiveSnapshotOwners.ReadRequest request) {
+            this.activity = activity; this.committed = committed; this.request = request;
+        }
+        @Override public void run() {
+            final var target = activity.get();
+            if (target == null || !isSafeContext(target) || target.localRead != request || target.archiveCommitted != committed) { request.close(); return; }
+            if (request.failure() != null) { target.closeLocalRead(); target.archiveDisplayFailed(); return; }
+            if (!target.resumed) { target.childHandler.postDelayed(this, 20); return; }
+            final var reader = request.take();
+            if (reader == null) { target.childHandler.postDelayed(this, 20); return; }
+            target.localRead = null;
+            if (!target.ensureRenderer() || !reader.attach()) { reader.close(); target.archiveDisplayFailed(); return; }
+            final var owner = target.renderer;
+            owner.readers.add(reader);
+            target.archivePath = Uri.fromFile(committed.snapshot.file).toString();
+            try {
+                target.configureViewer(); owner.view.setVisibility(VISIBLE);
+                owner.view.loadUrl(Uri.fromFile(committed.snapshot.file).toString());
+                target.archiveSuspended = false; target.archiveRecovery(0);
+            } catch (RuntimeException failure) { target.retireRenderer(owner); target.archiveDisplayFailed(); }
+        }
+    }
+    private final class PendingChild {
+        final long epoch = ++childEpoch;
+        final ArchiveSnapshotOwners.Committed committed = archiveCommitted;
+        final String destination;
+        final boolean tor;
+        long generation;
+        TorController.ReadyRoute ready;
+        NativeFormProxyCoordinator.Observation observation;
+        TorController.Listener listener;
+        PendingChild(String destination, boolean tor) { this.destination = destination; this.tor = tor; }
+    }
+    private boolean currentChild(PendingChild operation) {
+        return operation != null && pendingChild == operation && operation.epoch == childEpoch && resumed
+                && archiveCommitted == operation.committed && isSafeContext(this);
+    }
+    private void cancelArchiveChild(int message) {
+        final var operation = pendingChild; pendingChild = null; childEpoch++;
+        if (operation != null) {
+            if (operation.observation != null) operation.observation.close();
+            if (operation.listener != null) torController.removeListener(operation.listener);
+        }
+        if (isImport && archiveLinks != null && (message != 0 || operation != null))
+            archiveRecovery(message == 0 ? R.string.archive_local_display : message);
+    }
+    private void openArchiveLink(String destination) {
+        if (!resumed || archiveCommitted == null || pendingChild != null) return;
+        final var classified = ViewerDestination.classifyUrl(destination);
+        final boolean tor = classified.kind() == ViewerDestination.Kind.ONION || isTorEnabled;
+        if (!classified.permits(tor)) {
+            Toast.makeText(this, classified.kind() == ViewerDestination.Kind.UNSUPPORTED_I2P
+                    ? R.string.i2p_archive_unavailable : R.string.destination_invalid, Toast.LENGTH_LONG).show(); return;
+        }
+        if (tor != isTorEnabled) {
+            archiveSuspended = true;
+            if (!retireRenderer(renderer)) { archiveDisplayFailed(); return; }
+        }
+        final var operation = new PendingChild(destination, tor); pendingChild = operation;
+        archiveRecovery(R.string.archive_child_preparing);
+        operation.observation = nativeFormsProxy.observeAvailability(() -> progressArchiveChild(operation));
+        if (tor) {
+            torController.start(); operation.generation = torController.snapshot().generation;
+            operation.listener = snapshot -> {
+                if (!currentChild(operation)) return;
+                if (snapshot.generation != operation.generation || snapshot.state == TorController.State.FAILED) {
+                    cancelArchiveChild(R.string.archive_child_cancelled); return;
+                }
+                progressArchiveChild(operation);
+            };
+            torController.addListener(operation.listener);
+        }
+        progressArchiveChild(operation);
+    }
+    private void progressArchiveChild(PendingChild operation) {
+        if (!currentChild(operation)) return;
+        if (operation.tor) {
+            if (torController.snapshot().generation != operation.generation) { cancelArchiveChild(R.string.archive_child_cancelled); return; }
+            if (torController.snapshot().state != TorController.State.READY) return;
+            try {
+                if (operation.ready == null) operation.ready = torController.requireReadyRoute();
+                if (!operation.ready.isCurrent()) throw new IOException("Retired child transport");
+            } catch (IOException failure) { cancelArchiveChild(R.string.archive_child_cancelled); return; }
+        }
+        final var availability = nativeFormsProxy.availability();
+        if (availability == NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED
+                || availability == NativeFormProxyCoordinator.Availability.QUARANTINED
+                || availability == NativeFormProxyCoordinator.Availability.FAILED) {
+            cancelArchiveChild(R.string.archive_child_cancelled); return;
+        }
+        if (availability != NativeFormProxyCoordinator.Availability.IDLE && availability != NativeFormProxyCoordinator.Availability.READY) return;
+        if (deferChildLaunchForTests) return;
+        Intent intent;
+        try { intent = ArchiveOnlineActivity.intent(this, operation.destination, operation.tor, operation.ready); }
+        catch (IOException failure) { cancelArchiveChild(R.string.archive_child_cancelled); return; }
+        cancelArchiveChild(0); // One current confirmation is consumed before entering another Activity.
+        try {
+            final var beforeLaunch = beforeArchiveChildLaunchForTests;
+            if (beforeLaunch != null) beforeLaunch.accept(intent);
+            startActivity(intent);
+        }
+        catch (RuntimeException failure) { ArchiveOnlineActivity.revoke(intent); archiveRecovery(R.string.archive_child_cancelled); }
+    }
+
 
     static class DropException extends RuntimeException {
     }

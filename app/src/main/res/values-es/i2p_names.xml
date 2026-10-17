@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_names_title">Nombres I2P de confianza</string>
+    <string name="i2p_names_back">Volver</string>
+    <string name="i2p_names_notice">Solo confianza local. Los mapas pegados y su procedencia no están verificados hasta que los acepte explícitamente. Esta pantalla nunca inicia I2P ni visita un sitio. Sin restablecimiento ni reparación automática.</string>
+    <string name="i2p_names_refresh">Actualizar desde almacenamiento</string>
+    <string name="i2p_names_list">Mapas aceptados</string>
+    <string name="i2p_names_none">Ninguno</string>
+    <string name="i2p_names_edit_selected">Copiar el mapa seleccionado al borrador</string>
+    <string name="i2p_names_name">Nombre ASCII exacto (.i2p)</string>
+    <string name="i2p_names_destination">Destination público completo</string>
+    <string name="i2p_names_provenance">Procedencia indicada (sin verificar)</string>
+    <string name="i2p_names_add">Revisar adición</string>
+    <string name="i2p_names_replace">Revisar reemplazo</string>
+    <string name="i2p_names_delete">Revisar eliminación</string>
+    <string name="i2p_names_identity">Nombre: %1$s\nDestination: %2$s\nb32 estándar: %3$s\nProcedencia (sin verificar): %4$s</string>
+    <string name="i2p_names_confirmation">%1$s\n\nMapa anterior:\n%2$s\n\nMapa nuevo:\n%3$s\n\nAcepte solo si confía en este mapa exacto. El cambio revoca la ruta I2P anterior; después deberá elegir Iniciar y Cargar de nuevo.</string>
+    <string name="i2p_names_confirm">Aceptar explícitamente este cambio</string>
+    <string name="i2p_names_cancel">Cancelar esta decisión</string>
+    <string name="i2p_names_loading">Leyendo o validando mapas locales…</string>
+    <string name="i2p_names_local">Mapas locales. Editar un borrador no otorga confianza.</string>
+    <string name="i2p_names_never">Aún no se ha aceptado la configuración de nombres. Añada explícitamente una asignación de confianza o revise la configuración sin nombres de confianza.</string>
+    <string name="i2p_names_corrupt">El registro está dañado. Se conserva y se bloquean los cambios.</string>
+    <string name="i2p_names_ambiguous">El estado es ambiguo o queda una preparación interrumpida. No se borra nada y se bloquean los cambios.</string>
+    <string name="i2p_names_unavailable">El almacenamiento no está disponible. No se acepta ni se reintenta nada.</string>
+    <string name="i2p_names_busy">Otro editor o escritura posee el almacenamiento. Se conserva el borrador; actualice cuando termine.</string>
+    <string name="i2p_names_review">Revise los mapas anterior y nuevo completos y acepte o cancele explícitamente.</string>
+    <string name="i2p_names_saving">Guardando este cambio exacto aceptado… Cerrar la pantalla no cancela la escritura.</string>
+    <string name="i2p_names_saved">El cambio quedó confirmado en almacenamiento. Actualice antes de otra decisión.</string>
+    <string name="i2p_names_draft">Borrador sin aceptar. Revíselo de nuevo antes de cambiar nada.</string>
+    <string name="i2p_names_invalid">Mapa inválido, duplicado, en conflicto, sin cambios o demasiado grande. El texto original no se normaliza para otorgarle confianza.</string>
+    <string name="i2p_names_stale">La base aceptada cambió; no se escribió esta decisión. Actualice y tome otra decisión explícita.</string>
+    <string name="i2p_names_uncertain">El resultado es incierto y el almacenamiento puede haber cambiado. No se restaura la autoridad anterior. Una actualización explícita puede resolverlo; nunca se repite automáticamente.</string>
+    <string name="i2p_names_close_failed">Falló la retirada del escritor o no pudo verificarse. El almacenamiento sigue bloqueado en este proceso; no se crea otro escritor.</string>
+    <string name="i2p_names_route_blocked">Los propietarios I2P anteriores no han completado su retirada real. Se revocó la admisión y no se escribió el mapa. Retírelos, actualice y confirme una decisión nueva.</string>
+    <string name="i2p_names_refresh_needed">Editor cerrado. Actualice para leer el almacenamiento; ninguna decisión se repite.</string>
+    <string name="i2p_names_generation">Generación de mapas: %1$d</string>
+    <string name="i2p_names_empty_review">Revisar configuración sin nombres de confianza</string>
+    <string name="i2p_names_empty_consent">Empezar sin nombres de confianza. Las direcciones completas .b32.i2p podrán usarse cuando esté disponible la navegación I2P. Los nombres legibles .i2p necesitan asignaciones en las que confíe explícitamente. Este paso guarda una lista de nombres vacía y no establece ninguna conexión de red.</string>
+    <string name="i2p_names_empty_accept">Configurar</string>
+    <string name="i2p_names_empty_saved">Configuración local de nombres completada. No se confía en ningún nombre legible. Actualice desde el almacenamiento antes de otra decisión.</string>
+</resources>

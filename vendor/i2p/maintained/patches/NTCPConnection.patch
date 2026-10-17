@@ -1,0 +1,91 @@
+--- vendor/i2p/maintained/upstream/net/i2p/router/transport/ntcp/NTCPConnection.java
++++ vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/NTCPConnection.java
+@@ -8,6 +8,7 @@
+ import java.nio.channels.CancelledKeyException;
+ import java.nio.channels.SelectionKey;
+ import java.nio.channels.SocketChannel;
++import java.nio.channels.ClosedChannelException;
+ import java.security.GeneralSecurityException;
+ import java.util.Arrays;
+ import java.util.ArrayList;
+@@ -63,6 +64,7 @@
+     private final RouterContext _context;
+     private final Log _log;
+     private volatile SocketChannel _chan;
++    private WireBudget.Lease _wire;
+     private volatile SelectionKey _conKey;
+     private final FIFOBandwidthLimiter.CompleteListener _inboundListener;
+     private final FIFOBandwidthLimiter.CompleteListener _outboundListener;
+@@ -216,7 +218,14 @@
+      * Caller MUST key.attach(this) after construction.
+      */
+     public NTCPConnection(RouterContext ctx, NTCPTransport transport, SocketChannel chan, SelectionKey key) {
++        this(ctx, transport, chan, key, NTCPWireBudget.accepted(ctx, chan));
++    }
++
++    NTCPConnection(RouterContext ctx, NTCPTransport transport, SocketChannel chan, SelectionKey key,
++                   WireBudget.Lease permit) {
+         this(ctx, transport, null, true);
++        _wire = permit;
++        permit.requireChannel(chan);
+         _chan = chan;
+         _version = 2;
+         _conKey = key;
+@@ -245,6 +254,8 @@
+                 throw new DataFormatException("bad address? " + remAddr, iae);
+             }
+         }
++        // Before the later SocketChannel.open; invalid address construction held no slot.
++        _wire = NTCPWireBudget.require(ctx).reservePeer();
+     }
+ 
+     /**
+@@ -281,7 +292,13 @@
+      *  Valid for inbound; valid for outbound shortly after creation
+      */
+     public SelectionKey getKey() { return _conKey; }
+-    public void setChannel(SocketChannel chan) { _chan = chan; }
++    public void setChannel(SocketChannel chan) {
++        _wire.bind(chan);
++        _chan = chan;
++    }
++    void requireWireOpen() throws ClosedChannelException { _wire.requireOpen(); }
++    int readWire(ByteBuffer target) throws IOException { return _wire.read(target); }
++    int writeWire(ByteBuffer source) throws IOException { return _wire.write(source); }
+     public void setKey(SelectionKey key) { _conKey = key; }
+ 
+     public boolean isInbound() { return _isInbound; }
+@@ -506,7 +523,8 @@
+      *         only this or null as of 0.9.37
+      */
+     private synchronized NTCPConnection locked_close(boolean allowRequeue) {
+-        if (_chan != null) try { _chan.close(); } catch (IOException ioe) { }
++        _wire.closeChannel(); // Closure failure retains occupancy and invokes the terminal owner.
++        _transport.getPumper().connectionClosed(this);
+         if (_conKey != null) _conKey.cancel();
+         _establishState = EstablishBase.FAILED;
+         NTCPConnection old = _transport.removeCon(this);
+@@ -556,6 +574,7 @@
+                 _curReadState = null;
+             }
+         }
++        _wire.cleanupComplete(); // An admitted raw return holds the slot until charged.
+         return old;
+     }
+     
+@@ -969,13 +988,13 @@
+     synchronized void outboundConnected() {
+         if (_establishState == EstablishBase.FAILED) {
+             _conKey.cancel();
+-            try {_chan.close(); } catch (IOException ignored) {}
++            close();
+             return;
+         }
+         try {
+             EventPumper.setInterest(_conKey, SelectionKey.OP_READ);
+         } catch (CancelledKeyException cke) {
+-            try {_chan.close(); } catch (IOException ignored) {}
++            close();
+             return;
+         }
+         // schedule up the beginning of our handshaking by calling prepareNextWrite on the

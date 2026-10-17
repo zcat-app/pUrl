@@ -501,6 +501,43 @@ public class RedirectAdmissionWireTest {
         }
     }
 
+    @Test public void admittedManualRedirectsKeepEngineDisabledAndCheckEveryHop() throws Exception {
+        try (final var wire = new Wire(false, request -> request.target.contains("/start")
+                ? reply(302, "/end") : reply(200, null))) {
+            final var admitted = new ArrayList<String>();
+            final var selected = client(new ArrayList<>()).newBuilder().followRedirects(false).followSslRedirects(false).build();
+            try (final var response = RedirectCookieUtils.createCall(selected,
+                    request(wire.url("a.purl.invalid", "/start")), false, () -> { }, () -> { },
+                    hop -> admitted.add(hop.url().encodedPath()), () -> { }, new Cookies(),
+                    RedirectCookieUtils.RedirectPolicy.ADMITTED_HTTP_HTTPS).execute()) {
+                assertEquals(200, response.code()); assertEquals("/end", response.request().url().encodedPath());
+                assertEquals("final", response.body().string());
+            }
+            assertEquals(List.of("/start", "/end"), admitted);
+            assertEquals(2, wire.requests.size());
+            assertFalse(selected.followRedirects()); assertFalse(selected.followSslRedirects());
+        }
+    }
+
+    @Test public void admittedManualRedirectRefusalPrecedesSecondDestinationDnsAndWire() throws Exception {
+        try (final var forbidden = new Wire(false, request -> reply(200, null));
+             final var first = new Wire(false, request -> reply(302, forbidden.url("blocked.i2p", "/end")))) {
+            final var dns = new ArrayList<String>();
+            final var selected = client(dns).newBuilder().followRedirects(false).followSslRedirects(false).build();
+            final var attempted = new ArrayList<String>();
+            final var call = RedirectCookieUtils.createCall(selected, request(first.url("a.purl.invalid", "/start")),
+                    false, () -> { }, () -> { }, hop -> {
+                        attempted.add(hop.url().host());
+                        if (hop.url().host().equals("blocked.i2p")) throw new IOException("Wrong network");
+                    }, () -> { }, new Cookies(), RedirectCookieUtils.RedirectPolicy.ADMITTED_HTTP_HTTPS);
+            expectIo(call, "Wrong network");
+            assertEquals(List.of("a.purl.invalid", "blocked.i2p"), attempted);
+            assertEquals(List.of("a.purl.invalid"), dns);
+            assertEquals(1, first.requests.size()); assertEquals(0, forbidden.connections.get());
+            assertTrue(forbidden.requests.isEmpty());
+        }
+    }
+
     @Test public void disabledRedirectsUnsupportedLocationAndOneShotBodyRemainFinal() throws Exception {
         for (final int mode : new int[]{0, 1, 2}) {
             try (final var wire = new Wire(false, request -> reply(307, mode == 1 ? "ftp://unsupported.invalid/end" : "/end"))) {

@@ -1,0 +1,20 @@
+{
+  "source_commit": "9134f808337b401e8e53c73734c81fab04280c9d",
+  "source": {
+    "name": "OutboundNTCP2State.java",
+    "url": "https://raw.githubusercontent.com/i2p/i2p.i2p/9134f808337b401e8e53c73734c81fab04280c9d/router/java/src/net/i2p/router/transport/ntcp/OutboundNTCP2State.java",
+    "bytes": 23083,
+    "sha256": "2893c22e47ef9a4576ef827059757eda1cc6d2647c43402f154914f2e23d18bd"
+  },
+  "maintained_sha256": "4e1b8fba6474e8c2ff063f07dbefb1e1d76f1c7481f8970d631bc550f2558cf6",
+  "acquisition_scan_status": "SCAN_PASS",
+  "acquisition_manifest_sha256": "8fe47ad40e501ffb79f76094aa93e8b52ac89f3970afcf7c1533b75c98321b5c",
+  "clamav_stdout_sha256": "bc5631ccf67165020c930b64fb63ba67cea65d0b5e58ed94501633e22a5ed2bf",
+  "source_complete": false,
+  "distribution_admitted": false,
+  "run_admitted": false,
+  "independent_review_sha256": "8e677b12fb189a3c950a570249c64fbe07d5ff74e455da9a733d58a6d5507704",
+  "review_scope": "focused host framing repair only",
+  "actual_pq_pair_result_sha256": "f6d9fa637c4e4f9e3a98973ecc97376eea2f831a4e767eaa279602a767821eb5",
+  "pair_scope": "actual version4 owned loopback host pair, original combined workload and 256MiB fence; not Android or RUN"
+}

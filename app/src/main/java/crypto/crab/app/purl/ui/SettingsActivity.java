@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.ui;
 
+import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import static crypto.crab.app.purl.utils.LanguageUtils.updateBaseContextLocale;
 import static crypto.crab.app.purl.utils.ViewUtils.isSafeContext;
 
@@ -8,6 +9,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Switch;
+import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -18,7 +20,7 @@ import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 /**
  * Setting activity to set pURL app preferences
  */
-public class SettingsActivity extends AppCompatActivity {
+public class SettingsActivity extends AppCompatActivity implements ScreenCapturePolicy.SettingsOwner {
 
     private Context context;
     private View czech;
@@ -28,11 +30,15 @@ public class SettingsActivity extends AppCompatActivity {
     private Switch torSwitch;
     private Switch jsSwitch;
     private Switch safeBrowsingSwitch;
+    private Switch screenCaptureSwitch;
+    private TextView screenCaptureStatus;
+    private boolean renderingScreenCapture;
 
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ScreenCapturePolicy.attachActivity(this);
         this.context = this;
 
         setContentView(R.layout.settings_activity);
@@ -40,6 +46,9 @@ public class SettingsActivity extends AppCompatActivity {
         findViewById(R.id.back_arrow).setOnClickListener(v->{
             getOnBackPressedDispatcher().onBackPressed();
         });
+
+        findViewById(R.id.sharing_servers_open).setOnClickListener(view -> startActivity(new Intent(this, SharingServersActivity.class)));
+        findViewById(R.id.i2p_names_open).setOnClickListener(view -> startActivity(new Intent(this, I2pNamesActivity.class)));
 
         czech = findViewById(R.id.czech);
         czech.setOnClickListener(v -> {
@@ -65,6 +74,15 @@ public class SettingsActivity extends AppCompatActivity {
             setActiveLanguage(russian);
             changeLanguage("ru");
         });
+
+        screenCaptureSwitch = findViewById(R.id.screen_capture_switch);
+        screenCaptureStatus = findViewById(R.id.screen_capture_status);
+        screenCaptureSwitch.setOnCheckedChangeListener((buttonView, checked) -> {
+            if (renderingScreenCapture) return;
+            ScreenCapturePolicy.requestChange(this, checked);
+            renderScreenCaptureSetting();
+        });
+        renderScreenCaptureSetting();
 
         torSwitch = findViewById(R.id.tor_switch);
         torSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -106,7 +124,23 @@ public class SettingsActivity extends AppCompatActivity {
             torSwitch.setChecked(SharedPreferencesUtils.isAppUseTor(this));
             jsSwitch.setChecked(SharedPreferencesUtils.isAppUseJavascript(this));
             safeBrowsingSwitch.setChecked(SharedPreferencesUtils.isAppUseSafeBrowsing(this));
+            renderScreenCaptureSetting();
         }
+    }
+
+    @Override
+    public void renderScreenCaptureSetting() {
+        if (screenCaptureSwitch == null || !isSafeContext(this)) return;
+        renderingScreenCapture = true;
+        try {
+            screenCaptureSwitch.setChecked(SharedPreferencesUtils.isAppProtectScreenContent(this));
+            screenCaptureSwitch.setEnabled(!ScreenCapturePolicy.isPending());
+        } finally { renderingScreenCapture = false; }
+        final int message = ScreenCapturePolicy.isPending() ? R.string.screen_capture_saving
+                : ScreenCapturePolicy.didSaveFail() ? R.string.screen_capture_save_failed
+                : SharedPreferencesUtils.didScreenCaptureLoadFail(this) ? R.string.screen_capture_load_failed : 0;
+        screenCaptureStatus.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
+        if (message != 0) screenCaptureStatus.setText(message);
     }
 
     // to enforce reloading of language after change

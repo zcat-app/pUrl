@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_names_title">Důvěryhodné názvy I2P</string>
+    <string name="i2p_names_back">Zpět</string>
+    <string name="i2p_names_notice">Pouze místní důvěra. Vložené mapování a uvedený původ nejsou ověřené, dokud je výslovně nepřijmete. Tato obrazovka nespouští I2P ani nenavštěvuje web. Bez resetu a automatické opravy.</string>
+    <string name="i2p_names_refresh">Znovu načíst úložiště</string>
+    <string name="i2p_names_list">Přijatá mapování</string>
+    <string name="i2p_names_none">Žádné</string>
+    <string name="i2p_names_edit_selected">Zkopírovat vybrané mapování do konceptu</string>
+    <string name="i2p_names_name">Přesný název ASCII (.i2p)</string>
+    <string name="i2p_names_destination">Úplný veřejný Destination</string>
+    <string name="i2p_names_provenance">Vámi uvedený původ (neověřený)</string>
+    <string name="i2p_names_add">Zkontrolovat přidání</string>
+    <string name="i2p_names_replace">Zkontrolovat nahrazení</string>
+    <string name="i2p_names_delete">Zkontrolovat smazání</string>
+    <string name="i2p_names_identity">Název: %1$s\nDestination: %2$s\nStandardní b32: %3$s\nPůvod (neověřený): %4$s</string>
+    <string name="i2p_names_confirmation">%1$s\n\nStaré mapování:\n%2$s\n\nNové mapování:\n%3$s\n\nPřijměte pouze tehdy, pokud důvěřujete přesně tomuto mapování. Změna zruší starou trasu I2P; další prohlížení vyžaduje nové Spustit a Načíst.</string>
+    <string name="i2p_names_confirm">Výslovně přijmout tuto změnu</string>
+    <string name="i2p_names_cancel">Zrušit toto rozhodnutí</string>
+    <string name="i2p_names_loading">Čtení nebo ověřování místních mapování…</string>
+    <string name="i2p_names_local">Místní mapování. Úprava konceptu neuděluje důvěru.</string>
+    <string name="i2p_names_never">Nastavení názvů dosud nebylo přijato. Výslovně přidejte důvěryhodné mapování nebo zkontrolujte nastavení bez důvěryhodných názvů.</string>
+    <string name="i2p_names_corrupt">Záznam mapování je poškozený. Je zachován; změny jsou blokované.</string>
+    <string name="i2p_names_ambiguous">Stav mapování je nejednoznačný nebo zůstala přerušená příprava. Nic se nemaže; změny jsou blokované.</string>
+    <string name="i2p_names_unavailable">Úložiště mapování není dostupné. Nic není přijato ani opakováno.</string>
+    <string name="i2p_names_busy">Úložiště vlastní jiný editor nebo zápis. Koncept je zachován; po dokončení zkuste znovu načíst.</string>
+    <string name="i2p_names_review">Zkontrolujte celé staré a nové mapování a výslovně je přijměte nebo zrušte.</string>
+    <string name="i2p_names_saving">Ukládání přesně přijaté změny… Zavření obrazovky zápis nezruší.</string>
+    <string name="i2p_names_saved">Změna mapování byla potvrzena v úložišti. Před dalším rozhodnutím znovu načtěte.</string>
+    <string name="i2p_names_draft">Nepřijatý koncept. Před změnou jej znovu zkontrolujte.</string>
+    <string name="i2p_names_invalid">Neplatné, duplicitní, konfliktní, nezměněné nebo příliš velké mapování. Původní text se neupravuje na důvěryhodný.</string>
+    <string name="i2p_names_stale">Přijatý základ se změnil; toto rozhodnutí nebylo zapsáno. Znovu načtěte a výslovně rozhodněte znovu.</string>
+    <string name="i2p_names_uncertain">Výsledek zápisu je nejistý a úložiště se mohlo změnit. Stará oprávnění se neobnovují. Výslovné načtení může stav objasnit; nic se automaticky neopakuje.</string>
+    <string name="i2p_names_close_failed">Ukončení vlastníka zápisu selhalo nebo nebylo prokázáno. Úložiště zůstává v tomto procesu blokované; nový vlastník se nevytváří.</string>
+    <string name="i2p_names_route_blocked">Staří vlastníci I2P nedokončili skutečné ukončení. Přístup byl zrušen; mapování nebylo zapsáno. Ukončete je, znovu načtěte a potvrďte nové rozhodnutí.</string>
+    <string name="i2p_names_refresh_needed">Editor je zavřený. Znovu načtěte úložiště; rozhodnutí se neopakuje.</string>
+    <string name="i2p_names_generation">Generace mapování: %1$d</string>
+    <string name="i2p_names_empty_review">Zkontrolovat nastavení bez důvěryhodných názvů</string>
+    <string name="i2p_names_empty_consent">Začít bez důvěryhodných názvů. Úplné adresy .b32.i2p lze používat, až bude dostupné prohlížení I2P. Čitelné názvy .i2p vyžadují mapování, kterým výslovně důvěřujete. Tento krok uloží prázdný seznam názvů a nenaváže žádné síťové spojení.</string>
+    <string name="i2p_names_empty_accept">Nastavit</string>
+    <string name="i2p_names_empty_saved">Místní nastavení názvů bylo dokončeno. Žádné čitelné názvy nejsou důvěryhodné. Před dalším rozhodnutím obnovte stav z úložiště.</string>
+</resources>

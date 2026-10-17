@@ -3,6 +3,7 @@ package crypto.crab.app.purl.ui.web;
 import org.apache.james.mime4j.MimeException;
 import org.apache.james.mime4j.stream.*;
 import org.jsoup.nodes.Element;
+import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Node;
 import org.jsoup.parser.Parser;
 import org.jsoup.Jsoup;
@@ -29,6 +30,7 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 import okhttp3.HttpUrl;
+import crypto.crab.app.purl.utils.ViewerDestination;
 
 /** Bounded document acceptance and offline anchor indexing. Never performs network I/O. */
 public final class ArchiveDocument {
@@ -58,10 +60,33 @@ public final class ArchiveDocument {
             this.omitted = omitted; this.duplicates = duplicates; this.parts = parts; this.bytes = bytes;
         }
     }
-    private static final class Part {
+    static final class Part {
         final Map<String, String> headers = new HashMap<>();
         byte[] html;
         String charset;
+        String mimeType;
+        byte[] decoded;
+    }
+
+    /** Internal structural bytes only; no scan, candidate-publication or pixel authority. */
+    static final class Source {
+        final Format format;
+        final Part root;
+        final List<Part> parts;
+        final HttpUrl location;
+        Source(Format format, Part root, List<Part> parts, HttpUrl location) {
+            this.format = format; this.root = root; this.parts = parts; this.location = location;
+        }
+    }
+
+    static Source source(byte[] bytes, BooleanSupplier cancelled) throws IOException {
+        check(cancelled);
+        if (bytes.length > INPUT_LIMIT) throw invalid("Input byte limit");
+        if (!isHtml(bytes)) return parseMime(bytes, cancelled, true);
+        if (bytes.length > HTML_LIMIT) throw invalid("HTML byte limit");
+        var part = new Part();
+        part.html = bytes; part.decoded = bytes; part.mimeType = "text/html";
+        return new Source(Format.HTML, part, List.of(part), null);
     }
 
     // Caller owns the stream; copy gives parsing one immutable, bounded byte sequence.
@@ -75,6 +100,29 @@ public final class ArchiveDocument {
     }
 
     private static Result readMime(byte[] bytes, BooleanSupplier cancelled) throws IOException {
+        var source = parseMime(bytes, cancelled, false);
+        return index(source.root.html, source.root.charset, source.location, source.parts.size(), bytes.length, cancelled);
+    }
+
+    /** Byte identification shared with ordinary B-4 import; names/provider MIME are never consulted. */
+    public static boolean identifiesHtmlSnapshot(byte[] owned) { return isHtml(owned); }
+
+    /** Same B-4 structure/root limits, without links, extracted text or decoded HTML producers.
+     * Input must remain privately owned/immutable throughout this synchronous validation. */
+    public static Format validateOwnedSnapshot(byte[] owned, BooleanSupplier cancelled) throws IOException {
+        check(cancelled);
+        if(owned==null || owned.length>INPUT_LIMIT) throw invalid("Input byte limit");
+        if(isHtml(owned)) {
+            if(owned.length>HTML_LIMIT) throw invalid("HTML byte limit");
+            check(cancelled);return Format.HTML;
+        }
+        parseMime(owned,cancelled,false,true);check(cancelled);return Format.MHT;
+    }
+    private static Source parseMime(byte[] bytes, BooleanSupplier cancelled, boolean retainDecoded) throws IOException {
+        return parseMime(bytes,cancelled,retainDecoded,false);
+    }
+    private static Source parseMime(byte[] bytes, BooleanSupplier cancelled, boolean retainDecoded,boolean validationOnly) throws IOException {
+        final byte[] drain=validationOnly?new byte[4096]:null;
         var config = MimeConfig.custom().setStrictParsing(true).setMaxLineLen(4096)
                 .setMaxHeaderLen(8192).setMaxHeaderCount(64).setMaxContentLen(INPUT_LIMIT)
                 .setMaxTotalHeaderCount(2048).setMaxTotalHeaderLen(128 * 1024)
@@ -84,6 +132,7 @@ public final class ArchiveDocument {
         Part outer = new Part(), current = outer;
         List<Part> parts = new ArrayList<>();
         int multipart = 0, headerBytes = 0;
+        long decodedBytes = 0;
         boolean ended = false;
         try {
             for (EntityState state = mime.getState(); state != EntityState.T_END_OF_STREAM; state = mime.next()) {
@@ -100,6 +149,10 @@ public final class ArchiveDocument {
                         headerBytes += field.getName().length() + field.getBody().length();
                         if (headerBytes > 128 * 1024) throw invalid("Header budget");
                         String key = field.getName().toLowerCase(Locale.ROOT);
+                        if(validationOnly && key.equals("mime-version")) {
+                            if(!field.getBody().trim().equals("1.0") || current.headers.put(key,field.getBody().trim())!=null)
+                                throw invalid("Ambiguous/unsupported MIME version");
+                        }
                         // These are authority-bearing singleton headers; tolerate repeated unrelated metadata.
                         if (key.equals("content-type") || key.equals("content-id")
                                 || key.equals("content-location") || key.equals("content-transfer-encoding")
@@ -121,10 +174,21 @@ public final class ArchiveDocument {
                         String encoding = descriptor.getTransferEncoding().toLowerCase(Locale.ROOT);
                         if (!Set.of("base64", "quoted-printable", "7bit", "8bit", "binary").contains(encoding))
                             throw invalid("Unknown transfer encoding");
-                        if ("text/html".equalsIgnoreCase(descriptor.getMimeType())) {
-                            current.html = read(mime.getDecodedInputStream(), HTML_LIMIT, cancelled);
+                        current.mimeType = descriptor.getMimeType().toLowerCase(Locale.ROOT);
+                        if ("text/html".equals(current.mimeType)) {
+                            if(validationOnly && encoding.equals("quoted-printable")) {
+                                countQuotedPrintable(mime.getInputStream(),drain,cancelled);current.html=VALIDATED_HTML;
+                            } else current.html = validationOnly ? drainHtml(mime.getDecodedInputStream(),drain,cancelled)
+                                    : read(mime.getDecodedInputStream(), HTML_LIMIT, cancelled);
                             current.charset = parameters(current.headers.get("content-type")).get("charset");
+                            if (retainDecoded) current.decoded = current.html;
+                        } else if (retainDecoded) {
+                            int limit = Set.of("image/png", "image/jpeg").contains(current.mimeType)
+                                    ? 4 * 1024 * 1024 : INPUT_LIMIT;
+                            current.decoded = read(mime.getDecodedInputStream(), limit, cancelled);
                         }
+                        if (retainDecoded && (decodedBytes += current.decoded.length) > INPUT_LIMIT)
+                            throw invalid("Decoded part byte budget");
                         break;
                     default: break;
                 }
@@ -152,9 +216,94 @@ public final class ArchiveDocument {
         if (root.headers.containsKey("content-base") || outer.headers.containsKey("content-base"))
             throw invalid("Legacy base unsupported");
         HttpUrl location = destination(root.headers.get("content-location"), null);
-        return index(root.html, root.charset, location, parts.size(), bytes.length, cancelled);
+        check(cancelled);
+        return new Source(Format.MHT, root, parts, location);
     }
 
+    /** Validation-only counterpart of the pinned strict QP decoder's length/refusal behavior.
+     * Pending blanks are scalar counts; decoded bytes and payload-bearing diagnostics never exist.
+     * Ordinary read/source still use MimeTokenStream's configured decoder unchanged. */
+    static long countQuotedPrintable(InputStream encoded,byte[] arena,BooleanSupplier cancelled) throws IOException {
+        final var input=new QpInput(encoded,arena,cancelled);final var size=new QpSize();boolean lastCR=false;
+        for(int value=input.next();value!=-1;value=input.next()) {
+            if(lastCR && value!='\n')throw invalid("Found CR without LF");
+            if(!lastCR && value=='\n')throw invalid("Found LF without CR");
+            if(value=='\r') {lastCR=true;continue;}
+            lastCR=false;
+            if(value=='\n') {
+                if(size.pending==0 || size.first!='=') {size.transfer('\r',false);size.transfer('\n',false);}
+                size.pending=0;continue;
+            }
+            if(value=='=') {
+                final int first=input.next();
+                if(first=='=') {
+                    size.transfer('=',true);
+                    if(input.peek(0)=='\n' || input.peek(0)=='\r' && input.peek(1)=='\n')size.blank('=');
+                } else if(Character.isWhitespace(first)) {
+                    if(first!='\r' || input.peek(0)!='\n')throw invalid("Non-standard soft line break");
+                    lastCR=true;size.transfer(-1,true);size.blank('=');size.blank(first);
+                } else {
+                    final int second=input.next();final int high=qpHex(first),low=qpHex(second);
+                    if(high>=0 && low>=0)size.transfer((high<<4)|low,true);
+                    else { // Pinned strict decoder warns here but does not throw; preserve its literals.
+                        size.transfer('=',true);size.transfer(first,false);size.transfer(second,false);
+                    }
+                }
+            } else if(Character.isWhitespace(value))size.blank(value);
+            else size.transfer(value,true);
+        }
+        // Pinned decoder leaves terminal pending blanks and terminal CR un-emitted at actual EOF.
+        check(cancelled);return size.decoded;
+    }
+    private static int qpHex(int value) {
+        if(value>='0' && value<='9')return value-'0';
+        if(value>='A' && value<='F')return value-'A'+10;
+        if(value>='a' && value<='f')return value-'a'+10;
+        return -1;
+    }
+    private static final class QpSize {
+        long decoded,pending;int first;
+        void blank(int value) {if(pending==0)first=value;pending++;}
+        void transfer(int value,boolean flush) throws IOException {
+            if(flush) {decoded+=pending;pending=0;}
+            else if(pending>0)throw invalid("ignored blanks");
+            if(value!=-1)decoded++;
+            if(decoded>HTML_LIMIT)throw invalid("Byte budget");
+        }
+    }
+    /** At most three scalar lookahead bytes; every fill reuses the one parser-owned arena. */
+    private static final class QpInput {
+        private final InputStream input;private final byte[] arena;private final BooleanSupplier cancelled;
+        private int position,limit,a=-2,b=-2,c=-2;private boolean eof;
+        QpInput(InputStream input,byte[] arena,BooleanSupplier cancelled) {this.input=input;this.arena=arena;this.cancelled=cancelled;}
+        private int raw() throws IOException {
+            if(position==limit) {
+                if(eof)return -1;check(cancelled);
+                final int count=input.read(arena,0,arena.length);check(cancelled);
+                if(count==-1) {eof=true;return -1;}
+                if(count<=0 || count>arena.length)throw invalid("Invalid encoded read");
+                position=0;limit=count;
+            }
+            return arena[position++]&255;
+        }
+        int peek(int index) throws IOException {
+            if(a==-2)a=raw();if(index==0)return a;
+            if(b==-2)b=raw();if(index==1)return b;
+            if(c==-2)c=raw();return c;
+        }
+        int next() throws IOException {final int value=peek(0);a=b;b=c;c=-2;return value;}
+    }
+    private static final byte[] VALIDATED_HTML = new byte[0];
+    private static byte[] drainHtml(InputStream input,byte[] arena,BooleanSupplier cancelled) throws IOException {
+        int total=0;check(cancelled);
+        for(;;) {
+            final int n=input.read(arena,0,Math.min(arena.length,HTML_LIMIT+1-total));
+            check(cancelled);
+            if(n==-1) return VALIDATED_HTML;
+            if(n<=0 || n>Math.min(arena.length,HTML_LIMIT+1-total)) throw invalid("Invalid decoded read");
+            total+=n;if(total>HTML_LIMIT) throw invalid("Byte budget");
+        }
+    }
     private static boolean isHtml(byte[] bytes) {
         // Acceptance is based on document bytes, never provider names or MIME claims.
         String prefix = new String(bytes, 0, Math.min(bytes.length, 4096), java.nio.charset.StandardCharsets.UTF_8);
@@ -182,41 +331,11 @@ public final class ArchiveDocument {
 
     private static Result anchors(byte[] html, String charset, HttpUrl location, int parts, int bytes,
                                   BooleanSupplier cancelled) throws IOException {
-        check(cancelled);
-        // Input bytes bound allocation before construction. Node/depth budgets below reject the result;
-        // they are not a pre-allocation heap or CPU guarantee. No network-capable jsoup API is used.
-        var document = Jsoup.parse(new ByteArrayInputStream(html), charset, "", Parser.htmlParser().setMaxDepth(256));
-        String actualCharset = document.charset().name();
-        // These decoders have matching device observations. Others may render but have no index.
-        if (!actualCharset.equalsIgnoreCase("UTF-8") && !actualCharset.equalsIgnoreCase("windows-1252"))
-            throw invalid("Unverified indexing charset");
-        if (charset != null && !Charset.forName(charset).name().equals(actualCharset))
-            throw invalid("Conflicting MIME/BOM charset");
-        // Reject bytes the parser could otherwise replace silently during decoding.
-        document.charset().newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(html));
-        var nodes = new ArrayDeque<Node>(); var depths = new ArrayDeque<Integer>();
-        nodes.push(document); depths.push(0); int count = 0;
-        while (!nodes.isEmpty()) {
-            check(cancelled);
-            Node node = nodes.pop(); int depth = depths.pop();
-            if (++count > 32768 || depth >= 128) throw new IndexLimit();
-            for (Node child : node.childNodes()) { nodes.push(child); depths.push(depth + 1); }
-        }
+        var document = parseHtml(html, charset, cancelled);
         // jsoup deliberately parses noscript islands differently from a scripts-off browser.
         // A base inside one may govern outside anchors; skipping only its children is unsafe.
         if (document.selectFirst("noscript") != null) throw invalid("Unverified noscript interpretation");
-        boolean legacyQueryEncoding = actualCharset.equalsIgnoreCase("windows-1252");
-        // Do not let HTML metadata silently disagree with the MIME decoding used above.
-        for (Element meta : document.select("meta")) {
-            String value = meta.hasAttr("charset") ? meta.attr("charset")
-                    : "content-type".equalsIgnoreCase(meta.attr("http-equiv"))
-                    ? parameters(meta.attr("content")).get("charset") : null;
-            try {
-                if (value != null && !Charset.forName(value).name().equals(actualCharset))
-                    throw invalid("Conflicting charset metadata");
-            } catch (IllegalArgumentException invalidCharset) { throw invalid("Invalid charset metadata"); }
-        }
+        boolean legacyQueryEncoding = document.charset().name().equalsIgnoreCase("windows-1252");
         HttpUrl base = location;
         Element baseElement = null;
         for (Element candidate : document.select("base[href]")) {
@@ -245,6 +364,42 @@ public final class ArchiveDocument {
         return new Result(new ArrayList<>(links.values()), omitted, duplicates, parts, bytes);
     }
 
+    static Document parseHtml(byte[] html, String charset, BooleanSupplier cancelled) throws IOException {
+        check(cancelled);
+        // Input bytes bound allocation before construction. Node/depth budgets below reject the result;
+        // they are not a pre-allocation heap or CPU guarantee. No network-capable jsoup API is used.
+        var document = Jsoup.parse(new ByteArrayInputStream(html), charset, "", Parser.htmlParser().setMaxDepth(256));
+        String actualCharset = document.charset().name();
+        // These decoders have matching device observations. Others may render but have no index.
+        if (!actualCharset.equalsIgnoreCase("UTF-8") && !actualCharset.equalsIgnoreCase("windows-1252"))
+            throw invalid("Unverified indexing charset");
+        if (charset != null && !Charset.forName(charset).name().equals(actualCharset))
+            throw invalid("Conflicting MIME/BOM charset");
+        // Reject bytes the parser could otherwise replace silently during decoding.
+        document.charset().newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(html));
+        var nodes = new ArrayDeque<Node>(); var depths = new ArrayDeque<Integer>();
+        nodes.push(document); depths.push(0); int count = 0;
+        while (!nodes.isEmpty()) {
+            check(cancelled);
+            Node node = nodes.pop(); int depth = depths.pop();
+            if (++count > 32768 || depth >= 128) throw new IndexLimit();
+            for (Node child : node.childNodes()) { nodes.push(child); depths.push(depth + 1); }
+        }
+        // Do not let HTML metadata silently disagree with the MIME decoding used above.
+        for (Element meta : document.select("meta")) {
+            String value = meta.hasAttr("charset") ? meta.attr("charset")
+                    : "content-type".equalsIgnoreCase(meta.attr("http-equiv"))
+                    ? parameters(meta.attr("content")).get("charset") : null;
+            try {
+                if (value != null && !Charset.forName(value).name().equals(actualCharset))
+                    throw invalid("Conflicting charset metadata");
+            } catch (IllegalArgumentException invalidCharset) { throw invalid("Invalid charset metadata"); }
+        }
+        check(cancelled);
+        return document;
+    }
+
     /** jsoup keeps template contents under their element; the browser gives them a separate tree. */
     private static boolean activeHtmlElement(Element element) {
         if (!Parser.NamespaceHtml.equals(element.tag().namespace())) return false;
@@ -259,7 +414,7 @@ public final class ArchiveDocument {
         return destination(raw, base, false);
     }
 
-    private static HttpUrl destination(String raw, HttpUrl base, boolean legacyQueryEncoding) {
+    static HttpUrl destination(String raw, HttpUrl base, boolean legacyQueryEncoding) {
         if (raw == null || raw.isEmpty() || raw.length() > URL_LIMIT) return null;
         for (int i = 0; i < raw.length(); i++) {
             char c = raw.charAt(i);
@@ -280,7 +435,20 @@ public final class ArchiveDocument {
             // Already percent-encoded queries and non-ASCII paths/fragments are unaffected.
             String query = uri.getRawQuery();
             if (legacyQueryEncoding && query != null && query.chars().anyMatch(c -> c > 127)) return null;
+            // Validate the original authority before OkHttp can decode host escapes or IDNA aliases.
+            // I2P remains a local index entry; only explicit Visit owns capability/route admission.
+            final String authorityUrl;
+            if (uri.isAbsolute()) authorityUrl = raw;
+            else if (uri.getRawAuthority() != null) authorityUrl = base == null ? null : base.scheme() + ":" + raw;
+            else authorityUrl = base == null ? null : base.toString();
+            if (authorityUrl == null) return null;
+            final var admitted = ViewerDestination.classifyUrl(authorityUrl);
+            if (admitted.kind() == ViewerDestination.Kind.INVALID) return null;
             HttpUrl url = uri.isAbsolute() ? HttpUrl.parse(raw) : base == null ? null : base.resolve(raw);
+            final HttpUrl authority = HttpUrl.parse(authorityUrl);
+            if (url == null || authority == null || !authority.host().equals(url.host())
+                    || !authority.scheme().equals(url.scheme())
+                    || ViewerDestination.classifyUrl(url.toString()).kind() != admitted.kind()) return null;
             if (url == null || !url.username().isEmpty() || !url.password().isEmpty()
                     || url.toString().length() > URL_LIMIT) return null;
             return url;

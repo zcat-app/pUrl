@@ -1,0 +1,103 @@
+package crypto.crab.app.purl.ui.web;
+
+import okhttp3.HttpUrl;
+
+/** Token-owned request outcomes; provider page callbacks offer only renderer/address identity. */
+final class ViewerPageState {
+    enum Outcome { NOT_LOADED, LOADING, LOADED, FAILED }
+    private RedirectCookieNoticeState.Token token;
+    private String address;
+    private Outcome outcome = Outcome.NOT_LOADED;
+    private int failureMessage, httpStatus;
+    private boolean terminalRefusal;
+    private RefusalNavigation refusalNavigation;
+    private static final class RefusalNavigation {
+        final RedirectCookieNoticeState.Token token;
+        final String source, target;
+        RefusalNavigation(RedirectCookieNoticeState.Token token, String source, String target) {
+            this.token = token; this.source = source; this.target = target;
+        }
+    }
+    private boolean responseObserved, nativeForwarded, finishObserved, adapterFailure, adapterHttpFailure;
+
+    synchronized void prepare() { reset(); outcome = Outcome.LOADING; }
+    synchronized void reset() { terminalRefusal = false; refusalNavigation = null; token = null; address = null; outcome = Outcome.NOT_LOADED; failureMessage = httpStatus = 0; responseObserved = nativeForwarded = finishObserved = adapterFailure = adapterHttpFailure = false; }
+    synchronized void request(RedirectCookieNoticeState.Token current, String url) {
+        if (current == null || (terminalRefusal && RedirectCookieNoticeState.samePage(token, current))) return;
+        final String nextAddress = normalize(url);
+        if (!RedirectCookieNoticeState.samePage(token, current)) {
+            terminalRefusal = false; refusalNavigation = null;
+            outcome = Outcome.LOADING; failureMessage = httpStatus = 0;
+            responseObserved = nativeForwarded = finishObserved = adapterFailure = adapterHttpFailure = false;
+        } else if (address != null && !address.equals(nextAddress)) {
+            refusalNavigation = null;
+            // A retained redirect shares the request token, not the source document's finish.
+            responseObserved = nativeForwarded = finishObserved = false;
+            if (outcome != Outcome.FAILED) outcome = Outcome.LOADING;
+        }
+        token = current; address = nextAddress;
+    }
+    synchronized void response(RedirectCookieNoticeState.Token current, int status) {
+        if (terminalRefusal || !RedirectCookieNoticeState.samePage(token, current)) return;
+        responseObserved = true;
+        if (status >= 400) { outcome = Outcome.FAILED; httpStatus = status; adapterHttpFailure = true; }
+        else completeIfObserved();
+    }
+    /** Retained work may move an existing page, but cannot establish ownership after replacement. */
+    synchronized boolean retainedResponse(RedirectCookieNoticeState.Token current, String url, int status) {
+        if (terminalRefusal || !RedirectCookieNoticeState.samePage(token, current)) return false;
+        request(current, url);
+        response(current, status);
+        return true;
+    }
+    synchronized boolean refuse(RedirectCookieNoticeState.Token current, String url, int message) {
+        if (!RedirectCookieNoticeState.samePage(token, current) || !matches(url)) return false;
+        fail(current, message);
+        terminalRefusal = true; refusalNavigation = null;
+        return true;
+    }
+    /** One current main-navigation observation, never request or route authority. */
+    synchronized void observeRefusalNavigation(RedirectCookieNoticeState.Token current, String source, String target) {
+        if (terminalRefusal || source == null || !RedirectCookieNoticeState.samePage(token, current) || !matches(source)) return;
+        refusalNavigation = new RefusalNavigation(current, address, normalize(target));
+    }
+    synchronized boolean refuseNavigation(RedirectCookieNoticeState.Token current, String url, int message) {
+        if (!RedirectCookieNoticeState.samePage(token, current)) return false;
+        final var observed = refusalNavigation;
+        if (!terminalRefusal && observed != null && RedirectCookieNoticeState.samePage(observed.token, current)
+                && observed.source.equals(address) && observed.target.equals(normalize(url))) {
+            address = observed.target; failureMessage = httpStatus = 0;
+            responseObserved = nativeForwarded = finishObserved = adapterFailure = adapterHttpFailure = false;
+        }
+        return refuse(current, url, message);
+    }
+    synchronized void forwarded(RedirectCookieNoticeState.Token current) {
+        if (!terminalRefusal && RedirectCookieNoticeState.samePage(token, current)) { nativeForwarded = true; completeIfObserved(); }
+    }
+    synchronized void fail(RedirectCookieNoticeState.Token current, int message) {
+        if (terminalRefusal || !RedirectCookieNoticeState.samePage(token, current)) return;
+        outcome = Outcome.FAILED; failureMessage = message; adapterFailure = true;
+        // failedRequest's synthetic 502 is an adapter refusal, not a destination response.
+        if (!adapterHttpFailure) httpStatus = 0;
+    }
+    synchronized void providerFailure(String url, int message, int status) {
+        if (!matches(url)) return;
+        outcome = Outcome.FAILED;
+        if (message != 0 && failureMessage == 0) failureMessage = message;
+        if (status != 0 && !adapterFailure && !adapterHttpFailure) httpStatus = status;
+    }
+    synchronized void finished(String url) {
+        if (matches(url)) { finishObserved = true; completeIfObserved(); }
+    }
+    private void completeIfObserved() {
+        if (outcome == Outcome.LOADING && finishObserved && (responseObserved || nativeForwarded)) outcome = Outcome.LOADED;
+    }
+    private boolean matches(String url) { return address != null && address.equals(normalize(url)); }
+    synchronized Outcome outcome() { return outcome; }
+    synchronized int failureMessage() { return failureMessage; }
+    synchronized int httpStatus() { return httpStatus; }
+    private static String normalize(String url) {
+        final var parsed = HttpUrl.parse(url);
+        return parsed == null ? url : parsed.newBuilder().fragment(null).build().toString();
+    }
+}

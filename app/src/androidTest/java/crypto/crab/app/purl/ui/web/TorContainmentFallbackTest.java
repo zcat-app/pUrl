@@ -29,6 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
+import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.TorFixtureController;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
@@ -53,7 +54,10 @@ public class TorContainmentFallbackTest {
     private TorFixtureController tor;
     private NativeFormProxyCoordinator previous;
     private FakeBackend backend;
+    private NativeFormProxyCoordinator coordinator;
+    private WebView competingOwner;
     private final AtomicInteger requests = new AtomicInteger();
+    private final AtomicInteger mainRequests = new AtomicInteger();
 
     @Before public void setUp() {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -63,6 +67,7 @@ public class TorContainmentFallbackTest {
         SharedPreferencesUtils.setAppUseJavascript(context, false);
         final OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
             requests.incrementAndGet();
+            if ("GET".equals(chain.request().method()) && URL.equals(chain.request().url().toString())) mainRequests.incrementAndGet();
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                     .header("Content-Type", "text/html; charset=UTF-8").header("Cache-Control", "no-store")
                     .body(ResponseBody.create(MediaType.parse("text/html"), HTML)).build();
@@ -70,15 +75,25 @@ public class TorContainmentFallbackTest {
         // Like production, the Tor client proxies through the endpoint that P-028 leases.
         tor = new TorFixtureController(ENDPOINT, endpoint -> client.newBuilder().proxy(new Proxy(Proxy.Type.SOCKS, endpoint)).build());
         backend = new FakeBackend();
-        onMain(() -> previous = NativeFormProxyCoordinator.setInstanceForTests(new NativeFormProxyCoordinator(backend)));
+        onMain(() -> {
+            previous = NativeFormProxyCoordinator.getInstance();
+            assertEquals("Only an idle process coordinator may be replaced", NativeFormProxyCoordinator.Availability.IDLE, previous.availability());
+            coordinator = new NativeFormProxyCoordinator(backend);
+            NativeFormProxyCoordinator.setInstanceForTests(coordinator);
+        });
     }
 
     @After public void tearDown() {
-        onMain(() -> NativeFormProxyCoordinator.setInstanceForTests(previous));
-        TorBrowserContainment.documentStartUnsupportedForTests = false;
-        if (tor != null) tor.close();
-        SharedPreferencesUtils.setAppUseTor(context, oldTor);
-        SharedPreferencesUtils.setAppUseJavascript(context, oldJs);
+        try {
+            onMain(() -> { destroyCompetingOwner(); backend.stall = false; backend.completeHeldApply(); });
+            awaitCoordinator(NativeFormProxyCoordinator.Availability.IDLE, "Actual fixture proxy/broker retirement");
+            onMain(() -> NativeFormProxyCoordinator.setInstanceForTests(previous));
+        } finally {
+            TorBrowserContainment.documentStartUnsupportedForTests = false;
+            if (tor != null) tor.close();
+            SharedPreferencesUtils.setAppUseTor(context, oldTor);
+            SharedPreferencesUtils.setAppUseJavascript(context, oldJs);
+        }
     }
 
     @Test public void unsupportedProxyOverrideBlocksTorViewerWithoutAnyRequest() throws Exception {
@@ -114,44 +129,57 @@ public class TorContainmentFallbackTest {
     }
 
     @Test public void busyRouteReleasedWhileBackgroundedNeedsExplicitLoadAfterResume() throws Exception {
-        final Object other = new Object();
-        // Another owner holds a different (direct) route, as a consented direct form viewer would.
-        onMain(() -> NativeFormProxyCoordinator.getInstance().acquire(other, null, new NativeFormProxyCoordinator.Callback() {
-            @Override public void acquired() { }
-            @Override public void failed(final NativeFormProxyCoordinator.Failure reason) { }
-        }));
+        final var heldLease = new AtomicReference<NativeFormProxyCoordinator.RouteLease>();
+        final var refused = new AtomicReference<NativeFormProxyCoordinator.Failure>();
+        onMain(() -> {
+            competingOwner = new WebView(context);
+            coordinator.acquire(competingOwner, NativeRouteIdentity.direct(), new NativeFormProxyCoordinator.RouteCallback() {
+                @Override public void acquired(NativeFormProxyCoordinator.RouteLease lease) { heldLease.set(lease); }
+                @Override public void failed(NativeFormProxyCoordinator.Failure reason) { refused.set(reason); }
+                @Override public void invalidated(NativeFormProxyCoordinator.Failure reason) { refused.set(reason); }
+            });
+        });
+        awaitCoordinator(NativeFormProxyCoordinator.Availability.READY, "Actual fixed Direct cohort ready", () -> heldLease.get() != null);
+        onMain(() -> { assertEquals(null, refused.get()); assertTrue(heldLease.get() != null);
+            assertTrue(coordinator.isRouteReady(competingOwner, heldLease.get())); });
         try (final var scenario = launch()) {
-            awaitMessage(scenario, R.string.tor_route_busy);
+            awaitMessage(scenario, R.string.viewer_route_conflict);
+            await(scenario, activity -> !activity.hasRendererForTests() && activity.findViewById(R.id.tor_retry).isShown(),
+                    "Failed conflicting candidate destroyed before recovery");
             SystemClock.sleep(500);
             assertEquals(0, requests.get());
+            onMain(() -> assertTrue("Candidate cannot evict the fixed Direct owner", heldLease.get().isCurrent()));
             scenario.moveToState(Lifecycle.State.CREATED);
-            onMain(() -> NativeFormProxyCoordinator.getInstance().releaseAfterDestroy(other));
+            onMain(this::destroyCompetingOwner);
+            awaitCoordinator(NativeFormProxyCoordinator.Availability.IDLE, "Other owner destroyed, cleared and stopped");
             scenario.moveToState(Lifecycle.State.RESUMED);
-            awaitExplicitLoadWithoutRequests(scenario);
+            retryThenAwaitExplicitLoadWithoutRequests(scenario);
         }
     }
 
     @Test public void routeTimeoutRecoveredOnResumeNeedsExplicitLoad() throws Exception {
         backend.stall = true;
         try (final var scenario = launch()) {
-            // WebActivity reports a route that never applies after 10 seconds.
+            // Keep the production10s operation timeout; failed ownership must actually be destroyed.
             awaitMessage(scenario, R.string.tor_route_failed, 30000);
+            await(scenario, activity -> !activity.hasRendererForTests() && activity.findViewById(R.id.tor_retry).isShown(),
+                    "Timed-out pending renderer destroyed");
             assertEquals(0, requests.get());
             scenario.moveToState(Lifecycle.State.CREATED);
-            backend.stall = false;
-            onMain(backend::completeHeldApply);
+            onMain(() -> { backend.stall = false; backend.completeHeldApply(); });
+            awaitCoordinator(NativeFormProxyCoordinator.Availability.IDLE, "Late apply cleared after actual destroy");
             scenario.moveToState(Lifecycle.State.RESUMED);
-            awaitExplicitLoadWithoutRequests(scenario);
+            retryThenAwaitExplicitLoadWithoutRequests(scenario);
         }
     }
 
-    /** P-028 review: an archive viewer shows its route state and recovers through Retry, without loading anything. */
-    @Test public void archiveRouteTimeoutShowsVisibleErrorAndRetryRecoversWithoutLoading() throws Exception {
-        backend.stall = true;
+    /** Approved P049: imported local bytes neither acquire an online route nor depend on its readiness. */
+    @Test public void localArchiveNeverAcquiresRouteAcrossControllerFailureAndRecovery() throws Exception {
+        backend.supported = false; backend.stall = true;
+        SharedPreferencesUtils.setAppUseJavascript(context, true);
+        tor.markUnavailable();
         try (final var scenario = ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class))) {
-            awaitMessage(scenario, R.string.tor_archive_links_preparing);
-            scenario.onActivity(activity -> {
-                assertEquals("Preparing is not a failure", View.GONE, activity.findViewById(R.id.tor_retry).getVisibility());
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 try {
                     final var callback = WebViewExportActivity.class.getDeclaredMethod("handleImportArchiveFileResult",
                             androidx.activity.result.ActivityResult.class);
@@ -160,25 +188,58 @@ public class TorContainmentFallbackTest {
                             new Intent().setData(crypto.crab.app.purl.tor.ArchiveFixtureProvider.URI)));
                 } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
             });
-            // The local archive renders while the route is still preparing.
-            await(scenario, activity -> "Archive fixture".equals(web(activity).getTitle()), "Archive rendered without the route");
-            awaitMessage(scenario, R.string.tor_archive_links_failed, 30000);
-            scenario.onActivity(activity -> {
-                assertEquals(View.VISIBLE, activity.findViewById(R.id.tor_retry).getVisibility());
-                assertEquals("An archive viewer never offers a page Load", View.GONE, activity.findViewById(R.id.tor_load_page).getVisibility());
-            });
-            backend.stall = false;
-            onMain(backend::completeHeldApply);
-            scenario.onActivity(activity -> assertTrue(activity.findViewById(R.id.tor_retry).performClick()));
-            await(scenario, activity -> activity.findViewById(R.id.tor_connection_panel).getVisibility() == View.GONE
-                    && NativeFormProxyCoordinator.getInstance().isOwnerReady(web(activity), ENDPOINT), "Archive route recovered by Retry");
-            SystemClock.sleep(500);
-            scenario.onActivity(activity -> {
-                assertEquals("Archive fixture", web(activity).getTitle());
-                assertEquals(View.GONE, activity.findViewById(R.id.tor_load_page).getVisibility());
-            });
-            assertEquals("Archive route recovery sends nothing", 0, requests.get());
+            await(scenario, activity -> "Archive fixture".equals(web(activity).getTitle()), "Archive rendered with unavailable Tor and unsupported proxy");
+            assertLocalArchiveWithoutOnlineRoute(scenario);
+            tor.recover();
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            await(scenario, activity -> "Archive fixture".equals(web(activity).getTitle()), "Local archive retained after controller recovery and resume");
+            assertLocalArchiveWithoutOnlineRoute(scenario);
+            assertEquals("Neither import nor controller recovery sends a destination request", 0, requests.get());
         }
+    }
+
+    private void assertLocalArchiveWithoutOnlineRoute(ActivityScenario<WebActivity> scenario) {
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            assertFalse("Archive scripts remain off despite global on preference", web(activity).getSettings().getJavaScriptEnabled());
+            assertTrue(web(activity).getSettings().getBlockNetworkLoads());
+            assertEquals("No online route operation for local bytes", 0, backend.applies.get());
+            assertEquals(NativeFormProxyCoordinator.Availability.IDLE, coordinator.availability());
+            assertEquals(View.GONE, activity.findViewById(R.id.tor_connection_panel).getVisibility());
+            assertEquals(View.GONE, activity.findViewById(R.id.tor_retry).getVisibility());
+            assertEquals(View.GONE, activity.findViewById(R.id.tor_load_page).getVisibility());
+        });
+        assertEquals(0, requests.get());
+    }
+
+    private void retryThenAwaitExplicitLoadWithoutRequests(ActivityScenario<WebActivity> scenario) {
+        await(scenario, activity -> !activity.hasRendererForTests() && activity.findViewById(R.id.tor_retry).isShown(),
+                "Resume offers explicit Retry for the destroyed candidate");
+        SystemClock.sleep(500); assertEquals("Resume does not replay", 0, requests.get());
+        BoundedActivityAction.onActivity(scenario, activity -> assertTrue(activity.findViewById(R.id.tor_retry).performClick()));
+        awaitExplicitLoadWithoutRequests(scenario);
+    }
+
+    private void destroyCompetingOwner() {
+        if (competingOwner == null) return;
+        competingOwner.destroy();
+        coordinator.releaseAfterDestroy(competingOwner);
+        competingOwner = null;
+    }
+
+    private void awaitCoordinator(NativeFormProxyCoordinator.Availability expected, String what) {
+        awaitCoordinator(expected, what, () -> true);
+    }
+
+    private void awaitCoordinator(NativeFormProxyCoordinator.Availability expected, String what, java.util.function.BooleanSupplier callbackReady) {
+        final long deadline = SystemClock.elapsedRealtime() + 10000;
+        final var actual = new AtomicReference<NativeFormProxyCoordinator.Availability>();
+        do {
+            onMain(() -> actual.set(coordinator.availability()));
+            if (actual.get() == expected && callbackReady.getAsBoolean()) return;
+            SystemClock.sleep(50);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        throw new AssertionError(what + " did not happen within10000ms; state=" + actual.get());
     }
 
     /**
@@ -217,9 +278,11 @@ public class TorContainmentFallbackTest {
                 "Explicit Load offered after route recovery");
         SystemClock.sleep(1000);
         assertEquals("Route recovery alone must not load the page", before, requests.get());
-        scenario.onActivity(activity -> assertTrue(activity.findViewById(R.id.tor_load_page).performClick()));
-        await(scenario, activity -> "tor-page".equals(web(activity).getTitle()) && requests.get() > before,
+        final int beforeMain = mainRequests.get();
+        BoundedActivityAction.onActivity(scenario, activity -> assertTrue(activity.findViewById(R.id.tor_load_page).performClick()));
+        await(scenario, activity -> "tor-page".equals(web(activity).getTitle()) && mainRequests.get() == beforeMain + 1,
                 "Explicitly loaded Tor page");
+        assertEquals("One explicit fresh destination GET", beforeMain + 1, mainRequests.get());
     }
 
     private ActivityScenario<WebActivity> launch() {
@@ -243,12 +306,12 @@ public class TorContainmentFallbackTest {
         final var met = new AtomicReference<Boolean>(false);
         final long deadline = SystemClock.elapsedRealtime() + timeout;
         do {
-            scenario.onActivity(activity -> met.set(condition.test(activity)));
+            BoundedActivityAction.onActivity(scenario, activity -> met.set(condition.test(activity)));
             if (met.get()) return;
             SystemClock.sleep(50);
         } while (SystemClock.elapsedRealtime() < deadline);
         final var shown = new AtomicReference<String>();
-        scenario.onActivity(activity -> shown.set(((TextView) activity.findViewById(R.id.tor_connection_message)).getText()
+        BoundedActivityAction.onActivity(scenario, activity -> shown.set(((TextView) activity.findViewById(R.id.tor_connection_message)).getText()
                 + " | panel=" + activity.findViewById(R.id.tor_connection_panel).getVisibility()));
         throw new AssertionError(what + " did not happen within " + timeout + " ms; shown: " + shown.get());
     }
@@ -259,16 +322,20 @@ public class TorContainmentFallbackTest {
         volatile boolean supported = true;
         volatile boolean stall;
         private Runnable heldApply;
+        private boolean unheld;
+        final AtomicInteger applies = new AtomicInteger();
         @Override public void assertMainThread() {
             if (Looper.myLooper() != Looper.getMainLooper()) throw new IllegalStateException("main thread required");
         }
         @Override public boolean isSupported() { return supported; }
         @Override public void apply(final InetSocketAddress endpoint, final Runnable completion) {
-            if (stall) heldApply = completion; else main.post(completion);
+            applies.incrementAndGet();
+            if (stall && !unheld) heldApply = completion; else main.post(completion);
         }
         @Override public void clear(final Runnable completion) { main.post(completion); }
         @Override public void post(final Runnable notification) { main.post(notification); }
         void completeHeldApply() {
+            unheld = true;
             final var held = heldApply;
             heldApply = null;
             if (held != null) main.post(held);

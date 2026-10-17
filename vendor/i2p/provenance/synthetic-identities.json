@@ -1,0 +1,46 @@
+{
+  "java_methods": [
+    "exactTypesAndMetadata",
+    "providerAndReflectiveStringsUnchanged",
+    "underRelocationRejected",
+    "unknownExternalOverRelocationRejected",
+    "instructionMutationRejected",
+    "accessMutationRejected",
+    "stringMutationRejected",
+    "frameMutationRejected",
+    "deterministicStoredOwnedJars",
+    "storedEnvelopeHasNoExtrasAcrossTimeZones",
+    "existingBorrowedOutputPreserved",
+    "symlinkInputAndParentRefused",
+    "outputClassCollisionRefused",
+    "unsafeZipPathRefused",
+    "unknownAttributeRefused",
+    "signedServiceModuleAndResourceMetadataRefused",
+    "underRelocatedJarRejected",
+    "arrayCloneMemberOwnerNormalization"
+  ],
+  "independent_positive": 1,
+  "independent_rejections": [
+    "under",
+    "over",
+    "access",
+    "string",
+    "member"
+  ],
+  "independent_admission_rejections": [
+    "traversal",
+    "duplicate",
+    "symlink",
+    "nonempty_directory",
+    "digest_manifest"
+  ],
+  "independent_array_positive": 1,
+  "independent_array_rejections": [
+    "wrong_owner",
+    "unrelocated_owner",
+    "wrong_member",
+    "wrong_descriptor",
+    "lost_edge",
+    "duplicated_edge"
+  ]
+}

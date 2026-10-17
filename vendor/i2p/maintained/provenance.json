@@ -1,0 +1,214 @@
+{
+  "source_commit": "9134f808337b401e8e53c73734c81fab04280c9d",
+  "java_release": 25,
+  "upstream_classes": 1836,
+  "maintained_classes": 1842,
+  "sources": [
+    {
+      "path": "vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/EventPumper.java",
+      "bytes": 47705,
+      "sha256": "834cd85b0bda876adebd750c8a4019418878332311a583d6a12001938a15e001"
+    },
+    {
+      "path": "vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/NTCPConnection.java",
+      "bytes": 73983,
+      "sha256": "9fb2ff881bb41b8e3ac5b9cf1bb43d51e69e1ff663deac0b665f625009ecfa36"
+    },
+    {
+      "path": "vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/NTCPTransport.java",
+      "bytes": 83958,
+      "sha256": "7fae26c2c206ddd9ef22b7d03a9a83b49dda88365ba920f3f7dc90e04a92b696"
+    },
+    {
+      "path": "vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/NTCPWireBudget.java",
+      "bytes": 2585,
+      "sha256": "dd39e70717e128a8c9dbfc37cef3a19710491f702cb3f0cb9b0eef1056782a94"
+    },
+    {
+      "path": "vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/WireBudget.java",
+      "bytes": 9864,
+      "sha256": "a852db090051355a63dcd1a17b1cd4cccb12a724bf8b2c2919d8b21395dbd64c"
+    },
+    {
+      "path": "vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/OutboundNTCP2State.java",
+      "bytes": 23998,
+      "sha256": "4e1b8fba6474e8c2ff063f07dbefb1e1d76f1c7481f8970d631bc550f2558cf6"
+    }
+  ],
+  "original_sources": [
+    {
+      "path": "vendor/i2p/maintained/upstream/net/i2p/router/transport/ntcp/EventPumper.java",
+      "bytes": 46741,
+      "sha256": "23316dfcf882dcc4a924e1f41e217d5e67019cb1a8a8da6a687f4b48173c2232"
+    },
+    {
+      "path": "vendor/i2p/maintained/upstream/net/i2p/router/transport/ntcp/NTCPConnection.java",
+      "bytes": 73085,
+      "sha256": "a3b67bbbed8800604701392bcbdc5f2a675af15242eb73640c2ca451bfed72c8"
+    },
+    {
+      "path": "vendor/i2p/maintained/upstream/net/i2p/router/transport/ntcp/NTCPTransport.java",
+      "bytes": 83803,
+      "sha256": "ce8d1c59e895536fd82451535bb48ddd97a6a5fee38a8588d802769f8ffbcae8"
+    },
+    {
+      "path": "vendor/i2p/maintained/upstream/net/i2p/router/transport/ntcp/OutboundNTCP2State.java",
+      "bytes": 23083,
+      "sha256": "2893c22e47ef9a4576ef827059757eda1cc6d2647c43402f154914f2e23d18bd"
+    }
+  ],
+  "patches": [
+    {
+      "path": "vendor/i2p/maintained/patches/EventPumper.patch",
+      "bytes": 6278,
+      "sha256": "91564930de3b47b303cf759d25fffe318c2b67b8e5d025cd2ffffab71684623b"
+    },
+    {
+      "path": "vendor/i2p/maintained/patches/NTCPConnection.patch",
+      "bytes": 3809,
+      "sha256": "15df042cff5853ab36f0165562a297aa531015de559c2b2bdd840bf8ae3ec684"
+    },
+    {
+      "path": "vendor/i2p/maintained/patches/NTCPTransport.patch",
+      "bytes": 1066,
+      "sha256": "39ebe8ac9a602b503f807f4064d609729effdfb77f80704ea888861f66d0e9d8"
+    },
+    {
+      "path": "vendor/i2p/maintained/patches/NTCPWireBudget.patch",
+      "bytes": 2746,
+      "sha256": "117327b04c86d6cad98fdc5f2e89b072c685c27b9fd2e2cb95877b61a9385900"
+    },
+    {
+      "path": "vendor/i2p/maintained/patches/WireBudget.patch",
+      "bytes": 10190,
+      "sha256": "6dc238be51a390c14be828f2170574c94a5e6e2a683725bdc7f83f87a3c44c5c"
+    },
+    {
+      "path": "vendor/i2p/maintained/patches/OutboundNTCP2State.patch",
+      "bytes": 8190,
+      "sha256": "6a4c76bd69b3885130c1458f3737b0030bb2c78763a72e674e4d9f396199ee33"
+    }
+  ],
+  "compiled_classes": [
+    {
+      "name": "net/i2p/router/transport/ntcp/EventPumper$BufferFactory.class",
+      "sha256": "fc48a6b6ab645b2795012a4884135faba522654b05307cc36ce4caf8d46a6f4b"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/EventPumper.class",
+      "sha256": "0a8f10aabe3893362516cca45c78d1236ab65631da4c17b66958e77d36be2ba6"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/NTCPConnection$DelayedCloser.class",
+      "sha256": "181e217f49f3cc57873264ab97f7ce6307dc3b5ee40c6c720f17c0f8a8029c24"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/NTCPConnection$InboundListener.class",
+      "sha256": "82e1e71f162c25ea4cb890faa0026ecb33e8f0bf96df0a698178dac61950c75a"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/NTCPConnection$NTCP2FailState.class",
+      "sha256": "f4b0e55493278683fb1958f9c0d9a161183ee26002a5517cc2d8e69607c6b8fe"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/NTCPConnection$NTCP2ReadState.class",
+      "sha256": "b1b917da3c40b37d321ae86a5b70566422ee60dcfd0571ba1ecb6d8881745e3a"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/NTCPConnection$OutboundListener.class",
+      "sha256": "698af7cbbeab70c0341ebb4556bdd6f56dcfc39006ebf5b4eae00389775f7ea2"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/NTCPConnection$PrepBuffer.class",
+      "sha256": "17a4c9f64995f9ac1e86a93de24cbac08c4406a26603e9c91d9441c4bf22c061"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/NTCPConnection$ReadState.class",
+      "sha256": "6bbd58ca64b17b091f8c11fb37a6a1e403f5340810084f1215c39b63357f6cab"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/NTCPConnection.class",
+      "sha256": "d8bcaa47a18758083d09b7290178a9384832aa8d8a0adeb307f06b1ed091dc7c"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/NTCPTransport$SharedBid.class",
+      "sha256": "179a88071895e6a791957973efc59ffba5833e8ced1796d3a603f92cc7d7e5c3"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/NTCPTransport.class",
+      "sha256": "4e3c1f9178dd9f5220c8db992dcdae25d292e5600c1d5c2e59ee67b40a6cef97"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/NTCPWireBudget$Binding.class",
+      "sha256": "f343d20ffcf491ad81da2b3af2d2d5ecc63f66cdaa468e6231be8b8b9e46c7da"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/NTCPWireBudget.class",
+      "sha256": "38508aa8758828e87b61e7067347778807c62d0dcff03a2fc695c8e271572d1d"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/OutboundNTCP2State$State.class",
+      "sha256": "360c5b5feee09823c0b19259085fe6007a9a1e5e704a384852f094a2b16d5ee5"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/OutboundNTCP2State.class",
+      "sha256": "58858c71197ebf7632c303d4ae53bb3d3628ad9cc7e410d14010dea5da9bf074"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/WireBudget$Cause.class",
+      "sha256": "80c267e719d877ece28730c11b20a155215bf80d1c9e3f2696e640b50d3a1b6f"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/WireBudget$Lease.class",
+      "sha256": "5d418bffa57c2de8c3ec2bd0331a30487571fb89031b744be5081dbaa53d62eb"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/WireBudget$Snapshot.class",
+      "sha256": "0af164a27db9f3ecb8c9096fc43696eb17445a0e5790d0f400df4d60376011c3"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/WireBudget$TerminalOwner.class",
+      "sha256": "b19ef8a9aaefb36122e653db6320085676be04fbf93a68acdf17c1160ec2d143"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/WireBudget$TerminalReturnedError.class",
+      "sha256": "9fd7c5b19031d69229f418bc00dbd66d8f0f2cf5bee220e815d360ab931c8644"
+    },
+    {
+      "name": "net/i2p/router/transport/ntcp/WireBudget.class",
+      "sha256": "58b1b8824e2d32e3e3afbdce2de8dc17c2a8c7d41dc194881b034783625f3d9e"
+    }
+  ],
+  "distribution_admitted": false,
+  "removed_classes": [
+    "net/i2p/router/transport/ntcp/EventPumper$1.class",
+    "net/i2p/router/transport/ntcp/EventPumper$BufferFactory.class",
+    "net/i2p/router/transport/ntcp/EventPumper.class",
+    "net/i2p/router/transport/ntcp/NTCPConnection$1.class",
+    "net/i2p/router/transport/ntcp/NTCPConnection$DelayedCloser.class",
+    "net/i2p/router/transport/ntcp/NTCPConnection$InboundListener.class",
+    "net/i2p/router/transport/ntcp/NTCPConnection$NTCP2FailState.class",
+    "net/i2p/router/transport/ntcp/NTCPConnection$NTCP2ReadState.class",
+    "net/i2p/router/transport/ntcp/NTCPConnection$OutboundListener.class",
+    "net/i2p/router/transport/ntcp/NTCPConnection$PrepBuffer.class",
+    "net/i2p/router/transport/ntcp/NTCPConnection$ReadState.class",
+    "net/i2p/router/transport/ntcp/NTCPConnection.class",
+    "net/i2p/router/transport/ntcp/NTCPTransport$SharedBid.class",
+    "net/i2p/router/transport/ntcp/NTCPTransport.class",
+    "net/i2p/router/transport/ntcp/OutboundNTCP2State$State.class",
+    "net/i2p/router/transport/ntcp/OutboundNTCP2State.class"
+  ],
+  "obsolete_markers": [
+    "net/i2p/router/transport/ntcp/EventPumper$1.class",
+    "net/i2p/router/transport/ntcp/NTCPConnection$1.class"
+  ],
+  "raw_router": {
+    "bytes": 2409981,
+    "sha256": "b2f21c3f48cbaf113e29b7c176ecef1a79206fe7499dbe87683242353b92afb5"
+  },
+  "relocated_router": {
+    "bytes": 4891051,
+    "sha256": "c29d710eabbb6a11f95d8f4f940c120d9231612ef2b8f5151e3aca54307c8cc4"
+  },
+  "unrelated_payload_entries_preserved": 1023
+}

@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
     <application
+        android:networkSecurityConfig="@xml/viewer_network_security"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -57,6 +58,10 @@
             android:name="crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity"
             android:exported="true">
         </activity>
+
+        <activity android:name=".ui.SharingServersActivity" android:exported="false" />
+        <activity android:name=".i2p.I2pVisitActivity" android:exported="false" />
+        <activity android:name=".ui.I2pNamesActivity" android:exported="false" />
 
         <!--    Setting screen to set preferences of the pURL app    -->
         <activity android:name=".ui.addressbook.BookmarkTransferActivity" android:exported="false" />
@@ -136,6 +141,13 @@
         </activity>
 
 
+        <service android:name=".live.OwnedTransferService"
+            android:process=":live_transfer" android:exported="false" />
+
+        <service android:name=".model.OwnedContentService"
+            android:process=":owned_content" android:exported="false" />
+        <service android:name=".i2p.I2pPreparationService"
+            android:process=":i2p_prepare" android:exported="false" />
     </application>
 
 </manifest>

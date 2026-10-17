@@ -1,0 +1,63 @@
+plugins { id 'com.android.library' }
+
+// The root application plugin owns the shared AGP classpath for this build.
+if (androidComponents.pluginVersion != new com.android.build.api.AndroidPluginVersion(9, 4, 1)) {
+    throw new GradleException('liveDeliveryNative requires root-selected Android Gradle Plugin 9.4.1')
+}
+
+def nativeOutput = layout.buildDirectory.dir('purlNative')
+def toolsRoot = layout.projectDirectory.dir('tools')
+
+// One task owns the entire native output. These views publish its generated inputs.
+abstract class GeneratePurlNative extends org.gradle.api.tasks.Exec {
+    @org.gradle.api.tasks.OutputDirectory
+    abstract org.gradle.api.file.DirectoryProperty getGeneratedJavaDirectory()
+
+    @org.gradle.api.tasks.OutputDirectory
+    abstract org.gradle.api.file.DirectoryProperty getGeneratedJniDirectory()
+}
+
+def generatePurlNative = tasks.register('generatePurlNative', GeneratePurlNative) {
+    generatedJavaDirectory.set(nativeOutput.map { it.dir('generated/java') })
+    generatedJniDirectory.set(nativeOutput.map { it.dir('jni') })
+    inputs.files(fileTree(projectDir) { exclude 'build/**', '.gradle/**' })
+    inputs.property('configuredGoRoot', providers.gradleProperty('purlGoPath').orElse('missing'))
+    inputs.property('configuredNdkRoot', providers.gradleProperty('purlNdkPath').orElse('sdk-default'))
+    inputs.property('goVersion', '1.26.9')
+    inputs.property('ndkVersion', '29.0.14206865')
+    outputs.dir(nativeOutput)
+    doFirst {
+        def goRoot = providers.gradleProperty('purlGoPath').orNull
+        def configuredNdk = providers.gradleProperty('purlNdkPath').orNull
+        if (goRoot == null) throw new GradleException('Set purlGoPath to a local Go 1.26.9 SDK root (untracked configuration).')
+        def ndkRoot = configuredNdk ?: new File(androidComponents.sdkComponents.sdkDirectory.get().asFile, 'ndk/29.0.14206865').path
+        delete(nativeOutput)
+        commandLine 'python3', toolsRoot.file('build.py').asFile,
+                '--go-root', goRoot, '--ndk-root', ndkRoot,
+                '--out', nativeOutput.get().asFile
+    }
+}
+
+android {
+    enableKotlin = false
+    ndkVersion '29.0.14206865'
+    if (providers.gradleProperty('purlNdkPath').isPresent()) {
+        ndkPath providers.gradleProperty('purlNdkPath').get()
+    }
+    namespace 'crypto.crab.app.purl.deliverynative'
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    defaultConfig { minSdk 26 }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_25
+        targetCompatibility JavaVersion.VERSION_25
+    }
+}
+
+// This library's generated sources/JNI have one build owner for both variants.
+// No application entry, Source producer, Start method or scanner authority is registered here.
+androidComponents.onVariants(androidComponents.selector().all(), { variant ->
+    variant.sources.java.addGeneratedSourceDirectory(generatePurlNative,
+            { task -> task.generatedJavaDirectory } as kotlin.jvm.functions.Function1)
+    variant.sources.jniLibs.addGeneratedSourceDirectory(generatePurlNative,
+            { task -> task.generatedJniDirectory } as kotlin.jvm.functions.Function1)
+} as org.gradle.api.Action)

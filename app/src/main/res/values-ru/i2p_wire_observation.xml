@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_wire_byte_limit">I2P остановлен: достигнут общий лимит 256 МиБ трафика маршрутизатора и reseed.</string>
+    <string name="i2p_wire_channel_limit">I2P остановлен: достигнут лимит каналов пиров маршрутизатора или reseed.</string>
+    <string name="i2p_wire_ownership">I2P остановлен: не удалось проверить владение сетевым каналом.</string>
+    <string name="i2p_wire_close_unproved">I2P остановлен: не удалось проверить закрытие сетевого канала.</string>
+    <string name="i2p_wire_counter_overflow">I2P остановлен: произошло переполнение счётчика трафика.</string>
+    <string name="i2p_wire_stopped">I2P остановлен: бюджет сетевого трафика закрыт.</string>
+    <string name="i2p_wire_unknown">Счётчики трафика маршрутизатора и reseed: нет наблюдения.</string>
+    <string name="i2p_wire_last_observed">Последние наблюдаемые байты каналов маршрутизатора и reseed: получено %1$d, отправлено %2$d, всего %3$d. Слоты пиров %4$d/%5$d; слоты reseed %6$d/1. Давность наблюдения: %7$d секунд. Это байты каналов, а не весь сетевой/IP-трафик или точное итоговое значение при завершении.</string>
+</resources>

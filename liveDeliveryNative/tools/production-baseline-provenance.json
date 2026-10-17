@@ -1,0 +1,128 @@
+{
+  "module": "purl.local/live-delivery",
+  "go": "1.26.9",
+  "generator": "golang.org/x/mobile v0.0.0-20260908204917-8b95e45f8d3e",
+  "ordinary_reference": ".scratch/parallel-wormhole-delivery-1/api-7beno7mg/generated",
+  "ordinary_reference_role": "Actual untagged Raw27/Java14 Receive/workspace generation; all4 native links and bounded Android negative admission verified separately",
+  "diagnostic_source_or_ELF_reused": false,
+  "region_files": [
+    "proxy.go.inc",
+    "region.c.inc",
+    "region.h.inc"
+  ],
+  "source2_dependency_sha256": "019db5960f8e37af351bf22e5b8d00b154d9f3720ef57c186c35307120b4df10",
+  "previous_ordinary_reference": "P-051-platform-api-generation-1/run-6fhc0wog/generated",
+  "audited_raw_delta": {
+    "added": [
+      "java/deliverycore/OwnedReceiveSink.java",
+      "java/deliverycore/ReceiveEvents.java",
+      "java/deliverycore/ReceiveOffer.java",
+      "java/deliverycore/ReceiveOperation.java"
+    ],
+    "changed": [
+      "java/deliverycore/Client.java",
+      "java/deliverycore/Deliverycore.java",
+      "src/gobind/deliverycore_android.c",
+      "src/gobind/deliverycore_android.h",
+      "src/gobind/go_deliverycoremain.go"
+    ]
+  },
+  "api_delta": "Additive distinct ClaimPlatformReceiveWorkspace/NewReceive and four Receive Java types; outgoing Source/Events/SendOperation bytes preserved",
+  "actual_generation_receipt_sha256": "e63ad7ebcc25a85925fe7c8037190c1bb2e8338edb5d4cc9a32e36d925c34fed",
+  "actual_raw_api_diff_sha256": "8d3dc5f0abc78c0eb43e16bb9b55728f3834cad8e021996cdeeb57f3db5757c4",
+  "current_native_module_and_private_consumer_review": "See P-051 scoped independent review record; no positive Receive storage, product execution or publication authority",
+  "android_runtime_verified": false,
+  "workspace_source_transition": {
+    "path": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/P-051-transfer-workspace-ownership-source-1/source-transition.json",
+    "bytes": 14721,
+    "sha256": "0a1ad8193833162a57c149a989c738f48fad1a567639e8c8a95f8d263a0d7b10"
+  },
+  "workspace_import_correction": {
+    "path": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/P-051-transfer-workspace-ownership-source-2/source-transition.json",
+    "bytes": 2527,
+    "sha256": "021e8a51866346b7f66ca11d38fc719366a3706780247cb44aebf469ead67c8b"
+  },
+  "preceding_receive_baseline": {
+    "module": "purl.local/live-delivery",
+    "go": "1.26.9",
+    "generator": "golang.org/x/mobile v0.0.0-20260908204917-8b95e45f8d3e",
+    "ordinary_reference": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/P-051-transfer-workspace-api-preparation-1/run-eeqgpiek/generated",
+    "ordinary_reference_role": "Actual current untagged Raw23/Java10 additive ClaimPlatformWorkspace baseline; fresh native link remains required",
+    "diagnostic_source_or_ELF_reused": false,
+    "region_files": [
+      "proxy.go.inc",
+      "region.c.inc",
+      "region.h.inc"
+    ],
+    "source2_dependency_sha256": "019db5960f8e37af351bf22e5b8d00b154d9f3720ef57c186c35307120b4df10",
+    "previous_ordinary_reference": "P-051-platform-api-generation-1/run-6fhc0wog/generated",
+    "audited_raw_delta": [
+      "java/deliverycore/Client.java",
+      "src/gobind/deliverycore_android.c",
+      "src/gobind/go_deliverycoremain.go"
+    ],
+    "api_delta": "Additive Client.ClaimPlatformWorkspace; public NewClient/Deliverycore/Source/Events/NewSend bytes preserved",
+    "actual_generation_receipt_sha256": "f01ba1536624efff3fddf22477e927cb6a033a45460e8b070f19acbc901a6041",
+    "actual_raw_api_diff_sha256": "af6a6e8289c820387967d13d6dbc2737d113bb1bfe33eb435bfeadeefca42ec9",
+    "selected_overlay_count": 15,
+    "current_native_module_and_private_consumer_review": "PENDING",
+    "android_runtime_verified": false,
+    "workspace_source_transition": {
+      "path": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/P-051-transfer-workspace-ownership-source-1/source-transition.json",
+      "bytes": 14721,
+      "sha256": "0a1ad8193833162a57c149a989c738f48fad1a567639e8c8a95f8d263a0d7b10"
+    },
+    "workspace_import_correction": {
+      "path": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/P-051-transfer-workspace-ownership-source-2/source-transition.json",
+      "bytes": 2527,
+      "sha256": "021e8a51866346b7f66ca11d38fc719366a3706780247cb44aebf469ead67c8b"
+    }
+  },
+  "android_negative_receive_admission": {
+    "result_reference": ".scratch/P-051-live-core-android-cell-rwmox4ae/result.json",
+    "result_sha256": "9abd0b6c3cd2b3fca29481782928717fe40ff206bc0de198edadaeddbead9779",
+    "sdk": 36,
+    "abi": "x86_64",
+    "page": 4096,
+    "initialized_top_level_types": 14,
+    "zero_sink_refuses_before_route_TLS": true,
+    "positive_Android_sink_or_transport_verified": false
+  },
+  "private_receive_bridge_candidate": {
+    "source_manifest": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/manifest.json",
+    "source_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
+    "scope": "concrete original Client/private owner/fixed-region bridge; staged, not linked or runtime approved",
+    "expected_raw_inventory": 27,
+    "expected_java_types": 14,
+    "expected_raw_delta": [
+      "java/deliverycore/OwnedReceiveSink.java exact source-doc update only"
+    ],
+    "actual_generation_receipt": {
+      "path": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-generation-3/api-v_iw1i9w/result.json",
+      "sha256": "e9a3c10dcf4574f70ea2de93db9b6bcd8c2594bba677ad6a30333a04bed23a5f"
+    },
+    "actual_link_verified": false,
+    "actual_runtime_verified": false,
+    "enabled": false,
+    "typed_profile_correction": {
+      "path": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-2/manifest.json",
+      "sha256": "725c561f1bf8d8be88615ee12419cf36fa8c3f851f301f6096b62b848d5cbde3"
+    },
+    "typed_seq_reference_correction": {
+      "path": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-3/manifest.json",
+      "sha256": "27564399a94059663d0e10cfed2c3b6ea372d1de773732d5043f73a188ea7394"
+    },
+    "native_round1_lifecycle_correction": {
+      "path": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-4/manifest.json",
+      "sha256": "f3231414ab744f55849d5d0909501e12f78e12e6159c756600b8422ccffc67d4"
+    },
+    "actual_raw_manifest": {
+      "path": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-generation-3/api-v_iw1i9w/actual-raw-inputs.json",
+      "sha256": "3c3bf4d2339dc1afcaee8942f2d80f342316fd61c80f408a45bc5ef4bc1dd759"
+    },
+    "actual_cgo_declaration": {
+      "path": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-generation-3/api-v_iw1i9w/cgo-declaration.json",
+      "sha256": "a25365b8a32ca50ae7afef01be7758a8f7bb76bf0642e642a2a47a0338064c6c"
+    }
+  }
+}

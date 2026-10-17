@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Explicit controlled NTCP cell only. Runtime refuses any external interface. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:name="android.app.Application" android:allowBackup="false"
+        tools:replace="android:name,android:allowBackup">
+        <activity android:name="crypto.crab.app.purl.i2pfeasibility.I2pOfflineProbeActivity"
+            android:exported="false" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <service android:name="crypto.crab.app.purl.i2pfeasibility.I2pNtcpPeerService$First"
+            android:process=":i2pNtcpFirst" android:exported="false" />
+        <service android:name="crypto.crab.app.purl.i2pfeasibility.I2pNtcpPeerService$Second"
+            android:process=":i2pNtcpSecond" android:exported="false" />
+    </application>
+</manifest>

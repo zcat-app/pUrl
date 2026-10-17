@@ -1,5 +1,7 @@
 package crypto.crab.app.purl.ui.addressbook;
 
+import crypto.crab.app.purl.utils.SharedPreferencesUtils;
+import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import static crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW;
 import static crypto.crab.app.purl.utils.LanguageUtils.updateBaseContextLocale;
 import static crypto.crab.app.purl.utils.ViewUtils.isSafeContext;
@@ -56,6 +58,7 @@ public class AddressBookDetailActivity extends AppCompatActivity {
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ScreenCapturePolicy.attachActivity(this);
         this.context = this;
 
         commonLayout();
@@ -159,8 +162,7 @@ public class AddressBookDetailActivity extends AppCompatActivity {
         removeButton.setOnClickListener(v -> showDeleteDialog());
         findViewById(R.id.add_visit).setOnClickListener(v -> {
             if (isSafeContext(context) && validateUrl()) {
-                final var intent = new Intent(this, WebActivity.class);
-                intent.putExtra(URL_TO_LOAD_IN_WEBVIEW, addressUrl.getText().toString());
+                final var intent = crypto.crab.app.purl.utils.RequestUtils.viewerIntent(this, addressUrl.getText().toString());
                 startActivity(intent);
             }
         });
@@ -169,7 +171,9 @@ public class AddressBookDetailActivity extends AppCompatActivity {
                 final var visibleUrl = addressUrl.getText().toString();
                 final var clipboardManager = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                 clipboardManager.setPrimaryClip(ClipData.newPlainText("text", visibleUrl));
-                Toast.makeText(context, context.getString(R.string.copied_clipboard, visibleUrl),
+                Toast.makeText(context, SharedPreferencesUtils.isAppProtectScreenContent(context)
+                        ? context.getString(R.string.url_copied_private)
+                        : context.getString(R.string.copied_clipboard, visibleUrl),
                         Toast.LENGTH_SHORT).show();
             }
         });
@@ -279,7 +283,7 @@ public class AddressBookDetailActivity extends AppCompatActivity {
         params.width = ViewGroup.LayoutParams.MATCH_PARENT;
         params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
         deleteDialog.getWindow().setAttributes(params);
-        deleteDialog.show();
+        ScreenCapturePolicy.showDialog(deleteDialog, this);
     }
 
     private void resetDeleteDialog() {

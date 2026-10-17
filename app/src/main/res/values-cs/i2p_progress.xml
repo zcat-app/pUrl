@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_visit_connecting_phase">Připojování: %1$s</string>
+    <string name="i2p_visit_observed_phase">Pozorovaná fáze: %1$s</string>
+    <string name="i2p_phase_none">Příprava není aktivní</string>
+    <string name="i2p_phase_unknown">Čekání na pozorování spuštění</string>
+    <string name="i2p_phase_private_worker">Příprava soukromého procesu I2P</string>
+    <string name="i2p_phase_router_state">Kontrola stavu směrovače</string>
+    <string name="i2p_phase_naming">Čtení důvěryhodných názvů</string>
+    <string name="i2p_phase_bootstrap">Ověřování počátečních dat</string>
+    <string name="i2p_phase_cached_peers">Použití přijatých uzlů z mezipaměti</string>
+    <string name="i2p_phase_peers">Kontrola dostupnosti uzlů</string>
+    <string name="i2p_phase_client">Připojování klienta I2P</string>
+    <string name="i2p_phase_tunnels">Vytváření tunelů</string>
+</resources>

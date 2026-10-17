@@ -1,0 +1,167 @@
+--- vendor/i2p/maintained/upstream/net/i2p/router/transport/ntcp/OutboundNTCP2State.java
++++ vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/OutboundNTCP2State.java
+@@ -44,6 +44,9 @@
+     private final NTCPTransport _transport;
+     private final NTCPConnection _con;
+     private final byte[] _tmp;
++    private final int _msg1Size;
++    private final int _msg2Size;
++    private final int _padding2Max;
+     /** bytes received so far */
+     private int _received;
+     private long _peerSkew;
+@@ -108,6 +111,7 @@
+         _state = State.OB_INIT;
+         _version = con.getVersion();
+         int len = MSG1_SIZE;
++        int replyLen = MSG2_SIZE;
+         try {
+             NoiseInit.PatternID pattern;
+             KeyFactory hkf;
+@@ -121,6 +125,7 @@
+                     break;
+                 case 3:
+                     pattern = NoiseInit.PatternID.XKHFS_512;
++                    replyLen += MAC_SIZE + EncType.MLKEM512_X25519_CT.getPubkeyLen();
+                     // _tmp is used for both writing msg 1 and reading msg 2;
+                     // for PQ, msg 1 is larger, so we use the _INT length, not the _CT length
+                     len += MAC_SIZE + EncType.MLKEM512_X25519_INT.getPubkeyLen();
+@@ -129,12 +134,14 @@
+                     break;
+                 case 4:
+                     pattern = NoiseInit.PatternID.XKHFS_768;
++                    replyLen += MAC_SIZE + EncType.MLKEM768_X25519_CT.getPubkeyLen();
+                     len += MAC_SIZE + EncType.MLKEM768_X25519_INT.getPubkeyLen();
+                     hkf = ctx.eciesEngine().getHybridKeyFactory(EncType.MLKEM768_X25519);
+                     _handshakeState = new HandshakeState(pattern, HandshakeState.INITIATOR, _transport.getXDHFactory(), hkf);
+                     break;
+                 case 5:
+                     pattern = NoiseInit.PatternID.XKHFS_1024;
++                    replyLen += MAC_SIZE + EncType.MLKEM1024_X25519_CT.getPubkeyLen();
+                     len += MAC_SIZE + EncType.MLKEM1024_X25519_INT.getPubkeyLen();
+                     hkf = ctx.eciesEngine().getHybridKeyFactory(EncType.MLKEM1024_X25519);
+                     _handshakeState = new HandshakeState(pattern, HandshakeState.INITIATOR, _transport.getXDHFactory(), hkf);
+@@ -145,7 +152,11 @@
+         } catch (GeneralSecurityException gse) {
+             throw new IllegalStateException("bad proto", gse);
+         }
+-        _tmp = new byte[len];
++        _msg1Size = _version == 2 ? MSG1_SIZE : len;
++        _msg2Size = replyLen;
++        // Preserve the existing admission bound independently of write-buffer capacity.
++        _padding2Max = len;
++        _tmp = new byte[Math.max(len, Math.max(_msg1Size + PADDING1_MAX - 1, _msg2Size))];
+         // save because we must know length
+         _aliceRI = ctx.router().getRouterInfo();
+         if (_aliceRI == null)
+@@ -226,22 +237,23 @@
+         }
+         if (_log.shouldLog(Log.DEBUG))
+             _log.debug(this + "send X");
+-        // write options directly to tmp, offset 32, will encrypt in-place
++        // Place options after all handshake key material, then encrypt in-place.
++        final int optionsOffset = _msg1Size - OPTIONS1_SIZE - MAC_SIZE;
+         // network ID cross-check, proposal 147
+-        _tmp[KEY_SIZE] = (byte) (_context.router().getNetworkID());
+-        _tmp[KEY_SIZE + 1] = NTCPTransport.NTCP2_INT_VERSION;
++        _tmp[optionsOffset] = (byte) (_context.router().getNetworkID());
++        _tmp[optionsOffset + 1] = NTCPTransport.NTCP2_INT_VERSION;
+         int padlen1 = _context.random().nextInt(PADDING1_MAX);
+-        DataHelper.toLong(_tmp, KEY_SIZE + 2, 2, padlen1);
++        DataHelper.toLong(_tmp, optionsOffset + 2, 2, padlen1);
+         int msg3p2len = NTCP2Payload.BLOCK_HEADER_SIZE + 1 + _aliceRISize +
+                         NTCP2Payload.BLOCK_HEADER_SIZE + OPTIONS3_SIZE +
+                         NTCP2Payload.BLOCK_HEADER_SIZE + _padlen3 +
+                         MAC_SIZE;
+-        DataHelper.toLong(_tmp, KEY_SIZE + 4, 2, msg3p2len);
+-        _tmp[KEY_SIZE + 6] = 0;
+-        _tmp[KEY_SIZE + 7] = 0;
++        DataHelper.toLong(_tmp, optionsOffset + 4, 2, msg3p2len);
++        _tmp[optionsOffset + 6] = 0;
++        _tmp[optionsOffset + 7] = 0;
+         long now = (_context.clock().now() + 500) / 1000;
+-        DataHelper.toLong(_tmp, KEY_SIZE + 8, 4, now);
+-        Arrays.fill(_tmp, KEY_SIZE + 12, KEY_SIZE + 16, (byte) 0);
++        DataHelper.toLong(_tmp, optionsOffset + 8, 4, now);
++        Arrays.fill(_tmp, optionsOffset + 12, optionsOffset + 16, (byte) 0);
+ 
+         // set keys
+         String s = _con.getRemoteAddress().getOption("s");
+@@ -260,12 +272,17 @@
+         _handshakeState.getLocalKeyPair().setKeys(_transport.getNTCP2StaticPrivkey(), 0,
+                                                   _transport.getNTCP2StaticPubkey(), 0);
+         // output to _tmp
++        final int written;
+         try {
+             _handshakeState.start();
+             if (_log.shouldDebug())
+                 _log.debug("After start: " + _handshakeState.toString());
+             // encrypt in-place
+-            _handshakeState.writeMessage(_tmp, 0, _tmp, KEY_SIZE, OPTIONS1_SIZE);
++            written = _handshakeState.writeMessage(_tmp, 0, _tmp, optionsOffset, OPTIONS1_SIZE);
++            if (written != _msg1Size) {
++                fail("Bad msg 1 length");
++                return;
++            }
+         } catch (GeneralSecurityException gse) {
+             // buffer length error
+             if (!_log.shouldWarn())
+@@ -291,15 +308,15 @@
+         System.arraycopy(_tmp, KEY_SIZE - IV_SIZE, _bobIV, 0, IV_SIZE);
+         // add padding
+         if (padlen1 > 0) {
+-            _context.random().nextBytes(_tmp, MSG1_SIZE, padlen1);
+-            _handshakeState.mixHash(_tmp, MSG1_SIZE, padlen1);
++            _context.random().nextBytes(_tmp, written, padlen1);
++            _handshakeState.mixHash(_tmp, written, padlen1);
+             if (_log.shouldDebug())
+                 _log.debug("After mixhash padding " + padlen1 + " msg 1: " + _handshakeState.toString());
+         }
+ 
+         changeState(State.OB_SENT_X);
+         // send it all at once
+-        _con.wantsWrite(_tmp, 0, MSG1_SIZE + padlen1);
++        _con.wantsWrite(_tmp, 0, written + padlen1);
+     }
+ 
+     /**
+@@ -316,10 +333,10 @@
+     private void receiveOutbound(ByteBuffer src) {
+         // Read in message #2 except for the padding
+         if (_state == State.OB_SENT_X && src.hasRemaining()) {
+-            int toGet = Math.min(src.remaining(), MSG2_SIZE - _received);
++            int toGet = Math.min(src.remaining(), _msg2Size - _received);
+             src.get(_tmp, _received, toGet);
+             _received += toGet;
+-            if (_received < MSG2_SIZE)
++            if (_received < _msg2Size)
+                 return;
+             _context.aes().decrypt(_tmp, 0, _tmp, 0, _bobHash, _bobIV, KEY_SIZE);
+             if (DataHelper.eqCT(_tmp, 0, ZEROKEY, 0, KEY_SIZE)) {
+@@ -328,7 +345,7 @@
+             }
+             byte[] options2 = new byte[OPTIONS2_SIZE];
+             try {
+-                _handshakeState.readMessage(_tmp, 0, MSG2_SIZE, options2, 0);
++                _handshakeState.readMessage(_tmp, 0, _msg2Size, options2, 0);
+             } catch (GeneralSecurityException gse) {
+                 fail("Bad msg 2, Y = " + Base64.encode(_tmp, 0, KEY_SIZE), gse);
+                 return;
+@@ -339,7 +356,7 @@
+             if (_log.shouldDebug())
+                 _log.debug("After msg 2: " + _handshakeState.toString());
+             _padlen2 = (int) DataHelper.fromLong(options2, 2, 2);
+-            if (_padlen2 > _tmp.length) {
++            if (_padlen2 > _padding2Max) {
+                 // we reuse _tmp to read the padding
+                 // limits are specified in the PQ spec
+                 fail("Padlen too large: " + _padlen2);
+@@ -375,7 +392,7 @@
+         }
+ 
+         // Read in the padding for message #2
+-        if (_state == State.OB_GOT_HXY && src.hasRemaining()) {
++        if (_state == State.OB_GOT_HXY) {
+             int toGet = Math.min(src.remaining(), _padlen2 - _received);
+             src.get(_tmp, _received, toGet);
+             _received += toGet;

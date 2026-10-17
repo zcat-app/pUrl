@@ -6,8 +6,11 @@ import static crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.widget.Toast;
+import crypto.crab.app.purl.R;
 
 import crypto.crab.app.purl.ui.web.WebActivity;
+import crypto.crab.app.purl.i2p.I2pVisitActivity;
 
 
 /**
@@ -38,7 +41,18 @@ public final class RequestUtils {
      * @param enabledTor
      */
     public static void websiteVisitRequest(final Context context, final String url, final boolean enabledTor) {
-        if (enabledTor) {
+        final var destination = ViewerDestination.classifyUrl(url);
+        if (destination.kind() == ViewerDestination.Kind.UNSUPPORTED_I2P) {
+            final var intent = viewerIntent(context, url);
+            intent.addFlags(FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+            return;
+        }
+        if (destination.kind() == ViewerDestination.Kind.INVALID) {
+            Toast.makeText(context, R.string.destination_invalid, Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (enabledTor || destination.kind() == ViewerDestination.Kind.ONION) {
             openWebView(context, url);
         }
         else {
@@ -58,10 +72,19 @@ public final class RequestUtils {
      * @param url
      */
     private static void openWebView(final Context context, final String url) {
-        Intent i = new Intent(context, WebActivity.class);
+        Intent i = viewerIntent(context, url);
         i.setFlags(FLAG_ACTIVITY_NEW_TASK);
         i.putExtra(URL_TO_LOAD_IN_WEBVIEW, url);
         context.startActivity(i);
+    }
+
+    /** Local actual-host dispatch for explicit in-app visits, including bookmarks and preview.
+     * Creating an Intent grants no Start/Load authority and has no network effects.
+     */
+    public static Intent viewerIntent(final Context context, final String url) {
+        final var i2p = ViewerDestination.classifyUrl(url).kind() == ViewerDestination.Kind.UNSUPPORTED_I2P;
+        return new Intent(context, i2p ? I2pVisitActivity.class : WebActivity.class)
+                .putExtra(URL_TO_LOAD_IN_WEBVIEW, url);
     }
 
     private RequestUtils() {

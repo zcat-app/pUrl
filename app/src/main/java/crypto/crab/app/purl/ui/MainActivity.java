@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.ui;
 
+import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import static crypto.crab.app.purl.utils.LanguageUtils.updateBaseContextLocale;
 
 import android.content.Context;
@@ -24,6 +25,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ScreenCapturePolicy.attachActivity(this);
 
         setContentView(R.layout.main_activity);
 

@@ -1,0 +1,16 @@
+{
+  "date": "2026-10-09",
+  "source": "Direct human reply to exact screen-capture approval question",
+  "answer": "Approve exact default-on amendment",
+  "proposal_path": "docs/design/screen-capture-protection-amendment.md",
+  "proposal_sha256": "bf58a2c02bfed36dc732b75a832e8c43c66c2dfe1e4f197e16243ba87f5d7412",
+  "review_model": "gpt-6-astra",
+  "review_effort": "medium",
+  "review_verdict": "APPROVE_FOR_PRESENTATION",
+  "review_manifest_sha256": "f58ce5c002188a220988819665afe4b3946a44aa1c3c26c8ba66573d3200b7cc",
+  "approved_scope": "Exact six numbered U-2 clauses, default-on new/existing installations, global persistent reversible policy, all owned windows/recents, failed-save preservation, no replay, accessibility and stated limits",
+  "spec_before_sha256": "7bdcaa095a94d34a1ad17b7c44cb2d0c89ce419a5f9bba613f8a27df4497196b",
+  "spec_adoption": "Exact six approved clauses adopted as U-2 on 2026-10-09",
+  "implementation_verified": false,
+  "spec_after_sha256": "a2d90662950e494a539ccf7c9bc927a806e7d036668c43c0d685f20c3a6ae73a"
+}

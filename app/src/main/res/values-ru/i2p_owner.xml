@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_visit_cancelled_owner">Работа I2P в этом окне отменена. Отмена в одном окне не останавливает другие окна I2P.</string>
+</resources>

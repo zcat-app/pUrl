@@ -1,0 +1,5 @@
+This library preserves source/notices from wormhole-william (Peter Sanford, MIT), nhooyr.io/websocket (Anmol Sethi, original permission/copyright), klauspost/compress (complete bundled LICENSE), the Go runtime and golang.org/x packages (BSD-style LICENSE and PATENTS), and gospake2 (Vasudev Kamath).
+
+gospake2 upstream README explicitly permits MIT OR GPL version3 or later. Both complete license texts and the unchanged upstream attribution/statement are retained. No pURL project license is selected or changed by this dependency inventory.
+
+The modified wormhole-william source derives from commit795c9ff8954878efb6b0d5da0d477f84e57e782d. Existing pURL routing/lifetime/file-v1 bounds, Source/direct-fill/immutable-handoff and fixed record-workspace changes are recorded by exact source hashes in the source manifest. No diagnostic source, test certificates or executable fixtures are included.

@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.ui.addressbook;
 
+import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 import static crypto.crab.app.purl.utils.LanguageUtils.updateBaseContextLocale;
@@ -43,6 +44,7 @@ public class AddressBookActivity extends AppCompatActivity {
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ScreenCapturePolicy.attachActivity(this);
         this.context = this;
         this.selectedTopics = new HashSet<>();
         this.selectedTopics.add(null);

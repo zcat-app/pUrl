@@ -28,12 +28,19 @@ import org.junit.runner.RunWith;
 
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
@@ -62,6 +69,9 @@ public class TorJavaScriptChoiceTest {
     private OkHttpClient oldDirect;
     private TorController controller;
     private TorController oldController;
+    private NativeFormProxyCoordinator previousCoordinator, ownedCoordinator;
+    private boolean coordinatorReplaced, controllerInstalled, clientChanged, preferencesChanged;
+    private final List<ActivityScenario<WebActivity>> ownedScenarios = new ArrayList<>();
     private volatile boolean ready = true;
     private final AtomicInteger pages = new AtomicInteger();
     private final AtomicInteger executions = new AtomicInteger();
@@ -73,6 +83,12 @@ public class TorJavaScriptChoiceTest {
         oldTor = SharedPreferencesUtils.isAppUseTor(context);
         oldJs = SharedPreferencesUtils.isAppUseJavascript(context);
         oldSafeBrowsing = SharedPreferencesUtils.isAppUseSafeBrowsing(context);
+        fixtureMain(() -> {
+            previousCoordinator = coordinatorInstance(); // Read without creating/binding a controller source.
+            android.util.Log.i("P052ScriptChoiceOwner", "beforeFixture " + coordinatorDescription(previousCoordinator));
+        });
+        awaitInactive(previousCoordinator, "Previous coordinator retirement before fixture replacement");
+        preferencesChanged = true;
         SharedPreferencesUtils.setAppUseTor(context, true);
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         SharedPreferencesUtils.setAppUseSafeBrowsing(context, false);
@@ -96,6 +112,7 @@ public class TorJavaScriptChoiceTest {
         directField.setAccessible(true);
         oldDirect = (OkHttpClient) directField.get(null);
         directField.set(null, client);
+        clientChanged = true;
         controller = new TorController(new Handler(Looper.getMainLooper()), new TorController.Backend() {
             @Override public void bind(TorController.BackendEvents events) { events.bound(); }
             @Override public TorController.ProbeResult probe() {
@@ -107,17 +124,66 @@ public class TorJavaScriptChoiceTest {
                 // the interceptor still answers before any connection is made.
                 endpoint -> client.newBuilder().proxy(new java.net.Proxy(java.net.Proxy.Type.SOCKS, endpoint)).build());
         oldController = TorController.setInstanceForTests(controller);
+        controllerInstalled = true;
+        fixtureMain(() -> {
+            assertTrue("Previous coordinator remains inactive and detached", inactive(previousCoordinator));
+            android.util.Log.i("P052ScriptChoiceOwner", "beforeReplace " + coordinatorDescription(previousCoordinator)
+                    + " fixture=" + controllerDescription(controller));
+            swapCoordinator(previousCoordinator, null);
+            coordinatorReplaced = true;
+            ownedCoordinator = NativeFormProxyCoordinator.getInstance(context);
+            assertEquals("Actual AndroidX proxy backend", "AndroidBackend", field(ownedCoordinator, "backend").getClass().getSimpleName());
+            final var source = field(ownedCoordinator, "source");
+            assertEquals("Actual controller source", "ControllerSource", source.getClass().getSimpleName());
+            assertSame("Fixture owns its exact captured controller", controller, field(source, "controller"));
+            android.util.Log.i("P052ScriptChoiceOwner", "owned " + coordinatorDescription(ownedCoordinator));
+        });
     }
 
     @After public void tearDown() throws Exception {
-        if (controller != null) {
-            InstrumentationRegistry.getInstrumentation().runOnMainSync(controller::closeForTests);
-            TorController.setInstanceForTests(oldController);
+        final List<Throwable> failures = new ArrayList<>();
+        for (final var scenario : ownedScenarios) {
+            try {
+                if (scenario.getState() != Lifecycle.State.DESTROYED) {
+                    BoundedActivityAction.onActivity(scenario, WebActivity::finish);
+                    scenario.close();
+                }
+                assertEquals("Owned Activity actually destroyed", Lifecycle.State.DESTROYED, scenario.getState());
+            } catch (Throwable failure) { failures.add(failure); }
         }
-        if (directField != null) directField.set(null, oldDirect);
-        SharedPreferencesUtils.setAppUseTor(context, oldTor);
-        SharedPreferencesUtils.setAppUseJavascript(context, oldJs);
-        SharedPreferencesUtils.setAppUseSafeBrowsing(context, oldSafeBrowsing);
+        try {
+            if (coordinatorReplaced) {
+                // Recover the actual factory result if setup failed between construction and assignment.
+                if (ownedCoordinator == null) fixtureMain(() -> ownedCoordinator = coordinatorInstance());
+                awaitInactive(ownedCoordinator, "Owned actual proxy clear and broker retirement");
+                for (final var scenario : ownedScenarios) assertEquals(Lifecycle.State.DESTROYED, scenario.getState());
+                fixtureMain(() -> {
+                    assertTrue("Previous coordinator still detached", inactive(previousCoordinator));
+                    assertTrue("Owned coordinator actually detached", inactive(ownedCoordinator));
+                    android.util.Log.i("P052ScriptChoiceOwner", "restore " + coordinatorDescription(ownedCoordinator));
+                    swapCoordinator(ownedCoordinator, previousCoordinator);
+                });
+            } else if (controllerInstalled || clientChanged || preferencesChanged) {
+                awaitInactive(previousCoordinator, "Partial setup must leave previous coordinator inactive");
+                fixtureMain(() -> assertSame(previousCoordinator, coordinatorInstance()));
+            }
+            if (controllerInstalled) {
+                fixtureMain(() -> assertSame("Close only this exact fixture controller", controller, staticField(TorController.class, "instance")));
+                fixtureMain(controller::closeForTests);
+                assertSame("Restore only this fixture controller", controller, TorController.setInstanceForTests(oldController));
+            }
+            if (clientChanged) directField.set(null, oldDirect);
+            if (preferencesChanged) {
+                SharedPreferencesUtils.setAppUseTor(context, oldTor);
+                SharedPreferencesUtils.setAppUseJavascript(context, oldJs);
+                SharedPreferencesUtils.setAppUseSafeBrowsing(context, oldSafeBrowsing);
+            }
+        } catch (Throwable failure) { failures.add(failure); } // Never overwrite/close an owner that failed retirement.
+        if (!failures.isEmpty()) {
+            final var failure = new AssertionError("Script-choice owned fixture cleanup failed closed");
+            for (final var cause : failures) failure.addSuppressed(cause);
+            throw failure;
+        }
     }
 
     @Test public void initiallyEnabledPreferenceWaitsForChoiceAndRecommendedOffRemainsLocal() {
@@ -249,31 +315,31 @@ public class TorJavaScriptChoiceTest {
     }
 
     @Test public void reviewingChoiceReusesInspectorWithoutReloadOrDuplicatePost() {
-        try (final var scenario = launch()) {
+        try (final var scenario = launch(); final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             onView(withId(android.R.id.button1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
             awaitPage(scenario, false, 1);
             final var originalClient = new AtomicReference<android.webkit.WebViewClient>();
-            scenario.onActivity(activity -> {
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 originalClient.set(webView(activity).getWebViewClient());
                 activity.findViewById(R.id.tor_javascript_choice).performClick();
                 assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
             });
             onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
-            scenario.onActivity(activity -> {
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 assertSame(originalClient.get(), webView(activity).getWebViewClient());
                 activity.findViewById(R.id.tor_javascript_choice).performClick();
             });
             onView(withId(android.R.id.button1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
-            scenario.onActivity(activity -> activity.findViewById(R.id.tor_javascript_choice).performClick());
+            BoundedActivityAction.onActivity(scenario, activity -> activity.findViewById(R.id.tor_javascript_choice).performClick());
             onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
             settle();
             assertEquals("Changing the choice must not navigate", 1, pages.get());
-            scenario.onActivity(activity -> {
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 assertSame("One inspector registration per WebView", originalClient.get(), webView(activity).getWebViewClient());
                 activity.findViewById(R.id.tor_load_page).performClick();
             });
             awaitPage(scenario, true, 2);
-            scenario.onActivity(activity -> webView(activity).evaluateJavascript("sendFixture()", ignored -> { }));
+            BoundedActivityAction.onActivity(scenario, activity -> webView(activity).evaluateJavascript("sendFixture()", ignored -> { }));
             await("POST did not arrive after explicit script choice", () -> posts.get() >= 1);
             settle();
             assertEquals("Repeated choices must not stack inspector wrappers", 1, posts.get());
@@ -396,7 +462,8 @@ public class TorJavaScriptChoiceTest {
     }
 
     private ActivityScenario<WebActivity> launchArchive() {
-        return ActivityScenario.launch(new Intent(context, WebActivity.class));
+        final ActivityScenario<WebActivity> scenario = ActivityScenario.launch(new Intent(context, WebActivity.class));
+        ownedScenarios.add(scenario); return scenario;
     }
     private static void deliverArchiveResult(final ActivityScenario<WebActivity> scenario) {
         deliverArchiveResult(scenario, ArchiveFixtureProvider.URI);
@@ -500,7 +567,8 @@ public class TorJavaScriptChoiceTest {
     }
 
     private ActivityScenario<WebActivity> launch() {
-        return ActivityScenario.launch(new Intent(context, WebActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, URL));
+        final ActivityScenario<WebActivity> scenario = ActivityScenario.launch(new Intent(context, WebActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, URL));
+        ownedScenarios.add(scenario); return scenario;
     }
     private void assertPending(final ActivityScenario<WebActivity> scenario) {
         onView(withText(R.string.tor_javascript_warning_title))
@@ -521,11 +589,97 @@ public class TorJavaScriptChoiceTest {
     }
     private void awaitPage(final ActivityScenario<WebActivity> scenario, final boolean scripts, final int minimumPages) {
         final var loaded = new AtomicBoolean();
-        await("Controlled page did not finish", () -> {
-            scenario.onActivity(activity -> loaded.set(pages.get() >= minimumPages && webView(activity).getProgress() == 100
-                    && (scripts ? "scripts-on" : "scripts-off").equals(webView(activity).getTitle())));
+        final var observation = new AtomicReference<String>();
+        try { await("Controlled page did not finish", () -> {
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final var view = webView(activity);
+                loaded.set(pages.get() >= minimumPages && view != null && view.getProgress() == 100
+                        && (scripts ? "scripts-on" : "scripts-off").equals(view.getTitle()));
+                observation.set(pageDescription(activity));
+            });
             return loaded.get();
-        });
+        }); } catch (AssertionError failure) {
+            throw new AssertionError("Controlled page did not finish; " + observation.get(), failure);
+        }
+    }
+    private static Object field(Object target, String name) {
+        try {
+            final var owner = target instanceof WebActivity ? WebActivity.class : target.getClass();
+            final var field = owner.getDeclaredField(name); field.setAccessible(true); return field.get(target);
+        } catch (ReflectiveOperationException failure) { throw new AssertionError("Fixture field unavailable: " + name, failure); }
+    }
+    private static Object staticField(Class<?> owner, String name) {
+        try { final var field = owner.getDeclaredField(name); field.setAccessible(true); return field.get(null); }
+        catch (ReflectiveOperationException failure) { throw new AssertionError("Fixture singleton unavailable", failure); }
+    }
+    private static NativeFormProxyCoordinator coordinatorInstance() {
+        return (NativeFormProxyCoordinator) staticField(NativeFormProxyCoordinator.class, "instance");
+    }
+    private static void swapCoordinator(NativeFormProxyCoordinator expected, NativeFormProxyCoordinator replacement) {
+        assertSame("Replace only the exact inactive singleton", expected, coordinatorInstance());
+        try {
+            final var swap = NativeFormProxyCoordinator.class.getDeclaredMethod("setInstanceForTests", NativeFormProxyCoordinator.class);
+            swap.setAccessible(true); assertSame(expected, swap.invoke(null, replacement));
+        } catch (ReflectiveOperationException failure) { throw new AssertionError("Existing fixture seam unavailable", failure); }
+    }
+    private static boolean inactive(NativeFormProxyCoordinator value) {
+        if (value == null) return true;
+        final var runtime = field(value, "runtime");
+        return value.availability() == NativeFormProxyCoordinator.Availability.IDLE
+                && "IDLE".equals(field(value, "state").toString())
+                && ((IdentityHashMap<?, ?>) field(value, "members")).isEmpty()
+                && ((IdentityHashMap<?, ?>) field(value, "observations")).isEmpty()
+                && Boolean.TRUE.equals(field(value, "proxyCleared")) && Boolean.FALSE.equals(field(value, "draining"))
+                && Boolean.FALSE.equals(field(value, "fixedMode")) && field(value, "transportObservation") == null
+                && field(value, "runtimeToken") == null && "EMPTY".equals(field(runtime, "state").toString())
+                && Boolean.FALSE.equals(field(runtime, "inFlight")) && field(runtime, "token") == null;
+    }
+    private static void awaitInactive(NativeFormProxyCoordinator value, String message) {
+        if (value == null) return;
+        final var done = new AtomicBoolean(); final var state = new AtomicReference<String>();
+        final long deadline = SystemClock.elapsedRealtime() + 10000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            fixtureMain(() -> { done.set(inactive(value)); state.set(coordinatorDescription(value)); },
+                    Math.min(5000, deadline - SystemClock.elapsedRealtime()));
+            if (done.get()) return;
+            SystemClock.sleep(25);
+        }
+        fail(message + "; " + state.get());
+    }
+    private static void fixtureMain(Runnable action) { fixtureMain(action, 5000); }
+    private static void fixtureMain(Runnable action, long timeoutMs) {
+        assertNotSame(Looper.getMainLooper(), Looper.myLooper()); assertTrue(timeoutMs > 0 && timeoutMs <= 5000);
+        final var main = new Handler(Looper.getMainLooper());
+        final var task = new FutureTask<Void>(() -> { action.run(); return null; });
+        assertTrue("Main rejected short fixture action", main.post(task));
+        try { task.get(timeoutMs, TimeUnit.MILLISECONDS); }
+        catch (Exception failure) { throw new AssertionError("Bounded fixture main action failed", failure); }
+        finally { task.cancel(false); main.removeCallbacks(task); }
+    }
+    private static String controllerDescription(TorController value) {
+        if (value == null) return "none";
+        final var state = value.snapshot();
+        return Integer.toHexString(System.identityHashCode(value)) + "/" + state.state + "/" + state.failure + "/g" + state.generation;
+    }
+    private static String coordinatorDescription(NativeFormProxyCoordinator value) {
+        if (value == null) return "coordinator=none";
+        final var source = field(value, "source");
+        final TorController captured = source == null ? null : (TorController) field(source, "controller");
+        return "coordinator=" + Integer.toHexString(System.identityHashCode(value)) + " availability=" + value.availability()
+                + " inactive=" + inactive(value) + " sourceController=" + controllerDescription(captured);
+    }
+    private String pageDescription(WebActivity activity) {
+        final var view = webView(activity);
+        return "fixture=" + controllerDescription(controller) + " " + coordinatorDescription(ownedCoordinator)
+                + " pages=" + pages.get() + " executions=" + executions.get() + " posts=" + posts.get()
+                + " renderer=" + (field(activity, "renderer") != null) + " title=" + (view == null ? "none" : view.getTitle())
+                + " progress=" + (view == null ? -1 : view.getProgress()) + " url=" + (view == null ? "none" : view.getUrl())
+                + " scripts=" + (view != null && view.getSettings().getJavaScriptEnabled())
+                + " nativeReady=" + field(activity, "nativeFormsReady") + " nativeFailure=" + field(activity, "nativeFormsFailure")
+                + " routeFailure=" + field(activity, "displayedRouteFailure") + " initialPending=" + field(activity, "initialNavigationPending")
+                + " needsLoad=" + field(activity, "needsExplicitLoad") + " choice=" + field(activity, "torJavaScriptChoice")
+                + " route=" + ((TextView) activity.findViewById(R.id.viewer_route_summary)).getText()
+                + " page=" + ((TextView) activity.findViewById(R.id.viewer_page_summary)).getText();
     }
     private static void await(final String message, final BooleanSupplier condition) {
         final long deadline = SystemClock.elapsedRealtime() + 15000;

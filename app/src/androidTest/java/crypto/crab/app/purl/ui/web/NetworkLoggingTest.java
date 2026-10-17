@@ -149,9 +149,9 @@ public class NetworkLoggingTest {
             // Exercise the actual inspector dispatch and application branches without I/O.
             scenario.onActivity(activity -> {
                 final var view = webView(activity);
-                assertNull(view.getWebViewClient().shouldInterceptRequest(view,
+                assertNotNull(view.getWebViewClient().shouldInterceptRequest(view,
                         resource("file:///" + secret + ".mht")));
-                assertNull(view.getWebViewClient().shouldInterceptRequest(view,
+                assertNotNull(view.getWebViewClient().shouldInterceptRequest(view,
                         resource("context://" + secret)));
                 assertNotNull(view.getWebViewClient().shouldInterceptRequest(view,
                         resource("https://purl.invalid/failure?token=" + secret)));

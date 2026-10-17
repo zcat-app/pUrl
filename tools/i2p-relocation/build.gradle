@@ -1,0 +1,41 @@
+plugins { id 'java' }
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+configurations { maintainedBc }
+dependencies {
+    implementation libs.bundles.relocator
+    maintainedBc libs.bouncycastle
+}
+
+def pins = new groovy.json.JsonSlurper().parse(rootProject.file('vendor/i2p/artifacts.json'))
+def verifyTools = tasks.register('verifyRelocatorTools') {
+    doLast {
+        def actual = configurations.runtimeClasspath.resolvedConfiguration.resolvedArtifacts
+        if (actual.size() != 5) throw new GradleException('Exact five ASM tool artifacts required')
+        actual.each { artifact ->
+            def pin = pins.asm.find { it.coordinate == artifact.moduleVersion.id.toString() }
+            def hash = java.security.MessageDigest.getInstance('SHA-256').digest(artifact.file.bytes).encodeHex().toString()
+            if (pin == null || artifact.file.length() != pin.bytes || hash != pin.sha256) {
+                throw new GradleException('ASM maintenance tool identity changed')
+            }
+        }
+    }
+}
+tasks.named('compileJava').configure { dependsOn verifyTools; options.release = 25 }
+// One explicit, finite operation performs existing18 synthetic tests, twice compiles
+// the exact six maintained transport files and transforms four modules,
+// all Java checks and retained independent structural/admission/access controls.
+tasks.register('verifyReproduction', Exec) {
+    group = 'verification'
+    dependsOn tasks.named('classes')
+    doFirst {
+        commandLine 'python3', file('checks/reproduce.py'), rootProject.projectDir,
+                layout.buildDirectory.get().asFile,
+                new File(System.getProperty('java.home'), 'bin/java'),
+                sourceSets.main.runtimeClasspath.asPath,
+                configurations.maintainedBc.singleFile
+    }
+}

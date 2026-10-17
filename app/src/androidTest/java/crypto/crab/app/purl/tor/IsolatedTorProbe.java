@@ -10,5 +10,5 @@ import java.lang.annotation.Target;
  * Also marks the P-036 environment/Suite so one ordinary exclusion avoids lossy comma arguments.
  */
 @Retention(RetentionPolicy.RUNTIME)
-@Target(ElementType.TYPE)
+@Target({ElementType.TYPE, ElementType.METHOD})
 public @interface IsolatedTorProbe { }

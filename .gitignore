@@ -30,3 +30,7 @@ signing.properties
 
 # Local analysis and working notes
 /.scratch/
+
+# Optional I2P binary-maintenance outputs
+/tools/i2p-relocation/build/
+/tools/i2p-relocation/checks/__pycache__/

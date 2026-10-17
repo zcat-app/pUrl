@@ -409,6 +409,203 @@ public final class NativeRouteBrokerTest {
         }
     }
 
+    private static final String B32 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.b32.i2p";
+
+    @Test public void privateI2pBrokerRetainsLifetimeButRefusesDestinationWorkDuringRecreationGap() throws Exception {
+        final var lifetime = new AtomicBoolean(true); final var admitted = new AtomicBoolean(true);
+        final var terminal = new CountDownLatch(1); final var calls = new AtomicInteger();
+        final var broker = NativeRouteBroker.i2p(new I2pRoutePolicy(1, java.util.Collections.emptyMap()),
+                lifetime::get, admitted::get,
+                (host, port, owner) -> { calls.incrementAndGet(); throw new IOException("Controlled destination failure"); },
+                terminal::countDown);
+        try {
+            try (final var before = client(broker)) {
+                greet(before); domain(before, 1, B32, 80);
+                assertEquals(1, read(before, 10)[1]);
+                assertEquals(-1, before.getInputStream().read());
+            }
+            assertEquals(1, calls.get());
+            admitted.set(false);
+            try (final var gap = client(broker)) { assertEquals(-1, gap.getInputStream().read()); }
+            assertEquals(1, calls.get()); assertEquals(1, terminal.getCount());
+            admitted.set(true);
+            try (final var after = client(broker)) {
+                greet(after); domain(after, 1, B32, 80);
+                assertEquals(1, read(after, 10)[1]);
+                assertEquals(-1, after.getInputStream().read());
+            }
+            assertEquals(2, calls.get()); assertEquals(1, terminal.getCount());
+            lifetime.set(false); assertTrue(terminal.await(2, TimeUnit.SECONDS));
+            assertTrue(broker.awaitStopped(2000));
+        } finally { stopped(broker); }
+    }
+
+    @Test public void i2pWrongNetworkPortAndLiteralRefuseBeforeAcquisition() throws Exception {
+        final var calls = new AtomicInteger();
+        try (final var broker = NativeRouteBroker.i2p(new I2pRoutePolicy(1, java.util.Collections.emptyMap()),
+                () -> true, (host, port, owner) -> { calls.incrementAndGet(); throw new IOException("Unexpected"); })) {
+            for (final var host : new String[]{"example.com", ONION, "site.i2p", "sub." + B32,
+                    B32.toUpperCase(Locale.ROOT), B32 + ".", "127.0.0.1"}) {
+                try (final var front = client(broker)) {
+                    greet(front); domain(front, 1, host, 80); assertEquals(2, read(front, 10)[1]);
+                }
+            }
+            try (final var front = client(broker)) {
+                greet(front); domain(front, 1, B32, 8080); assertEquals(2, read(front, 10)[1]);
+            }
+            try (final var front = client(broker)) {
+                greet(front); literal(front, new byte[]{127, 0, 0, 1}, 80); assertEquals(2, read(front, 10)[1]);
+            }
+            assertEquals(0, calls.get()); stopped(broker);
+        }
+    }
+
+    @Test public void i2pAcquisitionFailuresReturnOneStandardFailureFrameWithoutRetry() throws Exception {
+        final var target = new net.i2p.data.Destination(net.i2p.data.Base64.encode(new byte[387]));
+        for (int selected = 0; selected < 3; selected++) {
+            final int mode = selected;
+            final var lookups = new AtomicInteger(); final var connects = new AtomicInteger();
+            final var backend = new I2pRouteConnector.Backend() {
+                @Override public boolean current() { return true; }
+                @Override public net.i2p.data.Destination lookup(String host, long timeout) throws IOException {
+                    lookups.incrementAndGet();
+                    if (mode == 0) return null;
+                    if (mode == 2) {
+                        final byte[] different = new byte[387]; different[0] = 1;
+                        try { return new net.i2p.data.Destination(net.i2p.data.Base64.encode(different)); }
+                        catch (net.i2p.data.DataFormatException invalid) { throw new IOException(invalid); }
+                    }
+                    return target;
+                }
+                @Override public net.i2p.client.streaming.I2PSocketOptions options() {
+                    return (net.i2p.client.streaming.I2PSocketOptions) java.lang.reflect.Proxy.newProxyInstance(
+                            getClass().getClassLoader(), new Class<?>[]{net.i2p.client.streaming.I2PSocketOptions.class},
+                            (proxy, method, args) -> { assertTrue(method.getName().startsWith("set")); return null; });
+                }
+                @Override public net.i2p.client.streaming.I2PSocket connect(net.i2p.data.Destination destination,
+                        net.i2p.client.streaming.I2PSocketOptions options) throws IOException {
+                    connects.incrementAndGet(); throw new IOException("Controlled private detail never goes on the wire");
+                }
+            };
+            try (final var broker = NativeRouteBroker.i2p(new I2pRoutePolicy(1, java.util.Collections.emptyMap()),
+                    () -> true, new I2pRouteConnector(new I2pRoutePolicy(1, java.util.Collections.emptyMap()), backend));
+                 final var front = client(broker)) {
+                greet(front); domain(front, 1, target.toBase32(), 80);
+                assertArrayEquals(new byte[]{5, (byte) (mode == 0 ? 4 : mode == 1 ? 5 : 2), 0, 1, 127, 0, 0, 1, 0, 0}, read(front, 10));
+                assertEquals(-1, front.getInputStream().read());
+                assertEquals(1, lookups.get()); assertEquals(mode == 1 ? 1 : 0, connects.get());
+                stopped(broker);
+            }
+        }
+    }
+
+    @Test public void i2pLookupDeadlineRevokesButRetainsBlockedSlotUntilReturn() throws Exception {
+        final var entered = new CountDownLatch(1);
+        final var release = new CountDownLatch(1);
+        final var lateCurrent = new CompletableFuture<Boolean>();
+        final var pending = new NativeRouteUpstream.SocketStream(new Socket());
+        final var calls = new AtomicInteger();
+        final var broker = NativeRouteBroker.i2p(new I2pRoutePolicy(1, java.util.Collections.emptyMap()),
+                () -> true, (host, port, owner) -> {
+                    calls.incrementAndGet(); assertTrue(owner.own(pending)); entered.countDown();
+                    boolean interrupted = false;
+                    while (true) {
+                        try { release.await(); break; }
+                        catch (InterruptedException retained) { interrupted = true; }
+                    }
+                    lateCurrent.complete(owner.isCurrent());
+                    assertFalse(owner.beginConnect());
+                    if (interrupted) Thread.currentThread().interrupt();
+                    return pending;
+                }, new NativeRouteBroker.Limits(1, 1000, 1000, 3000, 16384, 100));
+        try (final var front = client(broker)) {
+            greet(front); domain(front, 1, B32, 80); assertTrue(entered.await(1, TimeUnit.SECONDS));
+            await(() -> pending.isClosed()); assertEquals(1, broker.activeSessions());
+            try (final var rejected = client(broker)) { assertEquals(-1, rejected.getInputStream().read()); }
+            assertEquals(1, calls.get());
+            broker.close(); assertFalse("Blocked connector slot released", broker.awaitStopped(50));
+            release.countDown(); assertFalse(lateCurrent.get(1, TimeUnit.SECONDS));
+            assertTrue(broker.awaitStopped(2000)); assertEquals(0, broker.activeSessions());
+        } finally { release.countDown(); stopped(broker); }
+    }
+
+    @Test public void i2pConnectDeadlineRevokesButRetainsBlockedSlotUntilReturn() throws Exception {
+        final var entered = new CountDownLatch(1);
+        final var release = new CountDownLatch(1);
+        final var lateCurrent = new CompletableFuture<Boolean>();
+        final var pending = new NativeRouteUpstream.SocketStream(new Socket());
+        final var calls = new AtomicInteger();
+        final var broker = NativeRouteBroker.i2p(new I2pRoutePolicy(1, java.util.Collections.emptyMap()),
+                () -> true, (host, port, owner) -> {
+                    calls.incrementAndGet(); assertTrue(owner.own(pending)); assertTrue(owner.beginConnect()); entered.countDown();
+                    boolean interrupted = false;
+                    while (true) {
+                        try { release.await(); break; }
+                        catch (InterruptedException retained) { interrupted = true; }
+                    }
+                    lateCurrent.complete(owner.isCurrent());
+                    assertFalse(owner.beginConnect());
+                    if (interrupted) Thread.currentThread().interrupt();
+                    return pending;
+                }, new NativeRouteBroker.Limits(1, 1000, 1000, 3000, 16384, 100));
+        try (final var front = client(broker)) {
+            greet(front); domain(front, 1, B32, 80); assertTrue(entered.await(1, TimeUnit.SECONDS));
+            await(() -> pending.isClosed()); assertEquals(1, broker.activeSessions());
+            try (final var rejected = client(broker)) { assertEquals(-1, rejected.getInputStream().read()); }
+            assertEquals(1, calls.get());
+            broker.close(); assertFalse("Blocked connector slot released", broker.awaitStopped(50));
+            release.countDown(); assertFalse(lateCurrent.get(1, TimeUnit.SECONDS));
+            assertTrue(broker.awaitStopped(2000)); assertEquals(0, broker.activeSessions());
+        } finally { release.countDown(); stopped(broker); }
+    }
+
+    @Test public void i2pConnectPhaseCannotRepeat() throws Exception {
+        final var transitioned = new CompletableFuture<Boolean>();
+        final var repeat = new CompletableFuture<Boolean>();
+        try (final var broker = NativeRouteBroker.i2p(new I2pRoutePolicy(1, java.util.Collections.emptyMap()),
+                () -> true, (host, port, owner) -> {
+                    final var pending = new NativeRouteUpstream.SocketStream(new Socket());
+                    assertTrue(owner.own(pending));
+                    transitioned.complete(owner.beginConnect());
+                    repeat.complete(owner.beginConnect());
+                    throw new IOException("Controlled failure");
+                }); final var front = client(broker)) {
+            greet(front); domain(front, 1, B32, 443); assertEquals(1, read(front, 10)[1]);
+            assertEquals(-1, front.getInputStream().read());
+            assertTrue(transitioned.get(1, TimeUnit.SECONDS)); assertFalse(repeat.get(1, TimeUnit.SECONDS));
+            stopped(broker);
+        }
+    }
+
+    @Test public void i2pStreamSeamPreservesBinaryHalfCloseAndRemainingResponse() throws Exception {
+        final var request = new CompletableFuture<byte[]>();
+        try (final var fixture = server()) {
+            final var worker = daemon(() -> {
+                try (final var peer = fixture.accept()) {
+                    peer.setSoTimeout(2000);
+                    final var body = new ByteArrayOutputStream(); int b;
+                    while ((b = peer.getInputStream().read()) != -1) body.write(b);
+                    request.complete(body.toByteArray());
+                    peer.getOutputStream().write(new byte[]{0, (byte)255, 9}); peer.shutdownOutput();
+                } catch (Throwable failure) { request.completeExceptionally(failure); }
+            });
+            try (final var broker = NativeRouteBroker.i2p(new I2pRoutePolicy(1, java.util.Collections.emptyMap()),
+                    () -> true, (host, port, owner) -> {
+                        final var socket = new Socket(); final var stream = new NativeRouteUpstream.SocketStream(socket);
+                        if (!owner.own(stream) || !owner.beginConnect()) throw new IOException("Retired");
+                        socket.connect(new InetSocketAddress(loopback(), fixture.getLocalPort()), 1000);
+                        return stream;
+                    }); final var front = client(broker)) {
+                greet(front); domain(front, 1, B32, 80); assertEquals(0, read(front, 10)[1]);
+                front.getOutputStream().write(new byte[]{(byte)255, 0, 1}); front.shutdownOutput();
+                assertArrayEquals(new byte[]{0, (byte)255, 9}, read(front, 3));
+                assertEquals(-1, front.getInputStream().read());
+                assertArrayEquals(new byte[]{(byte)255, 0, 1}, request.get(2, TimeUnit.SECONDS));
+                stopped(broker);
+            } finally { worker.join(2000); assertFalse(worker.isAlive()); }
+        }
+    }
+
     private static NativeRouteBroker broker(final boolean tor, final ServerSocket fixture,
                                              final AtomicInteger calls) throws IOException {
         return new NativeRouteBroker(tor, () -> true, (host, port, owner) -> {

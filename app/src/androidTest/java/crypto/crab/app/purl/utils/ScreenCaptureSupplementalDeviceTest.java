@@ -1,0 +1,471 @@
+package crypto.crab.app.purl.utils;
+
+import static org.junit.Assert.*;
+
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.UiAutomation;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.text.Layout;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.webkit.WebView;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+
+import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.model.UrlRecord;
+import crypto.crab.app.purl.model.UrlRecordDao;
+import crypto.crab.app.purl.tor.IsolatedTorProbe;
+import crypto.crab.app.purl.ui.MainActivity;
+import crypto.crab.app.purl.ui.PurlActivity;
+import crypto.crab.app.purl.ui.SettingsActivity;
+import crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity;
+import crypto.crab.app.purl.ui.preprocess.ClipboardActivity;
+import io.realm.Realm;
+import io.realm.RealmConfiguration;
+
+/** Three opt-in synthetic checks. Requires the actual current36/provider154 cell; no network. */
+@RunWith(AndroidJUnit4.class)
+@IsolatedTorProbe
+public class ScreenCaptureSupplementalDeviceTest {
+    private static final int OFF_A = Color.rgb(17, 231, 139);
+    private static final int ON_B = Color.rgb(231, 23, 73);
+    private static final int OFF_C = Color.rgb(33, 141, 239);
+    private Context context;
+    private UiAutomation automation;
+    private AccessibilityServiceInfo oldService;
+    private int oldServiceFlags;
+    private boolean prepared, oldPolicy, oldTor;
+    private String oldLanguage;
+    private ClipData oldClip;
+    private boolean clipTouched;
+    private File blockedPending;
+    private RealmConfiguration oldRealm, fixtureRealm;
+    private final List<ActivityScenario<Activity>> scenarios = new ArrayList<>();
+
+    @Before public void before() throws Exception {
+        context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue("Disposable package required before writes", context.getPackageName().endsWith(".screencapture"));
+        assertEquals("Only the selected actual current36 cell", 36, Build.VERSION.SDK_INT);
+        automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        oldService = automation.getServiceInfo();
+        assertNotNull("Missing UiAutomation admission is not an app/capture verdict", oldService);
+        oldServiceFlags = oldService.flags;
+        final var info = oldService;
+        info.flags |= AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+                | AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
+                | AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+        automation.setServiceInfo(info);
+        final var provider = main(WebView::getCurrentWebViewPackage);
+        assertNotNull(provider);
+        assertTrue("Actual provider154 required", provider.versionName.startsWith("154."));
+        android.util.Log.i("PurlCaptureSupplement", "SDK=" + Build.VERSION.SDK_INT + " provider=" + provider.packageName + " version=" + provider.versionName);
+        oldPolicy = SharedPreferencesUtils.isAppProtectScreenContent(context);
+        oldTor = SharedPreferencesUtils.isAppUseTor(context); oldLanguage = SharedPreferencesUtils.getAppLanguage(context);
+        prepared = true;
+        assertTrue(SharedPreferencesUtils.setAppUseTor(context, false));
+        assertTrue(SharedPreferencesUtils.setAppLanguage(context, "en"));
+        policy(true);
+    }
+
+    @After public void after() throws Exception {
+        final List<Throwable> failures = new ArrayList<>();
+        try {
+            if (clipTouched && !scenarios.isEmpty()) read(scenarios.get(scenarios.size()-1), activity -> { restoreClip(activity); return true; });
+        } catch (Throwable failure) { failures.add(failure); }
+        for (int i = scenarios.size()-1; i >= 0; i--) {
+            try { close(scenarios.get(i)); } catch (Throwable failure) { failures.add(failure); }
+        }
+        try {
+            if (blockedPending != null) {
+                Files.deleteIfExists(new File(blockedPending, "blocker").toPath()); Files.deleteIfExists(blockedPending.toPath());
+            }
+        } catch (Throwable failure) { failures.add(failure); }
+        try {
+            if (oldRealm != null) Realm.setDefaultConfiguration(oldRealm);
+            if (fixtureRealm != null) Realm.deleteRealm(fixtureRealm);
+        } catch (Throwable failure) { failures.add(failure); }
+        if (prepared) {
+            try { assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, oldPolicy)); }
+            catch (Throwable failure) { failures.add(failure); }
+            try { assertTrue(SharedPreferencesUtils.setAppUseTor(context, oldTor)); }
+            catch (Throwable failure) { failures.add(failure); }
+            try { assertTrue(SharedPreferencesUtils.setAppLanguage(context, oldLanguage)); }
+            catch (Throwable failure) { failures.add(failure); }
+        }
+        try {
+            if (oldService != null) {
+                assertNotNull("UiAutomation service disappeared; cleanup is not capture evidence", automation.getServiceInfo());
+                oldService.flags = oldServiceFlags;
+                automation.setServiceInfo(oldService);
+            }
+        } catch (Throwable failure) { failures.add(failure); }
+        if (!failures.isEmpty()) {
+            final AssertionError error = new AssertionError("Supplemental fixture restoration failed");
+            for (Throwable failure : failures) error.addSuppressed(failure);
+            throw error;
+        }
+    }
+
+    @Test public void actualOverviewShowsOffControlsButNeverTheNewProtectedTaskContent() throws Exception {
+        final var editor = launch(new Intent(context, PurlActivity.class));
+        final Activity original = read(editor, Function.identity());
+        final int task = read(editor, Activity::getTaskId);
+        final String draft = "https://example.invalid/P050_RECENTS_DRAFT";
+        final AtomicReference<TextView> marker = new AtomicReference<>();
+        read(editor, activity -> {
+            ((EditText) activity.findViewById(R.id.original_url)).setText(draft);
+            activity.findViewById(R.id.original_url).clearFocus();
+            ((InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(activity.getWindow().getDecorView().getWindowToken(), 0);
+            marker.set(addMarker(activity)); return true;
+        });
+        policy(false); mark(editor, marker.get(), OFF_A, "P050_RECENTS_OFF_A");
+        overview(editor, task, OFF_A, true, "recents-off-a");
+        bringBack(editor); assertSame(original, read(editor, Function.identity()));
+        policy(true); mark(editor, marker.get(), ON_B, "P050_RECENTS_ON_B");
+        overview(editor, task, ON_B, false, "recents-on-b");
+        bringBack(editor); assertSame(original, read(editor, Function.identity()));
+        assertEquals(draft, read(editor, activity -> ((EditText) activity.findViewById(R.id.original_url)).getText().toString()));
+        editor.recreate();
+        read(editor, activity -> { marker.set(addMarker(activity)); return true; });
+        mark(editor, marker.get(), ON_B, "P050_RECENTS_RECREATED_B");
+        assertEquals(task, (int) read(editor, Activity::getTaskId));
+        overview(editor, task, ON_B, false, "recents-on-recreated-b");
+        bringBack(editor); policy(false); mark(editor, marker.get(), OFF_C, "P050_RECENTS_OFF_C");
+        overview(editor, task, OFF_C, true, "recents-off-c"); bringBack(editor);
+        assertEquals(draft, read(editor, activity -> ((EditText) activity.findViewById(R.id.original_url)).getText().toString()));
+    }
+
+    @Test public void fourLocaleSettingsTextIsUnclippedAndEveryLineIsReachableInTheAdmittedProfile() throws Exception {
+        final String profile = InstrumentationRegistry.getArguments().getString("purlCaptureProfile");
+        assertTrue("Select a profile explicitly", profile != null && java.util.Set.of("narrow1", "narrow2", "landscape2", "wide2").contains(profile));
+        policy(false);
+        blockedPending = ScreenCaptureStore.pending(new File(context.getFilesDir(), SharedPreferencesUtils.APP_PROTECT_SCREEN_CONTENT));
+        assertTrue(blockedPending.mkdir()); Files.write(new File(blockedPending, "blocker").toPath(), new byte[]{1});
+        for (String language : new String[]{"en", "cs", "es", "ru"}) {
+            assertTrue(SharedPreferencesUtils.setAppLanguage(context, language));
+            final var settings = launch(new Intent(context, SettingsActivity.class));
+            await(() -> read(settings, Activity::hasWindowFocus), "Actual Settings focus");
+            await(() -> read(settings, activity -> {
+                final TextView label = activity.findViewById(R.id.screen_capture_switch);
+                return label.getLayout() != null && label.getHeight() > 0;
+            }), "Actual laid-out Settings label");
+            read(settings, activity -> {
+                final var cfg = activity.getResources().getConfiguration();
+                assertEquals(profile.endsWith("1") ? 1f : 2f, cfg.fontScale, .01f);
+                if ("wide2".equals(profile)) assertTrue(cfg.screenWidthDp >= 600);
+                else if ("landscape2".equals(profile)) assertTrue(cfg.screenWidthDp > cfg.screenHeightDp && cfg.screenHeightDp <= 420);
+                else assertTrue(cfg.screenWidthDp >= 320 && cfg.screenWidthDp <= 420 && cfg.screenHeightDp > cfg.screenWidthDp);
+                android.util.Log.i("PurlCaptureSupplement", "profile="+profile+" language="+language+" dp="+cfg.screenWidthDp+"x"+cfg.screenHeightDp+" font="+cfg.fontScale);
+                final Switch control = activity.findViewById(R.id.screen_capture_switch);
+                assertEquals(activity.getString(R.string.screen_capture_title), control.getText().toString());
+                assertFalse(control.isChecked()); assertTrue(control.isEnabled());
+                assertTrue(control.getHeight() >= 48*activity.getResources().getDisplayMetrics().density);
+                assertFullLayout(control);
+                assertFullLayout((TextView) activity.findViewById(R.id.screen_capture_description)); return true;
+            });
+            final Rect control = reachableCaptureControl(settings);
+            tap(control.centerX(), control.centerY());
+            await(() -> !main(ScreenCapturePolicy::isPending), "Actual failed Settings save settles");
+            await(() -> read(settings, activity -> {
+                final TextView status = activity.findViewById(R.id.screen_capture_status);
+                return status.getVisibility() == View.VISIBLE && status.getLayout() != null && status.getHeight() > 0;
+            }), "Actual laid-out failed-save status");
+            read(settings, activity -> {
+                assertTrue(ScreenCapturePolicy.didSaveFail());
+                assertFalse(((Switch) activity.findViewById(R.id.screen_capture_switch)).isChecked());
+                final TextView status = activity.findViewById(R.id.screen_capture_status);
+                assertEquals(View.VISIBLE, status.getVisibility());
+                assertEquals(activity.getString(R.string.screen_capture_save_failed), status.getText().toString());
+                assertFullLayout(status); return true;
+            });
+            final Bitmap initial = ScreenCapturePixelProbe.capture(context, "layout-"+profile+"-"+language+"-off-top");
+            assertNotNull("Off top layout capture is a required visual control", initial); initial.recycle();
+            final BitSet title = new BitSet(), description = new BitSet(), status = new BitSet();
+            boolean complete = false;
+            for (int step=0; step<32; step++) {
+                complete = read(settings, activity -> {
+                    final ScrollView scroll = scroll((View) activity.findViewById(R.id.screen_capture_description));
+                    final Rect viewport = bounds(scroll);
+                    recordVisibleLines((TextView) activity.findViewById(R.id.screen_capture_switch), viewport, title);
+                    recordVisibleLines((TextView) activity.findViewById(R.id.screen_capture_description), viewport, description);
+                    recordVisibleLines((TextView) activity.findViewById(R.id.screen_capture_status), viewport, status);
+                    return title.cardinality()==((TextView)activity.findViewById(R.id.screen_capture_switch)).getLineCount()
+                            && description.cardinality()==((TextView)activity.findViewById(R.id.screen_capture_description)).getLineCount()
+                            && status.cardinality()==((TextView)activity.findViewById(R.id.screen_capture_status)).getLineCount();
+                });
+                if (complete) break;
+                final Rect viewport = read(settings, activity -> bounds(scroll(activity.findViewById(R.id.screen_capture_description))));
+                swipeSmall(viewport); SystemClock.sleep(80);
+            }
+            assertTrue("Every complete glyph line must actually enter the scroll viewport: "+profile+"/"+language, complete);
+            final Bitmap evidence = ScreenCapturePixelProbe.capture(context, "layout-"+profile+"-"+language+"-off-status");
+            assertNotNull("Off layout capture is a required visual control", evidence); evidence.recycle();
+            close(settings); scenarios.remove(settings);
+        }
+        assertFalse("Rejected enables preserve OFF authority", SharedPreferencesUtils.isAppProtectScreenContent(context));
+    }
+
+    @Test public void bothActualCopyRoutesEmitLocalizedFeedbackAndPreserveExactClipboardBytes() throws Exception {
+        oldRealm = Realm.getDefaultConfiguration();
+        final File directory = Files.createTempDirectory(context.getCacheDir().toPath(), "p050-copy-realm-").toFile();
+        fixtureRealm = new RealmConfiguration.Builder().directory(directory).name("fixture.realm").schemaVersion(1).allowWritesOnUiThread(true).build();
+        Realm.setDefaultConfiguration(fixtureRealm);
+        for (String language : new String[]{"en", "cs", "es", "ru"}) {
+            assertTrue(SharedPreferencesUtils.setAppLanguage(context, language));
+            final String cleaned = "https://example.invalid/p050";
+            final String recordUrl = "https://example.invalid/saved-"+language;
+            final String visible = "https://example.invalid/"+language+"?x=%2f";
+            final UrlRecord record = new UrlRecord(); record.url = recordUrl; record.name = "Synthetic P050"; record.topic="P050"; record.description="Synthetic";
+            assertEquals(UrlRecordDao.SaveResult.SAVED, UrlRecordDao.create(record));
+            // AndroidX launch always clears the target task. Never launch a second scenario
+            // while claiming that the preceding scenario/Activity is retained.
+            final var host = launch(new Intent(context, MainActivity.class));
+            await(() -> read(host, Activity::hasWindowFocus), "Actual copy host focus");
+            read(host, activity -> { oldClip = clipboard(activity).getPrimaryClip(); clipTouched = true; return true; });
+            try {
+                for (boolean enabled : new boolean[]{false, true}) {
+                    policy(enabled);
+                    final String expected = enabled ? read(host, activity -> activity.getString(R.string.url_copied_private)) : cleaned;
+                    toast(host, language+"-clipboard-"+enabled, expected, cleaned, activity -> activity.startActivity(new Intent(activity, ClipboardActivity.class)
+                            .setAction(Intent.ACTION_PROCESS_TEXT).setType("text/plain").putExtra(Intent.EXTRA_PROCESS_TEXT, cleaned+"?utm_source=fixture")));
+                }
+            } finally { read(host, activity -> { restoreClip(activity); return true; }); close(host); scenarios.remove(host); }
+            for (boolean enabled : new boolean[]{false, true}) {
+                policy(enabled);
+                final var detail = launch(new Intent(context, AddressBookDetailActivity.class).putExtra(AddressBookDetailActivity.EDIT_EXISTING,true)
+                        .putExtra(AddressBookDetailActivity.EDIT_URL_DETAIL,recordUrl));
+                await(() -> read(detail, Activity::hasWindowFocus), "Actual bookmark copy focus");
+                read(detail, activity -> { oldClip = clipboard(activity).getPrimaryClip(); clipTouched = true; ((EditText)activity.findViewById(R.id.add_url)).setText(visible); return true; });
+                try {
+                    final String feedback = read(detail, activity -> activity.getString(enabled ? R.string.url_copied_private : R.string.copied_clipboard,visible));
+                    toast(detail, language+"-bookmark-"+enabled, feedback, visible, activity -> activity.findViewById(R.id.add_clipboard).performClick());
+                    assertEquals("Copy must not save the visible draft", recordUrl, UrlRecordDao.findByUrl(recordUrl).url);
+                    assertNull(UrlRecordDao.findByUrl(visible));
+                } finally { read(detail, activity -> { restoreClip(activity); return true; }); close(detail); scenarios.remove(detail); }
+            }
+        }
+    }
+
+    private void toast(ActivityScenario<Activity> host, String name, String expected, String copied, java.util.function.Consumer<Activity> action) throws Exception {
+        SystemClock.sleep(2300); // Prior LENGTH_SHORT toast must finish before an identical generic message is selected.
+        await(() -> read(host, Activity::hasWindowFocus), "Foreground clipboard access");
+        read(host, activity -> { clipboard(activity).setPrimaryClip(ClipData.newPlainText("P050", "P050_NOT_COPIED")); return true; });
+        final AccessibilityEvent event = automation.executeAndWaitForEvent(() -> BoundedActivityAction.onActivity(host, action::accept),
+                candidate -> candidate.getEventType()==AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
+                        && context.getPackageName().contentEquals(candidate.getPackageName()==null ? "" : candidate.getPackageName())
+                        && "android.widget.Toast".contentEquals(candidate.getClassName()==null ? "" : candidate.getClassName())
+                        && candidate.getText().stream().anyMatch(text -> text != null && expected.contentEquals(text)), 8000);
+        try {
+            assertTrue(event.getText().stream().anyMatch(text -> text != null && expected.contentEquals(text)));
+            await(() -> read(host, activity -> activity.hasWindowFocus() && clipboard(activity).getPrimaryClip()!=null
+                    && copied.contentEquals(clipboard(activity).getPrimaryClip().getItemAt(0).getText())), "Actual exact clipboard result");
+            SystemClock.sleep(150);
+            final Bitmap screen = ScreenCapturePixelProbe.capture(context, "toast-"+name);
+            assertNotNull("Actual system Toast evidence must be captured", screen); screen.recycle();
+            write("toast-"+name+".txt", "package="+event.getPackageName()+"\nclass="+event.getClassName()+"\ntext="+expected+"\n");
+        } finally { event.recycle(); }
+    }
+
+    private void overview(ActivityScenario<Activity> editor, int task, int color, boolean visible, String name) throws Exception {
+        await(() -> read(editor, Activity::hasWindowFocus), "Editor foreground before Overview");
+        final ActivityManager manager = (ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE);
+        final long ownTasks = manager.getAppTasks().stream().filter(item -> item.getTaskInfo().topActivity!=null).count();
+        assertEquals("Recents fixture must have one live owned task", 1, ownTasks);
+        assertTrue(manager.getAppTasks().stream().anyMatch(item -> item.getTaskInfo().id==task && item.getTaskInfo().topActivity!=null));
+        final var home = context.getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),0);
+        assertNotNull(home); final String launcher = home.activityInfo.packageName;
+        key(KeyEvent.KEYCODE_APP_SWITCH);
+        await(() -> !read(editor, Activity::hasWindowFocus) && overviewCard(launcher)!=null, "Actual launcher Overview and owned card admission (missing is not capture proof)");
+        // Let actual Overview animation settle before fixing card bounds or counting absence.
+        SystemClock.sleep(1000);
+        final Rect card = overviewCard(launcher); assertNotNull(card);
+        int last = -1, consecutive = 0; boolean observed = false;
+        final long deadline = SystemClock.elapsedRealtime()+5000;
+        while (SystemClock.elapsedRealtime()<deadline) {
+            final Rect current = overviewCard(launcher);
+            assertEquals("The same admitted owned card stays visible", card, current);
+            final Bitmap capture = croppedCapture(card,name);
+            try {
+                last = colored(capture,color);
+                consecutive = ((visible && last>40) || (!visible && last==0)) ? consecutive+1 : 0;
+                if (consecutive >= 3) { observed=true; break; }
+            }
+            finally { capture.recycle(); }
+            SystemClock.sleep(80);
+        }
+        assertTrue("Actual owned thumbnail control "+name+" visible="+visible+" pixels="+last,observed);
+        assertEquals(task,(int)read(editor,Activity::getTaskId));
+        write(name+".txt","task="+task+" launcher="+launcher+" card="+card.toShortString()+" markerPixels="+last+" visible="+visible+"\n");
+    }
+    private Rect overviewCard(String launcher) {
+        final AccessibilityNodeInfo root = automation.getRootInActiveWindow(); if (root==null) return null;
+        try {
+            if (!launcher.contentEquals(root.getPackageName()==null?"":root.getPackageName())) return null;
+            final var panels = root.findAccessibilityNodeInfosByViewId(launcher+":id/overview_panel");
+            boolean overview=false; Rect area=null;
+            for(var panel:panels) { try { if(panel.isVisibleToUser()) { overview=true; area=new Rect();panel.getBoundsInScreen(area); } } finally { panel.recycle(); } }
+            if(!overview || area==null || area.isEmpty()) return null;
+            final var owners=root.findAccessibilityNodeInfosByText(context.getString(R.string.app_name));
+            Rect result=null;
+            for(var owner:owners) {
+                AccessibilityNodeInfo current=AccessibilityNodeInfo.obtain(owner);
+                try {
+                    for(int depth=0;current!=null && depth<5;depth++) {
+                        final Rect candidate=new Rect();current.getBoundsInScreen(candidate);
+                        if(current.isVisibleToUser() && !((launcher+":id/overview_panel").equals(current.getViewIdResourceName()))
+                                && candidate.width()>area.width()/3 && candidate.height()>area.height()/3
+                                && candidate.width() < area.width() && candidate.height() < area.height() && area.contains(candidate)) {
+                            if (result != null && !result.equals(candidate)) throw new AssertionError("Owned Overview card is ambiguous");
+                            result=candidate;break;
+                        }
+                        final AccessibilityNodeInfo parent=current.getParent();current.recycle();current=parent;
+                    }
+                } finally { if(current!=null)current.recycle();owner.recycle(); }
+            }
+            return result;
+        } finally { root.recycle(); }
+    }
+    private void bringBack(ActivityScenario<Activity> editor) throws Exception {
+        context.startActivity(new Intent(context,PurlActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        await(() -> read(editor,Activity::hasWindowFocus),"Return to existing owned editor task");
+    }
+    private TextView addMarker(Activity activity) {
+        final var marker=new TextView(activity); marker.setTextColor(Color.WHITE); marker.setTextSize(20);
+        final int height=(int)(90*activity.getResources().getDisplayMetrics().density);
+        ((FrameLayout)activity.findViewById(android.R.id.content)).addView(marker,new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,height)); return marker;
+    }
+    private void mark(ActivityScenario<Activity> editor,TextView marker,int color,String text) {
+        read(editor,activity -> { marker.setBackgroundColor(color);marker.setText(text);assertTrue(marker.isShown());return true; });
+    }
+    private Bitmap croppedCapture(Rect card,String name) throws Exception {
+        final Bitmap full=automation.takeScreenshot();assertNotNull("Overview capture itself must work",full);
+        try {
+            assertTrue(new Rect(0,0,full.getWidth(),full.getHeight()).contains(card));
+            final Bitmap subset=Bitmap.createBitmap(full,card.left,card.top,card.width(),card.height());
+            final Bitmap crop=subset == full ? full.copy(Bitmap.Config.ARGB_8888, false) : subset;
+            assertNotNull(crop);
+            boolean returned = false;
+            try {
+                try(FileOutputStream out=new FileOutputStream(new File(evidence(),name+".png"))) { assertTrue(crop.compress(Bitmap.CompressFormat.PNG,100,out)); }
+                returned = true; return crop;
+            } finally { if (!returned) crop.recycle(); }
+        } finally { full.recycle(); }
+    }
+    private static int colored(Bitmap bitmap,int expected) {
+        int count=0;for(int y=0;y<bitmap.getHeight();y+=2)for(int x=0;x<bitmap.getWidth();x+=2) {
+            final int pixel=bitmap.getPixel(x,y);if(Math.abs(Color.red(pixel)-Color.red(expected))<8
+                    && Math.abs(Color.green(pixel)-Color.green(expected))<8 && Math.abs(Color.blue(pixel)-Color.blue(expected))<8)count++;
+        } return count;
+    }
+    private static void assertFullLayout(TextView view) {
+        final Layout layout=view.getLayout();assertNotNull(layout);assertEquals(view.getText().length(),layout.getLineEnd(layout.getLineCount()-1));
+        assertTrue("Full layout height belongs to the TextView",layout.getHeight()+view.getTotalPaddingTop()+view.getTotalPaddingBottom()<=view.getHeight()+1);
+        for(int line=0;line<layout.getLineCount();line++) { assertEquals(0,layout.getEllipsisCount(line));assertTrue(layout.getLineLeft(line)>=-1);assertTrue(layout.getLineRight(line)<=layout.getWidth()+1); }
+    }
+    private static void recordVisibleLines(TextView view,Rect viewport,BitSet seen) {
+        final Rect visible = new Rect();
+        if (!view.getGlobalVisibleRect(visible) || !visible.intersect(viewport)) return;
+        final int[] location=new int[2];view.getLocationOnScreen(location);final Layout layout=view.getLayout();
+        final int top=location[1]+view.getTotalPaddingTop()-view.getScrollY();
+        for(int line=0;line<layout.getLineCount();line++)if(top+layout.getLineTop(line)>=visible.top && top+layout.getLineBottom(line)<=visible.bottom)seen.set(line);
+    }
+    private static ScrollView scroll(View view) { for(int depth=0;view!=null && depth<12;depth++) { if(view instanceof ScrollView)return(ScrollView)view;view=view.getParent() instanceof View?(View)view.getParent():null; } throw new AssertionError("Actual Settings ScrollView missing"); }
+    private Rect reachableCaptureControl(ActivityScenario<Activity> settings) {
+        // The capture group is the FIRST child of Settings' ScrollView. Its switch may
+        // initially be clipped by saved/focus scroll or the selected large-font viewport.
+        // Return to the native scroll start before tapping; do not confuse clipping with
+        // an unavailable control. Later glyph tracking still starts at the title.
+        for (int step = 0; step < 12; step++) {
+            final boolean atStart = read(settings, activity -> scroll(activity.findViewById(R.id.screen_capture_switch)).getScrollY() == 0);
+            if (atStart) break;
+            swipeSmall(read(settings, activity -> bounds(scroll(activity.findViewById(R.id.screen_capture_switch)))), false);
+            SystemClock.sleep(80);
+        }
+        return read(settings, activity -> {
+            final Switch control = activity.findViewById(R.id.screen_capture_switch);
+            assertEquals("Bounded native scrolling reaches the first Settings group", 0, scroll(control).getScrollY());
+            final Rect visible = bounds(control);
+            assertTrue(visible.intersect(bounds(scroll(control))));
+            final int target = (int)Math.ceil(48 * activity.getResources().getDisplayMetrics().density);
+            assertTrue("An actual >=48dp touch region is visible", visible.width() >= target && visible.height() >= target);
+            assertTrue(control.isEnabled()); return visible;
+        });
+    }
+    private void swipeSmall(Rect viewport) { swipeSmall(viewport, true); }
+    private void swipeSmall(Rect viewport, boolean forward) {
+        final float x=viewport.centerX();
+        final float inset=Math.min(20,viewport.height()/5), shift=Math.max(12,Math.min(viewport.height()/3,70));
+        final float from=forward ? viewport.bottom-inset : viewport.top+inset, to=from+(forward ? -shift : shift);
+        final long down=SystemClock.uptimeMillis();touch(down,MotionEvent.ACTION_DOWN,x,from);
+        for(int step=1;step<=5;step++){SystemClock.sleep(30);touch(down,MotionEvent.ACTION_MOVE,x,from+(to-from)*step/5);}
+        SystemClock.sleep(120);touch(down,MotionEvent.ACTION_MOVE,x,to);touch(down,MotionEvent.ACTION_UP,x,to);
+    }
+    private void tap(float x,float y) { final long down=SystemClock.uptimeMillis();touch(down,MotionEvent.ACTION_DOWN,x,y);touch(down,MotionEvent.ACTION_UP,x,y); }
+    private void touch(long down,int action,float x,float y) { final var event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,x,y,0);event.setSource(InputDevice.SOURCE_TOUCHSCREEN);try { assertTrue(automation.injectInputEvent(event,true)); }finally{event.recycle();} }
+    private void key(int code){InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(code);}
+    private static Rect bounds(View view){final Rect bounds=new Rect();assertTrue(view.getGlobalVisibleRect(bounds));return bounds;}
+    private static ClipboardManager clipboard(Activity activity){return(ClipboardManager)activity.getSystemService(Context.CLIPBOARD_SERVICE);}
+    private void restoreClip(Activity activity){if(oldClip!=null)clipboard(activity).setPrimaryClip(oldClip);else if(Build.VERSION.SDK_INT>=28)clipboard(activity).clearPrimaryClip();else clipboard(activity).setPrimaryClip(ClipData.newPlainText("",""));clipTouched=false;}
+    private void policy(boolean enabled)throws Exception {assertTrue(main(() -> ScreenCapturePolicy.requestChange(context,enabled)));await(() -> !main(ScreenCapturePolicy::isPending),"Policy worker settles");assertFalse(main(ScreenCapturePolicy::didSaveFail));assertEquals(enabled,SharedPreferencesUtils.isAppProtectScreenContent(context));}
+    private ActivityScenario<Activity> launch(Intent intent){final ActivityScenario<Activity> scenario=ActivityScenario.launch(intent);scenarios.add(scenario);return scenario;}
+    private static <T>T read(ActivityScenario<Activity> scenario,Function<Activity,T> query){final var value=new AtomicReference<T>();BoundedActivityAction.onActivity(scenario,activity -> value.set(query.apply(activity)));return value.get();}
+    private static <T>T main(Callable<T> query){
+        final var task=new FutureTask<T>(query);final var handler=new Handler(Looper.getMainLooper());assertTrue(handler.post(task));
+        try{return task.get(5,TimeUnit.SECONDS);}
+        catch(InterruptedException interrupted){Thread.currentThread().interrupt();throw new AssertionError("Interrupted main action",interrupted);}
+        catch(TimeoutException timeout){throw new AssertionError("Bounded main action",timeout);}
+        catch(ExecutionException failure){final var cause=failure.getCause();if(cause instanceof Error)throw(Error)cause;if(cause instanceof RuntimeException)throw(RuntimeException)cause;throw new AssertionError("Main action failed",cause);}
+        finally{task.cancel(false);handler.removeCallbacks(task);}
+    }
+    private static void close(ActivityScenario<Activity> scenario){BoundedActivityAction.finishBeforeClose(scenario).close();scenario.close();}
+    private static void await(BooleanSupplier condition,String label)throws Exception{final long until=SystemClock.elapsedRealtime()+5000;while(SystemClock.elapsedRealtime()<until){if(condition.getAsBoolean())return;SystemClock.sleep(40);}fail(label);}
+    private File evidence(){final File directory=new File(context.getCacheDir(),"p050-supplemental-evidence");assertTrue(directory.isDirectory()||directory.mkdir());return directory;}
+    private void write(String name,String text)throws Exception{Files.write(new File(evidence(),name).toPath(),text.getBytes(StandardCharsets.UTF_8));}
+}

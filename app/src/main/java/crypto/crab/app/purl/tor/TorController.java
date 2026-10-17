@@ -18,7 +18,10 @@ import net.freehaven.tor.control.TorControlConnection;
 import org.torproject.jni.TorService;
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.Proxy;
+import java.util.Objects;
 import java.net.Socket;
 import java.util.HashSet;
 import java.util.Set;
@@ -38,15 +41,41 @@ public final class TorController {
         public final long generation;
         private final long verifiedAt;
         private final OkHttpClient client;
+        private final InetSocketAddress endpoint;
 
         private Snapshot(final State state, final Failure failure, final long generation,
                          final long verifiedAt, final OkHttpClient client) {
+            this(state, failure, generation, verifiedAt, client, null);
+        }
+
+        // Package-local construction is used by pure transport-identity regression tests.
+        Snapshot(final State state, final Failure failure, final long generation,
+                 final long verifiedAt, final OkHttpClient client, final InetSocketAddress endpoint) {
             this.state = state;
             this.failure = failure;
             this.generation = generation;
             this.verifiedAt = verifiedAt;
             this.client = client;
+            this.endpoint = endpoint;
         }
+    }
+
+    /** One verified transport capture; refreshed observations of the same transport remain valid. */
+    public static final class ReadyRoute {
+        private final TorController owner;
+        public final long generation;
+        public final InetSocketAddress endpoint;
+        private final OkHttpClient client;
+
+        private ReadyRoute(TorController owner, Snapshot snapshot, InetSocketAddress endpoint) {
+            this.owner = owner;
+            this.generation = snapshot.generation;
+            this.endpoint = endpoint;
+            this.client = snapshot.client;
+        }
+
+        public OkHttpClient client() { return client; }
+        public boolean isCurrent() { return owner.isCurrent(this); }
     }
 
     public interface Listener {
@@ -112,7 +141,7 @@ public final class TorController {
     // All fields below, and all probe leases, belong to the main thread.
     private boolean started;
     private boolean backendBound;
-    private boolean closed;
+    private volatile boolean closed;
     private boolean controlSeen;
     private long attemptStartedAt;
     private Thread worker;
@@ -218,6 +247,32 @@ public final class TorController {
         return snapshot.client;
     }
 
+    /** Pure readiness read. It never binds, retries, stops or starts the native engine. */
+    public ReadyRoute requireReadyRoute() throws IOException {
+        final var snapshot = current;
+        if (closed || snapshot.state != State.READY || snapshot.client == null
+                || snapshot.generation < 0 || !isFresh(snapshot)) throw new IOException("Tor route unavailable");
+        final var endpoint = numericEndpoint(snapshot.endpoint);
+        final var proxy = snapshot.client.proxy();
+        if (proxy == null || proxy.type() != Proxy.Type.SOCKS
+                || !endpoint.equals(proxy.address())) throw new IOException("Tor route mismatch");
+        return new ReadyRoute(this, snapshot, endpoint);
+    }
+
+    /** Request/broker-thread gate; no Handler posts or controller mutation during watchdog checks. */
+    public boolean isCurrent(final ReadyRoute route) {
+        final var snapshot = current;
+        return route != null && route.owner == this && !closed && snapshot.state == State.READY
+                && isFresh(snapshot) && snapshot.generation == route.generation
+                && snapshot.client == route.client && Objects.equals(snapshot.endpoint, route.endpoint);
+    }
+
+    private static InetSocketAddress numericEndpoint(InetSocketAddress endpoint) throws IOException {
+        if (endpoint == null || endpoint.isUnresolved() || endpoint.getPort() < 1
+                || !endpoint.getAddress().isLoopbackAddress()) throw new IOException("Tor endpoint unavailable");
+        return new InetSocketAddress(InetAddress.getByAddress(endpoint.getAddress().getAddress()), endpoint.getPort());
+    }
+
     private boolean isFresh(final Snapshot snapshot) {
         return clock.elapsedRealtime() - snapshot.verifiedAt < timing.freshnessMs;
     }
@@ -313,7 +368,7 @@ public final class TorController {
                 return;
             }
             main.removeCallbacks(startupDeadline);
-            publish(new Snapshot(State.READY, null, probes.generation(), clock.elapsedRealtime(), readyClient));
+            publish(new Snapshot(State.READY, null, probes.generation(), clock.elapsedRealtime(), readyClient, clientEndpoint));
             if (!listeners.isEmpty()) schedulePoll(timing.pollIntervalMs);
         } else if (current.state == State.READY) {
             fail(Failure.UNAVAILABLE);

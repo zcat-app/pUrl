@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_visit_connecting_phase">Connecting: %1$s</string>
+    <string name="i2p_visit_observed_phase">Observed stage: %1$s</string>
+    <string name="i2p_phase_none">No active preparation</string>
+    <string name="i2p_phase_unknown">Waiting for a startup observation</string>
+    <string name="i2p_phase_private_worker">Preparing private I2P worker</string>
+    <string name="i2p_phase_router_state">Checking router state</string>
+    <string name="i2p_phase_naming">Reading trusted names</string>
+    <string name="i2p_phase_bootstrap">Verifying bootstrap</string>
+    <string name="i2p_phase_cached_peers">Using accepted cached peers</string>
+    <string name="i2p_phase_peers">Checking peer availability</string>
+    <string name="i2p_phase_client">Connecting the I2P client</string>
+    <string name="i2p_phase_tunnels">Establishing tunnels</string>
+</resources>

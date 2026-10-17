@@ -195,4 +195,37 @@ public class ArchiveDocumentTest {
         assertThrows(InterruptedIOException.class, () -> ArchiveDocument.read(new ByteArrayInputStream(bytes), () -> checks.incrementAndGet() > 8));
         assertTrue(checks.get() > 8);
     }
+    private static final String ONION = "pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion";
+    @Test public void originalAbsoluteAndSchemeRelativeAuthoritiesCannotBecomeHiddenAliases() throws Exception {
+        String encoded = "%70" + ONION.substring(1);
+        String unicodeSuffix = ONION.replace(".onion", ".\uff4f\uff4e\uff49\uff4f\uff4e");
+        var result = html("<a href='http://" + encoded + "/'>Encoded</a>"
+                + "<a href='//" + encoded + "/'>Relative encoded</a>"
+                + "<a href='http://" + unicodeSuffix + "/'>Unicode suffix</a>"
+                + "<a href='//" + ONION.replace(".onion", "\u3002onion") + "/'>Unicode dot</a>"
+                + "<a href='https://%73aved.invalid/'>Ordinary host escape</a>");
+        assertTrue(result.links.isEmpty()); assertEquals(5, result.omitted);
+    }
+    @Test public void invalidSavedOriginAndFirstBaseNeverAuthorizeRelativeLinks() throws Exception {
+        String encoded = "%70" + ONION.substring(1);
+        var origin = parse(archive("<a href='relative'>Unknown</a><a href='https://good.invalid/'>Absolute</a>",
+                "http://" + encoded + "/saved"));
+        assertEquals(1, origin.links.size()); assertEquals(1, origin.omitted);
+        var base = html("<base href='//" + encoded + "/'><a href='relative'>Unknown</a>"
+                + "<a href='http://" + ONION + "/known'>Known</a>");
+        assertEquals(1, base.links.size()); assertEquals(1, base.omitted);
+        assertEquals("http://" + ONION + "/known", base.links.get(0).url);
+    }
+    @Test public void localIndexPreservesValidOnionI2pIdnAndEscapedNonHostBytes() throws Exception {
+        var result = html("<a href='http://" + ONION + "/a%2Fb?q=%70#part'>Onion</a>"
+                + "<a href='//example.i2p/a%2Fb?q=%70#part'>Unsupported local entry</a>"
+                + "<a href='https://bücher.invalid/a%2Fb?q=%70#part'>IDN</a>"
+                + "<a href='?q=%70#part'>Query-only</a>");
+        assertEquals(4, result.links.size()); assertEquals(0, result.omitted);
+        assertEquals("http://" + ONION + "/a%2Fb?q=%70#part", result.links.get(0).url);
+        assertEquals("https://example.i2p/a%2Fb?q=%70#part", result.links.get(1).url);
+        assertEquals("https://xn--bcher-kva.invalid/a%2Fb?q=%70#part", result.links.get(2).url);
+        assertEquals("https://saved.invalid/folder/page?q=%70#part", result.links.get(3).url);
+    }
+
 }

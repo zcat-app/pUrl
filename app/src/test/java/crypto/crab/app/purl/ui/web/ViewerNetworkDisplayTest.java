@@ -1,0 +1,65 @@
+package crypto.crab.app.purl.ui.web;
+
+import static org.junit.Assert.*;
+import org.junit.Test;
+import crypto.crab.app.purl.tor.TorController;
+
+public class ViewerNetworkDisplayTest {
+    @Test public void torEngineReadyCannotStandInForCurrentViewerLeaseAndTransport() {
+        assertEquals(ViewerNetworkDisplay.Stage.PREPARING, stage(true, true, false, true, false));
+        assertEquals(ViewerNetworkDisplay.Stage.CONNECTING, stage(true, true, true, false, false));
+        assertEquals(ViewerNetworkDisplay.Stage.READY, stage(true, true, true, true, false));
+        assertEquals(ViewerNetworkDisplay.Stage.BLOCKED, stage(true, true, true, true, true));
+        assertEquals(ViewerNetworkDisplay.Stage.CONNECTING, stage(true, false, false, false, false));
+    }
+
+    @Test public void directAdmissionNeverBecomesRoutinePreparingReadyOrEndingStage() {
+        for (final var availability : NativeFormProxyCoordinator.Availability.values()) {
+            final var result = ViewerNetworkDisplay.stage(false, TorController.State.STARTING, false, false, false, availability);
+            assertEquals(availability == NativeFormProxyCoordinator.Availability.QUARANTINED
+                    || availability == NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED
+                    ? ViewerNetworkDisplay.Stage.BLOCKED : ViewerNetworkDisplay.Stage.DIRECT, result);
+        }
+        assertEquals(ViewerNetworkDisplay.Stage.BLOCKED, stage(false, false, false, false, true));
+    }
+
+    @Test public void retirementAndAmbiguousRetirementAreDistinctEvenWhenEngineReady() {
+        for (final var availability : new NativeFormProxyCoordinator.Availability[]{
+                NativeFormProxyCoordinator.Availability.CLEARING, NativeFormProxyCoordinator.Availability.RETIRING})
+            assertEquals(ViewerNetworkDisplay.Stage.RETIRING,
+                    ViewerNetworkDisplay.stage(true, TorController.State.READY, false, true, false, availability));
+        for (final var availability : new NativeFormProxyCoordinator.Availability[]{
+                NativeFormProxyCoordinator.Availability.QUARANTINED, NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED})
+            assertEquals(ViewerNetworkDisplay.Stage.BLOCKED,
+                    ViewerNetworkDisplay.stage(true, TorController.State.READY, false, true, false, availability));
+        assertEquals(ViewerNetworkDisplay.Stage.BLOCKED,
+                ViewerNetworkDisplay.stage(true, TorController.State.FAILED, true, true, false, NativeFormProxyCoordinator.Availability.READY));
+    }
+
+    @Test public void i2pEngineReadinessCannotGreenAViewerWithoutItsOwnLease() {
+        assertEquals(ViewerNetworkDisplay.Stage.CONNECTING, i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State.CONNECTING, false, false));
+        assertEquals(ViewerNetworkDisplay.Stage.PREPARING, i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State.PREPARING_VIEWER, false, false));
+        assertEquals(ViewerNetworkDisplay.Stage.READY, i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State.PREPARING_VIEWER, true, false));
+        assertEquals(ViewerNetworkDisplay.Stage.BLOCKED, i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State.PREPARING_VIEWER, true, true));
+    }
+
+    @Test public void i2pStopAmbiguityAndVerifiedOffOverrideStaleRendererReadiness() {
+        for (boolean staleLease : new boolean[]{false, true}) {
+            assertEquals(ViewerNetworkDisplay.Stage.RETIRING, i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State.STOPPING, staleLease, false));
+            assertEquals(ViewerNetworkDisplay.Stage.BLOCKED, i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State.BLOCKED, staleLease, false));
+            assertEquals(ViewerNetworkDisplay.Stage.OFF, i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State.OFF, staleLease, false));
+            assertEquals(ViewerNetworkDisplay.Stage.NOT_STARTED, i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State.UNSTARTED, staleLease, false));
+        }
+        assertEquals(ViewerNetworkDisplay.Stage.BLOCKED, i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State.UNSTARTED, false, true));
+    }
+
+    private ViewerNetworkDisplay.Stage i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State state,
+                                           boolean lease, boolean refused) {
+        return ViewerNetworkDisplay.i2pStage(state, lease, refused);
+    }
+
+    private ViewerNetworkDisplay.Stage stage(boolean tor, boolean ready, boolean lease, boolean transport, boolean failure) {
+        return ViewerNetworkDisplay.stage(tor, ready ? TorController.State.READY : TorController.State.STARTING,
+                lease, transport, failure, NativeFormProxyCoordinator.Availability.READY);
+    }
+}

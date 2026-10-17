@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_visit_connecting_phase">Подключение: %1$s</string>
+    <string name="i2p_visit_observed_phase">Наблюдаемый этап: %1$s</string>
+    <string name="i2p_phase_none">Нет активной подготовки</string>
+    <string name="i2p_phase_unknown">Ожидание наблюдения за запуском</string>
+    <string name="i2p_phase_private_worker">Подготовка отдельного процесса I2P</string>
+    <string name="i2p_phase_router_state">Проверка состояния маршрутизатора</string>
+    <string name="i2p_phase_naming">Чтение доверенных имён</string>
+    <string name="i2p_phase_bootstrap">Проверка загрузочных данных</string>
+    <string name="i2p_phase_cached_peers">Использование принятых узлов из кеша</string>
+    <string name="i2p_phase_peers">Проверка доступности узлов</string>
+    <string name="i2p_phase_client">Подключение клиента I2P</string>
+    <string name="i2p_phase_tunnels">Создание туннелей</string>
+</resources>

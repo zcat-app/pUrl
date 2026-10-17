@@ -1,0 +1,48 @@
+{
+  "verdict": "APPROVE",
+  "reviewer_run_id": "/root/i2p_offline_gate_review",
+  "model": "gpt-6-astra",
+  "reasoning_effort": "high",
+  "fresh_context": true,
+  "base": "d2385d2fa7cdce7225a326d4188f84b029fd0dcc",
+  "diff_sha256": "d781a643e0166ffb4fe5b0db9c77ef0fae83eeec716cedc2038f187fb8fc22c0",
+  "scope": "P-046 first offline API26/API36 library/context discriminator only; full network acceptance unchecked",
+  "reviewed_files": {
+    "AGENTS.md": "50c37576ca6123196049ca5ff1062093a506c78efbfb944fda5301c127a956f4",
+    "docs/plan/tickets/P-046-embedded-i2p-feasibility.md": "2073c2b2469c611c99111ebd4a65e12351058dc3ec16c23bf4fee304e173928c",
+    "docs/process/local-testing.md": "11deb251ea73b36e48daef248741d583dff45ffab4e12b0c57ef4fdf4e8ff8d6",
+    "scripts/test-local.sh": "82c3cb895a51e8596f7608abc32260c8596321ae84bad11ba6ad473a9942b476",
+    "scripts/tests/test-local-runner.py": "d55a18a11737736871d93f3ad3482c025ab247a36f19d1639a6f49d684d5c079",
+    "scripts/test-i2p-feasibility.init.gradle": "abd9d0d1a7ac5017664f3a4a2da86336d66f13003a246026eab4ea9dfaccf15b",
+    "app/src/i2pFeasibility/AndroidManifest.xml": "88a34adc9e36016b5ba9786c9d3f4bb6a26d85fc87c232dffecdd2a97c0b4f23",
+    "app/src/i2pFeasibility/README.md": "c332d966455b9230af65c98aa0dec5c1cee16816239d505c74755d9cd6e9a363",
+    "app/src/i2pFeasibility/androidTest/java/crypto/crab/app/purl/i2pfeasibility/I2pOfflineCompatibilityTest.java": "d3085ebe49e33fc9896032c59661290776f36dea9de727dded67564e3847f1ca",
+    "app/src/i2pFeasibility/assets/i2p-offline/clients.config": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/src/i2pFeasibility/assets/i2p-offline/hosts.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/src/i2pFeasibility/assets/i2p-offline/router.config": "8291b9c6ebbd65b1b736d4337337e04e197a9f853a36dab1c6b73ec4c90d713f",
+    "app/src/i2pFeasibility/diagnostic/java/crypto/crab/app/purl/i2pfeasibility/I2pOfflineProbe.java": "27b587c336d8fdb42bf10492e0f7aecc2149fe42c0da070da4fe27a7aafc8260",
+    "app/src/i2pFeasibility/diagnostic/java/crypto/crab/app/purl/i2pfeasibility/I2pOfflineProbeActivity.java": "933b6a207347bd396aa1bd900bd635df29559890fbef0c974abec3d06fa4d298",
+    "app/src/i2pFeasibility/diagnostic/java/crypto/crab/app/purl/i2pfeasibility/I2pOfflineProbeService.java": "a989feee2303bd2e0f7ab9a422c073575975d72b64e24979224547d8d533ca11",
+    "app/src/i2pFeasibility/res/values/strings.xml": "2d0296adc20bebdd156be2425c8f805fa99e4070ad7e525d4b20d64868660b54"
+  },
+  "findings": [],
+  "required_checks_missing": [],
+  "reviewer_checks": {
+    "packet_and_snapshot_hashes": "pass",
+    "four_actual_jar_hashes": "pass",
+    "eleven_upstream_source_hashes": "pass",
+    "normal_three_apk_hashes_and_exclusion": "pass",
+    "device_xml_and_receipts": "inspected, API26/API36 exact 1 pass each",
+    "bash_n": "pass",
+    "shellcheck": "pass",
+    "git_diff_check": "pass",
+    "optional_runner_fixture_rerun": "environment-limited: sandbox systemd user-bus denied; supplied 5/5 + 6/6 records inspected"
+  },
+  "report_sha256": "49523f4c80f4e92fbcfdbed754a995f4f0e6dcd027b1ae99c42f130554c88537",
+  "scope_limits": [
+    "no full P-046 completion",
+    "no real I2P route/readiness/privacy/TLS evidence",
+    "no graceful Stop or actual parent-process-death proof",
+    "no SPEC change or production dependency adoption"
+  ]
+}

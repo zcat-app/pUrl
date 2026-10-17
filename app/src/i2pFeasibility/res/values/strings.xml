@@ -1,0 +1,4 @@
+<resources>
+    <!-- English-only opt-in diagnostic; excluded from normal APKs. -->
+    <string name="p046_offline_diagnostic" translatable="false">P-046 offline compatibility diagnostic</string>
+</resources>

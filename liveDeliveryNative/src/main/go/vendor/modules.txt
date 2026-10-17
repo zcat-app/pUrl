@@ -1,0 +1,73 @@
+# github.com/klauspost/compress v1.17.11
+## explicit; go 1.21
+github.com/klauspost/compress/flate
+github.com/klauspost/compress/internal/godebug
+github.com/klauspost/compress/zip
+# github.com/psanford/wormhole-william v0.0.0 => ./core
+## explicit; go 1.26.0
+github.com/psanford/wormhole-william/internal/crypto
+github.com/psanford/wormhole-william/rendezvous
+github.com/psanford/wormhole-william/rendezvous/internal/msgs
+github.com/psanford/wormhole-william/version
+github.com/psanford/wormhole-william/wordlist
+github.com/psanford/wormhole-william/wormhole
+# golang.org/x/crypto v0.57.0
+## explicit; go 1.26.0
+golang.org/x/crypto/hkdf
+golang.org/x/crypto/internal/alias
+golang.org/x/crypto/internal/poly1305
+golang.org/x/crypto/nacl/secretbox
+golang.org/x/crypto/salsa20/salsa
+# golang.org/x/mobile v0.0.0-20260908204917-8b95e45f8d3e
+## explicit; go 1.26.0
+golang.org/x/mobile/bind
+golang.org/x/mobile/bind/java
+golang.org/x/mobile/bind/seq
+golang.org/x/mobile/internal/importers
+golang.org/x/mobile/internal/importers/java
+golang.org/x/mobile/internal/importers/objc
+golang.org/x/mobile/internal/mobileinit
+# golang.org/x/mod v0.41.0
+## explicit; go 1.26.0
+golang.org/x/mod/semver
+# golang.org/x/sync v0.23.0
+## explicit; go 1.26.0
+golang.org/x/sync/errgroup
+# golang.org/x/sys v0.48.0
+## explicit; go 1.26.0
+golang.org/x/sys/cpu
+# golang.org/x/tools v0.50.0
+## explicit; go 1.26.0
+golang.org/x/tools/go/ast/edge
+golang.org/x/tools/go/ast/inspector
+golang.org/x/tools/go/gcexportdata
+golang.org/x/tools/go/packages
+golang.org/x/tools/go/types/objectpath
+golang.org/x/tools/internal/aliases
+golang.org/x/tools/internal/event
+golang.org/x/tools/internal/event/core
+golang.org/x/tools/internal/event/keys
+golang.org/x/tools/internal/event/label
+golang.org/x/tools/internal/gcimporter
+golang.org/x/tools/internal/gocommand
+golang.org/x/tools/internal/moremaps
+golang.org/x/tools/internal/packagesinternal
+golang.org/x/tools/internal/pkgbits
+golang.org/x/tools/internal/stdlib
+golang.org/x/tools/internal/typesinternal
+golang.org/x/tools/internal/versions
+# nhooyr.io/websocket v1.8.17
+## explicit; go 1.19
+nhooyr.io/websocket
+nhooyr.io/websocket/internal/bpool
+nhooyr.io/websocket/internal/errd
+nhooyr.io/websocket/internal/util
+nhooyr.io/websocket/internal/wsjs
+nhooyr.io/websocket/internal/xsync
+nhooyr.io/websocket/wsjson
+# salsa.debian.org/vasudev/gospake2 v0.0.0-20210510093858-d91629950ad1
+## explicit
+salsa.debian.org/vasudev/gospake2
+salsa.debian.org/vasudev/gospake2/ed25519group
+salsa.debian.org/vasudev/gospake2/groups
+# github.com/psanford/wormhole-william => ./core

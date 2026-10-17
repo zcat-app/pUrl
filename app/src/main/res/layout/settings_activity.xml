@@ -69,6 +69,59 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
+            <!-- Display privacy: wrapping label and adjacent limits, reachable in the Settings scroll. -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <Switch
+                    android:id="@+id/screen_capture_switch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp"
+                    android:singleLine="false"
+                    android:text="@string/screen_capture_title"
+                    android:textColor="@color/cloud"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/screen_capture_description"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/screen_capture_description"
+                    android:textColor="@color/white"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/screen_capture_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:accessibilityLiveRegion="polite"
+                    android:textColor="@color/white"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/sharing_servers_open"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:singleLine="false"
+                android:ellipsize="none"
+                android:layout_margin="12dp"
+                android:text="@string/sharing_title" />
+
+            <Button android:id="@+id/i2p_names_open" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="48dp" android:singleLine="false"
+                android:ellipsize="none" android:layout_margin="12dp" android:text="@string/i2p_names_title" />
+
             <!-- TOR -->
             <RelativeLayout
                 android:layout_width="match_parent"

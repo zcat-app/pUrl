@@ -3,6 +3,16 @@
 This is the canonical repository guide for Codex, Claude Code, and other coding
 agents. `CLAUDE.md` imports this file. Update shared instructions here.
 
+## Git ownership
+
+pURL is a subdirectory of the parent Android monorepo. That parent repository
+is the canonical Git owner; ordinary Git commands from `pUrl/` discover it.
+Do not recreate a nested pURL `.git` directory or maintain parallel main branches.
+Legacy metadata, branch bundles and historical worktree snapshots are retained
+under ignored local recovery paths. Unfinished work stays on canonical-repository
+branches/worktrees; completed squash-integrated branches require content and
+completion checks, because ancestry alone does not establish their integration.
+
 ## Project and reference files
 
 pURL ("pure URL") is a small Java Android app that removes tracking query
@@ -54,18 +64,31 @@ explicitly changes it.
 - `app/src/main/AndroidManifest.xml`: Activities, intents, and permissions.
 - `app/src/test/`: JVM tests; `app/src/androidTest/`: device tests.
 - `gradle/libs.versions.toml`: dependency/plugin versions and aliases.
+- `liveDeliveryNative/`: ordinary source-built Go/JNI delivery dependency; its
+  presence does not enable Send/Receive or satisfy scanner/lifecycle admission.
 
 ## Build and validation
 
 Use the checked-in Gradle wrapper from the repository root. Current configuration:
-Gradle 9.8.0, AGP 9.4.1, Java 11 source/target, compile SDK 37.1, target SDK 36,
+Gradle 9.8.1, AGP 9.4.1, Java 25 source/target, compile SDK 37.1, target SDK 36,
 minimum SDK 26.
 Java source compatibility is separate from the JDK that runs Gradle.
 
 Use JDK 25 for Gradle, with an Android SDK configured through `ANDROID_HOME` or an
 untracked `local.properties`; install platform `android-37.1`. The workstation JDK
 is `/usr/lib/jvm/java-25-openjdk-amd64`; use your own installation path elsewhere.
-Gradle 9.8 supports this JDK. Realm Java 10.19 requires the module-scoped
+Gradle 9.8.1 supports this JDK. The small owned-storage native guard additionally
+requires Android NDK `29.0.14206865` (r29), built with its bundled ndk-build; no
+CMake or extra JNI framework is required. Install that NDK through the SDK or set
+`purlNdkPath` in an untracked local Gradle properties file. Do not commit a machine
+path. The owned-storage guard library contains only that guard; owned-recovery fixtures/native
+crash controls require the explicit recovery init script/property and are not
+release artifacts. The separate ordinary `liveDeliveryNative` module additionally
+requires a local Go **1.26.9** SDK, selected with `purlGoPath` in untracked Gradle
+configuration. Its offline task generates the Java bindings and JNI library for
+four ABIs using the same NDK; it refuses toolchain downloads and source drift.
+Do not commit the Go SDK, generated bindings, native binaries or machine paths.
+Realm Java 10.19 requires the module-scoped
 `android.newDsl.optOut=:app` compatibility setting; reassess it before AGP 10.
 
 ```bash
@@ -146,6 +169,63 @@ The opt-in `app/src/hiddenRoutes/` source set and `--hidden-routes` runner profi
 check synthetic SOCKS hostname admission against owned loopback fixtures (P-045).
 Its diagnostic Activity/cleartext overlay and test broker are excluded from normal
 APKs; a passing gate does not establish real onion/I2P readiness or DNS containment.
+The opt-in `app/src/i2pFeasibility/` and `--i2p-feasibility` profile (P-046)
+use the pinned ordinary relocated I2P dependency closure in a separate no-INTERNET/plain-Application diagnostic package.
+They check offline class/crypto/context/internal-client compatibility, with actual
+SDK/x86_64/4KiB admission, not real router readiness, names, native routing or Stop.
+Never distribute either diagnostic APK or treat its forced worker retirement as a
+production lifecycle guarantee. The exact owned-session rejection diagnostic
+separately proved real local-router rejection during blocked connect and mapped
+receipt validation after Binder/kernel retirement on API36/x86_64/4KiB. Its scoped
+review accepts `I2pOwnedSession` and connector ownership, not a production router
+controller or I2P Visit. Every future production terminal callback must retire
+the private process without returning; never substitute the diagnostic CAS/IPC
+cleanup path. `I2pGenerationDeadlines` is currently a single-owner policy only.
+Reviewed ordinary I2P components now include naming codec/atomic storage, generation
+ownership and Android parent-admission observations. Local trusted-name editing
+uses `I2pNamingSession` and a non-exported `I2pNamesActivity` reached explicitly from
+Settings. Add/Replace/Delete require exact confirmations; first-use setup accepts
+only a positively uninitialized empty generation and grants no routing permission.
+`I2pNamingSessionTest` covers 20 worker/transaction/refusal regressions, including the
+atomic close/idle handoff; `I2pNamesDeviceTest` exercises eight disposable-package
+UI/file/lifecycle cases and keeps its `IsolatedTorProbe` ordinary-suite exclusion.
+The current I2P completion work now connects these components to an ordinary
+`I2pController`, private `I2pPreparationService` and fixed `I2pVisitActivity`, with
+main-process observer registration and early private-process native admission.
+Production completion has fresh Astra/high round5 approval and scoped real
+phone/emulator evidence for embedded browsing, identity reuse, native admission
+and retirement. The final reviewed-phone real-page/background/fresh-Start/Stop
+check passed with saved identity/names preserved. Complete DNS isolation and
+all-device/provider support are not established; I2P debugging/archiving extensions
+remain separately gated. See
+`docs/verification/P-046-production-i2p-review/acceptance-evidence.md` for current
+checks, remaining gates and the actual review verdict.
+`SelectedPostSourceTest` covers structural extraction from saved HTML/MHT, including
+ambiguous part-base refusal; `ArchiveDocumentTest` preserves ordinary snapshot parsing.
+These checks do not verify raster sanitization, scanning, preview, Keep or Send.
+`OwnedIncomingPreparationTest` covers original registered CONTROL metadata and
+completion/source/stale/cancel/refusal separation. The excluded recovery profile's
+`OwnedReceivePreparationDeviceTest` covers original incoming native workspace
+witness and cancellation retaining2,212,552 bytes on API36/x86_64/4KiB. Its exact
+ready/ack keeps original roles observable; it grants no payload, scanner or quota
+retirement authority. Diagnostic-package admission checks are not a production-package
+runtime claim. After source-set diagnostics, use `:app:clean` before the ordinary
+rebuild and verify actual APK DEX/manifest exclusion: incremental assembly can retain
+stale diagnostic classes even when compiler source membership is correct.
+`OwnedInboundStorageProfileTest` and `OwnedInboundStorageAttemptsTest` cover
+fixed/chunk reservations and finite pre-producer request admission. The excluded
+`OwnedInboundStorageDeviceTest` checks exact32769-byte receipt/drain/abort and
+workerless recovery refusal plus a real held-file-force/injected Binder-thread
+fence ordering on API36/x86_64/4KiB. It does not establish natural client Binder
+death or Go/JNI payload delivery. Successful storage drain preserves the pending
+decision; explicit abort invalidates it. External worker/quota retirement remains
+conservative and dependent scanner/preview/Keep/Send flows stay unavailable. The
+excluded `originalDirectFileV1NativeBytesReachOriginalPhysicalStorage` method
+separately checks32769 actual Go/JNI fixed-frame bytes through the original
+Binder/Writer, the exact physical receipt and independent sender transport ACK,
+native constituent retirement and captured original storage/transfer process
+retirement. Its scoped API36/x86_64/4KiB/current155 evidence does not establish
+Tor composition, helpers, quota release, scanners or usable Send/Receive.
 The opt-in `app/src/scannerIsolation/` and `--scanner-isolation` profile (P-047)
 measure passed synthetic descriptors, private pathname/scratch access and actual
 numeric-loopback socket refusal in a non-exported isolated Service. Require the
@@ -204,7 +284,8 @@ This is not broad product coverage.
   Fragment exceptions belong in `FragmentQueryRules` with actual-host matching,
   observed examples, and regressions; otherwise preserve the fragment verbatim.
 - Tor enabled but not ready must not fall back to direct network requests.
-  Keep controller readiness and per-request gating, with the selected OkHttp client. The
+  Keep controller readiness and per-request gating, with the exact current
+  `TorController.ReadyRoute` generation, SOCKS endpoint and selected OkHttp client. The
   application-context Tor service binding and process-lifetime service are
   deliberate responses to previously reported native restart crashes. Do not
   replace them with per-Activity service shutdown without validating the lifecycle.
@@ -216,16 +297,23 @@ This is not broad product coverage.
   [P-007 measurements](docs/verification/P-007-tor-coverage.md) found native
   WebSocket/worker direct TCP attempts and WebRTC direct STUN with Tor selected,
   including unavailable-Tor state. [P-028](docs/plan/tickets/P-028-tor-containment.md)
-  makes every Tor viewer (archive viewers included) hold the SOCKS route lease before
-  online navigation, with a recoverable error and no direct fallback, and removes WebRTC at
-  document start (scripts stay off without that support). Tor scripts wait for the
+  introduced native route containment and document-start WebRTC removal. The
+  explicitly approved [P-049 contract](docs/plan/tickets/P-049-public-onion-routing.md)
+  now requires matching native leases for every online Direct/Tor renderer;
+  local imported snapshots acquire no online lease and do not start Tor. The coupled
+  production integration is still under runtime verification and independent review.
+  Keep recoverable refusal, no direct fallback and document-start WebRTC removal
+  (scripts stay off without that support). Tor scripts wait for the
   route and never start in a document committed with scripts off. Preserve these; the
   WebRTC removal is page-level. [P-041 measurements](docs/verification/P-041-tor-privacy-measurements.md)
   confirmed direct system-resolver DNS from manual page DNS-prefetch with Tor ready
   and unavailable; static hints also leaked with scripts off, and an off response
   header did not contain either measured hint mechanism. The measured native
   destination paths delivered hostnames through SOCKS; this does not contain every
-  DNS mechanism. Safe Browsing threat detection
+  DNS mechanism. [P-049 special-suffix measurements](docs/verification/P-049-special-suffix-dns.md)
+  on WebView 154 observed ordinary resolver A/AAAA questions for synthetic onion
+  and I2P hints with Tor selected, including scripts off, using a controlled SOCKS
+  fixture rather than a native circuit. Safe Browsing threat detection
   worked on both routes, but its Google/system-service lookup route remains unattributed.
 - Request-body captures use `AppRequestMatcher` and `InspectorRequestCompat` with
   the single inspector registration. Preserve consumed exact identities and UTF-8
@@ -255,7 +343,14 @@ This is not broad product coverage.
   resources, unrelated local files/providers and in-page online navigation. Native
   Links requires explicit destination/route confirmation before a separate ordinary
   browsing viewer; refusal/recovery never replays a visit. Both routes are fixed for
-  that child. This is not an isolated cookie profile or all-process offline guarantee.
+  that child. The approved P-049 ownership separates immutable committed bytes/index
+  from renderer lifetime: retain through configuration recreation, release readers
+  only after actual WebView destruction, and require Import again after loss of the
+  process-local receipt. A different-route child requires actual parent renderer
+  destruction and native retirement/clear barriers before its one-use launch receipt;
+  recovery displays retained local bytes only on explicit action. Preserve candidate
+  cancellation, bounded producer/readers/cleanup and no provider/navigation replay.
+  This is not an isolated cookie profile or all-process offline guarantee.
 - Use shared intent-extra constants. In particular, opening the viewer requires
   `WebActivity.URL_TO_LOAD_IN_WEBVIEW`; no URL selects archive-import mode.
 - Address-book objects returned by `UrlRecordDao` are detached Realm copies.
@@ -269,7 +364,7 @@ This is not broad product coverage.
 
 ## Code conventions
 
-- Keep Java 11 and the existing plain Activity/XML style: `findViewById`, static
+- Keep Java 25 and the existing plain Activity/XML style: `findViewById`, static
   helpers, and the existing `var` / `final var` conventions. Match nearby code;
   avoid introducing Kotlin, DI, ViewBinding, fragments, or ViewModels incidentally.
 - Utilities are `final`, all-static, with private constructors. Use existing

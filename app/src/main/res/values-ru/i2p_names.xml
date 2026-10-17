@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_names_title">Доверенные имена I2P</string>
+    <string name="i2p_names_back">Назад</string>
+    <string name="i2p_names_notice">Только локальное доверие. Вставленные сопоставления и их происхождение не проверены до явного принятия. Этот экран не запускает I2P и не открывает сайты. Без сброса и автоматического исправления.</string>
+    <string name="i2p_names_refresh">Обновить из хранилища</string>
+    <string name="i2p_names_list">Принятые сопоставления</string>
+    <string name="i2p_names_none">Нет</string>
+    <string name="i2p_names_edit_selected">Скопировать выбранное сопоставление в черновик</string>
+    <string name="i2p_names_name">Точное имя ASCII (.i2p)</string>
+    <string name="i2p_names_destination">Полный публичный Destination</string>
+    <string name="i2p_names_provenance">Указанное происхождение (не проверено)</string>
+    <string name="i2p_names_add">Проверить добавление</string>
+    <string name="i2p_names_replace">Проверить замену</string>
+    <string name="i2p_names_delete">Проверить удаление</string>
+    <string name="i2p_names_identity">Имя: %1$s\nDestination: %2$s\nСтандартный b32: %3$s\nПроисхождение (не проверено): %4$s</string>
+    <string name="i2p_names_confirmation">%1$s\n\nСтарое сопоставление:\n%2$s\n\nНовое сопоставление:\n%3$s\n\nПринимайте только точное сопоставление, которому доверяете. Изменение отзывает старый маршрут I2P; позже нужны новые действия Запустить и Загрузить.</string>
+    <string name="i2p_names_confirm">Явно принять это изменение</string>
+    <string name="i2p_names_cancel">Отменить это решение</string>
+    <string name="i2p_names_loading">Чтение или проверка локальных сопоставлений…</string>
+    <string name="i2p_names_local">Локальные сопоставления. Изменение черновика не даёт доверия.</string>
+    <string name="i2p_names_never">Настройка имён ещё не принята. Явно добавьте доверенное сопоставление или проверьте настройку без доверенных имён.</string>
+    <string name="i2p_names_corrupt">Запись повреждена. Она сохранена, изменения заблокированы.</string>
+    <string name="i2p_names_ambiguous">Состояние неоднозначно или остался прерванный этап записи. Ничего не удаляется, изменения заблокированы.</string>
+    <string name="i2p_names_unavailable">Хранилище недоступно. Ничего не принимается и не повторяется.</string>
+    <string name="i2p_names_busy">Хранилищем владеет другой редактор или запись. Черновик сохранён; обновите после завершения.</string>
+    <string name="i2p_names_review">Проверьте полные старое и новое сопоставления, затем явно примите или отмените.</string>
+    <string name="i2p_names_saving">Сохранение точно принятого изменения… Закрытие экрана не отменяет запись.</string>
+    <string name="i2p_names_saved">Изменение подтверждено в хранилище. Перед новым решением обновите данные.</string>
+    <string name="i2p_names_draft">Непринятый черновик. Перед изменением проверьте его снова.</string>
+    <string name="i2p_names_invalid">Недопустимое, повторное, конфликтующее, неизменённое или слишком большое сопоставление. Исходный текст не нормализуется для получения доверия.</string>
+    <string name="i2p_names_stale">Принятая основа изменилась; решение не записано. Обновите данные и примите новое явное решение.</string>
+    <string name="i2p_names_uncertain">Результат записи неизвестен, хранилище могло измениться. Старые полномочия не восстанавливаются. Явное обновление может уточнить состояние; автоматического повтора нет.</string>
+    <string name="i2p_names_close_failed">Завершение владельца записи не удалось или не подтверждено. Хранилище остаётся заблокированным в этом процессе; новый владелец не создаётся.</string>
+    <string name="i2p_names_route_blocked">Старые владельцы I2P не завершили реальное прекращение работы. Допуск отозван, сопоставление не записано. Завершите их работу, обновите данные и явно подтвердите новое решение.</string>
+    <string name="i2p_names_refresh_needed">Редактор закрыт. Обновите хранилище; решение не повторяется.</string>
+    <string name="i2p_names_generation">Поколение сопоставлений: %1$d</string>
+    <string name="i2p_names_empty_review">Проверить настройку без доверенных имён</string>
+    <string name="i2p_names_empty_consent">Начать без доверенных имён. Полные адреса .b32.i2p можно будет использовать, когда станет доступен просмотр I2P. Для читаемых имён .i2p нужны сопоставления, которым вы явно доверяете. Этот шаг сохраняет пустой список имён и не устанавливает сетевых соединений.</string>
+    <string name="i2p_names_empty_accept">Настроить</string>
+    <string name="i2p_names_empty_saved">Локальная настройка имён завершена. Ни одно читаемое имя не является доверенным. Перед следующим решением обновите данные из хранилища.</string>
+</resources>

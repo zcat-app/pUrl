@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Offline diagnostic only: no socket permission, including library declarations. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <application android:name="android.app.Application" android:allowBackup="false"
+        tools:replace="android:name,android:allowBackup">
+        <activity android:name="crypto.crab.app.purl.i2pfeasibility.I2pOfflineProbeActivity"
+            android:exported="false" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <service android:name="crypto.crab.app.purl.i2pfeasibility.I2pOfflineProbeService"
+            android:process=":i2pOfflineProbe" android:exported="false" />
+    </application>
+</manifest>

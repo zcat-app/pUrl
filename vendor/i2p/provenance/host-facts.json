@@ -1,0 +1,31 @@
+{
+  "original_total_bytes": 3994443,
+  "derived_total_bytes": 7957535,
+  "relocation": {
+    "reproducible_two_dirs": true,
+    "original_classes": 1836,
+    "mapped_classes": 55,
+    "changed_classes": 56,
+    "access": {
+      "resolved": 424,
+      "inherited_platform_enum": 3,
+      "external_public_edges": 19,
+      "package_relation_changes": 0
+    },
+    "source_provenance": {
+      "root": ".scratch/P-046-bc-source-provenance-1",
+      "manifest_sha256": "f1d37cd6834001d26e87b65e144913c1bc70954d4214e0d257605d8e89a04145",
+      "receipt_sha256": "7af539356c20a6b9f140b0289a18f6b5c95aedf3315dd8e705bc557ecb63000f",
+      "commit": "9134f808337b401e8e53c73734c81fab04280c9d",
+      "source_count": 56,
+      "limits": "Exact pinned source/license/header bytes; no source-to-binary equivalence, release/app-license approval or notice substitution.",
+      "status": "parent exact pinned receipt/hash admitted; no source-to-binary equivalence or license verdict"
+    }
+  },
+  "zip_notice_entries": {
+    "i2p": [],
+    "router": [],
+    "mstreaming": [],
+    "streaming": []
+  }
+}

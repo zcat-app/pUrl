@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.ui.preprocess;
 
+import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import static crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW;
 import static crypto.crab.app.purl.utils.ViewUtils.URL_TO_PROCESS;
 
@@ -21,6 +22,7 @@ public class OpenLinkActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ScreenCapturePolicy.attachActivity(this);
 
         final var intent = getIntent();
         if (intent != null && Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {

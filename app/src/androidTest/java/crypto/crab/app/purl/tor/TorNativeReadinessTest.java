@@ -58,14 +58,18 @@ public class TorNativeReadinessTest {
             @Override public void onServiceDisconnected(ComponentName name) { }
         };
         boolean observerBound = false;
+        final var controller = TorController.get(context);
+        final TorController.Listener readinessObserver = snapshot -> { };
         // Force the library's auto-port path; no process may silently keep using 9050.
         try (var occupied = new ServerSocket(9050, 1, InetAddress.getByAddress(new byte[]{127, 0, 0, 1}))) {
             Files.write(torrc, "DisableNetwork 0\n".getBytes(StandardCharsets.UTF_8));
             SharedPreferencesUtils.setAppUseTor(context, true);
             SharedPreferencesUtils.setAppUseSafeBrowsing(context, false);
-            final var controller = TorController.get(context);
+            // Explicit diagnostic owner: local archive viewers do not start/observe Tor.
+            controller.addListener(readinessObserver);
+            controller.start();
             final long started = SystemClock.elapsedRealtime();
-            // Archive entry creates no page requests; native bootstrap is measured separately.
+            // Local archive entry creates no page requests; the diagnostic owns bootstrap.
             try (var viewer = ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class))) {
                 awaitSettled(viewer, controller);
                 Log.i("PurlNativeReady", "initialState=" + controller.snapshot().state
@@ -143,6 +147,7 @@ public class TorNativeReadinessTest {
             }
             Log.i("PurlNativeReady", "lifecycle=true; totalMs=" + (SystemClock.elapsedRealtime() - started));
         } finally {
+            controller.removeListener(readinessObserver);
             if (observerBound) context.getApplicationContext().unbindService(observer);
             SharedPreferencesUtils.setAppUseTor(context, previousTor);
             SharedPreferencesUtils.setAppUseSafeBrowsing(context, previousSafeBrowsing);

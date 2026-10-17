@@ -1,0 +1,59 @@
+package crypto.crab.app.purl.i2p;
+
+/** Pure engine/retirement projection. Full viewer Ready is derived separately from its exact renderer lease. */
+public final class I2pVisitDisplay {
+    public enum State { UNSTARTED, CONNECTING, PREPARING_VIEWER, STOPPING, BLOCKED, OFF }
+    enum Phase { NONE, UNKNOWN, PRIVATE_WORKER, ROUTER_STATE, NAMING, BOOTSTRAP, CACHED_PEERS, PEERS, CLIENT, TUNNELS, VIEWER }
+    static Phase phase(I2pGenerationOwner.Snapshot observed, String stage) {
+        if (observed == null || observed.retirement != I2pGenerationOwner.Retirement.ACTIVE || observed.cause != null)
+            return Phase.NONE;
+        if (stage == null) return Phase.UNKNOWN;
+        if (stage.matches("https-status-[0-9]{3}")) return Phase.BOOTSTRAP;
+        return switch (stage) {
+            case "private-worker-prepared", "receiving-terminal-record", "checking-terminal-identity",
+                    "checking-terminal-flags", "mapping-terminal-record", "checking-terminal-header", "starting-router-worker" -> Phase.PRIVATE_WORKER;
+            case "claiming-router-writer", "opening-router-state", "verifying-bootstrap-certificates",
+                    "validating-router-state", "starting-router" -> Phase.ROUTER_STATE;
+            case "reading-local-naming" -> Phase.NAMING;
+            case "verifying-bootstrap", "https-fetch", "https-framing", "https-body", "https-eof",
+                    "su3-magic", "su3-signature", "su3-metadata", "su3-verified", "signed-import", "signed-import-complete" -> Phase.BOOTSTRAP;
+            case "using-cached-peers" -> Phase.CACHED_PEERS;
+            case "peer-admission" -> Phase.PEERS;
+            case "connecting-client" -> Phase.CLIENT;
+            case "establishing-tunnels" -> Phase.TUNNELS;
+            case "engine-route-ready" -> Phase.VIEWER;
+            default -> Phase.UNKNOWN;
+        };
+    }
+    enum BootstrapRefusal { NONE, RATE_LIMITED, HTTP_REFUSED }
+    private I2pVisitDisplay() { }
+    /** A private deadline can retire before the main controller tick. Project
+     * the positively observed ceiling without changing its first-winner cause,
+     * routing authority or retirement proof. Specific wire reasons take priority.
+     */
+    static I2pGenerationDeadlines.Reason observedLimit(I2pGenerationOwner.Snapshot observed) {
+        if (observed == null || observed.wireTerminal != null
+                || (observed.cause != I2pGenerationOwner.Cause.DEADLINE
+                    && observed.cause != I2pGenerationOwner.Cause.PROCESS_LOST)) return null;
+        return switch (observed.deadlines.reason) {
+            case STARTUP_LIMIT, SESSION_LIMIT -> observed.deadlines.reason;
+            default -> null;
+        };
+    }
+    static BootstrapRefusal bootstrapRefusal(I2pGenerationOwner.Snapshot observed, String stage) {
+        if (observed == null || observed.cause != I2pGenerationOwner.Cause.PROCESS_LOST
+                || observed.wireTerminal != null || stage == null || !stage.matches("https-status-[0-9]{3}")
+                || stage.equals("https-status-200")) return BootstrapRefusal.NONE;
+        return stage.equals("https-status-429") ? BootstrapRefusal.RATE_LIMITED : BootstrapRefusal.HTTP_REFUSED;
+    }
+    static State state(I2pGenerationOwner.Snapshot observed, String stage) {
+        if (observed == null) return State.UNSTARTED;
+        return switch (observed.retirement) {
+            case COMPLETE -> State.OFF;
+            case BLOCKED -> State.BLOCKED;
+            case STOPPING -> State.STOPPING;
+            case ACTIVE -> observed.cause != null ? State.STOPPING
+                    : "engine-route-ready".equals(stage) ? State.PREPARING_VIEWER : State.CONNECTING;
+        };
+    }
+}

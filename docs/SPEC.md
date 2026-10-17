@@ -110,18 +110,32 @@ Invalid/v2/private-client-auth-only onion destinations fail visibly. Malformed o
 unsupported special-network hosts must not fall through to an external browser,
 ordinary destination DNS or a public gateway in these app-controlled entry paths.
 
-I2P is a recognized special network but remains unsupported until its separately
-approved integration. Explicit .i2p visits report that capability limitation and
-never launch an external browser, direct destination lookup or Tor-to-clearnet
-outproxy. Local save/copy/import of those URLs remains available.
+Support self-contained I2P eepsite browsing through an embedded pURL-owned router,
+without requiring another installed router application, public gateway or Tor
+outproxy. Initially support HTTP on port 80 and HTTPS on port 443 at standard
+52-character b32 `.b32.i2p` destinations and explicitly trusted local readable
+`.i2p` mappings under B-12. Omitted ports use those defaults. Other ports,
+encrypted/blinded/client-authorized destination forms and unsupported naming
+forms fail visibly without external launch or ordinary destination DNS. Local
+syntax admission does not imply destination reachability or content authenticity.
 
-Each in-app online viewer has a fixed Direct or Tor route for its lifetime and
-recreation. Tor permits ordinary HTTP(S) and supported onion targets; Direct
-permits ordinary HTTP(S) only. Refuse cross-network redirects, resources, forms
-and in-document navigation before their app-controlled connection. Refusal does
-not switch routes, start a separate visit or replay the action. A new explicit
-app visit can instead authorize a separate viewer with the required confirmation.
-Changing a URL while a viewer is open does not change that viewer's route.
+Before an explicit app visit starts a new I2P generation or requests its
+destination, show the exact destination, required I2P route, active-network/resource
+notice and Open/Cancel. Cancel starts neither for that visit and does not stop an
+already authorized shared generation. Global Tor preferences remain unchanged.
+I2P is selected by the actual validated URL host, including bookmark Visit;
+ordinary URLs retain the ordinary Direct/Tor preference. The first I2P contract
+does not offer clearnet over I2P or onion over I2P. Saving, copying, cleaning,
+editing, exporting and importing bookmark URLs remain local and start no router.
+
+Each in-app online viewer has a fixed Direct, Tor or I2P route for its lifetime
+and recreation. Direct permits ordinary HTTP(S); Tor permits ordinary HTTP(S)
+and supported onion targets; I2P permits only the supported I2P destinations,
+schemes and ports. Refuse wrong-network redirects, resources, forms and
+in-document navigation before their app-controlled connection. Refusal never
+switches routes, opens an external browser, starts another visit or replays the
+action. A separate explicit app visit can authorize another fixed-route viewer.
+Changing the address or global setting does not change an existing viewer's route.
 
 ### B-2 No direct fallback from Tor
 
@@ -166,6 +180,33 @@ must not reload pages; recreation offers explicit loading rather than resending
 navigation or form data. A stuck native engine may require an explained app restart;
 per-Activity native restart is not an accepted recovery strategy.
 
+An I2P viewer requires its exact current embedded-router/client generation and a
+matching native policy-proxy lease before network loading. Both the HTTP adapter
+and native TCP presented to the owned proxy must admit host/network/port before
+destination lookup or connection, and carry permitted I2P traffic only through
+the owned I2P streaming client. There is no ordinary-DNS destination leg,
+clearnet/onion outproxy, UDP proxy, external I2CP/SAM listener or direct fallback.
+Router peer transport and approved HTTPS reseed traffic are distinct required
+network activity; they are not eepsite destination connections.
+
+Readiness requires a connected owned internal client and effective non-zero-hop
+tunnels/transport, with time-bounded actual destination lookup/connect on each
+request. A running service, open proxy port or bootstrap percentage is insufficient.
+The native proxy remains process-wide: incompatible viewers report conflict,
+failed clear/retirement stays quarantined, and leases release only after actual
+WebView destruction. Generation loss fences new work, cancels captures/calls and
+retained responses, and retires affected renderers. Retry only prepares an empty
+usable route; explicit Load authorizes a fresh GET. Never resend a form or resume
+an old visit on recovery, network change, recreation or process restart.
+
+This required boundary needs actual I2P adapter/native validation before exposure.
+Engine/system DNS hints, UDP, Safe Browsing service traffic, fingerprinting and
+shared cookies remain separately measured limitations. Require positive-controlled
+I2P DNS-hint/native-path observations and a visible accurate limitation notice.
+Do not claim complete anonymity, all-process offline behavior, an isolated browser
+profile or exceptional security. A failed required path blocks exposure; disclosure
+alone cannot convert a failed routing requirement into success.
+
 ### B-3 Viewer controls
 
 The in-app viewer must honor the selected JavaScript and Safe Browsing settings.
@@ -205,6 +246,23 @@ without loading/replaying a page. Ordinary browsing retains its existing control
 
 When scripts are enabled in a Tor viewer, WebRTC is removed before page scripts run, because Tor cannot carry its UDP traffic and it can reveal the user's IP address. This removal operates at the page level and covers the measured routes; it does not guarantee protection against every possible page technique. If the browser engine cannot remove WebRTC, JavaScript stays off in Tor viewers and the viewer explains why.
 
+Preserve the existing body inspector, exact capture refusal, debugger, redirect
+handoff, cookie/referrer and scripts-off native-form disclosure/consent requirements
+on I2P. Enabling scripts in an I2P viewer requires an informed per-viewer choice,
+recommending off; it leaves the global preference unchanged. Remove WebRTC before
+page scripts using the supported document-start mechanism; without it scripts
+stay off. Scripts wait for the current route and may never start in a document
+committed with scripts off. Choice, route grant and consent do not reload or resend.
+Safe Browsing retains the user's setting and an accurate unresolved-routing notice.
+
+I2P HTTP gets a domain-scoped cleartext admission only for supported I2P targets,
+without broadening ordinary HTTP policy. HTTPS remains end-to-end, with normal
+platform trust and verification of the URL hostname, not a substituted Destination
+hash or alias. Invalid certificates fail; no trust-all, hidden-network certificate
+exception or trust derived from a local name mapping is allowed. If the supported
+HTTPS path cannot be validated, it remains unavailable with visible explanation;
+HTTP success must not be reported as completion of the full HTTP(S) goal.
+
 ### B-4 URL and archive entry modes
 
 Opening the viewer with a URL selects browsing. Opening it without a URL selects
@@ -238,7 +296,16 @@ Label that and show Open online? with the resolved exact URL, confirmed route,
 Open online and Cancel. Freeze the archive's ordinary Direct/Tor preference from
 its viewer session, independently of source metadata or any child route. Ordinary
 destinations use that preference; supported onion destinations require Tor.
-Unsupported I2P fails with a capability explanation and no request. Listing,
+Supported I2P destinations require the separate fixed I2P viewer and B-12's
+applicability gates. Until I2P archive-child route/renderer-retirement and local
+snapshot recovery checks pass, I2P Links opening remains visibly unavailable,
+without a request. Listing, selection and cancelling remain local. I2P online
+archive capture/export also remains unavailable until its independent actual
+capture, immutable-byte/reader ownership and offline roundtrip checks pass.
+Other B-4 rules, ordinary Direct/Tor/onion capabilities and explicit online
+confirmation remain unchanged. Importing any local snapshot never starts I2P.
+
+Listing,
 selection and cancelling never request the listed destination or bootstrap a new
 route. Only a current one-use confirmation authorizes a fresh GET in a separate
 in-app viewer with its own controls/consent. Do not forward archive headers or
@@ -392,6 +459,371 @@ network encryption/authentication; HTTP onion must not be labeled HTTPS. HTTPS
 retains ordinary certificate/hostname validation in adapter and native paths.
 Invalid certificates fail; do not bypass TLS errors because the route is Tor.
 
+### B-10 Explicit selected-post snapshots
+
+Provide “Select post content” for an accepted, app-owned immutable MHT/MHTML or
+standalone HTML snapshot. Selection reads those saved bytes locally; it does not
+run page scripts, inspect a live DOM, revisit the platform or fetch missing media.
+A live viewer must first save a bounded immutable archive successfully before
+selection becomes available. Every new live capture must have an enforceable
+pending-byte cap and producer-retirement path; otherwise that capture entry fails
+visibly, without claiming full live-post capture support. A failed, cancelled,
+replaced or unsupported source
+cannot publish candidates or silently switch to live content. Preserve B-4 for
+ordinary archive import/display and online Links actions. B-4 format acceptance
+alone is not malware admission. In this new selected-post flow, the exact immutable
+original archive/HTML must complete the separately approved mandatory local scan
+admission before publishing any text/media candidates or candidate preview. Its
+coverage, engine/options/definition/policy generation and freshness requirements are
+selected separately; detection, incomplete, unavailable, error, cancellation or a
+stale result blocks candidate publication. Do not silently apply this new gate to
+ordinary B-4 import/display or its Links list.
+
+Bounded structural classification and MIME/data decoding needed to supply original
+and decoded byte sets to the scanner may run in owned quarantine without UI
+publication, scripts, fetching or platform raster decoding. Every original raster/
+decoded part must also have applicable exact-byte admission before any platform
+raster decoder call, including bounds-only probes and thumbnails. An original
+admission result can cover a part only when the approved policy explicitly records
+that part's identity and coverage; do not infer coverage from a benign selected
+image or final package. Recheck exact identities, generation and required freshness
+before candidate publication and each new decode/action. Invalidated work cannot
+publish stale candidates or confirmations.
+
+Provide native saved-text selection/editing and saved-image selection. Identify
+this as a manually selected snapshot, not an authenticated original post or faithful
+reconstruction of the platform. Candidates may include text hidden by saved CSS;
+plain extraction can change whitespace and formatting. Do not automatically infer
+post boundaries, author/date, authenticity or advertisement status. Script/style,
+head, template, noscript and foreign-namespace content is not offered as text;
+unsupported or ambiguous parsing is reported separately from no usable content.
+Use explicit text ranges and image choices, native reorder/remove controls and a
+visible selected-item count. Nothing is preselected.
+
+Offer only image bytes unambiguously present in the same saved snapshot: supported
+embedded MIME parts, or bounded inline data images. An HTTP(S) Content-Location or
+image identifier can identify a saved part but never authorizes a request. Relative
+identifiers require unambiguous saved base information; `cid` identifiers require a
+unique matching part. Do not choose an alternative from srcset, CSS backgrounds or
+neighboring files/providers when a selected source is missing. Explain omitted or
+unsupported images and media. The initial supported source raster formats are
+static PNG and JPEG. Animated PNG, GIF, WebP, SVG, videos, executable content and
+interactive state are not included; do not replace them with a fetched image or
+silently take one animation frame.
+
+Allow optional source URL, author and date fields chosen or entered by the sender.
+All three default to absent and are labeled unverified sender-supplied metadata.
+Show their complete values in review. A nonempty source field must be a bounded
+absolute HTTP(S) URL with a syntactically valid nonempty parsed host, no userinfo/
+credentials and no whitespace or control characters. Validate locally without DNS,
+route startup or navigation; it remains inert plain text. Include no archive origin, route,
+filename, cookies, headers, account state, hidden HTML or machine identifier unless
+it is explicitly represented in these fields or selected visible text. The app
+cannot detect all sensitive details in selected text or pixels; disclose that limit.
+
+Construct a distinct versioned selected-post package containing only these optional
+fields and ordered plain-text/static-raster records. The documented version1 wire
+format is `PURLPOST` magic, big-endian version/reserved/count fields, three
+length-prefixed strict UTF-8 metadata strings, then bounded typed length-prefixed
+records. Version1 accepts only text and canonical PNG records. No HTML, URLs as
+active references, archive/ZIP extraction, general-purpose compressed container,
+unknown fields/types, trailing bytes or unbounded lengths are accepted. A raster
+record declares dimensions matching its PNG header; check dimensions and arithmetic
+before pixel allocation. For every received text/metadata string, reject malformed
+UTF-8, NUL, Unicode Cc characters other than LF/TAB, and separately reject
+U+202A–U+202E and U+2066–U+2069. CR is rejected; the bidi ranges are not exceptions
+to this predicate. Source URL additionally obeys its stricter URL rule above.
+Sender extraction/editing converts CRLF/CR to LF and those bidi controls to visible
+literal backslash-u escapes before encoding/review; received bytes are never
+normalized, escaped or otherwise silently rewritten.
+
+The complete package limit is 16 MiB. Allow 1–64 ordered records, at most8 images,
+32 KiB UTF-8 per text record and 256 KiB aggregate text. Metadata limits are2048
+UTF-8 bytes for source,1024 for author,128 for date. Source image encoded bytes
+and each final PNG are limited to4 MiB, each dimension to4096, each image to4 million
+pixels and aggregate image pixels to16 million. Source archive limits remain B-4's
+16 MiB input/2 MiB root HTML/256 MIME parts; selection additionally limits decoded
+candidate text to512 KiB, candidate count to512, tree nodes to32768 and depth below128.
+Report limits visibly without truncating a selected item or silently discarding it.
+
+Decode each admitted source raster locally and render its pixels into a fresh
+bounded sRGB/ARGB raster, then encode a new static PNG. Never copy the original
+compressed image into the outgoing record. The outgoing PNG contains only its
+signature and valid IHDR, IDAT and IEND chunks, with bit depth8, RGB/RGBA and no
+interlace; it contains no original EXIF, GPS, comments, filenames, thumbnails,
+application chunks or embedded color profile. Conversion may change color or
+orientation; preview the resulting pixels and permit removal. Test actual encoder
+output and strip unsupported ancillary chunks; refuse an unproved output rather
+than claim metadata removal. The package contains no original archive or raster
+source bytes. This strips container metadata, not identifying information visible
+inside pixels.
+
+Finish derivation and the separately accepted local scan admission policy before
+publishing the exact final-package preview. Preview decodes the immutable final
+package, showing every ordered text/image record and all metadata natively, without
+WebView, linkification, external intents, network clients or cookie access. Scrolling
+or accessibility pagination must make all records reviewable; do not use a cropped
+thumbnail as the only image review. Clearly distinguish “Selected post” from
+“Raw saved page”. Re-editing creates a new generation and invalidates prior preview,
+scan result and confirmation. A raw-page choice retains the whole bounded archive,
+including sensitive hidden data, uses B-4 snapshot display and cannot be relabeled
+or treated as a sanitized selected post.
+
+An explicit Send action may hand only that reviewed immutable generation to a
+separately approved delivery flow. Retries never re-extract content or fetch media;
+a changed generation requires review again. Receipt classification, local scan
+admission and strict package validation precede native selected-post preview.
+Unavailable, failed, cancelled or limited mandatory admission blocks that action;
+it does not fall back to cloud scanning or a fresh platform visit. “No threat
+detected” is not a guarantee that text, images or raw archives are safe. This
+amendment selects no scanner coverage, delivery endpoint or recipient discovery.
+
+### B-11 Explicit short live delivery
+
+Offer **Send live** and **Receive live** for one bounded file between two simultaneously active peers. The initial flow includes Selected posts and Raw saved pages, and distinguishes other received files as opaque. Selected posts can be reviewed locally without visiting the originating platform, loading its resources, invoking its application or accessing an account/cookie store. Their text, pixels and sender-supplied attribution remain unauthenticated. Raw saved pages retain their separate B-4 presentation and B-10 sensitivity warning. A visible, disabled **Receive later** action explains that later receipt is unavailable and both peers must remain active. Preserve later asynchronous delivery as a future choice; implement no relay-storage retention, polling or offline inbox in this flow.
+
+**Starting and confirming.** Send live takes only the exact immutable generation explicitly reviewed and admitted under B-10/D-4. Sending a raw saved page requires its separately labeled exact-byte review and applicable mandatory admission. The sender confirms content class, byte count and the chosen Direct or Tor route before creating a code. Changing bytes, selection, metadata or route invalidates the operation and requires fresh review and a new explicit start. Receive live starts only when the user enters a code, selects/confirms a route and presses Connect; opening the screen creates no network session. No contacts discovery, account, automatic code redemption, background autoaccept or idle transfer listener/daemon is introduced.
+
+Use a fresh **numeric Wormhole nameplate followed by six generated PGP words**, separated by hyphens. The words use the existing cryptographically random generator, never a remembered/human-chosen password or a fixed test code; the nameplate is public and adds no secrecy. The six words provide 48 random password bits under the inspected generator, not a claimed security guarantee. The sender confirms that they are sharing the code privately with the intended friend; the receiver confirms that the entered code came from the intended sender. Any holder of the code may connect: it is not proof of a person's identity. No automatic posting, address-book transmission or default clipboard copy. Codes, plaintext, source URLs and filenames do not enter routine logs/analytics or persistent history. No code is reused after completion, rejection, failure, cancellation or expiry, and there is no automatic rejoin/retry under that code.
+
+Require the existing PAKE/key confirmation before trusting session messages or proceeding with payload. A wrong code/key-confirmation failure ends the session; the app does not guess another password. One session admits one peer attempt; another attempt requires a fresh code and user start. Secret-code possession establishes this session, not real-world identity, source-platform authenticity or authorship. Do not label the peer as an authenticated sender. This flow requires no separate manual session-verifier comparison; an additional verifier is a future explicit choice, not implied by an available library callback. Two-word library defaults are not adopted implicitly.
+
+**Offer and receipt.** Before accepting payload, show the peer's inert, bounded suggested filename and declared byte count as unverified offer information, with **Receive** and **Decline**. A filename, extension, MIME claim, source URL, author, date or metadata identifier never supplies a local path, content classification, provider authority, executable action or network destination. Store under generated app-owned identities. Decline sends the existing refusal where possible and retires the session; failure to notify the peer does not turn it into acceptance. Receive reserves the bounded owned budget before accepting. The offer screen is not content preview or scanner admission.
+
+Use existing Magic Wormhole single-file file-v1 transport and cryptography, with explicit fixed mailbox/transit endpoints; no directory/ZIP mode, text-mode shortcut, replacement protocol or peer-selected relay is authorized. Admit a sole unambiguous file offer, declared integer size 0–16 MiB, and suggested filename at most 255 UTF-8 bytes with valid, display-safe text. Refuse malformed/ambiguous fields, conflicting offers, unsupported modes and over-limit values before acceptance/allocation. Enforce a 64 KiB mailbox frame ceiling, aggregate retained mailbox queues of 256 KiB/64 entries, at most eight transit abilities, 32 top-level hints and 32 hints per relay, bounded 255-byte hostnames/64-byte hint types and valid ports. No hint authorizes another destination. Transit records allow at most 64 KiB plaintext: the encrypted nonce-plus-authentication record length is 40–65,576 bytes, with a separate four-byte length prefix; validate before allocation, authenticate every record and enforce nonce order. Require exact announced payload length and authenticated ordered records on receipt. The receiver computes the transport bytes' SHA-256 and returns it in the existing file-v1 ACK; the sender must compare that digest with its own exact streamed bytes before reporting transport success. Premature termination, failed authentication, crossing-record surplus or invalid completion cannot create a successful receipt. No sender-announced source digest or final sender-to-receiver digest-success message is added; the receiver does not learn whether the sender accepted its ACK. File-v1 completes by acknowledgment, not by waiting for peer EOF; do not claim detection of every later record after the completion boundary. An empty transfer is transport-valid but cannot be a valid Selected-post package or raw archive.
+
+Classify the exact received immutable bytes in owned quarantine, without launching a viewer, platform decoder, external application, archive extraction or network request. A `PURLPOST`-identified payload must pass every strict B-10 version/field/record/UTF-8/PNG/size/pixel limit; malformed, unsupported or ambiguous selected-post data is refused and cannot be relabeled opaque to bypass validation. A raw-page candidate must satisfy the supported B-4 archive/HTML bounds and required receipt admission. Filename/MIME hints alone cannot promote bytes into either class. Other bounded files remain **Opaque file**: no preview, extraction, installation, import or library Keep. Classification ambiguity and parser/admission failure are visible refusal states, not fallback to a website or looser parser.
+
+**What completion means.** Distinguish “Transport acknowledged” from “Received locally”, “Admission complete” and “Kept”. Transport ACK confirms authenticated byte receipt at the transport boundary; it is not durable-storage proof, scanning success, user approval, Keep or permission to open content. The receiver reports Received locally only after exact immutable staging, verification of its staged length and SHA-256 against its own transport-byte receipt, and required successful close/commit writes have their owned receipt. This checks local byte preservation, rather than an unavailable peer-announced digest or proof that the sender accepted ACK. Later storage or admission failure is visible even if the sender has already received ACK. The sender's success text states that the peer acknowledged transport bytes and that this does not prove saving, scanning or Keep. This flow adds no invented scan/Keep acknowledgment to file-v1 and does not require scanning before its transport ACK.
+
+Before native content preview, image decoding, Keep, Send or external publication, require the applicable separately approved mandatory exact-byte local scan policy and validation, including covered parts, engine/options/definitions/policy identity, generation and freshness as B-10 requires. Detection, incomplete coverage, stale result, limits, unavailable engine, error or cancellation blocks the dependent action. Show actual coverage and “No threat detected” without a safety guarantee. No cloud scanning, platform revisit or arbitrary user override substitutes for the gate. ClamAV/LibreAV remain deferred; no scanner policy or coverage is selected by this amendment, so dependent new user-content flows remain unavailable until that policy and its implementation gates pass.
+
+After admission, show the complete native Selected-post preview or separate fixed-policy Raw-page preview, with **Keep** and **Delete** on that exact decision. Neither receiving nor ACK creates a library item. Keep follows D-4's complete, immutable, atomic, one-decision publication; Delete follows its invalidation and owned retirement/cleanup rules. No automatic opening/import, platform visit, URL linkification, external intent or timeout Keep occurs. Later deliberate Links actions remain subject to B-4 and the selected-post preview remains inert. Opaque bytes offer only Delete and a separately explicit **Save to Downloads** action: after applicable mandatory admission, copy to a user-selected new destination, without overwrite or private-library Keep. Cancellation returns to the same owned pending decision; partial write/failed close is reported and never represented as a successful save.
+
+**Lifetime and ownership.** Apply a five-minute absolute transport-session deadline starting at sender code allocation/receiver Connect, a 60-second no-progress I/O deadline and at most 60 seconds for the offer decision, all within the absolute deadline. Display expiry and Cancel throughout waiting/transfer; these are selected product limits, not inferred host timings. Expiry, Cancel, back/explicit exit, peer decline, route loss or connection failure fences publication, closes admitted connections and requests owned worker retirement without fallback, automatic retry, resend, platform capture or provider replay. Already delivered bytes cannot be retracted. Rotation retains only the same process-owned decision/operation; owner-process loss never resumes it automatically. After receipt, transport retires while the pending local decision remains governed by D-4; no transport connection waits for Keep or scanning.
+
+Allow one active live operation, with all its stages/copies/scratch reserved and charged under D-4's common 64 MiB pending cap, 16 MiB per-file cap, no-backup owned journal and worker incarnation/generation authority. D-4 library/thumbnail caps and deletion-pending accounting remain unchanged. Timeout, unlink, callback or owner death alone cannot release quotas or authorize replacement workers: require actual retirement/reconciliation or retain reservation, report recovery blocked and refuse replacement. Admission failure never silently evicts kept or pending decisions. No separate idle transfer service remains after retirement; the existing independently owned Tor service lifetime is unchanged.
+
+**Routing and enablement.** Capture immutable route choice, endpoint policy and, for Tor, the exact ready native generation/lease for the whole operation. Route loss/disable/restart cancels that operation; retry requires explicit new confirmation. Both directions are relay-only: no interface discovery, direct listener, LAN/STUN/IP advertisement, peer-direct attempt or fallback; ignore/refuse foreign destinations. Tor operations use only the captured ready SOCKS route, passing approved hostnames without local resolution at that seam; unavailable Tor fails closed. Direct uses only explicitly approved fixed relay endpoints and does not imply anonymity. The server settings below supply the endpoint policy; trust, availability and all other enabling evidence still require verification. No pURL application backend is created. Do not promise an anonymous transfer or all-process DNS containment: Android/native Tor generation enforcement and resolver observations remain required, and existing Tor/WebView DNS measurements cannot be erased by this proposal.
+
+**Sharing servers.** Use **Official Magic Wormhole servers** as the default relay configuration:
+mailbox `wss://relay.magic-wormhole.io/v1` (port443) and file relay
+`transit.magic-wormhole.io:4001`. Label their operator as Magic Wormhole; do not
+imply that pURL operates, authenticates a friend's identity through, or guarantees
+the availability/retention of those services. Keep the existing metadata/privacy
+disclosure. Their use remains subject to the implementation gates below.
+
+Provide an advanced **Sharing servers** setting with the official defaults and a
+**Custom servers** choice. Custom configuration has two explicit fields: mailbox
+WSS URL (including its optional port and absolute path), and file-relay host plus
+port. Explain the different roles. A single generic “server” field must not
+silently derive or substitute either address. Display every effective address
+and port before Save and on the route/content confirmation for Send or Connect.
+Offer an explicit Restore official defaults action.
+
+For Custom servers, explain that sender and receiver must independently configure
+the same mailbox and matching file relay before entering the code. The Wormhole
+code contains no server settings. Never infer or automatically adopt configuration
+from a code or peer message; mismatched configurations fail within the existing
+deadlines and never trigger server discovery or fallback.
+
+Validate locally before atomically saving the pair through SharedPreferencesUtils.
+Opening settings, editing, Save and Restore create no network operation, DNS query,
+router start or code. Invalid/partial configuration leaves the previous saved pair
+unchanged and shows the field-specific error; there is no silent default fallback.
+Use all shipped locales and accessible, large-text controls. These are network
+configuration values, not bookmark records; saving them never edits saved URLs.
+
+Mailbox URLs must be bounded to2048 UTF-8 bytes and use WSS, a syntactically valid
+nonempty host, optional numeric port1–65535 and an absolute path (default `/v1`
+when absent). Reject credentials/userinfo, query, fragment, whitespace/control
+characters, ambiguous host syntax and IPv6 zone identifiers. File-relay hosts are
+bounded to255 UTF-8 bytes with an explicit numeric port1–65535 and the same host
+admission. Accept ordinary DNS names, valid IPv4/IPv6 literals, and valid public
+v3 onion hosts under the existing route classifier; do not perform resolution or
+claim a syntactically valid address is reachable. I2P addresses are unavailable
+for this Direct/Tor delivery flow. An onion endpoint requires Tor and is refused
+before connection on Direct. Show the actual parsed host/port, using an unambiguous
+ASCII host representation, before saving and starting.
+
+Both default and custom mailboxes require TLS1.2 or later with certificate chain,
+validity and hostname verification against Android system trust, including disabled
+system-anchor semantics. No user/custom/test CA, insecure verification, plaintext
+WS downgrade or leaf/SPKI pin is introduced. Explain that self-hosting therefore
+requires an appropriately trusted certificate; a self-signed certificate is not
+implicitly accepted. The file relay remains raw TCP with the existing end-to-end
+authenticated encrypted file protocol; disclose that it has no outer TLS or relay
+certificate. No new protocol or replacement cryptography is selected.
+
+At explicit Send/Connect, capture one immutable configuration containing BOTH
+exact endpoints and the selected route/native lease, and confirm it to the user.
+No endpoint from a peer's offer or hints can override it. Refuse redirects and
+foreign destinations; retain all existing no-direct-fallback and cancellation
+rules. Settings changes apply only to future explicit operations. A current
+operation continues displaying/using its captured pair until it completes,
+cancels or expires; editing settings never migrates, reconnects or replays it.
+No automatic alternative relay, retry, discovery, connectivity probe or idle
+listener is added. Coming back after process loss never resumes a transfer.
+
+This amendment enables no user-content flow by itself. Android trust, public
+service interoperability, actual Direct/Tor routing and lifetime/storage/resource
+evidence, compatibility, and mandatory exact-byte scanner admission remain required.
+ClamAV/LibreAV are deferred. A missing gate keeps the affected flow visibly
+unavailable; custom configuration supplies no scanner bypass or safety guarantee.
+
+Enable this flow only after the remaining Android Java/native/API26/current-Android/ABI/page-size and lifecycle/resource evidence; owned immutable source/staging/local receipt and provider retirement; route/TLS/operator/native Tor/DNS and outstanding adverse-transfer evidence; and mandatory scanner/publication admission. Host approvals are insufficient. A missing prerequisite leaves the affected new flow visibly unavailable; it does not replace the requested Selected-post capability with a weaker opaque-download-only feature.
+
+### B-12 Embedded I2P lifetime, resource and naming
+
+**Lifetime.** One generation owns one router, internal streaming manager/session
+and broker in a non-exported private pURL process. This is a lifetime boundary,
+not a storage/network sandbox. Start follows explicit confirmed Visit; no boot
+receiver, idle listener, automatic restart or background service is introduced.
+Initial operation is foreground-only and unmetered-only. System-reported loss of
+unmetered usable connectivity, network replacement, user Stop, last I2P session
+exit, or genuine app backgrounding closes admission and ends the generation.
+Configuration recreation may retain the process-local session for at most ten
+seconds to reattach; while unowned, no new destination work is admitted. Returning
+after backgrounding, deadline expiry or owner loss requires fresh explicit Start
+and Load. Multiple compatible visible owners share the generation; Stop explains
+that all their I2P work will end. An incompatible native lease is refused before
+starting a new generation for that visit.
+
+Before Open, explain: “I2P uses network data and battery while connecting and browsing. This first version requires an unmetered network and stays active only while pURL is in the foreground. Leaving pURL, locking the device, losing the required network or changing networks ends the session. Coming back requires Start and then Load again.” Detect genuine application foreground ownership rather than treating an Activity pause, an in-app consent dialog or ordinary configuration change as backgrounding. Check conditions and incompatible lease conflicts before starting the router. If unavailable, explain the specific condition without starting or polling automatic recovery.
+
+Stop interrupts active streams and peer participation by private worker
+self-retirement. It does not promise graceful router shutdown or completion of
+sent data. The parent never kills a remembered PID. Show Stopping until matched
+Binder death and identity-specific process retirement are observed, and applicable
+broker/proxy barriers finish. No replacement generation, cleanup or new route is
+admitted from an acknowledgement alone. Missing/ambiguous retirement or failed
+proxy clearing leaves I2P visibly blocked. Parent loss and independent deadlines
+must fence/retire the worker without a retained auto-create binding or restart intent.
+
+**Status.** Show an in-app I2P status strip with a symbol and text as well as color. Red with “I2P off” means the owned generation has actually retired and relevant route barriers have completed. Amber with “Connecting” means preparation is active; amber with “Stopping” means admission is closed but retirement or clearing is still pending. Green with “I2P route ready” requires this viewer's exact current router/client generation, supported effective transport/tunnels and a matching native lease. A router that is ready while this viewer lacks a lease is not green; show “Preparing viewer” or the specific conflict. Loss of readiness immediately revokes the usable status and admission.
+
+Distinguish “Connection failed”, “Stopped: network changed”, “Stopped: app left foreground”, “Session limit reached” and “Recovery blocked” from ordinary Off. Never show Off or offer replacement Start while retirement is ambiguous. Stopping remains amber until proof arrives; on a retirement/clear failure show amber warning “Recovery blocked — stop not confirmed”, with the applicable recovery explanation. Acknowledgement, timeout or a closed screen alone is not proof of Stop.
+
+Page loading and page errors are separate from route readiness. Green means the controlled route is usable, not that the destination resolved, responded, is authentic or that all browser traffic is anonymous. A failed site can leave the route ready and show “Page failed” beside it. Preserve the persistent accurate privacy limitation notice and per-viewer script/form consent.
+
+Use accessible state names, distinct icons, adequate contrast and non-color cues; support large text and all shipped locales. Announce meaningful state changes without moving focus or announcing an elapsed counter every second. Controls remain reachable while waiting. Show detailed router state and remaining resource limits on demand. The strip is inside pURL, not a new persistent background service or operating-system notification requirement.
+
+**Bounds.** **Responsive startup and deadlines.** Start returns control immediately. Show the current observed stage and elapsed attempt time, with Cancel always available. After 60 seconds without usable viewer readiness, add “I2P is still connecting. You can cancel at any time.” After 120 seconds, explain “Connecting is taking longer. We’ll keep trying; when ready, choose Load to open the page.” At that point discard the pending visit authorization, without silently resending or queuing it. Continue preparing only the empty route within the same authorized attempt. Ten minutes from confirmed Start is the provisional hard startup ceiling, not an expected duration or ETA. Earlier definitive failure ends the attempt immediately. At the ceiling, close admission and show the timeout reason while retiring the generation. Cancel follows the same retirement barriers. Retry is available only after verified retirement and applicable proxy clearing; it prepares an empty route. A separate explicit Load authorizes a fresh GET. No timer, retry, return to the app or connectivity change resends a page or form.
+
+Display only observed stages, such as verifying bootstrap, connecting the client, establishing tunnels, or preparing this viewer's route. Use indeterminate activity when no measurable progress is available. Do not invent percentages, speed estimates or time remaining to readiness. The hard deadline may be shown explicitly as an attempt limit in details. Startup expiry covers the combined preparation needed for this viewer; independent stage deadlines must fit within it rather than accumulate beyond it.
+
+The initial usable-session ceiling is thirty minutes from the first full viewer-route readiness, with a separate absolute generation ceiling of forty minutes from confirmed Start. Neither timer resets on loads, additional owners, readiness loss, or reconnect attempts. The earlier byte/resource/lifetime refusal still applies. Show the earlier applicable remaining session time, a notice five minutes before expiry and a final one-minute notice. At expiry close admission and retire; never restart or replay automatically. Stop remains available throughout.
+
+Thirty-second lookup and connect limits, sixty seconds without stream progress, fifteen minutes of connection-active lifetime, sixteen occupied connection slots, 16 KiB relay buffers per direction, 64 KiB/s per router direction and a 256 MiB combined router/reseed traffic budget are provisional first-version resource policies. Connection-active lifetime is elapsed time since the broker accepted the connection, excluding only the acknowledged debugger-pause intervals defined below. Report the specific limiting condition on refusal or cancellation; never imply the destination is unsafe or the whole route failed solely because one request expired. Pending or blocked acquisitions and paused connections count against the same bounded physical connection capacity. Resource refusal has no unbounded queue, automatic resend or fallback.
+
+For I2P requests, debugger eligibility is fixed at request admission, before the first debugger checkpoint, for both main-frame navigations and subresources. Admission captures an immutable identity for the current enabled debugger epoch, or an ineligible state. Enabling debugging creates a new epoch and affects future admissions only: already-admitted ineligible requests continue without entering a later pre-send or response-side pause. Explain this behavior when enabling I2P debugging; enabling does not reload, open another viewer or replay a request. Debug-off and RUN revoke the current epoch and release its existing waits under the normal continuation rules, without replay. A later enable cannot revive an older request's eligibility. STEP continues the selected oldest pause while preserving that epoch's eligibility for later checkpoints; DROP cancels the selected paused work. Validate current epoch and work ownership atomically with pause admission. Redirects, body transfer and retained-response handoff retain the original request's identity; a response, destination change or callback cannot mint new eligibility. Direct and Tor debugger behavior is unchanged.
+
+Only debug-eligible intercepted I2P Calls use a private connection pool, selected before Call creation and execution. The pool belongs exclusively to that one Call for its entire lifetime, is never shared with another Call or clone, and retains zero idle connections. A later switch change does not move an active Call between pools. Preserve the selected client's HTTP/1.1 and HTTP/2 negotiation: neither protocol is disabled for debugging. Ineligible intercepted I2P Calls retain the ordinary shared pool and its reuse/multiplexing behavior. Explain that debugging can require extra connections and TLS handshakes and reach connection limits sooner; HTTP/2 support does not promise cross-request multiplexing for debug-eligible Calls. Direct/Tor clients and native WebView protocol selection are unchanged. Native form forwarding retains its explicit consent and route controls and its pre-send debugger checkpoints subject to I2P admission eligibility; it does not gain an invented intercepted response or response-side transport exemption. No failure silently substitutes another route, native forwarding, protocol restriction or replacement request.
+
+Admit at most sixteen debug-eligible I2P request handles across the entire generation, separately from the unchanged sixteen physical connection slots. Reserve this capacity before the first held checkpoint or private client/pool allocation. Include admitted, blocked, paused and still-cleaning-up owners; refuse visibly at capacity without an unbounded queue. Keep the necessary charge until the handle's owned bodies and Calls are disposed and its remaining owned transport resources have actually released or retired. A continuation, cancellation acknowledgement, callback, interception return or pool eviction request alone does not refund capacity. A handle that acquired no transport still requires actual disposal of its other owned resources. Before activating this debugger path, select, document and prove an enforceable finite per-Call and aggregate resource admission policy covering HTTP/2 receive-window/body buffering, connection attempts, client/pool objects and pending cleanup. The sixteen-handle ceiling and 16 KiB relay buffers do not establish that memory bound. If supported APIs and actual resource evidence cannot establish it, leave the dependent debugger path unavailable with a specific visible explanation; do not claim a solved heap bound, drain whole bodies as a substitute, or weaken existing limits. This is an additional preimplementation gate, not permission to activate with an unspecified memory allowance.
+
+A debugger-paused request remains governed by the existing never-by-time debugger rule. Before entering a response-side user-decision wait that still owns a transport stream, require the private worker's acknowledgement of an exclusive binding to the exact current generation, final-response socket incarnation, response exchange and pause instance. The worker mints the receipt from its current owned stream; a private pool, admission epoch, endpoint, URL, request label, callback or log marker alone grants no authority. Sequential connection reuse, redirects and successive pauses must not transfer a previous socket's, exchange's or pause's authority. Registration and acknowledgement have a finite bound and do not extend existing admission or generation deadlines. Unsupported or uncertain identity, an expired or retired stream, conflicting ownership, or failed registration/acknowledgement visibly refuses the affected response and disposes its owned work; it never automatically chooses SEND/RUN, continues a native request or resends. A response positively proven by actual exchange/connection-release ownership evidence to own no remaining transport stream needs no transport exemption and must not acquire a fabricated receipt or reclaim a pooled connection. Content length, status, URL or an assumption that bytes are buffered is not that proof. Unknown ownership is refusal, not proof of detachment.
+
+Exclude only the attributable worker-acknowledged pause intervals from that connection's sixty-second inactivity accounting and fifteen-minute connection-active lifetime. Preserve actual I/O timestamps and all elapsed unpaused time; pause/resume does not count as stream progress, reset either budget, or exempt another connection or exchange. Release the exact pause claim on STEP, RUN or debug-off continuation, DROP, response disposal or cancellation, and revoke it on ownership loss or generation invalidation. Revocation racing registration must prevent a surviving hold. Stale, duplicate, delayed or retired claims cannot extend an interval, affect a replacement exchange, hold another socket or resurrect work. Paused streams retain their occupied slots and bounded buffers until actual release/retirement; rate and byte accounting continue unchanged. The thirty-minute usable-session and forty-minute generation wall clocks, startup limits, Stop, network/foreground/parent loss and full retirement barriers remain unchanged and take precedence. Explicit generation invalidation may cancel a paused request with its visible reason, including the applicable session/resource-limit reason; no pause or acknowledgement authorizes replacement, automatic restart or replay.
+
+Reading a displayed static page is not stream inactivity. These transport limits do not close a displayed page solely because the user is reading it. Admit at most sixteen simultaneous connections, with at most 16 KiB
+relay buffers per direction per connection; blocked operations retain their
+occupied slot. Select pure-Java crypto initially, TCP peer transport, no UDP/UPnP,
+no floodfill and no transit participating tunnels. Require supported configuration
+and effective runtime checks for these refusals. Propose 64 KiB/s inbound and
+64 KiB/s outbound router bandwidth limits and a 256 MiB aggregate receive+send
+generation budget, counting peer/reseed activity as well as application bytes.
+These are proposed ceilings, not measured power/performance or anonymity guarantees.
+Actual limited overshoot of an independently observed byte fence must be measured
+and disclosed before accepting its implementation; it must not be presented as a
+perfect instantaneous byte limit. If reliable observation/enforcement is unsupported,
+keep the dependent flow unavailable and propose a revised explicit limit contract.
+Metered/background modes and native acceleration are deferred separate choices.
+
+**Bootstrap and state.** Adopt only frozen reviewed artifacts/assets, a supported
+signed reseed importer, explicit trusted HTTPS reseed endpoint/signer policy and
+normal TLS validation, with bounded owned staging. No HTTP/unsigned bootstrap,
+automatic endpoint substitution, address subscription or auxiliary applications.
+The initial endpoint/signer candidate is the exact StormyCloud pair proved by the
+diagnostic; production freshness, maintenance/update and refusal checks remain
+required. A stale, inaccessible or rejected bootstrap fails visibly with explicit
+later Retry. It does not widen trust or silently select another operator.
+
+App-owned router identity and configuration, trusted naming mappings and last
+accepted naming generation are persistent authoritative state. Preserve them
+through Stop/restart; never silently regenerate/delete them to recover. Netdb,
+peer profiles and other upstream working caches may lose recent updates on
+abrupt Stop, and may be rebuilt only after verified old-generation retirement
+using supported cache-recovery behavior. A corrupt/ambiguous authoritative record
+or unsafe cache shape blocks Start with visible recovery explanation; resetting
+identity or trusted mappings requires a separate explicit user choice. Actual
+interrupted upstream writes and restart/state admission must be verified before
+persistent reuse; temporary diagnostic epoch deletion is not that evidence.
+
+**Naming and bookmarks.** Standard b32 uses the supported bounded I2P session
+lookup and requires equality with the locally decoded hash before connect.
+Readable names require an app-owned explicitly accepted mapping to a full public
+Destination; no ordinary DNS, jump service, address-helper or subscription trust.
+
+When local naming storage is positively observed as NEVER_INITIALIZED, the user may explicitly choose first-use setup with no trusted readable names. Show that this creates an empty local trusted-name list, accepts no readable-name mapping, and makes no network connection. Only acceptance of the exact empty candidate may atomically establish naming generation 1. This action is unavailable for PRESENT, corrupt, ambiguous, unavailable or uncertain authority; it must not reset, replace or delete existing or damaged state. Setup grants no router or destination permission. Discard any earlier Visit/Start authorization; successful setup requires a fresh explicit confirmed Visit/Start under the existing owner, network, naming-generation and native-lease admission rules and clocks. Existing Load rules remain unchanged. Until durable commit or an explicit authoritative refresh establishes the result and writer ownership is actually released, setup cannot authorize subsequent routing. Any old I2P ownership must satisfy the existing authenticated retirement barriers before mutation. Cancel before acceptance writes no accepted generation; after acceptance, closing the screen does not undo or repeat the single accepted write. Recreation or process restart never accepts setup or starts/replays a visit automatically. Readable names still require their individually accepted trusted mappings.
+
+Provide a local Add mapping screen showing exact ASCII name, full Destination,
+derived standard b32/fingerprint and user-entered provenance. A pasted mapping is
+unauthenticated input until explicitly accepted. Replace shows old/new identities
+and requires explicit confirmation; delete is explicit. Use immutable mapping
+generations and atomic bounded storage: at most 1,024 mappings, 8 KiB UTF-8 supplied
+Destination text and 4 KiB provenance per entry, with strict supported Destination
+decoding. Invalid/duplicate/conflicting input leaves the previous mapping intact.
+No implicit subdomain inheritance or b32-looking-name override is allowed.
+A readable name without an explicitly accepted local mapping fails locally before starting a router; an explicitly initialized empty generation supplies no readable-name trust. Mapping change invalidates
+the old I2P route generation and requires fresh explicit loading. Bulk naming
+subscription/import and private/extended destination support remain deferred.
+
+Bookmark names/topics/descriptions are not naming trust. Bookmark URL strings,
+schema 1, exact URL primary key, atomic edit/conflict handling and version-1 transfer
+fields stay unchanged; route is derived from the visible host at Visit time.
+Bookmark import does not import or replace naming mappings. An unknown/unsupported
+I2P URL may still be saved/copied/exported under existing local validation; Visit
+explains the missing capability or mapping without rewriting/deleting the record.
+
+**Enablement.** Require actual composed production checks for b32 and trusted
+readable names, HTTP and HTTPS, both adapter and native transport, refusal/no
+fallback, lifetime/Stop/retirement and persistent recovery, ordinary Tor/Direct
+preservation, localized UI/consent reachability and resource measurement. Prove
+API26/current Android and actual supported ABIs/page sizes before claiming them;
+diagnostic API36/x86_64/4KiB success is insufficient. Distribution separately
+requires source/artifact/notice/license admission. Archive I2P extensions have
+their own B-4 gates. Existing selected-post, scanner and live-delivery gates remain
+independent; this amendment does not enable them or waive their admission rules.
+
+### B-13 Shared viewer route and network status
+
+Every in-app online viewer names its fixed selected route — Direct, Tor or I2P — with accessible text and symbols. This is a status display, not a route switch: changing preferences does not mutate an existing viewer's route. Explain Direct as “pURL is not using Tor or I2P for this viewer”; an external system VPN may still apply. External-browser visits remain outside this viewer status and pURL's traffic controls.
+
+**Direct / clearnet presentation.** The compact Direct display has three checks: **VPN**, **DNS leak**, and **WebRTC leak**, each with a short text result and distinct accessible symbol. VPN is a passive Android observation; DNS leak and WebRTC leak initially both show **Not tested**. Do not present a combined green “Protected” result or a shield implying that these checks establish safety or anonymity. The collapsed Direct UI has no routine connection/bootstrap steps or Preparing/Ready/Ending sequence. Details may explain existing route admission, without creating a new readiness state machine or a mandatory Prepare step for ordinary Direct visits.
+
+Direct still requires the current viewer's matching native route lease and all existing admission conditions before loading. If that lease fails, is incompatible, stale or quarantined, show the actual blocking reason clearly in the compact display, beside the checks; the three check results never substitute for admission or conceal refusal. A VPN observation or a loaded page cannot authorize a request. No fallback, route change or replay follows from a status update or refusal.
+
+**Tor / I2P presentation.** Connection/bootstrap preparation belongs primarily to these routes. Their compact display names the route and its actual observed stage or state, such as Connecting, Preparing viewer route, Ready, Stopping or Blocked, with the specific applicable reason. Use icon and text as well as optional color. Green Ready requires the current viewer's matching native lease and all route conditions: the exact current verified Tor generation, or the I2P router/internal-client generation and supported effective transport/tunnels. A ready router without this viewer's lease is not Ready. Show indeterminate activity where progress cannot be measured; do not invent percentages or an ETA.
+
+Amber distinguishes preparation from retirement in progress. Blocked identifies refusal, failure or ambiguous retirement/clearing. Tor viewer closure does not imply its process-lifetime service stopped. I2P Off requires verified generation retirement and relevant proxy barriers under B-12; acknowledgement, timeout or screen closure alone is insufficient. The three network checks remain available in Details for Tor/I2P with their actual scope, without replacing route stages or claiming engine readiness proves leak containment.
+
+**Page and controls.** Independently show Not loaded, Loading, Loaded or Page failed, with applicable HTTP/TLS/request errors. A destination failure does not alone mark a healthy route failed. Retain accurate privacy limitations and existing script/form consent beside controls. Direct retains Load and Details; offer Retry for an actual recoverable admission failure rather than imposing a routine connection wizard. Tor/I2P retain applicable Prepare/Retry, Load, Cancel and route-specific Stop controls in consistent reachable locations. Prepare/Retry makes only an empty route usable; explicit Load authorizes a fresh GET. Cancel never replays. Distinguish Stop loading/Close viewer from engine shutdown; I2P Stop explains that it ends all owners of the generation and remains pending until proved retirement.
+
+Network callbacks and status transitions never start/restart a router, switch routes, replay a page/form or accept script consent. They consume existing authoritative admission/lifetime state. I2P's foreground/unmetered/network-replacement policy does not become a Tor or Direct lifetime rule. Use consistent symbol meanings and text hierarchy, adequate touch targets, all shipped locales and large-text layouts. Announce meaningful changes once without stealing focus, relying only on color or repeatedly reading elapsed time. Details expose observations, route-specific stages, limits and limitations; every actual blocking reason and page failure remains visible in compact mode.
+
+**VPN check: passive observation.** When current app-default-network capabilities report VPN transport, the compact label says “VPN reported”; when complete current capabilities report none, it says “No VPN reported”. Details qualify both as “on pURL's default network”. With no default network, show “No default network”; pending, unavailable or stale information remains “VPN unknown”, never “VPN off”. pURL neither supplies nor controls a VPN.
+
+Explain: “Android network observation only. This does not verify that every pURL connection uses the VPN, its split-tunnel rules, DNS handling, kill switch, other apps, or anonymity.” Do not infer Tor-over-VPN/I2P-over-VPN, a provider, country or exit address. Fence callbacks by the current network and lifecycle identity; network replacement invalidates old observations and delayed callbacks cannot restore them. The check creates no connection, grants no route readiness and relaxes no refusal rule.
+
+**DNS leak and WebRTC leak checks.** Initially both remain “Not tested”, with Details explaining “Active leak tests are not available in this version”. Supported system-reported DNS/Private DNS configuration and page-level WebRTC controls may be shown separately as configuration/control observations. Missing information is Unknown, not Off or Safe. Preserve accurate historical DNS-hint and WebRTC limitations with their observed engine/path scope; they are not live tests of this device/session. A VPN badge, encrypted DNS, page success, route readiness, scripts off, removed WebRTC APIs, no ICE candidates or equality of reported addresses cannot promote a leak check to Passed or “No leaks”.
+
+Active DNS or WebRTC tests are separate capabilities, unavailable until explicit agreement establishes operators/endpoints, data disclosed and retained, tested route and mechanisms, result interpretation, cancellation and mechanism feasibility. This presentation selects no endpoint, operator or probe. Any later approved test needs separate disclosure and explicit Run test; opening status/Details, starting a route or changing a VPN runs no active probe. No hidden-network destination is sent to ordinary DNS for testing. Do not enable page scripts, grant permissions or alter existing WebRTC/script consent to obtain a result.
+
+A future result identifies only the actually exercised route/mechanism, timestamp and applicable route/network generation. Network/VPN/route change marks it stale. A blocked or unexercised mechanism, including a script-disabled or candidate-free WebRTC attempt, yields Inconclusive or Unavailable as applicable, not “No leaks”. Address equality or VPN presence alone does not identify DNS handling or WebRTC transport coverage. No result claims leak freedom for all pURL/WebView mechanisms, the VPN, other apps or the device.
+
+**Enablement.** Require controlled presentation checks for Direct's three initial results and absence of routine stages, visible Direct lease refusal, truthful Tor/I2P observed stages, stale callbacks/network replacement, VPN/non-VPN/no-default/unknown states, absent test mechanisms, localized/large-text accessible controls, page failure with a ready route, I2P retirement ambiguity and Tor viewer closure while its service stays alive. The display consumes existing authoritative route/engine state; it cannot grant admission or own a second readiness state machine. UI checks establish no VPN traffic coverage, DNS containment or WebRTC leak guarantee. Active-test feasibility and validation remain separately gated.
+
 ## Saved data and presentation
 
 ### D-1 Data preservation
@@ -480,11 +912,116 @@ and does not start a router. Preserve schema, transfer version, exact fields,
 atomic edit/conflict semantics and unsupported saved URLs. Unsupported Visit fails
 visibly without deleting or rewriting the record.
 
+### D-4 Owned private content and explicit local library
+
+Provide a native library distinguishing kept Selected posts and Raw saved pages.
+New capture, receive, derivative and library bytes are app-private and excluded
+from automatic backup, device transfer and cross-platform transfer. Keep payloads,
+indexes, labels, journals, thumbnails, intermediates and operation metadata under
+owned no-backup storage; verify applicable backup rules and transports. This is not
+encryption at rest, secure erasure or protection from a compromised device. External
+copies made by explicit export are outside this guarantee. Existing SavedWebArchives
+exports and bookmarks are not silently migrated, deleted or relabeled as protected
+library items; explicit bounded import can create a separate new item.
+
+Capture and receipt initially create a pending decision, not a library entry.
+Provide Keep and Delete on the exact admitted preview. Keep publishes one complete
+immutable item with a generated identity only after all required writes/validation
+succeed; failure leaves the preview decision available and creates no partial entry
+or overwrite. Repeated Keep for the same decision cannot create duplicate entries.
+No automatic overwrite, deduplication, silent eviction or publishing by timeout is
+allowed. Cancelling an export/picker returns to the pending decision while its owner
+remains alive. Explicitly abandoning it releases the pending bytes; rotation retains
+that decision within the process without repeating import, scan, derivation or send.
+Owner-process death invalidates uncommitted decisions and reports recovery; it
+does not prove that separate decoder, scanner, capture or transfer workers have
+retired. Never resume or publish their operations automatically. Establish the old
+worker retirement boundary below before physically discarding their pending bytes.
+
+Delete abandons an unkept decision. Deleting a kept item requires confirmation,
+immediately removes its library visibility/admission and cancels owned active work
+using it. Physical removal waits until readers/writers retire and reports a pending
+or failed cleanup visibly; it cannot claim success while those bytes remain owned.
+Deletion cannot retract bytes already delivered or external copies. Cancelled or
+stale callbacks cannot republish a deleted item. A crash during Keep leaves either
+one complete kept item or none; a crash during Delete leaves a hidden pending-delete
+item whose cleanup is retried. Kept items are not removed by startup staging cleanup.
+
+Maintain one serialized admission/publication owner, generated identifiers and a
+crash-recoverable owned journal. Every byte-producing operation reserves its maximum
+bounded disk budget before writing; count actual committed bytes plus outstanding
+reservations without double counting. Pending content has a64 MiB aggregate cap;
+the kept library has a256 MiB/128-item cap. Individual raw archives and selected-post
+packages have a16 MiB cap. Thumbnail cache has an8 MiB cap within the pending budget.
+Deletion-pending bytes continue to count until actually removed. Storage exhaustion
+or failed reservation refuses new work visibly and never evicts kept items.
+Scanner engine/definitions use a separately documented budget; private payload
+scanner scratch remains charged to the pending-content cap.
+
+The common pending owner accounts for all new content classes: receive framing/
+plaintext/opaque bytes, immutable archive inputs, decoded MIME/data-image stages,
+source rasters, derivatives, final packages, thumbnails, exports and transfer copies,
+scanner payload scratch and other intermediates. Retain only the bytes needed by
+active owned readers or the current decision. Cancellation stops publication and
+requests I/O retirement; an uncooperative provider/native decoder cannot authorize
+replacement workers, release its reservation early or create uncharged late files.
+Use bounded worker ownership and a proven native-decoder deadline/retirement path.
+Durably register the owner epoch, operation/generation and exact worker incarnation
+before granting work or descriptor/path authority. Owner loss fences old epochs from
+new work, UI publication and Keep/Send; old workers must retire. On restart, reconcile
+all old workers and reservations before cleanup, quota release or replacements.
+Owner death, PID reuse, a callback, unlinking a file or elapsed time alone is not
+retirement evidence. Prove actual old-worker process death and descriptor retirement
+or an equivalently verified authority/descriptor retirement boundary. If that proof
+is unavailable, retain the old reservation, report recovery blocked and refuse
+replacement work; do not assume an unlinked open file consumes no disk. This rule
+applies equally to separate scanner and decoder processes and any surviving capture/
+transfer producer. Whole-app termination is a distinct case requiring its own proof.
+Cleanup touches only the app's generated owned paths, never original provider files,
+external user documents, unrelated cache/files or kept items. Failed deletion stays
+journaled and charged; startup retries owned abandoned-stage cleanup without replay.
+
+Keep opaque received bytes distinct: no package/archive preview, extraction, installation or library Keep. B-11 permits only explicitly requested, applicable-scan-admitted Save to Downloads into a user-selected new destination. A partial external write or failed close is reported; private pending bytes remain owned until retirement or an explicit discard. Website downloads continue to use the archive-only contract. B-11 governs this selected bounded live-delivery flow; later/asynchronous storage and other delivery/framing flows remain pending separate approval.
+
 ### U-1 Language choice
 
 User-facing screens honor the selected supported language. User-facing text belongs
 in resources; English, Czech, Spanish, and Russian are the current shipped locales.
 New screens participate in the existing locale handling.
+
+### U-2 Screen-capture protection
+
+1. Provide a persistent local Settings switch named **Protect screen content**.
+   When no saved preference exists, it is enabled, including after an upgrade.
+   Explain its screenshot, recording, screen-sharing and accessibility tradeoffs
+   next to the switch. Labels, state and explanation use the four shipped locales.
+2. When enabled, request Android secure-window protection for every pURL-owned
+   Activity window and every pURL-owned dialog or popup window before displaying
+   pURL content. This includes the editor, bookmarks/transfer, Direct and Tor
+   viewers, imported archives, online archive children, confirmations and request
+   inspection. UI-less routers apply the policy to any window they display.
+3. A successful setting change updates all existing pURL-owned Activity and
+   dialog/popup windows, including other visible windows in multi-window mode.
+   New, resumed and recreated windows use the current setting. Do not recreate a
+   viewer, reload a page, replay a request, reset a draft or restart a transfer to
+   change this display policy. If saving the preference fails, keep the previous
+   setting and window policy and show a localized failure; do not report success.
+4. With protection enabled, ask Android not to make new content-bearing recent-task
+   previews. On API 33+ explicitly disable Activity recents screenshots; on older
+   supported Android use secure windows and verify the observed result. Blank or
+   theme-only previews are acceptable. Disabling restores ordinary platform capture
+   policy, without promising immediate replacement of an existing task preview.
+5. This is a platform request with device-dependent enforcement, not a guarantee
+   against all capture. It cannot stop a physical camera, a compromised OS, or
+   erase earlier screenshots, recordings or task snapshots. It does not protect
+   third-party browsers/Custom Tabs, the system share sheet, file pickers, keyboards
+   or other applications, and does not prevent intentional copy/share/export.
+6. Preserve accessibility labels, focus, actions, TalkBack and magnification.
+   Protection does not deny accessibility-node access or make accessible text
+   confidential. Tools relying on screenshots/OCR may lose access to pixels;
+   explain that turning protection off may be necessary for such tools. Do not
+   disable accessibility services, add capture-detection permissions, or claim
+   DRM, secure erasure, networking, storage or malware protection from this setting.
 
 ## Privacy boundaries and verification
 

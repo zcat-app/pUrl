@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_wire_byte_limit">I2P se zastavilo: byl dosažen společný limit 256 MiB provozu routeru a reseedu.</string>
+    <string name="i2p_wire_channel_limit">I2P se zastavilo: byl dosažen limit kanálů peerů routeru nebo reseedu.</string>
+    <string name="i2p_wire_ownership">I2P se zastavilo: vlastnictví síťového kanálu nelze ověřit.</string>
+    <string name="i2p_wire_close_unproved">I2P se zastavilo: uzavření síťového kanálu nelze ověřit.</string>
+    <string name="i2p_wire_counter_overflow">I2P se zastavilo: počítadlo provozu přeteklo.</string>
+    <string name="i2p_wire_stopped">I2P se zastavilo: rozpočet síťového provozu byl uzavřen.</string>
+    <string name="i2p_wire_unknown">Počítadla provozu routeru a reseedu: nebyla pozorována.</string>
+    <string name="i2p_wire_last_observed">Poslední pozorované bajty kanálů routeru a reseedu: přijato %1$d, odesláno %2$d, celkem %3$d. Sloty peerů %4$d/%5$d; sloty reseedu %6$d/1. Stáří pozorování: %7$d sekund. Jde o bajty kanálů, nikoli veškerý provoz sítě/IP ani přesný stav při ukončení.</string>
+</resources>

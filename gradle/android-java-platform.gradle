@@ -1,0 +1,23 @@
+import org.gradle.api.attributes.Attribute
+import org.gradle.api.attributes.AttributeCompatibilityRule
+import org.gradle.api.attributes.CompatibilityCheckDetails
+
+// Java-only Android modules still consume Android variants of multiplatform libraries.
+// A JVM-only library remains usable when it publishes no Android variant.
+class AndroidJavaPlatformCompatibility implements AttributeCompatibilityRule<String> {
+    void execute(CompatibilityCheckDetails<String> details) {
+        if (details.consumerValue == 'androidJvm' && details.producerValue == 'jvm') {
+            details.compatible()
+        }
+    }
+}
+
+def platform = Attribute.of('org.jetbrains.kotlin.platform.type', String)
+dependencies.attributesSchema.attribute(platform) {
+    compatibilityRules.add(AndroidJavaPlatformCompatibility)
+}
+configurations.configureEach {
+    if (name.endsWith('CompileClasspath') || name.endsWith('RuntimeClasspath')) {
+        attributes.attribute(platform, 'androidJvm')
+    }
+}

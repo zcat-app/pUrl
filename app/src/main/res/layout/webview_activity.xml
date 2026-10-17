@@ -124,102 +124,103 @@
 
             </RelativeLayout>
 
-            <RelativeLayout
+            <LinearLayout
+                android:id="@+id/viewer_network_panel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/general_4dp"
-                android:layout_marginBottom="@dimen/general_4dp">
+                android:orientation="vertical"
+                android:padding="8dp">
+                <TextView android:id="@+id/viewer_route_summary"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textColor="@color/cloud" android:textStyle="bold"
+                    android:accessibilityLiveRegion="polite" />
+                <TextView android:id="@+id/viewer_route_reason"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textColor="@color/cloud" android:accessibilityLiveRegion="polite"
+                    android:visibility="gone" />
+                <LinearLayout android:id="@+id/viewer_direct_checks"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/viewer_vpn_compact"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textColor="@color/cloud" android:accessibilityLiveRegion="polite" />
+                    <TextView android:id="@+id/viewer_dns_compact"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textColor="@color/cloud" android:text="@string/viewer_dns_not_tested" />
+                    <TextView android:id="@+id/viewer_webrtc_compact"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textColor="@color/cloud" android:text="@string/viewer_webrtc_not_tested" />
+                </LinearLayout>
+                <TextView android:id="@+id/viewer_page_summary"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textColor="@color/cloud" android:accessibilityLiveRegion="polite" />
+                <Button android:id="@+id/viewer_network_details_toggle"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:textAllCaps="false"
+                    android:text="@string/viewer_network_details" />
+                <LinearLayout android:id="@+id/viewer_network_details"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:visibility="gone">
+                    <TextView android:id="@+id/viewer_route_details"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textColor="@color/cloud" />
+                    <TextView android:id="@+id/i2p_visit_elapsed"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:visibility="gone" />
+                    <TextView android:id="@+id/viewer_vpn_details"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textColor="@color/cloud" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textColor="@color/cloud" android:text="@string/viewer_vpn_scope" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textColor="@color/cloud" android:text="@string/viewer_vpn_limits" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textColor="@color/cloud" android:text="@string/viewer_dns_not_tested" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textColor="@color/cloud" android:text="@string/viewer_webrtc_not_tested" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textColor="@color/cloud" android:text="@string/viewer_active_tests_unavailable" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textColor="@color/cloud" android:text="@string/viewer_leak_limits" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textColor="@color/cloud" android:text="@string/viewer_external_scope" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textColor="@color/cloud" android:text="@string/viewer_page_scope" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/viewer_requests" android:textColor="@color/cloud" />
+                <TextView android:id="@+id/request_counter_value"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="0" android:textColor="@color/cloud" />
+                <LinearLayout android:id="@+id/advanced"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:orientation="horizontal"
+                    android:gravity="center_vertical" android:focusable="true"
+                    android:clickable="true">
+                    <TextView android:id="@+id/advanced_label"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="@string/advanced" android:textColor="@color/cloud" />
+                    <ImageView android:id="@+id/advanced_icon"
+                        android:layout_width="12dp" android:layout_height="12dp"
+                        android:layout_marginStart="6dp" android:importantForAccessibility="no"
+                        android:src="@android:drawable/arrow_down_float" app:tint="@color/cloud" />
+                </LinearLayout>
+            </LinearLayout>
 
-                <RelativeLayout
-                    android:id="@+id/tor_layout"
-                    android:layout_centerVertical="true"
-                    android:layout_alignParentStart="true"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
-
-                    <TextView
-                        android:id="@+id/tor_label"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="TOR:"
-                        android:layout_centerVertical="true"
-                        android:textColor="@color/cloud"
-                        />
-
-                    <ImageView
-                        android:layout_toEndOf="@+id/tor_label"
-                        android:id="@+id/tor_status"
-                        android:padding="@dimen/general_2dp"
-                        android:layout_marginStart="@dimen/general_8dp"
-                        android:layout_width="@dimen/general_24dp"
-                        android:layout_height="@dimen/general_24dp"
-                        android:src="@drawable/circle_green"
-                        android:layout_centerVertical="true"
-                        />
-                </RelativeLayout>
-
-                <RelativeLayout
-
-                    android:id="@+id/request_counter_layout"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_centerVertical="true"
-                    android:layout_centerHorizontal="true">
-
-                    <TextView
-                        android:id="@+id/request_counter_label"
-                        android:text="Requests:"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/cloud"
-                        android:layout_centerVertical="true"
-                        />
-
-                    <TextView
-                        android:id="@+id/request_counter_value"
-                        android:layout_marginStart="@dimen/general_2dp"
-                        android:text="0"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/cloud"
-                        android:layout_centerVertical="true"
-                        android:layout_toEndOf="@+id/request_counter_label"
-                        />
-
-                </RelativeLayout>
-
-                <RelativeLayout
-                    android:id="@+id/advanced"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_centerVertical="true"
-                    android:layout_alignParentEnd="true">
-
-                    <TextView
-                        android:id="@+id/advanced_label"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/advanced"
-                        android:layout_centerVertical="true"
-                        android:textColor="@color/cloud"
-                        android:layout_toStartOf="@+id/advanced_icon"
-                        />
-
-                    <ImageView
-                        android:id="@+id/advanced_icon"
-                        android:layout_marginStart="@dimen/general_6dp"
-                        android:layout_width="@dimen/general_12dp"
-                        android:layout_height="@dimen/general_12dp"
-                        android:src="@android:drawable/arrow_down_float"
-                        app:tint="@color/cloud"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        />
-
-                </RelativeLayout>
-
-
-            </RelativeLayout>
+            <TextView
+                android:id="@+id/tor_privacy_notice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/general_4dp"
+                android:padding="@dimen/general_8dp"
+                android:background="@drawable/background_violet"
+                android:text="@string/tor_network_privacy_limits"
+                android:textColor="@color/cloud"
+                android:textSize="@dimen/general_14"
+                android:visibility="gone" />
 
             <LinearLayout
                 android:id="@+id/tor_connection_panel"
@@ -233,25 +234,42 @@
                     android:id="@+id/tor_connection_message"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:accessibilityLiveRegion="polite"
                     android:textColor="@color/cloud" />
 
                 <Button
                     android:id="@+id/tor_retry"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:minHeight="48dp"
+                    android:textAllCaps="false"
                     android:text="@string/tor_retry"
                     android:visibility="gone" />
 
                 <Button
                     android:id="@+id/tor_load_page"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:minHeight="48dp"
+                    android:textAllCaps="false"
                     android:text="@string/load_page"
                     android:visibility="gone" />
             </LinearLayout>
+            <LinearLayout android:id="@+id/viewer_online_actions"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <LinearLayout android:id="@+id/i2p_controls_container"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:visibility="gone" />
+                <Button android:id="@+id/viewer_cancel_loading"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:textAllCaps="false"
+                    android:text="@string/viewer_cancel_loading" android:visibility="gone" />
+                <Button android:id="@+id/viewer_close"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:textAllCaps="false"
+                    android:text="@string/viewer_close" />
+            </LinearLayout>
+
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -491,6 +509,10 @@
 
                 </LinearLayout>
 
+                <TextView android:id="@+id/i2p_debugger_unavailable"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textColor="@color/cloud" android:text="@string/i2p_debugger_unavailable"
+                    android:visibility="gone" />
                 <TextView
                     android:id="@+id/debug_paused"
                     android:layout_width="match_parent"
@@ -803,6 +825,18 @@
                     android:layout_height="wrap_content"
                     android:text="@string/archive_snapshot_notice"
                     android:textColor="@color/cloud" />
+                <LinearLayout android:id="@+id/archive_recovery_panel"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:visibility="gone">
+                    <TextView android:id="@+id/archive_recovery_status"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" />
+                    <Button android:id="@+id/archive_display_snapshot"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:text="@string/archive_local_display" />
+                    <Button android:id="@+id/archive_pending_cancel"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:text="@android:string/cancel" android:visibility="gone" />
+                </LinearLayout>
                 <TextView
                     android:id="@+id/archive_links_status"
                     android:layout_width="match_parent"

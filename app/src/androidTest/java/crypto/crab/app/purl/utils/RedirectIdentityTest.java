@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.os.SystemClock;
 import android.webkit.CookieManager;
 import android.webkit.WebView;
+import android.widget.TextView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -141,6 +142,112 @@ public class RedirectIdentityTest {
                 }
             }
         }
+    }
+
+    @Test public void reservedSelfRevisitKeepsOwnedRefusalWithoutSyntheticHttpOrRefetch() throws Exception {
+        try (final var fixture = new RedirectCookieFixture()) {
+            select(fixture, false);
+            final String start = "/p052/refusal/start", path = "/p052/refusal/final";
+            final String target = fixture.url(A, path);
+            fixture.redirect(A, start, 302, target);
+            fixture.page(A, path, html("p052-retained-ready", "<a id='self' href='" + target + "'>Revisit</a>"));
+            try (final var scenario = launch(fixture.url(A, start));
+                 final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+                awaitTitle(scenario, "p052-retained-ready");
+                awaitPageSummary(scenario, R.string.viewer_page_loaded);
+                assertIdentity(scenario, target);
+                assertTwoHopGet(since(fixture, 0, false), start, path, false);
+                final int before = fixture.receipts().size();
+                // A real DOM link uses the provider's unmarked navigation path.
+                evaluate(scenario, "document.getElementById('self').click()");
+                final String refusal = unsupportedMessage(scenario);
+                awaitTrue(scenario, "document.body && document.body.textContent.indexOf(" + JSONObject.quote(refusal) + ")!==-1");
+                awaitPageSummary(scenario, R.string.viewer_page_failed);
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    // Actual provider API, deliberately repeated after owned refusal.
+                    web(activity).getWebViewClient().onPageFinished(web(activity), target);
+                    assertTrue(activity.findViewById(R.id.viewer_network_details_toggle).performClick());
+                });
+                final long quietDeadline = SystemClock.elapsedRealtime() + 750;
+                do {
+                    BoundedActivityAction.onActivity(scenario, activity -> {
+                        final String page = ((TextView) activity.findViewById(R.id.viewer_page_summary)).getText().toString();
+                        assertTrue("Owned redirect reason remains visible: " + page, page.contains(refusal));
+                        assertTrue(page.startsWith(activity.getString(R.string.viewer_page_failed)));
+                        assertFalse("Synthetic refusal is not destination HTTP", page.contains(activity.getString(R.string.viewer_page_http_error, 502)));
+                    });
+                    assertEquals("Reserved self-revisit and delayed finish never refetch; " + fixture.receipts(),
+                            0, since(fixture, before, false).size());
+                    SystemClock.sleep(25);
+                } while (SystemClock.elapsedRealtime() < quietDeadline);
+                fixture.page(A, path, html("p052-explicit-load", "Fresh response"));
+                BoundedActivityAction.onActivity(scenario, activity -> assertTrue(activity.findViewById(R.id.tor_load_page).performClick()));
+                awaitTitle(scenario, "p052-explicit-load"); awaitPageSummary(scenario, R.string.viewer_page_loaded);
+                final var loaded = since(fixture, before, false);
+                assertEquals("Only separate explicit Load sends a fresh GET", 1, loaded.size());
+                assertReceipt(loaded.get(0), A, path, "GET", "", false);
+            }
+            fixture.assertHealthy();
+        }
+    }
+
+    @Test public void returnToEarlierReservedTargetFromAnotherPageShowsOwnedRefusalWithoutRefetch() throws Exception {
+        try (final var fixture = new RedirectCookieFixture()) {
+            select(fixture, false);
+            final String start = "/p052/cross/start", path = "/p052/cross/reserved", next = "/p052/cross/ordinary";
+            final String target = fixture.url(A, path), ordinary = fixture.url(A, next);
+            fixture.redirect(A, start, 302, target);
+            fixture.page(A, path, html("p052-reserved-B", "<a id='next' href='" + ordinary + "'>Next</a>"));
+            fixture.page(A, next, html("p052-ordinary-C", "<a id='back' href='" + target + "'>Back</a>"));
+            try (final var scenario = launch(fixture.url(A, start));
+                 final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+                awaitTitle(scenario, "p052-reserved-B"); awaitPageSummary(scenario, R.string.viewer_page_loaded);
+                assertIdentity(scenario, target); assertTwoHopGet(since(fixture, 0, false), start, path, false);
+                evaluate(scenario, "document.getElementById('next').click()");
+                awaitTitle(scenario, "p052-ordinary-C"); awaitPageSummary(scenario, R.string.viewer_page_loaded);
+                assertIdentity(scenario, ordinary);
+                final var beforeReturn = since(fixture, 0, false);
+                assertEquals("A then retained B then ordinary C each fetched once", 3, beforeReturn.size());
+                assertReceipt(beforeReturn.get(2), A, next, "GET", "", false);
+                final int before = fixture.receipts().size();
+                evaluate(scenario, "document.getElementById('back').click()");
+                final String refusal = unsupportedMessage(scenario);
+                awaitTrue(scenario, "document.body && document.body.textContent.indexOf(" + JSONObject.quote(refusal) + ")!==-1");
+                awaitPageSummary(scenario, R.string.viewer_page_failed);
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    assertEquals("Refusal document is at B", target, web(activity).getUrl());
+                    web(activity).getWebViewClient().onPageFinished(web(activity), ordinary);
+                    web(activity).getWebViewClient().onPageFinished(web(activity), target);
+                    assertTrue(activity.findViewById(R.id.viewer_network_details_toggle).performClick());
+                });
+                final long deadline = SystemClock.elapsedRealtime() + 750;
+                do {
+                    BoundedActivityAction.onActivity(scenario, activity -> {
+                        final String page = ((TextView) activity.findViewById(R.id.viewer_page_summary)).getText().toString();
+                        assertTrue("Current main refusal is compact: " + page, page.startsWith(activity.getString(R.string.viewer_page_failed)));
+                        assertTrue("Owned refusal reason remains: " + page, page.contains(refusal));
+                        assertFalse("No invented destination HTTP502", page.contains(activity.getString(R.string.viewer_page_http_error, 502)));
+                    });
+                    assertEquals("C to reserved B refuses without any new fetch: " + fixture.receipts(), 0, since(fixture, before, false).size());
+                    SystemClock.sleep(25);
+                } while (SystemClock.elapsedRealtime() < deadline);
+            }
+            fixture.assertHealthy();
+        }
+    }
+
+    private static void awaitPageSummary(ActivityScenario<WebActivity> scenario, int prefix) {
+        final var actual = new AtomicReference<String>(); final var expected = new AtomicReference<String>();
+        final long deadline = SystemClock.elapsedRealtime() + 10000;
+        do {
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                actual.set(((TextView) activity.findViewById(R.id.viewer_page_summary)).getText().toString());
+                expected.set(activity.getString(prefix));
+            });
+            if (actual.get().startsWith(expected.get())) return;
+            SystemClock.sleep(25);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        assertTrue("Page summary: " + actual.get(), actual.get().startsWith(expected.get()));
     }
 
     @Test public void realFormPost302And303GetPreserveNamedBytesOnceAndFinalIdentity() throws Exception {

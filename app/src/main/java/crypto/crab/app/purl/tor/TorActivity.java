@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.tor;
 
+import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import static crypto.crab.app.purl.utils.LanguageUtils.updateBaseContextLocale;
 import static crypto.crab.app.purl.utils.RequestUtils.websiteVisitRequest;
 
@@ -32,6 +33,7 @@ public abstract class TorActivity extends AppCompatActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ScreenCapturePolicy.attachActivity(this);
         context = this;
         isTorEnabled = savedInstanceState == null
                 ? initialTorSelection()
@@ -59,11 +61,13 @@ public abstract class TorActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
-        if (isTorEnabled) {
-            observing = true;
-            torController.addListener(torListener);
-            torController.start();
-        }
+        if (isTorEnabled && shouldStartTor()) beginTorObservation();
+    }
+
+    protected boolean shouldStartTor() { return true; }
+    protected final void beginTorObservation() {
+        if (!isTorEnabled || !shouldStartTor() || observing) return;
+        observing = true; torController.addListener(torListener); torController.start();
     }
 
     @Override

@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.ui.addressbook;
 
+import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import static crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity.EDIT_URL_DETAIL;
 import static crypto.crab.app.purl.utils.TextUtils.DD_MM_YY_HH_MM_DATE_FORMAT;
 
@@ -99,7 +100,7 @@ public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAd
             params.width = ViewGroup.LayoutParams.MATCH_PARENT;
             params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
             deleteDialog.getWindow().setAttributes(params);
-            deleteDialog.show();
+            ScreenCapturePolicy.showDialog(deleteDialog, context);
         });
 
         holder.itemView.setOnClickListener(v -> {

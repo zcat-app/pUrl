@@ -29,6 +29,8 @@ import okio.BufferedSource;
 
 /** Scopes redirected credentials and referrers, optionally accepting original-site page cookies. */
 public final class RedirectCookieUtils {
+    /** Manual traversal policy is separate from the executing client's disabled follow-up engine. */
+    public enum RedirectPolicy { SELECTED_CLIENT, ADMITTED_HTTP_HTTPS }
     public static Call createCall(final OkHttpClient selectedClient, final Request original) {
         return createCall(selectedClient, original, () -> { });
     }
@@ -115,6 +117,14 @@ public final class RedirectCookieUtils {
                                   final Runnable onIssuedCookieUsed, final Admission admission,
                                   final HopGuard guard) {
         return createCall(selectedClient, original, topLevel, onCookiesBlocked, onIssuedCookieUsed,
+                admission, guard, RedirectPolicy.SELECTED_CLIENT);
+    }
+
+    public static Call createCall(final OkHttpClient selectedClient, final Request original,
+                                  final boolean topLevel, final Runnable onCookiesBlocked,
+                                  final Runnable onIssuedCookieUsed, final Admission admission,
+                                  final HopGuard guard, final RedirectPolicy policy) {
+        return createCall(selectedClient, original, topLevel, onCookiesBlocked, onIssuedCookieUsed,
                 admission, guard, new CookieAccess() {
                     @Override public String get(final String url) {
                         return CookieManager.getInstance().getCookie(url);
@@ -123,7 +133,7 @@ public final class RedirectCookieUtils {
                                                    final long deadline) throws IOException {
                         return ResponseCookieStore.store(url, header, deadline);
                     }
-                });
+                }, policy);
     }
 
     // Package-private injection only for owned wire fixtures; Android's CookieManager
@@ -137,6 +147,15 @@ public final class RedirectCookieUtils {
                            final boolean topLevel, final Runnable onCookiesBlocked,
                            final Runnable onIssuedCookieUsed, final Admission admission,
                            final HopGuard guard, final CookieAccess cookies) {
+        return createCall(selectedClient, original, topLevel, onCookiesBlocked, onIssuedCookieUsed,
+                admission, guard, cookies, RedirectPolicy.SELECTED_CLIENT);
+    }
+
+    static Call createCall(final OkHttpClient selectedClient, final Request original,
+                           final boolean topLevel, final Runnable onCookiesBlocked,
+                           final Runnable onIssuedCookieUsed, final Admission admission,
+                           final HopGuard guard, final CookieAccess cookies, final RedirectPolicy policy) {
+        java.util.Objects.requireNonNull(policy);
         java.util.Objects.requireNonNull(admission);
         java.util.Objects.requireNonNull(guard);
         java.util.Objects.requireNonNull(cookies);
@@ -146,7 +165,7 @@ public final class RedirectCookieUtils {
                 .cookieJar(CookieJar.NO_COOKIES)
                 .authenticator(Authenticator.NONE).proxyAuthenticator(Authenticator.NONE)
                 .addInterceptor(chain -> followAdmittedRedirects(chain, selectedClient, original,
-                        topLevel, onCookiesBlocked, onIssuedCookieUsed, admission, guard, cookies))
+                        topLevel, onCookiesBlocked, onIssuedCookieUsed, admission, guard, cookies, policy))
                 .addNetworkInterceptor(chain -> {
                     // An additional guard prevents a generation retired during connection
                     // acquisition from transmitting. Pre-connection admission lives above.
@@ -174,7 +193,7 @@ public final class RedirectCookieUtils {
                                                     final Request original, final boolean topLevel,
                                                     final Runnable onBlocked, final Runnable onUsed,
                                                     final Admission admission, final HopGuard guard,
-                                                    final CookieAccess cookies) throws IOException {
+                                                    final CookieAccess cookies, final RedirectPolicy policy) throws IOException {
         final var session = topLevel ? new Session(original) : null;
         final var referrer = new RedirectReferrerPolicy();
         var request = original;
@@ -208,7 +227,7 @@ public final class RedirectCookieUtils {
                     }
                     checkActive(chain, guard);
                 }
-                final var next = redirectRequest(response, selectedClient);
+                final var next = redirectRequest(response, selectedClient, policy);
                 if (next == null || next.body() != null && next.body().isOneShot()) {
                     retained = true;
                     return response;
@@ -263,15 +282,16 @@ public final class RedirectCookieUtils {
     }
 
     /** Pinned OkHttp 5.5 redirect method rules, without its automatic follow-up engine. */
-    private static Request redirectRequest(final Response response, final OkHttpClient selectedClient) throws IOException {
+    private static Request redirectRequest(final Response response, final OkHttpClient selectedClient,
+                                           final RedirectPolicy policy) throws IOException {
         final int code = response.code();
-        if (!selectedClient.followRedirects() || code != 300 && code != 301 && code != 302
+        if (policy == RedirectPolicy.SELECTED_CLIENT && !selectedClient.followRedirects() || code != 300 && code != 301 && code != 302
                 && code != 303 && code != 307 && code != 308) return null;
         final var location = response.header("Location");
         if (location == null) return null;
         final var previous = response.request();
         final var target = previous.url().resolve(location);
-        if (target == null || !selectedClient.followSslRedirects()
+        if (target == null || policy == RedirectPolicy.SELECTED_CLIENT && !selectedClient.followSslRedirects()
                 && !previous.url().scheme().equals(target.scheme())) return null;
         validateRawRedirect(previous.url(), location, target);
         final var builder = previous.newBuilder().url(target);

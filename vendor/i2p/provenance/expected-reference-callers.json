@@ -1,0 +1,717 @@
+[
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "net/i2p/router/crypto/pqc/MLKEM",
+    "tokens": [
+      "(Lnet/i2p/crypto/EncType;)Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyPairGenerator",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyGenerationParameters",
+      "(Ljava/security/SecureRandom;Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;)V",
+      "(Lorg/bouncycastle/crypto/KeyGenerationParameters;)V",
+      "()Lorg/bouncycastle/crypto/AsymmetricCipherKeyPair;",
+      "org/bouncycastle/crypto/AsymmetricCipherKeyPair",
+      "()Lorg/bouncycastle/crypto/params/AsymmetricKeyParameter;",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMGenerator",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;[B)V",
+      "(Lorg/bouncycastle/crypto/params/AsymmetricKeyParameter;)Lorg/bouncycastle/crypto/SecretWithEncapsulation;",
+      "org/bouncycastle/crypto/SecretWithEncapsulation",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMExtractor",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters;)V",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMParameters",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMKeyPairGenerator;",
+      "Lorg/bouncycastle/crypto/AsymmetricCipherKeyPair;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters;",
+      "Lorg/bouncycastle/crypto/SecretWithEncapsulation;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMGenerator;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMExtractor;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/AsymmetricCipherKeyPair",
+    "tokens": [
+      "org/bouncycastle/crypto/AsymmetricCipherKeyPair",
+      "Lorg/bouncycastle/crypto/params/AsymmetricKeyParameter;",
+      "org/bouncycastle/crypto/params/AsymmetricKeyParameter",
+      "(Lorg/bouncycastle/crypto/params/AsymmetricKeyParameter;Lorg/bouncycastle/crypto/params/AsymmetricKeyParameter;)V",
+      "Lorg/bouncycastle/crypto/AsymmetricCipherKeyPair;",
+      "(Lorg/bouncycastle/crypto/CipherParameters;Lorg/bouncycastle/crypto/CipherParameters;)V",
+      "Lorg/bouncycastle/crypto/CipherParameters;",
+      "()Lorg/bouncycastle/crypto/params/AsymmetricKeyParameter;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/AsymmetricCipherKeyPairGenerator",
+    "tokens": [
+      "org/bouncycastle/crypto/AsymmetricCipherKeyPairGenerator",
+      "(Lorg/bouncycastle/crypto/KeyGenerationParameters;)V",
+      "()Lorg/bouncycastle/crypto/AsymmetricCipherKeyPair;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/CipherParameters",
+    "tokens": [
+      "org/bouncycastle/crypto/CipherParameters"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/CryptoException",
+    "tokens": [
+      "org/bouncycastle/crypto/CryptoException",
+      "Lorg/bouncycastle/crypto/CryptoException;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/CryptoServiceProperties",
+    "tokens": [
+      "org/bouncycastle/crypto/CryptoServiceProperties",
+      "()Lorg/bouncycastle/crypto/CryptoServicePurpose;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/CryptoServicePurpose",
+    "tokens": [
+      "org/bouncycastle/crypto/CryptoServicePurpose",
+      "Lorg/bouncycastle/crypto/CryptoServicePurpose;",
+      "[Lorg/bouncycastle/crypto/CryptoServicePurpose;",
+      "()[Lorg/bouncycastle/crypto/CryptoServicePurpose;",
+      "(Ljava/lang/String;)Lorg/bouncycastle/crypto/CryptoServicePurpose;",
+      "Ljava/lang/Enum<Lorg/bouncycastle/crypto/CryptoServicePurpose;>;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/CryptoServicesRegistrar",
+    "tokens": [
+      "org/bouncycastle/crypto/CryptoServicesRegistrar",
+      "Lorg/bouncycastle/crypto/CryptoServicesRegistrar;",
+      "(Lorg/bouncycastle/crypto/CryptoServiceProperties;)V",
+      "Lorg/bouncycastle/crypto/CryptoServiceProperties;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/DataLengthException",
+    "tokens": [
+      "org/bouncycastle/crypto/RuntimeCryptoException",
+      "org/bouncycastle/crypto/DataLengthException",
+      "Lorg/bouncycastle/crypto/DataLengthException;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/Digest",
+    "tokens": [
+      "org/bouncycastle/crypto/Digest"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/EncapsulatedSecretExtractor",
+    "tokens": [
+      "org/bouncycastle/crypto/EncapsulatedSecretExtractor"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/EncapsulatedSecretGenerator",
+    "tokens": [
+      "org/bouncycastle/crypto/EncapsulatedSecretGenerator",
+      "(Lorg/bouncycastle/crypto/params/AsymmetricKeyParameter;)Lorg/bouncycastle/crypto/SecretWithEncapsulation;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/EncodableService",
+    "tokens": [
+      "org/bouncycastle/crypto/EncodableService"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/ExtendedDigest",
+    "tokens": [
+      "org/bouncycastle/crypto/ExtendedDigest",
+      "org/bouncycastle/crypto/Digest"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/KeyGenerationParameters",
+    "tokens": [
+      "org/bouncycastle/crypto/CryptoServicesRegistrar",
+      "org/bouncycastle/crypto/KeyGenerationParameters",
+      "Lorg/bouncycastle/crypto/KeyGenerationParameters;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/RuntimeCryptoException",
+    "tokens": [
+      "org/bouncycastle/crypto/RuntimeCryptoException",
+      "Lorg/bouncycastle/crypto/RuntimeCryptoException;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/SavableDigest",
+    "tokens": [
+      "org/bouncycastle/crypto/SavableDigest",
+      "org/bouncycastle/crypto/ExtendedDigest",
+      "org/bouncycastle/crypto/digests/EncodableDigest",
+      "org/bouncycastle/util/Memoable"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/SecretWithEncapsulation",
+    "tokens": [
+      "org/bouncycastle/crypto/SecretWithEncapsulation"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/Xof",
+    "tokens": [
+      "org/bouncycastle/crypto/Xof",
+      "org/bouncycastle/crypto/ExtendedDigest"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/digests/EncodableDigest",
+    "tokens": [
+      "org/bouncycastle/crypto/digests/EncodableDigest",
+      "org/bouncycastle/crypto/EncodableService"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/digests/KeccakDigest",
+    "tokens": [
+      "org/bouncycastle/crypto/CryptoServicePurpose",
+      "Lorg/bouncycastle/crypto/CryptoServicePurpose;",
+      "org/bouncycastle/crypto/digests/KeccakDigest",
+      "(ILorg/bouncycastle/crypto/CryptoServicePurpose;)V",
+      "()Lorg/bouncycastle/crypto/CryptoServiceProperties;",
+      "org/bouncycastle/crypto/CryptoServicesRegistrar",
+      "(Lorg/bouncycastle/crypto/CryptoServiceProperties;)V",
+      "(B)Lorg/bouncycastle/crypto/CryptoServicePurpose;",
+      "org/bouncycastle/util/Pack",
+      "()[Lorg/bouncycastle/crypto/CryptoServicePurpose;",
+      "org/bouncycastle/crypto/ExtendedDigest",
+      "Lorg/bouncycastle/crypto/digests/KeccakDigest;",
+      "(Lorg/bouncycastle/crypto/CryptoServicePurpose;)V",
+      "(Lorg/bouncycastle/crypto/digests/KeccakDigest;)V",
+      "([BLorg/bouncycastle/crypto/CryptoServicePurpose;)V",
+      "[Lorg/bouncycastle/crypto/CryptoServicePurpose;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/digests/LongDigest",
+    "tokens": [
+      "org/bouncycastle/crypto/CryptoServicePurpose",
+      "Lorg/bouncycastle/crypto/CryptoServicePurpose;",
+      "org/bouncycastle/crypto/digests/LongDigest",
+      "(Lorg/bouncycastle/crypto/CryptoServicePurpose;)V",
+      "(Lorg/bouncycastle/crypto/digests/LongDigest;)V",
+      "org/bouncycastle/util/Pack",
+      "org/bouncycastle/crypto/ExtendedDigest",
+      "org/bouncycastle/util/Memoable",
+      "org/bouncycastle/crypto/digests/EncodableDigest",
+      "Lorg/bouncycastle/crypto/digests/LongDigest;",
+      "()Lorg/bouncycastle/crypto/CryptoServiceProperties;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/digests/SHA3Digest",
+    "tokens": [
+      "org/bouncycastle/crypto/CryptoServicePurpose",
+      "Lorg/bouncycastle/crypto/CryptoServicePurpose;",
+      "org/bouncycastle/crypto/digests/SHA3Digest",
+      "(ILorg/bouncycastle/crypto/CryptoServicePurpose;)V",
+      "org/bouncycastle/crypto/digests/KeccakDigest",
+      "(Lorg/bouncycastle/crypto/digests/KeccakDigest;)V",
+      "(Lorg/bouncycastle/crypto/digests/SHA3Digest;)V",
+      "org/bouncycastle/crypto/SavableDigest",
+      "Lorg/bouncycastle/crypto/digests/SHA3Digest;",
+      "(Lorg/bouncycastle/crypto/CryptoServicePurpose;)V",
+      "()Lorg/bouncycastle/util/Memoable;",
+      "(Lorg/bouncycastle/util/Memoable;)V",
+      "Lorg/bouncycastle/util/Memoable;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/digests/SHA512Digest",
+    "tokens": [
+      "org/bouncycastle/crypto/CryptoServicePurpose",
+      "Lorg/bouncycastle/crypto/CryptoServicePurpose;",
+      "org/bouncycastle/crypto/digests/SHA512Digest",
+      "(Lorg/bouncycastle/crypto/CryptoServicePurpose;)V",
+      "org/bouncycastle/crypto/digests/LongDigest",
+      "()Lorg/bouncycastle/crypto/CryptoServiceProperties;",
+      "org/bouncycastle/crypto/CryptoServicesRegistrar",
+      "(Lorg/bouncycastle/crypto/CryptoServiceProperties;)V",
+      "(Lorg/bouncycastle/crypto/digests/LongDigest;)V",
+      "()[Lorg/bouncycastle/crypto/CryptoServicePurpose;",
+      "org/bouncycastle/util/Pack",
+      "(Lorg/bouncycastle/crypto/digests/SHA512Digest;)V",
+      "Lorg/bouncycastle/crypto/digests/SHA512Digest;",
+      "()Lorg/bouncycastle/util/Memoable;",
+      "(Lorg/bouncycastle/util/Memoable;)V",
+      "Lorg/bouncycastle/util/Memoable;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/digests/SHAKEDigest",
+    "tokens": [
+      "org/bouncycastle/crypto/digests/SHAKEDigest",
+      "(ILorg/bouncycastle/crypto/CryptoServicePurpose;)V",
+      "org/bouncycastle/crypto/CryptoServicePurpose",
+      "Lorg/bouncycastle/crypto/CryptoServicePurpose;",
+      "org/bouncycastle/crypto/digests/KeccakDigest",
+      "(Lorg/bouncycastle/crypto/digests/KeccakDigest;)V",
+      "(Lorg/bouncycastle/crypto/digests/SHAKEDigest;)V",
+      "org/bouncycastle/crypto/Xof",
+      "org/bouncycastle/crypto/SavableDigest",
+      "Lorg/bouncycastle/crypto/digests/SHAKEDigest;",
+      "(Lorg/bouncycastle/crypto/CryptoServicePurpose;)V",
+      "()Lorg/bouncycastle/crypto/CryptoServiceProperties;",
+      "()Lorg/bouncycastle/util/Memoable;",
+      "(Lorg/bouncycastle/util/Memoable;)V",
+      "Lorg/bouncycastle/util/Memoable;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/digests/package-info",
+    "tokens": [
+      "org/bouncycastle/crypto/digests/package-info"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/package-info",
+    "tokens": [
+      "org/bouncycastle/crypto/package-info"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/params/AsymmetricKeyParameter",
+    "tokens": [
+      "org/bouncycastle/crypto/params/AsymmetricKeyParameter",
+      "org/bouncycastle/crypto/CipherParameters",
+      "Lorg/bouncycastle/crypto/params/AsymmetricKeyParameter;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/params/ParametersWithContext",
+    "tokens": [
+      "org/bouncycastle/crypto/params/ParametersWithContext",
+      "Lorg/bouncycastle/crypto/CipherParameters;",
+      "org/bouncycastle/util/Util",
+      "org/bouncycastle/crypto/CipherParameters",
+      "(Lorg/bouncycastle/crypto/CipherParameters;[B)V",
+      "Lorg/bouncycastle/crypto/params/ParametersWithContext;",
+      "()Lorg/bouncycastle/crypto/CipherParameters;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/params/ParametersWithRandom",
+    "tokens": [
+      "org/bouncycastle/crypto/CryptoServicesRegistrar",
+      "org/bouncycastle/crypto/params/ParametersWithRandom",
+      "Lorg/bouncycastle/crypto/CipherParameters;",
+      "(Lorg/bouncycastle/crypto/CipherParameters;Ljava/security/SecureRandom;)V",
+      "org/bouncycastle/crypto/CipherParameters",
+      "Lorg/bouncycastle/crypto/params/ParametersWithRandom;",
+      "(Lorg/bouncycastle/crypto/CipherParameters;)V",
+      "()Lorg/bouncycastle/crypto/CipherParameters;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/crypto/params/package-info",
+    "tokens": [
+      "org/bouncycastle/crypto/params/package-info"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/package-info",
+    "tokens": [
+      "org/bouncycastle/package-info"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/KEMParameters",
+    "tokens": [
+      "org/bouncycastle/pqc/crypto/KEMParameters",
+      "org/bouncycastle/crypto/CipherParameters"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/CBD",
+    "tokens": [
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMEngine",
+      "org/bouncycastle/util/Pack",
+      "org/bouncycastle/pqc/crypto/mlkem/Poly",
+      "org/bouncycastle/pqc/crypto/mlkem/CBD",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/CBD;",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/Poly;[B)V",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/Poly;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/MLKEMEngine",
+    "tokens": [
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMEngine",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMIndCpa",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;)V",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMIndCpa;",
+      "org/bouncycastle/pqc/crypto/mlkem/PolyVec",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;[B)I",
+      "org/bouncycastle/util/Util",
+      "org/bouncycastle/crypto/digests/SHA3Digest",
+      "(Lorg/bouncycastle/crypto/digests/SHA3Digest;[BII[BI)V",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters",
+      "org/bouncycastle/crypto/digests/SHAKEDigest",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;",
+      "Lorg/bouncycastle/crypto/digests/SHA3Digest;",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters;[B)[[B",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters;",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters;[B)[B",
+      "Lorg/bouncycastle/crypto/digests/SHAKEDigest;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/MLKEMExtractor",
+    "tokens": [
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMExtractor",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters;",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters",
+      "()Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMParameters",
+      "()Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMEngine",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters;[B)[B",
+      "org/bouncycastle/crypto/EncapsulatedSecretExtractor",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters;)V",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMExtractor;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/MLKEMGenerator",
+    "tokens": [
+      "org/bouncycastle/crypto/CryptoServicesRegistrar",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMGenerator",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMEngine",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters;[B)Lorg/bouncycastle/crypto/SecretWithEncapsulation;",
+      "()Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMParameters",
+      "()Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters;[B)[[B",
+      "org/bouncycastle/pqc/crypto/util/SecretWithEncapsulationImpl",
+      "org/bouncycastle/crypto/EncapsulatedSecretGenerator",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMGenerator;",
+      "(Lorg/bouncycastle/crypto/params/AsymmetricKeyParameter;)Lorg/bouncycastle/crypto/SecretWithEncapsulation;",
+      "Lorg/bouncycastle/crypto/params/AsymmetricKeyParameter;",
+      "(Lorg/bouncycastle/crypto/params/AsymmetricKeyParameter;[B)Lorg/bouncycastle/crypto/SecretWithEncapsulation;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/MLKEMIndCpa",
+    "tokens": [
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMEngine",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMIndCpa",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;",
+      "org/bouncycastle/pqc/crypto/mlkem/PolyVec",
+      "org/bouncycastle/util/Util",
+      "([Lorg/bouncycastle/pqc/crypto/mlkem/PolyVec;[BZ)V",
+      "org/bouncycastle/crypto/digests/SHAKEDigest",
+      "(I)Lorg/bouncycastle/pqc/crypto/mlkem/Poly;",
+      "org/bouncycastle/pqc/crypto/mlkem/Poly",
+      "(Lorg/bouncycastle/crypto/Xof;[BIB)V",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/Poly;Lorg/bouncycastle/pqc/crypto/mlkem/PolyVec;Lorg/bouncycastle/pqc/crypto/mlkem/PolyVec;Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;)V",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/PolyVec;)V",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/PolyVec;[B)[B",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/PolyVec;)[B",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/PolyVec;Lorg/bouncycastle/pqc/crypto/mlkem/Poly;[BI)V",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/PolyVec;[B)V",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/Poly;)V",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/PolyVec;[BI)[B",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/PolyVec;Lorg/bouncycastle/pqc/crypto/mlkem/Poly;)[B",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/Poly;II[BI)I",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;)V",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMIndCpa;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/PolyVec;",
+      "[Lorg/bouncycastle/pqc/crypto/mlkem/PolyVec;",
+      "Lorg/bouncycastle/crypto/digests/SHAKEDigest;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/Poly;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyGenerationParameters",
+    "tokens": [
+      "org/bouncycastle/crypto/KeyGenerationParameters",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyGenerationParameters",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;",
+      "(Ljava/security/SecureRandom;Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;)V",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMKeyGenerationParameters;",
+      "()Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyPairGenerator",
+    "tokens": [
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyGenerationParameters",
+      "()Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyPairGenerator",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;",
+      "org/bouncycastle/crypto/KeyGenerationParameters",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMParameters",
+      "()Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMEngine",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;[B[B)V",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;[B[B[B[B[B[B)V",
+      "org/bouncycastle/crypto/AsymmetricCipherKeyPair",
+      "(Lorg/bouncycastle/crypto/params/AsymmetricKeyParameter;Lorg/bouncycastle/crypto/params/AsymmetricKeyParameter;)V",
+      "(Lorg/bouncycastle/crypto/KeyGenerationParameters;)V",
+      "()Lorg/bouncycastle/crypto/AsymmetricCipherKeyPair;",
+      "org/bouncycastle/crypto/AsymmetricCipherKeyPairGenerator",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMKeyPairGenerator;",
+      "Lorg/bouncycastle/crypto/KeyGenerationParameters;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyParameters",
+    "tokens": [
+      "org/bouncycastle/crypto/params/AsymmetricKeyParameter",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyParameters",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;",
+      "(ZLorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;)V",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMKeyParameters;",
+      "()Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/MLKEMParameters",
+    "tokens": [
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMParameters",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMEngine",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;",
+      "org/bouncycastle/pqc/crypto/KEMParameters",
+      "()Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters",
+    "tokens": [
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;[B[B[B[B[B[B)V",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyParameters",
+      "(ZLorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;)V",
+      "org/bouncycastle/util/Util",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;[BLorg/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters;)V",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMParameters",
+      "()Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMEngine",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters",
+      "()Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;",
+      "(I)Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters;",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters;I)V",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;[B[B)V",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;[B[B[B[B[B)V",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;[B)V",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;",
+      "()Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters",
+    "tokens": [
+      "org/bouncycastle/util/Util",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyParameters",
+      "(ZLorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;)V",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMParameters",
+      "()Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMEngine",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;[B[B)V",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMParameters;[B)V"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/Ntt",
+    "tokens": [
+      "org/bouncycastle/pqc/crypto/mlkem/Reduce",
+      "org/bouncycastle/pqc/crypto/mlkem/Ntt",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/Ntt;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/Poly",
+    "tokens": [
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMEngine",
+      "org/bouncycastle/pqc/crypto/mlkem/Poly",
+      "org/bouncycastle/pqc/crypto/mlkem/Ntt",
+      "org/bouncycastle/pqc/crypto/mlkem/Reduce",
+      "(Lorg/bouncycastle/crypto/Xof;[BIB[B)V",
+      "org/bouncycastle/pqc/crypto/mlkem/CBD",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/Poly;[B)V",
+      "org/bouncycastle/crypto/Xof",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/Poly;",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/Poly;Lorg/bouncycastle/pqc/crypto/mlkem/Poly;Lorg/bouncycastle/pqc/crypto/mlkem/Poly;)V",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/Poly;)V",
+      "(Lorg/bouncycastle/crypto/Xof;[BIB)V",
+      "Lorg/bouncycastle/crypto/Xof;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/PolyVec",
+    "tokens": [
+      "org/bouncycastle/pqc/crypto/mlkem/Poly",
+      "org/bouncycastle/pqc/crypto/mlkem/PolyVec",
+      "[Lorg/bouncycastle/pqc/crypto/mlkem/Poly;",
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMEngine",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/Poly;Lorg/bouncycastle/pqc/crypto/mlkem/Poly;Lorg/bouncycastle/pqc/crypto/mlkem/Poly;)V",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/Poly;)V",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/PolyVec;",
+      "(I)Lorg/bouncycastle/pqc/crypto/mlkem/Poly;",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/Poly;Lorg/bouncycastle/pqc/crypto/mlkem/PolyVec;Lorg/bouncycastle/pqc/crypto/mlkem/PolyVec;Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;)V",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/Poly;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/PolyVec;)V",
+      "(Lorg/bouncycastle/pqc/crypto/mlkem/MLKEMEngine;[B)I"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/Reduce",
+    "tokens": [
+      "org/bouncycastle/pqc/crypto/mlkem/MLKEMEngine",
+      "org/bouncycastle/pqc/crypto/mlkem/Reduce",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/Reduce;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/Symmetric$ShakeSymmetric",
+    "tokens": [
+      "org/bouncycastle/pqc/crypto/mlkem/Symmetric",
+      "org/bouncycastle/crypto/digests/SHAKEDigest",
+      "org/bouncycastle/pqc/crypto/mlkem/Symmetric$ShakeSymmetric",
+      "Lorg/bouncycastle/crypto/digests/SHAKEDigest;",
+      "org/bouncycastle/crypto/digests/SHA3Digest",
+      "Lorg/bouncycastle/crypto/digests/SHA3Digest;",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/Symmetric$ShakeSymmetric;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/Symmetric",
+    "tokens": [
+      "org/bouncycastle/pqc/crypto/mlkem/Symmetric",
+      "Lorg/bouncycastle/pqc/crypto/mlkem/Symmetric;",
+      "org/bouncycastle/pqc/crypto/mlkem/Symmetric$ShakeSymmetric"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/mlkem/package-info",
+    "tokens": [
+      "org/bouncycastle/pqc/crypto/mlkem/package-info"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/pqc/crypto/util/SecretWithEncapsulationImpl",
+    "tokens": [
+      "org/bouncycastle/pqc/crypto/util/SecretWithEncapsulationImpl",
+      "org/bouncycastle/util/Util",
+      "org/bouncycastle/crypto/SecretWithEncapsulation",
+      "Lorg/bouncycastle/pqc/crypto/util/SecretWithEncapsulationImpl;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/util/Memoable",
+    "tokens": [
+      "org/bouncycastle/util/Memoable",
+      "()Lorg/bouncycastle/util/Memoable;",
+      "(Lorg/bouncycastle/util/Memoable;)V"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/util/Pack",
+    "tokens": [
+      "org/bouncycastle/util/Pack",
+      "Lorg/bouncycastle/util/Pack;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/util/Util",
+    "tokens": [
+      "org/bouncycastle/util/Util",
+      "Lorg/bouncycastle/util/Util;"
+    ]
+  },
+  {
+    "jar": "router-2.13.0.jar",
+    "class": "org/bouncycastle/util/package-info",
+    "tokens": [
+      "org/bouncycastle/util/package-info"
+    ]
+  }
+]

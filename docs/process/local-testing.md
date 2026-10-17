@@ -9,13 +9,28 @@ On a Linux development machine with systemd and cgroup v2, prefer:
 ```bash
 scripts/test-local.sh --check  # preflight only; no build or emulator
 scripts/test-local.sh --smoke  # build + all JVM/lint checks + one WebView device test
+scripts/test-local.sh --i2p-browsing # ordinary app: explicit Start, real I2P page, Stop and same-identity restart
 scripts/test-local.sh --full   # build + all JVM/lint checks + full debug device suite
 scripts/test-local.sh --release # same limits; non-debuggable release device suite
 scripts/test-local.sh --tor-readiness # isolated real Tor bootstrap/public diagnostic
 scripts/test-local.sh --tor-coverage # isolated local browser/proxy traffic matrix
 scripts/test-local.sh --hidden-routes # opt-in synthetic native hostname policy gate
+PURL_I2P_EXPECTED_SDK=36 scripts/test-local.sh --i2p-feasibility # offline pinned-library discriminator
+PURL_I2P_EXPECTED_SDK=36 scripts/test-local.sh --i2p-local-startup # real router, local connected streaming only
+PURL_ONION_EXPECTED_SDK=36 scripts/test-local.sh --onion-classifier # local checksum/admission on actual SDK26 or36
 PURL_SCANNER_EXPECTED_SDK=36 scripts/test-local.sh --scanner-isolation # synthetic isolated-process filesystem/network seam
 ```
+
+The I2P browsing profile uses the ordinary application and public I2P network. It
+requires the supported Android runtime, a usable unmetered network and an initially
+free native route. Its fixture explicitly accepts the I2P project's published public
+Destination in the runner-owned emulator, refuses a conflicting existing mapping,
+and preserves persistent router identity through Stop/restart. It runs the ordinary integration suite: local entry and bookmark dispatch,
+logging privacy, unavailable-Tor/native-form preservation, and the actual browsing
+flow including trusted naming and recreation, within the existing fifteen-minute
+device ceiling. It is not a benchmark.
+This opt-in class carries the ordinary-suite exclusion marker. Source integration
+and passing host tests do not establish that this device method passed.
 
 The smoke command is an actual controlled trial, not a simulated execution. It
 checks enabled JavaScript and inspected POST bodies through the real viewer. Use
@@ -79,6 +94,24 @@ admission floor. The higher cap allows more host consumption; it has not yet
 been validated with the current Intel/preview-emulator full suite. See the earlier
 measurements in
 [P-029](../plan/tickets/P-029-request-debugger.md).
+
+On2026-10-09 the user additionally authorized raising emulator memory limits when
+needed. P-049's scratch focused-four combined run selects6GiB high/8GiB hard and
+requires8192MiB available before build and boot; its fresh Intel boot alone peaked
+at4.85GiB. CPU300%,512MiB swap and serial build-before-boot remain. This selected
+profile does not alter the checked-in runner's5/6GiB defaults or establish full-suite
+validation. Record actual consumption/events and preserve browser headroom.
+
+A later API36 Play-image cell recorded a pre-install SystemUI KeyguardService
+ANR, with effective2560MiB guest RAM despite the2048MiB request. One authorized
+scratch boot-only trial requested3072MiB/four-vCPU under unchanged5/6GiB host
+caps/CPU300%/512MiB swap/6144MiB guard. Actual njdl662w passed120.383s health,
+115.363s launcher continuity and owned retirement; peak host memory was
+4,414,926,848bytes with zero recorded memory-cap/OOM events. The two guest changes
+test usability and do not establish the ANR's cause or application verification.
+The checked-in runner defaults remain unchanged; selected follow-on profiles must
+record the actual guest settings and provider rather than reuse the old receipts
+as proof of a new workload. See P-049's ticket and ignored execution evidence.
 
 ## Focused compatibility investigation
 
@@ -150,6 +183,12 @@ inheriting the shell; both
 the launcher and Gradle daemon use that JDK. Defaults match the workstation JDK path
 in AGENTS.md and `$HOME/Android/Sdk`. The selected AVD must already exist; default name is
 `Medium_Phone_API_36.0`, overridable with `PURL_TEST_AVD`.
+
+Ordinary app builds also generate the `liveDeliveryNative` dependency offline.
+Configure local Go1.26.9 with untracked `purlGoPath` and NDK29.0.14206865 through
+the SDK or untracked `purlNdkPath`, as described in [AGENTS.md](../../AGENTS.md).
+Generated Java/JNI outputs are build artifacts. A successful cross-build supplies
+no device, transfer, scanner or privacy-containment evidence.
 
 The local workstation AVD was adjusted to 2 cores, 2048 MiB RAM, 720x1600 display,
 280 dpi, and automatic graphics. Its previous configuration is backed up in ignored
@@ -289,6 +328,23 @@ production onion/I2P implementation, real Tor test or DNS/UDP containment result
 Fixed aggregate logs are retained in `hidden-route-logcat.txt`. See
 [P-045](../plan/tickets/P-045-hidden-route-feasibility.md) for observed scope/failures.
 
+The `--i2p-feasibility` profile applies `scripts/test-i2p-feasibility.init.gradle`
+and `-PpurlI2pFeasibility=true` to both build phases. It requires
+`PURL_I2P_EXPECTED_SDK>=26`, admits only that actual guest SDK, x86_64 and4KiB
+pages, selects exactly one offline compatibility method, and rejects stale,
+missing, wrong, extra or skipped results. The separate diagnostic package has a
+plain Application, no INTERNET permission and one owned private-process probe.
+It checks pinned classes/crypto/context/internal queues with dummy network/peer/
+tunnel implementations; it does not run the router, connect a session, bootstrap,
+resolve names or establish eepsite/native/TLS routing. Forced worker death is
+diagnostic retirement, not product Stop evidence. Fixed diagnostics are retained
+in `i2p-feasibility-logcat.txt`. See [P-046](../plan/tickets/P-046-embedded-i2p-feasibility.md)
+for actual outcomes and the remaining runtime gates. Ordinary builds omit this
+source set and the four diagnostic jar dependencies. After an opt-in build, use
+`:app:clean` before ordinary target/test assembly: incremental Android-test DEX
+retained probe classes in the first P-046 exclusion check despite the normal source
+graph. A normal test APK without a clean rebuild is not exclusion evidence.
+
 Each execution writes ignored `.scratch/local-test-*` evidence: build/device logs,
 renderer log, display information, sampled memory, actual cgroup limits, peak memory,
 OOM events, and exit status. `--check` writes no run directory. A forced group OOM
@@ -353,3 +409,166 @@ Never distribute its APK. After opt-in compilation, clean ordinary debug, test
 and release assembly and inspect actual DEX/manifest/resource exclusion before
 using normal APKs; source-set declarations alone cannot prove artifact exclusion.
 See [P-047](../plan/tickets/P-047-local-archive-scanning-feasibility.md).
+
+
+### Hidden-network foundation checks
+
+`--onion-classifier` uses the ordinary APK and runs exactly one local production
+checksum/parser test. `PURL_ONION_EXPECTED_SDK` must be26 or36; the runner verifies
+the actual guest SDK/ABI before instrumentation and requires one fresh matching XML
+without skips. No viewer, Tor bootstrap or onion visit is performed. This does not
+verify browsing. The paired minimum-API cell can use the existing owned API26 AVD
+via `PURL_TEST_AVD` and `ANDROID_AVD_HOME`, retaining the same memory guard.
+
+`--i2p-local-startup` uses the same opt-in no-INTERNET I2P diagnostic APK and pinned
+jars as `--i2p-feasibility`, but selects only the separate real-router local exchange
+method and explicit command. The old offline discriminator remains separately
+selectable. It disables transport sockets/reseed/SNTP/UPnP and exchanges bounded
+bytes between two local Destinations with zero-hop fixture tunnels. This is real
+local startup, not remote I2P readiness or anonymity. The private process has phase
+and absolute retirement watchdogs; a first failed seam is terminal, with no new
+worker or automatic replay. Exact SDK, fresh-single-method XML and owned-emulator
+cleanup checks apply. Both profiles remain unexposed production capability gates.
+
+
+For `--i2p-local-startup`, successful exact device XML is also checked against a
+bounded whole-generation threadtime capture after worker retirement. The host
+`i2p-startup-results.py` requires a unique attributed success/retirement and rejects
+AndroidRuntime errors from that worker, including after RESULT. Missing/ambiguous
+capture is incomplete. Logs and admission JSON stay in the run directory. This
+prevents concurrent router-thread crashes from being mistaken for a passing gate;
+it establishes no peer readiness or graceful production Stop. The real API36
+observation that exposed the race is retained as a failed/incomplete gate.
+
+## Owned I2P HTTPS functional profile
+
+`--i2p-owned-tls` requires `PURL_I2P_TLS_PROFILE` to identify an explicitly
+prepared local init script with synthetic destination metadata and a debug-only
+fixture CA. It selects exactly
+`I2pOwnedTlsDeviceTest#validAndRejectedTlsUseActualI2pAdapterAndNativeEngine`,
+which includes positive/negative TLS, then the same viewer's script-off choice
+and native form-consent/body/GET-redirect checks,
+with `purlI2pOwnedTls=true`, focused signed-bootstrap JVM checks and debug lint.
+It preserves the standard memory/device/health/serial/cleanup guards and uses a
+15-minute connected deadline. Missing/stale/extra/skipped/failed device results
+refuse the run. The host endpoint is independently bounded and must already be
+ready. This profile also uses the disposable `-read-only` guest overlay and
+owned virtual-Ethernet capture, so fixture trust does not persist in the AVD.
+No benchmark or public/default-trust certificate claim follows.
+
+Ordinary sources now admit HTTP80 and HTTPS443 following the scoped positive
+phone TLS check. This local profile adds only synthetic metadata and debug fixture
+trust; normal hostname and chain verification stay active. Never distribute this debug profile; clean and
+inspect ordinary APKs afterward. See `app/src/i2pFunctional/README.md` for the
+separate test-only confinement attach agent and its exact scope.
+
+`--i2p-lifetime` selects exactly the two opt-in `I2pLifetimeDeviceTest` methods
+with `purlI2pLifetime=true`, ordinary sources/trust, all ordinary JVM checks and
+lint, and the same build-before-boot/resource/device/cleanup guards. Its connected
+ceiling is20minutes within the unchanged25-minute scope. The methods check the
+actual unclaimed private-service deadline and a real background/return/explicit
+restart flow. Missing/stale/failed/skipped methods refuse the run. These fixtures
+pass on the recorded API34/arm64/4096 phone; that is not an emulator or all-device
+claim. See the P-046 rework status for exact evidence and remaining gates.
+
+
+`--i2p-adverse` selects exactly the two `I2pAdverseDeviceTest` methods with
+`purlI2pAdverse=true`, ordinary sources/trust and the standard resource/device,
+health, build-before-boot and cleanup guards. This mode and owned-TLS add `-read-only`
+(discard guest disk changes) and `-tcpdump` (owned virtual-Ethernet capture in the
+run directory). Its device-wide screen/Wi-Fi commands refuse before action unless
+the actual cell is API36/x86_64/64-bit/4096 with positive qemu identity, initially
+enabled Wi-Fi and an unsecured keyguard. Restore occurs in finally; the disk
+overlay is discarded on exit. Connected ceiling is20minutes within the unchanged
+25-minute scope. It checks real ready-generation screen-off and network
+loss/replacement retirement, original process/barriers, identity preservation and
+no automatic restart/replay. Screen-off coverage is not a secure-PIN experiment.
+Compilation and mocked runner tests do not establish actual runtime success.
+
+### Actual I2P DNS hints
+
+`--i2p-dns` runs only `I2pDnsDeviceTest#realI2pHintsHaveDirectEngineAndResolverControls`
+with explicit `purlI2pDns=true`, the ordinary app, read-only emulator overlay and
+`i2p-ethernet.pcap` capture. It keeps the normal resource/health/device/cleanup
+guards. The selected cell is API36/x86_64/64-bit/4KiB. It brackets synthetic
+ordinary/onion/I2P static/dynamic hints with resolver calibrations and ordinary
+Direct renderer controls; I2P cells require actual private-router readiness and
+matching current native/renderer leases. No destination fetch is permitted by
+the synthetic documents. The Direct test client returns only the exact owned
+control document without destination network I/O; it does not claim Direct TLS.
+Pre-Start unavailable and post-Stop destroyed renderers execute no invented hint
+cells. Instrumentation success alone does not establish DNS containment or even
+a packet-observer positive: inspect exact-name questions, bracketing controls and
+clock envelopes in the terminal capture. Preserve XML, APK/source hashes, raw
+synthetic receipts and actual provider facts before another build.
+
+The first default-Netsim and second legacy-option captures both missed resolver
+calibrations despite passing actual-route instrumentation. Their packet results
+are inconclusive. The ineffective backend override is removed; connectivity is
+saved in `i2p-dns-network-before.txt`. Positive observer controls remain required.
+
+The DNS mode also requires installed `strace` and filters successful explicit
+UDP53 `sendto` calls from only its owned emulator descendants into `dns-sends.jsonl`.
+Unrelated payloads are discarded before persistence; `dns-sends.health.json`
+records bounds and terminal observer health. A private `ANDROID_TMP` namespace
+keeps Netsim ownership within the run. The tracer and remaining traced children
+retire during cleanup. Existing resource accounting uses the actual emulator PID.
+This is a host-side send observation, without guest UID, `sendmsg`, connected-UDP,
+TCP/encrypted DNS or universal containment attribution. Require bracketing
+resolver and Direct engine controls before interpreting an I2P observation.
+
+### Actual I2P shared visible owners
+
+`scripts/test-local.sh --i2p-shared-owners` selects exactly
+`I2pSharedOwnersDeviceTest#realVisibleOwnersShareRejoinAndStopWithoutReplay` with
+`purlI2pSharedOwners=true`. It retains the same preflight/resource/health/cleanup
+guards and disposable read-only disk. A trusted private pURL-owned Android display with
+two bounded consumed image buffers supplies a second actual visible Activity;
+there is no lifecycle injection, system-setting change or secure-window bypass.
+Only on the positively identified API36/x86_64/ranchu emulator, the test adopts
+`ADD_TRUSTED_DISPLAY` for display creation and drops it immediately. Actual app
+launch, admission and I2P work then use ordinary identity. The app manifest grants
+neither embedding nor this permission. The test requires post-drop launch admission.
+It requires actual display launch admission, shared real I2P readiness, close/
+return/explicit join without replay, shared Stop and original retirement. Refused
+display admission is a failed/unavailable check, not a passing simulated owner.
+This scoped multi-display check does not establish all split-screen/device cases.
+
+### I2P interruption and parent loss
+
+`--i2p-write-fault` runs the ordinary-package, explicitly selected API36/x86_64/4KiB interrupted-netDb-write check on a disposable read-only emulator. Its bounded host JDI observer must identify the original upstream writer and opened/truncated descriptor; both its receipt and the exact passing instrumentation method are required. No test agent or fixture trust is packaged into ordinary APKs. This is a functional fault check, not a performance measurement.
+
+`--i2p-parent-loss` installs the ordinary APKs on the same disposable cell using an explicit serial. It deliberately crashes only its own instrumentation/main process after a host acknowledgement of both original process identities. The raw expected crash is preserved separately from independent retirement observations and a second, normally passing cold-admission method. It does not use AGP's post-test uninstall, and never runs on a connected phone. Existing memory, scope, boot and cleanup guards apply to both profiles.
+
+`--i2p-byte-fence` uses the ordinary installed budget/controller on that disposable cell. Two owned numeric-loopback sockets carry a finite known payload through real peer/reseed leases with the unchanged256MiB ceiling; the host counts/hashes the actual bytes independently. Original private retirement, the authenticated byte-limit record and every preparation retirement barrier must pass separately. JDI suspension isolates this lease-level check from competing private traffic; it is not NTCP encryption, reseed TLS, an active renderer or a benchmark. Its host helper is never an Android build input; all mappings/sockets/debugger state are owned and bounded by the runner.
+
+
+`--i2p-first-use` runs one exact ordinary-package first-use consent/recovery method
+on the disposable API36/x86_64/4KiB emulator. It requires positively absent router
+state and initializes only its fresh empty naming store. Default unchecked Open
+must refuse before preparation, preserve names/preferences and leave the original
+native coordinator usable by Direct and controlled-Tor leases. It also checks
+malformed-root refusal without repair, separately consented real I2P readiness,
+Stop and unchecked saved-identity reuse. Tor readiness is a fixture; proxy/broker
+ownership/clearing are real. No page is loaded. Never run this fixture on a phone;
+it requires ranchu and never deletes existing router authority. Existing resource,
+exact-selection, stale-report and cleanup guards apply.
+
+The same method injects a synthetic blocked-network callback at the actual naming
+RouteUse insertion, after network admission and before preparation construction,
+for both fresh and saved-identity Starts. A test-only map wrapper performs the
+ordinary insertion then invokes the original callback on its registered network
+thread. It requires the original current fence to revoke, recoverable Activity
+refusal, zero remaining naming uses, no new preparation/service/native reservation,
+unchanged authority/preferences and later explicit real readiness/Stop. The empty
+original map and synthetic observation are restored; no production hook or OS
+network setting changes. This checks exact ordering, not natural network loss.
+
+
+The extended `--i2p-shared-owners` method also forces overlapping confirmed Starts
+before identity completion and while actual naming is READING. Test-only bounded
+jobs hold the original observation/naming executors; no production hook or fake
+retirement is added. A second visible screen must receive the existing recoverable
+conflict without preparation/Load, then join the same active preparation explicitly
+before readiness. Both holds always release; the earlier close/return/rejoin/shared
+Stop coverage remains in that exact method.

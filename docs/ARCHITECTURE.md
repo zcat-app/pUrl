@@ -87,13 +87,15 @@ and may be absent in a fresh clone. The product-background links illustrate the 
 | --- | --- |
 | Home: "Welcome to pURL!" + MANUAL URL / ADDRESS BOOK / OPEN ARCHIVE / SETTINGS / ABOUT / EXIT | `MainActivity` |
 | "pURL": Original URL + Edited URL + Control Panel (TOR status, DETAIL / PREVIEW / SHARE) over the parameter rows | `PurlActivity` |
-| "Preview": URL bar, TOR dot, `Requests: N`, `Advanced ▾`, Status line, WebView | `WebActivity` |
+| "Preview": URL bar, fixed route, Direct network checks / Tor stage, main-page state, Network details, Load/Retry/Cancel/Close, request count, `Advanced ▾`, Status line, WebView | `WebActivity` |
 | Preview "+" menu: ADD TO ADDRESS BOOK / DOWNLOAD MHT ARCHIVE / CLOSE | `WebViewExportActivity.createSaveDialog` |
 | Advanced panel: Enable Debug, STEP / DROP / RUN / RELOAD, Console Log, Request + Response info | `WebActivity.setAdvancedLayout` |
 | "Address Book": topic filter chips ("All" + topics) over the record list, "+" to add | `AddressBookActivity` |
 | "Add Address" / edit: Name*, Topic, URL*, Description, SAVE (+ visit / clipboard / remove when editing) | `AddressBookDetailActivity` |
 | "Bookmark transfer": Import / Export all, counts, selected new rows and Apply | `BookmarkTransferActivity` |
-| "Settings": TOR / JavaScript / Safe Browsing switches + four language flags | `SettingsActivity` |
+| "Sharing servers": Official Magic Wormhole servers / Custom servers, mailbox WSS URL, file-relay host/port, canonical pair, Save / Restore | `SharingServersActivity` |
+| "I2P trusted names": local names, Add / Replace / Delete and exact confirmations | `I2pNamesActivity` |
+| "Settings": Protect screen content / TOR / JavaScript / Safe Browsing switches + Sharing servers + I2P trusted names + four language flags | `SettingsActivity` |
 
 Notes the screenshots make concrete: `MainActivity`'s OPEN ARCHIVE launches the *same* `WebActivity`
 in import mode, showing an upload drop-zone instead of a page. Archive export goes through the
@@ -104,13 +106,16 @@ HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
 
 ## Browsing stack — three-level inheritance
 
-P-049's approved onion contract is under implementation. `ViewerDestination`,
-`NativeRouteBroker`, `NativeRouteConnector`, `NativeRouteIdentity`, explicit
-coordinator overloads and an additive preconnection redirect overload form reviewed
-**unexposed foundations**. Existing viewer/entry callers still use the older paths
-below. These helpers do not establish usable onion support, all-viewer fixed leases,
-archive suspension/recreation or a DNS/Safe Browsing guarantee. Full integration
-and its runtime/review gate remain required; see [P-049](plan/tickets/P-049-public-onion-routing.md).
+P-049's approved onion contract is implemented. The reviewed foundation
+(`ViewerDestination`, `NativeRouteBroker`, `NativeRouteConnector`,
+`NativeRouteIdentity` and preconnection redirect admission) now has production
+entry/viewer callers in the working tree. The coupled route/archive/UI change is
+covered by the bounded [independent integration review](verification/P-049-integration-review/report.md),
+including subsequent fresh-emulator evidence and minimum-API refusal checks.
+Earlier contaminated runs remain historical failures in
+[P-049](plan/tickets/P-049-public-onion-routing.md). The review records source and
+provider limits; it does not approve the unresolved P-050 popup capture gap or
+establish DNS/Safe Browsing containment.
 
 `tor.TorActivity` (abstract) → `ui.web.WebViewExportActivity` (abstract) → `ui.web.WebActivity`
 
@@ -123,7 +128,9 @@ and its runtime/review gate remain required; see [P-049](plan/tickets/P-049-publ
   refuses requests when readiness is stale or failed.
   P-036 selects published tor-android 0.4.9.13.2 to replace its control-socket
   observer's API-29 File constructor with the API-1 String constructor. Native
-  libraries were rebuilt and require fresh runtime evidence; the existing service
+  security maintenance now selects published 0.4.9.14; static inspection preserves
+  that constructor and the public service/binder API. The rebuilt native libraries
+  require fresh runtime evidence; the existing service
   ownership and readiness/routing policy apply. See the P-036 ticket and verification.
 - **TorActivity** subscribes only between `onStart` and `onStop`; state updates do
   not themselves navigate. The viewer retains its selected routing across
@@ -131,6 +138,61 @@ and its runtime/review gate remain required; see [P-049](plan/tickets/P-049-publ
   an Activity does not unbind or restart it. This preserves the existing response
   to reported native restart failures without retaining Activity receivers.
   Turning Tor off for a new viewer does not stop the native service.
+- **Viewer network display (P-052, B-13).** `ViewerNetworkDisplay` derives the
+  compact Direct/Tor presentation from existing admission state. Tor Ready requires
+  the current renderer member's exact native lease and verified current transport;
+  controller READY alone shows viewer-route preparation. Direct has passive VPN,
+  DNS leak Not tested and WebRTC leak Not tested without a routine bootstrap stage.
+  Actual refusal remains compact beside the checks. The display does not acquire
+  leases, start/retry Tor, change routes or authorize/replay requests.
+  `DefaultNetworkVpnObserver` registers with the app-default network only between
+  online viewer `onStart`/`onStop`, posts through the main Handler and uses
+  `VpnObservation` registration/current-network identity fences. Unknown,
+  no-default-network, VPN-reported and no-VPN-reported stay distinct. Network
+  replacement discards old capabilities; delayed old callbacks cannot restore
+  them. This creates no network traffic and establishes no VPN transport coverage.
+  Local snapshot viewers do not subscribe. Details exposes observation scope,
+  unavailable active tests, historical Tor/WebView privacy limits and service
+  lifetime. Production I2P and active DNS/WebRTC tests remain separately gated.
+  `ViewerPageState` owns a main-page UI observation separate from route readiness
+  and request-debug text. Token-owned HTTP/TLS/request failures survive browser
+  finish; adapter refusals do not report their synthetic HTTP 502 as a destination
+  response. Actual intercepted HTTP error status takes precedence over provider
+  status observations; subresource failures do not mark the page failed. Current renderer/work
+  and existing cookie-page tokens fence intercepted results. Provider callbacks
+  expose only renderer/URL, so arbitrary delayed callbacks for successive same-URL
+  visits cannot be authenticated; no provider document ID is invented. Native form
+  completion uses the provider's scoped observation, not adapter response proof.
+  Not loaded/Loading/Loaded/Page failed is not an all-resource or byte-identity
+  guarantee. Cancellation retires the existing pending page work without replay
+  or engine shutdown. All new rows/actions are resource-backed in en/cs/es/ru,
+  wrap vertically, and announce changed summaries politely without moving focus.
+- **Entry and renderer routing (P-049).** `ViewerDestination` validates the raw
+  destination before external dispatch or in-app navigation. Public valid v3 onion
+  URLs require Tor; with the global choice off, the viewer's Open/Cancel decision
+  precedes Tor startup and leaves the preference unchanged. I2P entries dispatch
+  to the separate fixed `I2pVisitActivity`; unsupported syntax and invalid onion
+  inputs refuse. Every online renderer acquires a fixed native route
+  lease before loading, including Direct viewers. The coordinator owns the sole
+  renderer-member registry and proxy configuration; `NativeRouteRuntime` owns one
+  bounded broker lifecycle worker. Compatible renderers share a cohort, while a
+  conflicting route cannot evict an existing owner. Tor identity includes the exact
+  current controller generation, numeric SOCKS endpoint and selected client through
+  `TorController.ReadyRoute`, captured before pending route acquisition so that
+  transport loss destroys that owner before cancelling its callbacks.
+  Native broker CONNECT and adapter redirect admission
+  check destination/route before connection. Failure never authorizes Direct fallback.
+  Providers without required native proxy support cannot open an online in-app
+  viewer. The domain-only network-security configuration permits onion HTTP while
+  retaining the measured ordinary defaults on API26 and API36.
+- **Renderer lifetime (P-049).** Each actual WebView owns fresh matcher, request
+  scope, retained redirects, cookie notices, route lease and snapshot readers.
+  Retirement cancels work and blocks/stops the view before actual destruction;
+  only successful destruction releases readers and the native member. A failed
+  destruction or unproved broker stop retains the barrier. Proxy clear must drain
+  before a different cohort can start. Retry can create an empty replacement after
+  successful retirement and recheck its route, but does not replay the prior GET or
+  form. Archive-local renderers acquire no online route and do not start Tor.
 - **WebActivity** performs its initial navigation once after readiness. Failure
   cancels that pending navigation. Retry rechecks connectivity, then Load page
   explicitly opens the address with a fresh GET. Resume reapplies settings without
@@ -153,8 +215,18 @@ and its runtime/review gate remain required; see [P-049](plan/tickets/P-049-publ
   or flat MHT based on bytes, with bounded MIME structure and decoded HTML. The
   first MIME part must be HTML, and any explicit root must name that part, matching
   the measured WebView renderer. Unsupported/ambiguous format rejects the import;
-  accepted snapshots can have unavailable or limited link indexes. Staging lives
-  until WebView destruction. A picker result before resume may wait for resume;
+  accepted snapshots can have unavailable or limited link indexes. P-049 separates
+  snapshot ownership from renderer lifetime: `ArchiveSnapshotOwners` retains a
+  committed immutable snapshot and index through a custom non-configuration object,
+  with no Activity/WebView reference. A reader attaches before local loading, and a
+  new candidate commits only after that load is issued; cancelling B retains A.
+  Producers release in their actual completion path, readers after actual renderer
+  destruction, and bounded cleanup runs off the UI thread. `ArchiveSnapshotNamespace`
+  uses incarnation/session locks and owned markers; `App` schedules old-owner
+  cleanup only after positively identifying the main process. Configuration
+  recreation can display retained local bytes without reopening the provider;
+  process death loses the receipt and requires Import again, without automatic
+  restoration of WebView history. A picker result before resume may wait for resume;
   active transfer pause/cancel/destroy suppresses stale navigation and feedback.
   Provider I/O cancellation remains best effort. Export retains the existing
   30-second WebView capture wait and private SavedWebArchives copy after successful
@@ -175,10 +247,15 @@ and its runtime/review gate remain required; see [P-049](plan/tickets/P-049-publ
   than choosing an origin through unverified special-scheme/base semantics.
   Selection shows the exact destination, fixed route, shared-cookie and fresh-GET
   disclosure. Cancel, stale dialogs and repeated confirmation cannot authorize a
-  visit. `ArchiveOnlineActivity` is a non-exported WebActivity subclass inheriting
-  the archive's route, while the public entry still uses the global setting. Both
-  Direct and Tor children require a matching process-wide route lease. The parent
-  remains alive behind the child and retains its stage/lease until destroyed.
+  visit. `ArchiveOnlineActivity` is a non-exported WebActivity subclass with a fixed
+  confirmed route; an onion destination requires Tor even from a Direct archive.
+  A different-route child first destroys the parent's local renderer while retaining
+  its snapshot/index, then waits for native availability. A bounded one-use
+  process-local launch receipt binds the exact destination, route and current Tor
+  transport. Stale/cancelled receipts refuse without replay. Both Direct and Tor
+  children require a matching native lease. Child recreation preserves its fixed
+  route and requires explicit Load; returning to a suspended parent offers local
+  snapshot display. This coupled lifecycle remains under P-049 runtime verification.
   This is document-load control, not a claim of process-wide offline operation.
 - **WebActivity** is the browser screen. Remote page requests are intended to pass through
   `RequestInspectorWebViewClient.shouldInterceptRequest`, which re-issues intercepted requests through
@@ -240,18 +317,20 @@ and its runtime/review gate remain required; see [P-049](plan/tickets/P-049-publ
   source and real-wire checks. It is request fidelity, not a network security boundary
   against native mechanisms or hostile script bypass. See
   [P-026](plan/tickets/P-026-body-capture.md).
-- **Tor viewer containment (P-028).** Every Tor viewer, including an archive viewer,
-  holds the `NativeFormProxyCoordinator` SOCKS lease (below) before online navigation, so
-  native browser TCP such as WebSockets and workers uses the Tor endpoint. Until the
+- **Tor viewer containment (P-028, P-049).** Every online Tor viewer holds a
+  `NativeFormProxyCoordinator` fixed policy-broker lease before navigation. The
+  broker admits native browser TCP such as WebSockets and workers to the current
+  Tor endpoint after destination and route checks. Until the
   lease is ready the Tor panel shows a localized preparing/busy/unsupported/failed
   state; no network content loads and there is no direct fallback. A route failure or the
   10-second timeout cancels pending navigation; Retry reacquires the route without
   replay and loading remains an explicit Load. Repeated controller updates keep an
   acquisition in progress, and a failed route is retried only by Retry or resume.
-  Archive rendering is local, always scriptless and does not wait for Tor. Its
-  native confirmed online action is refused until Tor and its route are ready;
-  recovery cannot replay a refused action. The archive's panel offers Retry but
-  never a page Load. Ordinary browsing retains the script-choice rules below.
+  Archive rendering is local, always scriptless and neither waits for nor starts
+  Tor. Its confirmed online action prepares a separate fixed-route child; that
+  child requires a matching lease before navigation. Refusal and recovery never
+  replay the action. The local parent's recovery restores only its owned snapshot.
+  Ordinary browsing retains the script-choice rules below.
   Tor scripts also require the ready route, and never start in a document committed
   while the viewer's scripts were not chosen on: such a document never ran the
   WebRTC removal (measured: `RTCPeerConnection` stayed available after Review).
@@ -268,14 +347,17 @@ and its runtime/review gate remain required; see [P-049](plan/tickets/P-049-publ
   scripts. Scripts otherwise switch on only in `configureViewer` before a new load.
   An explicit browsing Load waiting for the
   route is cancelled by a pause (the untouched startup still continues after
-  readiness). Known limits: a route lost while the viewer stays in the foreground
-  leaves the already-contained document's scripts on (native traffic stays on the
-  SOCKS endpoint, as measured in the outage phase); same-document (fragment)
-  commits while scripts are off also mark the document scriptless.
+  readiness). Route invalidation now cancels navigation and retires the renderer;
+  explicit Retry prepares an empty replacement, and a separate Load authorizes a
+  fresh GET. The earlier outage observation of scripts remaining on belongs to the
+  previous renderer lifecycle. Same-document (fragment) commits while scripts are
+  off also mark the document scriptless.
   Every intercepted Tor request also requires this viewer's ready route, so a
   browsing request cannot bypass that gate. Archive resources remain blocked even
-  after readiness. Because the override is process-wide, other open viewers' native traffic also uses Tor while a Tor viewer
-  holds it, and a direct viewer asking for native forms sees "busy".
+  after readiness. The override is process-wide, so every online viewer owns a
+  compatible fixed policy/generation lease. A conflicting Direct/Tor or destination
+  policy is refused as busy before online navigation; another viewer cannot
+  incidentally inherit the active route. Failed clears retain quarantine.
   `TorBrowserContainment` installs a document-start script that removes WebRTC
   globals in each realm and arms same-origin child frames (insertion APIs,
   `contentWindow`/`contentDocument`, parser-inserted frames via a
@@ -290,7 +372,10 @@ and its runtime/review gate remain required; see [P-049](plan/tickets/P-049-publ
   Manual page DNS-prefetch nevertheless emitted direct system-resolver A/AAAA
   questions with Tor ready and unavailable. Static hints also leaked with scripts
   off; an off DNS-prefetch response header did not contain the measured static or
-  dynamic hints. Safe Browsing detected the official
+  dynamic hints. The [P-049 special-suffix measurement](verification/P-049-special-suffix-dns.md)
+  on WebView 154 also observed ordinary resolver A/AAAA questions for synthetic
+  onion and I2P static/dynamic hints with Tor selected, including scripts off.
+  It used a controlled SOCKS route, not a native Tor circuit. Safe Browsing detected the official
   test threat on both routes; its Google/system-service lookup route remains
   unattributed. Other unmeasured native/DNS paths remain unverified, outside
   SPEC B-2's TCP requirement. See [P-028](plan/tickets/P-028-tor-containment.md).
@@ -298,16 +383,17 @@ and its runtime/review gate remain required; see [P-049](plan/tickets/P-049-publ
   JavaScript off, so after explicit per-viewer consent an uncaptured scripts-off POST
   is returned to WebView (`null`) and the browser sends the original body. The viewer
   shows a limitation notice, an adjacent viewer-only JavaScript choice and an
-  explanation. `NativeFormProxyCoordinator` (main thread) leases one process-wide
-  AndroidX `ProxyController` override per WebView owner: Tor uses the ready loopback
-  SOCKS endpoint with no direct/implicit bypass rule, direct clears the override,
-  conflicting routes report busy and failed clears quarantine configuration. Leases
-  are released only after the WebView is blocked, stopped and destroyed. Unless forms
+  explanation. `NativeFormProxyCoordinator` (main thread) owns the process-wide
+  AndroidX `ProxyController` override and renderer membership. Both Direct and Tor
+  online viewers hold fixed policy-broker leases; Tor's broker uses the exact ready
+  SOCKS route without direct fallback. Conflicting routes report busy and failed
+  clears quarantine configuration. Leases are released only after the WebView is
+  blocked, stopped and destroyed. Unless forms
   are ready, scripts-off viewers set `blockNetworkLoads`. Interception still applies
   lifecycle/transport/route gates and STEP/DROP; response and redirect inspection is
   unavailable, and cookies/redirects follow browser rules. Consent and recovery never
-  resend a form. A Tor viewer reuses its P-028 containment lease for forms; only
-  direct viewers acquire one for consented forms. `configureViewer()` re-sets the
+  resend a form. Consented forms reuse that viewer's existing fixed route lease;
+  consent does not create a separate proxy configuration. `configureViewer()` re-sets the
   production client, which tests that wrap the client must account for.
   With no `URL_TO_LOAD_IN_WEBVIEW` extra, the same activity starts in "import" mode for opening a
   saved archive.
@@ -382,6 +468,12 @@ is not a readiness signal. Requests are gated when created and again after any
 debugger pause before execution, rejecting obsolete connection generations.
 Viewer calls pass through `RedirectCookieUtils`, which derives a client sharing
 the selected client's transport resources and adds a per-hop network interceptor.
+The executing client's automatic redirect and retry engines are disabled. Ordinary
+Direct/Tor calls retain the selected client's manual redirect policy; I2P explicitly
+selects admitted HTTP/HTTPS traversal while keeping its selected client's automatic
+follow-up flags disabled. Every followed destination still passes the same policy
+and current-generation/native-lease checks before connection; final GET delivery
+uses the existing one-use retained response without a display refetch.
 The first exchange retains its Cookie headers. Following exchanges strip cookies
 across the initial scheme/host/effective-port boundary. Within that origin they
 retain eligible original pairs; top-level page calls may additionally send cookies
@@ -432,6 +524,129 @@ platform logging, or malformed-input bridge diagnostics; see
 opening a link: Tor on → in-app `WebActivity`; Tor off → Chrome Custom Tab, falling back to
 `WebActivity` if no browser resolves.
 
+The staged I2P transport integration uses `NativeRouteUpstream` for stream ownership
+while retaining the existing Socket adapter for Direct/Tor. `I2pRouteConnector`
+uses bounded internal-session lookup/connect and exact destination/port admission;
+`I2pRoutePolicy` owns an immutable mapping snapshot. Pending acquisition remains
+charged until its worker retires, including a revoked acquisition that returns late.
+These classes alone do not enable I2P Visit or a router controller. The coupled
+controller/private-worker/viewer integration and its scoped functional evidence are
+tracked in [the production acceptance index](verification/P-046-production-i2p-review/acceptance-evidence.md).
+
+`I2pOwnedSession` now owns the internal manager behind the connector factory. It
+pins protocol/idle options, permits one initial connect, resets late streams and
+requires every terminal callback to invoke non-returning private-process retirement
+before upstream reconnect/destruction paths. `I2pProcessIdentity` supplies bounded
+PID/start-time/UID retirement observations. The separate no-INTERNET diagnostic
+proved real local-router rejection during a blocked connect, receipt validation
+after Binder/kernel retirement, and natural owned cleanup on API36/x86_64/4KiB.
+This accepts the terminal guard prerequisite only; its diagnostic adoption seam
+does not prove a production controller, persistent reuse, resource enforcement
+or viewer admission. `I2pGenerationDeadlines` is a reviewed single-owner timer
+policy. The integrated controller and private Service apply its startup, session,
+generation and configuration-reattachment deadlines.
+
+The independently reviewed `I2pGenerationOwner` and
+`I2pParentAdmissionFacts`/`AndroidI2pParentAdmission` components are now present in
+ordinary sources. They model attempt ownership and collect Android lifecycle/default
+network facts. `App` now installs `I2pController` in the main process before Activities;
+the controller owns the collector and its exact network/visible-owner admission.
+The non-exported `:i2p_prepare` Service owns the router, internal client and broker.
+Its Application branch initializes the native FD/process guard before providers or
+router state and avoids the main-process Realm/Tor/WebView graph. The guard caps
+descriptors and installs an all-thread filter prohibiting child processes/exec while
+allowing ordinary threads. Writer records use a distinct policy version; old or
+ambiguous records refuse without reset. Current integration and guard changes have scoped functional device evidence in
+the production acceptance index and await independent production review. This
+does not establish all-device or all-provider browsing coverage.
+Before preparation, the controller synchronously claims the existing shared
+local-read admission, then observes the canonical owned router namespace and
+accepted naming authority asynchronously under that same claim. There is no
+Activity callback gap between those reads. Other visible confirmations receive
+a recoverable conflict while that read is owned, or explicitly join an existing
+compatible preparation. A stale/cancelled Activity completion cannot prepare a
+router; an already-owned read-only naming observation can still finish before
+local admission is released. Positive absence without explicit first-identity consent
+shows a localized recoverable refusal before any native reservation, worker or
+RUN writer responsibility. Observation errors refuse without treating missing
+provenance as retirement. Existing state remains subject to the private worker's
+unchanged claim/content admission; this preflight grants no writer authority.
+Preparation construction remains subject to asynchronous network revocation.
+If construction rejects the captured fence after naming-use acquisition, the
+controller releases that untransferred use and returns a recoverable Start refusal.
+This rollback precedes native reservation, active-owner publication and dispatch;
+it does not replace any later writer/process/native retirement obligation.
+Writer provenance and content admission are separate: after fixed-root and exact
+old-writer retirement checks, the worker commits its own writer record, then
+strictly admits saved content before constructing the router. A rejected Start
+can update only that internal provenance; identity/configuration/naming/cache
+bytes are not reset or repaired. This gives the rejected worker an observable
+writer lifetime so its actual retirement can release the native reservation.
+Post-claim saved-state refusal uses a precomputed private terminal frame, followed
+by immediate self-retirement. The parent interprets that advisory only after
+matched Binder/kernel retirement; writer and native barriers remain separate.
+The router peer and owned reseed leases share one immutable256MiB channel-byte
+budget. Counts are charged after actual I/O returns, before caller validation;
+in-flight operations can exceed the ceiling. The scoped ordinary-budget/kernel-I/O
+check observed8192 bytes of overshoot and actual limit-triggered retirement with
+all preparation barriers. This is not an all-concurrency bound or IP-wire total;
+Details discloses possible overshoot and counter snapshots remain observations.
+`I2pNamingCodec`, `I2pNamingStore` and
+`AndroidI2pNamingFiles` provide bounded immutable naming generations and atomic
+app-owned storage with exclusive writer ownership. The local trusted-name screen
+is `I2pNamesActivity`, reached explicitly from Settings and non-exported. Its shared
+`I2pNamingSession`/Android adapter owns one worker/editor, immutable exact
+Add/Replace/Delete confirmations, and explicit empty first-use generation 1 only
+for positively uninitialized storage. The editor retains ownership through an
+accepted write and actual worker close; idle publication and close ownership use
+one atomic handoff. Mapping changes revoke old route authority before mutation;
+router callers still owe their separate authenticated retirement/admission gates.
+The naming UI itself starts no router. Editor Preview and bookmark Visit dispatch
+I2P to its fixed viewer, which requires a fresh confirmed Start and separate Load.
+The ordinary destination allowlist admits HTTP80 and HTTPS443. Normal platform
+certificate-chain and hostname validation apply in the adapter and native engine;
+local name acceptance grants no certificate trust. The controlled TLS proof uses
+an explicitly trusted debug fixture CA, which is excluded from ordinary/release
+APKs, and includes both valid paths and wrong-host/untrusted-root refusal. Exact
+device/provider scope and remaining composed acceptance gates are recorded in P-046.
+Controlled actual-I2P renderer tests on API36/x86_64/4KiB/WebView133 observed
+system-resolver DNS hints with scripts off and on, with positive Direct/resolver
+controls. The localized persistent notice describes this measured limitation;
+the current session's DNS status remains Not tested. This does not establish
+containment or other-provider coverage. See
+[the scoped observation](verification/P-046-production-i2p-review/dns-observations.md).
+After a real stop closes its routing owner, the returning viewer retains only a
+read-only reference to that generation's controller snapshot for the retirement
+status and specific cause. Activity-local refresh stops with visibility or completed
+retirement. It cannot join, RUN, acquire a renderer or Load; fresh confirmed Start
+must obtain actual ownership. This preserves pending/blocked retirement instead of
+discarding it as a generic owner-loss display. If other owners keep the generation
+active, the closed owner is discarded and a fresh explicit Start can use the
+controller's existing compatible-join checks. Runtime revalidation is recorded in P-046.
+If independent private expiry wins before the main controller tick, the display
+can show the positively observed startup/session ceiling after unclassified
+process loss, without rewriting the cause latch or retirement proof. Earlier
+cancelled clocks and specific authenticated terminal reasons retain precedence.
+The reviewed
+`I2pProcessIdentity` correction treats precise ENOENT/ESRCH process disappearance
+as retirement while retaining refusal for other errors or mismatched incarnations.
+Its accepted physical process/Binder checks do not establish router readiness or
+persistent upstream-state recovery. See P-046 for the exact component evidence.
+
+Ordinary builds now resolve four pinned, relocated I2P 2.13.0 artifacts from
+`vendor/i2p/maven` through private coordinates, alongside the maintained full BC
+provider. `gradle/i2p-vendor.gradle` checks exact artifact identity and normal variant
+classpaths. Optional `-PpurlI2pVendorMaintenance=true :i2pRelocation:verifyReproduction`
+reproduces the binary relocation without replacing vendor outputs. This is not an
+upstream source build. The vendor README records incomplete corresponding-source
+and notice coverage; no release/distribution admission follows from compilation.
+The current private wire2 router includes the reviewed pinned outbound NTCP2
+framing repair alongside the five existing maintained sources. Its six sources
+produce 22 classes replacing 16 originals; the complete 1842-class closure is
+unchanged. Exact source/output pins and two-directory reproduction remain required.
+Focused Noise/state and real owned PQ4 host checks passed; Android readiness,
+production Start/Visit and earlier intermittent data stress failures remain open.
+
 ## Persistence
 
 - **Realm** (legacy `io.realm` 10.19.0) for the address book. One entity, `model.UrlRecord`
@@ -475,8 +690,224 @@ opening a link: Tor on → in-app `WebActivity`; Tor off → Chrome Custom Tab, 
   [format/bounds/provider limits](bookmark-transfer-format.md) and
   [P-039](plan/tickets/P-039-bookmark-transfer.md).
 - **SharedPreferences** via `utils.SharedPreferencesUtils` only (Tor on/off, JavaScript, Safe
-  Browsing, language). Add new settings as a constant + getter/setter pair there; the file is the
-  de-facto settings schema.
+  Browsing, language). Add new settings as a constant + getter/setter pair there.
+  The screen-content setting uses the same access utility but a separate four-byte
+  app-private file, `screen-capture-v1`, as its sole authority. A missing record
+  defaults to protection enabled; an unreadable record keeps protection enabled and
+  exposes localized feedback. One background worker writes/syncs/closes a fixed
+  pending file and atomically installs it before changing the cached effective value.
+  There is no non-atomic replacement or SharedPreferences mirror; rejected candidates
+  cannot be persisted by an unrelated preference write. This covers ordinary restart,
+  without claiming sudden-power-loss or forensic durability.
+
+`SharingServerConfig` is an immutable local pair: WSS mailbox URL/socket host/port/path
+and separate raw-TCP file-relay host/port, with explicit Official/Custom mode.
+It reuses `ViewerDestination` host admission, canonicalizes ASCII DNS/IP authorities
+and numeric ports, and locally refuses I2P and Direct onion starts. That preflight
+provides no native lease, TLS, dial, transfer or scan authority. Official addresses
+belong to Magic Wormhole. `SharingServersActivity` is non-exported, locale wrapped,
+uses the screen-capture hook and a keyboard-inset scroll with full wrapping labels.
+It edits only a bounded draft and shows the effective pair before explicit Save or
+Restore; no settings action connects, starts Tor, creates a code or resumes an operation.
+One per-Activity executor performs local file access; callbacks require a live safe
+context. A process-wide `SharingServerSaveGate` admits one explicit Save/Restore;
+only actual worker finally or refused submission releases its lease. Closing or
+recreating a screen does not release it. Other screens can edit unsaved drafts and
+show localized pending feedback with disabled Save/Restore until retirement;
+weak, explicitly removed observers then re-enable those actions without replacing
+or replaying drafts. Recreation restores draft fields, never replays a save. A
+previously explicit local save may finish after its screen closes; no transfer
+follows it. Text fields retain at most the parser limit plus two UTF16 units, so
+clipped oversized input still reaches local validation as oversized. The port's
+numeric IME hint does not strip invalid pasted characters before validation.
+
+`SharedPreferencesUtils.getSharingServerConfig` / `setSharingServerConfig` serialize
+access to one bounded canonical `sharing-servers-v1` private record through the
+existing atomic-file setting pattern and synced/closed pending producer. There is
+no SharedPreferences mirror or two-key partial pair. Only absence selects official
+defaults without writing; corrupt/unreadable/noncanonical data produces visible
+failure until explicit repair/restore. Pending bytes are never authority. Accepted
+configuration snapshots cannot be changed by later settings edits. The bounded local
+Settings change has fresh Astra/high approval, 61 affected ordinary JVM regressions,
+API26/API36 fourteen-case UI/atomic-file checks and scoped four-language large-text
+portrait/landscape observations. These do not establish installed TalkBack speech,
+all-device or sudden-power-loss coverage, and do not enable B-11 delivery or its
+mandatory scanner gates.
+
+`live.LiveDeliveryPlan` and `LiveDeliveryOperation` are dormant production
+prerequisites. A plan captures one complete server pair, content metadata and the
+exact current Tor route object without acquiring content or network authority.
+One process-local owner keeps detachable observers and separates transport outcome
+from retirement. Cancellation/deadline observations fence late callbacks; core,
+storage, entered callbacks and reserved dispatches must all retire before replacement.
+Terminal actor facts avoid redundant retirement dispatches while a callback returns.
+The owner is passive: no autonomous scheduler, native adapter, provider or UI is wired,
+and public Start always refuses missing admission. Its fresh Astra/high approval and
+22 model regressions do not establish actual Tor/native/storage/Android operation,
+scanner admission or usable Send/Receive.
+
+`ScreenCapturePolicy` applies `FLAG_SECURE` at explicit initial Activity hooks and
+before the twelve audited app-created dialog displays, refreshes weakly tracked live
+owners after acceptance/resume, and unregisters dismissed/destroyed owners. API 33+
+Activity windows explicitly set recents screenshots to the inverse of the setting.
+The Settings listener suppresses programmatic writes and shows pending/failure status.
+Policy updates do not recreate viewers or perform navigation/transfer operations.
+The two URL-copy feedback Toasts use generic localized status while protected; copied
+bytes remain unchanged. Actual API36/Play WebView154 screenshot tests exposed text
+from HTML-select dialogs both after a live OFF-to-ON change and when newly created
+under ON. These provider-created windows are not enrolled by the current policy.
+The whole U-2 contract remains unaccepted; Activity protection does not establish
+popup coverage. Other recording/recents/accessibility checks retain their recorded
+scopes and limitations. See the accepted
+[U-2 contract](SPEC.md#u-2-screen-capture-protection) and
+[P-050 verification plan](plan/tickets/P-050-screen-capture-protection.md).
+
+`model.OwnedContentLedger`, `OwnedContentStore`, `OwnedContentJournal` and
+`AndroidOwnedContentFiles` are unexposed storage prerequisites, with no preview,
+scan, user Keep or Send authority. `OwnedContentService` provides bounded byte-only
+IPC in the non-exported `:owned_content` process. App takes an early lean branch
+there, before Realm/Tor/WebView/archive initialization. The minimal native guard
+sets hard/soft RLIMIT_NOFILE to1024 before owned file authority; normal main/Tor
+limits are unchanged. Missing/lost admission refuses authority. This relies on
+ordinary unprivileged app threads and no external privileged limit changes.
+The ordinary application now also declares a non-exported `:live_transfer`
+service. Its separate early App branch returns before preferences, Realm, Tor,
+WebView and archive initialization. The bounded ordinary transfer-only/native-
+module/v5 storage composition has independent prerequisite approval, including
+scoped API36/x86_64/4KiB process/profile observations. This private-process lifetime
+boundary is not a storage/network sandbox or general helper/descriptor proof.
+
+The integrated Source IPC commands open one sealed byte-only reader on the
+existing storage worker, serialize bounded reads/replays, and require complete
+length/digest verification and physical close for a successful finish. The caller
+can supply a reusable buffer through `OwnedContentStore.Reader.readInto`; its
+thread, bounds, cancellation and integrity checks remain the reader's responsibility.
+Service Source reads use `Reader.readFullyInto` to fill the admitted maximum or
+remaining logical bytes across short physical reads on that same worker/buffer.
+Every physical piece retains the primitive's identity and cancellation checks;
+a later failure returns no successful prefix. Logical exhaustion does not grant
+a physical EOF or finish receipt. Arbitrary admitted request sizes remain valid;
+only a collector requesting full 32 KiB chunks obtains the corresponding reply-count bound.
+First Source use reserves a permanent 64 KiB Service pool. Finish, cancellation,
+deletion and rebinding do not release that pool or establish native-copy retirement.
+After pool use, a drained store cannot claim CLEAN_CLOSE until the storage process
+has actually retired. Complete cumulative Java/Binder/JNI/Go copy admission remains
+a separate gate; no preview, Keep or Send is enabled by this IPC.
+
+Journal version3 identifies the capped, non-delegating owner. Earlier main-process
+version1 and uncapped-service version2 remain blocked with their accounting intact,
+even for old CLEAN records. The namespace is not replaced to bypass those charges.
+Current same-boot reconciliation requires actual old-PID ESRCH plus this confined
+ownership domain; occupied/reused/unknown identity refuses. A positively changed
+kernel boot is separate evidence. The pinned platform crash-handler scrub and
+original-open cap exclude the previous high-descriptor helper counterexample;
+ESRCH alone is not descriptor retirement. No outgoing FD/path/stream/mapping or
+application fork/exec is admitted. Future decoder/scanner/transfer workers require
+separate ownership and cannot inherit this retirement proof.
+
+Two base metadata generations reserve82,192 logical bytes inside the common
+pending cap; worker-record format4 reserves82,520 bytes and the current ordinary
+transfer format5 reserves82,528 bytes. Payload
+force/close precedes sealing; complete metadata force/close,
+rename and directory force precede acknowledgment. A recovered successor is durable
+before abandoned cleanup or replacement authority. Unknown files, changed identities,
+uncertain commit/close and unresolved retirement remain charged and blocked. Kept
+accounting groups survive restart; deletion releases each member only after actual
+removal/barriers and durable accounting. A drained empty CLEAN generation with no
+retained Source pool permits same-process reopen; old tokens remain terminal. Client death requests actual
+same-worker handle closure and does not release quotas. IPC command receipts never
+constitute product admission.
+
+The transfer accounting API uses typed journal version5, reserving82,528
+metadata bytes. Atomic admission pins the immutable source and reserves one native
+copy plus Java-copy/working capacity under the same pending cap. Its separate
+transfer action can cancel without deleting the original source. Deleting through
+any retained group member fences a pinned transfer before group tombstones commit;
+parent loss preserves its retiring identity and all charges. Version5 supports the
+existing guarded CLEAN path only after workers, scopes and non-infrastructure bytes
+drain. This original transfer-only acceptance used version5 and bounded
+version3/4/5 recovery; the current incoming adapter below advances the journal
+without relaxing unknown same-boot external-worker retirement. It retains a
+real private transfer binding. The
+storage worker durably reserves/registers the job before the native workspace
+claim and exact witness can open its leased Source. Cancellation fences new work
+and retains charges when helper/descriptor retirement is unproved. The 2 MiB
+working allowance is policy, not complete platform/network evidence. The new
+ordinary composition passed Java25 compilation,796 JVM tests and app/library
+debug/release lint, one ordinary Binder caller-refusal check, one controlled
+workspace/cancellation transaction and five changed-profile recovery methods
+with seven observed private-storage native aborts. These cover metadata file
+bounds, synthetic v3/v4 retained-byte migration/v5 restart and conservative
+same-boot unknown-worker accounting; they do not prove external worker/helper
+retirement or an actual kernel reboot. Fresh-context reviewer
+`/root/ordinary_transfer_integration_review` (`gpt-6-astra`, high effort,
+`fork_turns=none`) returned APPROVE for this bounded prerequisite scope. The exact
+report, source identities, raw evidence and remaining gates are recorded in
+[P-051](plan/tickets/P-051-live-transfer-feasibility.md#ordinary-transfer-only-integration-accepted--2026-10-15).
+No Send/Receive entry is enabled.
+
+The current Android adapter emits typed journal version7 (82,632 metadata bytes)
+and retains conservative version3/4/5/7 recovery. The unadopted version6 Android
+pixel adapter is not admitted. Original incoming CONTROL preparation claims its
+direction-bound native Receive workspace and one-use reverse witness. The storage
+inlet adds98,304 fixed bytes before its frames/producers, for2,310,856 initial
+charged bytes including control and metadata. ACCEPT durably reserves payload L
+plus2W+1024N, with32KiB chunks, N=ceil(L/32768) and W=32768N; maximum16MiB input
+charges53,166,792 bytes. These reservations are within the shared pending cap.
+
+Only the exact original Binder/PID/UID/job/incarnation/op/generation can use the
+private inlet. Its finite local attempt allowance precedes Parcel/header/IPC and
+buffer filling; authenticated ACCEPT adds the exact chunk allowance once.
+The original Writer enforces exact chunks, physical force/close, seal, reopen,
+length/SHA/EOF verification and closed receipt. Every physical completion checks
+the nonblocking endpoint fence before acknowledging or exposing a receipt.
+Successful drain preserves the pending local decision; explicit abort invalidates
+it. Original actor closure does not release external worker/quota reservations.
+Android reconcile now applies the existing workerless incoming-heap refusal
+before mutation. The v7 classifier/codec/archive parser remains structural
+quarantine support without scanner, preview, Keep or publication authority.
+
+The inlet increment passed883 JVM methods, ordinary assemblies/lint and two
+fresh API36/x86_64/4KiB/current155 diagnostic-package methods: exact32769-byte
+receipt/drain/abort, and workerless reconcile plus held-file-force asynchronous
+fence refusal. The latter injects the real endpoint fence from a Binder thread;
+it does not prove naturally delivered main-client Binder death. Both original
+roles were externally captured and retired, installations removed and guests
+shut down normally. Socket-throttling notifications prevent quiet/performance
+claims. These tests do not exercise Go/JNI payload delivery or file-v1 transport.
+The ordinary private native bridge and package-private `OwnedReceiveAdapter`
+retain the original Client, one-use workspace and full storage owner identity.
+The excluded Direct file-v1 diagnostic exercises actual Go/JNI fixed-frame bytes,
+original Binder/Writer physical receipt and separate transport ACK, native
+constituent retirement and captured storage/transfer process retirement. The
+exact scoped results are recorded in P-051. This does not enable a received-local
+user flow, Tor composition, scanner admission or production quota release.
+After diagnostic source overlays, clean app outputs before ordinary rebuilding
+and inspect actual APK DEX/manifest exclusion; incremental restoration previously
+retained stale diagnostic classes despite correct sources.
+
+`OwnedRasterDerivation` composes the existing Store's byte-only derivation handoff:
+reserve/register before granting copy access, require the source Reader's complete
+verification and physical close before decode permission, validate bounded output
+identity/digest/envelope, and require actual worker/helper retirement before sealing
+an output. Successful intermediate cleanup follows retirement and preserves source
+and result receipts; physical/journal cleanup uncertainty remains charged and blocked.
+The Android endpoint authentication and same-boot external-worker retirement defaults
+still refuse. There is no production caller, native pixel decode, scanner, preview,
+Keep or Send authority. Fresh Astra/high approval and 18 modeled regressions cover
+this handoff and cleanup, not sanitized images or Android worker proof. The composed
+ordinary storage/derivation/configuration/lifecycle batch has210 passing JVM cases,
+ordinary debug/test/unsigned-release assembly and lint with zero errors.
+
+The predecessor uncalled store and conservative main-process death diagnostic have
+separate scoped approval. The ordinary v5 acceptance above includes its bounded
+JVM/build/lint and changed-profile Android evidence; earlier source preparation or
+the separate API36 guard experiment alone does not establish those results. The
+adapter still refuses API26 atomic descriptor handling. Full D4 UI/publication,
+backup transports, other ABI/page-size/runtime gates and mandatory scanning remain
+open.
+See [SPEC D-4](SPEC.md#d-4-owned-private-content-and-explicit-local-library) and
+[P-048](plan/tickets/P-048-selected-post-and-library.md).
 
 ## Localization
 
@@ -533,3 +964,46 @@ it. Handoffs also carry the originating notice token as an obsolete-page rejecti
 signal. Queued load issuance shares the admission lock; provider work remains
 asynchronous and cleanup remains off the UI thread. This prevents a delayed earlier
 form from actively navigating over a newer admitted page.
+
+## Conditional live-sharing work
+
+[SPEC B-11](SPEC.md#b-11-explicit-short-live-delivery) and the D-4 clarification
+were explicitly approved on 2026-10-10. They define bounded live Send/Receive and a
+visible disabled Receive later choice. This is an accepted conditional contract;
+there is currently no delivery screen, recipient preview or library owner.
+`liveDeliveryNative` is now an ordinary source-built dependency, generating the
+bounded Go/JNI API for four ABIs. Its private transfer service is wired for
+workspace preparation and leased Source ownership. That bounded composition has
+independent prerequisite approval; it exposes no Start/Accept network-execution
+command. `LiveDeliveryOperation.start` remains closed. The
+unexposed `SelectedPostCodec` implements bounded package encoding/validation.
+The native receive adoption adds an explicit Connect/offer/Receive-or-Decline
+operation using the same bounded relay-only file-v1 transport. Its receive control
+workspace claim is distinct from the outgoing source/length claim and remains
+consumed through cancellation and retirement. A strict authenticated sole-file
+schema precedes ordinary JSON decoding. The receiver's fixed coalescing buffer and
+private sink distinguish transport ACK from verified local length/SHA/close/commit.
+The exported sink has no public positive owner factory; its zero value refuses
+before network work. The package-private original-owner bridge uses the existing
+fixed32KiB frame, finite pre-producer JNI/Parcel admission and the original
+closed storage receipt. Successful drain preserves the pending local decision;
+explicit abort fences it. Original incoming CONTROL preparation is described
+above; UI/route/scanner/lifecycle admission still gates product Android Connect. Four-ABI builds and the focused
+API36/x86_64/4KiB device check verify actual generated initialization and zero-sink
+refusal/retirement, with no route/TLS callbacks. This is native backend source,
+not usable Send/Receive or publication admission.
+Scratch Go/Python transport and Android binding probes remain diagnostics and do
+not authorize product admission. Mandatory scanner,
+Android routing/lifetime/storage and relay-operator gates remain open; deferred
+ClamAV/LibreAV work does not waive content-publication admission. See
+[P-051](plan/tickets/P-051-live-transfer-feasibility.md) and
+[accepted amendment](design/live-delivery-amendment.md).
+
+`SelectedPostSource` is now an ordinary, uncalled structural extractor for a bounded
+saved HTML/MHT source. It uses the explicit selected-source path in
+`ArchiveDocument`; ordinary B-4 snapshot parsing keeps its existing policy. The
+extractor refuses ambiguous part-base associations, including per-part
+Content-Base, and returns bounded text/image source candidates. It does not decode
+or sanitize raster pixels, own a capture generation, scan content, present a
+preview, or publish a package. Those separate ownership, decoder, scanner and UI
+gates remain necessary before the selected-post flow can be enabled.

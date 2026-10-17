@@ -1,0 +1,728 @@
+package crypto.crab.app.purl.model;
+
+import java.io.IOException;
+import java.security.MessageDigest;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.UUID;
+
+import static crypto.crab.app.purl.model.OwnedContentLedger.*;
+
+/**
+ * Service-owned cooperative quarantine store. All entry points run off the UI thread.
+ * Only Files below touches private paths/descriptors. No provider/native delegation,
+ * delegated content reader, preview, scan receipt, library listing, user Keep or Send API exists.
+ * Retention here transfers accounting only; a future admitted product owner must
+ * supply its own exact-byte scan and confirmation authority before using that seam.
+ */
+final class OwnedContentStore {
+    /** Narrow private-files seam for Android operations and deterministic JVM I/O failures. */
+    interface Files {
+        default int ownershipVersion() { return OwnedContentJournal.LEGACY_MAIN; }
+        default OwnedContentJournal.State reconcile(OwnedContentJournal.Generation old,
+                OwnedContentJournal.ProcessIdentity current) throws IOException { throw new IOException("No retirement authority"); }
+        /** Trusted authenticated Binder handshake only. Default refuses; no Android worker exists. */
+        default WorkerIdentity authenticateWorker(OwnedContentJournal.Worker pending) throws IOException {
+            throw new IOException("No authenticated external worker adapter");
+        }
+        default WorkerIdentity authenticateWorker(OwnedContentJournal.Worker pending, UUID owner) throws IOException {
+            return authenticateWorker(pending); // Existing byte-model seam; Android overrides the epoch-bound form.
+        }
+        /** Trusted local capability only; no consumer-reported workspace ceiling. Default refuses. */
+        default void requireTransferWorkspace(long maximum) throws IOException {
+            throw new IOException("No bounded private transfer workspace");
+        }
+        /** Exact retained authenticated raster endpoint only: lookup, never bind/IPC/grant. */
+        default OwnedRasterDerivation.Worker rasterWorker(OwnedContentJournal.Worker registered) throws IOException {
+            throw new IOException("No authenticated raster endpoint");
+        }
+        /** Exact worker AND independent helpers/backing-resource retirement, never owner ESRCH. */
+        default void proveWorkerRetirement(OwnedContentJournal.Worker worker,
+                OwnedContentJournal.ProcessIdentity current) throws IOException {
+            throw new IOException("No independent external retirement proof");
+        }
+        default void closeNamespace() throws IOException { throw new IOException("No close authority"); }
+        OwnedContentJournal.ProcessIdentity processIdentity() throws IOException;
+        boolean initialize() throws IOException;
+        byte[] readCurrent() throws IOException;
+        void checkInventory(HashSet<Long> allocations) throws IOException;
+        Handle createNext() throws IOException;
+        void replaceCurrent() throws IOException;
+        void forceDirectory() throws IOException;
+        Handle createPayload(long allocation) throws IOException;
+        default ReadHandle openPayload(long allocation) throws IOException { throw new IOException("No private read adapter"); }
+        void removePayload(long allocation, long[] identity, long maximum) throws IOException;
+    }
+    interface Handle extends AutoCloseable {
+        int write(byte[] bytes, int offset, int length) throws IOException;
+        long[] identity() throws IOException;
+        void force() throws IOException;
+        @Override void close() throws IOException;
+    }
+    /** Private adapter only; no actual descriptor or path crosses this seam. EOF is POSIX zero. */
+    interface ReadHandle extends AutoCloseable {
+        int read(byte[] bytes, int offset, int length) throws IOException;
+        long[] identity() throws IOException; // device, inode, current length
+        /** Compatibility default; actual Android overrides without a fresh backing array. */
+        default void checkIdentity(long device, long inode, long length) throws IOException {
+            final var actual=identity();
+            if(actual==null || actual.length!=3 || actual[0]!=device || actual[1]!=inode || actual[2]!=length)
+                throw new IOException("Owned read identity or length changed");
+        }
+        @Override void close() throws IOException;
+    }
+    static final int READ_CHUNK_LIMIT = 65536;
+    /** Facts returned only by the trusted Files authenticator, never self-reported caller arguments. */
+    static final class WorkerIdentity {
+        final UUID job, boot, incarnation;
+        final long operation, generation, pid, startTicks;
+        WorkerIdentity(UUID job, UUID boot, UUID incarnation, long operation, long generation, long pid, long ticks) {
+            this.job = job; this.boot = boot; this.incarnation = incarnation;
+            this.operation = operation; this.generation = generation; this.pid = pid; this.startTicks = ticks;
+        }
+    }
+
+    /** Exact returned-byte identity only: no scan, external-worker or publication permission. */
+    final class ReadReceipt {
+        private final Allocation allocation;
+        private final Operation action;
+        private final StoredIdentity identity;
+        private ReadReceipt(Allocation allocation, Operation action, StoredIdentity identity) {
+            this.allocation = allocation; this.action = action; this.identity = identity;
+        }
+        long allocationId() { return identity.allocation; }
+        long sourceOperation() { return identity.sourceOperation; }
+        long sourceGeneration() { return identity.sourceGeneration; }
+        long actionId() { return action.id; }
+        long actionGeneration() { return action.generation; }
+        UUID ownerEpoch() { return owner; }
+        long length() { return identity.length; }
+        byte[] sha256() { return identity.digest(); }
+        void checkCurrent() {
+            synchronized (OwnedContentStore.this) { ledger.checkStoredIdentityCurrent(allocation, action); }
+        }
+    }
+    static final class Failed extends IllegalStateException {
+        Failed(IOException failure) { super("Owned storage blocked or failed", failure); }
+    }
+    private static final UUID PROCESS = UUID.randomUUID();
+    private final Files files;
+    private final UUID owner, process;
+    private final OwnedContentJournal.ProcessIdentity kernel;
+    private final OwnedContentLedger ledger;
+    private final java.util.ArrayList<ReceivedContentClassifier> classifications = new java.util.ArrayList<>();
+    private long sequence;
+    private final int version;
+    private InboundWriter activeInbound; // Original buffer/handles retained even after an ambiguous create/close.
+
+    /** Android callers use AndroidOwnedContentFiles.open; this constructor is the JVM seam. */
+    OwnedContentStore(Files files) throws IOException {
+        this.files = files; version = files.ownershipVersion();
+        final var currentProcess = files.processIdentity();
+        if (files.initialize()) {
+            owner = UUID.randomUUID(); process = PROCESS; kernel = currentProcess;
+            ledger = new OwnedContentLedger();
+            ledger.infrastructure(OwnedContentJournal.capacity(version));
+            ledger.attachJournal(this::commit);
+        } else {
+            // The sole current record is the only authority. Never read/promote next as fallback.
+            final var current = OwnedContentJournal.decode(files.readCurrent());
+            owner = current.owner; sequence = current.sequence;
+            final var ids = new HashSet<Long>();
+            for (final var e : current.state.entries) if ((e.flags & 256) == 0) ids.add(e.id);
+            files.checkInventory(ids);
+            if ((version == OwnedContentJournal.CAPPED_SERVICE && current.version == OwnedContentJournal.CAPPED_SERVICE)
+                    || (version == OwnedContentJournal.WORKER_SERVICE
+                    && (current.version == OwnedContentJournal.CAPPED_SERVICE || current.version == OwnedContentJournal.WORKER_SERVICE))
+                    || (version == OwnedContentJournal.TRANSFER_SERVICE
+                    && (current.version == OwnedContentJournal.CAPPED_SERVICE || current.version == OwnedContentJournal.WORKER_SERVICE
+                    || current.version == OwnedContentJournal.TRANSFER_SERVICE))
+                    || ((version == OwnedContentJournal.PIXEL_SERVICE || version == OwnedContentJournal.INBOUND_SERVICE)
+                    && current.version >= OwnedContentJournal.CAPPED_SERVICE && current.version <= version)) {
+                // Proven capped generations only. Opening old bytes never confers new provenance.
+                // Remove no external record on storage-owner death/ESRCH alone. A successful trusted
+                // proof must cover this exact worker and all helpers/backing resources, even
+                // SPAWN_PENDING/RETIRED records. No automatic bind/replay occurs here.
+                OwnedContentJournal.Generation retired = current;
+                if (current.state.worker != null) {
+                    files.proveWorkerRetirement(current.state.worker, currentProcess);
+                    retired = withoutWorker(current);
+                }
+                final var reconciled = files.reconcile(retired, currentProcess);
+                process = PROCESS; kernel = currentProcess;
+                ledger = OwnedContentLedger.restoreConfined(reconciled);
+                ledger.upgradeInfrastructure(OwnedContentJournal.capacity(version));
+                ledger.attachRecoveredJournal(this::commit);
+                cleanupHidden();
+            } else {
+                // Valid legacy data stays visible as blocked accounting, with no attached writer journal.
+                // Its CLEAN bit, a new process cap or a changed boot cannot promote its provenance.
+                process = current.process; kernel = current.kernel;
+                ledger = OwnedContentLedger.restoreBlocked(current.state);
+            }
+        }
+    }
+    private static OwnedContentJournal.Generation withoutWorker(OwnedContentJournal.Generation g) {
+        final var s = g.state;
+        return new OwnedContentJournal.Generation(g.version, g.owner, g.process, g.kernel, g.sequence,
+                new OwnedContentJournal.State(s.nextIdentity, s.flags, s.entries, s.actors));
+    }
+    private void commit(OwnedContentLedger source) {
+        try {
+            if (sequence == Long.MAX_VALUE) throw new IOException("Owned generation exhausted");
+            final var bytes = OwnedContentJournal.encode(new OwnedContentJournal.Generation(
+                    version, owner, process, kernel, sequence + 1, source.durableState()));
+            try (final var next = files.createNext()) {
+                int offset = 0;
+                while (offset < bytes.length) {
+                    final int written = next.write(bytes, offset, bytes.length - offset);
+                    if (written <= 0 || written > bytes.length - offset) throw new IOException("Invalid metadata write");
+                    offset += written;
+                }
+                next.force();
+            }
+            files.replaceCurrent();
+            files.forceDirectory();
+            sequence++;
+        } catch (IOException failure) { throw new Failed(failure); }
+    }
+    synchronized Operation operation() { return ledger.operation(ledger.epoch()); }
+    synchronized Operation nextGeneration(Operation previous) { return ledger.nextGeneration(previous); }
+    synchronized Allocation reserve(Operation operation, Kind kind, long maximum) {
+        return ledger.reserve(operation, kind, maximum);
+    }
+    /** Durable spawn permission only; no source bytes, bind implementation or DECODE grant. */
+    synchronized WorkerToken spawnPending(Operation operation, Allocation source, Allocation copy, Allocation output) {
+        if (version != OwnedContentJournal.WORKER_SERVICE && version != OwnedContentJournal.TRANSFER_SERVICE
+                && version != OwnedContentJournal.PIXEL_SERVICE && version != OwnedContentJournal.INBOUND_SERVICE)
+            throw new IllegalStateException("No worker journal provenance");
+        return ledger.spawnPending(operation, source, copy, output, kernel.boot);
+    }
+    /** Durable copy reservations/worker intent only; no reading, spawning, native or Send grant. */
+    synchronized TransferReservation reserveTransfer(Operation action, Allocation source) throws IOException {
+        if (version != OwnedContentJournal.TRANSFER_SERVICE && version != OwnedContentJournal.PIXEL_SERVICE
+                && version != OwnedContentJournal.INBOUND_SERVICE)
+            throw new IOException("No transfer journal provenance");
+        ledger.storedIdentity(source, action); // Refuse stale authority before observing a capability.
+        files.requireTransferWorkspace(TRANSFER_WORKING_BYTES);
+        return ledger.reserveTransfer(action, source, kernel.boot);
+    }
+    /** Durable incoming accounting/registration intent; no payload or network grant. */
+    synchronized InboundReservation reserveInbound(Operation action) throws IOException {
+        if(version!=OwnedContentJournal.INBOUND_SERVICE) throw new IOException("No incoming journal provenance");
+        return ledger.reserveInbound(action,kernel.boot);
+    }
+    synchronized OwnedContentJournal.ProcessIdentity incomingStorageIdentity() {return kernel;}
+    synchronized UUID incomingOwnerEpoch() {return owner;}
+    synchronized void reserveInboundStorageProfile(WorkerToken token) {ledger.reserveInboundStorageProfile(token);}
+    synchronized OwnedContentJournal.Worker currentInboundWorker(WorkerToken token) {return ledger.currentInboundWorker(token);}
+    synchronized Allocation acceptInboundStorage(WorkerToken token,long declared) {return ledger.acceptInboundStorage(token,declared);}
+    synchronized Allocation acceptInbound(WorkerToken token,long declared) throws IOException {
+        if(version!=OwnedContentJournal.INBOUND_SERVICE) throw new IOException("No incoming journal provenance");
+        return ledger.acceptInbound(token,declared);
+    }
+    synchronized InboundWriter originalInboundActor(WorkerToken token) {
+        ledger.worker(token);return activeInbound!=null && activeInbound.token==token?activeInbound:null;
+    }
+    synchronized boolean inboundActorsRetired(WorkerToken token) {
+        ledger.worker(token);
+        return activeInbound==null?ledger.status().scopes==0:activeInbound.token==token && activeInbound.actorRetired();
+    }
+    synchronized InboundWriter inboundWriter(WorkerToken token) throws IOException {
+        if(version!=OwnedContentJournal.INBOUND_SERVICE || activeInbound!=null) throw new IOException("Incoming writer unavailable");
+        final var allocation=ledger.inboundOutput(token);
+        final var arenaScope=ledger.inboundArena(token); // Durable BEFORE original arena producer.
+        final var scope=ledger.inboundWriter(token); // Durable BEFORE private file creation.
+        activeInbound=new InboundWriter(token,allocation,ledger.inboundAction(token),scope,arenaScope);
+        try {
+            activeInbound.handle=files.createPayload(allocation.id);
+            final var identity=activeInbound.handle.identity();
+            if(identity==null || identity.length!=2) throw new IOException("Incoming private identity unavailable");
+            ledger.fileOpened(allocation,identity[0],identity[1]);files.forceDirectory();return activeInbound;
+        } catch(IOException | RuntimeException | Error failure) {
+            activeInbound.failed=true;
+            // Retain exact handle, original array and both actor identities. A missing
+            // returned handle is not create retirement, and no retry producer is admitted.
+            try { ledger.unknownRetirement(allocation); }
+            catch(RuntimeException | Error checkpointFailure) { failure.addSuppressed(checkpointFailure); }
+            throw failure;
+        }
+    }
+    /** Closed/reopened bytes only. No transport authentication, scanner or publication grant. */
+    final class InboundReceipt {
+        private final OwnedContentStore issuingStore=OwnedContentStore.this;
+        private final Allocation allocation;
+        private final Operation action;
+        private final StoredIdentity identity;
+        private final UUID job,incarnation;
+        private InboundReceipt(InboundWriter writer,ReadReceipt read) {
+            allocation=writer.allocation;action=writer.action;identity=read.identity;
+            final var original=ledger.worker(writer.token);job=original.job;incarnation=original.incarnation;
+        }
+        UUID ownerEpoch() { return owner; }
+        UUID job() { return job; }
+        UUID incarnation() { return incarnation; }
+        long allocationId() { return identity.allocation; }
+        long operationId() { return action.id; }
+        long generation() { return action.generation; }
+        long length() { return identity.length; }
+        byte[] sha256() { return identity.digest(); }
+        void checkCurrent() { synchronized(OwnedContentStore.this) { ledger.checkStoredIdentityCurrent(allocation,action); } }
+    }
+    /** Structural quarantine classification only. Original scratch/actor remains charged and retained.
+     * No scanner, transport identity, preview or cleanup authority is granted. */
+    synchronized ReceivedContentClassifier classification(InboundReceipt receipt) {
+        requireInboundReceipt(receipt);
+        for(final var owner:classifications) if(owner.allocationId()==receipt.allocationId())
+            throw new IllegalStateException("Received bytes already have a classification owner");
+        final long maximum=ReceivedContentClassifier.workingBytes(receipt.length());
+        final var scratch=ledger.reserve(receipt.action,Kind.SCANNER_SCRATCH,maximum);
+        final var actor=ledger.memoryActor(scratch,receipt.action); // Durable BEFORE source/parser producers.
+        final var owner=new ReceivedContentClassifier(this,receipt,actor);
+        classifications.add(owner);return owner;
+    }
+    synchronized Reader classificationReader(InboundReceipt receipt) throws IOException {
+        requireInboundReceipt(receipt);return reader(receipt.allocation,receipt.action);
+    }
+    private void requireInboundReceipt(InboundReceipt receipt) {
+        if(receipt==null || receipt.issuingStore!=this || receipt.identity.kind!=Kind.INBOUND_QUARANTINE)
+            throw new IllegalArgumentException("Different incoming byte owner");
+        receipt.checkCurrent();
+    }
+    /** One original private arena, never exposed through a mutable getter. */
+    final class InboundWriter implements AutoCloseable {
+        private final WorkerToken token;
+        private final Allocation allocation;
+        private final Operation action;
+        private final Scope scope,arenaScope;
+        private final Thread thread=Thread.currentThread();
+        private final MessageDigest digest=OwnedContentJournal.sha256();
+        private byte[] arena=new byte[INBOUND_WRITER_BYTES];
+        private Handle handle;
+        private Reader verification;
+        private long offset;
+        private boolean failed,closeAttempted,finishAttempted;
+        private InboundWriter(WorkerToken token,Allocation allocation,Operation action,Scope scope,Scope arenaScope) {
+            this.token=token;this.allocation=allocation;this.action=action;this.scope=scope;this.arenaScope=arenaScope;
+        }
+        void write(long expectedOffset,byte[] bytes,int start,int count) throws IOException {
+            synchronized(OwnedContentStore.this) {
+                sameThread();ledger.checkInboundWriter(token,allocation);scope.checkCurrent();arenaScope.checkCurrent();
+                if(handle==null || failed || finishAttempted || arena==null) throw new IOException("Incoming writer fenced");
+                if(bytes==null || start<0 || count<=0 || count>INBOUND_WRITER_BYTES || start>bytes.length-count
+                        || expectedOffset!=offset || count>ledger.worker(token).length-offset)
+                    throw new IllegalArgumentException("Incoming chunk bounds");
+                System.arraycopy(bytes,start,arena,0,count); // Fixed snapshot; no cumulative per-chunk array producer.
+                int consumed=0;
+                while(consumed<count) {
+                    try(final var write=ledger.beginWrite(scope,count-consumed)) {
+                        final int actual=handle.write(arena,consumed,count-consumed);
+                        if(actual<=0 || actual>count-consumed) throw new IOException("Incoming physical write count");
+                        write.completed(actual);digest.update(arena,consumed,actual);offset+=actual;consumed+=actual;
+                        scope.checkCurrent();arenaScope.checkCurrent();
+                    } catch(IOException | RuntimeException | Error failure) { failed=true;throw failure; }
+                }
+            }
+        }
+        InboundReceipt closeVerified(long declared,byte[] expectedHash) throws IOException {
+            synchronized(OwnedContentStore.this) {
+                sameThread();ledger.checkInboundWriter(token,allocation);scope.checkCurrent();arenaScope.checkCurrent();
+                if(handle==null || failed || finishAttempted || arena==null) throw new IOException("Incoming finish fenced");
+                finishAttempted=true;
+                final var actual=digest.digest();
+                if(expectedHash==null || expectedHash.length!=32 || declared!=ledger.worker(token).length
+                        || offset!=declared || !MessageDigest.isEqual(actual,expectedHash)) {
+                    failed=true;ledger.retiringWorker(token);closePhysical();throw new IOException("Incoming transport/staging mismatch");
+                }
+                closePhysical();
+                ledger.sealInbound(token,allocation,actual); // One checkpoint for seal and STAGED digest.
+                files.forceDirectory();
+                verification=reader(allocation,action); // Exact original inode/length and full stored SHA, not filename.
+                long consumed=0;
+                while(consumed<declared) {
+                    final int count=verification.readInto(consumed,arena,0,(int)Math.min(INBOUND_WRITER_BYTES,declared-consumed));
+                    if(count<=0) throw new IOException("Incoming reopened EOF");consumed+=count;
+                }
+                final var closed=verification.finish();verification=null;
+                ledger.checkStoredIdentityCurrent(allocation,action);
+                return new InboundReceipt(this,closed);
+            }
+        }
+        private void closePhysical() throws IOException {
+            if(handle==null)return;
+            if(closeAttempted)throw new IOException("Incoming physical close uncertain");closeAttempted=true;
+            IOException failure=null;
+            try { handle.force(); } catch(IOException error) { failed=true;failure=error; }
+            try { handle.close(); }
+            catch(IOException | RuntimeException | Error error) {
+                failed=true;try { ledger.unknownRetirement(allocation); } catch(RuntimeException | Error checkpointFailure) { error.addSuppressed(checkpointFailure); }
+                if(failure!=null)error.addSuppressed(failure);throw error; // Keep exact handle/scope/arena.
+            }
+            handle=null;scope.close();
+            if(failed)ledger.retiringWorker(token);
+            if(failure!=null)throw failure;
+        }
+        @Override public void close() throws IOException {
+            synchronized(OwnedContentStore.this) {
+                sameThread();failed=true;
+                if(handle!=null) {
+                    if(closeAttempted) throw new IOException("Incoming physical close already uncertain");
+                    ledger.retiringWorker(token);closePhysical();
+                }
+                if(verification!=null) { verification.close();verification=null; }
+            }
+        }
+        /** Only this creating actor, after exact physical handles returned. No external retirement/quota grant. */
+        void retireArena() throws IOException {
+            synchronized(OwnedContentStore.this) {
+                sameThread();
+                if(handle!=null || verification!=null)throw new IOException("Incoming original handles still owned");
+                if(arena!=null) { arena=null;arenaScope.close(); }
+                if(activeInbound==this)activeInbound=null;
+            }
+        }
+        boolean actorRetired() {sameThread();return handle==null && verification==null && arena==null;}
+        private void sameThread() { if(thread!=Thread.currentThread())throw new IllegalStateException("Incoming actor thread mismatch"); }
+    }
+    void registerWorker(WorkerToken token) throws IOException {
+        final OwnedContentJournal.Worker pending;
+        synchronized(this) { pending = ledger.worker(token); }
+        // Validate current token/state before making an external handshake observation.
+        if (status().ownerLost || status().recoveryBlocked || pending.cancelled
+                || pending.phase != OwnedContentJournal.WorkerPhase.SPAWN_PENDING)
+            throw new IOException("Stale pending worker");
+        try {
+            final var actual = files.authenticateWorker(pending, owner);
+            if (actual == null || !pending.job.equals(actual.job) || !pending.boot.equals(actual.boot)
+                    || pending.operation != actual.operation || pending.generation != actual.generation
+                    || actual.pid == kernel.pid) throw new IOException("Worker identity mismatch");
+            synchronized(this) {
+                if(ledger.worker(token)!=pending) throw new IOException("Raster registration fenced during observation");
+                ledger.registerWorker(token, actual.incarnation, actual.pid, actual.startTicks);
+            }
+        } catch (IOException | RuntimeException | Error failure) {
+            // An ambiguous handshake/bind may already have created a survivor. Never retry it.
+            try { ledger.retiringWorker(token); }
+            catch (RuntimeException | Error fenced) { failure.addSuppressed(fenced); }
+            throw failure;
+        }
+    }
+    /** Current original incoming CONTROL metadata only; no Source/payload/completion grant. */
+    synchronized OwnedContentJournal.Worker incomingControlWorker(WorkerToken token) {
+        return ledger.registeredInboundControl(token);
+    }
+    /** Immutable correlation only; no input/decode/retirement or writer grant. */
+    synchronized OwnedContentJournal.Worker handoffWorker(WorkerToken token) {
+        return ledger.completingWorker(token);
+    }
+    synchronized OwnedRasterDerivation.Worker rasterWorker(WorkerToken token) throws IOException {
+        final var registered = ledger.completingWorker(token);
+        if (registered.kind != OwnedContentJournal.WorkerKind.RASTER) throw new IOException("Different worker purpose");
+        final var endpoint = files.rasterWorker(registered);
+        if (endpoint == null) throw new IOException("Missing authenticated raster endpoint");
+        return endpoint;
+    }
+    synchronized void retireWorker(WorkerToken token) throws IOException {
+        ledger.retiringWorker(token); // Durable fencing before any retirement observation/request.
+        final var retiring = ledger.worker(token);
+        files.proveWorkerRetirement(retiring, files.processIdentity());
+        ledger.workerRetired(token);
+    }
+    /** No result/publication grant: release exact proven worker pins for this still-current operation. */
+    void completeWorker(WorkerToken token) throws IOException {
+        final OwnedContentJournal.Worker expected;
+        synchronized (this) { expected = ledger.completingWorker(token); }
+        // Cancellation/owner loss must remain able to fence the operation during this observation.
+        files.proveWorkerRetirement(expected, files.processIdentity());
+        synchronized (this) { ledger.completedWorker(token, expected); }
+    }
+    boolean pixelBackend() { return version==OwnedContentJournal.PIXEL_SERVICE || version==OwnedContentJournal.INBOUND_SERVICE; }
+    synchronized Scope memoryActor(Allocation allocation,Operation action) { return ledger.memoryActor(allocation,action); }
+    synchronized void expandWorkspace(Allocation allocation,long maximum) { ledger.expandWorkspace(allocation,maximum); }
+    synchronized WorkerToken spawnPixels(Operation action,Allocation source,Allocation copy,Allocation output,
+            int ordinal,int width,int height,int length,byte[] digest,Scope memory) {
+        if(!pixelBackend()) throw new IllegalStateException("No pixel journal provenance");
+        return ledger.spawnPixels(action,source,copy,output,kernel.boot,ordinal,width,height,length,digest,memory);
+    }
+    synchronized Status status() { return ledger.status(); }
+    synchronized Usage usage(Allocation allocation) { return ledger.usage(allocation); }
+    synchronized StoredIdentity storedIdentity(Allocation allocation, Operation action) {
+        return ledger.storedIdentity(allocation, action);
+    }
+    synchronized void cancel(Operation operation) { ledger.cancel(operation); }
+    synchronized void ownerLost() { ledger.ownerLost(ledger.epoch()); }
+    synchronized RetainedAccounting accountRetainedGroup(Allocation... allocations) {
+        return ledger.accountRetainedGroup(allocations);
+    }
+    synchronized Writer writer(Allocation allocation) throws IOException {
+        final var scope = ledger.writer(allocation); // Checkpoint before any open/create authority.
+        Handle handle = null;
+        try {
+            handle = files.createPayload(allocation.id);
+            final var identity = handle.identity();
+            ledger.fileOpened(allocation, identity[0], identity[1]);
+            files.forceDirectory();
+            return new Writer(allocation, scope, handle);
+        } catch (IOException | RuntimeException | Error failure) {
+            boolean closed = handle == null;
+            if (handle != null) {
+                try { handle.close(); closed = true; }
+                catch (IOException closeFailure) { failure.addSuppressed(closeFailure); }
+            }
+            // Open/create failures can leave an uncertain owned file. Never guess its identity or retry the producer.
+            try { ledger.unknownRetirement(allocation); }
+            catch (RuntimeException checkpointFailure) { failure.addSuppressed(checkpointFailure); }
+            if (closed) {
+                try { scope.close(); }
+                catch (RuntimeException checkpointFailure) { failure.addSuppressed(checkpointFailure); }
+            }
+            throw failure;
+        }
+    }
+    synchronized Reader reader(Allocation allocation, Operation action) throws IOException {
+        final var identity = ledger.storedIdentity(allocation, action);
+        final var scope = ledger.reader(allocation, action); // Durable actor before private descriptor authority.
+        ReadHandle handle = null;
+        try {
+            handle = files.openPayload(allocation.id);
+            return new Reader(allocation, action, identity, scope, handle);
+        } catch (IOException | RuntimeException | Error failure) {
+            // An adapter open failure has no returned handle/close proof: keep the durable actor.
+            boolean closed = false;
+            if (handle != null) {
+                try { handle.close(); closed = true; }
+                catch (IOException | RuntimeException | Error closeFailure) { failure.addSuppressed(closeFailure); }
+            }
+            try { ledger.unknownRetirement(allocation); }
+            catch (RuntimeException checkpointFailure) { failure.addSuppressed(checkpointFailure); }
+            if (closed) {
+                try { scope.close(); }
+                catch (RuntimeException checkpointFailure) { failure.addSuppressed(checkpointFailure); }
+            }
+            throw failure;
+        }
+    }
+    final class Reader implements AutoCloseable {
+        private final Allocation allocation;
+        private final Operation action;
+        private final StoredIdentity expected;
+        private final Scope scope;
+        private final Thread thread = Thread.currentThread();
+        private final MessageDigest digest = OwnedContentJournal.sha256();
+        private ReadHandle handle;
+        private long consumed;
+        private boolean failed, closeAttempted;
+        private Reader(Allocation allocation, Operation action, StoredIdentity expected, Scope scope, ReadHandle handle)
+                throws IOException {
+            this.allocation = allocation; this.action = action; this.expected = expected; this.scope = scope; this.handle = handle;
+            exactIdentity();
+        }
+        long offset() { synchronized (OwnedContentStore.this) { sameThread(); return consumed; } }
+        /** Trusted same-worker reusable buffer. No descriptor or allocation/scan authority. */
+        int readInto(long offset, byte[] bytes, int start, int maximum) throws IOException {
+            synchronized (OwnedContentStore.this) {
+                sameThread(); active(); scope.checkCurrent();
+                if (offset != consumed || bytes == null || start < 0 || maximum < 1
+                        || maximum > READ_CHUNK_LIMIT || start > bytes.length - maximum)
+                    throw new IllegalArgumentException("Invalid monotonic owned buffer read");
+                final int count;
+                try {
+                    exactIdentity();
+                    final int length = (int) Math.min(maximum, expected.length - consumed);
+                    if (length == 0) return 0;
+                    count = handle.read(bytes, start, length);
+                    if (count <= 0 || count > length) throw new IOException("Truncated or invalid owned read");
+                    digest.update(bytes, start, count); consumed += count;
+                } catch (IOException | RuntimeException | Error failure) { integrityFailure(failure); throw failure; }
+                scope.checkCurrent(); // Actual I/O completed, but cancellation cannot return authorized bytes.
+                return count;
+            }
+        }
+        /** Fill one admitted reply across short physical reads; finish alone verifies actual EOF. */
+        int readFullyInto(long offset, byte[] bytes, int start, int maximum) throws IOException {
+            synchronized (OwnedContentStore.this) {
+                int total = readInto(offset, bytes, start, maximum);
+                while (total > 0 && total < maximum) {
+                    final int count = readInto(offset + total, bytes, start + total, maximum - total);
+                    if (count == 0) break;
+                    total += count;
+                }
+                return total;
+            }
+        }
+        byte[] read(long offset, int maximum) throws IOException {
+            synchronized (OwnedContentStore.this) {
+                sameThread(); active(); scope.checkCurrent();
+                if (offset != consumed || maximum < 1 || maximum > READ_CHUNK_LIMIT)
+                    throw new IllegalArgumentException("Invalid monotonic owned read");
+                try {
+                    exactIdentity();
+                    final int length = (int) Math.min(maximum, expected.length - consumed);
+                    if (length == 0) return new byte[0];
+                    final var bytes = new byte[length];
+                    final int count = handle.read(bytes, 0, length);
+                    if (count <= 0 || count > length) throw new IOException("Truncated or invalid owned read");
+                    digest.update(bytes, 0, count); consumed += count;
+                    return count == length ? bytes : Arrays.copyOf(bytes, count);
+                } catch (IOException | RuntimeException | Error failure) { integrityFailure(failure); throw failure; }
+            }
+        }
+        /** Consumes EOF, checks exact digest/fstat, then closes the actual handle before minting a receipt. */
+        ReadReceipt finish() throws IOException {
+            synchronized (OwnedContentStore.this) {
+                sameThread(); active();
+                try {
+                    scope.checkCurrent();
+                    if (consumed != expected.length) throw new IOException("Incomplete owned read");
+                    try {
+                        exactIdentity();
+                        if (handle.read(new byte[1], 0, 1) != 0) throw new IOException("Owned read has surplus bytes");
+                        exactIdentity();
+                        if (!MessageDigest.isEqual(digest.digest(), expected.digest())) throw new IOException("Owned read digest changed");
+                    } catch (IOException | RuntimeException | Error failure) { integrityFailure(failure); throw failure; }
+                    close();
+                    ledger.checkStoredIdentityCurrent(allocation, action); // Cancellation/deletion/owner loss during close cannot confirm.
+                    return new ReadReceipt(allocation, action, expected);
+                } catch (IOException | RuntimeException | Error failure) {
+                    failed = true;
+                    if (handle != null) {
+                        try { close(); }
+                        catch (IOException | RuntimeException | Error closeFailure) { failure.addSuppressed(closeFailure); }
+                    }
+                    throw failure;
+                }
+            }
+        }
+        @Override public void close() throws IOException {
+            synchronized (OwnedContentStore.this) {
+                sameThread(); if (handle == null) return;
+                if (closeAttempted) throw new IOException("Owned descriptor close already uncertain");
+                closeAttempted = true;
+                try { handle.close(); }
+                catch (IOException | RuntimeException | Error failure) {
+                    failed = true;
+                    try { ledger.unknownRetirement(allocation); }
+                    catch (RuntimeException checkpointFailure) { failure.addSuppressed(checkpointFailure); }
+                    // Retain this exact descriptor AND scope after uncertain close. Never authorize a replacement.
+                    throw failure;
+                }
+                handle = null;
+                scope.close(); // Only successful physical close retires the owner-thread reader.
+            }
+        }
+        private void active() throws IOException {
+            if (handle == null || failed) throw new IOException("Owned reader closed or failed");
+        }
+        private void exactIdentity() throws IOException {
+            handle.checkIdentity(expected.device, expected.inode, expected.length);
+        }
+        private void integrityFailure(Throwable failure) {
+            failed = true;
+            try { ledger.unknownRetirement(allocation); }
+            catch (RuntimeException checkpointFailure) { failure.addSuppressed(checkpointFailure); }
+        }
+        private void sameThread() {
+            if (Thread.currentThread() != thread) throw new IllegalStateException("Owned actor thread mismatch");
+        }
+    }
+    final class Writer implements AutoCloseable {
+        private final Allocation allocation;
+        private final Scope scope;
+        private final Thread thread = Thread.currentThread();
+        private final MessageDigest digest = OwnedContentJournal.sha256();
+        private Handle handle;
+        private boolean failed;
+        private Writer(Allocation allocation, Scope scope, Handle handle) {
+            this.allocation = allocation; this.scope = scope; this.handle = handle;
+        }
+        void write(byte[] bytes, int offset, int length) throws IOException {
+            synchronized (OwnedContentStore.this) {
+                sameThread();
+                if (handle == null || bytes == null || offset < 0 || length < 0 || offset > bytes.length - length)
+                    throw new IllegalArgumentException("Invalid owned write");
+                scope.checkCurrent();
+                // Copy each chunk before OS use; callers cannot mutate the bytes being written/hashed.
+                int consumed = 0;
+                while (consumed < length) {
+                    final var chunk = Arrays.copyOfRange(bytes, offset + consumed,
+                            offset + consumed + Math.min(65536, length - consumed));
+                    int position = 0;
+                    while (position < chunk.length) {
+                        try (final var write = ledger.beginWrite(scope, chunk.length - position)) {
+                            final int count = handle.write(chunk, position, chunk.length - position);
+                            if (count <= 0 || count > chunk.length - position) throw new IOException("Invalid payload write");
+                            write.completed(count);
+                            digest.update(chunk, position, count); position += count;
+                        } catch (IOException | RuntimeException failure) { failed = true; throw failure; }
+                    }
+                    consumed += chunk.length;
+                }
+            }
+        }
+        @Override public void close() throws IOException {
+            synchronized (OwnedContentStore.this) {
+                sameThread(); if (handle == null) return;
+                IOException error = null;
+                try { handle.force(); } catch (IOException failure) { error = failure; failed = true; }
+                try { handle.close(); }
+                catch (IOException closeFailure) {
+                    if (error == null) error = closeFailure; else error.addSuppressed(closeFailure);
+                    failed = true;
+                    try { ledger.unknownRetirement(allocation); }
+                    catch (RuntimeException checkpointFailure) { error.addSuppressed(checkpointFailure); }
+                    // Retain scope AND handle: a failed close is not retirement evidence. No replacement.
+                    throw error;
+                }
+                handle = null;
+                if (failed && !ledger.status().recoveryBlocked) ledger.discard(allocation);
+                scope.close(); // Only after this exact private handle's successful close.
+                final var usage = ledger.usage(allocation);
+                if (!failed && !usage.tombstone && !ledger.status().recoveryBlocked)
+                    ledger.sealStored(allocation, digest.digest());
+                if (error != null) throw error;
+            }
+        }
+        private void sameThread() {
+            if (Thread.currentThread() != thread) throw new IllegalStateException("Owned actor thread mismatch");
+        }
+    }
+    synchronized void cleanupHidden() throws IOException {
+        for (final var a : ledger.ownedAllocations()) {
+            // A grouped cleanup may already have removed a later snapshot member.
+            boolean present = false;
+            for (final var live : ledger.ownedAllocations()) if (live == a) present = true;
+            if (present && ledger.usage(a).tombstone) cleanup(a);
+        }
+    }
+    synchronized void cleanClose() throws IOException {
+        if (version != OwnedContentJournal.CAPPED_SERVICE && version != OwnedContentJournal.WORKER_SERVICE
+                && version != OwnedContentJournal.TRANSFER_SERVICE && version != OwnedContentJournal.PIXEL_SERVICE
+                && version != OwnedContentJournal.INBOUND_SERVICE)
+            throw new IOException("Legacy close is not a recovery receipt");
+        ledger.cleanClose(); // Terminal before releasing the exact mutex/channel.
+        try { files.closeNamespace(); }
+        catch (IOException failure) {
+            ledger.ownerLost(ledger.epoch()); // Journal already detached; expose blocked without an old-owner write.
+            throw failure;
+        }
+    }
+    synchronized void discard(Allocation allocation) { ledger.discard(allocation); }
+    synchronized void cleanup(Allocation allocation) throws IOException {
+        final var members = ledger.groupMembers(allocation);
+        ledger.requireRetiredGroup(allocation);
+        for (final var member : members) {
+            try (final var cleanup = ledger.beginCleanup(member)) {
+                final var usage = ledger.usage(member);
+                final var identity = ledger.optionalFileIdentity(member);
+                files.removePayload(member.id, identity, usage.chargedBytes);
+                files.forceDirectory();
+                cleanup.removed(); // Physical removal AND directory force precede durable charge release.
+            } catch (IOException failure) {
+                // A failed unlink/barrier must not become an uncharged or replacement generation.
+                try { ledger.unknownRetirement(member); }
+                catch (RuntimeException checkpointFailure) { failure.addSuppressed(checkpointFailure); }
+                throw failure;
+            }
+        }
+    }
+}

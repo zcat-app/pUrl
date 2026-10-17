@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.ui;
 
+import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
@@ -49,6 +50,7 @@ public class UserGuideActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ScreenCapturePolicy.attachActivity(this);
 
         setContentView(R.layout.guide_activity);
         pageIndex = 0;

@@ -45,6 +45,13 @@ import org.junit.runner.RunWith;
 
 import java.io.ByteArrayInputStream;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.IdentityHashMap;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.atomic.AtomicReference;
+import android.os.Handler;
+import android.os.Looper;
+import java.util.function.Consumer;
 import java.net.Proxy;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -59,6 +66,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 
+import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator;
+import crypto.crab.app.purl.ui.web.NativeRouteIdentity;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.TorFixtureController;
 import crypto.crab.app.purl.tor.TorController;
@@ -84,6 +94,14 @@ public class NativeFormForwardingTest {
     private TorFixtureController fakeTor;
     private NativePostProxyFixture fixture;
     private final AtomicInteger adapterPosts = new AtomicInteger();
+    // Only the four selected positive Tor methods own a temporary production coordinator.
+    private boolean ownedTorSelected, ownedCoordinatorInstalled;
+    private NativeFormProxyCoordinator previousCoordinator, ownedCoordinator;
+    private TorController previousController;
+    private Consumer<WebView> previousDestroyObserver;
+    private final List<NativeScenario> ownedScenarios = new ArrayList<>();
+    private final IdentityHashMap<WebView, Boolean> ownedRenderers = new IdentityHashMap<>();
+
 
     @Before public void setUp() throws Exception {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -116,6 +134,7 @@ public class NativeFormForwardingTest {
     }
 
     @After public void tearDown() throws Exception {
+        if (ownedTorSelected) { tearDownOwnedTor(); return; }
         try {
             if (fixture != null) {
                 final var removed = new CountDownLatch(3);
@@ -206,7 +225,7 @@ public class NativeFormForwardingTest {
     }
 
     @Test public void scriptsOffFrameSubmissionUsesSocksWithoutReplacingTheTopLevelAddress() throws Exception {
-        useFakeTor();
+        useOwnedTor();
         try (final var scenario = launch("/form-frame")) {
             approveConsent(scenario);
             tapForm(scenario, false);
@@ -225,7 +244,7 @@ public class NativeFormForwardingTest {
     }
 
     @Test public void acceptedScriptsOffPostUsesVerifiedControllerSocksWithoutDirectConnections() throws Exception {
-        useFakeTor();
+        useOwnedTor();
         try (final var scenario = launch("/form")) {
             approveConsent(scenario);
             tapForm(scenario, false);
@@ -240,55 +259,79 @@ public class NativeFormForwardingTest {
     }
 
     @Test public void unavailableTorBlocksNativePostAndRecoveryDoesNotReplay() throws Exception {
-        useFakeTor();
+        useOwnedTor();
         try (final var scenario = launch("/form")) {
             approveConsent(scenario);
+            final var oldClient = scenario.client();
+            final var oldView = new AtomicReference<WebView>();
+            final var oldLease = new AtomicReference<NativeFormProxyCoordinator.RouteLease>();
+            scenario.onActivity(activity -> {
+                oldView.set(web(activity)); oldLease.set(currentOwnedLease(activity));
+            });
+            final var oldTransport = readyTransport();
             final int beforeReceipts = fixture.receipts().size();
             final int beforeDirect = fixture.directConnections.get();
-            fakeTor.markUnavailable();
-            tapForm(scenario, false);
-            assertTrue(scenario.client().postCompleted.await(5, TimeUnit.SECONDS));
-            assertFalse("Unavailable selected Tor must return a blocked response", scenario.client().nativePost.get());
+            setDebug(scenario, true);
+            tapForm(scenario, false); // Offer the actual consented form while its renderer is alive.
+            await(scenario, activity -> activity.findViewById(R.id.action_drop).isShown()
+                    && activity.findViewById(R.id.action_drop).isEnabled()
+                    && fixture.url(0, "/post").contentEquals(((TextView) activity.findViewById(R.id.web_url)).getText()),
+                    "Actual held native POST and displayed /post attribution");
+            assertTrue("Real WebView offered the original POST", oldClient.intercepted.contains("POST /post"));
+            assertEquals(1, oldClient.postCompleted.getCount());
+            assertEquals(0, count("POST", "/post")); assertEquals(0, count("GET", "/destination"));
             assertEquals(beforeReceipts, fixture.receipts().size());
-            assertEquals(beforeDirect, fixture.directConnections.get());
-            assertEquals(0, adapterPosts.get());
-            // B-2 lets an already-offered request wait for readiness; recovery itself must not
-            // create requests. Every receipt after recovery must match a request WebView offered
-            // (and that had not yet reached the fixture) before recover() ran.
-            // Let WebView finish the blocked-response document (it may request a favicon) first.
-            await(scenario, activity -> web(activity).getProgress() == 100, "Blocked response document");
-            int stableSize = -1;
-            final long quietDeadline = SystemClock.elapsedRealtime() + 5000;
-            while (SystemClock.elapsedRealtime() < quietDeadline) {
-                final int size = scenario.client().intercepted.size();
-                if (size == stableSize) break;
-                stableSize = size;
-                SystemClock.sleep(1000);
-            }
-            final var pending = new ArrayList<>(scenario.client().intercepted);
-            for (final var receipt : fixture.receipts()) pending.remove(receipt.method + " " + receipt.path);
+            assertEquals(beforeDirect, fixture.directConnections.get()); assertEquals(0, adapterPosts.get());
+
+            fakeTor.markUnavailable();
+            assertTrue("Revoked offered callback completes with refusal", oldClient.postCompleted.await(5, TimeUnit.SECONDS));
+            assertFalse("Unavailable selected Tor must return a blocked response", oldClient.nativePost.get());
+            await(scenario, activity -> web(activity) == null && !oldLease.get().isCurrent()
+                    && Boolean.TRUE.equals(ownedRenderers.get(oldView.get())), "Actual old renderer destruction and lease revocation");
+            awaitInactive(ownedCoordinator, "Revoked actual proxy clear/broker retirement");
+            assertFalse(oldTransport.isCurrent());
+            assertEquals(beforeReceipts, fixture.receipts().size());
+            assertEquals(beforeDirect, fixture.directConnections.get()); assertEquals(0, adapterPosts.get());
+
             fakeTor.recover();
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-            SystemClock.sleep(500); // bounded observation across controller/UI/proxy callbacks
-            final var after = fixture.receipts();
-            for (final var receipt : after.subList(beforeReceipts, after.size())) {
-                assertTrue("Readiness recovery alone cannot create or resend a request: " + receipt.method + " "
-                        + receipt.path + "; pending=" + pending + "; " + describe(scenario),
-                        pending.remove(receipt.method + " " + receipt.path));
-            }
+            setDebug(scenario, false); // Retired request authority is already canceled, so this cannot release it.
+            SystemClock.sleep(500); // Original bounded recovery observation; no old document is read or tapped.
+            assertEquals("Recovery cannot replay any canceled request", beforeReceipts, fixture.receipts().size());
             assertEquals("No page navigation may follow recovery", 1, count("GET", "/form"));
             assertEquals(beforeDirect, fixture.directConnections.get());
-            assertEquals(0, count("POST", "/post"));
+            assertEquals(0, count("POST", "/post")); assertEquals(0, count("GET", "/destination"));
+            assertEquals(0, adapterPosts.get());
             scenario.onActivity(activity -> {
-                final View load = activity.findViewById(R.id.tor_load_page);
-                assertEquals(View.VISIBLE, load.getVisibility());
-                assertTrue(load.performClick());
+                assertNull("Recovery alone leaves the destroyed renderer absent", web(activity));
+                final View retry = activity.findViewById(R.id.tor_retry);
+                assertTrue("Only the actual visible enabled Retry may prepare", retry.isShown() && retry.isEnabled());
+                assertTrue(retry.performClick());
             });
-            // B-2/B-8: explicit Load requests the displayed address (/post) with a fresh bodyless GET.
+            await(scenario, activity -> {
+                final View load = activity.findViewById(R.id.tor_load_page);
+                final WebView current = web(activity);
+                if (current == null || !load.isShown() || !load.isEnabled()) return false;
+                assertNotSame("Retry prepares a fresh renderer", oldView.get(), current);
+                currentOwnedLease(activity);
+                return true;
+            }, "Explicit Retry prepares current route and visible enabled Load");
+            assertEquals("Retry preparation sends nothing", beforeReceipts, fixture.receipts().size());
+            scenario.onActivity(activity -> {
+                assertEquals(fixture.url(0, "/post"), ((TextView) activity.findViewById(R.id.web_url)).getText().toString());
+                final View load = activity.findViewById(R.id.tor_load_page);
+                assertTrue(load.isShown() && load.isEnabled()); assertTrue(load.performClick());
+            });
+            // B-2/B-8: Load requests the measured displayed /post with a fresh bodyless GET.
             awaitTitle(scenario, "native-destination-rendered");
             final var reloaded = only("GET", "/post");
-            assertEquals(0, reloaded.body.length);
+            assertEquals(0, reloaded.body.length); assertTrue(reloaded.proxied);
             assertEquals(0, count("POST", "/post"));
+            scenario.installClient(); // Only the new actual renderer's current production client is observed.
+            scenario.onActivity(activity -> {
+                final var transport = readyTransport();
+                assertTrue(transport.generation > oldTransport.generation);
+                assertNotSame(oldTransport.client(), transport.client()); currentOwnedLease(activity);
+            });
             awaitReadyNotice(scenario);
             load(scenario, "/form");
             awaitTitle(scenario, "native-form-ready");
@@ -300,15 +343,24 @@ public class NativeFormForwardingTest {
             final var post = only("POST", "/post");
             assertTrue(post.proxied);
             assertArrayEquals(NativePostProxyFixture.BODY.getBytes(StandardCharsets.US_ASCII), post.body);
+            assertTrue(hasCookie(post, fixture.seedCookie() + "=ready"));
             assertEquals(2, count("GET", "/destination"));
-            for (final var receipt : fixture.receipts()) assertTrue(receipt.proxied);
-            assertEquals(0, fixture.directConnections.get());
-            assertEquals(0, adapterPosts.get());
+            NativePostProxyFixture.Receipt laterDestination = null;
+            for (final var receipt : fixture.receipts()) {
+                assertTrue(receipt.proxied);
+                if ("GET".equals(receipt.method) && "/destination".equals(receipt.path)) {
+                    assertEquals(0, receipt.body.length); laterDestination = receipt;
+                }
+            }
+            assertNotNull(laterDestination);
+            // The later native303 carries its cookie; the earlier intercepted GET retains B-8 cookie policy.
+            assertTrue(hasCookie(laterDestination, fixture.redirectCookie() + "=issued"));
+            assertEquals(0, fixture.directConnections.get()); assertEquals(0, adapterPosts.get());
         }
     }
 
     @Test public void nativeProxyFailureWhileControllerIsReadyDoesNotFallBackOrReplayOnResume() throws Exception {
-        useFakeTor();
+        useOwnedTor();
         try (final var scenario = launch("/form")) {
             approveConsent(scenario);
             final int beforeReceipts = fixture.receipts().size();
@@ -1107,40 +1159,68 @@ public class NativeFormForwardingTest {
         final WebActivity child;
         final List<PinnedDelegatingClient> clients = new ArrayList<>();
         boolean closed;
-        NativeScenario(final ActivityScenario<WebActivity> scenario) { this.scenario = scenario; this.child = null; }
-        NativeScenario(final WebActivity child) { this.scenario = null; this.child = child; }
+        NativeScenario(final ActivityScenario<WebActivity> scenario) { this.scenario = scenario; this.child = null; if (ownedTorSelected) ownedScenarios.add(this); }
+        NativeScenario(final WebActivity child) { this.scenario = null; this.child = child; if (ownedTorSelected) ownedScenarios.add(this); }
         void onActivity(final ActivityScenario.ActivityAction<WebActivity> action) {
-            if (scenario != null) { scenario.onActivity(action); return; }
+            if (scenario != null) {
+                if (ownedTorSelected) BoundedActivityAction.onActivity(scenario, activity -> {
+                    rememberOwnedRenderer(activity); action.perform(activity); rememberOwnedRenderer(activity);
+                });
+                else scenario.onActivity(action);
+                return;
+            }
             onMain(() -> {
                 if (child.isDestroyed()) throw new NullPointerException("Child viewer has been destroyed already");
                 action.perform(child);
             });
         }
-        PinnedDelegatingClient client() { return clients.get(clients.size() - 1); }
+        PinnedDelegatingClient client() {
+            final var result = clients.get(clients.size() - 1);
+            if (ownedTorSelected) onActivity(activity -> {
+                assertSame("Observer belongs to current actual renderer", result.owner, web(activity));
+                assertSame("Observer wraps the current production callback", result, web(activity).getWebViewClient());
+            });
+            return result;
+        }
         void installClient() {
             onActivity(activity -> {
                 final var view = web(activity);
                 final var original = view.getWebViewClient();
                 assertNotNull("Production inspector must already be installed", original);
                 if (original instanceof PinnedDelegatingClient) return;
-                final var wrapped = new PinnedDelegatingClient(original);
+                final var wrapped = new PinnedDelegatingClient(view, original);
                 clients.add(wrapped);
                 view.setWebViewClient(wrapped);
             });
         }
         @Override public void close() {
             if (closed) return;
+            if (ownedTorSelected && scenario != null) {
+                if (scenario.getState() != Lifecycle.State.DESTROYED) {
+                    try { onActivity(activity -> {
+                        final var current = web(activity);
+                        if (current != null) current.clearSslPreferences();
+                        activity.finish();
+                    }); } catch (AssertionError finishedDuringDispatch) {
+                        if (scenario.getState() != Lifecycle.State.DESTROYED) throw finishedDuringDispatch;
+                    }
+                    final long deadline = SystemClock.elapsedRealtime() + 10000;
+                    while (scenario.getState() != Lifecycle.State.DESTROYED && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(50);
+                    assertEquals("Owned Activity must actually be destroyed before framework close", Lifecycle.State.DESTROYED, scenario.getState());
+                }
+                scenario.close(); closed = true; return;
+            }
             closed = true;
             if (scenario != null) {
                 try {
                     // A test may finish its viewer itself; a destroyed WebView has no TLS decisions left.
                     if (scenario.getState() != Lifecycle.State.DESTROYED)
-                        scenario.onActivity(activity -> web(activity).clearSslPreferences());
+                        scenario.onActivity(activity -> { final var current = web(activity); if (current != null) current.clearSslPreferences(); });
                 } finally { scenario.close(); }
                 return;
             }
             onMain(() -> {
-                if (!child.isDestroyed()) { web(child).clearSslPreferences(); child.finish(); }
+                if (!child.isDestroyed()) { final var current = web(child); if (current != null) current.clearSslPreferences(); child.finish(); }
             });
             final long deadline = SystemClock.elapsedRealtime() + 10000;
             while (!child.isDestroyed() && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(50);
@@ -1150,6 +1230,7 @@ public class NativeFormForwardingTest {
 
     /** Keep this forwarding list in sync with every production WebViewClient override. */
     private final class PinnedDelegatingClient extends WebViewClient {
+        final WebView owner;
         final WebViewClient delegate;
         volatile CountDownLatch postCompleted = new CountDownLatch(1), networkFailure = new CountDownLatch(1);
         volatile CountDownLatch navigationFinished = new CountDownLatch(0);
@@ -1157,7 +1238,7 @@ public class NativeFormForwardingTest {
         final AtomicBoolean nativePost = new AtomicBoolean();
         /** "METHOD /path" for every request WebView offered while this wrapper was installed. */
         final List<String> intercepted = java.util.Collections.synchronizedList(new ArrayList<>());
-        PinnedDelegatingClient(final WebViewClient delegate) { this.delegate = delegate; }
+        PinnedDelegatingClient(final WebView owner, final WebViewClient delegate) { this.owner = owner; this.delegate = delegate; }
         void resetPost() { nativePost.set(false); postCompleted = new CountDownLatch(1); }
         @Override public WebResourceResponse shouldInterceptRequest(final WebView view, final WebResourceRequest request) {
             final boolean post = "POST".equals(request.getMethod());
@@ -1242,6 +1323,205 @@ public class NativeFormForwardingTest {
             return notice.getVisibility() == View.VISIBLE && text(message).contentEquals(content.getText());
         }, "Native forwarding status " + message);
     }
+    /** Temporary actual production coordinator for the four selected positive Tor methods only. */
+    private void useOwnedTor() {
+        assertFalse("A selected method may allocate one owned coordinator", ownedTorSelected);
+        ownedTorSelected = true;
+        ownedMain(() -> {
+            previousController = TorController.get(context);
+            previousCoordinator = NativeFormProxyCoordinator.getInstance(context);
+        });
+        awaitInactive(previousCoordinator, "Previous actual coordinator must drain before replacement");
+        useFakeTor(); // Other conflict methods retain their unchanged useFakeTor behavior.
+        ownedMain(() -> {
+            assertTrue("Previous coordinator is still inactive and detached", detached(previousCoordinator));
+            previousDestroyObserver = destroyObserver();
+            assertNull("No unowned renderer-destruction observer may be overwritten", previousDestroyObserver);
+            assertSame(previousCoordinator, swapCoordinator(previousCoordinator, null));
+            ownedCoordinatorInstalled = true;
+            ownedCoordinator = NativeFormProxyCoordinator.getInstance(context); // Actual AndroidBackend factory.
+            assertEquals("Production AndroidX proxy backend required", "AndroidBackend", readField(ownedCoordinator, "backend").getClass().getSimpleName());
+            final var source = readField(ownedCoordinator, "source");
+            assertEquals("Controller source must be production", "ControllerSource", source.getClass().getSimpleName());
+            assertSame("Coordinator captures this exact current fake", fakeTor.controller(), readField(source, "controller"));
+            assertSame(fakeTor.controller(), TorController.get(context));
+            final var route = readyTransport();
+            assertTrue(route.isCurrent());
+            assertEquals(new InetSocketAddress("127.0.0.1", fixture.proxyPort()), route.endpoint);
+            assertEquals(new Proxy(Proxy.Type.SOCKS, route.endpoint), route.client().proxy());
+            setDestroyObserver(view -> {
+                if (ownedRenderers.containsKey(view)) {
+                    assertTrue("Actual destroy must precede exact member release", members(ownedCoordinator).containsKey(view));
+                    ownedRenderers.put(view, true);
+                }
+            });
+        });
+    }
+
+    private TorController.ReadyRoute readyTransport() {
+        try { return fakeTor.controller().requireReadyRoute(); }
+        catch (java.io.IOException unavailable) { throw new AssertionError("Controlled route must actually be current", unavailable); }
+    }
+
+    private NativeFormProxyCoordinator.RouteLease currentOwnedLease(final WebActivity activity) {
+        final var view = web(activity);
+        assertNotNull("Current actual renderer required", view);
+        final var renderer = readField(activity, "renderer");
+        assertNotNull(renderer); assertSame(view, readField(renderer, "view"));
+        assertEquals(false, readField(renderer, "retired"));
+        final var lease = (NativeFormProxyCoordinator.RouteLease) readField(renderer, "lease");
+        final var transport = (TorController.ReadyRoute) readField(renderer, "transport");
+        final var current = readyTransport();
+        assertNotNull(lease); assertTrue(lease.isCurrent()); assertTrue(ownedCoordinator.isRouteReady(view, lease));
+        assertEquals(NativeRouteIdentity.tor(current.generation, current.endpoint), lease.identity());
+        assertNotNull(transport); assertTrue(transport.isCurrent());
+        assertEquals(current.generation, transport.generation); assertEquals(current.endpoint, transport.endpoint);
+        assertSame(current.client(), transport.client());
+        return lease;
+    }
+
+    private void rememberOwnedRenderer(final WebActivity activity) {
+        final var current = web(activity);
+        if (current != null && !ownedRenderers.containsKey(current)) ownedRenderers.put(current, false);
+    }
+
+    private static Object readField(final Object target, final String name) {
+        // WebActivity subclasses retain declared production fields in WebActivity.
+        final Class<?> declared = target instanceof WebActivity ? WebActivity.class : target.getClass();
+        try { final var field = declared.getDeclaredField(name); field.setAccessible(true); return field.get(target); }
+        catch (ReflectiveOperationException failure) { throw new AssertionError("Owned fixture observation unavailable: " + name, failure); }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static IdentityHashMap<Object, ?> members(final NativeFormProxyCoordinator value) {
+        return (IdentityHashMap<Object, ?>) readField(value, "members");
+    }
+
+    private static boolean inactive(final NativeFormProxyCoordinator value) {
+        final var runtime = readField(value, "runtime");
+        return value.availability() == NativeFormProxyCoordinator.Availability.IDLE
+                && "IDLE".equals(readField(value, "state").toString()) && members(value).isEmpty()
+                && Boolean.TRUE.equals(readField(value, "proxyCleared"))
+                && Boolean.FALSE.equals(readField(value, "draining"))
+                && Boolean.FALSE.equals(readField(value, "fixedMode"))
+                && readField(value, "transportObservation") == null && readField(value, "runtimeToken") == null
+                && "EMPTY".equals(readField(runtime, "state").toString())
+                && Boolean.FALSE.equals(readField(runtime, "inFlight")) && readField(runtime, "token") == null;
+    }
+
+    private static boolean detached(final NativeFormProxyCoordinator value) {
+        return inactive(value) && ((IdentityHashMap<?, ?>) readField(value, "observations")).isEmpty();
+    }
+
+    private static void awaitInactive(final NativeFormProxyCoordinator value, final String description) {
+        assertNotNull(description, value);
+        final var drained = new AtomicBoolean();
+        final long deadline = SystemClock.elapsedRealtime() + 10000;
+        do {
+            ownedMain(() -> drained.set(inactive(value)), Math.min(5000, deadline - SystemClock.elapsedRealtime()));
+            if (drained.get()) return;
+            SystemClock.sleep(50);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        fail(description + " did not complete within the original10-second retirement bound");
+    }
+
+    private static NativeFormProxyCoordinator swapCoordinator(final NativeFormProxyCoordinator expected,
+                                                               final NativeFormProxyCoordinator next) {
+        try {
+            final var singleton = NativeFormProxyCoordinator.class.getDeclaredField("instance"); singleton.setAccessible(true);
+            assertSame("Only the exact admitted singleton may be replaced", expected, singleton.get(null));
+            final Method swap = NativeFormProxyCoordinator.class.getDeclaredMethod("setInstanceForTests", NativeFormProxyCoordinator.class);
+            swap.setAccessible(true);
+            return (NativeFormProxyCoordinator) swap.invoke(null, next);
+        } catch (ReflectiveOperationException failure) { throw new AssertionError("Existing test singleton seam unavailable", failure); }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Consumer<WebView> destroyObserver() {
+        try { final var field = WebActivity.class.getDeclaredField("afterRendererDestroyForTests"); field.setAccessible(true);
+            return (Consumer<WebView>) field.get(null);
+        } catch (ReflectiveOperationException failure) { throw new AssertionError("Existing actual-destroy observation unavailable", failure); }
+    }
+
+    private static void setDestroyObserver(final Consumer<WebView> value) {
+        try { final var field = WebActivity.class.getDeclaredField("afterRendererDestroyForTests"); field.setAccessible(true); field.set(null, value); }
+        catch (ReflectiveOperationException failure) { throw new AssertionError("Existing actual-destroy observation unavailable", failure); }
+    }
+
+    private static void ownedMain(final Runnable action) { ownedMain(action, 5000); }
+
+    private static void ownedMain(final Runnable action, final long waitMs) {
+        assertNotSame("Bounded fixture wait must occur off main", Looper.getMainLooper(), Looper.myLooper());
+        assertTrue("Owned short action needs remaining positive budget", waitMs > 0 && waitMs <= 5000);
+        final var handler = new Handler(Looper.getMainLooper());
+        final var task = new FutureTask<Void>(() -> { action.run(); return null; });
+        assertTrue("Main rejected short owned fixture action", handler.post(task));
+        try { task.get(waitMs, TimeUnit.MILLISECONDS); }
+        catch (Exception failure) { throw new AssertionError("Owned fixture main action failed within5seconds", failure); }
+        finally { task.cancel(false); handler.removeCallbacks(task); }
+    }
+
+    @FunctionalInterface private interface OwnedCleanup { void run() throws Exception; }
+    private static void attemptCleanup(final List<Throwable> failures, final OwnedCleanup action) {
+        try { action.run(); } catch (Throwable failure) { failures.add(failure); }
+    }
+
+    private void tearDownOwnedTor() throws Exception {
+        final List<Throwable> failures = new ArrayList<>();
+        for (final var scenario : new ArrayList<>(ownedScenarios)) attemptCleanup(failures, scenario::close);
+        final var mayRestore = new AtomicBoolean();
+        attemptCleanup(failures, () -> {
+            if (ownedCoordinatorInstalled) {
+                assertNotNull("Partial factory setup cannot be assumed retired", ownedCoordinator);
+                awaitInactive(ownedCoordinator, "Actual temporary proxy clear and broker stop");
+                for (final var scenario : ownedScenarios) assertTrue("Every owned scenario completed normal destruction/framework close", scenario.closed);
+                ownedMain(() -> {
+                    for (final var actual : ownedRenderers.entrySet()) assertTrue("Every owned renderer was actually destroyed", actual.getValue());
+                    assertTrue("Temporary coordinator has no remaining Activity observations", detached(ownedCoordinator));
+                    assertTrue("Captured previous coordinator remains detached", detached(previousCoordinator));
+                });
+            }
+            mayRestore.set(true);
+        });
+        if (mayRestore.get()) attemptCleanup(failures, () -> {
+            if (fakeTor != null) fakeTor.close();
+            if (previousController != null) assertSame("Controlled close restores the captured controller", previousController, TorController.get(context));
+            if (ownedCoordinatorInstalled) ownedMain(() -> {
+                assertTrue(detached(ownedCoordinator)); assertTrue(detached(previousCoordinator));
+                assertSame(ownedCoordinator, swapCoordinator(ownedCoordinator, previousCoordinator));
+                setDestroyObserver(previousDestroyObserver);
+            });
+        }); // Failed destruction/clear/stop never overwrites a retained owner or closes its controller.
+        if (fixture != null) {
+            attemptCleanup(failures, () -> {
+                final var removed = new CountDownLatch(3);
+                ownedMain(() -> {
+                    final var cookies = CookieManager.getInstance();
+                    cookies.setCookie(fixture.url(0, "/"), fixture.seedCookie() + "=; Path=/; Max-Age=0", ignored -> removed.countDown());
+                    cookies.setCookie(fixture.url(0, "/destination"), fixture.redirectCookie() + "=; Path=/destination; Max-Age=0", ignored -> removed.countDown());
+                    cookies.setCookie(fixture.url(1, "/destination"), fixture.destinationCookie() + "=; Path=/destination; Max-Age=0", ignored -> removed.countDown());
+                });
+                assertTrue("Fixture cookie cleanup timed out", removed.await(5, TimeUnit.SECONDS));
+            });
+            attemptCleanup(failures, fixture::assertHealthy);
+        }
+        if (clientField != null) attemptCleanup(failures, () -> clientField.set(null, oldClient));
+        if (fixture != null) attemptCleanup(failures, fixture::close);
+        if (context != null) {
+            attemptCleanup(failures, () -> ownedMain(() -> CookieManager.getInstance().setAcceptCookie(oldCookies)));
+            attemptCleanup(failures, () -> SharedPreferencesUtils.setAppUseTor(context, oldTor));
+            attemptCleanup(failures, () -> SharedPreferencesUtils.setAppUseJavascript(context, oldJs));
+            attemptCleanup(failures, () -> SharedPreferencesUtils.setAppUseSafeBrowsing(context, oldSafe));
+        }
+        if (!failures.isEmpty()) {
+            final Throwable first = failures.get(0);
+            for (int i = 1; i < failures.size(); i++) first.addSuppressed(failures.get(i));
+            if (first instanceof Error) throw (Error) first;
+            if (first instanceof Exception) throw (Exception) first;
+            throw new AssertionError(first);
+        }
+    }
+
     private void useFakeTor() {
         SharedPreferencesUtils.setAppUseTor(context, true);
         fakeTor = new TorFixtureController(new InetSocketAddress("127.0.0.1", fixture.proxyPort()),

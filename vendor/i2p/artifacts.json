@@ -1,0 +1,697 @@
+{
+  "format": 1,
+  "group": "crypto.crab.app.purl.vendor.i2p",
+  "version": "2.13.0-purl-bc213.1-wire2",
+  "source_complete": false,
+  "distribution_admitted": false,
+  "source_commit": "9134f808337b401e8e53c73734c81fab04280c9d",
+  "original_classes": 1836,
+  "mapped_classes": 55,
+  "changed_classes": 56,
+  "modules": [
+    {
+      "name": "i2p",
+      "jar": {
+        "path": "vendor/i2p/maven/crypto/crab/app/purl/vendor/i2p/i2p/2.13.0-purl-bc213.1-wire2/i2p-2.13.0-purl-bc213.1-wire2.jar",
+        "bytes": 2541078,
+        "sha256": "d935c7663f51fd2d6e2e829cac06e27c50ebcd165c7936dcfc36f0abff2ebec0"
+      },
+      "pom": {
+        "path": "vendor/i2p/maven/crypto/crab/app/purl/vendor/i2p/i2p/2.13.0-purl-bc213.1-wire2/i2p-2.13.0-purl-bc213.1-wire2.pom",
+        "bytes": 730,
+        "sha256": "d433cf5830ef5d6357f4dd5c73f6df0e8084c3996361f3a34b50e943271364e1"
+      },
+      "original": {
+        "path": "vendor/i2p/originals/i2p-2.13.0.jar",
+        "bytes": 1305266,
+        "sha256": "d76b3c4c4fa7043c2a3553ab3209954e63151dfd1a90f7c020fbc58b33c89896"
+      }
+    },
+    {
+      "name": "router",
+      "jar": {
+        "path": "vendor/i2p/maven/crypto/crab/app/purl/vendor/i2p/router/2.13.0-purl-bc213.1-wire2/router-2.13.0-purl-bc213.1-wire2.jar",
+        "bytes": 4891051,
+        "sha256": "c29d710eabbb6a11f95d8f4f940c120d9231612ef2b8f5151e3aca54307c8cc4"
+      },
+      "pom": {
+        "path": "vendor/i2p/maven/crypto/crab/app/purl/vendor/i2p/router/2.13.0-purl-bc213.1-wire2/router-2.13.0-purl-bc213.1-wire2.pom",
+        "bytes": 929,
+        "sha256": "3860a1725f5fbb5b2068aa13ac969ff4a7b0ab060993221ba40a3f28687ce21d"
+      },
+      "original": {
+        "path": "vendor/i2p/originals/router-2.13.0.jar",
+        "bytes": 2416314,
+        "sha256": "703b1e0af5a7695a85558d19fe936958e0834c34912d5ea1786575d0209011f4"
+      }
+    },
+    {
+      "name": "mstreaming",
+      "jar": {
+        "path": "vendor/i2p/maven/crypto/crab/app/purl/vendor/i2p/mstreaming/2.13.0-purl-bc213.1-wire2/mstreaming-2.13.0-purl-bc213.1-wire2.jar",
+        "bytes": 168517,
+        "sha256": "c8884559492bfdd941909d3f940261948f9729da0d3141695c9d07825bb9d8d1"
+      },
+      "pom": {
+        "path": "vendor/i2p/maven/crypto/crab/app/purl/vendor/i2p/mstreaming/2.13.0-purl-bc213.1-wire2/mstreaming-2.13.0-purl-bc213.1-wire2.pom",
+        "bytes": 896,
+        "sha256": "e099d916207b7c472989799b4bba5353308378075edfc6ff531d0121b636ad03"
+      },
+      "original": {
+        "path": "vendor/i2p/originals/mstreaming-2.13.0.jar",
+        "bytes": 101119,
+        "sha256": "367ed811081c3bbf574cafe245d94b1dc7bc7838c390934a2f9674651a611758"
+      }
+    },
+    {
+      "name": "streaming",
+      "jar": {
+        "path": "vendor/i2p/maven/crypto/crab/app/purl/vendor/i2p/streaming/2.13.0-purl-bc213.1-wire2/streaming-2.13.0-purl-bc213.1-wire2.jar",
+        "bytes": 353748,
+        "sha256": "98cb226f5873442727a701fa01b0e2f41d5f33743593349a50c446a31496129d"
+      },
+      "pom": {
+        "path": "vendor/i2p/maven/crypto/crab/app/purl/vendor/i2p/streaming/2.13.0-purl-bc213.1-wire2/streaming-2.13.0-purl-bc213.1-wire2.pom",
+        "bytes": 1053,
+        "sha256": "c22100fc2dd98711a80b986aef086476260a20bb7d8bd34cb3bdb62cf3f33993"
+      },
+      "original": {
+        "path": "vendor/i2p/originals/streaming-2.13.0.jar",
+        "bytes": 171744,
+        "sha256": "59122ef6b81d77a36d2d94031803ef0a3877ada0e26655bd942c9e7c96883f77"
+      }
+    }
+  ],
+  "full_bc": {
+    "coordinate": "org.bouncycastle:bcprov-jdk15to18:1.86",
+    "bytes": 7177698,
+    "sha256": "fc50334d4d87b4272e72fa95ca748ead05bdef02ef760a5b13f64ffee317cd81"
+  },
+  "asm": [
+    {
+      "coordinate": "org.ow2.asm:asm:9.9",
+      "bytes": 126122,
+      "sha256": "03d99a74ad1ee5c71334ef67437f4ef4fe3488caa7c96d8645abc73c8e2017d4"
+    },
+    {
+      "coordinate": "org.ow2.asm:asm-commons:9.9",
+      "bytes": 74348,
+      "sha256": "db2f6f26150bbe7c126606b4a1151836bcc22a1e05a423b3585698bece995ff8"
+    },
+    {
+      "coordinate": "org.ow2.asm:asm-tree:9.9",
+      "bytes": 51947,
+      "sha256": "42178f3775c9c63f9e5e1446747d29b4eca4d91bd6e75e5c43cfa372a47d38c6"
+    },
+    {
+      "coordinate": "org.ow2.asm:asm-util:9.9",
+      "bytes": 94565,
+      "sha256": "3842e13cfe324ee9ab7cdc4914be9943541ead397c17e26daf0b8a755bede717"
+    },
+    {
+      "coordinate": "org.ow2.asm:asm-analysis:9.9",
+      "bytes": 35149,
+      "sha256": "6a15d28e8bd29ba4fd5bca4baf9b50e8fba2d7b51fbf78cfa0c875a7214c678b"
+    }
+  ],
+  "files": [
+    {
+      "path": "tools/i2p-relocation/build.gradle",
+      "bytes": 1852,
+      "sha256": "b2e59b9c0c074ea7e48c42c5b903cbfa0d8e744da5c481f28e8615e441b3de5b"
+    },
+    {
+      "path": "tools/i2p-relocation/checks/classfile.py",
+      "bytes": 2467,
+      "sha256": "21d45d7fee4c5eefe5ef2d4ff8f4535522e52bd9e9d1ec5004075491dafab704"
+    },
+    {
+      "path": "tools/i2p-relocation/checks/reproduce.py",
+      "bytes": 9586,
+      "sha256": "cb473e34cf7838571e492bca7fd7f35ee58609cad90ae73ce1ea8f6bdf256ea6"
+    },
+    {
+      "path": "tools/i2p-relocation/checks/structural.py",
+      "bytes": 10437,
+      "sha256": "a5cbfe4bdb23a791b8ef51abd9b775e0e847882bb68bb2bd875ecfe8b6eb7f2b"
+    },
+    {
+      "path": "tools/i2p-relocation/checks/synthetic_controls.py",
+      "bytes": 3907,
+      "sha256": "e037945765748aabe84bb78790cdbf0850e2c684953d3da363203642306c6a2e"
+    },
+    {
+      "path": "tools/i2p-relocation/map.tsv",
+      "bytes": 6170,
+      "sha256": "0338fb689cdea7531b7af98e57ac4c516d2dbbd4d7ca634f19d5d0ea5a0e9f8c"
+    },
+    {
+      "path": "tools/i2p-relocation/src/main/java/BcRelocator.java",
+      "bytes": 14684,
+      "sha256": "b4e7eccf464fae35c8e0f4eb09d12be589038a6ee85e4dc3b65e6f2d8ff5c1f8"
+    },
+    {
+      "path": "tools/i2p-relocation/src/main/java/BcRelocatorTest.java",
+      "bytes": 29916,
+      "sha256": "efe53efa99000458656922b6ebc19132471e2481d53ef78200d5f3483b821736"
+    },
+    {
+      "path": "vendor/i2p/README.md",
+      "bytes": 2361,
+      "sha256": "dbdaa9008c0dbfe2d3db1b16368d70a946d34ee036f0369c89d4e54b7ee9effc"
+    },
+    {
+      "path": "vendor/i2p/maintained/external-edge-evidence.json",
+      "bytes": 12897,
+      "sha256": "7545c10b93f5bcd0dcb2c8b34e4a2742996de57be2094c7eee4b5fa8b2b0ea45"
+    },
+    {
+      "path": "vendor/i2p/maintained/patches/EventPumper.patch",
+      "bytes": 6278,
+      "sha256": "91564930de3b47b303cf759d25fffe318c2b67b8e5d025cd2ffffab71684623b"
+    },
+    {
+      "path": "vendor/i2p/maintained/patches/NTCPConnection.patch",
+      "bytes": 3809,
+      "sha256": "15df042cff5853ab36f0165562a297aa531015de559c2b2bdd840bf8ae3ec684"
+    },
+    {
+      "path": "vendor/i2p/maintained/patches/NTCPTransport.patch",
+      "bytes": 1066,
+      "sha256": "39ebe8ac9a602b503f807f4064d609729effdfb77f80704ea888861f66d0e9d8"
+    },
+    {
+      "path": "vendor/i2p/maintained/patches/NTCPWireBudget.patch",
+      "bytes": 2746,
+      "sha256": "117327b04c86d6cad98fdc5f2e89b072c685c27b9fd2e2cb95877b61a9385900"
+    },
+    {
+      "path": "vendor/i2p/maintained/patches/OutboundNTCP2State.patch",
+      "bytes": 8190,
+      "sha256": "6a4c76bd69b3885130c1458f3737b0030bb2c78763a72e674e4d9f396199ee33"
+    },
+    {
+      "path": "vendor/i2p/maintained/patches/WireBudget.patch",
+      "bytes": 10190,
+      "sha256": "6dc238be51a390c14be828f2170574c94a5e6e2a683725bdc7f83f87a3c44c5c"
+    },
+    {
+      "path": "vendor/i2p/maintained/pq-framing-receipt.json",
+      "bytes": 1191,
+      "sha256": "6e7affc8f39d5b29677f572bd689d5b79d4aa064ca2eaab621c9f52ea026dea7"
+    },
+    {
+      "path": "vendor/i2p/maintained/provenance.json",
+      "bytes": 8816,
+      "sha256": "578df4c1f3452ec4804b152fb7dc5723e0f55552d8230e2260d78d81258aeaf3"
+    },
+    {
+      "path": "vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/EventPumper.java",
+      "bytes": 47705,
+      "sha256": "834cd85b0bda876adebd750c8a4019418878332311a583d6a12001938a15e001"
+    },
+    {
+      "path": "vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/NTCPConnection.java",
+      "bytes": 73983,
+      "sha256": "9fb2ff881bb41b8e3ac5b9cf1bb43d51e69e1ff663deac0b665f625009ecfa36"
+    },
+    {
+      "path": "vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/NTCPTransport.java",
+      "bytes": 83958,
+      "sha256": "7fae26c2c206ddd9ef22b7d03a9a83b49dda88365ba920f3f7dc90e04a92b696"
+    },
+    {
+      "path": "vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/NTCPWireBudget.java",
+      "bytes": 2585,
+      "sha256": "dd39e70717e128a8c9dbfc37cef3a19710491f702cb3f0cb9b0eef1056782a94"
+    },
+    {
+      "path": "vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/OutboundNTCP2State.java",
+      "bytes": 23998,
+      "sha256": "4e1b8fba6474e8c2ff063f07dbefb1e1d76f1c7481f8970d631bc550f2558cf6"
+    },
+    {
+      "path": "vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/WireBudget.java",
+      "bytes": 9864,
+      "sha256": "a852db090051355a63dcd1a17b1cd4cccb12a724bf8b2c2919d8b21395dbd64c"
+    },
+    {
+      "path": "vendor/i2p/maintained/upstream/net/i2p/router/transport/ntcp/EventPumper.java",
+      "bytes": 46741,
+      "sha256": "23316dfcf882dcc4a924e1f41e217d5e67019cb1a8a8da6a687f4b48173c2232"
+    },
+    {
+      "path": "vendor/i2p/maintained/upstream/net/i2p/router/transport/ntcp/NTCPConnection.java",
+      "bytes": 73085,
+      "sha256": "a3b67bbbed8800604701392bcbdc5f2a675af15242eb73640c2ca451bfed72c8"
+    },
+    {
+      "path": "vendor/i2p/maintained/upstream/net/i2p/router/transport/ntcp/NTCPTransport.java",
+      "bytes": 83803,
+      "sha256": "ce8d1c59e895536fd82451535bb48ddd97a6a5fee38a8588d802769f8ffbcae8"
+    },
+    {
+      "path": "vendor/i2p/maintained/upstream/net/i2p/router/transport/ntcp/OutboundNTCP2State.java",
+      "bytes": 23083,
+      "sha256": "2893c22e47ef9a4576ef827059757eda1cc6d2647c43402f154914f2e23d18bd"
+    },
+    {
+      "path": "vendor/i2p/maven/crypto/crab/app/purl/vendor/i2p/i2p/2.13.0-purl-bc213.1-wire2/i2p-2.13.0-purl-bc213.1-wire2.jar",
+      "bytes": 2541078,
+      "sha256": "d935c7663f51fd2d6e2e829cac06e27c50ebcd165c7936dcfc36f0abff2ebec0"
+    },
+    {
+      "path": "vendor/i2p/maven/crypto/crab/app/purl/vendor/i2p/i2p/2.13.0-purl-bc213.1-wire2/i2p-2.13.0-purl-bc213.1-wire2.pom",
+      "bytes": 730,
+      "sha256": "d433cf5830ef5d6357f4dd5c73f6df0e8084c3996361f3a34b50e943271364e1"
+    },
+    {
+      "path": "vendor/i2p/maven/crypto/crab/app/purl/vendor/i2p/mstreaming/2.13.0-purl-bc213.1-wire2/mstreaming-2.13.0-purl-bc213.1-wire2.jar",
+      "bytes": 168517,
+      "sha256": "c8884559492bfdd941909d3f940261948f9729da0d3141695c9d07825bb9d8d1"
+    },
+    {
+      "path": "vendor/i2p/maven/crypto/crab/app/purl/vendor/i2p/mstreaming/2.13.0-purl-bc213.1-wire2/mstreaming-2.13.0-purl-bc213.1-wire2.pom",
+      "bytes": 896,
+      "sha256": "e099d916207b7c472989799b4bba5353308378075edfc6ff531d0121b636ad03"
+    },
+    {
+      "path": "vendor/i2p/maven/crypto/crab/app/purl/vendor/i2p/router/2.13.0-purl-bc213.1-wire2/router-2.13.0-purl-bc213.1-wire2.jar",
+      "bytes": 4891051,
+      "sha256": "c29d710eabbb6a11f95d8f4f940c120d9231612ef2b8f5151e3aca54307c8cc4"
+    },
+    {
+      "path": "vendor/i2p/maven/crypto/crab/app/purl/vendor/i2p/router/2.13.0-purl-bc213.1-wire2/router-2.13.0-purl-bc213.1-wire2.pom",
+      "bytes": 929,
+      "sha256": "3860a1725f5fbb5b2068aa13ac969ff4a7b0ab060993221ba40a3f28687ce21d"
+    },
+    {
+      "path": "vendor/i2p/maven/crypto/crab/app/purl/vendor/i2p/streaming/2.13.0-purl-bc213.1-wire2/streaming-2.13.0-purl-bc213.1-wire2.jar",
+      "bytes": 353748,
+      "sha256": "98cb226f5873442727a701fa01b0e2f41d5f33743593349a50c446a31496129d"
+    },
+    {
+      "path": "vendor/i2p/maven/crypto/crab/app/purl/vendor/i2p/streaming/2.13.0-purl-bc213.1-wire2/streaming-2.13.0-purl-bc213.1-wire2.pom",
+      "bytes": 1053,
+      "sha256": "c22100fc2dd98711a80b986aef086476260a20bb7d8bd34cb3bdb62cf3f33993"
+    },
+    {
+      "path": "vendor/i2p/notices/third-party/i2p/LICENSE-BSD.txt",
+      "bytes": 1515,
+      "sha256": "fcf8459529292e9e10a94aa6d1c4f8cf059188ec7ea54fb4e7423e690074e0bc"
+    },
+    {
+      "path": "vendor/i2p/notices/third-party/i2p/LICENSE-Bouncycastle.txt",
+      "bytes": 1207,
+      "sha256": "90d17bd43f1e05e5d24a0d6dfb424d1f6e4c46adfd1c659e2e8039be79890a3a"
+    },
+    {
+      "path": "vendor/i2p/notices/third-party/i2p/STATUS.md",
+      "bytes": 2303,
+      "sha256": "a17220a6983c8d56ee6b67e176d162fd247ac4595faf3cc39b898548228c35c2"
+    },
+    {
+      "path": "vendor/i2p/notices/third-party/i2p/upstream-license-inventory.txt",
+      "bytes": 12895,
+      "sha256": "26be886ca69249de7213d244455a71e53d8a9ed85ac1a52545f0e00c8e098a55"
+    },
+    {
+      "path": "vendor/i2p/originals/i2p-2.13.0.jar",
+      "bytes": 1305266,
+      "sha256": "d76b3c4c4fa7043c2a3553ab3209954e63151dfd1a90f7c020fbc58b33c89896"
+    },
+    {
+      "path": "vendor/i2p/originals/i2p-2.13.0.pom",
+      "bytes": 1194,
+      "sha256": "b0e744f13e70f6de95fb6a4420bafde8bfc67d40718bd2309c209cb4c6d1f6b7"
+    },
+    {
+      "path": "vendor/i2p/originals/mstreaming-2.13.0.jar",
+      "bytes": 101119,
+      "sha256": "367ed811081c3bbf574cafe245d94b1dc7bc7838c390934a2f9674651a611758"
+    },
+    {
+      "path": "vendor/i2p/originals/mstreaming-2.13.0.pom",
+      "bytes": 1477,
+      "sha256": "48d736a9ad33af6f6a086db01f2e64193b842b77d1e8fc35e5dc97fa24b5f174"
+    },
+    {
+      "path": "vendor/i2p/originals/router-2.13.0.jar",
+      "bytes": 2416314,
+      "sha256": "703b1e0af5a7695a85558d19fe936958e0834c34912d5ea1786575d0209011f4"
+    },
+    {
+      "path": "vendor/i2p/originals/router-2.13.0.pom",
+      "bytes": 1366,
+      "sha256": "3a7b2513f2bc73738c3e0cb75b2d9cf03fae3ef70f897b6cac69ac80397f11ce"
+    },
+    {
+      "path": "vendor/i2p/originals/streaming-2.13.0.jar",
+      "bytes": 171744,
+      "sha256": "59122ef6b81d77a36d2d94031803ef0a3877ada0e26655bd942c9e7c96883f77"
+    },
+    {
+      "path": "vendor/i2p/originals/streaming-2.13.0.pom",
+      "bytes": 1606,
+      "sha256": "3bb65f5d8ea7b1db1faa95621a6e0310863ab5fa524c53cba8c0157aa0fca621"
+    },
+    {
+      "path": "vendor/i2p/provenance/class-name-map.json",
+      "bytes": 6613,
+      "sha256": "759c6cbf74a79cee5380f9045e53e87fda19f7b1592dcf8c56992d5f12db09c6"
+    },
+    {
+      "path": "vendor/i2p/provenance/evidence.json",
+      "bytes": 1123,
+      "sha256": "0afada7dbade641a42889b629ddafc044219859e026b4ad211ee40314a8dd317"
+    },
+    {
+      "path": "vendor/i2p/provenance/expected-reference-callers.json",
+      "bytes": 29625,
+      "sha256": "2a881891ef104bec2da0641bde10288bbdcc64e674869d1a20a03dddeffb5921"
+    },
+    {
+      "path": "vendor/i2p/provenance/host-facts.json",
+      "bytes": 1090,
+      "sha256": "75c3cebf6bc3e499b7cda20753ccb804806150d91a73cd3e2b136b0466c98470"
+    },
+    {
+      "path": "vendor/i2p/provenance/host-review.md",
+      "bytes": 6230,
+      "sha256": "8cca85804372bd309c18f68fdae071740bc76cbec2e699831eea2dac12ba0e33"
+    },
+    {
+      "path": "vendor/i2p/provenance/original-receipts.json",
+      "bytes": 2374,
+      "sha256": "84d95d1ea9d9d5c6b581a1f096128e9ab65d35079b5a898755d4f1df9473d048"
+    },
+    {
+      "path": "vendor/i2p/provenance/source-original-manifest.json",
+      "bytes": 8707,
+      "sha256": "f1d37cd6834001d26e87b65e144913c1bc70954d4214e0d257605d8e89a04145"
+    },
+    {
+      "path": "vendor/i2p/provenance/source-receipt.json",
+      "bytes": 20927,
+      "sha256": "7af539356c20a6b9f140b0289a18f6b5c95aedf3315dd8e705bc557ecb63000f"
+    },
+    {
+      "path": "vendor/i2p/provenance/synthetic-identities.json",
+      "bytes": 1157,
+      "sha256": "d3cbee88e37f45bf7589dfb674011d023c005ebc0663f3ccd7b4ab4cc853368a"
+    },
+    {
+      "path": "vendor/i2p/provenance/transport-overlay-results.json",
+      "bytes": 969,
+      "sha256": "027e5c0783f61b9e93a4363ee2a0a833a196a87ac3f7d8d753cd86f5cee0e621"
+    },
+    {
+      "path": "vendor/i2p/upstream/LICENSE.txt",
+      "bytes": 12895,
+      "sha256": "26be886ca69249de7213d244455a71e53d8a9ed85ac1a52545f0e00c8e098a55"
+    },
+    {
+      "path": "vendor/i2p/upstream/licenses/LICENSE-Bouncycastle.txt",
+      "bytes": 1207,
+      "sha256": "90d17bd43f1e05e5d24a0d6dfb424d1f6e4c46adfd1c659e2e8039be79890a3a"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/AsymmetricCipherKeyPair.java",
+      "bytes": 1596,
+      "sha256": "7c898609c9a6377f9b8be32459b428c752bb980595a0c322931b4edf25c17212"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/AsymmetricCipherKeyPairGenerator.java",
+      "bytes": 585,
+      "sha256": "97debb19427049ed4cc25b02f95458ef7a5b25a11a00b0b3e6fe2419ef50bfe2"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/CipherParameters.java",
+      "bytes": 121,
+      "sha256": "30d32bdb9c782a37b1c8437bc522b344767418b06f0ee5d0f710023c89041a7e"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/CryptoException.java",
+      "bytes": 954,
+      "sha256": "857f18f114ad040390576b7776c26dc0692ca4490266249405ec138be2df84fc"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/CryptoServiceProperties.java",
+      "bytes": 200,
+      "sha256": "3f02cbe8cbadec24d7378891ca22a81104275c94a02cddaeed3d26abb89ed739"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/CryptoServicePurpose.java",
+      "bytes": 280,
+      "sha256": "80c4489dea3c90b0cce10ecdf09fb6e22cb50b92f3e03f26817bbe2618b6dd82"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/CryptoServicesRegistrar.java",
+      "bytes": 503,
+      "sha256": "8dc3e34808ef3d51755c721fa97cc34b606af381c0645ec3caf26503b1901b8e"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/DataLengthException.java",
+      "bytes": 695,
+      "sha256": "3441db3c532ab5990a8e14d2f0b63dddd8a853510c14b4c8546a708a8e20fe96"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/Digest.java",
+      "bytes": 1339,
+      "sha256": "c402f28cde7ff452c23d8c3095d3a83926002d98112d9b0175ef54685401c1f8"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/EncapsulatedSecretExtractor.java",
+      "bytes": 458,
+      "sha256": "ba69318204e88acb844ca475f21a07fa3dd85db1dce64ed612a29128efa590f1"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/EncapsulatedSecretGenerator.java",
+      "bytes": 409,
+      "sha256": "f83a4315bf355a156e37284ed57d671a61e2f1118b34ba93b43ad2d1e5ff4695"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/EncodableService.java",
+      "bytes": 646,
+      "sha256": "e96f0b85af5a50250c4a3384a7288926bdd76c3681c975529d29d7eb7dbed9b7"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/ExtendedDigest.java",
+      "bytes": 316,
+      "sha256": "c9d627426df7274d14d8b77609040e715137778136a7399b83516739d1f62b4b"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/KeyGenerationParameters.java",
+      "bytes": 1144,
+      "sha256": "9194caee9ce205b9cd46166222fe2d706f26edd7b62c0642637b34a25e88b8c8"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/RuntimeCryptoException.java",
+      "bytes": 526,
+      "sha256": "492f2f4073f4a87de9d3c87d9c321d04eb5c251da6670f5c11b716eb65d683e9"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/SavableDigest.java",
+      "bytes": 316,
+      "sha256": "58cb0b7165ea6f6470a52b517bf3d2b6e8e5e308ce512937e13f29ef5791ac6c"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/SecretWithEncapsulation.java",
+      "bytes": 546,
+      "sha256": "ef61fe1b698085acf07aeb997be3e51eaed43f10c7d11ee0fe7cce7aff5f4530"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/Xof.java",
+      "bytes": 1230,
+      "sha256": "051fed9c3ba60e19317623d524155bbb847293e698267fca053c8ef83e9a8542"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/digests/EncodableDigest.java",
+      "bytes": 728,
+      "sha256": "dc809eafdccd2c5214cad4c4f093fe0b70af8c76b03cd662123b88a60cf0929e"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/digests/KeccakDigest.java",
+      "bytes": 15581,
+      "sha256": "773ac3a3f7f43088e5ea92e5c97d94d359570fdda2cecf59e12c7dba0742eec8"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/digests/LongDigest.java",
+      "bytes": 10993,
+      "sha256": "d1f4784bb7f6c668dcc40414bfd3e2556583d56ae2a7cdba7f426290b3072a8e"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/digests/SHA3Digest.java",
+      "bytes": 2732,
+      "sha256": "001f610517a595e0e2f29abc308aa9029ca5b60dd45c2ebf8d2a0817f20b6f8e"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/digests/SHA512Digest.java",
+      "bytes": 3529,
+      "sha256": "523a0e7f5369a6d912882d4666698ed5bdd8d6a675a98e097b97d3d8b180c126"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/digests/SHAKEDigest.java",
+      "bytes": 4117,
+      "sha256": "e1eef4f74d96ecb99688729325ab31f75235914679a9d321c2f5b60dc2ea6e63"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/digests/package-info.java",
+      "bytes": 76,
+      "sha256": "1e9c7335c8b099333e89ec6c02241434349056831038c439ca294adf3494406c"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/package-info.java",
+      "bytes": 82,
+      "sha256": "f6247c81759514950b276f2a193a434f4cc0cc26c156e60c6e7e9cb33a405b87"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/params/AsymmetricKeyParameter.java",
+      "bytes": 372,
+      "sha256": "75adec82d927cbef515bada736330880594966aa12723b5b4640a7338f6f98dd"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/params/ParametersWithContext.java",
+      "bytes": 1058,
+      "sha256": "a79cee7cfa4c2b21f8c6b8f9d3764b402b23122794fe6aa3003f6bb862eac5d6"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/params/ParametersWithRandom.java",
+      "bytes": 842,
+      "sha256": "7e1dba31471d0ca9672c89670652b5d3ade05145b3cc072a01e9be2b726dbf37"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/crypto/params/package-info.java",
+      "bytes": 109,
+      "sha256": "f3984890e588709bac1ac0302792a53e47b3dc589570bcebf5596c335238e500"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/package-info.java",
+      "bytes": 146,
+      "sha256": "d9858d9d2aab320e3e55506ce458d53fa830579b257404a8b132600786e53ec7"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/KEMParameters.java",
+      "bytes": 152,
+      "sha256": "81b888010266847c7ba8fb70a1c2eb0b7c921e3c8f71822b88b18b8efade018d"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/CBD.java",
+      "bytes": 1158,
+      "sha256": "88b9917707aa8600fabae4922ae315a829d171a53754124c5a9b649588a3a5a4"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMEngine.java",
+      "bytes": 7608,
+      "sha256": "6dfac091f8fe53c7ee514d91a51547418c272699af872c60b700c24f82357aae"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMExtractor.java",
+      "bytes": 1052,
+      "sha256": "0ca097658e64f77db5e14b581bf60b62355f8d8fafea0376863d8a335cebf23e"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMGenerator.java",
+      "bytes": 1876,
+      "sha256": "c53debc6b98a414a59a086353d4a5a3f68a50d4a57b2f2f0a960f1e5ff9a5413"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMIndCpa.java",
+      "bytes": 9070,
+      "sha256": "c6bcdb7aca1beaa75347324064b6a9594c820225b52c67dd053f843aac42389d"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyGenerationParameters.java",
+      "bytes": 630,
+      "sha256": "ee0bf492481efb3a98ba62acfa14abd2c21b7c8fe7f4f97f1d7bffdce92ce08d"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyPairGenerator.java",
+      "bytes": 1433,
+      "sha256": "0e142f3667d6e76a15991ac63ddd791b3bb62a03b6708feb74c6f9a746a66c2c"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMKeyParameters.java",
+      "bytes": 542,
+      "sha256": "4c77d503b961c5397f7b92d7d0f08de0f379dfea639fd68a74a68237a919731d"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMParameters.java",
+      "bytes": 1124,
+      "sha256": "168a350f5f3539ac6c580614c161167b0ac9eaaf33952dbc8fb2eeb50055322b"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters.java",
+      "bytes": 5457,
+      "sha256": "5139ce1756fc157cf4c0c4460c50ea8e87324130a53e8be00c9f0107db3a0cc0"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMPublicKeyParameters.java",
+      "bytes": 2024,
+      "sha256": "d59d1329cf8e6c587c7f5d2fa36827929c9b0dcebe582d6e9b34b4bc07a7dc32"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/Ntt.java",
+      "bytes": 3424,
+      "sha256": "f9823118c3332fdfba9553d36703020d43b1afb8acc23ca6b5097e0f35ce7e1b"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/Poly.java",
+      "bytes": 8888,
+      "sha256": "6bbd444fc298cf0b1d85628a3a5fa4e05fb34885e57c86b693c779ee1ae31f35"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/PolyVec.java",
+      "bytes": 8166,
+      "sha256": "cd6999664c64b894a8c0e2cc0957a2a473adcd11045cd8ea9468567fe7d87259"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/Reduce.java",
+      "bytes": 831,
+      "sha256": "f946ab54a091bea0896dba7fdeb89c6150f77b7a3f50a7a63f6acdb420743e6d"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/Symmetric.java",
+      "bytes": 2612,
+      "sha256": "1c67630db8004ca702fae461656387909c549664d3631b6085e8e9035318232a"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/mlkem/package-info.java",
+      "bytes": 211,
+      "sha256": "766687e27b20ea11aeaf42424a971c1610585b6de2272cab8303b26435e3cd9a"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/pqc/crypto/util/SecretWithEncapsulationImpl.java",
+      "bytes": 1439,
+      "sha256": "239af6fae524e1eea9e21d35f18c8ea35ec4db8de586f3e570e5c25280c6d1f1"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/util/Memoable.java",
+      "bytes": 997,
+      "sha256": "e46664630d2146ca0cec72602c6e37cc0bb2a44d9ec49cbd51183742a2969a37"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/util/Pack.java",
+      "bytes": 13540,
+      "sha256": "283b152e9a9d5ab29a29a5b58ab0268b13de00c44d5e20740b29cbf1ea3b3cdd"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/util/Util.java",
+      "bytes": 1356,
+      "sha256": "ccfbb38fcebd29ddca4e053ea312e286ca0868828c12acc1f5bef66344977e01"
+    },
+    {
+      "path": "vendor/i2p/upstream/router/java/src/org/bouncycastle/util/package-info.java",
+      "bytes": 100,
+      "sha256": "471c8f085b1ce7eae5ce64b56d18465e33618f0ce4b4fe055b9b3bb755ab289e"
+    }
+  ],
+  "maintained_classes": 1842,
+  "maintained_transport": {
+    "provenance": "vendor/i2p/maintained/provenance.json",
+    "source_count": 6,
+    "compiled_classes": 22,
+    "replaced_original_classes": 16,
+    "net_added_classes": 6
+  }
+}

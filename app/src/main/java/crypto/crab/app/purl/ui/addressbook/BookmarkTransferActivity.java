@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.ui.addressbook;
 
+import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import static crypto.crab.app.purl.utils.LanguageUtils.updateBaseContextLocale;
 import static crypto.crab.app.purl.utils.ViewUtils.isSafeContext;
 
@@ -43,6 +44,7 @@ public class BookmarkTransferActivity extends AppCompatActivity {
 
     @Override public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ScreenCapturePolicy.attachActivity(this);
         coordinator = BookmarkTransferCoordinator.get(this);
         token = savedInstanceState == null ? null : savedInstanceState.getString(TOKEN);
         if (token == null || !coordinator.exists(token)) {

@@ -1,14 +1,17 @@
 package crypto.crab.app.purl.ui.web;
 
+import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import android.app.Activity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.TextView;
+import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.utils.ViewerDestination;
 
 /** Main-thread native link intent, tied to one displayed snapshot and foreground dialog. */
 final class ArchiveLinksController {
@@ -80,13 +83,19 @@ final class ArchiveLinksController {
             });
         }
         dialog = builder.create();
-        dialog.show();
+        ScreenCapturePolicy.showDialog(dialog, activity);
     }
 
     private void confirm(ArchiveDocument selected, String destination) {
         dismiss();
+        final var classification = ViewerDestination.classifyUrl(destination);
+        if (!classification.permits(tor || classification.kind() == ViewerDestination.Kind.ONION)) {
+            Toast.makeText(activity, classification.kind() == ViewerDestination.Kind.UNSUPPORTED_I2P
+                    ? R.string.destination_i2p_unsupported : R.string.destination_invalid, Toast.LENGTH_LONG).show();
+            return;
+        }
         final long token = generation;
-        String route = activity.getString(tor ? R.string.archive_route_tor : R.string.archive_route_direct);
+        String route = activity.getString((tor || ViewerDestination.classifyUrl(destination).kind() == ViewerDestination.Kind.ONION) ? R.string.archive_route_tor : R.string.archive_route_direct);
         dialog = new AlertDialog.Builder(activity)
                 .setTitle(R.string.archive_online_question)
                 .setMessage(activity.getString(R.string.archive_online_confirmation, destination, route))
@@ -98,7 +107,7 @@ final class ArchiveLinksController {
                 .setNegativeButton(android.R.string.cancel, (source, which) -> { if (source == dialog) dismiss(); })
                 .setOnCancelListener(source -> { if (source == dialog) dismiss(); })
                 .create();
-        dialog.show();
+        ScreenCapturePolicy.showDialog(dialog, activity);
         TextView message = dialog.findViewById(android.R.id.message);
         if (message != null) { message.setTextDirection(View.TEXT_DIRECTION_LTR); message.setTextIsSelectable(true); }
     }

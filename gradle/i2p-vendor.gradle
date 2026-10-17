@@ -1,0 +1,128 @@
+// Scoped ordinary dependency check. Does not inspect volatile global cache records.
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.type.ArtifactTypeDefinition
+
+def vendorRoot = rootProject.file('vendor/i2p')
+def pinsFile = new File(vendorRoot, 'artifacts.json')
+def pins = new JsonSlurper().parse(pinsFile)
+def digest = { File f -> MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString() }
+def checked = { File f, Map pin ->
+    if (!f.isFile() || java.nio.file.Files.isSymbolicLink(f.toPath()) ||
+            f.canonicalFile != f.absoluteFile || f.length() != pin.bytes || digest(f) != pin.sha256) {
+        throw new GradleException("I2P pinned artifact mismatch: ${f.name}")
+    }
+}
+def classNames = { File f ->
+    def names = [] as Set
+    new ZipFile(f).withCloseable { zip ->
+        zip.entries().each { entry ->
+            if (entry.name.endsWith('.class')) {
+                if (!names.add(entry.name)) throw new GradleException('Duplicate dependency class entry')
+            }
+        }
+    }
+    names
+}
+
+// Readable existing notices are supplied without representing them as complete clearance.
+android.sourceSets.main.assets.srcDir new File(vendorRoot, 'notices')
+def requiredClasspaths = ['debugCompileClasspath', 'debugRuntimeClasspath']
+// app/build.gradle already authenticates this diagnostic and disables release.
+if (providers.gradleProperty('purlOwnedContentRecovery').getOrElse('false') != 'true') {
+    requiredClasspaths.addAll(['releaseCompileClasspath', 'releaseRuntimeClasspath'])
+}
+def moduleCoordinate = { artifact ->
+    def id = artifact.id.componentIdentifier
+    id instanceof ModuleComponentIdentifier ? "${id.group}:${id.module}:${id.version}".toString() : null
+}
+def verificationViews = providers.provider {
+    requiredClasspaths.collectEntries { name ->
+        def configuration = configurations.getByName(name)
+        def external = configuration.incoming.artifactView {
+            componentFilter { id -> id instanceof ModuleComponentIdentifier }
+        }
+        def classes = configuration.incoming.artifactView {
+            attributes.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, 'android-classes-jar')
+        }
+        [(name): [external:external, classes:classes]]
+    }
+}
+def verifyVendor = tasks.register('verifyI2pVendor') {
+    group = 'verification'
+    description = 'Verify exact local I2P bytes and normal debug/release dependency closures'
+    inputs.file pinsFile
+    inputs.files pins.files.collect { rootProject.file(it.path) }
+    // Strict views carry exact project producers; raw Android configurations are ambiguous.
+    inputs.files providers.provider { verificationViews.get().values().collectMany { [it.external.files, it.classes.files] } }
+    dependsOn { verificationViews.get().values().collectMany { [it.external.files, it.classes.files] } }
+    extensions.extraProperties.set('purlVerificationViews', verificationViews)
+    doLast {
+        pins.files.each { checked(rootProject.file(it.path), it) }
+        if (pins.maintained_classes != 1842 || pins.maintained_transport.source_count != 6 ||
+                pins.maintained_transport.compiled_classes != 22 ||
+                pins.maintained_transport.replaced_original_classes != 16 ||
+                pins.maintained_transport.net_added_classes != 6) {
+            throw new GradleException('Maintained I2P transport inventory changed')
+        }
+        if (pins.source_complete || pins.distribution_admitted) {
+            throw new GradleException('Unreviewed I2P distribution/source-completeness claim')
+        }
+        def expectedIds = pins.modules.collect { "${pins.group}:${it.name}:${pins.version}".toString() } as Set
+        requiredClasspaths.each { name ->
+            def views = verificationViews.get()[name]
+            def artifacts = views.external.artifacts.artifacts
+            def selected = artifacts.findAll { it.id.componentIdentifier.group == pins.group }
+            def ids = selected.collect { moduleCoordinate(it) }
+            if (ids.size() != 4 || ids.toSet() != expectedIds) {
+                throw new GradleException("Wrong private I2P closure: ${name}")
+            }
+            def full = artifacts.findAll { moduleCoordinate(it) == pins.full_bc.coordinate }
+            if (full.size() != 1) throw new GradleException("Maintained full BC missing: ${name}")
+            checked(full[0].file, pins.full_bc)
+            def classes = [] as Set
+            selected.each { artifact ->
+                def module = pins.modules.find { it.name == artifact.id.componentIdentifier.module }
+                checked(artifact.file, module.jar)
+                def names = classNames(artifact.file)
+                if (names.any { it.startsWith('org/bouncycastle/') } || !java.util.Collections.disjoint(classes, names)) {
+                    throw new GradleException('Raw BC/duplicate relocated dependency class')
+                }
+                classes.addAll(names)
+            }
+            if (classes.size() != 1842 || !java.util.Collections.disjoint(classes, classNames(full[0].file))) {
+                throw new GradleException('Relocated/full-provider class closure changed')
+            }
+            artifacts.each { artifact ->
+                if (artifact.id.componentIdentifier.group in ['net.i2p', 'net.i2p.client']) {
+                    throw new GradleException('Raw upstream I2P dependency forbidden')
+                }
+            }
+            def selectedClassIds = []
+            def fullClassCount = 0
+            views.classes.artifacts.artifacts.each { artifact ->
+                def coordinate = moduleCoordinate(artifact)
+                if (coordinate in expectedIds) {
+                    def module = pins.modules.find { it.name == artifact.id.componentIdentifier.module }
+                    checked(artifact.file, module.jar)
+                    selectedClassIds.add(coordinate)
+                } else {
+                    if (coordinate == pins.full_bc.coordinate) {
+                        checked(artifact.file, pins.full_bc)
+                        fullClassCount++
+                    }
+                    // Includes local files, project JARs and extracted AAR class JARs.
+                    if (classNames(artifact.file).any { it.startsWith('net/i2p/') }) {
+                        throw new GradleException('Additional raw I2P file dependency forbidden')
+                    }
+                }
+            }
+            if (fullClassCount != 1 || selectedClassIds.size() != 4 || selectedClassIds.toSet() != expectedIds) {
+                throw new GradleException("Wrong private I2P class artifact closure: ${name}")
+            }
+        }
+    }
+}
+tasks.named('preBuild').configure { dependsOn verifyVendor }

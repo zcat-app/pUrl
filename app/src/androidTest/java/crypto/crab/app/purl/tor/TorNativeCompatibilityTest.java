@@ -106,7 +106,9 @@ public class TorNativeCompatibilityTest {
                     TorController.State.STARTING, controller.snapshot().state);
             final long started = SystemClock.elapsedRealtime();
             final long proofDeadline = started + 30_000;
-            // Archive entry: starts the production controller, creates no destination request.
+            // Explicit diagnostic startup; archive import itself never starts Tor (B-4).
+            controller.start();
+            // No destination request is authorized by this local archive entry.
             try (var viewer = ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class))) {
                 try {
                     observerBound = app.bindService(new Intent(app, TorService.class), observer,
@@ -126,7 +128,7 @@ public class TorNativeCompatibilityTest {
                     assertGateClosed(controller, directHits);
                     BoundedActivityAction.onActivity(viewer, activity -> {
                         assertFalse("Viewer unexpectedly finishing", activity.isFinishing());
-                        assertEquals("Tor state feedback must remain visible", View.VISIBLE,
+                        assertEquals("Local archive must not expose an online Tor startup panel", View.GONE,
                                 activity.findViewById(R.id.tor_connection_panel).getVisibility());
                         final WebView webView = activity.findViewById(R.id.activity_web_view);
                         assertFalse("Compatibility archive entry must keep scripts off",

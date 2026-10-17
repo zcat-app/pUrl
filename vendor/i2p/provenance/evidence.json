@@ -1,0 +1,29 @@
+{
+  "historical_evidence": [
+    {
+      "historical_path": ".scratch/P-046-bc-relocation-host-4/run-LkBYrsG7/result.json",
+      "bytes": 925467,
+      "sha256": "b67d79c5d1cd6bdd686512efa286498081a4c7932780f43f400e921bac9d7865"
+    },
+    {
+      "historical_path": ".scratch/P-046-bc-host-review-1/report.md",
+      "bytes": 6230,
+      "sha256": "8cca85804372bd309c18f68fdae071740bc76cbec2e699831eea2dac12ba0e33"
+    },
+    {
+      "historical_path": ".scratch/P-046-bc-source-provenance-1/receipt.json",
+      "bytes": 20927,
+      "sha256": "7af539356c20a6b9f140b0289a18f6b5c95aedf3315dd8e705bc557ecb63000f"
+    },
+    {
+      "historical_path": ".scratch/P-046-production-transport-source-1/manifest.json",
+      "bytes": 17609,
+      "sha256": "2e1cce1c1c7c7e67b2da830366b7c025b23bc7e98cd40fc591bb90951b00f1d3"
+    }
+  ],
+  "host_scope": "binary structural reproduction, independent APPROVE; no target load, crypto, source-to-binary or distribution acceptance",
+  "source_commit": "9134f808337b401e8e53c73734c81fab04280c9d",
+  "source_file_count": 56,
+  "source_complete": false,
+  "distribution_admitted": false
+}

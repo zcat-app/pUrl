@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/i2p_visit_main" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:background="?android:attr/colorBackground">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="16dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/i2p_visit_title" android:textSize="24sp" android:accessibilityHeading="true" />
+        <TextView android:id="@+id/i2p_visit_destination" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textIsSelectable="true" android:textSize="18sp" android:paddingTop="12dp" />
+        <ProgressBar android:id="@+id/i2p_visit_progress" android:layout_width="48dp" android:layout_height="48dp"
+            android:indeterminate="true" android:visibility="gone" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/i2p_visit_notice" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite" />
+        <Button android:id="@+id/i2p_visit_start" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:text="@string/i2p_visit_start" />
+        <Button android:id="@+id/i2p_visit_cancel" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:text="@string/i2p_visit_cancel" android:enabled="false" />
+        <Button android:id="@+id/i2p_visit_stop" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:text="@string/i2p_visit_stop" android:enabled="false" />
+        <Button android:id="@+id/i2p_visit_load" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:text="@string/load_page" android:enabled="false" />
+        <Button android:id="@+id/i2p_visit_check_stop" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:text="@string/i2p_visit_check_stop" android:enabled="false" />
+        <Button android:id="@+id/i2p_visit_names" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:text="@string/i2p_names_title" />
+    </LinearLayout>
+</LinearLayout>

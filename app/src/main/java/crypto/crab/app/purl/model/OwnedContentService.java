@@ -1,0 +1,716 @@
+package crypto.crab.app.purl.model;
+
+import android.app.Application;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Binder;
+import android.os.IBinder;
+import android.os.Parcel;
+import android.os.Process;
+import android.os.RemoteException;
+
+import java.io.ByteArrayInputStream;
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+
+/** Dormant quarantine IPC. Bounded copied bytes only; no descriptor, URI, scan or publication authority. */
+public final class OwnedContentService extends Service {
+    public static final int TRANSACTION = IBinder.FIRST_CALL_TRANSACTION, MAGIC = 0x504f5332;
+    public static final int OPEN = 0, BEGIN = 1, WRITE = 2, FINISH = 3, DELETE = 4,
+            STATUS = 5, CLEAN_CLOSE = 6, SWEEP_HIDDEN = 7;
+    public static final int MAX_BODY = 65536;
+    /** Separate owner-control v3. It does not reinterpret unleased v1/v2 commands. */
+    public static final int LEASE_TRANSACTION = IBinder.FIRST_CALL_TRANSACTION + 2, LEASE_PREPARE = 12;
+    public static final int MAX_LEASE_REQUEST = 4096;
+    /** Version4 incoming control only. Never reinterprets v1/v2/v3 or accepts payload bytes. */
+    public static final int RECEIVE_TRANSACTION = IBinder.FIRST_CALL_TRANSACTION + 3, RECEIVE_PREPARE = 13;
+    /** Version2 is a source-only reply protocol. V1 status framing remains unchanged. */
+    public static final int SOURCE_TRANSACTION = IBinder.FIRST_CALL_TRANSACTION + 1;
+    public static final int SOURCE_OPEN = 8, SOURCE_READ = 9, SOURCE_FINISH = 10, SOURCE_CANCEL = 11;
+    public static final int MAX_SOURCE_REQUEST = 60, MAX_SOURCE_CHUNK = 32768;
+    public static final int SOURCE_REPLY_ENVELOPE = 204;
+    // Actual reusable payload plus conservative per-call coexistence allowance. This does NOT
+    // establish cumulative Java/Binder/JNI heap bounds or full D-4 operation admission.
+    static final long SOURCE_POOL_RESERVATION = 65536;
+    // Native TF_ACCEPT_FDS is transport willingness, not permission to accept any actual FD.
+    // Synchronous framework AppOps bookkeeping is 0x2. Keep hasFileDescriptors independent.
+    static boolean synchronousFlags(int flags) {
+        final int semantic = flags & ~0x10;
+        return semantic == 0 || semantic == 0x2;
+    }
+    public static boolean isStorageProcess(Context context) {
+        // API 26 is already unsupported by the atomic descriptor adapter. Use no guessed identity.
+        if (android.os.Build.VERSION.SDK_INT >= 28)
+            return (context.getPackageName() + ":owned_content").equals(Application.getProcessName());
+        final var manager = (android.app.ActivityManager) context.getSystemService(ACTIVITY_SERVICE);
+        if (manager == null || manager.getRunningAppProcesses() == null) return false;
+        for (final var process : manager.getRunningAppProcesses())
+            if (process.pid == Process.myPid()) return (context.getPackageName() + ":owned_content").equals(process.processName);
+        return false;
+    }
+    private static Coordinator owner;
+    private Coordinator coordinator;
+    private long binding;
+    private IBinder endpoint;
+    @Override public void onCreate() {
+        super.onCreate();
+        if (!isStorageProcess(this)) throw new IllegalStateException("Wrong storage process");
+        try { OwnedContentFdGuard.requireAdmitted(); }
+        catch (IOException failure) { throw new IllegalStateException("Owned storage admission failed", failure); }
+        synchronized (OwnedContentService.class) {
+            if (owner == null) owner = new Coordinator(getApplicationContext());
+            coordinator = owner;
+        }
+        binding = coordinator.attach(); endpoint = coordinator.endpoint(binding);
+    }
+    @Override public IBinder onBind(Intent intent) { return endpoint; }
+    @Override public void onDestroy() { coordinator.detach(binding); super.onDestroy(); }
+
+    /** One owner/worker for this kernel process, independent of bound Service instance recreation. */
+    private static final class Coordinator {
+        // One owner RPC and one leased consumer RPC may coexist. Both use the same worker;
+        // with its running command, two queue slots cover the other RPC plus client death.
+        // The consumer permit protects sourceBuffer through reply serialization, independently
+        // of owner receipt serialization. Binder's platform buffer is not an application queue.
+        private final Semaphore admission = new Semaphore(1);
+        private final Semaphore consumerAdmission = new Semaphore(1);
+        private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
+                new ArrayBlockingQueue<>(2), runnable -> new Thread(runnable, "owned-content"));
+        private volatile Client client;
+        private volatile long activeBinding;
+        private long nextBinding;
+        private final Context context;
+        private OwnedContentStore store;
+        private AndroidOwnedContentFiles files;
+        private volatile TransferLease lease;
+        private volatile IncomingIntent incoming; // Retained even after uncertain bind/dispatch; no replacement.
+        private boolean openFailed;
+        private OwnedContentLedger.Allocation sourcePool;
+        private byte[] sourceBuffer;
+        private Source source;
+        private final HashMap<Long, OwnedContentLedger.Allocation> allocations = new HashMap<>();
+        private final HashMap<Long, OwnedContentStore.Writer> writers = new HashMap<>();
+
+        Coordinator(Context context) { this.context = context; }
+        synchronized long attach() {
+            if (nextBinding == Long.MAX_VALUE) throw new IllegalStateException("Binding identities exhausted");
+            final var old = client; if (old != null) old.binderDied();
+            activeBinding = ++nextBinding; return activeBinding;
+        }
+        synchronized void detach(long binding) {
+            if (activeBinding != binding) return;
+            activeBinding = 0;
+            final var old = client; if (old != null && old.binding == binding) old.binderDied();
+            // No executor shutdown, mutex release, empty-state inference or replacement owner.
+            // The next Service instance reuses this exact worker; a delayed close queues ahead of it.
+        }
+        private Binder endpoint(long binding) { return new Binder() {
+            @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+                if (code == SOURCE_TRANSACTION) return sourceTransaction(binding, data, reply, flags);
+                if (code == LEASE_TRANSACTION) return leaseTransaction(binding, data, reply, flags,3);
+                if (code == RECEIVE_TRANSACTION) return leaseTransaction(binding, data, reply, flags,4);
+                if (code != TRANSACTION || reply == null || !synchronousFlags(flags) || Binder.getCallingUid() != Process.myUid()
+                        || binding != activeBinding || data.dataSize() > MAX_BODY + 128 || data.hasFileDescriptors()
+                        || !admission.tryAcquire()) return false;
+                try {
+                    if (data.dataAvail() < 52 || data.readInt() != MAGIC || data.readInt() != 1) return false;
+                    final var token = data.readStrongBinder();
+                    final long high = data.readLong(), low = data.readLong(), request = data.readLong();
+                    final int position = data.dataPosition(), length = data.readInt();
+                    if (token == null || length < 4 || length > MAX_BODY || data.dataAvail() != ((length + 3) & ~3)) return false;
+                    final var body = new byte[length]; data.setDataPosition(position); data.readByteArray(body);
+                    if (data.dataAvail() != 0) return false;
+                    final var task = new FutureTask<long[]>(() -> {
+                        try { return execute(binding, token, high, low, request, body); }
+                        catch (Error failure) {
+                            // A partially completed but unacknowledged decision cannot be retried as a new one.
+                            final var c = client; if (c != null) c.dead = true;
+                            if (store != null) store.ownerLost(); throw failure;
+                        }
+                        finally { final var c = client; if (c != null && c.dead) retire(c); }
+                    });
+                    worker.execute(task);
+                    final var result = await(task);
+                    reply.writeLongArray(result); return true;
+                } catch (ExecutionException | RuntimeException failure) { return false; }
+                finally { admission.release(); }
+            }
+        }; }
+        private static <T> T await(FutureTask<T> task) throws ExecutionException {
+            boolean interrupted = false;
+            try {
+                for (;;) {
+                    try { return task.get(); }
+                    catch (InterruptedException pending) { interrupted = true; }
+                }
+            } finally { if (interrupted) Thread.currentThread().interrupt(); }
+        }
+        private final class Client implements IBinder.DeathRecipient {
+            final IBinder token; final long binding; final UUID epoch = UUID.randomUUID();
+            volatile boolean dead;
+            long last;
+            byte[] lastBody;
+            long[] lastReply;
+            int lastVersion = 1;
+            SourceReply lastSourceReply;
+            Client(IBinder token, long binding) { this.token = token; this.binding = binding; }
+            @Override public synchronized void binderDied() {
+                if (dead) return;
+                dead = true;
+                final var original=incoming;if(original!=null && original.storage!=null)original.storage.fence();
+                try { worker.execute(() -> retire(this)); }
+                catch (java.util.concurrent.RejectedExecutionException ignored) {
+                    // Stopping/full queue never releases charges. The admitted call's finally also observes dead.
+                }
+            }
+        }
+        private long[] execute(long binding, IBinder token, long high, long low, long request, byte[] body) throws Exception {
+            if (binding != activeBinding) throw new IOException("Stale service binding");
+            try { OwnedContentFdGuard.requireAdmitted(); }
+            catch (IOException failure) {
+                final var old = client;
+                if (old != null) old.dead = true;
+                if (store != null) store.ownerLost();
+                throw failure;
+            }
+            final var in = new DataInputStream(new ByteArrayInputStream(body)); final int command = in.readInt();
+            if (command == OPEN) {
+                if (body.length != 4 || high != 0 || low != 0 || request != 0) throw new IOException("Invalid open");
+                if (client != null && client.dead) retire(client);
+                if (client != null) {
+                    if (client.token != token) throw new IOException("Client busy");
+                    return status(client, 0, 0);
+                }
+                if (openFailed) throw new IOException("Prior opening uncertain");
+                if (store == null) {
+                    openFailed = true; files = AndroidOwnedContentFiles.confined(context);
+                    store = new OwnedContentStore(files); openFailed = false;
+                }
+                final var next = new Client(token, binding); token.linkToDeath(next, 0);
+                client = next;
+                if (binding != activeBinding) { next.dead = true; throw new IOException("Binding retired during open"); }
+                return status(next, 0, 0);
+            }
+            final var c = client;
+            if (c == null || c.dead || c.binding != binding || c.token != token || high != c.epoch.getMostSignificantBits()
+                    || low != c.epoch.getLeastSignificantBits() || request <= 0) throw new IOException("Stale client epoch");
+            if (request == c.last) {
+                if (c.lastVersion != 1 || !Arrays.equals(body, c.lastBody)) throw new IOException("Different repeated request");
+                return c.lastReply.clone();
+            }
+            if (c.last == Long.MAX_VALUE || request != c.last + 1) throw new IOException("Stale or out-of-order request");
+            long id = 0, error = 0;
+            try {
+                switch (command) {
+                    case BEGIN: {
+                        if (in.available() != 8) throw new IOException("Invalid reservation");
+                        final long capacity = in.readLong();
+                        final var allocation = store.reserve(store.operation(), OwnedContentLedger.Kind.RECEIVED_BYTES, capacity);
+                        allocations.put(allocation.id, allocation); id = allocation.id;
+                        writers.put(id, store.writer(allocation)); break;
+                    }
+                    case WRITE: {
+                        if (in.available() < 9) throw new IOException("Invalid chunk");
+                        id = in.readLong(); final var writer = writers.get(id);
+                        if (writer == null) throw new IOException("Unknown writer");
+                        writer.write(body, 12, body.length - 12); break;
+                    }
+                    case FINISH: {
+                        if (in.available() != 8) throw new IOException("Invalid finish");
+                        id = in.readLong(); final var writer = writers.get(id);
+                        if (writer == null) throw new IOException("Unknown writer");
+                        writer.close(); writers.remove(id); break;
+                    }
+                    case DELETE: {
+                        if (in.available() != 8) throw new IOException("Invalid delete");
+                        id = in.readLong(); final var allocation = allocations.get(id);
+                        if (allocation == null || writers.containsKey(id)
+                                || source != null && !source.retired && source.allocation == allocation)
+                            throw new IOException("Unknown or live allocation");
+                        store.discard(allocation); store.cleanup(allocation); allocations.remove(id); break;
+                    }
+                    case STATUS:
+                        if (in.available() != 0) throw new IOException("Invalid status"); break;
+                    case SWEEP_HIDDEN:
+                        if (in.available() != 0) throw new IOException("Invalid sweep"); store.cleanupHidden(); break;
+                    case CLEAN_CLOSE:
+                        if (in.available() != 0 || !writers.isEmpty()) throw new IOException("Invalid close");
+                        store.cleanClose(); break;
+                    default: throw new IOException("Unknown command");
+                }
+            } catch (IOException | IllegalStateException | IllegalArgumentException failure) {
+                error = 1; // A failed decision is cached too. No caller-triggered replay of uncertain I/O.
+            }
+            c.last = request; c.lastBody = body.clone(); c.lastVersion = 1; c.lastSourceReply = null;
+            c.lastReply = status(c, error, id);
+            if (command == CLEAN_CLOSE && error == 0) {
+                c.token.unlinkToDeath(c, 0); client = null; store = null; allocations.clear();
+            }
+            return c.lastReply.clone();
+        }
+        private boolean leaseTransaction(long binding, Parcel data, Parcel reply, int flags,int version) {
+            if (reply == null || !synchronousFlags(flags) || Binder.getCallingUid() != Process.myUid()
+                    || binding != activeBinding || data.dataSize() > MAX_LEASE_REQUEST + 128
+                    || data.hasFileDescriptors() || !admission.tryAcquire()) return false;
+            try {
+                if (data.dataAvail() < 52 || data.readInt() != MAGIC || data.readInt() != version) return false;
+                final var token = data.readStrongBinder();
+                final long high=data.readLong(), low=data.readLong(), request=data.readLong();
+                final int position=data.dataPosition(), length=data.readInt();
+                if(token==null || length<4 || length>MAX_LEASE_REQUEST || data.dataAvail()!=((length+3)&~3)) return false;
+                final var body=new byte[length]; data.setDataPosition(position); data.readByteArray(body);
+                if(data.dataAvail()!=0) return false;
+                final var task=new FutureTask<long[]>(()-> {
+                    try { return version==4?prepareIncoming(binding,token,high,low,request,body):prepareLease(binding,token,high,low,request,body); }
+                    catch(Error failed) {
+                        final var c=client; if(c!=null) c.dead=true;
+                        if(store!=null) store.ownerLost(); throw failed;
+                    } finally { final var c=client; if(c!=null && c.dead) retire(c); }
+                });
+                worker.execute(task);
+                final var result=await(task);
+                reply.writeInt(MAGIC); reply.writeInt(version); reply.writeInt(version==4?RECEIVE_PREPARE:LEASE_PREPARE); reply.writeLongArray(result);
+                return true;
+            } catch(ExecutionException | RuntimeException failed) { return false; }
+            finally { admission.release(); }
+        }
+        private long[] prepareLease(long binding,IBinder token,long high,long low,long request,byte[] body) throws Exception {
+            OwnedContentFdGuard.requireAdmitted();
+            final var c=client;
+            if(c==null || c.dead || c.binding!=binding || binding!=activeBinding || c.token!=token
+                    || high!=c.epoch.getMostSignificantBits() || low!=c.epoch.getLeastSignificantBits() || request<=0)
+                throw new IOException("Stale lease owner");
+            if(request==c.last) {
+                if(c.lastVersion!=3 || !Arrays.equals(body,c.lastBody)) throw new IOException("Different lease replay");
+                return c.lastReply.clone();
+            }
+            if(c.last==Long.MAX_VALUE || request!=c.last+1) throw new IOException("Lease sequence refused");
+            long error=0,id=0;
+            try {
+                final var in=new DataInputStream(new ByteArrayInputStream(body));
+                if(in.readInt()!=LEASE_PREPARE || in.available()<52 || lease!=null || incoming!=null || source!=null && !source.retired)
+                    throw new IOException("Lease request refused");
+                id=in.readLong(); final long length=in.readLong(); final var digest=new byte[32]; in.readFully(digest);
+                final int route=in.readInt();
+                final String mailbox=in.readUTF(), relay=in.readUTF(), port=in.readUTF(), name=in.readUTF();
+                if(in.available()!=0 || route!=0 || name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>255)
+                    throw new IOException("Lease policy refused");
+                final var servers=crypto.crab.app.purl.utils.SharingServerConfig.custom(mailbox,relay,port).requireRoute(false);
+                final var allocation=allocations.get(id);
+                if(allocation==null || writers.containsKey(id)) throw new IOException("Missing sealed source");
+                final var action=store.operation();
+                final var identity=store.storedIdentity(allocation,action);
+                if(identity.length!=length || !java.security.MessageDigest.isEqual(identity.digest(),digest))
+                    throw new IOException("Lease bytes changed");
+                // Refuse caller-classified bytes; only the actual future producer can supply these kinds.
+                if(identity.kind!=OwnedContentLedger.Kind.SELECTED_POST && identity.kind!=OwnedContentLedger.Kind.RAW_PAGE)
+                    throw new IOException("Source class unavailable");
+                files.requireTransferWorkspace(OwnedContentLedger.TRANSFER_WORKING_BYTES);
+                if(sourcePool==null) {
+                    // Full common admission includes the permanent Service pool before any bind.
+                    sourcePool=store.reserve(store.operation(),OwnedContentLedger.Kind.TRANSFER_COPY,SOURCE_POOL_RESERVATION);
+                    sourceBuffer=new byte[MAX_SOURCE_CHUNK];
+                }
+                // The reviewed atomic reservation still revalidates workspace/source/capacity before worker authority.
+                final var reservation=store.reserveTransfer(action,allocation);
+                lease=new TransferLease(c,allocation,action,identity,reservation);
+                store.registerWorker(reservation.worker); // Exact Binder calling-PID proof, durable before source authority.
+                final var registered=store.handoffWorker(reservation.worker);
+                lease.observer=crypto.crab.app.purl.live.OwnedProcessObserver.forRole(context.getPackageName(),
+                        (int)registered.pid,Process.myUid(),":live_transfer",registered.boot,registered.startTicks);
+                lease.registered=registered; lease.binding=files.transfer(registered); lease.pid=(int)registered.pid;
+                lease.binding.prepare(lease.endpoint,lease.consumerToken,high,low,Process.myPid(),
+                        servers.mailboxUrl(),servers.fileRelay().host(),Integer.toString(servers.fileRelay().port()),name);
+                // Dispatch receipt only. Native Client/NewSend preparation occurs in its private worker.
+            } catch(IOException | RuntimeException | LinkageError failed) {
+                error=1;
+                if(lease!=null) {
+                    try { store.cancel(lease.action); } catch(RuntimeException retained) { }
+                    files.requestTransferRetirement();
+                }
+            }
+            c.last=request; c.lastVersion=3; c.lastBody=body.clone(); c.lastSourceReply=null;
+            c.lastReply=status(c,error,id); return c.lastReply.clone();
+        }
+        /** Original owner/control reservation before bind or native producers. No payload acceptance RPC. */
+        private long[] prepareIncoming(long binding,IBinder token,long high,long low,long request,byte[] body) throws Exception {
+            OwnedContentFdGuard.requireAdmitted();
+            final var c=client;
+            if(c==null || c.dead || c.binding!=binding || binding!=activeBinding || c.token!=token
+                    || high!=c.epoch.getMostSignificantBits() || low!=c.epoch.getLeastSignificantBits() || request<=0)
+                throw new IOException("Stale incoming owner");
+            if(request==c.last) {
+                if(c.lastVersion!=4 || !Arrays.equals(body,c.lastBody))throw new IOException("Different incoming replay");
+                return c.lastReply.clone();
+            }
+            if(c.last==Long.MAX_VALUE || request!=c.last+1)throw new IOException("Incoming sequence refused");
+            long error=0,id=0;
+            try {
+                final var in=new DataInputStream(new ByteArrayInputStream(body));
+                if(in.readInt()!=RECEIVE_PREPARE || incoming!=null || lease!=null || source!=null && !source.retired)
+                    throw new IOException("Incoming request refused");
+                final int route=in.readInt();
+                final String mailbox=in.readUTF(), relay=in.readUTF(), port=in.readUTF();
+                if(in.available()!=0 || route!=0)throw new IOException("Incoming policy refused");
+                final var servers=crypto.crab.app.purl.utils.SharingServerConfig.custom(mailbox,relay,port).requireRoute(false);
+                final var action=store.operation();
+                final var reservation=store.reserveInbound(action); // Durable full control before bind/native producer.
+                incoming=new IncomingIntent(action,reservation);id=reservation.control.id;
+                store.registerWorker(reservation.worker);
+                final var registered=store.incomingControlWorker(reservation.worker);
+                incoming.binding=files.transfer(registered);
+                incoming.storage=OwnedInboundStorageEndpoint.create(store,action,reservation,incoming.binding,worker);
+                incoming.binding.prepareReceiveStorage(servers.mailboxUrl(),servers.fileRelay().host(),Integer.toString(servers.fileRelay().port()),
+                        incoming.storage,incoming.storage.token,incoming.storage.ownerEpoch,store.incomingStorageIdentity());
+                // Dispatch only; no payload reservation, receipt, operation or received-local indication.
+            } catch(IOException | RuntimeException | LinkageError failed) {
+                error=1;
+                if(incoming!=null) {
+                    if(incoming.storage!=null)incoming.storage.fence();
+                    try {store.cancel(incoming.action);}catch(RuntimeException retained) { }
+                    files.requestTransferRetirement();
+                }
+            }
+            c.last=request;c.lastVersion=4;c.lastBody=body.clone();c.lastSourceReply=null;
+            c.lastReply=status(c,error,id);return c.lastReply.clone();
+        }
+        private final class IncomingIntent {
+            final OwnedContentLedger.Operation action;
+            final OwnedContentLedger.InboundReservation reservation;
+            OwnedTransferBinding binding;
+            volatile OwnedInboundStorageEndpoint storage;
+            IncomingIntent(OwnedContentLedger.Operation action,OwnedContentLedger.InboundReservation reservation) {
+                this.action=action;this.reservation=reservation;
+            }
+            void requestRetirement() throws IOException {
+                final var original=storage;if(original!=null)original.fence();
+                try {if(original!=null)original.abortOnOwner();else store.cancel(action);}finally {files.requestTransferRetirement();}
+                // Cancellation/Binder loss/dispatch completion cannot cover native/helper/descriptor retirement.
+                store.retireWorker(reservation.worker); // Current same-boot Android adapter refuses and retains charge.
+            }
+        }
+        private final class TransferLease {
+            final Client owner;
+            final OwnedContentLedger.Allocation allocation;
+            final OwnedContentLedger.Operation action;
+            final OwnedContentLedger.StoredIdentity identity;
+            final OwnedContentLedger.TransferReservation reservation;
+            final IBinder consumerToken=new Binder();
+            final Binder endpoint;
+            volatile OwnedTransferBinding binding;
+            volatile OwnedContentJournal.Worker registered;
+            volatile int pid;
+            volatile crypto.crab.app.purl.live.OwnedProcessObserver observer;
+            long last;
+            byte[] lastBody;
+            SourceReply lastReply;
+            Source selected;
+            TransferLease(Client owner,OwnedContentLedger.Allocation allocation,OwnedContentLedger.Operation action,
+                    OwnedContentLedger.StoredIdentity identity,OwnedContentLedger.TransferReservation reservation) {
+                this.owner=owner; this.allocation=allocation; this.action=action; this.identity=identity; this.reservation=reservation;
+                endpoint=new Binder() {
+                    @Override protected boolean onTransact(int code,Parcel data,Parcel reply,int flags) {
+                        if(code!=SOURCE_TRANSACTION || reply==null || !synchronousFlags(flags)
+                                || Binder.getCallingUid()!=Process.myUid() || Binder.getCallingPid()!=pid || pid<=0
+                                || data.hasFileDescriptors() || data.dataSize()>MAX_SOURCE_REQUEST+128 || !consumerAdmission.tryAcquire()) return false;
+                        try {
+                            final var exact=registered;
+                            if(exact==null || binding==null || !binding.workspaceSourceAllowed(exact,true)) return false;
+                            final var original=observer;
+                            if(original==null || original.observeSourceAttempt()!=exact.startTicks) return false;
+                            if(data.dataAvail()<52 || data.readInt()!=MAGIC || data.readInt()!=3 || data.readStrongBinder()!=consumerToken)
+                                return false;
+                            final long high=data.readLong(), low=data.readLong(), request=data.readLong();
+                            final int position=data.dataPosition(), length=data.readInt();
+                            if(high!=owner.epoch.getMostSignificantBits() || low!=owner.epoch.getLeastSignificantBits()
+                                    || length<4 || length>MAX_SOURCE_REQUEST || data.dataAvail()!=((length+3)&~3)) return false;
+                            final var body=new byte[length]; data.setDataPosition(position); data.readByteArray(body);
+                            if(data.dataAvail()!=0) return false;
+                            final var task=new FutureTask<SourceReply>(() -> {
+                                try { return command(request,body); }
+                                catch(Error failed) { owner.dead=true; store.ownerLost(); throw failed; }
+                                finally { if(owner.dead) retire(owner); }
+                            });
+                            worker.execute(task); final var value=await(task);
+                            if(owner.dead || client!=owner || lease!=TransferLease.this) return false;
+                            reply.writeInt(MAGIC); reply.writeInt(3); reply.writeInt(value.command);
+                            reply.writeLongArray(value.status); reply.writeLongArray(value.facts); reply.writeByteArray(value.digest);
+                            reply.writeByteArray(value.count==0?new byte[0]:sourceBuffer,0,value.count);
+                            return reply.dataSize()<=MAX_BODY;
+                        } catch(Exception | LinkageError failed) { return false; }
+                        finally { consumerAdmission.release(); }
+                    }
+                };
+            }
+            private SourceReply command(long request,byte[] body) throws Exception {
+                OwnedContentFdGuard.requireAdmitted();
+                if(owner.dead || client!=owner || owner.binding!=activeBinding || request<=0 || binding==null)
+                    throw new IOException("Lease owner retired");
+                if(request==last) {
+                    if(!Arrays.equals(body,lastBody)) throw new IOException("Different consumer replay");
+                    return lastReply;
+                }
+                if(last==Long.MAX_VALUE || request!=last+1) throw new IOException("Consumer sequence refused");
+                final var in=new DataInputStream(new ByteArrayInputStream(body)); final int command=in.readInt();
+                long error=0; int count=0;
+                try {
+                    if(!binding.workspaceSourceAllowed(registered,command==SOURCE_CANCEL))
+                        throw new IOException("Workspace source authority fenced");
+                    if(command==SOURCE_OPEN) {
+                        if(in.available()!=48 || selected!=null) throw new IOException("Consumer source already attempted");
+                        final long id=in.readLong(), length=in.readLong(); final var digest=new byte[32]; in.readFully(digest);
+                        final var registered=store.handoffWorker(reservation.worker);
+                        if(!binding.matches(registered) || id!=allocation.id || length!=identity.length
+                                || !java.security.MessageDigest.isEqual(digest,identity.digest())) throw new IOException("Consumer source changed");
+                        if(sourcePool==null || sourceBuffer==null) throw new IOException("Missing admitted Source pool");
+                        selected=new Source(allocation,action,identity,store.reader(allocation,action));
+                    } else {
+                        if(selected==null || selected.retired || in.available()<16 || in.readLong()!=action.id || in.readLong()!=action.generation)
+                            throw new IOException("Stale consumer source");
+                        if(command==SOURCE_READ) {
+                            if(in.available()!=12) throw new IOException("Consumer read bounds");
+                            final long offset=in.readLong(); final int maximum=in.readInt();
+                            if(maximum<1 || maximum>MAX_SOURCE_CHUNK) throw new IOException("Consumer chunk bound");
+                            count=selected.reader.readFullyInto(offset,sourceBuffer,0,maximum);
+                        } else if(command==SOURCE_FINISH) {
+                            if(in.available()!=40) throw new IOException("Consumer finish bounds");
+                            final long length=in.readLong(); final var digest=new byte[32]; in.readFully(digest);
+                            if(length!=identity.length || !java.security.MessageDigest.isEqual(digest,identity.digest()))
+                                throw new IOException("Consumer finish identity");
+                            final var receipt=selected.reader.finish(); selected.retired=true; receipt.checkCurrent();
+                            if(receipt.allocationId()!=allocation.id || receipt.actionId()!=action.id
+                                    || receipt.actionGeneration()!=action.generation || receipt.length()!=identity.length
+                                    || !java.security.MessageDigest.isEqual(receipt.sha256(),identity.digest()))
+                                throw new IOException("Consumer close receipt");
+                        } else if(command==SOURCE_CANCEL) {
+                            if(in.available()!=0) throw new IOException("Consumer cancel bounds");
+                            try { store.cancel(action); } finally { selected.reader.close(); selected.retired=true; }
+                        } else throw new IOException("Unknown consumer command");
+                    }
+                } catch(IOException | RuntimeException failed) { error=1; }
+                last=request; lastBody=body.clone();
+                lastReply=new SourceReply(owner,command,error,selected,count);
+                lastReply.status[11]=request; // Independent consumer sequence, original owner sequence is unchanged.
+                return lastReply;
+            }
+            void requestRetirement() throws IOException {
+                final var original=observer; if(original!=null) original.cancel();
+                // Fencing/reader close remains on the original worker; native callbacks do not release the pins.
+                try { store.cancel(action); }
+                finally {
+                    try {
+                        if(selected!=null && !selected.retired) { selected.reader.close(); selected.retired=true; }
+                    } finally { files.requestTransferRetirement(); }
+                }
+                if(original!=null && !original.probeQuiescent()) throw new IOException("Process probe still owned");
+                store.retireWorker(reservation.worker); // Unknown helper/backing authority refuses and retains charges.
+            }
+        }
+        /** Same admission/worker as v1; new framing cannot reinterpret an old command reply. */
+        private boolean sourceTransaction(long binding, Parcel data, Parcel reply, int flags) {
+            if (reply == null || !synchronousFlags(flags) || Binder.getCallingUid() != Process.myUid()
+                    || binding != activeBinding || data.dataSize() > MAX_SOURCE_REQUEST + 128
+                    || data.hasFileDescriptors() || !admission.tryAcquire()) return false;
+            try {
+                if (data.dataAvail() < 52 || data.readInt() != MAGIC || data.readInt() != 2) return false;
+                final var token = data.readStrongBinder();
+                final long high = data.readLong(), low = data.readLong(), request = data.readLong();
+                final int position = data.dataPosition(), length = data.readInt();
+                if (token == null || length < 4 || length > MAX_SOURCE_REQUEST
+                        || data.dataAvail() != ((length + 3) & ~3)) return false;
+                final var body = new byte[length]; data.setDataPosition(position); data.readByteArray(body);
+                if (data.dataAvail() != 0) return false;
+                final var task = new FutureTask<SourceReply>(() -> {
+                    try { return executeSource(binding, token, high, low, request, body); }
+                    catch (Error failure) {
+                        final var c = client; if (c != null) c.dead = true;
+                        if (store != null) store.ownerLost(); throw failure;
+                    }
+                    finally { final var c = client; if (c != null && c.dead) retire(c); }
+                });
+                worker.execute(task);
+                final var result = await(task);
+                // The worker may have completed after Binder death or service detachment.
+                if (result.client.dead || client != result.client || binding != activeBinding) return false;
+                reply.writeInt(MAGIC); reply.writeInt(2); reply.writeInt(result.command);
+                reply.writeLongArray(result.status); reply.writeLongArray(result.facts);
+                reply.writeByteArray(result.digest);
+                if (result.count == 0) reply.writeByteArray(new byte[0]);
+                else reply.writeByteArray(sourceBuffer, 0, result.count);
+                if (reply.dataSize() > MAX_BODY) throw new IllegalStateException("Source reply bound exceeded");
+                return true;
+            } catch (ExecutionException | RuntimeException failure) { return false; }
+            finally { admission.release(); }
+        }
+        private final class Source {
+            final OwnedContentLedger.Allocation allocation;
+            final OwnedContentLedger.Operation action;
+            final OwnedContentLedger.StoredIdentity identity;
+            final OwnedContentStore.Reader reader;
+            boolean retired;
+            Source(OwnedContentLedger.Allocation allocation, OwnedContentLedger.Operation action,
+                    OwnedContentLedger.StoredIdentity identity, OwnedContentStore.Reader reader) {
+                this.allocation = allocation; this.action = action; this.identity = identity; this.reader = reader;
+            }
+        }
+        private final class SourceReply {
+            final Client client; final int command, count;
+            final long[] status, facts; final byte[] digest;
+            SourceReply(Client client, int command, long error, Source selected, int count) {
+                this.client = client; this.command = command; this.count = error == 0 ? count : 0;
+                status = status(client, error, selected == null ? 0 : selected.allocation.id);
+                facts = selected == null ? new long[6] : new long[]{selected.allocation.id,
+                        selected.identity.sourceOperation, selected.identity.sourceGeneration,
+                        selected.action.id, selected.action.generation, selected.identity.length};
+                digest = selected == null ? new byte[32] : selected.identity.digest();
+            }
+        }
+        private SourceReply executeSource(long binding, IBinder token, long high, long low,
+                long request, byte[] body) throws Exception {
+            if (binding != activeBinding) throw new IOException("Stale service binding");
+            try { OwnedContentFdGuard.requireAdmitted(); }
+            catch (IOException failure) {
+                final var old = client; if (old != null) old.dead = true;
+                if (store != null) store.ownerLost(); throw failure;
+            }
+            final var c = client;
+            if (c == null || c.dead || c.binding != binding || c.token != token
+                    || high != c.epoch.getMostSignificantBits() || low != c.epoch.getLeastSignificantBits()
+                    || request <= 0) throw new IOException("Stale client epoch");
+            if (request == c.last) {
+                if (c.lastVersion != 2 || !Arrays.equals(body, c.lastBody))
+                    throw new IOException("Different repeated source request");
+                return c.lastSourceReply;
+            }
+            if (c.last == Long.MAX_VALUE || request != c.last + 1)
+                throw new IOException("Stale or out-of-order source request");
+            final var in = new DataInputStream(new ByteArrayInputStream(body));
+            final int command = in.readInt();
+            Source selected = source; int count = 0; long error = 0;
+            try {
+                switch (command) {
+                    case SOURCE_OPEN: {
+                        if (in.available() != 48 || lease != null || source != null && !source.retired)
+                            throw new IOException("Invalid or busy source open");
+                        final long id = in.readLong(), length = in.readLong();
+                        final var digest = new byte[32]; in.readFully(digest);
+                        final var allocation = allocations.get(id);
+                        if (allocation == null || writers.containsKey(id)) throw new IOException("Unknown or unsealed source");
+                        final var action = store.operation();
+                        final var identity = store.storedIdentity(allocation, action);
+                        if (identity.length != length || !java.security.MessageDigest.isEqual(identity.digest(), digest))
+                            throw new IOException("Source assertion mismatch");
+                        if (sourcePool == null) {
+                            // Reserve before the only reusable source payload allocation. Never
+                            // put this process-owned pool in the client's discard/cleanup maps.
+                            sourcePool = store.reserve(store.operation(), OwnedContentLedger.Kind.TRANSFER_COPY, SOURCE_POOL_RESERVATION);
+                            sourceBuffer = new byte[MAX_SOURCE_CHUNK];
+                        }
+                        final var reader = store.reader(allocation, action);
+                        source = selected = new Source(allocation, action, identity, reader);
+                        break;
+                    }
+                    case SOURCE_READ: {
+                        if (in.available() != 28) throw new IOException("Invalid source read");
+                        selected = currentSource(in.readLong(), in.readLong());
+                        final long offset = in.readLong(); final int maximum = in.readInt();
+                        if (maximum < 1 || maximum > MAX_SOURCE_CHUNK) throw new IOException("Invalid source chunk bound");
+                        count = selected.reader.readFullyInto(offset, sourceBuffer, 0, maximum);
+                        break;
+                    }
+                    case SOURCE_FINISH: {
+                        if (in.available() != 56) throw new IOException("Invalid source finish");
+                        selected = currentSource(in.readLong(), in.readLong());
+                        final long length = in.readLong(); final var digest = new byte[32]; in.readFully(digest);
+                        if (length != selected.identity.length
+                                || !java.security.MessageDigest.isEqual(digest, selected.identity.digest()))
+                            throw new IOException("Source finish assertion mismatch");
+                        final var receipt = selected.reader.finish();
+                        selected.retired = true; receipt.checkCurrent();
+                        if (receipt.actionId() != selected.action.id || receipt.actionGeneration() != selected.action.generation
+                                || receipt.allocationId() != selected.identity.allocation || receipt.length() != length
+                                || !java.security.MessageDigest.isEqual(receipt.sha256(), digest))
+                            throw new IOException("Source close receipt mismatch");
+                        break;
+                    }
+                    case SOURCE_CANCEL:
+                        if (in.available() != 16) throw new IOException("Invalid source cancellation");
+                        selected = currentSource(in.readLong(), in.readLong());
+                        // Cancellation and close facts are separate. Close still runs if durable
+                        // cancellation fails, but no failed checkpoint becomes a success reply.
+                        try { store.cancel(selected.action); }
+                        finally { selected.reader.close(); selected.retired = true; }
+                        break;
+                    default: throw new IOException("Unknown source command");
+                }
+                if (c.dead || client != c || binding != activeBinding) throw new IOException("Source client retired during command");
+            } catch (IOException | IllegalStateException | IllegalArgumentException failure) {
+                error = 1; // Cache failure, including uncertain I/O. No duplicate can replay it.
+            }
+            c.last = request; c.lastBody = body.clone(); c.lastVersion = 2; c.lastReply = null;
+            c.lastSourceReply = new SourceReply(c, command, error, selected, count);
+            return c.lastSourceReply;
+        }
+        private Source currentSource(long action, long generation) throws IOException {
+            final var selected = source;
+            if (selected == null || selected.retired || selected.action.id != action || selected.action.generation != generation)
+                throw new IOException("Stale source action");
+            return selected;
+        }
+        private long[] status(Client c, long error, long allocation) {
+            final var s = store.status();
+            return new long[]{error, c.epoch.getMostSignificantBits(), c.epoch.getLeastSignificantBits(),
+                    Process.myPid(), s.pendingBytes, s.keptBytes, s.keptItems, s.scopes,
+                    s.tombstones, s.recoveryBlocked ? 1 : 0, allocation, c.last};
+        }
+        private void retire(Client old) {
+            if (client != old) return;
+            // Exact handle closures run on their original serialized writer thread. Death is cancellation,
+            // not cleanup or a capacity release. Any close uncertainty keeps this service fenced.
+            boolean failed = false;
+            if (incoming != null) {
+                try { incoming.requestRetirement(); }
+                catch (IOException | RuntimeException retained) { failed = true; }
+            }
+            if (lease != null) {
+                try { lease.requestRetirement(); }
+                catch (IOException | RuntimeException retained) { failed = true; }
+            }
+            for (final var allocation : allocations.values()) {
+                try { if (!store.usage(allocation).kept) store.discard(allocation); }
+                catch (RuntimeException failure) { failed = true; }
+            }
+            // Source action is distinct from the original pending/kept source allocation. Always
+            // attempt its exact same-thread closure, including when a prior checkpoint failed.
+            if (source != null && !source.retired) {
+                try { store.cancel(source.action); }
+                catch (RuntimeException failure) { failed = true; }
+                try { source.reader.close(); source.retired = true; }
+                catch (IOException | RuntimeException failure) { failed = true; }
+            }
+            // A failed discard/checkpoint must not skip closure of other already-owned handles.
+            for (final var writer : writers.values()) {
+                try { writer.close(); }
+                catch (IOException | RuntimeException failure) { failed = true; }
+            }
+            if (failed) {
+                store.ownerLost(); // Preserve maps/dead client and refuse replacement after uncertain retirement.
+            } else {
+                writers.clear(); allocations.clear(); source = null;
+                // Fixed source pool remains physically allocated and durably charged for this
+                // Coordinator/store incarnation. Dead-client closure is not pool retirement.
+                old.token.unlinkToDeath(old, 0); client = null;
+            }
+        }
+    }
+}

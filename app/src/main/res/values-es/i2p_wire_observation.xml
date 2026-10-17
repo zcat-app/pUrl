@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_wire_byte_limit">I2P se detuvo: se alcanzó el límite combinado de 256 MiB de tráfico del router y reseed.</string>
+    <string name="i2p_wire_channel_limit">I2P se detuvo: se alcanzó el límite de canales de pares del router o reseed.</string>
+    <string name="i2p_wire_ownership">I2P se detuvo: no se pudo verificar la propiedad del canal de red.</string>
+    <string name="i2p_wire_close_unproved">I2P se detuvo: no se pudo verificar el cierre del canal de red.</string>
+    <string name="i2p_wire_counter_overflow">I2P se detuvo: se desbordó el contador de tráfico.</string>
+    <string name="i2p_wire_stopped">I2P se detuvo: se cerró el presupuesto de tráfico de red.</string>
+    <string name="i2p_wire_unknown">Contadores de tráfico del router y reseed: sin observación.</string>
+    <string name="i2p_wire_last_observed">Últimos bytes observados de canales del router y reseed: recibidos %1$d, enviados %2$d, combinados %3$d. Espacios de pares %4$d/%5$d; espacios de reseed %6$d/1. Antigüedad: %7$d segundos. Son bytes de canales, no todo el tráfico de red/IP ni el total exacto al finalizar.</string>
+</resources>

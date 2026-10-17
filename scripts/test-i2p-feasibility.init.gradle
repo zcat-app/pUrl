@@ -1,0 +1,53 @@
+// P-046 debug diagnostic. Offline by default; NTCP cell requires a separate explicit opt-in.
+// Never distribute APKs built with this script.
+// --offline remains a runner selection; no raw I2P jars or full-provider exclusion.
+// Uses the same checked-in relocated closure and full BC as ordinary main.
+
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        if (project.providers.gradleProperty('purlI2pFeasibility').getOrElse('false') != 'true') {
+            throw new GradleException('P-046 init script requires -PpurlI2pFeasibility=true')
+        }
+        project.plugins.withId('com.android.application') {
+            def sourceRoot = new File(project.rootDir, 'app/src/i2pFeasibility')
+            project.android.buildTypes.debug.applicationIdSuffix = '.i2pfeasibility'
+            project.android.sourceSets.debug.java.srcDir new File(sourceRoot, 'diagnostic/java')
+            def ntcpWire = project.providers.gradleProperty('purlI2pNtcpWire').getOrElse('false') == 'true'
+            project.android.sourceSets.debug.manifest.srcFile new File(sourceRoot,
+                    ntcpWire ? 'ntcp-wire/AndroidManifest.xml' : 'AndroidManifest.xml')
+            if (ntcpWire) {
+                // Exact minimal closure selected by passing coupled compiler4; no shadow limits.
+                def countedSources = [
+                        [path: '.scratch/P-046-counted-reseed-source-1/source/app/src/main/java/crypto/crab/app/purl/i2p/I2pCountedTlsChannel.java', sha256: '10202e89c8a20e560235b5bb9544ee89dcc552e607c5340b7fe5a37baa1ef35d'],
+                        [path: '.scratch/P-046-reseed-checked-gate-correction-1/I2pReseedBootstrap.java', sha256: '3d3c39f6d72c4353018d22ce60bc26a6dda8347d461229b734fedc18b1d1f112'],
+                        [path: '.scratch/P-046-counted-reseed-source-1/source/app/src/main/java/crypto/crab/app/purl/i2p/I2pCountedHttpsResponse.java', sha256: '496d57fb7b9f2a78531d92ab07dab5ffc1cf8c44b8edaf3babb983d82de3b371']
+                ]
+                def expectedSources = countedSources.collect { row ->
+                    def file = new File(project.rootDir, row.path)
+                    if (!file.isFile() || java.security.MessageDigest.getInstance('SHA-256')
+                            .digest(file.bytes).encodeHex().toString() != row.sha256)
+                        throw new GradleException('Selected counted transport closure missing or changed')
+                    if (new File(project.projectDir, 'src/main/java/crypto/crab/app/purl/i2p/' + file.name).exists())
+                        throw new GradleException('Counted transport was adopted: rebind diagnostic selection')
+                    file.canonicalFile
+                }.toSet()
+                project.android.sourceSets.debug.java.srcDir new File(sourceRoot, 'ntcp-wire/java')
+                project.android.sourceSets.androidTest.java.srcDir new File(sourceRoot, 'ntcp-wire/androidTest/java')
+                project.android.defaultConfig.testInstrumentationRunnerArguments.putAll([
+                        'class': 'crypto.crab.app.purl.i2pfeasibility.I2pNtcpWireDeviceTest#realMaintainedNtcpAndCountedTlsCrossTheCombinedFence',
+                        'purlI2pNtcpWire': 'true', 'purlI2pDiagnosticKiB': '1024'])
+                // AGP owns task.source: select the pinned closure through its source-set API.
+                def projection = project.file(project.providers.gradleProperty('purlI2pCountedTlsSourceRoot').get()).canonicalFile
+                def projectedFiles = project.fileTree(projection).files
+                if (projectedFiles.size() != expectedSources.size()
+                        || projectedFiles.collect { it.canonicalFile }.toSet() != expectedSources)
+                    throw new GradleException('Exact counted transport source projection required')
+                project.android.sourceSets.debug.java.srcDir projection
+                project.logger.lifecycle('P-046 selected exact three-source counted transport closure')
+            }
+            project.android.sourceSets.debug.assets.srcDir new File(sourceRoot, 'assets')
+            project.android.sourceSets.debug.res.srcDir new File(sourceRoot, 'res')
+            project.android.sourceSets.androidTest.java.srcDir new File(sourceRoot, 'androidTest/java')
+        }
+    }
+}

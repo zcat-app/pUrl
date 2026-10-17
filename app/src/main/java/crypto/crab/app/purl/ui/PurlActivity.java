@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.ui;
 
+import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
@@ -69,6 +70,7 @@ public class PurlActivity extends AppCompatActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ScreenCapturePolicy.attachActivity(this);
         setContentView(R.layout.purl_activity);
         initLayout();
 
@@ -413,8 +415,7 @@ public class PurlActivity extends AppCompatActivity {
     // -------------------------------------Preview--------------------------------------------
     private void showPreview() {
         if (isSafeContext(context)) {
-            var intent = new Intent(this, WebActivity.class);
-            intent.putExtra(URL_TO_LOAD_IN_WEBVIEW, resultUrl);
+            var intent = crypto.crab.app.purl.utils.RequestUtils.viewerIntent(this, resultUrl);
             startActivity(intent);
         }
     }

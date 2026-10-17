@@ -1,0 +1,26 @@
+--- vendor/i2p/maintained/upstream/net/i2p/router/transport/ntcp/NTCPTransport.java
++++ vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/NTCPTransport.java
+@@ -450,6 +450,7 @@
+                 }
+ 
+                 try {
++                    con.requireWireOpen();
+                     SocketChannel channel = SocketChannel.open();
+                     con.setChannel(channel);
+                     channel.configureBlocking(false);
+@@ -464,6 +465,7 @@
+                 } catch (IllegalStateException ise) {
+                     if (_log.shouldWarn())
+                         _log.warn("Failed opening a channel", ise);
++                    con.close();
+                     afterSend(msg, false);
+                 }
+             } else {
+@@ -869,6 +871,7 @@
+      *  check here to prevent two pumpers.
+      */
+     public synchronized void startListening() {
++        NTCPWireBudget.transportStarting(_context, this, getMaxConnections());
+         // try once again to prevent two pumpers which is fatal
+         if (_pumper.isAlive())
+             return;

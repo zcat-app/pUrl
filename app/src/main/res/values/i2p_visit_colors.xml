@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="i2p_visit_off">#B3261E</color>
+    <color name="i2p_visit_pending">#A65E00</color>
+    <color name="i2p_visit_ready">#216E39</color>
+</resources>

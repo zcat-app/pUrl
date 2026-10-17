@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_visit_cancelled_owner">This viewer’s I2P work was cancelled. Cancelling a viewer does not stop other I2P viewers.</string>
+</resources>

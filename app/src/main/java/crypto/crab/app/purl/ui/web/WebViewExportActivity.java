@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.ui.web;
 
+import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import static android.Manifest.permission.READ_EXTERNAL_STORAGE;
 import static android.Manifest.permission.WRITE_EXTERNAL_STORAGE;
 import static android.view.View.VISIBLE;
@@ -11,6 +12,8 @@ import static crypto.crab.app.purl.utils.WebViewUtils.getExportFileName;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Intent;
+import android.content.Context;
+import android.content.ContentResolver;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -34,8 +37,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
+import java.lang.ref.WeakReference;
 import java.util.concurrent.TimeUnit;
 
 import crypto.crab.app.purl.R;
@@ -50,7 +52,36 @@ public abstract class WebViewExportActivity  extends TorActivity {
     private Dialog dialog;
     private static final ArchiveTransferWorker ARCHIVE_WORKER = new ArchiveTransferWorker();
     private final Handler archiveHandler = new Handler(Looper.getMainLooper());
-    private final List<File> importedFiles = new ArrayList<>();
+    private static volatile ArchiveSnapshotOwners snapshotOwners;
+    private static boolean bootstrapSubmitted;
+    private static volatile boolean bootstrapFailed;
+    static volatile boolean deferArchiveAcceptanceForTests;
+    static volatile boolean omitArchiveRetentionForTests;
+    protected ArchiveSnapshotOwners.Committed archiveCommitted;
+    private boolean archiveRetained;
+    private static final String STATE_IMPORTED = "archive.hadCommittedSnapshot";
+
+    /** App main-process bootstrap; filesystem/locking runs in the existing finite worker. */
+    public static synchronized void bootstrapArchiveOwnership(Context context, boolean confirmedMainProcess) {
+        if (bootstrapSubmitted || snapshotOwners != null) return;
+        if (!confirmedMainProcess) return; // Never guess secondary/unknown process ownership.
+        bootstrapSubmitted = true;
+        final Context application = context.getApplicationContext();
+        final var operation = new ArchiveTransferWorker.Operation();
+        if (!ARCHIVE_WORKER.submit(operation, () -> {
+            try {
+                final var namespace = new ArchiveSnapshotNamespace(application.getCacheDir().getCanonicalFile(), true);
+                final var owners = new ArchiveSnapshotOwners(namespace);
+                snapshotOwners = owners;
+                owners.requestAbandonedScan(true);
+            } catch (IOException | RuntimeException failure) { bootstrapFailed = true; }
+        })) bootstrapFailed = true;
+    }
+    protected final ArchiveSnapshotOwners snapshotOwners() { return snapshotOwners; }
+    boolean archiveCandidateReadyForTests() {
+        final var job = archiveJob;
+        return job != null && !job.exporting && job.owner != null && job.owners.ready(job.owner) != null;
+    }
     private ArchiveJob archiveJob;
     private boolean archiveForeground;
     private boolean archiveDestroyed;
@@ -59,9 +90,13 @@ public abstract class WebViewExportActivity  extends TorActivity {
         final ArchiveTransferWorker.Operation operation = new ArchiveTransferWorker.Operation();
         final boolean exporting;
         volatile File stage;
-        Runnable pendingUi;
+        Runnable pendingUi; // Export only. Import completion contains no Activity closure.
+        ArchiveSnapshotOwners owners;
+        ArchiveSnapshotOwners.Candidate owner;
+        volatile boolean importFailed;
         ArchiveJob(boolean exporting) { this.exporting = exporting; }
         void discardStage() {
+            if (!exporting) { if (owners != null && owner != null) owners.cancel(owner); return; }
             File file = stage;
             if (file != null) file.delete(); // Only a unique file created by this operation.
         }
@@ -76,6 +111,9 @@ public abstract class WebViewExportActivity  extends TorActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        final var retained = getLastCustomNonConfigurationInstance();
+        if (retained instanceof ArchiveSnapshotOwners.Committed && snapshotOwners != null)
+            archiveCommitted = (ArchiveSnapshotOwners.Committed) retained;
 
         requestFileWriteLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(),
@@ -119,11 +157,23 @@ public abstract class WebViewExportActivity  extends TorActivity {
     protected void onDestroy() {
         archiveDestroyed = true;
         cancelArchiveJob(archiveJob);
-        // WebActivity destroys its WebView before calling this base implementation.
-        for (File file : importedFiles) file.delete();
-        importedFiles.clear();
+        // WebActivity's Readers/member release follows actual renderer destruction.
+        if (!archiveRetained && archiveCommitted != null && snapshotOwners != null)
+            snapshotOwners.retire(archiveCommitted);
         resetDialog();
         super.onDestroy();
+    }
+
+    @Override public Object onRetainCustomNonConfigurationInstance() {
+        archiveRetained = !omitArchiveRetentionForTests && archiveCommitted != null;
+        return archiveRetained ? archiveCommitted : null;
+    }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putBoolean(STATE_IMPORTED, archiveCommitted != null);
+        super.onSaveInstanceState(state);
+    }
+    protected final boolean lostArchiveAuthority(Bundle state) {
+        return archiveCommitted == null && state != null && state.getBoolean(STATE_IMPORTED);
     }
 
     private boolean current(ArchiveJob job) {
@@ -186,6 +236,8 @@ public abstract class WebViewExportActivity  extends TorActivity {
 
     //----------------------------------------------------------------------------------------------
 
+    protected boolean permitsOnlineArchiveExport() { return true; }
+
     protected void createSaveDialog(final String url, final String title) {
         resetDialog();
 
@@ -203,6 +255,9 @@ public abstract class WebViewExportActivity  extends TorActivity {
         });
 
         dialog.findViewById(R.id.dialog_add_archive_mht).setOnClickListener(v -> {
+            if (!permitsOnlineArchiveExport()) {
+                Toast.makeText(context, R.string.i2p_archive_unavailable, Toast.LENGTH_LONG).show(); return;
+            }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
                 checkPermission(WRITE_EXTERNAL_STORAGE, PERMISSIONS_REQUEST_WRITE_FILE);
             }
@@ -223,7 +278,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
         params.width = ViewGroup.LayoutParams.MATCH_PARENT;
         params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
         dialog.getWindow().setAttributes(params);
-        dialog.show();
+        ScreenCapturePolicy.showDialog(dialog, this);
     }
 
     protected void createInfoDialog(final String message, final boolean cancelable) {
@@ -253,7 +308,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
         params.width = ViewGroup.LayoutParams.MATCH_PARENT;
         params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
         dialog.getWindow().setAttributes(params);
-        dialog.show();
+        ScreenCapturePolicy.showDialog(dialog, this);
     }
 
     protected void resetDialog() {
@@ -276,6 +331,9 @@ public abstract class WebViewExportActivity  extends TorActivity {
     }
 
     private void checkExportPermissionWithArchiveWebViewIntent() {
+        if (!permitsOnlineArchiveExport()) {
+            Toast.makeText(context, R.string.i2p_archive_unavailable, Toast.LENGTH_LONG).show(); return;
+        }
         final var intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("application/webarchive");
@@ -306,6 +364,10 @@ public abstract class WebViewExportActivity  extends TorActivity {
     }
 
     private void exportWebView(Uri uri) {
+        if (!permitsOnlineArchiveExport()) {
+            Toast.makeText(context, R.string.i2p_archive_unavailable, Toast.LENGTH_LONG).show(); return;
+        }
+        if (getWebView() == null) { Toast.makeText(this, R.string.archive_display_failed, Toast.LENGTH_LONG).show(); return; }
         boolean fileDestination = "file".equalsIgnoreCase(uri.getScheme());
         ArchiveJob job = startArchiveJob(true);
         if (job == null) return;
@@ -402,37 +464,87 @@ public abstract class WebViewExportActivity  extends TorActivity {
     }
 
     private void importWebView(final Uri uri) {
-        ArchiveJob job = startArchiveJob(false);
+        final var owners = snapshotOwners;
+        if (owners == null) {
+            Toast.makeText(context, bootstrapFailed ? R.string.archive_import_failed : R.string.archive_busy,
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        final ArchiveJob job = startArchiveJob(false);
         if (job == null) return;
-        submitArchiveJob(job, () -> {
+        job.owners = owners;
+        try {
+            job.owner = owners.reserve();
+            if (!owners.prepareStage(job.owner)) throw new IOException("Archive preparation busy");
+        } catch (IOException failure) { cancelArchiveJob(job); resetDialog();
+            Toast.makeText(context, R.string.archive_busy, Toast.LENGTH_LONG).show(); return; }
+        final Context application = getApplicationContext();
+        final WeakReference<WebViewExportActivity> target = new WeakReference<>(this);
+        if (!ARCHIVE_WORKER.submit(job.operation, () -> {
+            ArchiveSnapshotOwners.Producer producer = null;
             try {
                 job.operation.check();
-                String name = "file".equalsIgnoreCase(uri.getScheme()) ? uri.getLastPathSegment() : getFileName(uri);
-                job.operation.check();
-                File stage = File.createTempFile("webview_", ".pending", getCacheDir());
-                job.stage = stage;
-                ArchiveTransferWorker.copy(job.operation, () -> getContentResolver().openInputStream(uri),
+                producer = owners.awaitProducer(job.owner);
+                final File stage = producer.file();
+                final ContentResolver resolver = application.getContentResolver();
+                final String name = "file".equalsIgnoreCase(uri.getScheme()) ? uri.getLastPathSegment()
+                        : importFileName(resolver, uri);
+                ArchiveTransferWorker.copy(job.operation, () -> resolver.openInputStream(uri),
                         () -> new FileOutputStream(stage), ArchiveDocument.INPUT_LIMIT);
                 final ArchiveDocument document;
                 try (var input = new FileInputStream(stage)) {
                     document = ArchiveDocument.read(input, job.operation::isCancelled);
                 }
                 job.operation.check();
-                File display = new File(stage.getPath() + (document.format == ArchiveDocument.Format.HTML ? ".html" : ".mht"));
-                if (!stage.renameTo(display)) throw new IOException("Cannot prepare snapshot");
-                job.stage = display;
-                job.operation.check();
-                forCurrent(job, () -> {
-                    importedFiles.add(display); // Retain these exact indexed bytes through WebView destruction.
-                    job.stage = null;
-                    archiveJob = null;
-                    resetDialog();
-                    loadArchiveDocument(Uri.fromFile(display).toString(), name, document);
-                });
-            } catch (Exception failure) {
-                archiveFailed(job);
+                if (!producer.prepare(name, document)) throw new IOException("Archive admission busy");
+            } catch (Exception failure) { job.importFailed = true; owners.cancel(job.owner); }
+            finally {
+                // Cancel never releases producer authority while provider/parser streams remain live.
+                if (producer != null) producer.close();
+                new Handler(Looper.getMainLooper()).post(new ImportCompletion(target, job));
             }
-        });
+        })) { cancelArchiveJob(job); resetDialog();
+            Toast.makeText(context, R.string.archive_busy, Toast.LENGTH_LONG).show(); }
+    }
+
+    private static String importFileName(ContentResolver resolver, Uri uri) {
+        try (var cursor = resolver.query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (column >= 0) return cursor.getString(column);
+            }
+        } catch (RuntimeException unavailable) { /* Optional display metadata, never ownership. */ }
+        return uri.getLastPathSegment();
+    }
+    private static final class ImportCompletion implements Runnable {
+        private final WeakReference<WebViewExportActivity> target;
+        private final ArchiveJob job;
+        ImportCompletion(WeakReference<WebViewExportActivity> target, ArchiveJob job) { this.target = target; this.job = job; }
+        @Override public void run() {
+            final var activity = target.get();
+            if (activity == null || !activity.current(job)) { job.owners.cancel(job.owner); return; }
+            if (job.importFailed || job.owners.failure(job.owner) != null) {
+                activity.archiveJob = null; activity.resetDialog();
+                if (activity.archiveForeground && isSafeContext(activity.context))
+                    activity.createInfoDialog(activity.getString(R.string.archive_import_failed), true);
+                return;
+            }
+            final var ready = job.owners.ready(job.owner);
+            if (ready == null || !activity.archiveForeground || deferArchiveAcceptanceForTests) {
+                activity.archiveHandler.postDelayed(this, 20); return;
+            }
+            try {
+                final var old = activity.archiveCommitted;
+                final var committed = activity.acceptArchiveSnapshot(ready);
+                activity.archiveCommitted = committed;
+                if (old != null) job.owners.retire(old);
+                activity.archiveJob = null; activity.resetDialog();
+                activity.archiveCommittedChanged();
+            } catch (IOException | RuntimeException failure) {
+                ready.close(); job.owners.cancel(job.owner);
+                activity.archiveJob = null; activity.resetDialog(); activity.archiveDisplayFailed();
+            }
+        }
     }
 
     //----------------------------------------------------------------------------------------------
@@ -467,5 +579,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
 
     abstract protected WebView getWebView();
 
-    abstract protected void loadArchiveDocument(String filePath, String fileName, ArchiveDocument document);
+    abstract protected ArchiveSnapshotOwners.Committed acceptArchiveSnapshot(ArchiveSnapshotOwners.Ready ready) throws IOException;
+    abstract protected void archiveCommittedChanged();
+    abstract protected void archiveDisplayFailed();
 }

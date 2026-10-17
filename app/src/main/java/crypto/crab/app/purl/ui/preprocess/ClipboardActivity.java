@@ -1,5 +1,8 @@
 package crypto.crab.app.purl.ui.preprocess;
 
+import crypto.crab.app.purl.utils.SharedPreferencesUtils;
+import crypto.crab.app.purl.utils.ScreenCapturePolicy;
+import static crypto.crab.app.purl.utils.LanguageUtils.updateBaseContextLocale;
 import static crypto.crab.app.purl.utils.ParseURLUtils.parseURLWithParams;
 import static crypto.crab.app.purl.utils.ParseURLUtils.rebuildURL;
 
@@ -19,8 +22,14 @@ import crypto.crab.app.purl.R;
 public class ClipboardActivity extends AppCompatActivity {
 
     @Override
+    protected void attachBaseContext(final Context context) {
+        super.attachBaseContext(updateBaseContextLocale(context));
+    }
+
+    @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ScreenCapturePolicy.attachActivity(this);
 
         final var intent = getIntent();
         if (intent != null && Intent.ACTION_PROCESS_TEXT.equals(intent.getAction()) && intent.hasExtra(Intent.EXTRA_PROCESS_TEXT)) {
@@ -55,7 +64,8 @@ public class ClipboardActivity extends AppCompatActivity {
         final var clipboardManager = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         clipboardManager.setPrimaryClip(clipData);
 
-        Toast.makeText(this, resultUrl, Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, SharedPreferencesUtils.isAppProtectScreenContent(this)
+                ? getString(R.string.url_copied_private) : resultUrl, Toast.LENGTH_SHORT).show();
         finish();
     }
 

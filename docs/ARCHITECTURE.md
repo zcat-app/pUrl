@@ -85,7 +85,7 @@ and may be absent in a fresh clone. The product-background links illustrate the 
 
 | On screen | Class |
 | --- | --- |
-| Home: "Welcome to pURL!" + MANUAL URL / ADDRESS BOOK / OPEN ARCHIVE / SETTINGS / ABOUT / EXIT | `MainActivity` |
+| Home: "Welcome to pURL!" + MANUAL URL / ADDRESS BOOK / OPEN ARCHIVE / PRIVATE LIBRARY / RECEIVE LIVE / SETTINGS / ABOUT / EXIT | `MainActivity` |
 | "pURL": Original URL + Edited URL + Control Panel (TOR status, DETAIL / PREVIEW / SHARE) over the parameter rows | `PurlActivity` |
 | "Preview": URL bar, fixed route, Direct network checks / Tor stage, main-page state, Network details, Load/Retry/Cancel/Close, request count, `Advanced ▾`, Status line, WebView | `WebActivity` |
 | Preview "+" menu: ADD TO ADDRESS BOOK / DOWNLOAD MHT ARCHIVE / CLOSE | `WebViewExportActivity.createSaveDialog` |
@@ -93,6 +93,7 @@ and may be absent in a fresh clone. The product-background links illustrate the 
 | "Address Book": topic filter chips ("All" + topics) over the record list, "+" to add | `AddressBookActivity` |
 | "Add Address" / edit: Name*, Topic, URL*, Description, SAVE (+ visit / clipboard / remove when editing) | `AddressBookDetailActivity` |
 | "Bookmark transfer": Import / Export all, counts, selected new rows and Apply | `BookmarkTransferActivity` |
+| "Private library": import/selection/review, Keep/Delete, explicit Send live/Receive live, code/offer/Cancel and opaque warned Save | `PrivateLibraryActivity` |
 | "Sharing servers": Official Magic Wormhole servers / Custom servers, mailbox WSS URL, file-relay host/port, canonical pair, Save / Restore | `SharingServersActivity` |
 | "I2P trusted names": local names, Add / Replace / Delete and exact confirmations | `I2pNamesActivity` |
 | "Settings": Protect screen content / TOR / JavaScript / Safe Browsing switches + Sharing servers + I2P trusted names + four language flags | `SettingsActivity` |
@@ -845,9 +846,10 @@ retirement or an actual kernel reboot. Fresh-context reviewer
 `fork_turns=none`) returned APPROVE for this bounded prerequisite scope. The exact
 report, source identities, raw evidence and remaining gates are recorded in
 [P-051](plan/tickets/P-051-live-transfer-feasibility.md#ordinary-transfer-only-integration-accepted--2026-10-15).
-No Send/Receive entry is enabled.
+That earlier prerequisite acceptance did not enable Send/Receive; the current
+product composition is described under Live sharing below.
 
-The current Android adapter emits typed journal version7 (82,632 metadata bytes)
+The earlier inbound Android adapter introduced typed journal version7 (82,632 metadata bytes)
 and retains conservative version3/4/5/7 recovery. The unadopted version6 Android
 pixel adapter is not admitted. Original incoming CONTROL preparation claims its
 direction-bound native Receive workspace and one-use reverse witness. The storage
@@ -881,7 +883,7 @@ retain the original Client, one-use workspace and full storage owner identity.
 The excluded Direct file-v1 diagnostic exercises actual Go/JNI fixed-frame bytes,
 original Binder/Writer physical receipt and separate transport ACK, native
 constituent retirement and captured storage/transfer process retirement. The
-exact scoped results are recorded in P-051. This does not enable a received-local
+exact scoped results are recorded in P-051. That earlier diagnostic alone established no received-local
 user flow, Tor composition, scanner admission or production quota release.
 After diagnostic source overlays, clean app outputs before ordinary rebuilding
 and inspect actual APK DEX/manifest exclusion; incremental restoration previously
@@ -975,7 +977,7 @@ SDK/ABI/page-size, failure-path evidence and remaining verification gates.
 There is no scanner implementation, definitions or fabricated successful receipt.
 Both classes disclose **Not scanned** and their distinct sensitivity limits. Future
 optional scanning has only a narrow interface, with no production provider.
-P-047 remains deferred; live delivery remains separately gated in P-051.
+P-047 remains deferred; live delivery is integrated separately under P-051.
 See [SPEC D-4](SPEC.md#d-4-owned-private-content-and-explicit-local-library) and
 [P-048](plan/tickets/P-048-selected-post-and-library.md) for completion/review status.
 
@@ -1035,46 +1037,85 @@ signal. Queued load issuance shares the admission lock; provider work remains
 asynchronous and cleanup remains off the UI thread. This prevents a delayed earlier
 form from actively navigating over a newer admitted page.
 
-## Conditional live-sharing work
+## Live sharing (P-051)
 
-[SPEC B-11](SPEC.md#b-11-explicit-short-live-delivery) and the D-4 clarification
-were explicitly approved on 2026-10-10. They define bounded live Send/Receive and a
-visible disabled Receive later choice. This is an accepted conditional contract;
-there is currently no delivery screen or recipient flow. The local library is
-described above and grants no delivery authority.
-`liveDeliveryNative` is now an ordinary source-built dependency, generating the
-bounded Go/JNI API for four ABIs. Its private transfer service is wired for
-workspace preparation and leased Source ownership. That bounded composition has
-independent prerequisite approval; it exposes no Start/Accept network-execution
-command. `LiveDeliveryOperation.start` remains closed. The
-`SelectedPostCodec` implements bounded package encoding/validation shared with the library.
-The native receive adoption adds an explicit Connect/offer/Receive-or-Decline
-operation using the same bounded relay-only file-v1 transport. Its receive control
-workspace claim is distinct from the outgoing source/length claim and remains
-consumed through cancellation and retirement. A strict authenticated sole-file
-schema precedes ordinary JSON decoding. The receiver's fixed coalescing buffer and
-private sink distinguish transport ACK from verified local length/SHA/close/commit.
-The exported sink has no public positive owner factory; its zero value refuses
-before network work. The package-private original-owner bridge uses the existing
-fixed32KiB frame, finite pre-producer JNI/Parcel admission and the original
-closed storage receipt. Successful drain preserves the pending local decision;
-explicit abort fences it. Original incoming CONTROL preparation is described
-above; UI/route/storage/lifecycle admission still gates product Android Connect. Four-ABI builds and the focused
-API36/x86_64/4KiB device check verify actual generated initialization and zero-sink
-refusal/retirement, with no route/TLS callbacks. This is native backend source,
-not usable Send/Receive or publication admission.
-Scratch Go/Python transport and Android binding probes remain diagnostics and do
-not authorize product admission. Android routing/lifetime/storage and relay-operator
-gates remain open. Under the user-approved 2026-10-17 SPEC policy, ClamAV/LibreAV and
-P-047 remain deferred optional work; no scanner provider is wired into production.
-Supported content workflows no longer depend on P-047. They must disclose **Not
-scanned** and still pass all required format/raster/publication admission. A future
-requested scan cannot fabricate success or silently continue after failure. See
-[P-051](plan/tickets/P-051-live-transfer-feasibility.md) and
-[accepted amendment](design/live-delivery-amendment.md).
+`MainActivity` exposes Receive live. `PrivateLibraryActivity` also exposes it from
+Library, and Send live from an exact P-048 Selected-post/Raw review. The retained
+`PrivateLibrarySession` owns one operation and the existing private storage client.
+Opening the screen does not start a transfer. Explicit consent plus confirmation
+freezes the server pair, content class/length and Direct or exact current Tor route.
+Tor is started only by its separate explicit action; started Activities observe
+readiness without starting or retrying the engine. Receive later stays visibly
+disabled. Codes remain process-local, with six cryptographically generated PGP words;
+no code is saved, copied automatically, logged or reused. Rotation retains the same
+owner; process loss requires a fresh explicit operation.
+
+The original `:owned_content` service reserves the original registered transfer
+worker/source or incoming CONTROL before the native workspace is granted. Bounded
+live commands bind that exact job/incarnation to the original `:live_transfer`
+service. The latter installs the same all-thread no-process-creation filter as the
+owned UI/raster roles before authority, authenticates version10 provenance, and
+runs the existing relay-only file-v1 Go/JNI transport. The public legacy
+`LiveDeliveryOperation.start` remains a dormant prerequisite model; it is not the
+UI execution path. Private sender/receiver factories consume the original claims.
+No peer hint authorizes a destination, fallback, protocol mode or retry.
+
+Java source/control/Tor metadata occupies at most1MiB of the unchanged2MiB cumulative
+working owner; at most96 controls precharged4KiB each, plus one native retirement command,
+fit five-minute transport plus30-second preparation/drain at4-second observations. Sender and receiver have direction-specific finite relay-wire
+budgets derived only from the consumed original workspace. This admits standard
+16MiB framing while preserving small opposite-direction control limits and finite
+adversarial-record bounds. File16MiB and common pending64MiB caps are unchanged.
+
+Receive presents the authenticated but unverified display-safe filename/size as an
+inert offer and requires Receive or Decline. Cancel uses an immediate one-way
+capability-bound revoke path, independent of status polling. Native offer/inactivity/
+absolute deadlines fence the same owner. The UI distinguishes ACK, local receipt,
+format refusal, decline, cancellation, expiry and route loss. Late cancellation
+cannot publish a preview. Exact main-route loss is relayed to the original native
+lease; no newer Tor generation or Direct fallback substitutes for it.
+
+Native success does not release storage or prove Keep. The original native actors,
+Binder connection and actual kernel PID retire before original worker closure,
+frame/arena scrubbing and transfer-only scratch cleanup. Journal v10 retains the
+v9 framing/UI recovery rules and adds authenticated no-descendant transfer
+provenance; only that new provenance may use original-process absence for transfer
+retirement. Older unknown same-boot transfer records remain conservative. The
+inbound actor observer checks only the original worker's pinned allocations and
+writer/arena, preserving unrelated live P-048 UI memory actors.
+
+Only the exact closed physical length/SHA/EOF receipt reaches
+`ReceivedContentClassifier` and P-048 validation. A typed copy is separately reserved,
+streamed, sealed and checked before original quarantine removal. Malformed identified
+PURLPOST cannot fall back to opaque. Selected-post and Raw preview reuse the existing
+full native/fixed-policy presentation and explicit Keep/Delete decision. An ACK never
+creates a library entry. Opaque bytes retain their original quarantine with only
+Delete or explicit warned Save to Downloads: a user-selected tree receives a new
+random-name document, no overwrite/open/install. Failed/canceled writes preserve the
+pending decision and never report success; copy buffers are scrubbed after closure.
+Scanning remains optional/deferred (P-047), with **Not scanned** disclosed.
+
+The independent review and actual runtime evidence are recorded in
+[P-051](plan/tickets/P-051-live-transfer-feasibility.md). The existing resource-aware
+`--live-delivery` runner uses an explicit synthetic Linux counterpart built from the
+same pinned file-v1 dependency, only during the selected ordinary-package UI tests.
+Codes travel through private pipes and transient app-cache controls; only synthetic
+length/digest/ACK/socket-retirement results are retained. It adds no product listener
+or diagnostic source overlay. Cross-builds and earlier component approvals retain
+their own scope and do not establish all-device/runtime support.
 
 `SelectedPostSource` is the bounded structural extractor used by private-library
 selection. Its explicit `ArchiveDocument` path refuses ambiguous saved part bases;
 ordinary B-4 parsing keeps its existing policy. Structural extraction grants no
 platform decode/publication authority by itself: the owned raster and immutable
 review layers above supply those separate gates.
+
+P-051 Receive carries the original UI Connect elapsedRealtime deadline into native
+`ConnectBefore`. Its original watch uses local CLOCK_BOOTTIME (including suspend),
+with a reusable timer capped at50ms before rechecking; UI/Binder/Gate completion is
+not needed to request cancellation after resume. Local clock failure fails closed.
+The existing Android sender/receiver policy clocks also read the same boot clock
+for code-allocation, inactivity and offer limits, with fail-closed clock errors.
+Both existing watches recheck within50ms of active CPU scheduling.
+Native Cancel arbitrates with actual retired success under the original owner lock;
+expiry cannot invalidate its already-retired local receipt.

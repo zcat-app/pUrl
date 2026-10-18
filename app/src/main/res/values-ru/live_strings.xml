@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_send">Отправить сейчас</string>
+    <string name="live_receive">Получить сейчас</string>
+    <string name="live_notice">Оба участника должны оставаться активными. Доступен любому, кто знает личный код; код не подтверждает личность. Без автоматических повторов.</string>
+    <string name="live_server_notice">Сервер кодов использует TLS с системным доверием. Файловое реле использует шифрованный протокол Wormhole без внешнего TLS-сертификата. Для своих серверов оба участника независимо задают одинаковые адреса.</string>
+    <string name="live_servers">Сервер кодов: %1$s\nФайловое реле: %2$s:%3$d</string>
+    <string name="live_tor">Tor</string>
+    <string name="live_direct">Напрямую</string>
+    <string name="live_tor_unavailable">Подтверждённый маршрут Tor недоступен. Дождитесь готовности и подтвердите снова; прямого подключения взамен не будет.</string>
+    <string name="live_bytes">%1$d байт</string>
+    <string name="live_code">Код Wormhole</string>
+    <string name="live_private">Я передам этот новый код лично нужному получателю.</string>
+    <string name="live_origin">Я получил этот код лично от нужного отправителя.</string>
+    <string name="live_create">Подтвердить и создать код</string>
+    <string name="live_connect">Подтвердить и подключиться</string>
+    <string name="live_later">Получить позже</string>
+    <string name="live_later_notice">Получение позже недоступно. Оба участника должны быть активны.</string>
+    <string name="live_offer">Непроверенное имя: %1$s\nЗаявленный размер: %2$d байт</string>
+    <string name="live_accept">Получить</string>
+    <string name="live_decline">Отклонить</string>
+    <string name="live_progress">%1$d / %2$d байт</string>
+    <string name="live_expiry">Истекает через %1$d сек.</string>
+    <string name="live_ack">Транспорт подтверждён. Участник подтвердил переданные байты; это не доказывает сохранение, проверку или оставление в библиотеке.</string>
+    <string name="live_received">Получено локально. Проверены сохранённые байты и подтверждение закрытия и записи.</string>
+    <string name="live_failed">Передача завершена без успешного допуска. Начните заново явно с новым кодом.</string>
+    <string name="live_opaque">Непрозрачный файл. Не проверено. Без просмотра, распаковки, установки или сохранения в библиотеке.</string>
+    <string name="live_save">Сохранить в Загрузки…</string>
+    <string name="live_saved">Новая внешняя копия успешно записана и закрыта.</string>
+    <string name="live_export_warning">Не проверено. При последующем открытии другая программа может обработать вредоносное содержимое. Выберите папку для нового файла со сгенерированным именем; существующие файлы не будут перезаписаны. Ошибка или отмена может оставить неполную внешнюю копию.</string>
+    <string name="live_start_tor">Запустить Tor</string>
+    <string name="live_declined">Предложение отклонено. Данные не приняты.</string>
+    <string name="live_expired">Срок сеанса истёк. Начните заново явно с новым кодом.</string>
+    <string name="live_refused">Получено локально, но содержимое не допущено. Просмотр и сохранение в библиотеке запрещены.</string>
+    <string name="live_tor_ready">Tor готов. Подтвердите запуск нового сеанса передачи.</string>
+    <string name="live_tor_wait">Tor подготавливается. Сеанс передачи начнётся только после подтверждения.</string>
+</resources>

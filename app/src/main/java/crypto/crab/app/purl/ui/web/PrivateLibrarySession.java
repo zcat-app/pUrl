@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit;
 /** One process-retained native screen owner and one original off-main storage client.
  * No Activity/provider URI enters saved state; a blocked original job admits no replacement. */
 final class PrivateLibrarySession {
-    enum State { OPENING, LIBRARY, CHOICE, SELECT, POST, RAW, WORKING, CLOSING, UNAVAILABLE }
+    enum State { OPENING, LIBRARY, CHOICE, SELECT, POST, RAW, WORKING, CLOSING, UNAVAILABLE, LIVE, OPAQUE }
     enum Notice { NONE, CANCELLED, FORMAT, SOURCE, LIMIT, PROVIDER, STORAGE, CAPABILITY, CLEANUP }
     private static final class SourceUnavailable extends IOException {SourceUnavailable(IOException cause){super("Saved source unavailable",cause);}}
     private static final class ProviderUnavailable extends IOException {ProviderUnavailable(Exception cause){super("Saved provider unavailable",cause);}}
@@ -60,6 +60,19 @@ final class PrivateLibrarySession {
     RawSavedPage raw;
     boolean rawReady,rawDisplayRequested;
     final boolean rawTor;
+    boolean liveReceive,liveTor,liveRunning,liveDone,liveAcknowledged,liveConsent,liveRouteUnavailable,opaqueSaved;
+    String liveCode="",liveOffer="";
+    long liveProgress,liveTotal,liveDeadline,liveAbsoluteDeadline;
+    enum LiveEnd { NONE, ACK, DECLINED, CANCELLED, EXPIRED, ROUTE_LOST, REFUSED, FAILED }
+    LiveEnd liveEnd=LiveEnd.NONE;
+    volatile boolean liveOfferDecided;
+    final java.util.concurrent.atomic.AtomicInteger liveDecision=new java.util.concurrent.atomic.AtomicInteger();
+    volatile boolean liveCancel,liveTransportRetired;
+    private State liveReturn;
+    private Runnable liveExpiry;
+    private volatile crypto.crab.app.purl.live.OwnedReceiveRouteLease liveRoute;
+    crypto.crab.app.purl.tor.TorController.ReadyRoute liveReady;
+    crypto.crab.app.purl.utils.SharingServerConfig liveServers;
     private SelectedPostSource.Quarantine extraction;
     private OwnedLibraryClient.Memory extractionMemory,descriptionMemory,mementoMemory,rawMemory;
     private PrivateLibrarySession(Context context) {
@@ -112,7 +125,7 @@ final class PrivateLibrarySession {
                 provider=null;commit=false;Thread.interrupted();
                 if(closing){cleanupAndClose();return;}
                 if(cancelled) {
-                    try{clearPending();refresh();next=State.LIBRARY;}
+                    try{if(fallback==State.OPAQUE){next=State.OPAQUE;opaqueSaved=false;}else{clearPending();refresh();next=State.LIBRARY;}}
                     catch(Exception failure){next=State.UNAVAILABLE;result=Notice.CLEANUP;}
                 }
                 finish(next,result);
@@ -357,7 +370,7 @@ final class PrivateLibrarySession {
         start(state,false,token->{final long id=client.keep(review);pending.remove(id);kept=true;refresh();state=item.kind()==OwnedLibraryClient.Kind.SELECTED_POST?State.POST:State.RAW;});
     }
     void delete() {
-        if(!(state==State.POST || state==State.RAW || state==State.CHOICE || state==State.SELECT))return;
+        if(!(state==State.POST || state==State.RAW || state==State.CHOICE || state==State.SELECT || state==State.OPAQUE))return;
         start(State.LIBRARY,token->{if(item!=null){client.delete(item);pending.remove(item.id());}clearPending();refresh();state=State.LIBRARY;});
     }
     void backToLibrary() {
@@ -365,7 +378,7 @@ final class PrivateLibrarySession {
         start(State.LIBRARY,token->{clearPending();refresh();state=State.LIBRARY;});
     }
     void cancel() {
-        requireMain();if(!busy || commit)return;cancelled=true;generation++;state=State.CLOSING;notifyUi();
+        requireMain();if(liveRunning){liveEnd=LiveEnd.CANCELLED;liveCancel=true;liveCode="";final var original=client;if(original!=null)original.cancelLive();notifyUi();return;}if(!busy || commit)return;cancelled=true;generation++;state=State.CLOSING;notifyUi();
         final var original=provider;if(original!=null)original.cancel();final var c=client;if(c!=null)c.cancelCurrent();
         final var thread=ownerThread;if(thread!=null)thread.interrupt();
     }
@@ -384,14 +397,165 @@ final class PrivateLibrarySession {
         if(mementoMemory!=null){mementoMemory.close();mementoMemory=null;}
         source="";author="";date="";kept=false;
     }
+    void openLive(boolean receive) {
+        requireMain();
+        if(busy || closing || receive && state!=State.LIBRARY || !receive && !(state==State.POST || state==State.RAW) || !receive && review==null)return;
+        liveReturn=state;liveEnd=LiveEnd.NONE;liveOfferDecided=false;liveReceive=receive;liveCode="";liveOffer="";liveProgress=0;liveTotal=receive?0:item.length();
+        liveDone=liveAcknowledged=liveRunning=liveConsent=liveRouteUnavailable=false;liveTor=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseTor(context);notice=Notice.NONE;
+        try{liveServers=crypto.crab.app.purl.utils.SharedPreferencesUtils.getSharingServerConfig(context);state=State.LIVE;}
+        catch(Exception failure){notice=Notice.STORAGE;}
+        notifyUi();
+    }
+    void decideLive(int decision) {
+        requireMain();if(!liveRunning || liveOffer.isEmpty() || liveOfferDecided || (decision!=2 && decision!=3))return;
+        liveOfferDecided=true;liveOffer="";liveDecision.set(decision);if(decision==3)liveEnd=LiveEnd.DECLINED;notifyUi();
+    }
+    int nextLiveAction() {
+        final int decision=liveDecision.getAndSet(0);
+        return liveCancel || closing?5:decision!=0?decision:4;
+    }
+    void leaveLive() {
+        requireMain();if(liveRunning){cancel();return;}
+        if(state!=State.LIVE)return;liveCode="";liveOffer="";
+        final var destination=liveReturn;
+        if(destination==State.RAW){start(State.RAW,token->{prepareRaw(token);state=State.RAW;});}
+        else{state=destination;notifyUi();}
+    }
+    void startLive() {
+        requireMain();if(state!=State.LIVE || liveRunning || liveDone || liveServers==null)return;
+        final String code=liveCode;final boolean receive=liveReceive,tor=liveTor;
+        final var servers=liveServers;final var exact=receive?null:review;
+        liveRunning=true;liveCancel=liveTransportRetired=false;liveDecision.set(0);cancelled=false;busy=true;notice=Notice.NONE;
+        liveDeadline=liveAbsoluteDeadline=receive?android.os.SystemClock.elapsedRealtime()+300000:0;
+        final long token=++generation;if(receive)scheduleLiveExpiry(token);notifyUi();
+        worker.execute(()->{
+            boolean finished=false,reserved=false;
+            try {
+                retirePicture();releaseRaw();releaseExtraction();
+                final var reservation=client.reserveLive(exact,tor,servers);reserved=true;
+                if(tor) {
+                    final var ready=new java.util.concurrent.CountDownLatch(1);
+                    main.post(()->{try{if(!closing && !liveCancel)liveRoute=crypto.crab.app.purl.live.OwnedReceiveRouteLease.captureLive(context,reservation,liveReady);}
+                        catch(Exception rejected){liveEnd=LiveEnd.ROUTE_LOST;liveCancel=true;}finally{ready.countDown();}});
+                    if(!ready.await(15,TimeUnit.SECONDS) || liveRoute==null || liveCancel)throw new IOException("Confirmed Tor route unavailable");
+                }
+                client.bindLive(liveRoute==null?null:liveRoute.liveEndpoint());
+                final long setupDeadline=android.os.SystemClock.elapsedRealtime()+30000;
+                boolean started=false;
+                for(;;) {
+                    if(tor && liveReady!=null && !liveReady.isCurrent()){liveEnd=LiveEnd.ROUTE_LOST;liveCancel=true;}
+                    final int action=nextLiveAction();
+                    final var facts=client.liveControl(action,"");
+                    if(!facts.code().isEmpty()){liveCode=facts.code();liveAbsoluteDeadline=facts.deadline();main.post(()->scheduleLiveExpiry(token));}
+                    if(facts.deadline()>0)liveDeadline=facts.deadline();
+                    if(!liveOfferDecided)liveOffer=facts.name();liveProgress=facts.progress();liveTotal=facts.total();
+                    if(facts.received()!=0) {
+                        finished=liveTransportRetired=true; // Original storage/native/process retirement precedes this reply.
+                        if(facts.received()==-2)liveEnd=LiveEnd.REFUSED;
+                        liveAcknowledged=!receive && facts.outcome()==1 && !facts.fenced() && !liveCancel && !closing;
+                        if(liveAcknowledged)liveEnd=LiveEnd.ACK;
+                        else if(liveEnd==LiveEnd.NONE)liveEnd=liveDeadline>0 && android.os.SystemClock.elapsedRealtime()>=liveDeadline?LiveEnd.EXPIRED:LiveEnd.FAILED;
+                        if(facts.received()>0) {
+                            final var received=client.info(facts.received());pending.put(received.id(),received);
+                            if(liveCancel || closing){client.discard(received.id());pending.remove(received.id());liveEnd=LiveEnd.CANCELLED;state=State.LIVE;finished=true;break;}
+                            invalidate();item=received;original=received.kind()==OwnedLibraryClient.Kind.RAW_PAGE?received:null;kept=false;reedit=null;
+                            if(received.kind()==OwnedLibraryClient.Kind.OPAQUE)state=State.OPAQUE;
+                            else {
+                                review=client.review(received,token);
+                                if(received.kind()==OwnedLibraryClient.Kind.SELECTED_POST){descriptionMemory=client.reserveMemory(2*MIB);description=client.description(review,descriptionMemory);page=0;
+                                    if(!description.records().get(0).isText())picture=picture(description.records().get(0),0,token);state=State.POST;}
+                                else{prepareRaw(token);state=State.RAW;}
+                            }
+                        } else {state=State.LIVE;if(liveCancel || closing)notice=Notice.CANCELLED;else if(!liveAcknowledged)notice=Notice.STORAGE;}
+                        finished=true;break;
+                    }
+                    if(facts.fenced())liveCancel=true;
+                    final long now=android.os.SystemClock.elapsedRealtime();
+                    if(!started && now>=setupDeadline || liveAbsoluteDeadline>0 && now>=liveAbsoluteDeadline){liveEnd=LiveEnd.EXPIRED;liveCancel=true;}
+                    if(!started && facts.prepared() && !liveCancel) {
+                        client.startLive(receive?code:"",receive?liveAbsoluteDeadline:0);started=true;
+
+                    }
+                    main.post(()->{if(!closing)notifyUi();});
+                    Thread.sleep(4000);
+                }
+            }catch(Exception rejected){
+                notice=liveCancel?Notice.CANCELLED:Notice.STORAGE;state=State.UNAVAILABLE;
+                if(!finished && reserved) {
+                    client.cancelLive();
+                    final long drain=android.os.SystemClock.elapsedRealtime()+30000;
+                    try {
+                        while(android.os.SystemClock.elapsedRealtime()<drain) {
+                            final var facts=client.liveControl(5,"");
+                            if(facts.received()!=0){finished=true;state=State.LIVE;break;}
+                            Thread.sleep(4000);
+                        }
+                    }catch(Exception retained){/* Unknown retirement retains ownership below. */}
+                }
+                if(finished && liveEnd==LiveEnd.NONE)liveEnd=liveCancel?LiveEnd.CANCELLED:LiveEnd.FAILED;
+                if(rejected instanceof OwnedLibraryClient.Refused refused && refused.code==OwnedLibraryClient.FORMAT_REFUSED && client.isAlive()) {
+                    try{clearPending();state=State.LIVE;liveEnd=LiveEnd.REFUSED;notice=Notice.NONE;finished=true;}
+                    catch(Exception retained){notice=Notice.CLEANUP;}
+                }
+            }
+            finally {
+                final var route=liveRoute;liveRoute=null;
+                if(route!=null){final var detached=new java.util.concurrent.CountDownLatch(1);main.post(()->{try{route.close();}finally{detached.countDown();}});
+                    try{if(!detached.await(15,TimeUnit.SECONDS))finished=false;}catch(InterruptedException interrupted){Thread.currentThread().interrupt();finished=false;}}
+                if(liveCancel && finished && item!=null && liveReceive && state!=State.LIVE) {
+                    try{clearPending();state=State.LIVE;liveEnd=LiveEnd.CANCELLED;}catch(Exception retained){state=State.UNAVAILABLE;notice=Notice.CLEANUP;}
+                }
+                liveCode="";liveOffer="";liveDeadline=0;liveDone=true;liveRunning=false;
+                main.post(()->{if(liveExpiry!=null){main.removeCallbacks(liveExpiry);liveExpiry=null;}});
+                try{if(finished)client.finishLive();else{client.cancelLive();client.close();state=State.UNAVAILABLE;notice=Notice.CLEANUP;}}catch(Exception retained){state=State.UNAVAILABLE;notice=Notice.CLEANUP;}
+                if(closing){cleanupAndClose();return;}
+                try{refresh();}catch(IOException rejected){state=State.UNAVAILABLE;notice=Notice.CLEANUP;}
+                finish(state,notice);
+            }
+        });
+    }
+    private void scheduleLiveExpiry(long token) {
+        requireMain();if(!liveRunning || closing || token!=generation || liveAbsoluteDeadline<=0)return;
+        if(liveExpiry!=null)main.removeCallbacks(liveExpiry);
+        liveExpiry=()->{
+            if(!liveRunning || liveTransportRetired || closing || token!=generation)return;
+            if(android.os.SystemClock.elapsedRealtime()<liveAbsoluteDeadline){scheduleLiveExpiry(token);return;}
+            // Expiry revokes transport only. The storage owner arbitrates against actual
+            // retirement; a synchronous local-admission reply may still be in flight.
+            liveCode="";final var original=client;if(original!=null)original.expireLive();notifyUi();
+        };
+        main.postDelayed(liveExpiry,Math.max(0,liveAbsoluteDeadline-android.os.SystemClock.elapsedRealtime()));
+    }
+    void exportOpaque(Uri tree) {
+        if(state!=State.OPAQUE || item==null || item.kind()!=OwnedLibraryClient.Kind.OPAQUE || busy || tree==null)return;
+        opaqueSaved=false;
+        start(State.OPAQUE,false,token->{
+            final var memory=client.reserveMemory(2*item.length()+256*1024);byte[] bytes=null;Uri created=null;
+            try {
+                bytes=client.read(item,memory);check(token);
+                final var parent=android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,android.provider.DocumentsContract.getTreeDocumentId(tree));
+                created=android.provider.DocumentsContract.createDocument(context.getContentResolver(),parent,"application/octet-stream","received-"+java.util.UUID.randomUUID()+".bin");
+                if(created==null)throw new IOException("New document unavailable");check(token);
+                final var operation=new ArchiveTransferWorker.Operation();provider=operation;final var exact=bytes;final var destination=created;
+                ArchiveTransferWorker.copy(operation,()->new java.io.ByteArrayInputStream(exact),()->{
+                    final var stream=context.getContentResolver().openOutputStream(destination,"w");if(stream==null)throw new IOException("New destination unavailable");return stream;
+                },item.length());check(token);opaqueSaved=true;state=State.OPAQUE;
+            }finally{if(bytes!=null)Arrays.fill(bytes,(byte)0);memory.close();}
+        });
+    }
     void close() {
         requireMain();if(closing)return;closing=true;generation++;observer.clear();
+        if(liveRunning){cancel();return;}
         if(busy){final var op=provider;if(op!=null)op.cancel();final var c=client;if(c!=null && !commit)c.cancelCurrent();
             final var thread=ownerThread;if(thread!=null && !commit)thread.interrupt();return;}
         busy=true;worker.execute(this::cleanupAndClose);
     }
     private void cleanupAndClose() {
         try{if(client!=null){clearPending();client.close();}synchronized(PrivateLibrarySession.class){if(active==this)active=null;}worker.shutdown();}
-        catch(Exception failure){state=State.UNAVAILABLE;notice=Notice.CLEANUP;/* Unknown owners remain charged and block replacements. */}
+        catch(Exception failure){
+            state=State.UNAVAILABLE;notice=Notice.CLEANUP;
+            if(client!=null)client.close(); // Still unbind the original client so private workers receive owner retirement.
+            /* Unproved physical/UI resources retain this owner and all charges. */
+        }
     }
 }

@@ -44,6 +44,7 @@ final class OwnedReceiveAdapter {
             storage.verifyPrepared();
             result.nativeOperation = result.captureNative(code, originConfirmed);
             final var actual = result.nativeOperation;
+            if(actual!=null)storage.bindCapturedReceive(actual);
             if (actual == null || !result.bound || actual.id() != result.nativeID
                     || actual.sinkGeneration() != result.nativeGeneration) throw refused();
         } catch (Exception | LinkageError failure) {
@@ -59,6 +60,18 @@ final class OwnedReceiveAdapter {
         return result;
     }
     ReceiveOperation capturedOperation() { return failed || !bound ? null : nativeOperation; }
+    /** The only completed local receipt handoff; transport must ACTUALLY be retired before detaching Tor. */
+    OwnedInboundStorageAdapter.StorageReceipt completedReceipt() throws IOException {
+        worker();
+        final ReceiveOperation actual;final OwnedInboundStorageAdapter.StorageReceipt exact;
+        synchronized(this) {
+            if(failed || fenced || !bound || receipt==null || !drained || !actorsDrained)throw refused();
+            actual=nativeOperation;exact=receipt;
+        }
+        if(actual==null || actual.id()!=nativeID || actual.sinkGeneration()!=nativeGeneration || !actual.retired())throw refused();
+        storage.retireReceiveRoute(actual,exact);
+        return storage.currentReceipt();
+    }
     boolean constructionFailed() { return failed; }
     private native ReceiveOperation captureNative(String code, boolean originConfirmed) throws Exception;
 

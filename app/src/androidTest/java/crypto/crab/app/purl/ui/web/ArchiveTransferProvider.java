@@ -36,6 +36,12 @@ public final class ArchiveTransferProvider extends ContentProvider {
     }
     @Override public Bundle call(String method, String arg, Bundle extras) {
         Bundle result = new Bundle();
+        if ("grant-live-export".equals(method)) getContext().grantUriPermission("crypto.crab.app.purl",
+                LiveExportProvider.tree(),android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION | android.content.Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        if ("revoke-live-export".equals(method)) getContext().revokeUriPermission(LiveExportProvider.tree(),
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+
         if ("release".equals(method)) gate.countDown();
         if ("reset".equals(method)) {
             gate.countDown(); gate = new CountDownLatch(1); opened.set(0); closed.set(0);

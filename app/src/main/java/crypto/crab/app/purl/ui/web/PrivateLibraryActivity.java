@@ -37,7 +37,9 @@ import java.util.function.Consumer;
 
 /** Native library, explicit saved selection and inert complete selected-post review. */
 public final class PrivateLibraryActivity extends AppCompatActivity {
-    private static final int IMPORT=480;
+    private static final int IMPORT=480,EXPORT_OPAQUE=481;
+    public static final String RECEIVE_LIVE="crypto.crab.app.purl.RECEIVE_LIVE";
+    private boolean receiveEntry;
     private static final String LOST="private_library_owner_was_present";
     private PrivateLibrarySession session;
     private RecyclerView rows;
@@ -49,6 +51,16 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
     private Button rawKeep;
     private TextView rawStatus;
     private boolean resumed;
+    private Button liveTorStart;
+    private TextView liveTorStatus;
+    private final crypto.crab.app.purl.tor.TorController.Listener liveReadiness=this::liveTorState;
+    private void liveTorState(crypto.crab.app.purl.tor.TorController.Snapshot snapshot) {
+        if(!isSafeContext(this) || liveTorStart==null || liveTorStatus==null)return;
+        final boolean failed=snapshot.state==crypto.crab.app.purl.tor.TorController.State.FAILED;
+        liveTorStart.setText(failed?R.string.tor_retry:R.string.live_start_tor);
+        liveTorStatus.setText(snapshot.state==crypto.crab.app.purl.tor.TorController.State.READY?getString(R.string.live_tor_ready):
+            failed?getString(R.string.live_tor_unavailable):snapshot.generation>0?getString(R.string.live_tor_wait):"");
+    }
     private AlertDialog confirmation;
     private Child child;
     private final class Child {
@@ -64,7 +76,7 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
     @Override protected void attachBaseContext(Context base){super.attachBaseContext(updateBaseContextLocale(base));}
     @Override public void onCreate(@Nullable Bundle state) {
         super.onCreate(state);ScreenCapturePolicy.attachActivity(this);setContentView(R.layout.private_library_activity);
-        language=SharedPreferencesUtils.getAppLanguage(this);
+        language=SharedPreferencesUtils.getAppLanguage(this);receiveEntry=state==null && getIntent().getBooleanExtra(RECEIVE_LIVE,false);
         rows=findViewById(R.id.library_rows);rows.setLayoutManager(new LinearLayoutManager(this));
         final var root=findViewById(R.id.library_main);
         ViewCompat.setOnApplyWindowInsetsListener(root,(view,insets)->{
@@ -84,10 +96,11 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
     }
     @Override public Object onRetainCustomNonConfigurationInstance(){return session;}
     @Override protected void onSaveInstanceState(Bundle state){state.putBoolean(LOST,true);super.onSaveInstanceState(state);}
+    @Override protected void onStart(){super.onStart();crypto.crab.app.purl.tor.TorController.get(this).addListener(liveReadiness);}
     @Override protected void onResume(){
         super.onResume();resumed=true;if(language!=null && !language.equals(SharedPreferencesUtils.getAppLanguage(this)))recreate();
     }
-    @Override protected void onStop(){resumed=false;dismissConfirmation();cancelChild();if(rawLinks!=null)rawLinks.dismiss();super.onStop();}
+    @Override protected void onStop(){crypto.crab.app.purl.tor.TorController.get(this).removeListener(liveReadiness);resumed=false;dismissConfirmation();cancelChild();if(rawLinks!=null)rawLinks.dismiss();super.onStop();}
     @Override protected void onDestroy(){
         clearViews();if(session!=null){session.detach(changed);if(!isChangingConfigurations())session.close();}super.onDestroy();
     }
@@ -98,6 +111,7 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
     }
     private void back(){
         if(session==null){finish();return;}
+        if(session.state==PrivateLibrarySession.State.LIVE){session.leaveLive();return;}
         if(session.busy){if(!session.committing())session.cancel();return;}
         if(session.state==PrivateLibrarySession.State.LIBRARY || session.state==PrivateLibrarySession.State.UNAVAILABLE){finish();return;}
         if(session.kept){session.backToLibrary();return;}
@@ -126,18 +140,22 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
     }
     @Override protected void onActivityResult(int request,int result,@Nullable Intent data){
         super.onActivityResult(request,result,data);
+        if(request==EXPORT_OPAQUE && session!=null && session.picker){session.picker=false;
+            if(result==RESULT_OK && data!=null && data.getData()!=null)session.exportOpaque(data.getData());else render();return;}
         if(request!=IMPORT || session==null || !session.picker)return;
         session.picker=false;if(result==RESULT_OK && data!=null && data.getData()!=null){lost=false;session.importSaved(data.getData());}else render();
     }
     private void clearViews(){
-        dismissConfirmation();cancelChild();if(rawLinks!=null){rawLinks.replace(null);rawLinks=null;}rawKeep=null;rawStatus=null;
+        liveTorStart=null;liveTorStatus=null;dismissConfirmation();cancelChild();if(rawLinks!=null){rawLinks.replace(null);rawLinks=null;}rawKeep=null;rawStatus=null;
         if(rawRenderer!=null)try{rawRenderer.destroy();rawRenderer=null;}
         catch(java.io.IOException|RuntimeException failure){if(session!=null)session.rendererRetirementFailed();}
         if(adapter==null)return;rendering=true;
         try{adapter.clear();rows.setAdapter(null);rows.getRecycledViewPool().clear();adapter=null;}finally{rendering=false;}
     }
     private void render(){
-        if(session==null || !isSafeContext(this))return;clearViews();rendering=true;
+        if(session==null || !isSafeContext(this))return;
+        if(receiveEntry && !session.busy && session.state==PrivateLibrarySession.State.LIBRARY){receiveEntry=false;session.openLive(true);return;}
+        clearViews();rendering=true;
         try{adapter=new Rows();rows.setAdapter(adapter);findViewById(R.id.library_back).setEnabled(!session.committing());}
         finally{rendering=false;}
     }
@@ -190,7 +208,7 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
     }
     private final class Rows extends RecyclerView.Adapter<Rows.Holder> {
         final List<Holder> holders=new ArrayList<>();
-        final PrivateLibrarySession.State mode=session.busy?PrivateLibrarySession.State.WORKING:session.state;
+        final PrivateLibrarySession.State mode=session.liveRunning?PrivateLibrarySession.State.LIVE:session.busy?PrivateLibrarySession.State.WORKING:session.state;
         final int selected=mode==PrivateLibrarySession.State.SELECT?session.draft.count():0;
         final int candidates=mode==PrivateLibrarySession.State.SELECT?session.draft.candidates().size():0;
         final class Holder extends RecyclerView.ViewHolder {
@@ -236,7 +254,7 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
             h.text(R.string.library_not_scanned);h.text(R.string.library_private_notice);
             final var status=session.status;if(status!=null){h.text(getString(R.string.library_quota,status.pending(),status.kept(),status.items()));if(status.tombstones()>0)h.text(getString(R.string.library_pending_cleanup,status.tombstones()));}
             switch(mode){
-                case LIBRARY->{h.text(R.string.library_intro);h.action(R.id.library_import,R.string.library_import,PrivateLibraryActivity.this::picker);h.action(R.id.library_refresh,R.string.library_refresh,()->{lost=false;session.reload();});if(session.items.isEmpty())h.text(R.string.library_empty);}
+                case LIBRARY->{h.action(R.id.live_receive,R.string.live_receive,()->session.openLive(true));h.text(R.string.library_intro);h.action(R.id.library_import,R.string.library_import,PrivateLibraryActivity.this::picker);h.action(R.id.library_refresh,R.string.library_refresh,()->{lost=false;session.reload();});if(session.items.isEmpty())h.text(R.string.library_empty);}
                 case CHOICE->{h.text(R.string.library_select_notice);h.action(R.id.library_choose_post,R.string.library_choose_post,session::selectSaved);
                     h.action(R.id.library_choose_raw,R.string.library_choose_raw,session::previewRaw);h.action(R.id.library_delete,R.string.library_delete_pending,session::delete);}
                 case SELECT->{h.text(R.string.library_select_notice);h.text(getString(R.string.library_count,selected,candidates));
@@ -249,8 +267,14 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
                     metadata(h,R.string.library_source,session.description.source());metadata(h,R.string.library_author,session.description.author());metadata(h,R.string.library_date,session.description.date());
                     final var keep=button(R.id.library_keep,session.kept?R.string.library_kept:R.string.library_keep,session::keep);keep.setEnabled(!session.kept);h.add(keep);
                     h.action(R.id.library_delete,session.kept?R.string.library_delete:R.string.library_delete_pending,PrivateLibraryActivity.this::delete);
+                    h.action(R.id.live_send,R.string.live_send,()->session.openLive(false));
                     if(session.original!=null)h.action(R.id.library_edit,R.string.library_edit,session::selectSaved);}
                 case RAW->rawHeader(h);
+                case LIVE->liveHeader(h);
+                case OPAQUE->{h.text(R.string.live_received);h.text(R.string.live_opaque);h.text(getString(R.string.live_bytes,session.item.length()));
+                    if(session.opaqueSaved)h.text(R.string.live_saved);
+                    h.action(R.id.live_save,R.string.live_save,PrivateLibraryActivity.this::exportOpaque);
+                    h.action(R.id.library_delete,R.string.library_delete_pending,session::delete);}
                 default->{}
             }
         }
@@ -295,10 +319,74 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
         }
         private void rawHeader(Holder h){renderRaw(h);}
     }
+    private void liveHeader(Rows.Holder h) {
+        h.text(session.liveReceive?R.string.live_receive:R.string.live_send);h.text(R.string.live_notice);h.text(R.string.live_server_notice);
+        final var servers=session.liveServers;
+        if(servers!=null)h.text(getString(R.string.live_servers,servers.mailboxUrl(),(servers.fileRelay().host().contains(":")?"["+servers.fileRelay().host()+"]":servers.fileRelay().host()),servers.fileRelay().port()));
+        h.text(session.liveTor?R.string.live_tor:R.string.live_direct);
+        if(session.liveRouteUnavailable)h.text(R.string.live_tor_unavailable);
+        if(session.liveRunning){
+            if(!session.liveCode.isEmpty()){final var code=text(session.liveCode);code.setId(R.id.live_code);h.add(code);}
+            if(!session.liveOffer.isEmpty()){
+                h.text(getString(R.string.live_offer,session.liveOffer,session.liveTotal));
+                h.action(R.id.live_accept,R.string.live_accept,()->session.decideLive(2));
+                h.action(R.id.live_decline,R.string.live_decline,()->session.decideLive(3));
+            }
+            h.text(getString(R.string.live_progress,session.liveProgress,session.liveTotal));
+            if(session.liveDeadline>0)h.text(getString(R.string.live_expiry,Math.max(0,(session.liveDeadline-android.os.SystemClock.elapsedRealtime()+999)/1000)));
+            h.action(R.id.library_cancel,R.string.library_cancel,session::cancel);return;
+        }
+        if(session.liveDone){h.text(switch(session.liveEnd){case ACK->R.string.live_ack;case DECLINED->R.string.live_declined;case CANCELLED->R.string.library_cancelled;
+            case REFUSED->R.string.live_refused;case EXPIRED->R.string.live_expired;case ROUTE_LOST->R.string.live_tor_unavailable;default->R.string.live_failed;});h.action(R.id.live_back,R.string.close,session::leaveLive);return;}
+        if(!session.liveReceive){h.text(kind(session.item));h.text(getString(R.string.live_bytes,session.liveTotal));
+            if(session.item.kind()==OwnedLibraryClient.Kind.RAW_PAGE)h.text(R.string.library_raw_notice);}
+        if(session.liveReceive) {
+            final var code=edit(R.id.live_code,R.string.live_code,session.liveCode,255,v->session.liveCode=v);
+            code.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            code.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);code.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);h.add(code);
+        }
+        final var tor=new android.widget.CheckBox(this);tor.setId(R.id.live_tor);tor.setText(R.string.live_tor);tor.setChecked(session.liveTor);
+        tor.setOnCheckedChangeListener((button,value)->{if(!rendering){session.liveTor=value;render();}});h.add(tor);
+        if(session.liveTor){final var controller=crypto.crab.app.purl.tor.TorController.get(this);
+            liveTorStart=button(R.id.live_start_tor,R.string.live_start_tor,()->{
+                if(controller.snapshot().state==crypto.crab.app.purl.tor.TorController.State.FAILED)controller.retry();else controller.start();});
+            h.add(liveTorStart);liveTorStatus=text("");h.add(liveTorStatus);liveTorState(controller.snapshot());}
+        final var consent=new android.widget.CheckBox(this);consent.setId(R.id.live_consent);consent.setText(session.liveReceive?R.string.live_origin:R.string.live_private);
+        consent.setChecked(session.liveConsent);consent.setOnCheckedChangeListener((button,value)->{if(!rendering)session.liveConsent=value;});h.add(consent);
+        h.action(R.id.live_start,session.liveReceive?R.string.live_connect:R.string.live_create,PrivateLibraryActivity.this::confirmLive);
+        final var later=button(R.id.live_later,R.string.live_later,()->{});later.setEnabled(false);h.add(later);h.text(R.string.live_later_notice);
+        h.action(R.id.live_back,R.string.close,session::leaveLive);
+    }
+    private void confirmLive() {
+        if(session.busy || !session.liveConsent || session.state!=PrivateLibrarySession.State.LIVE)return;
+        try{session.liveServers.requireRoute(session.liveTor);if(session.liveTor)session.liveReady=crypto.crab.app.purl.tor.TorController.get(this).requireReadyRoute();}
+        catch(Exception missing){session.liveRouteUnavailable=true;render();return;}
+        final boolean tor=session.liveTor;final String code=session.liveCode;final long generation=session.actionGeneration();final var servers=session.liveServers;
+        final String message=getString(R.string.live_servers,servers.mailboxUrl(),(servers.fileRelay().host().contains(":")?"["+servers.fileRelay().host()+"]":servers.fileRelay().host()),servers.fileRelay().port())+"\n"
+            +getString(tor?R.string.live_tor:R.string.live_direct)+"\n"+getString(R.string.live_bytes,session.liveTotal)+"\n"+getString(R.string.library_not_scanned)
+            +(session.liveReceive?"":"\n"+kind(session.item));
+        final var dialog=new AlertDialog.Builder(this).setMessage(message).setPositiveButton(session.liveReceive?R.string.live_connect:R.string.live_create,(d,w)->{
+            if(d!=confirmation || !confirmation.isShowing() || !isSafeContext(this) || session.busy || generation!=session.actionGeneration()
+                    || session.liveTor!=tor || !session.liveCode.equals(code) || session.liveServers!=servers)return;
+            confirmation=null;session.startLive();
+        }).setNegativeButton(android.R.string.cancel,null).create();
+        dismissConfirmation();confirmation=dialog;dialog.setOnDismissListener(d->{if(d==confirmation)confirmation=null;});ScreenCapturePolicy.showDialog(dialog,this);
+    }
+    private void exportOpaque() {
+        if(session.busy || session.picker || session.state!=PrivateLibrarySession.State.OPAQUE)return;
+        final var dialog=new AlertDialog.Builder(this).setMessage(R.string.live_export_warning).setPositiveButton(R.string.live_save,(d,w)->{
+            if(d!=confirmation || !confirmation.isShowing() || session.busy || !isSafeContext(this))return;
+            confirmation=null;session.picker=true;
+            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),EXPORT_OPAQUE);}
+            catch(android.content.ActivityNotFoundException missing){session.picker=false;session.notice=PrivateLibrarySession.Notice.PROVIDER;render();}
+        }).setNegativeButton(android.R.string.cancel,null).create();
+        dismissConfirmation();confirmation=dialog;dialog.setOnDismissListener(d->{if(d==confirmation)confirmation=null;});ScreenCapturePolicy.showDialog(dialog,this);
+    }
     private void renderRaw(Rows.Holder h){
         h.text(R.string.library_raw_notice);
         rawKeep=button(R.id.library_keep,session.kept?R.string.library_kept:R.string.library_keep,session::keep);
         rawKeep.setEnabled(!session.kept && session.rawReady);h.add(rawKeep);
+        final var send=button(R.id.live_send,R.string.live_send,()->session.openLive(false));send.setEnabled(session.rawReady);h.add(send);
         h.action(R.id.library_delete,session.kept?R.string.library_delete:R.string.library_delete_pending,this::delete);
         final var links=button(R.id.archive_links,R.string.archive_links,()->{});h.add(links);
         final var status=text("");status.setId(R.id.archive_links_status);h.add(status);
@@ -311,7 +399,7 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
         try {
             if(rawRenderer!=null)throw new java.io.IOException("Previous raw renderer remains owned");
             rawRenderer=new RawPageRenderer(this,session.raw,ready->{
-                session.rawReady=ready;
+                session.rawReady=ready;send.setEnabled(ready && !session.busy);
                 if(rawKeep!=null)rawKeep.setEnabled(ready && !session.kept && !session.busy);
                 if(rawStatus!=null)rawStatus.setText(ready?"":getString(rawRenderer!=null && rawRenderer.limited()?R.string.library_limit_error:R.string.library_raw_display_error));
             });

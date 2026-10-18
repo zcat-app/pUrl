@@ -119,3 +119,13 @@ endif
 LOCAL_LDFLAGS := -Wl,-z,defs,-z,relro,-z,now,-z,noexecstack -Wl,-z,max-page-size=16384,-z,common-page-size=16384
 LOCAL_CFLAGS += -DPURL_UI_PROCESS=\"crypto.crab.app.purl\"
 include $(BUILD_SHARED_LIBRARY)
+
+include $(CLEAR_VARS)
+LOCAL_MODULE := purl_owned_transfer
+LOCAL_SRC_FILES := owned_transfer_guard.c
+LOCAL_CFLAGS := -std=c11 -D_GNU_SOURCE -O2 -Wall -Wextra -Werror -fvisibility=hidden -fstack-protector-strong
+ifeq ($(TARGET_ARCH_ABI),arm64-v8a)
+LOCAL_CFLAGS += -mno-outline-atomics
+endif
+LOCAL_LDFLAGS := -Wl,-z,defs,-z,relro,-z,now,-z,noexecstack -Wl,-z,max-page-size=16384,-z,common-page-size=16384
+include $(BUILD_SHARED_LIBRARY)

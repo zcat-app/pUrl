@@ -23,6 +23,8 @@ final class OwnedTransferBinding implements ServiceConnection {
     private IBinder endpoint;
     private volatile boolean dead;
     private boolean attempted, bound;
+    private boolean routeMetadataAttempted;
+    private volatile boolean routeMetadataAdmitted;
     private volatile OwnedContentStore.WorkerIdentity identity;
     private final Binder witness;
     private volatile crypto.crab.app.purl.live.OwnedProcessObserver workspaceObserver;
@@ -95,8 +97,8 @@ final class OwnedTransferBinding implements ServiceConnection {
             try {
                 data.writeInt(OwnedTransferService.MAGIC); job.write(data); data.writeStrongBinder(witness);
                 if(dead || endpoint==null || !endpoint.transact(identifyCode(),data,reply,0)
-                        || reply.hasFileDescriptors() || reply.dataSize()!=8 || reply.readInt()!=OwnedTransferService.MAGIC
-                        || reply.readInt()!=1) throw new IOException("Transfer handshake refused");
+                        || reply.hasFileDescriptors() || reply.dataSize()!=12 || reply.readInt()!=OwnedTransferService.MAGIC
+                        || reply.readInt()!=1 || reply.readInt()!=10) throw new IOException("Transfer handshake refused");
             } finally { data.recycle(); reply.recycle(); }
             synchronized(this) {
                 if(dead || identity==null || identity.pid==Process.myPid()) throw new IOException("Transfer identity unavailable");
@@ -133,6 +135,10 @@ final class OwnedTransferBinding implements ServiceConnection {
     /** Dispatch acknowledgment only; not successful native factory/reader/transport or release. */
     void prepare(IBinder source,IBinder token,long high,long low,long storagePid,
             String mailbox,String relay,String port,String name) throws IOException {
+        prepare(source,token,high,low,storagePid,mailbox,relay,port,name,0,null,null);
+    }
+    void prepare(IBinder source,IBinder token,long high,long low,long storagePid,String mailbox,String relay,String port,String name,
+            int route,IBinder routeEndpoint,IBinder routeOwner) throws IOException {
         final var data=Parcel.obtain(); final var reply=Parcel.obtain();
         try {
             if(job.incoming)throw new IOException("Incoming binding has no Source grant");
@@ -140,7 +146,8 @@ final class OwnedTransferBinding implements ServiceConnection {
             data.writeInt(OwnedTransferService.MAGIC); job.write(data);
             data.writeStrongBinder(source); data.writeStrongBinder(token);
             data.writeLong(high); data.writeLong(low); data.writeLong(storagePid);
-            data.writeInt(0); data.writeString(mailbox); data.writeString(relay); data.writeString(port); data.writeString(name);
+            data.writeInt(route); data.writeString(mailbox); data.writeString(relay); data.writeString(port); data.writeString(name);
+            if(route==1){data.writeStrongBinder(routeEndpoint);data.writeStrongBinder(routeOwner);}
             if(data.dataSize()>OwnedTransferService.MAX_REQUEST || dead || endpoint==null
                     || !endpoint.transact(OwnedTransferService.PREPARE,data,reply,0) || reply.hasFileDescriptors()
                     || reply.dataSize()!=8 || reply.readInt()!=OwnedTransferService.MAGIC || reply.readInt()!=1)
@@ -165,11 +172,17 @@ final class OwnedTransferBinding implements ServiceConnection {
         finally {data.recycle();reply.recycle();}
     }
     void prepareReceiveStorage(String mailbox,String relay,String port,IBinder storage,IBinder token,UUID owner,OwnedContentJournal.ProcessIdentity storageIdentity) throws IOException {
+        prepareReceiveStorage(mailbox,relay,port,storage,token,owner,storageIdentity,0,null,null);
+    }
+    void prepareReceiveStorage(String mailbox,String relay,String port,IBinder storage,IBinder token,UUID owner,
+            OwnedContentJournal.ProcessIdentity storageIdentity,int route,IBinder routeLease,IBinder routeOwner) throws IOException {
         final var data=Parcel.obtain();final var reply=Parcel.obtain();
         try {
-            if(!job.incoming || storage==null || token==null || owner==null)throw new IOException("Incoming storage authority absent");
+            if(route<0 || route>1 || route==0 && (routeLease!=null || routeOwner!=null)
+                    || route==1 && (routeLease==null || routeOwner==null)
+                    || !job.incoming || storage==null || token==null || owner==null)throw new IOException("Incoming storage authority absent");
             workspace.begin();data.writeInt(OwnedTransferService.MAGIC);job.write(data);
-            data.writeInt(0);data.writeString(mailbox);data.writeString(relay);data.writeString(port);
+            data.writeInt(route);data.writeString(mailbox);data.writeString(relay);data.writeString(port);
             data.writeStrongBinder(storage);data.writeStrongBinder(token);
             data.writeLong(owner.getMostSignificantBits());data.writeLong(owner.getLeastSignificantBits());
             final var original=identity;
@@ -177,12 +190,85 @@ final class OwnedTransferBinding implements ServiceConnection {
                     || !storageIdentity.boot.equals(job.boot))throw new IOException("Original process identity absent");
             data.writeLong(storageIdentity.pid);data.writeLong(storageIdentity.startTicks);data.writeLong(Process.myUid());
             data.writeLong(original.pid);data.writeLong(original.startTicks);data.writeLong(Process.myUid());
+            if(route==1){data.writeStrongBinder(routeLease);data.writeStrongBinder(routeOwner);}
             if(data.dataSize()>OwnedTransferService.MAX_REQUEST || dead || endpoint==null
                     || !endpoint.transact(OwnedTransferService.PREPARE_RECEIVE_STORAGE,data,reply,0) || reply.hasFileDescriptors()
                     || reply.dataSize()!=8 || reply.readInt()!=OwnedTransferService.MAGIC || reply.readInt()!=1)
                 throw new IOException("Incoming storage dispatch refused");
         } catch(Exception | LinkageError failed) {dead=true;requestRetirement();throw new IOException("Incoming storage preparation failed",failed);}
         finally {data.recycle();reply.recycle();}
+    }
+    /** Original CONTROL only: fixed route backing before any main lease construction. No workspace begin. */
+    void reserveReceiveRoute() throws IOException {
+        if(routeMetadataAttempted)throw new IOException("Route metadata already attempted");
+        routeMetadataAttempted=true;
+        final var data=Parcel.obtain();final var reply=Parcel.obtain();
+        try {
+            data.writeInt(OwnedTransferService.MAGIC);job.write(data);
+            if(dead || endpoint==null || !endpoint.transact(OwnedTransferService.RESERVE_RECEIVE_ROUTE,data,reply,0)
+                    || reply.hasFileDescriptors() || reply.dataSize()!=8 || reply.readInt()!=OwnedTransferService.MAGIC || reply.readInt()!=1)
+                throw new IOException("Original route metadata refused");
+            routeMetadataAdmitted=true;
+        } catch(Exception | LinkageError failed) {dead=true;requestRetirement();throw new IOException("Route admission failed");}
+        finally {data.recycle();reply.recycle();}
+    }
+    synchronized boolean routeMetadataCurrent(OwnedContentJournal.Worker exact) {
+        return routeMetadataAdmitted && matches(exact) && !workspace.current();
+    }
+    void writeIncomingIdentity(Parcel reply) throws IOException {
+        final var actual=identity;
+        if(!job.incoming || dead || !routeMetadataAdmitted || actual==null)throw new IOException("Original route identity absent");
+        job.write(reply);reply.writeLong(actual.incarnation.getMostSignificantBits());reply.writeLong(actual.incarnation.getLeastSignificantBits());
+    }
+    OwnedTransferService.Job liveJob(){return job;}
+    void revokeLive() {
+        final var remote=endpoint;if(remote==null)return;
+        final var data=Parcel.obtain();
+        try{data.writeInt(OwnedTransferService.MAGIC);data.writeStrongBinder(witness);job.write(data);
+            remote.transact(OwnedTransferService.REVOKE_LIVE,data,null,IBinder.FLAG_ONEWAY);}
+        catch(Exception|LinkageError retained){/* Original reservation remains; ordinary worker observes retirement. */}
+        finally{data.recycle();}
+    }
+    void liveIdentity(java.io.DataOutputStream out) throws IOException {
+        final var actual=identity;if(dead || actual==null)throw new IOException("No original transfer identity");
+        out.writeBoolean(job.incoming);
+        for(final var id:new UUID[]{job.job,job.boot,actual.incarnation}){out.writeLong(id.getMostSignificantBits());out.writeLong(id.getLeastSignificantBits());}
+        for(final long n:new long[]{job.worker,job.operation,job.generation,job.source,job.length})out.writeLong(n);
+        out.write(job.digest);
+    }
+    record LiveFacts(boolean prepared,boolean fenced,int outcome,boolean retired,long progress,long total,String code,String name,long deadline,boolean canStop) { }
+    LiveFacts live(int command,String code) throws IOException {return live(command,code,0);}
+    LiveFacts live(int command,String code,long deadline) throws IOException {
+        final var request=Parcel.obtain();final var reply=Parcel.obtain();
+        try {
+            request.writeInt(OwnedTransferService.MAGIC);request.writeInt(command);request.writeString(code);request.writeLong(deadline);
+            if(dead || endpoint==null || !endpoint.transact(OwnedTransferService.LIVE,request,reply,0)
+                    || reply.hasFileDescriptors() || reply.dataSize()>2048 || reply.readInt()!=OwnedTransferService.MAGIC)
+                throw new IOException("Live control unavailable");
+            final var result=new LiveFacts(reply.readInt()==1,reply.readInt()==1,reply.readInt(),reply.readInt()==1,
+                    reply.readLong(),reply.readLong(),reply.readString(),reply.readString(),reply.readLong(),reply.readInt()==1);
+            if(reply.dataAvail()!=0)throw new IOException("Trailing live facts");return result;
+        }catch(RemoteException failure){throw new IOException("Live owner unavailable",failure);}
+        finally{request.recycle();reply.recycle();}
+    }
+    void awaitRetirement(OwnedContentJournal.Worker exact,boolean successful) throws IOException {
+        if(identity==null || identity.pid!=exact.pid || identity.startTicks!=exact.startTicks || !identity.incarnation.equals(exact.incarnation))
+            throw new IOException("Different transfer retirement owner");
+        if(successful) {
+            if(!live(6,"").retired())throw new IOException("Original native retirement absent");
+            if(bound){context.unbindService(this);bound=false;}
+        } else requestRetirement();
+        final long deadline=android.os.SystemClock.elapsedRealtime()+30000;
+        while(android.os.SystemClock.elapsedRealtime()<deadline) {
+            if(!bound && dead)try {
+                android.system.Os.kill((int)exact.pid,0);
+            }catch(android.system.ErrnoException absent){
+                if(absent.errno==android.system.OsConstants.ESRCH)return;
+                throw new IOException("Transfer retirement observation refused",absent);
+            }
+            try{Thread.sleep(25);}catch(InterruptedException interrupted){Thread.currentThread().interrupt();throw new IOException("Transfer retirement interrupted",interrupted);}
+        }
+        throw new IOException("Transfer retirement unavailable");
     }
     private int identifyCode() { return job.incoming?OwnedTransferService.RECEIVE_IDENTIFY:OwnedTransferService.IDENTIFY; }
     /** Fence new work, retaining the original binding for exact terminal Source_CANCEL/OBSERVE. */

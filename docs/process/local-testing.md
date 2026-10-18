@@ -581,3 +581,24 @@ retirement is added. A second visible screen must receive the existing recoverab
 conflict without preparation/Load, then join the same active preparation explicitly
 before readiness. Both holds always release; the earlier close/return/rejoin/shared
 Stop coverage remains in that exact method.
+
+## Explicit live-transfer functional checks
+
+`scripts/test-local.sh --live-delivery` builds the ordinary APK/test APK and a small
+synthetic Linux counterpart before starting its owned emulator. Export
+`ORG_GRADLE_PROJECT_purlGoPath` as the same pinned Go1.26.9 SDK root used by the native
+build. The profile requires public network access to the official mailbox/transit
+servers and real native Tor for its Tor cases. It selects exactly the six
+`LiveDeliveryDeviceTest` methods, excludes no failure/skip, and allows25 minutes for
+the combined functional/deadline cases, including the actual five-minute held-main
+case. Its total build/boot/test scope is35 minutes; memory/CPU/lock guards and
+individual product deadlines remain unchanged.
+
+The temporary counterpart exists only during that run. Codes remain in private
+pipes and transient app-cache controls; retained host results contain synthetic
+length/SHA/ACK/admitted-socket-closure observations. Counterpart-local cancellation
+is reported separately and never stands in for app retirement or peer notification.
+The profile adds no diagnostic source overlay, product listener, scanner or automatic
+retry. Preserve failed results; inspect a causal failure before another attempt.
+Physical-device checks use the same ordinary APK/tests and equivalent bounded host
+controls, selecting the exact authorized serial and preserving data/settings.

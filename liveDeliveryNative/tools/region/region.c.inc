@@ -152,3 +152,61 @@ int32_t purl_receive_event(int32_t refnum, int32_t command, int64_t operation, i
  go_seq_pop_local_frame(env);
  return result;
 }
+
+// Private original Send activation only; no generated/public bound Start API.
+JNIEXPORT jint JNICALL
+Java_crypto_crab_app_purl_live_OwnedTransferService_00024SendOwner_startNative(JNIEnv *env, jobject adapter) {
+ jclass expected = (*env)->FindClass(env, "crypto/crab/app/purl/live/OwnedTransferService$SendOwner");
+ jclass actual = (*env)->GetObjectClass(env, adapter);
+ if (expected == NULL || actual == NULL || !(*env)->IsSameObject(env, expected, actual)) return 0;
+ jfieldID client_field = (*env)->GetFieldID(env, actual, "nativeClient", "Ldeliverycore/Client;");
+ jfieldID operation_field = (*env)->GetFieldID(env, actual, "nativeOperation", "Ldeliverycore/SendOperation;");
+ jfieldID facts_field = (*env)->GetFieldID(env, actual, "identity", "[J");
+ jfieldID job_field = (*env)->GetFieldID(env, actual, "jobID", "Ljava/lang/String;");
+ if (client_field == NULL || operation_field == NULL || facts_field == NULL || job_field == NULL) return 0;
+ jobject client = (*env)->GetObjectField(env, adapter, client_field);
+ jobject operation = (*env)->GetObjectField(env, adapter, operation_field);
+ jlongArray identity = (*env)->GetObjectField(env, adapter, facts_field);
+ jstring job = (*env)->GetObjectField(env, adapter, job_field);
+ if (client == NULL || operation == NULL || identity == NULL || job == NULL || (*env)->ExceptionCheck(env)) return 0;
+ if ((*env)->GetArrayLength(env, identity) != 7 || (*env)->GetStringLength(env, job) != 36) return 0;
+ jlong captured[7]; int64_t facts[7]; jchar characters[36]; uint8_t job_bytes[36];
+ (*env)->GetLongArrayRegion(env, identity, 0, 7, captured);
+ (*env)->GetStringRegion(env, job, 0, 36, characters);
+ if ((*env)->ExceptionCheck(env)) return 0;
+ for (int i = 0; i < 7; i++) facts[i] = (int64_t)captured[i];
+ for (int i = 0; i < 36; i++) { if (characters[i] > 127) return 0; job_bytes[i] = (uint8_t)characters[i]; }
+ int32_t client_ref = go_seq_to_refnum_go(env, client);
+ int32_t operation_ref = go_seq_to_refnum_go(env, operation);
+ int32_t adapter_ref = go_seq_to_refnum(env, adapter);
+ if ((*env)->ExceptionCheck(env)) return 0;
+ int32_t error_ref = purl_send_start(client_ref, operation_ref, adapter_ref, facts, job_bytes);
+ jobject exception = go_seq_from_refnum(env, error_ref, proxy_class__error, proxy_class__error_cons);
+ go_seq_maybe_throw_exception(env, exception);
+ return exception == NULL && !(*env)->ExceptionCheck(env) ? 1 : 0;
+}
+
+int32_t purl_send_matches(int32_t adapter_ref, int32_t source_ref, int32_t events_ref) {
+ JNIEnv *env = go_seq_push_local_frame(8);
+ // Consume all three positive transit refs even on refusal. No global/reference
+ // retention, callback owner, foreign object factory or worker FindClass is added.
+ jobject adapter = go_seq_from_refnum(env, adapter_ref, NULL, NULL);
+ jobject source = go_seq_from_refnum(env, source_ref, NULL, NULL);
+ jobject events = go_seq_from_refnum(env, events_ref, NULL, NULL);
+ int32_t matched = 0;
+ if (adapter != NULL && source != NULL && events != NULL && !(*env)->ExceptionCheck(env)) {
+  jclass clazz = (*env)->GetObjectClass(env, adapter);
+  jfieldID field = clazz == NULL ? NULL : (*env)->GetFieldID(env, clazz, "source", "Lcrypto/crab/app/purl/live/OwnedSourceAdapter;");
+  jmethodID verify = clazz == NULL ? NULL : (*env)->GetMethodID(env, clazz, "verifyStartBoundary", "()V");
+  if (field != NULL && verify != NULL) {
+   jobject original_source = (*env)->GetObjectField(env, adapter, field);
+   if ((*env)->IsSameObject(env, adapter, events) && (*env)->IsSameObject(env, original_source, source)) {
+    (*env)->CallVoidMethod(env, adapter, verify);
+    if (!(*env)->ExceptionCheck(env)) matched = 1;
+   }
+  }
+ }
+ if (go_seq_get_exception(env) != NULL) matched = 0;
+ go_seq_pop_local_frame(env);
+ return matched;
+}

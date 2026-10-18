@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_send">Odeslat živě</string>
+    <string name="live_receive">Přijmout živě</string>
+    <string name="live_notice">Oba účastníci musí zůstat aktivní. Soukromý kód umožňuje přístup komukoli, kdo jej zná; nepotvrzuje totožnost osoby. Bez automatického opakování.</string>
+    <string name="live_server_notice">Schránka používá TLS se systémovou důvěrou. Souborové relé používá šifrovaný protokol Wormhole bez vnějšího certifikátu TLS. Oba účastníci musí samostatně nastavit stejné vlastní servery.</string>
+    <string name="live_servers">Schránka: %1$s\nSouborové relé: %2$s:%3$d</string>
+    <string name="live_tor">Tor</string>
+    <string name="live_direct">Přímo</string>
+    <string name="live_tor_unavailable">Potvrzená trasa Tor není dostupná. Počkejte na připravenost a znovu potvrďte; přímé spojení ji nenahradí.</string>
+    <string name="live_bytes">%1$d bajtů</string>
+    <string name="live_code">Kód Wormhole</string>
+    <string name="live_private">Tento nový kód soukromě sdělím zamýšlenému příteli.</string>
+    <string name="live_origin">Tento kód jsem soukromě obdržel od zamýšleného odesílatele.</string>
+    <string name="live_create">Potvrdit a vytvořit kód</string>
+    <string name="live_connect">Potvrdit a připojit</string>
+    <string name="live_later">Přijmout později</string>
+    <string name="live_later_notice">Pozdější příjem není dostupný. Oba účastníci musí být aktivní.</string>
+    <string name="live_offer">Neověřený název: %1$s\nOhlášená velikost: %2$d bajtů</string>
+    <string name="live_accept">Přijmout</string>
+    <string name="live_decline">Odmítnout</string>
+    <string name="live_progress">%1$d / %2$d bajtů</string>
+    <string name="live_expiry">Platnost skončí za %1$d sekund</string>
+    <string name="live_ack">Transport potvrzen. Protistrana potvrdila přenesené bajty; nejde o potvrzení uložení, kontroly ani Ponechat.</string>
+    <string name="live_received">Přijato místně. Uložené bajty a potvrzení jejich uzavření a zápisu byly ověřeny.</string>
+    <string name="live_failed">Živý přenos skončil bez úspěšného přijetí. Začněte znovu výslovně s novým kódem.</string>
+    <string name="live_opaque">Neprůhledný soubor. Nekontrolováno. Bez náhledu, rozbalení, instalace nebo uložení do knihovny.</string>
+    <string name="live_save">Uložit do Stažených…</string>
+    <string name="live_saved">Nová externí kopie byla úspěšně zapsána a uzavřena.</string>
+    <string name="live_export_warning">Nekontrolováno. Jiná aplikace může při pozdějším otevření zpracovat škodlivý obsah. Zvolte složku pro nový soubor s vygenerovaným názvem; existující soubory nebudou přepsány. Neúspěšná nebo zrušená kopie může zanechat neúplný externí soubor.</string>
+    <string name="live_start_tor">Spustit Tor</string>
+    <string name="live_declined">Nabídka odmítnuta. Žádná data nebyla přijata.</string>
+    <string name="live_expired">Platnost živé relace skončila. Začněte znovu výslovně s novým kódem.</string>
+    <string name="live_refused">Přijato místně, ale ověření obsahu selhalo. Náhled ani Ponechat nebyly povoleny.</string>
+    <string name="live_tor_ready">Tor je připraven. Novou živou relaci spusťte potvrzením.</string>
+    <string name="live_tor_wait">Tor se připravuje. Živá relace začne až po vašem potvrzení.</string>
+</resources>

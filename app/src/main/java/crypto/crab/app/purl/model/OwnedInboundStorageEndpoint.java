@@ -144,6 +144,13 @@ final class OwnedInboundStorageEndpoint extends Binder {
     OwnedContentStore.InboundReceipt currentStorageReceipt() {
         sameWorker();if(fenced || receipt==null)throw new IllegalStateException("No storage receipt");receipt.checkCurrent();return receipt;
     }
+    void retireAfterWorker() throws IOException {
+        sameWorker();if(!admission.tryAcquire())throw new IOException("Original storage callback still entered");
+        try {
+            if(writer!=null && !writer.actorRetired())throw new IOException("Original writer remains owned");
+            java.util.Arrays.fill(ingress,(byte)0);java.util.Arrays.fill(finishHash,(byte)0);
+        }finally{admission.release();}
+    }
     boolean successfullyDrained() {sameWorker();return !fenced && drained;}
     private void sameWorker() {if(Thread.currentThread()!=ownerThread)throw new IllegalStateException("Incoming original storage worker mismatch");}
 }

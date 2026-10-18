@@ -88,11 +88,12 @@ REQUIRED_SYMBOLS={
  'Java_deliverycore_Deliverycore__1init','Java_deliverycore_Client__1_1NewClient',
  'Java_deliverycore_Deliverycore_newPlatformClient',
  'Java_deliverycore_Client_claimPlatformWorkspace','Java_deliverycore_Client_claimPlatformReceiveWorkspace',
- 'Java_deliverycore_Client_newReceive','Java_deliverycore_ReceiveOperation_connect',
+ 'Java_deliverycore_Client_newReceive','Java_deliverycore_ReceiveOperation_connect','Java_deliverycore_ReceiveOperation_connectBefore',
  'Java_deliverycore_ReceiveOperation_receive','Java_deliverycore_ReceiveOperation_decline','Java_deliverycore_ReceiveOperation_cancel',
  'Java_deliverycore_Client_newSend','Java_deliverycore_SendOperation__1_1New','purl_Source_read_region',
  'Java_crypto_crab_app_purl_live_OwnedReceiveAdapter_captureNative',
  'purl_receive_capture','purl_receive_call','purl_receive_event',
+ 'Java_crypto_crab_app_purl_live_OwnedTransferService_00024SendOwner_startNative','purl_send_start','purl_send_matches',
 }
 def verify_symbols(text):
  # Require defined dynamic function names, not substrings or undefined references.

@@ -20,7 +20,7 @@ import static crypto.crab.app.purl.model.OwnedContentLedger.*;
 
 /** Complete bounded accounting generations. No payload strings, paths or admission receipts. */
 final class OwnedContentJournal {
-    static final int LEGACY_MAIN = 1, UNCAPPED_SERVICE = 2, CAPPED_SERVICE = 3, WORKER_SERVICE = 4, TRANSFER_SERVICE = 5, PIXEL_SERVICE = 6, INBOUND_SERVICE = 7, LIBRARY_SERVICE = 8, UI_SERVICE = 9;
+    static final int LEGACY_MAIN = 1, UNCAPPED_SERVICE = 2, CAPPED_SERVICE = 3, WORKER_SERVICE = 4, TRANSFER_SERVICE = 5, PIXEL_SERVICE = 6, INBOUND_SERVICE = 7, LIBRARY_SERVICE = 8, UI_SERVICE = 9, LIVE_SERVICE = 10;
     // Same v9 holder framing; renderer copies need a different recovery proof from filtered main-only copies.
     static final long UI_RENDERER_POLICY=0x10009L;
     static boolean uiPolicy(long value){return value==UI_SERVICE || value==UI_RENDERER_POLICY;}
@@ -249,7 +249,7 @@ final class OwnedContentJournal {
                 Arrays.copyOfRange(bytes, bodyLength, bytes.length)));
         final var in = new DataInputStream(new ByteArrayInputStream(bytes, 0, bodyLength));
         require(in.readLong() == MAGIC);
-        final int version = in.readInt(); require(version == LEGACY_MAIN || version == UNCAPPED_SERVICE || version == CAPPED_SERVICE || version == WORKER_SERVICE || version == TRANSFER_SERVICE || version == PIXEL_SERVICE || version == INBOUND_SERVICE || version == LIBRARY_SERVICE || version == UI_SERVICE);
+        final int version = in.readInt(); require(version == LEGACY_MAIN || version == UNCAPPED_SERVICE || version == CAPPED_SERVICE || version == WORKER_SERVICE || version == TRANSFER_SERVICE || version == PIXEL_SERVICE || version == INBOUND_SERVICE || version == LIBRARY_SERVICE || version == UI_SERVICE || version == LIVE_SERVICE);
         final var owner = uuid(in); final var process = uuid(in);
         final var kernel = new ProcessIdentity(uuid(in), in.readLong(), in.readLong());
         final long sequence = in.readLong();
@@ -310,7 +310,7 @@ final class OwnedContentJournal {
     }
     private static void validate(Generation g) throws IOException {
         require(g != null && (g.version == LEGACY_MAIN || g.version == UNCAPPED_SERVICE || g.version == CAPPED_SERVICE
-                || g.version == WORKER_SERVICE || g.version == TRANSFER_SERVICE || g.version == PIXEL_SERVICE || g.version == INBOUND_SERVICE || g.version == LIBRARY_SERVICE || g.version == UI_SERVICE)
+                || g.version == WORKER_SERVICE || g.version == TRANSFER_SERVICE || g.version == PIXEL_SERVICE || g.version == INBOUND_SERVICE || g.version == LIBRARY_SERVICE || g.version == UI_SERVICE || g.version == LIVE_SERVICE)
                 && g.owner != null && g.process != null && g.sequence > 0);
         require(g.kernel != null && g.kernel.boot != null && g.kernel.pid > 0 && g.kernel.startTicks > 0);
         final var s = g.state;

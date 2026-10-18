@@ -52,7 +52,9 @@ public class App extends Application {
             return;
         }
         if (crypto.crab.app.purl.live.OwnedTransferService.isTransferProcess(this)) {
-            // Private transfer preparation owns no Realm/Tor/WebView/archive initialization.
+            try { crypto.crab.app.purl.live.OwnedTransferBoundary.initialize(); }
+            catch (java.io.IOException failure) { throw new IllegalStateException("Transfer admission failed",failure); }
+            // Filter precedes any owned native authority.
             return;
         }
         if (!isMainProcess()) throw new IllegalStateException("Unknown application process");

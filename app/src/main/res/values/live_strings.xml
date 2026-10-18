@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_send">Send live</string>
+    <string name="live_receive">Receive live</string>
+    <string name="live_notice">Both peers must remain active. The private code grants access to anyone who holds it; it does not prove a person’s identity. No automatic retry.</string>
+    <string name="live_server_notice">The mailbox uses system-trusted TLS. The file relay uses the encrypted Wormhole file protocol without an outer TLS certificate. Custom peers must independently use the same servers.</string>
+    <string name="live_servers">Mailbox: %1$s\nFile relay: %2$s:%3$d</string>
+    <string name="live_tor">Tor</string>
+    <string name="live_direct">Direct</string>
+    <string name="live_tor_unavailable">The confirmed Tor route is unavailable. Wait for readiness and confirm again; there is no Direct fallback.</string>
+    <string name="live_bytes">%1$d bytes</string>
+    <string name="live_code">Wormhole code</string>
+    <string name="live_private">I will share this fresh code privately with the intended friend.</string>
+    <string name="live_origin">I received this code privately from the intended sender.</string>
+    <string name="live_create">Confirm and create code</string>
+    <string name="live_connect">Confirm and connect</string>
+    <string name="live_later">Receive later</string>
+    <string name="live_later_notice">Later receipt is unavailable. Both peers must be active.</string>
+    <string name="live_offer">Unverified filename: %1$s\nDeclared size: %2$d bytes</string>
+    <string name="live_accept">Receive</string>
+    <string name="live_decline">Decline</string>
+    <string name="live_progress">%1$d / %2$d bytes</string>
+    <string name="live_expiry">Expires in %1$d seconds</string>
+    <string name="live_ack">Transport acknowledged. The peer acknowledged the transport bytes; this does not prove saving, scanning or Keep.</string>
+    <string name="live_received">Received locally. Stored bytes and their close/commit receipt were verified.</string>
+    <string name="live_failed">The live operation ended without successful admission. Start again explicitly with a fresh code.</string>
+    <string name="live_opaque">Opaque file. Not scanned. No preview, extraction, installation or library Keep.</string>
+    <string name="live_save">Save to Downloads…</string>
+    <string name="live_saved">The new external copy was written and closed successfully.</string>
+    <string name="live_export_warning">Not scanned. Another application may process malicious content if you later open the copy. Choose a folder for a new generated file; existing files will not be overwritten. A failed or cancelled copy may leave a partial external file.</string>
+    <string name="live_start_tor">Start Tor</string>
+    <string name="live_declined">Offer declined. No payload was accepted.</string>
+    <string name="live_expired">The live session expired. Start again explicitly with a fresh code.</string>
+    <string name="live_refused">Received locally, but content admission was refused. No preview or Keep was allowed.</string>
+    <string name="live_tor_ready">Tor is ready. Confirm to start a fresh live session.</string>
+    <string name="live_tor_wait">Tor is preparing. No live session starts until you confirm.</string>
+</resources>

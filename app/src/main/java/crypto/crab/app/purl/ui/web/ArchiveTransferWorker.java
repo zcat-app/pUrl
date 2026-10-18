@@ -65,9 +65,9 @@ final class ArchiveTransferWorker {
     /** Import bounds apply while reading, before any document is rendered or parsed. */
     static void copy(Operation operation, Input source, Output destination, long limit) throws IOException {
         operation.check();
+        byte[] buffer = new byte[16 * 1024];
         try (InputStream input = requireInput(source.open());
              OutputStream output = openDestination(operation, destination)) {
-            byte[] buffer = new byte[16 * 1024];
             int count;
             long copied = 0;
             while (true) {
@@ -81,6 +81,8 @@ final class ArchiveTransferWorker {
             }
             operation.check();
             output.flush();
+        } finally {
+            java.util.Arrays.fill(buffer, (byte) 0);
         }
         operation.check(); // Close failures and cancellation cannot be reported as success.
     }

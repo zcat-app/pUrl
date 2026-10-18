@@ -65,7 +65,7 @@ explicitly changes it.
 - `app/src/test/`: JVM tests; `app/src/androidTest/`: device tests.
 - `gradle/libs.versions.toml`: dependency/plugin versions and aliases.
 - `liveDeliveryNative/`: ordinary source-built Go/JNI delivery dependency; its
-  presence does not enable Send/Receive or satisfy scanner/lifecycle admission.
+  module alone does not grant product admission; P-051 composes its original owners.
 
 ## Build and validation
 
@@ -219,7 +219,7 @@ rotation/cancellation/stale confirmations, four locales and Keep/Delete/reopen.
 final pixels. Consult P-048 for source-matched results and missing process-loss,
 backup/adverse/adjacent gates; component results do not establish full completion.
 The native preview is inert; Raw retains fixed B-4 display and explicit native Links.
-Keep no-backup ownership, v9 UI/renderer actor recovery and original worker retirement;
+Keep no-backup ownership, v9 UI/renderer actor recovery preserved by v10 and original worker retirement;
 process loss never restores a pending decision or reopens its provider.
 `OwnedIncomingPreparationTest` covers original registered CONTROL metadata and
 completion/source/stale/cancel/refusal separation. The excluded recovery profile's

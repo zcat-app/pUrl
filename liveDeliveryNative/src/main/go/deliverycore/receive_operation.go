@@ -15,6 +15,8 @@ import (
 
 const ReceiveStored int32 = 1 // local verified staging, never scan/Keep/peer ACK confirmation
 const ReceiveFailed int32 = 2
+
+const privateReceiveReadDebit int64 = 256 // cumulative per actual collect Read; shared relay framing envelope
 const ReceiveDeclined int32 = 3
 
 type ReceiveOffer struct {
@@ -70,6 +72,8 @@ type ReceiveOperation struct {
 	decided, sinkRetired, coreClosed bool
 	completed, abortRequested        bool
 	stopCalls                        int // Accepted stop/fence handoffs retain this original owner.
+	elapsedDeadline                  int64
+	elapsedNow                       func() (int64, error)
 	arena                            []byte
 }
 
@@ -96,11 +100,12 @@ func (c *Client) NewReceive(generation int64, code string, originConfirmed bool,
 	c.sendSequence++
 	ctx, cancel := context.WithCancel(context.Background())
 	l := &SendOperation{owner: c, id: c.sendSequence, ctx: ctx, cancel: cancel, done: make(chan struct{}), wake: make(chan struct{}, 1), now: time.Now}
+	configureOperationClock(l)
 	w := c.working
 	if w == nil {
 		w = newPrivateWorking()
 	}
-	o := &ReceiveOperation{lease: l, generation: generation, code: code, sink: sink, events: events, working: w, decision: make(chan bool, 1)}
+	o := &ReceiveOperation{lease: l, generation: generation, code: code, sink: sink, events: events, working: w, decision: make(chan bool, 1), elapsedNow: elapsedMilliseconds}
 	c.activeSend = l
 	return o, nil
 }
@@ -170,31 +175,61 @@ func (o *ReceiveOperation) choose(id int64, accept bool) error {
 	l := o.lease
 	l.owner.sendMu.Lock()
 	defer l.owner.sendMu.Unlock()
-	if !l.liveLocked() || o.offer == nil || id != o.offer.operation || o.decided || !l.now().Before(o.decisionDeadline) {
+	if !l.liveLocked() || !o.elapsedCurrentLocked() || o.offer == nil || id != o.offer.operation || o.decided || !l.now().Before(o.decisionDeadline) {
 		return errors.New("receive_decision_refused")
 	}
 	o.decided = true
 	o.decision <- accept
 	return nil
 }
-func (o *ReceiveOperation) Connect() error {
+func (o *ReceiveOperation) Connect() error { return o.connect(0) }
+
+// ConnectBefore binds this original operation to Android elapsedRealtime's
+// suspend-inclusive absolute cutoff. It cannot reset or extend a started session.
+func (o *ReceiveOperation) ConnectBefore(elapsedDeadlineMilliseconds int64) error {
+	if elapsedDeadlineMilliseconds <= 0 {
+		return errors.New("connect_deadline_refused")
+	}
+	return o.connect(elapsedDeadlineMilliseconds)
+}
+func (o *ReceiveOperation) connect(elapsedDeadline int64) error {
 	if o == nil || o.lease == nil {
 		return errors.New("connect_refused")
 	}
 	l := o.lease
 	l.owner.sendMu.Lock()
+	remaining := 5 * time.Minute
+	if elapsedDeadline != 0 {
+		now, err := o.elapsedNow()
+		if err != nil || now < 0 || elapsedDeadline <= now || elapsedDeadline-now > 300000 {
+			l.owner.sendMu.Unlock()
+			return errors.New("connect_deadline_refused")
+		}
+		remaining = time.Duration(elapsedDeadline-now) * time.Millisecond
+	}
 	if l.started || !l.liveLocked() {
 		l.owner.sendMu.Unlock()
 		return errors.New("connect_refused")
 	}
+	o.elapsedDeadline = elapsedDeadline
 	l.started = true
-	l.absolute = l.now().Add(5 * time.Minute)
+	l.absolute = l.now().Add(remaining)
 	l.idle = l.now().Add(60 * time.Second)
 	l.workers += 2
 	l.owner.sendMu.Unlock()
 	go o.watch()
 	go o.run()
 	return nil
+}
+
+// Called with the original owner locked. This is a local clock read, never a
+// foreign Gate/Binder call that could strand the independent expiry watch.
+func (o *ReceiveOperation) elapsedCurrentLocked() bool {
+	if o.elapsedDeadline == 0 {
+		return true
+	}
+	now, err := o.elapsedNow()
+	return err == nil && now >= 0 && now < o.elapsedDeadline
 }
 func (o *ReceiveOperation) Cancel() { o.stop(true) }
 
@@ -325,6 +360,9 @@ func (o *ReceiveOperation) finishRetirement() bool {
 func (o *ReceiveOperation) watch() {
 	defer o.workerDone()
 	l := o.lease
+	// One reusable timer: elapsed cutoff rechecks do not allocate per tick.
+	timer := time.NewTimer(0)
+	defer timer.Stop()
 	for {
 		l.owner.sendMu.Lock()
 		deadline := l.idle
@@ -335,24 +373,40 @@ func (o *ReceiveOperation) watch() {
 			deadline = o.decisionDeadline
 		}
 		wait := deadline.Sub(l.now())
+		if l.clockFailed {
+			wait = 0
+		}
+		if l.suspendClock {
+			wait = min(wait, 50*time.Millisecond)
+		}
+		if o.elapsedDeadline != 0 {
+			now, err := o.elapsedNow()
+			if err != nil || now < 0 || now >= o.elapsedDeadline {
+				wait = 0
+			} else {
+				wait = min(wait, time.Duration(o.elapsedDeadline-now)*time.Millisecond, 50*time.Millisecond)
+			}
+		}
 		l.owner.sendMu.Unlock()
 		if wait <= 0 {
 			o.Cancel()
 			return
 		}
-		timer := time.NewTimer(wait)
+		timer.Reset(wait)
 		select {
 		case <-l.ctx.Done():
-			timer.Stop()
 			return
 		case <-l.wake:
-			timer.Stop()
 		case <-timer.C:
 		}
 	}
 }
 func (o *ReceiveOperation) liveRoute() bool {
-	return o.lease.live() && o.lease.owner.currentWith(o.lease.ctx, operationGate{o.lease})
+	l := o.lease
+	l.owner.sendMu.Lock()
+	current := o.elapsedCurrentLocked()
+	l.owner.sendMu.Unlock()
+	return current && l.live() && l.owner.currentWith(l.ctx, operationGate{l})
 }
 func (o *ReceiveOperation) run() {
 	l := o.lease
@@ -476,7 +530,7 @@ func (o *ReceiveOperation) collect(r io.Reader, n int64) error {
 		if !o.liveRoute() {
 			return errors.New("receive_route_refused")
 		}
-		if err := o.working.DebitPURL(256); err != nil {
+		if err := o.working.DebitPURL(privateReceiveReadDebit); err != nil {
 			return err
 		}
 		amount, err := r.Read(o.arena[filled:])

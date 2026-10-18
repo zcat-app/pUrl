@@ -28,7 +28,7 @@ final class OwnedSourceAdapter implements Source {
     private final Connection connection;
     private final Client nativeClient;
     private final OwnedSourceState state;
-    private SendOperation nativeOperation;
+    private volatile SendOperation nativeOperation;
     private boolean constructionFailed;
     private OwnedSourceAdapter(Connection connection, Client client, OwnedSourceReceipt receipt) {
         this.connection = connection; nativeClient = client;
@@ -76,6 +76,22 @@ final class OwnedSourceAdapter implements Source {
     }
     SendOperation capturedOperation() { return constructionFailed || !state.bound() ? null : nativeOperation; }
     boolean constructionFailed() { return constructionFailed; }
+    /** Original leased object graph, never a caller-created Source or scalar retirement grant. */
+    boolean originalFor(Client client, SendOperation operation, OwnedTransferService.Job job, long storagePid) {
+        return job!=null && !job.incoming && !constructionFailed && client==nativeClient
+                && operation!=null && operation==nativeOperation && state.currentOwner()
+                && connection.sourceVersion==3 && !connection.dead && connection.pid==storagePid
+                && connection.endpoint!=null && connection.endpoint.isBinderAlive() && connection.token.isBinderAlive()
+                && state.facts[0]==job.source && state.facts[3]==job.operation
+                && state.facts[4]==job.generation && state.facts[5]==job.length
+                && java.security.MessageDigest.isEqual(state.digest,job.digest);
+    }
+    private void fenceNative() {
+        state.fence();
+        final var actual=nativeOperation;
+        if(actual!=null)try{actual.cancel();}catch(RuntimeException | LinkageError retained){/* No retirement fact. */}
+    }
+
     boolean readerRetired() { return state.retired(); } // Not native/JNI/pool/common-budget retirement.
     private static void worker() {
         if (Looper.myLooper() == Looper.getMainLooper()) throw new IllegalStateException("Owned source requires a worker");
@@ -204,8 +220,8 @@ final class OwnedSourceAdapter implements Source {
         @Override public void onNullBinding(ComponentName name) { invalidate(); connected.countDown(); }
         private void invalidate() {
             dead = true;
-            final var owned = adapter; if (owned != null) owned.state.fence();
-            // Future operation owner must consume this fence/cancel native work; no new worker here.
+            final var owned = adapter; if (owned != null) owned.fenceNative();
+            // Request cancellation on this exact retained native result; never wait for Source I/O.
         }
         private void current() throws IOException { if (dead || endpoint == null) throw OwnedSourceReceipt.refused(); }
         private void open() throws Exception {

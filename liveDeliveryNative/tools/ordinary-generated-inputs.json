@@ -4,10 +4,10 @@
   "src/gobind/deliverycore.h": "02273eee3a275fdec8bfd2b139b360c28b785bf949c9998e38fc4af7f7f5535f",
   "src/gobind/seq_android.h": "2f4388126dcfad153597e8075ff25e34a96951ed500fd26d0f29d5af7356b772",
   "src/gobind/universe_android.h": "f7ed86922bd13910c1ae6ac5165e8e630c7e2b91409328de3593d9ab6f49cd9d",
-  "src/gobind/go_deliverycoremain.go": "320ced135622e38e8cac3ce2dd1bac5777b59fab7ff10f3c9d96a372a75d8adc",
+  "src/gobind/go_deliverycoremain.go": "336969e616dfda99b40a92b9498d8f5697295cea26966d3f715170046fc999f9",
   "src/gobind/seq.h": "da2cf07e2ce44f161fe212bc3cd4fc8d4a1ac2d450b51c9dd290c7e845406c90",
   "src/gobind/seq_android.go": "ae3e378ca3db48cd1f8e0908e2a6af07a3871898b1aa2bd59ee2a1d9709e8189",
-  "src/gobind/deliverycore_android.c": "4b97eddefacaf4a4118a935f75c45bb295cb90e07ad98b77d13fdd8ec7aae931",
+  "src/gobind/deliverycore_android.c": "4e3ac9797625c5b2b6e6566f57c31100db5b8706064272fb2cb448d631e0f9ed",
   "src/gobind/go_main.go": "24107d292ebad372e70666e5738eaee7bbf01e14608cc1b66b7ddbed385d8f29",
   "src/gobind/universe_android.c": "340b40d1caa6fe869174f0a11d8448025e3b10345d765733496dc0c8b8b974a9",
   "src/gobind/deliverycore_android.h": "8fcc5d7e73e1bf3aaaa146e8fbe2edb22ac66585a5ae4ad9dd811f57741cba13",
@@ -24,6 +24,6 @@
   "java/deliverycore/ReceiveEvents.java": "5015e844d0ce2f09a13fb8fedd61bd8d002c3eea454346189b2035f86ecc1af7",
   "java/deliverycore/ReceiveOffer.java": "53177ed9153af65700727d19523dc11884215a959a4f9464876907eff220170f",
   "java/deliverycore/SendOperation.java": "0eb0f32be4fc1054a65ce68777e217348a16006eb84fda0426e8538b873b2283",
-  "java/deliverycore/ReceiveOperation.java": "4a86f02f6a47ae28b2b7715f2d3abe4834679caf820a607f4a0025fc028dea24",
+  "java/deliverycore/ReceiveOperation.java": "a165818062019064097dc808d9964494fe778ce4019d939544b0af5c1fff65c1",
   "java/deliverycore/Trust.java": "17e38cf5f1f1856f5345a08ac6be445e266e36ebb24112d73564b5147fa31405"
 }

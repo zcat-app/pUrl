@@ -1,0 +1,14 @@
+<resources>
+    <item name="live_send" type="id"/>
+    <item name="live_receive" type="id"/>
+    <item name="live_code" type="id"/>
+    <item name="live_tor" type="id"/>
+    <item name="live_consent" type="id"/>
+    <item name="live_start" type="id"/>
+    <item name="live_later" type="id"/>
+    <item name="live_back" type="id"/>
+    <item name="live_accept" type="id"/>
+    <item name="live_decline" type="id"/>
+    <item name="live_save" type="id"/>
+    <item name="live_start_tor" type="id"/>
+</resources>

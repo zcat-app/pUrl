@@ -1,85 +1,57 @@
 # Ordinary live-delivery native dependency
 
-This Java Android library builds the pinned bounded deliverycore, modified
-Wormhole file-v1 transport, direct-fill/immutable snapshot handoff and private
-fixed record workspace. The five fixed-workspace leaves have scoped native/Android
-evidence and a fresh independent approval. The additive ordinary fourteen-class Java API and
-libgojni are generated from source. The Receive closure has compiled
-and linked for all four selected ABIs at native API26 and is packaged in both
-ordinary app variants and library AARs. A focused API36/x86_64/4KiB device test
-initializes all fourteen types and verifies consumed Receive workspace claims,
-zero-sink refusal before route/TLS callbacks, one failure outcome and bounded
-retirement. This is negative admission proof, with no positive storage sink or
-transport execution. The application now selects this dependency and a private transfer
-Service; this bounded transfer-only/native-module/v5 storage composition has
-independent approval as a prerequisite. The library registers no Activity or
-Service. Complete transfer memory/retirement, user-facing Start/Receive,
-scanning and publication authority remain gated.
+This Android library source-builds pURL's pinned relay-only Magic Wormhole file-v1
+transport, immutable Source handoff and original-owner Receive sink. The application
+composes these through its private transfer service and owned storage/library under
+P-051. The module alone grants no preview, Keep, export or scanner authority.
+Scanning is optional/deferred; the app discloses Not scanned.
 
 Use JDK25, Android SDK37.1, Go1.26.9 and Android NDK29.0.14206865. Configure
-`purlGoPath` as the local Go SDK root in untracked Gradle configuration. Existing
-`purlNdkPath` overrides the SDK's ordinary NDK installation. No machine paths,
-binaries, generated Java, SDKs or caches are committed. The build is offline,
-uses only vendored package sources and refuses automatic toolchain downloads.
-The helper fixes Go compilation to one package worker and two runtime threads,
-scrubs inherited overlays/architecture/CGO flags, and disables telemetry/VCS.
-The external existing runner owns memory, CPU, process and wall-clock limits.
+`purlGoPath` as the local Go SDK root in untracked Gradle configuration;
+`purlNdkPath` can select an existing NDK. No machine paths, SDKs, caches, generated
+bindings or binaries are committed. Generation is offline, selects only vendored
+sources, refuses toolchain downloads and fixes Go to one compiler worker/two threads.
+Run builds through the repository resource controls.
 
-`generatePurlNative` owns fresh ignored build outputs for arm64-v8a,
-armeabi-v7a, x86_64 and x86 at native API26 with16KiB ELF LOAD alignment. Run
-builds through the repository's existing resource controls. `assembleDebug` or
-`assembleRelease` requires the generation task. A cross-build is not runtime
-coverage on those architectures/API levels. The helper supports configured Linux
-and macOS hosts; other hosts refuse rather than taking an unverified fallback.
+`generatePurlNative` produces arm64-v8a, armeabi-v7a, x86_64 and x86 libraries at
+native API26 with16KiB ELF LOAD alignment. Debug/release assembly depends on this
+task. Linux and macOS hosts are supported; other hosts refuse. Cross-builds do not
+establish runtime support on every ABI/API/page-size combination.
 
-The source hash/origin manifests pin exactly selected package/platform/header/
-assembly/template files. The generator has its own tool module. Some generator
-package sources also exist in the runtime vendor tree because pinned gobind looks
-up `bind`/`bind/java` support templates from its input module; this does not admit
-those tools into the linked library. The linked package allowlist excludes
-x/tools/x/mod/x/sync, tests, HTTP servers, loopback fixtures and all JNI probe tags.
-No diagnostic certificates/keys or tagged ELF are reused.
+Source and origin manifests pin the selected package/platform/header/assembly/tool
+leaves. `-mod=vendor` selects the complete local core mirror; validation refuses
+missing, extra or differing build/license leaves. The pinned ordinary generator
+produces27 raw files/14 public Java types. The private GetByteArrayRegion/Send/Receive
+bridge transforms only the three selected Go/C/header implementation leaves. The
+public legacy Start boundary stays closed; package-private application factories
+consume the original registered workspace claims. No probe tags, synthetic
+certificates/keys, test servers or downloaded binary enter the linked library.
 
-Fresh ordinary raw bindings must match the exact pinned untagged source/API
-baseline. The preceding admitted baseline has23 raw files/10 Java types; the
-receive adoption adds four Java types, with actual27-file/14-Java generation
-and exact hash/provenance admission. Fresh native link validation remains required. The existing private synchronous
-GetByteArrayRegion transform continues to change only its three Go/C/header
-implementation leaves. Public outgoing Source/Events/NewSend behavior and its
-closed Start boundary remain preserved. Generated assets stay build outputs;
-source, tool/version and raw-template drift fail closed.
+One cumulative2MiB working owner includes a1MiB Java metadata slice. Directional
+relay limits derive only from its consumed original Send or Receive workspace,
+retain small opposite-direction control limits and admit standard16MiB framing.
+No caller boolean or peer hint grants another destination, direction, claim, retry
+or fallback. Original generation, system-trusted mailbox TLS, exact Direct/Tor route,
+sole bounded file offer, ordered authenticated records, exact length/SHA and file-v1
+ACK remain separate from actual local storage/process retirement.
 
-Complete upstream licenses, patents, copyright and dual-license attribution are
-retained in source and packaged notice assets. `source-origins.json` records the
-modified wormhole-william commit and exact original/derived hashes. gospake2's
-upstream README permits MIT OR GPL3-or-later; both texts and that statement remain.
-This dependency inventory does not choose or change pURL's project license.
+The app authenticates the filtered original transfer process, waits for its actual
+native/Binder/kernel retirement and passes only the exact closed physical receipt
+to P-048 validation. Native success is not a saved-library or external-save receipt.
+Unknown helper/descriptor/actor retirement remains charged and refuses replacement.
+See `docs/plan/tickets/P-051-live-transfer-feasibility.md` and `docs/ARCHITECTURE.md`
+for actual validation/review scope and platform limitations.
 
-Build/library success does not satisfy missing workspace/helper/descriptor
-retirement, immutable producer/receipt, mandatory scan, route/lifetime or feature
-activation gates. Source2's unknown-workspace and same-boot helper refusals remain.
-No completed Send/Receive/Keep/Downloads claim follows from this module.
+Upstream licenses, patents, copyright and dual-license attribution remain in source
+and packaged notices. `source-origins.json` records the modified wormhole-william
+commit and original/derived hashes. gospake2 permits MIT OR GPL3-or-later; both texts
+and that statement remain. This inventory does not choose pURL's project license.
 
-Local replacement coherence: offline builds select `-mod=vendor`. The complete
-vendored wormhole module mirrors current `src/main/go/core` bytes, excluding only
-its `go.mod`; source validation refuses missing, extra or differing build/license
-leaves before any generation. Six mirror paths correct the stale original
-projection without changing ownership, public API, dependency versions or notices.
-
-
-The ordinary source now includes the independently reviewed
-relay-only file-v1 Receive/offer/explicit Receive-or-Decline implementation,
-strict authenticated offer parser (including the reviewed case-alias correction),
-fixed coalescing arena, exact receipt hashing and original-actor retirement. Its
-private sink has no positive Android owner factory: the zero-value sink refuses
-before network work. The receiver's fixed native workspace claim is distinct from
-Send's source/length claim, and is consumed once before dormant NewReceive.
-
-The additive API requires fresh ordinary untagged generation: NewReceive,
-ClaimPlatformReceiveWorkspace and four receive Java types. Source pins and raw
-binding hashes must describe actual generation; historical 23-file/10-class hashes
-cannot validate this candidate. No generated sources or binaries are adopted.
-Receive transport ACK remains separate from successful local staging, mandatory
-scan, preview, Keep and sender identity. Incoming Android producer/JNI/Parcel budget,
-registered storage worker/sink, route and retirement composition still gate product
-Connect. This source increment does not provide usable app Send/Receive.
+The production receiver calls `ReceiveOperation.ConnectBefore` with its original
+Android elapsedRealtime cutoff. The existing native watch reads CLOCK_BOOTTIME
+without foreign callbacks and rechecks within50ms of active CPU scheduling; device
+suspend cannot restart the five-minute lifetime. Clock failure refuses/cancels,
+and native atomic Cancel preserves an already-retired successful local receipt.
+Android sender/receiver inactivity, code-allocation and offer policy clocks also
+use this local boot clock; both existing watches recheck within50ms of active CPU
+scheduling. The generic `Connect` remains available to existing component consumers.

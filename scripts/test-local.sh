@@ -6,8 +6,8 @@ repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo_dir"
 mode=${1:---full}
 case "$mode" in
-    --check|--smoke|--i2p-browsing|--i2p-owned-tls|--i2p-lifetime|--i2p-adverse|--i2p-dns|--i2p-first-use|--i2p-shared-owners|--i2p-write-fault|--i2p-parent-loss|--i2p-byte-fence|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes|--i2p-feasibility|--i2p-local-startup|--i2p-process-stop|--onion-classifier|--scanner-isolation|--owned-storage) ;;
-    *) echo "Usage: $0 [--check|--smoke|--i2p-browsing|--i2p-owned-tls|--i2p-lifetime|--i2p-adverse|--i2p-dns|--i2p-first-use|--i2p-shared-owners|--i2p-write-fault|--i2p-parent-loss|--i2p-byte-fence|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes|--i2p-feasibility|--i2p-local-startup|--i2p-process-stop|--onion-classifier|--scanner-isolation|--owned-storage]" >&2; exit 2 ;;
+    --check|--live-delivery|--smoke|--i2p-browsing|--i2p-owned-tls|--i2p-lifetime|--i2p-adverse|--i2p-dns|--i2p-first-use|--i2p-shared-owners|--i2p-write-fault|--i2p-parent-loss|--i2p-byte-fence|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes|--i2p-feasibility|--i2p-local-startup|--i2p-process-stop|--onion-classifier|--scanner-isolation|--owned-storage) ;;
+    *) echo "Usage: $0 [--check|--live-delivery|--smoke|--i2p-browsing|--i2p-owned-tls|--i2p-lifetime|--i2p-adverse|--i2p-dns|--i2p-first-use|--i2p-shared-owners|--i2p-write-fault|--i2p-parent-loss|--i2p-byte-fence|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes|--i2p-feasibility|--i2p-local-startup|--i2p-process-stop|--onion-classifier|--scanner-isolation|--owned-storage]" >&2; exit 2 ;;
 esac
 [[ $# -le 1 ]] || { echo "Only one mode is supported." >&2; exit 2; }
 focused_class=${PURL_TEST_CLASS:-}
@@ -38,6 +38,9 @@ if [[ "$mode" == --scanner-isolation ]]; then
     for key in class annotation notAnnotation; do
         [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "Scanner isolation selection owns $key; remove conflicting instrumentation filter."
     done
+fi
+if [[ "$mode" == --live-delivery ]]; then
+    [[ -n ${ORG_GRADLE_PROJECT_purlGoPath:-} && -x "$ORG_GRADLE_PROJECT_purlGoPath/bin/go" ]] || fail "Live peer requires ORG_GRADLE_PROJECT_purlGoPath set to the same pinned Go SDK root used by the native build."
 fi
 if [[ "$mode" == --owned-storage ]]; then
     for key in class annotation notAnnotation; do
@@ -131,11 +134,13 @@ fi
 
 # Scope descendants include the single-use Gradle daemon, test JVMs, and emulator.
 # No reuse of an unbounded Gradle daemon from an earlier session.
+run_limit=25min
+[[ "$mode" != --live-delivery ]] || run_limit=35min
 if [[ -z ${PURL_TEST_SCOPE:-} ]]; then
     scope="purl-test-$(date +%s)-$$"
     exec systemd-run --user --scope --quiet --unit="$scope" \
         -p MemoryHigh=5G -p MemoryMax=6G -p MemorySwapMax=512M \
-        -p OOMPolicy=kill -p RuntimeMaxSec=25min -p CPUQuota=300% -p CPUWeight=50 -p IOWeight=50 \
+        -p OOMPolicy=kill -p "RuntimeMaxSec=$run_limit" -p CPUQuota=300% -p CPUWeight=50 -p IOWeight=50 \
         env PURL_TEST_SCOPE="$scope" nice -n 10 "$0" "$mode"
 fi
 cgroup_path=$(awk -F: '$1 == "0" {print $3}' /proc/self/cgroup)
@@ -157,6 +162,8 @@ monitor_pid=
 dns_tracer_pid=
 dns_observer_pid=
 fault_observer_pid=
+live_peer_pid=
+live_nonce=
 fault_nonce=
 if [[ "$mode" == --i2p-write-fault || "$mode" == --i2p-byte-fence ]]; then
     fault_nonce=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
@@ -173,6 +180,10 @@ capture_ui_diagnostics() {
 cleanup() {
     local result=$?
     trap - EXIT INT TERM
+    if [[ -n "$live_peer_pid" ]]; then
+        kill -TERM "$live_peer_pid" 2>/dev/null || true
+        wait "$live_peer_pid" 2>/dev/null || true
+    fi
     if [[ -n "$fault_observer_pid" ]]; then
         kill -TERM "$fault_observer_pid" 2>/dev/null || true
         wait "$fault_observer_pid" 2>/dev/null || true
@@ -286,9 +297,9 @@ if [[ "$mode" == --i2p-owned-tls ]]; then
     gradle+=(--init-script "$PURL_I2P_TLS_PROFILE")
     unit_test_args+=(--tests crypto.crab.app.purl.i2p.I2pReseedBootstrapTest)
 fi
-if [[ "$mode" == --i2p-lifetime || "$mode" == --i2p-adverse || "$mode" == --i2p-dns || "$mode" == --i2p-first-use || "$mode" == --i2p-shared-owners || "$mode" == --i2p-write-fault || "$mode" == --i2p-parent-loss || "$mode" == --i2p-byte-fence ]]; then
+if [[ "$mode" == --live-delivery || "$mode" == --i2p-lifetime || "$mode" == --i2p-adverse || "$mode" == --i2p-dns || "$mode" == --i2p-first-use || "$mode" == --i2p-shared-owners || "$mode" == --i2p-write-fault || "$mode" == --i2p-parent-loss || "$mode" == --i2p-byte-fence ]]; then
     for key in class annotation notAnnotation; do
-        [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "I2P lifetime selection owns $key."
+        [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "Focused selection owns $key."
     done
 fi
 if [[ "$mode" == --hidden-routes ]]; then
@@ -335,6 +346,11 @@ lint_task=":$module:lint"
 if [[ "$mode" == --i2p-owned-tls ]]; then lint_task=":$module:lintDebug"; fi
 timeout --kill-after=15s 10m "${gradle[@]}" "-Dorg.gradle.jvmargs=$build_jvmargs" ":$module:assemble$variant" ":$module:assemble${variant}AndroidTest" "${extra_build[@]}" \
     ":$module:test${variant}UnitTest" "${unit_test_args[@]}" "$lint_task" > "$run_dir/build.log" 2>&1
+if [[ "$mode" == --live-delivery ]]; then
+    [[ -n ${ORG_GRADLE_PROJECT_purlGoPath:-} ]] || fail 'Select the existing Go SDK with ORG_GRADLE_PROJECT_purlGoPath.'
+    (cd liveDeliveryNative/src/main/go && GOTOOLCHAIN=local GOMAXPROCS=2 GOPROXY=off GOSUMDB=off GOENV=off GOOS=linux GOARCH=amd64 CGO_ENABLED=0 \
+        "${ORG_GRADLE_PROJECT_purlGoPath}/bin/go" build -mod=vendor -p=1 -o "$run_dir/live-peer" "$repo_dir/app/src/androidTest/peer/main.go") > "$run_dir/live-peer-build.log" 2>&1
+fi
 check_memory
 check_devices
 # Refuse occupied ports before starting a process owned by this run.
@@ -482,6 +498,11 @@ if [[ "$mode" == --i2p-byte-fence ]]; then
         --nonce "$fault_nonce" --output "$run_dir/byte-fence-observer" > "$run_dir/byte-fence-observer.log" 2>&1 &
     fault_observer_pid=$!
 fi
+if [[ "$mode" == --live-delivery ]]; then
+    live_nonce=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
+    python3 scripts/live-transfer-peer.py --nonce "$live_nonce" --adb "$adb" --serial "$serial" --peer "$run_dir/live-peer" --output "$run_dir/live-peer-results" > "$run_dir/live-peer.log" 2>&1 &
+    live_peer_pid=$!
+fi
 test_args=()
 if [[ -n "$focused_class" ]]; then
     test_args+=("-Pandroid.testInstrumentationRunnerArguments.class=$focused_class")
@@ -554,6 +575,8 @@ elif [[ "$mode" == --scanner-isolation ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.scannerisolation.ScannerIsolationTest#descriptorsPathsScratchAndNumericNetworkAreMeasured'
                 '-Pandroid.testInstrumentationRunnerArguments.purlScannerIsolation=true'
                 "-Pandroid.testInstrumentationRunnerArguments.purlScannerIsolationExpectedSdk=$scanner_expected_sdk")
+elif [[ "$mode" == --live-delivery ]]; then
+    test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest' "-Pandroid.testInstrumentationRunnerArguments.purlLiveNonce=$live_nonce")
 elif [[ "$mode" == --owned-storage ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.model.OwnedStoragePrerequisiteTest'
                 '-Pandroid.testInstrumentationRunnerArguments.purlOwnedStorageDiagnostic=true')
@@ -569,6 +592,7 @@ device_timeout=10m
 # The expanded full suite can exceed ten minutes while making steady progress.
 if [[ "$mode" == --full || "$mode" == --i2p-browsing || "$mode" == --i2p-owned-tls ]]; then device_timeout=15m; fi
 if [[ "$mode" == --i2p-lifetime || "$mode" == --i2p-adverse || "$mode" == --i2p-dns || "$mode" == --i2p-first-use || "$mode" == --i2p-shared-owners || "$mode" == --i2p-write-fault || "$mode" == --i2p-parent-loss || "$mode" == --i2p-byte-fence ]]; then device_timeout=20m; fi
+if [[ "$mode" == --live-delivery ]]; then device_timeout=25m; fi
 results_started_ns=$(python3 -c 'import time; print(time.time_ns())')
 timeout --kill-after=15s "$device_timeout" "${gradle[@]}" "-Dorg.gradle.jvmargs=$device_jvmargs" ":$module:connected${variant}AndroidTest" "${test_args[@]}" \
     > "$run_dir/device-tests.log" 2>&1
@@ -591,7 +615,7 @@ tests = failures = errors = skipped = 0
 classes = set()
 cases = []
 for report in reports:
-    if (sys.argv[4] or sys.argv[2] in ('--i2p-byte-fence', '--i2p-write-fault', '--i2p-first-use', '--i2p-shared-owners', '--i2p-dns', '--i2p-adverse', '--i2p-lifetime', '--i2p-owned-tls', '--i2p-browsing', '--hidden-routes', '--i2p-feasibility', '--i2p-local-startup', '--i2p-process-stop', '--onion-classifier', '--scanner-isolation', '--owned-storage')) and report.stat().st_mtime_ns < int(sys.argv[3]):
+    if (sys.argv[4] or sys.argv[2] in ('--live-delivery', '--i2p-byte-fence', '--i2p-write-fault', '--i2p-first-use', '--i2p-shared-owners', '--i2p-dns', '--i2p-adverse', '--i2p-lifetime', '--i2p-owned-tls', '--i2p-browsing', '--hidden-routes', '--i2p-feasibility', '--i2p-local-startup', '--i2p-process-stop', '--onion-classifier', '--scanner-isolation', '--owned-storage')) and report.stat().st_mtime_ns < int(sys.argv[3]):
         raise SystemExit('ERROR: Stale focused device report.')
     root = ET.parse(report).getroot()
     classes.update(case.get('classname', '') for case in root.iter('testcase'))
@@ -607,6 +631,10 @@ if sys.argv[4]:
             or any(case.find(tag) is not None for case in cases for tag in ('failure','error','skipped'))
             or (separator and (len(cases)!=1 or cases[0].get('name')!=selected_method))):
         raise SystemExit('ERROR: Explicit focused instrumentation selection did not execute exactly.')
+if sys.argv[2] == '--live-delivery':
+    expected_class = 'crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest'
+    if classes != {expected_class} or tests != 6 or len(cases) != 6 or any(case.find(tag) is not None for case in cases for tag in ('failure','error','skipped')):
+        raise SystemExit('ERROR: Exact live-delivery functional matrix did not pass.')
 if sys.argv[2] == '--i2p-owned-tls':
     expected = {('crypto.crab.app.purl.i2p.I2pOwnedTlsDeviceTest', 'validAndRejectedTlsUseActualI2pAdapterAndNativeEngine')}
     if (tests != len(expected) or len(cases) != len(expected) or {(case.get('classname'), case.get('name')) for case in cases} != expected

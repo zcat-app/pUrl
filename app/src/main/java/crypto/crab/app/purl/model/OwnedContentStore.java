@@ -262,9 +262,9 @@ final class OwnedContentStore {
     synchronized InboundWriter originalInboundActor(WorkerToken token) {
         ledger.worker(token);return activeInbound!=null && activeInbound.token==token?activeInbound:null;
     }
+    synchronized OwnedContentJournal.Worker originalWorker(WorkerToken token){return ledger.worker(token);}
     synchronized boolean inboundActorsRetired(WorkerToken token) {
-        ledger.worker(token);
-        return activeInbound==null?ledger.status().scopes==0:activeInbound.token==token && activeInbound.actorRetired();
+        return ledger.inboundActorsRetired(token) && (activeInbound==null || activeInbound.actorRetired());
     }
     synchronized InboundWriter inboundWriter(WorkerToken token) throws IOException {
         if(version<OwnedContentJournal.INBOUND_SERVICE || activeInbound!=null) throw new IOException("Incoming writer unavailable");
@@ -318,6 +318,43 @@ final class OwnedContentStore {
         final var actor=ledger.memoryActor(scratch,receipt.action); // Durable BEFORE source/parser producers.
         final var owner=new ReceivedContentClassifier(this,receipt,actor);
         classifications.add(owner);return owner;
+    }
+    synchronized Allocation admitIncoming(InboundReceipt receipt) throws IOException {
+        requireInboundReceipt(receipt);
+        if(status().externalWorkers!=0 || activeInbound!=null && !activeInbound.actorRetired())
+            throw new IOException("Original incoming actors remain owned");
+        final var action=operation();final var scratch=reserve(action,Kind.SCANNER_SCRATCH,ReceivedContentClassifier.workingBytes(receipt.length()));
+        final var actor=memoryActor(scratch,action);byte[] bytes=null;
+        final ReceivedContentClassifier.ContentClass classification;
+        try {
+            bytes=new byte[Math.toIntExact(receipt.length())];
+            try(final var reader=reader(receipt.allocation,receipt.action)) {
+                int offset=0;while(offset<bytes.length)offset+=reader.readFullyInto(offset,bytes,offset,Math.min(32768,bytes.length-offset));
+                final var closed=reader.finish();closed.checkCurrent();
+                if(closed.length()!=receipt.length() || !MessageDigest.isEqual(closed.sha256(),receipt.sha256()))throw new IOException("Incoming bytes changed");
+            }
+            classification=ReceivedContentClassifier.identifyOwned(bytes,()->false);
+        }finally{if(bytes!=null)Arrays.fill(bytes,(byte)0);actor.close();discard(scratch);cleanup(scratch);}
+        if(classification==ReceivedContentClassifier.ContentClass.OPAQUE)return receipt.allocation;
+        // Retire the full parser/source copy before admitting the separate typed-copy writer.
+        final var copyAction=operation();final var copy=reserve(copyAction,Kind.PIXEL_WORKSPACE,receipt.length()+65536);
+        final var copyActor=memoryActor(copy,copyAction);final var frame=new byte[32768];Allocation target=null;
+        try {
+            final var kind=classification==ReceivedContentClassifier.ContentClass.SELECTED_POST?Kind.SELECTED_POST:Kind.RAW_PAGE;
+            target=reserve(operation(),kind,receipt.length());
+            try(final var reader=reader(receipt.allocation,receipt.action);final var writer=writer(target)) {
+                long offset=0;while(offset<receipt.length()) {
+                    final int count=reader.readFullyInto(offset,frame,0,(int)Math.min(frame.length,receipt.length()-offset));
+                    writer.write(frame,0,count);offset+=count;
+                }
+                final var closed=reader.finish();closed.checkCurrent();
+                if(!MessageDigest.isEqual(closed.sha256(),receipt.sha256()))throw new IOException("Typed copy source changed");
+            }
+            final var copied=storedIdentity(target,operation());
+            if(copied.length!=receipt.length() || !MessageDigest.isEqual(copied.digest(),receipt.sha256()))throw new IOException("Typed copy changed");
+            discard(receipt.allocation);cleanup(receipt.allocation);return target;
+        }catch(IOException|RuntimeException failure){if(target!=null){discard(target);cleanup(target);}throw failure;}
+        finally{Arrays.fill(frame,(byte)0);copyActor.close();discard(copy);cleanup(copy);}
     }
     synchronized Reader classificationReader(InboundReceipt receipt) throws IOException {
         requireInboundReceipt(receipt);return reader(receipt.allocation,receipt.action);

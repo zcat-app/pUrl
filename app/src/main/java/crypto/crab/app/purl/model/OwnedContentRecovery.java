@@ -64,7 +64,7 @@ final class OwnedContentRecovery {
         OwnedContentJournal.encode(old); // Validate the complete input, including old actor identities.
         if (old.version != OwnedContentJournal.CAPPED_SERVICE && old.version != OwnedContentJournal.WORKER_SERVICE
                 && old.version != OwnedContentJournal.TRANSFER_SERVICE && old.version != OwnedContentJournal.PIXEL_SERVICE
-                && old.version != OwnedContentJournal.INBOUND_SERVICE && old.version != OwnedContentJournal.LIBRARY_SERVICE && old.version != OwnedContentJournal.UI_SERVICE)
+                && old.version != OwnedContentJournal.INBOUND_SERVICE && old.version != OwnedContentJournal.LIBRARY_SERVICE && old.version != OwnedContentJournal.UI_SERVICE && old.version != OwnedContentJournal.LIVE_SERVICE)
             throw new IOException("Legacy ownership");
         if (old.state.worker != null) throw new IOException("External worker not independently retired");
         for(final var actor:old.state.actors)if(actor.holder!=null)throw new IOException("Foreign UI holder not independently retired");

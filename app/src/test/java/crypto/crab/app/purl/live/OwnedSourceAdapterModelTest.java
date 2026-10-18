@@ -132,6 +132,14 @@ public final class OwnedSourceAdapterModelTest {
         refused(() -> state.finishRequest(3, wrong)); refused(() -> state.finishRequest(4, hash()));
         assertFalse(state.retired());
     }
+    @Test public void successfulReaderClosePreservesOriginalSendOwnerUntilExplicitFence() throws Exception {
+        final var state=state();state.readReturned(0,3,3);state.readReturned(3,1,0);
+        state.enter(NATIVE,3,false);state.transaction(true);
+        state.finishRequest(3,hash());assertTrue(state.closeObserved());assertFalse(state.retired());
+        state.transaction(false);assertFalse(state.retired());state.leave();
+        assertTrue(state.retired());assertTrue(state.currentOwner());
+        state.fence();assertFalse(state.currentOwner());assertTrue(state.retired());
+    }
     @Test public void nativeTagCannotBeSourceOrActionId() throws Exception {
         final var state = state();
         refused(() -> state.tags(FACTS[1], FACTS[2])); refused(() -> state.tags(FACTS[3], FACTS[4]));

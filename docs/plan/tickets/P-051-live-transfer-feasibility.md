@@ -1,7 +1,7 @@
 ---
 id: P-051
-title: Establish bounded relay-only live transfer before Android integration
-status: in-progress
+title: Integrate bounded Magic Wormhole live Send/Receive
+status: done
 kind: investigation
 blocked_by: []
 spec_refs:
@@ -12,7 +12,452 @@ design_refs:
   - ../../design/hidden-networks-and-archive-sharing.md
 ---
 
-# P-051: Establish bounded relay-only live transfer before Android integration
+# P-051: Integrate bounded Magic Wormhole live Send/Receive
+
+## Completed local-main integration — 2026-10-18
+
+B-11 Send/Receive is complete for the recorded scope on top of merged P-048.
+P-047 remains deferred; optional scanning is disclosed as Not scanned. Required
+functional checks, independent Astra/high APPROVE and the single local-main squash
+integration are recorded in this commit. No required completion gate remains.
+See the [acceptance evidence](../../verification/P-051-live-delivery/acceptance-evidence.md)
+for actual source/device scope and limitations.
+
+## Independent completion review round 4 — 2026-10-18
+
+The original fresh-context reviewer `/root/p051_independent_review`, actual model
+`gpt-6-astra`, high reasoning effort, returned **APPROVE**, with no blocking findings
+or required checks missing in the bounded scope. Reviewed base `a4b5bab`, tree
+`2e9ed5d144ef98dd6ca262e87834483e1d34ddc7`, full staged patch SHA256
+`466c5f7323ba68c398e6f3012d9d4c0439b3c34b257e8dcf8f117bb73947c9c1`.
+The final evidence-only update preserved the reviewed round4 executable snapshot.
+All previous findings were resolved; the required reassessment was accepted.
+
+The reviewer independently verified132 ordinary +132 race/371 input hashes,
+1,148 JVM methods/99 suites, debug/test/unsigned-release/lint, actual raw27/Java14/
+four-ABI symbols and artifact chain/exclusion/alignment, all6 current live-transfer
+phone methods and all11 current adjacent Library methods. Both actual suites ended
+without a transfer process. No separate pre-review agent was used. Physical suspend
+was not exercised; scoped boot-clock-jump regressions, current ARM phone runtime,
+and separately labeled older API36/owner-loss evidence are the actual coverage.
+
+This single focused local-main commit integrates the approved executable snapshot
+and completion-status/board metadata. Unrelated edits, local evidence and app data
+remain preserved. No push or distribution is performed.
+
+## Completion implementation analysis — 2026-10-18
+
+Rebased `codex/p051-wormhole-completion` onto local main `a4b5bab` after
+P-048 integration. Main and other worktrees, dirty files/staging, ignored evidence
+and application data remain preserved. Current B-10/B-11/D-4 make scanning optional;
+P-047 remains deferred. No scanner revival or SPEC amendment is needed.
+
+**Domain and ownership.** P-048 now owns native selection, exact immutable review,
+final full-plane validation, Raw presentation, Keep/Delete and the no-backup v9
+journal/UI actors. One retained main-screen session owns one off-main storage
+client. P-051 owns explicit live admission, fixed endpoint/Direct-or-Tor confirmation,
+original native transport, offer decisions, deadlines/cancellation and transport
+retirement. Receiving must hand the exact closed physical receipt to the existing
+library validation before preview; ACK alone grants no content/publication authority.
+Opaque bytes remain separate and offer only Delete or explicit warned new-destination
+export. No saved-state code/session or automatic provider/network replay is allowed.
+
+**Diagnosis and uncertainty.** Main contains dormant backend components, not a
+reachable live screen. The staged composition contains private Send and Tor Receive,
+including the actual one-way Binder callback correction, but predates P-048's
+shared service changes. The directional relay candidate fixes the concrete sender-only
+66,604-byte ingress cap on Receive. Its portable ordinary/race tests and actual raw
+API generation/four-ABI linking exist; the ticket's unrun labels are stale. Recheck
+actual source/hash scope before reuse. Neither those results nor the old 32,769-byte
+Android checks establish current 16 MiB or user-flow completion. Main's library,
+UI confinement, raster retirement and v9 recovery must survive integration.
+
+**Alternatives and choice.** Reuse the original native/storage bridge and P-048
+preview/library owner, exposing narrow bounded live commands and receipt handoff.
+Do not duplicate library/storage, replace file-v1, or revive the historical nested
+repository/overlay execution pipeline. A disabled screen or diagnostic-only adoption
+cannot satisfy acceptance. Reconcile shared changes against their actual main
+preimages rather than replacing P-048 service bodies wholesale.
+
+**Risks.** Preserve six-word cryptographic codes, exact current native Tor route,
+Android system trust, fixed server pair, relay-only/no fallback/no retry, 16 MiB file
+and common 64 MiB pending limits, pre-producer reservations, native/worker retirement
+and existing deletion barriers. Native success, transport ACK, closed local receipt,
+format admission and Keep remain distinct. Main/UI process confinement cannot be
+relaxed for networking. Expiry/Cancel/route loss fence callbacks before cleanup;
+rotation retains only the same process-owned operation. Unproved retirement retains
+charges and blocks replacement. No secret/code/content/filename routine logging.
+
+**Retirement integration detail.** The dormant Android transfer adapter currently
+refuses same-boot external-worker retirement. Product replacement/preview cannot
+pretend that Cancel or native Retired closes that gate. Reuse P-048's existing
+all-thread no-fork/no-exec filter in the early fixed `:live_transfer` role before
+native/owned authority, authenticate this policy during original Binder admission,
+and record new v10 journal provenance with unchanged bounded framing. Only v10
+transfer records may use actual original process ESRCH for retirement; v3-v9 unknown
+transfer records remain conservative. No payload/FD/path is delegated outside the
+original process graph. The storage owner must unbind the exact original worker,
+observe actual process death, complete/retire its original token, scrub owned frame
+copies and clean only transfer scratch before receipt preview/replacement.
+
+**Finite UI control accounting.** The dormant sender consumed its entire512KiB
+Java metadata slice at maximum input; adding uncharged polling or Tor metadata
+would be invalid. The complete working cap stays2MiB. Repartition it with a1MiB
+Java metadata slice, retaining source-call bounds and adding at most96 live control
+calls plus one native retirement command, precharged4096 bytes each. The UI polls at4s through the same original worker
+within30s preparation plus5min transport; protocol timers remain native and unchanged.
+Receive record envelopes derive from the remaining original cumulative budget,
+not a caller-provided larger relay cap. Rebuild/recheck affected native sources and
+maximum-size runtime rather than reusing the earlier binary hashes.
+
+**Cancellation and refusal handoff correction.** UI status polling is observation,
+not a cancellation dispatcher. Add one revoke-only one-way path carrying the exact
+original main owner capability/epoch/job and, to the native worker, its original
+storage witness/job. Validate kernel UID, one-way flags, descriptor absence and full
+bounded payload exhaustion; never demand the unavailable one-way sender PID or a
+null receiver reply wrapper. Fence the original storage inlet and native owner
+without waiting for a status poll. Existing serialized workers still own physical
+close, actual native/process retirement and quota cleanup. A late Cancel cannot
+publish a newly received preview. Malformed received formats must explicitly refuse
+and clean only their retired owned quarantine, retaining an honest transport-ACK /
+local-format-refusal distinction and permitting a later fresh operation.
+
+**Actual composed refusal diagnosis.** The first app-connected UI attempt reached
+real native guard/JNI initialization but refused before an offer. Source tracing
+identified the CONTROL observer: `inboundActorsRetired` treated the whole ledger's
+scope count as this receive worker's actor count. P-048 legitimately keeps main UI
+memory actors alive, so the original native `verifyPrepared` could never observe
+its required empty inbound actor state. Correct the ownership query to inspect only
+this journal-issued inbound worker's pinned allocations, pending writes and original
+writer/arena. Do not remove P-048 UI holders, fake the storage observation or relax
+actual inbound retirement. A JVM regression keeps an unrelated live charged actor
+through CONTROL, active writer and verified close, proving only the original
+inbound actors drive this observation. Also use the actual offer operation ID for
+Receive/Decline, preserving the native one-use offer decision guard.
+
+**Pre-runtime correction check.** A started live screen needs an ordinary Tor
+readiness observer so an explicitly started engine continues its existing probes
+while the user enters/confirms a code. Add/remove the observer with Activity
+start/stop; it never starts or retries Tor. Private code input also excludes autofill
+and personalized IME learning. The reused provider-copy helper scrubs its actual
+16KiB buffer in finally, including failure/cancellation/close paths.
+
+**Ordered work and validation.**
+1. Inventory actual staged source/evidence, reconcile source against current main,
+   retain causal regressions and source-built four-ABI generation checks.
+2. Connect bounded explicit commands to the existing original native owners; capture
+   immutable endpoint/route/review identity, retire original connections/workers and
+   hand verified received bytes to P-048. Preserve P-046 and its separate P-053 scope.
+3. Add localized Send/Receive entry, route/content confirmation, private-code warning,
+   code/offer controls, Cancel/expiry and accurate completion; reuse P-048 preview/
+   Keep/Delete and warn before explicit opaque new-destination export.
+4. Focused causal tests cover directional limits, wrong/stale authority, bounded
+   offers, digest/length fidelity, empty/small/maximum files, wrong code, decline,
+   cancellation, expiry, route loss, retirement and recreated/lost UI owners. Run
+   appropriate ordinary JVM/debug assembly/lint, then actual UI Direct/Tor workflows
+   with the resource-aware runner; reuse unchanged evidence without repeating it.
+5. Brief implementer correction check, fresh-context Astra/high independent review
+   under the repository procedure, resolve findings/reassess after three substantive
+   rounds, regenerate board and squash only the completed approved work into local
+   main. No push. Keep in-progress until all required acceptance passes.
+
+## Independent completion review round 1 — 2026-10-18
+
+Fresh-context reviewer `/root/p051_independent_review`, actual model `gpt-6-astra`,
+high reasoning effort, returned **REWORK** on staged patch SHA256
+`2d99a64d2c68f8ba27575c8f4a3d5abfb4c7d29705a8e5cd8bec31a90a6ad504`
+against `a4b5bab`. Read-only source review found three reachable P2 defects:
+non-atomic poll/decision consumption, stale ordinary cancellation in a new live
+operation, and transport expiry invalidating a receipt during already-retired local
+admission. No pre-review agent was used.
+
+The correction uses an atomic decision exchange, resets cancellation only at a new
+explicit live generation, and separates expiry-only revocation from explicit Cancel.
+The original storage owner's transport/local phase arbitrates expiry against actual
+retirement before classification/copy; expiry cannot cancel local admission, while
+explicit Cancel still fences the decision. A pre-retirement revoke still prevents
+admission and grants no retirement/refund. Tests cover both tap/poll orderings,
+ordinary blocked-import Cancel followed by image-first and Raw Receive in the same
+session, and held local admission versus expiry/explicit Cancel. Verification and
+re-review of these executable changes are required before integration.
+
+The full first phone matrix ran five methods: four passed (Direct boundary/Raw/max,
+negative decisions, Tor receive/send/max and pre/post-receipt route loss, recreated
+post Send/Receive). Export failed at the initial fixture URI permission check before
+transfer; it is not an export pass. A provider-owned URI grant corrected the test
+fixture, and its focused actual phone method then passed. No product URI admission
+was relaxed. The native current-source regression initially found two old literal
+wire-envelope expectations tied to the former512KiB partition; preserve that failure
+and update the fixture to the current finite2687-record/16896468-byte envelope.
+The actual16MiB wire/digest test and no-refund/resource guards remain unchanged.
+
+Required remaining evidence includes final corrected functional/adjacent Library
+checks, current-source native ordinary/race, actual composed absolute/no-progress
+limits and owner-process loss, and independent re-review. These are pending gates,
+not claims of completion.
+
+## Independent completion review round 2 and deadline correction — 2026-10-18
+
+The same independent Astra/high reviewer returned **REWORK** on full staged SHA256
+`40ef064f6159cf1e0b0899bb6f26f91bc499dd33bb526150a7d6f8370d855a74`.
+The three round1 defects were resolved; one bounded P2 remained: native Receive
+starts its watch at native Connect, after original UI preparation. The Java Gate
+refuses returned I/O after the original deadline, but cannot interrupt an already
+entered read. With the UI Looper held, background cancellation can wait another
+4–8 seconds of polling, or a later native deadline behind a blocked control reply.
+This does not establish an indefinite orphan or publication bypass.
+
+**Selected correction.** Reuse the original private-process Coordinator's main
+Looper for one original-deadline callback, independent of UI and serialized native
+work. A new Go/public binding API would broaden native generation and change an
+otherwise valid protocol; a second controller/worker would duplicate ownership.
+The private callback requests the original native operation's atomic Cancel only:
+its native retired guard decides the race with completed transport. Do not use
+an unconditional Java storage fence after a separate retired observation, which
+could invalidate a successful local receipt. A one-way expired flag and volatile
+operation publication close late-capture/Connect races; no deadline resets,
+replacement, refund or retirement proof follows from the timer itself.
+
+**Verification.** Preserve the current frozen run's five terminal phone passes
+(Direct bounds/correction regressions, negative cases, Tor/max/route loss, opaque
+export and recreated Selected-post send). Stop its unfinished sixth method before
+repeating the stale deadline composition. On the corrected source, exercise actual
+no-progress refusal and delayed preparation plus slowly progressing held transit,
+with the main UI Looper spanning the original five-minute boundary. The synthetic
+counterpart observes actual relay EOF/close while its partial file cannot finish;
+this separates connection closure from a later UI/status observation. Require no
+publication/replacement and actual original process retirement. The native Cancel
+retired guard and existing storage phase tests preserve successful local receipt;
+explicit Cancel remains effective. Run affected positive/adjacent Library checks,
+JVM/build/lint/artifact checks and executable re-review. This is the second
+substantive rework round; no third rework verdict has occurred.
+
+## Independent completion review round 3 and required reassessment — 2026-10-18
+
+The independent Astra/high reviewer `/root/p051_independent_review` returned
+**REWORK** on full staged SHA256
+`5208ef81e302777945b3855fc007392fddd9881a75ca7e895ccef3a11bd7687e`.
+The P2 is a clock mismatch: Handler delays use uptime, excluding suspend, while
+the original receiver deadline uses elapsedRealtime, including suspend. A blocked
+connection can therefore remain open after resume until the old uptime remainder
+expires. Gate refusal, polling, native deadlines and parent-loss fencing prevent
+publication/orphans but do not give timely independent closure. Native atomic Cancel
+and late-capture ownership were otherwise accepted. Three consecutive substantive
+REWORK results require this diagnosis-and-alternatives reassessment before coding.
+
+**Diagnosis.** The actual requirement is an immutable original absolute cutoff
+inside the original transport owner, using the same suspend-inclusive clock. Moving
+a UI-derived delay onto another Looper resolved UI blocking but retained a different
+clock and left transport cancellation split across owners. The prior claim that a
+binding change would unnecessarily broaden valid native protocol behavior was wrong:
+the native start API currently cannot express the product's original deadline.
+File-v1, endpoint/trust and cryptography need no changes.
+
+**Alternatives.** A partial wake lock introduces energy/lifecycle obligations and
+still lacks a reliable Doze guarantee. Wakeup alarms add Android scheduling/permission
+and background-removal constraints. Rechecking via UI/polling retains the original
+blocked-callback defect. Select a narrow `ConnectBefore` method on the existing
+ReceiveOperation, carrying Android's original elapsedRealtime cutoff into its
+existing native watch. Read Linux CLOCK_BOOTTIME locally (the same Android clock),
+fail closed if unavailable, and cap a single reusable watch timer at50ms when this
+cutoff is active. After CPU resume the remaining uptime delay is at most50ms,
+independent of UI, Binder, Gate or network callbacks. No execution while the CPU
+is physically suspended is promised. Existing native five-minute/no-progress/offer
+limits remain additional bounds; no second worker/controller or quota authority.
+
+The same clock inventory also identifies native no-progress/offer and sender
+allocation deadlines. Configure the existing Android operation clock from the same
+local boot clock, and cap both existing watches at50ms, so none waits an old
+uptime remainder after resume. Generic host consumers retain their existing clock;
+clock-read errors fail closed before producer admission. Add focused shared-policy
+clock-jump tests rather than limiting the correction to receiver absolute expiry.
+
+**Risks and ordering.** Validate positive remaining lifetime at most five minutes
+before starting native work. Store the immutable original cutoff once, check it in
+route/decision admission, and let only original atomic native Cancel arbitrate with
+actual retired success. Keep explicit Cancel effective and never fence an already
+retired receipt using a separate Java observation. Remove the incomplete Handler
+path. Regenerate actual pinned raw bindings and audit the new method/four-ABI link;
+no generated artifacts, dependency version or syscall fallback is admitted.
+
+**Meaningful verification.** Reuse the original host fixtures with an injected
+suspend-inclusive clock jump while monotonic time stays behind and original read or
+admission is held. Require independent cancellation, no subsequent decision/read
+admission, original retirement/slot ownership, refused past/overlong cutoff and
+retired-success preservation. Run affected ordinary/race regressions, JVM/build/lint,
+fresh binding/four-ABI/artifact checks, actual phone Direct/Tor/max/negative/export/
+recreation workflows, original-deadline held-UI/slow-read test and adjacent Library
+checks. Then brief implementer correction check and independent executable re-review.
+The already completed phone held-UI test passed with actual peer close301426ms after
+code and10s preparation delay; this is nonsuspend evidence only and does not resolve
+the clock finding. No spec change or guard bypass is authorized or required.
+
+### Reassessed clock correction checkpoint — 2026-10-18
+
+The existing original native owners now carry `ConnectBefore` and read the local
+boot clock on Android. Nine focused host methods passed ordinary and race: original
+cutoff across held admission and blocked socket with monotonic clock unchanged,
+past/overlong/restarted cutoff refusal, actual boot-clock read and clock failure,
+actual authenticated successful receipt preserved by late Cancel, expired one-use
+decision refusal, sender blocked-I/O inactivity and receiver offer expiry after a
+boot-clock jump. The complete existing selection passed132 ordinary +132 race;
+actual source hashes remained unchanged. This is scoped host clock/control proof,
+not a physical device-suspend experiment. No phone system setting is changed.
+
+Fresh raw generation retained27 files/14 Java types; exactly the ReceiveOperation
+Java, Go wrapper and JNI C method leaves changed. The first audit incorrectly
+expected a fourth header delta; its refusal is retained, and the unchanged callback
+header was verified before updating the three actual hashes. Final ordinary
+four-ABI build/JVM/lint, current phone workflows and adjacent Library checks remain
+pending. The previous held-UI deadline phone test passed with peer close301426ms,
+no ACK/publication and actual original retirement on its prior Handler APK; it is
+not source-current proof of the new native clock implementation.
+
+### Current ordinary build and complete phone matrix — 2026-10-18
+
+The reassessed native clock implementation passed fresh ordinary generation/raw27/
+Java14 and all four ABI links, including defined `connectBefore`. Debug/test and
+unsigned-release assembly,1,148 JVM tests/99 suites with no failures/errors/skips,
+and lint passed (zero errors/299 warnings). Actual debug/release DEX/manifest
+exclusion, native original→merged→regenerated pinned strip→AGP strip→packaged bytes
+and at least16KiB ELF LOAD alignment passed. Native132 ordinary +132 race retain
+all371 exact source hashes. No generated artifact/machine path is committed.
+
+The complete current ordinary-package phone suite passed all6 methods on actual
+API34/arm64-v8a/4KiB (1,099.55s): Direct empty/small/max opaque and maximum valid
+Selected-post/Raw Receive/Send, complete native pixels and fresh/race regressions;
+six negative cases; real Tor post/max transfers and route loss before/after local
+receipt; warned new-document opaque export including cancel/failure/actual close;
+recreation; and original no-progress/absolute retirement. The independent partial
+sender saw EOF301325ms after code (Connect344ms after code),13 actual delayed
+payload writes, ACKfalse and both sockets closed.10s preparation and15s held-main
+UI did not extend that closure; receiver completion317724ms includes the held UI.
+The final original transfer process was absent. Earlier scoped API36/x86_64 and
+actual owner-loss/launcher-no-replay evidence remain separately labeled.
+
+Brief implementer correction check found no remaining correction: original owner
+locks cover clock-error latching, original native atomic Cancel arbitrates actual
+retired success, generated API/source pins match, four locales have identical key
+sets and no SPEC/vendor drift exists. Canonical main remains `a4b5bab`, its index
+is empty, and all43 pre-existing dirty/untracked file hashes remain unchanged.
+All11 current adjacent Library methods also passed on the same phone/APKs
+(70.71s), including complete image/4M-pixel limits, Raw, four locales, asymmetric
+EXIF pixels and Keep/Delete/reopen. Independent final verdict/integration remain
+pending; no completion status is set here.
+
+## Product composition validation checkpoint — 2026-10-18
+
+Ordinary-package API36/x86_64/4KiB Direct selected-post receive passed through
+actual code entry, route/consent confirmation, inert offer, explicit Receive,
+closed exact length/SHA receipt, original worker retirement and native preview.
+The independent peer observed the file-v1 ACK and closure of all admitted sockets;
+no Keep was automatic. The generated owned item was deleted and the original
+Library owner/emulator retired normally. This is one scoped positive, not completion.
+Local evidence: `.scratch/local-test-kaQgAlSJ` and `.scratch/direct-post-ui-pass`.
+
+The expanded stable build passed all1144 JVM methods, zero failures/errors/skips,
+debug/test assembly and lint. Its actual Direct/Tor/max/negative/export runtime
+matrix is pending under `.scratch/local-test-GcoO0JOF`. A preceding expanded attempt
+`.scratch/local-test-f9LwScCt` passed build/JVM/lint but its connected-task native
+inventory correctly refused a README change made after the initial build; no
+instrumentation ran. Native source/origin inventories are now reconciled with the
+actual1MiB Java metadata partition and current source; no old native binary hash
+is promoted. Earlier CONTROL/global-UI and fixture failures remain preserved.
+
+Correction check identified one remaining deadline integration issue: receiver UI
+absolute time was initialized at native Connect after preparation, rather than the
+user's explicit Connect. Start that UI deadline at the original action and arrange
+its main-thread one-way revoke independently of status polling; native protocol
+deadlines remain unchanged. An elapsed-time observer cannot reset or extend it.
+This executable correction waits for the current frozen runtime run to finish.
+
+The expanded runtime actually acknowledged an empty file with exact SHA and both
+peer sockets closed, then the app refused OPAQUE presentation. The production
+`OwnedLibraryClient.item` decoder still required length>=1 for all kinds, although
+its later read boundary already supported empty opaque bytes. Permit length0 only
+for OPAQUE in that original item decoder; typed post/Raw still require positive
+length. Add a focused actual-frame decoding regression and rerun the affected
+UI/empty/max path. No transport, format, quota or publication gate is relaxed.
+
+The corrected run passed actual empty/32769/16MiB opaque receive and peer ACK/closure,
+then the valid16MiB Raw transport hit P-048's explicit `8MiB+5L` renderer admission
+bound. Preserve that bound. Use a strict valid exactly16MiB Selected-post package
+(four bounded complete PNGs plus bounded text) for the maximum sender check; Raw
+positive uses a smaller supported snapshot. The failed fixture remains failed;
+transport success is separate from preview admission.
+
+This exposed a failure cleanup ownership gap: after the private service had already
+returned its retired-local receipt, a later UI admission exception left `finished`
+false and therefore retained the main control lease. Mark transport retirement at
+that original returned fact, before local presentation. Pre-bind/capture failure
+also needs the same original revoke/drain path: permit only original Cancel/Poll
+while unbound, distinguish no-preparation/no-native-operation quiescence from native
+Retired, and drain for at most30s on the original worker. No operation replacement,
+quota release or successful native fact is fabricated. If drain cannot be proved,
+unbind the original client to request retirement and retain conservative ownership.
+Run actual early Cancel plus the independent existing negative cases and follow
+with the bounded required whole gate.
+
+The next frozen runtime actually passed exactly16MiB Selected-post receive and Send:
+peer ACK/length/SHA and all sockets closed in both directions, with full native
+four-image admission before the sender action. Small Raw receive reached readiness,
+but its Send button remained disabled: the ready callback updated Keep only, while
+the new Send button retained its initial false state. Update that same callback to
+enable Send only with actual current readiness and no busy operation. The subsequent
+missing consent control is a consequence of that disabled button, not a transport
+failure. Preserve actual complete Raw readiness; never make Send unconditional.
+Other independent cases continue against the frozen APK; rerun affected Raw UI and
+the whole gate after this causal correction.
+
+The current synthetic counterpart waits up to350s after receiver Cancel because
+file-v1 offers do not guarantee immediate peer-side cancellation observation. App
+retirement is a separate already observed fact; do not infer peer retirement from
+it. Bound the negative fixture's own cancellation separately (10s early/Cancel,
+90s expiry/wrong-code), label that local cancellation in its result, and preserve
+native UI expiry/refusal assertions so peer fixture timeouts cannot manufacture them.
+
+Received image-first posts also need the existing `picture()` initialization used
+by local selection/reopen; do it after the same full validation and test first/last
+final pixels on the maximum fixture. Finally, conservatively debit4KiB per live
+control for the bounded cross-process framing/copy coexistence. Reduce main controls
+to96 at4-second observations, with one extra native successful-retirement command97.
+Precharge/check main and storage attempts before their producers; native's whole
+1MiB metadata slice stays reserved inside the unchanged2MiB owner. Maximum Source,
+Tor metadata and97 controls still fit. Native protocol deadlines and immediate
+Cancel remain independent of polling; no file/quota/working cap is increased.
+Check setup/absolute expiry before authorizing a late prepared Connect.
+
+Phone API34/arm64-v8a/4KiB actual focused methods passed: one full Selected-post
+Receive/Send/rotation/delete and one six-case early-Cancel/Decline/Cancel/offer-expiry/
+malformed-content/wrong-code method. Peer ACK/length/SHA/closure and original transfer
+absence were checked. The first phone UI attempt stopped before transfer because
+NotificationShade held focus; collapsing that panel corrected the cause without
+system-setting edits. Both successful am commands printed exact JUnit OK1, but the
+host wrapper expected a raw final code absent from non-raw output. Preserve those
+wrapper failures and separate static functional-completion records; future commands
+use am `-r`. This is not a source/runtime retry for bookkeeping.
+
+Final deadline correction: pass the receiver's original explicit-Connect elapsed
+absolute deadline through the same bounded private controls into its existing
+native currentness Gate. That Gate already closes native I/O through its watchdog,
+so an unresponsive main Looper cannot extend the transport by preparation time.
+Require a future deadline at most5min away for the one original receive start;
+sender starts carry0 and keep their original code-allocation native timer. Reuse
+the existing Gate, no new scheduler/native API/claim or timer extension. Add a pure
+boundary regression and rerun the actual full functional gate on the final APK.
+
+The Tor observer must also keep the visible Start/Retry action current. Updating
+only at a full row render captured the prior failure state; later startup failure
+could leave a Start callback that did nothing. Update just the existing button and
+localized readiness row in place, reading current controller state at the explicit
+tap. Do not rebuild typed-code rows on every probe, start automatically, or retry/
+redeem a code from the observer. Test-only Activity keep-screen-on prevents physical
+screen sleep during the deliberate expiry wait without changing system settings.
+
+Required checks still include the actual expanded matrix, maximum source Send,
+physical ARM where available, affected adjacent Library regressions, unsigned release
+and exact artifact/source exclusion, correction check and fresh Astra/high review.
+P-047 stays deferred/optional. This ticket remains in progress.
 
 ## Current policy — 2026-10-17: P-047 dependency removed
 

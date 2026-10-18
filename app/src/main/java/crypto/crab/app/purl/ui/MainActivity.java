@@ -44,6 +44,7 @@ public class MainActivity extends AppCompatActivity {
             final var intent = new Intent(this, WebActivity.class);
             startActivity(intent);
         });
+        findViewById(R.id.live_receive).setOnClickListener(v->startActivity(new Intent(this,PrivateLibraryActivity.class).putExtra(PrivateLibraryActivity.RECEIVE_LIVE,true)));
         findViewById(R.id.private_library).setOnClickListener(v->startActivity(new Intent(this,PrivateLibraryActivity.class)));
 
         findViewById(R.id.settings).setOnClickListener(v->{

@@ -41,6 +41,8 @@ final class OwnedInboundStorageAdapter {
         boolean retired() {return retired;}
     }
     private volatile boolean fenced;
+    private volatile deliverycore.ReceiveOperation capturedReceive;
+    private OwnedReceiveRouteLease.Remote capturedRoute;
     private StorageReceipt receipt;
     private boolean drained;
     OwnedInboundStorageAdapter(IBinder endpoint,IBinder token,UUID owner,Job job,UUID incarnation,long storagePid,long storageStartTicks,long storageUid,
@@ -54,6 +56,35 @@ final class OwnedInboundStorageAdapter {
         frame=new byte[STORAGE_CHUNK]; // Original storage owner durably precharged this fixed array before PREPARE.
     }
     void fence() {fenced=true;} // No blocking lock, replacement, buffer/quota release or native-retirement fact.
+    /** The private facade hands back only its exact retained native result, even on a fence race. */
+    void bindCapturedReceive(deliverycore.ReceiveOperation original) throws IOException {
+        if(original==null)throw new IOException("Original Receive absent");
+        synchronized(this) {
+            if(capturedReceive!=null)throw new IOException("Original Receive already bound");
+            capturedReceive=original;
+        }
+        if(fenced){cancelCapturedReceive();throw REFUSED;}
+    }
+    void cancelCapturedReceive() {
+        final var original=capturedReceive;
+        if(original!=null)try {original.cancel();}catch(RuntimeException | LinkageError unknown) { /* No retirement fact. */ }
+    }
+    void bindRoute(OwnedReceiveRouteLease.Remote route) throws IOException {
+        if(route==null)return;
+        synchronized(this) {
+            if(capturedRoute!=null || route.job!=job || originalClient.routeMode()!=1)throw REFUSED;
+            capturedRoute=route;
+        }
+        if(fenced)throw REFUSED;
+    }
+    /** No caller-supplied retirement flag: recheck the exact original native object and physical receipt. */
+    synchronized void retireReceiveRoute(deliverycore.ReceiveOperation original,StorageReceipt exact) throws IOException {
+        current();
+        if(original==null || original!=capturedReceive || !original.retired() || original.sinkGeneration()!=job.generation
+                || original.id()<=0 || exact==null || exact!=receipt || !drained || !attempts.retired())throw REFUSED;
+        if(capturedRoute!=null && !capturedRoute.retireAfterReceipt())throw REFUSED;
+        current(); // Original D4/parent fence still applies after transport handoff.
+    }
     synchronized void verifyPrepared() throws IOException {
         current();if(declared!=-1 || receipt!=null || drained)throw new IOException("Storage control already consumed");
         if(!attempts.take())throw REFUSED;final int state=observeAdmitted();if(state!=4)throw new IOException("Original prepared storage control absent");

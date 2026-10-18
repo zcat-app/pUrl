@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_send">Enviar en vivo</string>
+    <string name="live_receive">Recibir en vivo</string>
+    <string name="live_notice">Ambos participantes deben permanecer activos. Cualquiera con el código privado puede acceder; no demuestra la identidad personal. Sin reintentos automáticos.</string>
+    <string name="live_server_notice">El buzón usa TLS de confianza del sistema. El relé de archivos usa el protocolo cifrado Wormhole sin certificado TLS exterior. Los participantes deben configurar por separado los mismos servidores personalizados.</string>
+    <string name="live_servers">Buzón: %1$s\nRelé de archivos: %2$s:%3$d</string>
+    <string name="live_tor">Tor</string>
+    <string name="live_direct">Directo</string>
+    <string name="live_tor_unavailable">La ruta Tor confirmada no está disponible. Espere y confirme de nuevo; no se usará una conexión directa.</string>
+    <string name="live_bytes">%1$d bytes</string>
+    <string name="live_code">Código Wormhole</string>
+    <string name="live_private">Compartiré este código nuevo en privado con la persona prevista.</string>
+    <string name="live_origin">Recibí este código en privado del remitente previsto.</string>
+    <string name="live_create">Confirmar y crear código</string>
+    <string name="live_connect">Confirmar y conectar</string>
+    <string name="live_later">Recibir más tarde</string>
+    <string name="live_later_notice">La recepción posterior no está disponible. Ambos participantes deben estar activos.</string>
+    <string name="live_offer">Nombre sin verificar: %1$s\nTamaño declarado: %2$d bytes</string>
+    <string name="live_accept">Recibir</string>
+    <string name="live_decline">Rechazar</string>
+    <string name="live_progress">%1$d / %2$d bytes</string>
+    <string name="live_expiry">Caduca en %1$d segundos</string>
+    <string name="live_ack">Transporte confirmado. El otro participante confirmó los bytes transportados; no demuestra guardado, análisis ni conservación.</string>
+    <string name="live_received">Recibido localmente. Se verificaron los bytes almacenados y su cierre y confirmación de escritura.</string>
+    <string name="live_failed">La operación terminó sin admisión correcta. Inicie de nuevo explícitamente con un código nuevo.</string>
+    <string name="live_opaque">Archivo opaco. Sin analizar. Sin vista previa, extracción, instalación ni conservación en la biblioteca.</string>
+    <string name="live_save">Guardar en Descargas…</string>
+    <string name="live_saved">La copia externa nueva se escribió y cerró correctamente.</string>
+    <string name="live_export_warning">Sin analizar. Otra aplicación puede procesar contenido malicioso si abre la copia después. Elija una carpeta para un archivo nuevo con nombre generado; no se sobrescribirán archivos existentes. Un fallo o cancelación puede dejar una copia externa parcial.</string>
+    <string name="live_start_tor">Iniciar Tor</string>
+    <string name="live_declined">Oferta rechazada. No se aceptaron datos.</string>
+    <string name="live_expired">La sesión caducó. Inicie de nuevo explícitamente con un código nuevo.</string>
+    <string name="live_refused">Recibido localmente, pero se rechazó la admisión del contenido. No se permitió vista previa ni conservación.</string>
+    <string name="live_tor_ready">Tor está listo. Confirma para iniciar una nueva sesión en directo.</string>
+    <string name="live_tor_wait">Tor se está preparando. La sesión en directo no comienza hasta que confirmes.</string>
+</resources>

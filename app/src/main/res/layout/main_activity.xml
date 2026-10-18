@@ -110,6 +110,8 @@
             android:backgroundTint="@color/violet" android:textColor="@color/sand"/>
         </LinearLayout>
 
+        <Button android:id="@+id/live_receive" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:text="@string/live_receive" android:backgroundTint="@color/violet" android:textColor="@color/sand"/>
         <Button
             android:id="@+id/settings"
             android:padding="@dimen/general_4dp"

@@ -39,6 +39,7 @@ final class OwnedSourceState {
     synchronized void fence() { fenced = true; }
     synchronized boolean live() { return bound && !fenced && !closed; }
     synchronized boolean bound() { return bound; }
+    synchronized boolean currentOwner() { return bound && !fenced; }
     synchronized void readRequest(long position, int maximum) throws IOException {
         if (!live() || position != offset || maximum < 1 || maximum > OwnedSourceReceipt.CHUNK) throw OwnedSourceReceipt.refused();
     }

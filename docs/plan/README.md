@@ -24,12 +24,11 @@ states, not an indication that an agent is currently running.
 
 None.
 
-### In progress (2)
+### In progress (1)
 
 | Topic | Scope |
 | --- | --- |
 | [P-050](tickets/P-050-screen-capture-protection.md) | Optional Android screen-capture protection across pURL windows |
-| [P-051](tickets/P-051-live-transfer-feasibility.md) | Establish bounded relay-only live transfer before Android integration |
 
 ### Paused (1)
 
@@ -37,7 +36,7 @@ None.
 | --- | --- |
 | [P-047](tickets/P-047-local-archive-scanning-feasibility.md) | Establish a bounded local scanner and definition policy for private archives |
 
-### Completed (49)
+### Completed (50)
 
 | Topic | Scope |
 | --- | --- |
@@ -89,6 +88,7 @@ None.
 | [P-046](tickets/P-046-embedded-i2p-feasibility.md) | Prove an owned Java I2P router behind the viewer policy broker |
 | [P-048](tickets/P-048-selected-post-and-library.md) | Explicit saved-post selection and an owned no-backup content library |
 | [P-049](tickets/P-049-public-onion-routing.md) | Public v3 onion visits through embedded Tor with fixed destination admission |
+| [P-051](tickets/P-051-live-transfer-feasibility.md) | Integrate bounded Magic Wormhole live Send/Receive |
 | [P-052](tickets/P-052-viewer-network-display.md) | Show truthful viewer route, passive network checks and page state |
 
 <!-- topic-board:end -->

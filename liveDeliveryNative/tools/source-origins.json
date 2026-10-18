@@ -16,20 +16,26 @@
     "sha256": "f1b835b4b260b4b6276ebfdeadd4635beb23b1e0438c9259303c92ce68b11659"
   },
   {
-    "bytes": 4593,
+    "bytes": 4698,
     "origin": {
-      "copyright_and_license": "unchanged source bytes; existing module/core/vendor licenses/notices retained",
-      "current_full_wiring_manifest_sha256": "2d1d72fd4a63d9d2e4c083e4d8cd3bd9dc440fcf17dfc7b15b1a145f2d23d659",
-      "current_owned_overlay_reference": ".scratch/P-051-private-system-trust-workspace-source-2/files/liveDeliveryNative/src/main/go/deliverycore/dial.go",
-      "preceding_origin": {
-        "accepted_sha256": "5a18b7b858c9ee0fdd43d973fc6d6a832451abf130bec1ce3526af9b4d4e266e",
-        "project_source": "deliverycore/dial.go"
+      "scope": "Staged private original-claim directional relay correction; focused source tests passed; native/API/Android runtime and independent review not yet verified",
+      "previous_origin": {
+        "copyright_and_license": "unchanged source bytes; existing module/core/vendor licenses/notices retained",
+        "current_full_wiring_manifest_sha256": "2d1d72fd4a63d9d2e4c083e4d8cd3bd9dc440fcf17dfc7b15b1a145f2d23d659",
+        "current_owned_overlay_reference": ".scratch/P-051-private-system-trust-workspace-source-2/files/liveDeliveryNative/src/main/go/deliverycore/dial.go",
+        "preceding_origin": {
+          "accepted_sha256": "5a18b7b858c9ee0fdd43d973fc6d6a832451abf130bec1ce3526af9b4d4e266e",
+          "project_source": "deliverycore/dial.go"
+        },
+        "preceding_source_sha256": "5a18b7b858c9ee0fdd43d973fc6d6a832451abf130bec1ce3526af9b4d4e266e",
+        "scope": "exact staged transport/private workspace implementation; API/host scopes verified, full module/private consumer/runtime review pending"
       },
-      "preceding_source_sha256": "5a18b7b858c9ee0fdd43d973fc6d6a832451abf130bec1ce3526af9b4d4e266e",
-      "scope": "exact staged transport/private workspace implementation; API/host scopes verified, full module/private consumer/runtime review pending"
+      "previous_sha256": "b929dd15bf4582831e1924d9ab24b84a832a5bcdd3d14fe7438d6a2032272e62",
+      "selected_source": ".scratch/parallel-relay-direction-1/files/liveDeliveryNative/src/main/go/deliverycore/dial.go",
+      "no_public_api_or_capability_expansion": true
     },
     "path": "liveDeliveryNative/src/main/go/deliverycore/dial.go",
-    "sha256": "b929dd15bf4582831e1924d9ab24b84a832a5bcdd3d14fe7438d6a2032272e62"
+    "sha256": "192c3f9164eeeaa2f3c637a00231e959a0e14dbdf9309cf1ced1bd0b264576a3"
   },
   {
     "bytes": 4678,
@@ -217,15 +223,10 @@
     "sha256": "2c87cc575a9b371767b1b9a06735aeb5a4f030f30aab4cf0368beb1672883006"
   },
   {
-    "path": "liveDeliveryNative/src/main/go/core/wormhole/wormhole.go",
     "bytes": 25374,
-    "sha256": "11d0978a5db37f50e12c7436a15cf268bbd095dae760d9cc43459ad90aff3172",
     "origin": {
-      "scope": "Go Receive backend independently approved; current four-ABI build and Android zero-sink admission evidence recorded; positive Android sink and transfer remain gated",
-      "reviewed_source_packet": "P-051-receive-owned-source3/source2/source6; bounded backend approval 2026-10-14",
-      "current_delta": "receive fixed-workspace claim only in receive_operation.go and platform_workspace.go; other leaves exact reviewed bytes",
       "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
-      "preceding_source_sha256": "072780f55578508f25cd6f8be266a3ab402b8aebc07032050121c38d1794f7a7",
+      "current_delta": "receive fixed-workspace claim only in receive_operation.go and platform_workspace.go; other leaves exact reviewed bytes",
       "preceding_origin": {
         "copyright_and_license": "unchanged source bytes; existing module/core/vendor licenses/notices retained",
         "current_full_wiring_manifest_sha256": "2d1d72fd4a63d9d2e4c083e4d8cd3bd9dc440fcf17dfc7b15b1a145f2d23d659",
@@ -239,8 +240,13 @@
         },
         "preceding_source_sha256": "234a4ad2568a0c762685901caabd843fce2e8c51cbbc5db6df86cb4b1515bb19",
         "scope": "exact staged transport/private workspace implementation; API/host scopes verified, full module/private consumer/runtime review pending"
-      }
-    }
+      },
+      "preceding_source_sha256": "072780f55578508f25cd6f8be266a3ab402b8aebc07032050121c38d1794f7a7",
+      "reviewed_source_packet": "P-051-receive-owned-source3/source2/source6; bounded backend approval 2026-10-14",
+      "scope": "Go Receive backend independently approved; current four-ABI build and Android zero-sink admission evidence recorded; positive Android sink and transfer remain gated"
+    },
+    "path": "liveDeliveryNative/src/main/go/core/wormhole/wormhole.go",
+    "sha256": "11d0978a5db37f50e12c7436a15cf268bbd095dae760d9cc43459ad90aff3172"
   },
   {
     "bytes": 29143,
@@ -4360,15 +4366,10 @@
     "sha256": "bd72259cc708d4934e67d198cfb513ccff551989c194a8a0962394a480101d2f"
   },
   {
-    "path": "liveDeliveryNative/src/main/go/vendor/github.com/psanford/wormhole-william/wormhole/wormhole.go",
     "bytes": 25374,
-    "sha256": "11d0978a5db37f50e12c7436a15cf268bbd095dae760d9cc43459ad90aff3172",
     "origin": {
-      "scope": "Go Receive backend independently approved; current four-ABI build and Android zero-sink admission evidence recorded; positive Android sink and transfer remain gated",
-      "reviewed_source_packet": "P-051-receive-owned-source3/source2/source6; bounded backend approval 2026-10-14",
-      "current_delta": "receive fixed-workspace claim only in receive_operation.go and platform_workspace.go; other leaves exact reviewed bytes",
       "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
-      "preceding_source_sha256": "072780f55578508f25cd6f8be266a3ab402b8aebc07032050121c38d1794f7a7",
+      "current_delta": "receive fixed-workspace claim only in receive_operation.go and platform_workspace.go; other leaves exact reviewed bytes",
       "preceding_origin": {
         "aligned_staged_core_origin": {
           "copyright_and_license": "unchanged source bytes; existing module/core/vendor licenses/notices retained",
@@ -4392,8 +4393,13 @@
         },
         "preceding_source_sha256": "234a4ad2568a0c762685901caabd843fce2e8c51cbbc5db6df86cb4b1515bb19",
         "scope": "Exact existing local-core bytes selected under -mod=vendor; fresh Android build and independent review pending"
-      }
-    }
+      },
+      "preceding_source_sha256": "072780f55578508f25cd6f8be266a3ab402b8aebc07032050121c38d1794f7a7",
+      "reviewed_source_packet": "P-051-receive-owned-source3/source2/source6; bounded backend approval 2026-10-14",
+      "scope": "Go Receive backend independently approved; current four-ABI build and Android zero-sink admission evidence recorded; positive Android sink and transfer remain gated"
+    },
+    "path": "liveDeliveryNative/src/main/go/vendor/github.com/psanford/wormhole-william/wormhole/wormhole.go",
+    "sha256": "11d0978a5db37f50e12c7436a15cf268bbd095dae760d9cc43459ad90aff3172"
   },
   {
     "bytes": 18688,
@@ -4434,36 +4440,36 @@
     "sha256": "637c67a1c08343ac5ba0e6ff86147c2f9a79a96843b10d18605e535c96f8223d"
   },
   {
-    "path": "liveDeliveryNative/tools/region/region.c.inc",
     "bytes": 9668,
-    "sha256": "610e8dc544ce81a1246ed0352187154ca04e7b968946c15f1db9894f515d743e",
     "origin": {
-      "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified",
-      "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/leaves/liveDeliveryNative/tools/region/region.c.inc",
       "candidate_manifest": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/manifest.json",
       "candidate_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
+      "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/leaves/liveDeliveryNative/tools/region/region.c.inc",
       "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
-      "preceding_source_sha256": "a362db38321f28855390e47266279d39ace737078b0120abe9556b79e2d3576f",
       "preceding_origin": {
         "reviewed_private_region": "region.c.inc"
-      }
-    }
+      },
+      "preceding_source_sha256": "a362db38321f28855390e47266279d39ace737078b0120abe9556b79e2d3576f",
+      "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified"
+    },
+    "path": "liveDeliveryNative/tools/region/region.c.inc",
+    "sha256": "610e8dc544ce81a1246ed0352187154ca04e7b968946c15f1db9894f515d743e"
   },
   {
-    "path": "liveDeliveryNative/tools/region/region.h.inc",
     "bytes": 1041,
-    "sha256": "c850ac292872de3a0d5a380387837631ee14f33a2499447730b2d8d8ae39e337",
     "origin": {
-      "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified",
-      "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/leaves/liveDeliveryNative/tools/region/region.h.inc",
       "candidate_manifest": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/manifest.json",
       "candidate_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
+      "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/leaves/liveDeliveryNative/tools/region/region.h.inc",
       "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
-      "preceding_source_sha256": "a429ff7280cebb2a88bec0c4d368664b440440d09e4937cbaa2d6f6ba6b7ab48",
       "preceding_origin": {
         "reviewed_private_region": "region.h.inc"
-      }
-    }
+      },
+      "preceding_source_sha256": "a429ff7280cebb2a88bec0c4d368664b440440d09e4937cbaa2d6f6ba6b7ab48",
+      "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified"
+    },
+    "path": "liveDeliveryNative/tools/region/region.h.inc",
+    "sha256": "c850ac292872de3a0d5a380387837631ee14f33a2499447730b2d8d8ae39e337"
   },
   {
     "bytes": 4528,
@@ -4531,17 +4537,23 @@
     "sha256": "545b5a6e8416c8f1817d0ffa3dbbf3ced4583f08c12968871f00c8226d46cf15"
   },
   {
-    "bytes": 2992,
+    "bytes": 4254,
     "origin": {
-      "copyright_and_license": "unchanged source bytes; existing module/core/vendor licenses/notices retained",
-      "current_full_wiring_manifest_sha256": "2d1d72fd4a63d9d2e4c083e4d8cd3bd9dc440fcf17dfc7b15b1a145f2d23d659",
-      "current_owned_overlay_reference": ".scratch/P-051-private-system-trust-workspace-source-2/files/liveDeliveryNative/src/main/go/deliverycore/relay_workload.go",
-      "preceding_origin": null,
-      "preceding_source_sha256": null,
-      "scope": "exact staged transport/private workspace implementation; API/host scopes verified, full module/private consumer/runtime review pending"
+      "scope": "Staged private original-claim directional relay correction; focused source tests passed; native/API/Android runtime and independent review not yet verified",
+      "previous_origin": {
+        "copyright_and_license": "unchanged source bytes; existing module/core/vendor licenses/notices retained",
+        "current_full_wiring_manifest_sha256": "2d1d72fd4a63d9d2e4c083e4d8cd3bd9dc440fcf17dfc7b15b1a145f2d23d659",
+        "current_owned_overlay_reference": ".scratch/P-051-private-system-trust-workspace-source-2/files/liveDeliveryNative/src/main/go/deliverycore/relay_workload.go",
+        "preceding_origin": null,
+        "preceding_source_sha256": null,
+        "scope": "exact staged transport/private workspace implementation; API/host scopes verified, full module/private consumer/runtime review pending"
+      },
+      "previous_sha256": "7fb1742ef2b02f1bf3b1cafe836903e3baa86d24e30224e41f7a514dffb78f51",
+      "selected_source": ".scratch/parallel-relay-direction-1/files/liveDeliveryNative/src/main/go/deliverycore/relay_workload.go",
+      "no_public_api_or_capability_expansion": true
     },
     "path": "liveDeliveryNative/src/main/go/deliverycore/relay_workload.go",
-    "sha256": "7fb1742ef2b02f1bf3b1cafe836903e3baa86d24e30224e41f7a514dffb78f51"
+    "sha256": "68697b0199dbf315fb003cc09f768827ae5db23fc471c3d2875432b01a9ce3db"
   },
   {
     "bytes": 5209,
@@ -4617,136 +4629,238 @@
     "sha256": "4cc7b52c5832a1c2b276a3c40e0b7ad05b353a25ec14ca468a784c19fdd3fd31"
   },
   {
-    "path": "liveDeliveryNative/src/main/go/deliverycore/platform_workspace.go",
     "bytes": 4162,
-    "sha256": "6f3d06238a13de48bc8312b09ce4614124fe7dfdcdec44b918e89b8f1af88251",
     "origin": {
-      "scope": "Go Receive backend independently approved; current four-ABI build and Android zero-sink admission evidence recorded; positive Android sink and transfer remain gated",
-      "reviewed_source_packet": "P-051-receive-owned-source3/source2/source6; bounded backend approval 2026-10-14",
-      "current_delta": "receive fixed-workspace claim only in receive_operation.go and platform_workspace.go; other leaves exact reviewed bytes",
       "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
-      "preceding_source_sha256": "4abb9a66923369b5ae0ad4065497296aa8cdeff3a6750395342a28bb2485ad7e",
-      "preceding_origin": {
-        "source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/P-051-transfer-workspace-ownership-source-1/files/liveDeliveryNative/src/main/go/deliverycore/platform_workspace.go",
-        "source_transition_sha256": "0a1ad8193833162a57c149a989c738f48fad1a567639e8c8a95f8d263a0d7b10",
-        "scope": "exact approved sender/workspace source successor; runtime remains unverified"
-      }
-    }
-  },
-  {
-    "path": "liveDeliveryNative/src/main/go/deliverycore/send_operation.go",
-    "sha256": "931f3be6511c8313c8edaa0758106d4f87eebcb903919fd371532b474387201b",
-    "bytes": 13260,
-    "origin": {
-      "source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/P-051-transfer-workspace-ownership-source-1/files/liveDeliveryNative/src/main/go/deliverycore/send_operation.go",
-      "source_transition_sha256": "0a1ad8193833162a57c149a989c738f48fad1a567639e8c8a95f8d263a0d7b10",
-      "scope": "exact approved sender/workspace source successor; runtime remains unverified"
-    }
-  },
-  {
-    "path": "liveDeliveryNative/src/main/go/deliverycore/working.go",
-    "sha256": "e28f316a580b35a7a7e75270e506e323d440e6ee44ea40cc406a6e5170f397d3",
-    "bytes": 2450,
-    "origin": {
-      "source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/P-051-transfer-workspace-ownership-source-1/files/liveDeliveryNative/src/main/go/deliverycore/working.go",
-      "source_transition_sha256": "0a1ad8193833162a57c149a989c738f48fad1a567639e8c8a95f8d263a0d7b10",
-      "scope": "exact approved sender/workspace source successor; runtime remains unverified"
-    }
-  },
-  {
-    "path": "liveDeliveryNative/src/main/go/core/wormhole/purl_receive_offer.go",
-    "bytes": 4157,
-    "sha256": "7c7eee9b6593c65e92049d3ff6ed0052818c2b075a1d4e49430197216939b163",
-    "origin": {
-      "scope": "Go Receive backend independently approved; current four-ABI build and Android zero-sink admission evidence recorded; positive Android sink and transfer remain gated",
-      "reviewed_source_packet": "P-051-receive-owned-source3/source2/source6; bounded backend approval 2026-10-14",
       "current_delta": "receive fixed-workspace claim only in receive_operation.go and platform_workspace.go; other leaves exact reviewed bytes",
-      "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained"
-    }
+      "preceding_origin": {
+        "scope": "exact approved sender/workspace source successor; runtime remains unverified",
+        "source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/P-051-transfer-workspace-ownership-source-1/files/liveDeliveryNative/src/main/go/deliverycore/platform_workspace.go",
+        "source_transition_sha256": "0a1ad8193833162a57c149a989c738f48fad1a567639e8c8a95f8d263a0d7b10"
+      },
+      "preceding_source_sha256": "4abb9a66923369b5ae0ad4065497296aa8cdeff3a6750395342a28bb2485ad7e",
+      "reviewed_source_packet": "P-051-receive-owned-source3/source2/source6; bounded backend approval 2026-10-14",
+      "scope": "Go Receive backend independently approved; current four-ABI build and Android zero-sink admission evidence recorded; positive Android sink and transfer remain gated"
+    },
+    "path": "liveDeliveryNative/src/main/go/deliverycore/platform_workspace.go",
+    "sha256": "6f3d06238a13de48bc8312b09ce4614124fe7dfdcdec44b918e89b8f1af88251"
+  },
+  {
+    "bytes": 3578,
+    "origin": {
+      "scope": "P-051 live UI source/control/Tor metadata repartition within unchanged 2MiB working owner; final validation/review recorded in P-051",
+      "previous_origin": {
+        "scope": "Staged private original-claim directional relay correction; focused source tests passed; native/API/Android runtime and independent review not yet verified",
+        "previous_origin": {
+          "scope": "exact approved sender/workspace source successor; runtime remains unverified",
+          "source": ".scratch/P-051-transfer-workspace-ownership-source-1/files/liveDeliveryNative/src/main/go/deliverycore/working.go",
+          "source_transition_sha256": "0a1ad8193833162a57c149a989c738f48fad1a567639e8c8a95f8d263a0d7b10"
+        },
+        "previous_sha256": "e28f316a580b35a7a7e75270e506e323d440e6ee44ea40cc406a6e5170f397d3",
+        "selected_source": ".scratch/parallel-relay-direction-1/files/liveDeliveryNative/src/main/go/deliverycore/working.go",
+        "no_public_api_or_capability_expansion": true
+      },
+      "previous_sha256": "0f55326590116d1bbfdeefdda29ddda4ea4d19200c099934e2df4407c2690395"
+    },
+    "path": "liveDeliveryNative/src/main/go/deliverycore/working.go",
+    "sha256": "baebac1a1285389c0718d991d05c18816598dfe252e4991f7dadac482624a987"
+  },
+  {
+    "bytes": 4157,
+    "origin": {
+      "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
+      "current_delta": "receive fixed-workspace claim only in receive_operation.go and platform_workspace.go; other leaves exact reviewed bytes",
+      "reviewed_source_packet": "P-051-receive-owned-source3/source2/source6; bounded backend approval 2026-10-14",
+      "scope": "Go Receive backend independently approved; current four-ABI build and Android zero-sink admission evidence recorded; positive Android sink and transfer remain gated"
+    },
+    "path": "liveDeliveryNative/src/main/go/core/wormhole/purl_receive_offer.go",
+    "sha256": "7c7eee9b6593c65e92049d3ff6ed0052818c2b075a1d4e49430197216939b163"
   },
   {
     "path": "liveDeliveryNative/src/main/go/deliverycore/receive_operation.go",
-    "bytes": 15675,
-    "sha256": "2b9f465a8ccf610dc8bb1ecc31f0b6aa152a9cc50558153490036d48204100d3",
+    "bytes": 17682,
+    "sha256": "547280b54bc1f34ce89d93f6964dbe597a33cf97093b19874b78133e49eedaf7",
     "origin": {
-      "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified",
-      "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-4/leaves/liveDeliveryNative/src/main/go/deliverycore/receive_operation.go",
-      "candidate_manifest": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/manifest.json",
-      "candidate_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
-      "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
-      "preceding_source_sha256": "5f5a214fc4581b9b21654bd7ca0332e2fe85e9e343c9a00bec07654d88cc4b00",
-      "preceding_origin": {
-        "scope": "Go Receive backend independently approved; current four-ABI build and Android zero-sink admission evidence recorded; positive Android sink and transfer remain gated",
-        "reviewed_source_packet": "P-051-receive-owned-source3/source2/source6; bounded backend approval 2026-10-14",
-        "current_delta": "receive fixed-workspace claim only in receive_operation.go and platform_workspace.go; other leaves exact reviewed bytes",
-        "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained"
-      },
-      "native_round1_lifecycle_correction": {
-        "path": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-4/manifest.json",
-        "sha256": "f3231414ab744f55849d5d0909501e12f78e12e6159c756600b8422ccffc67d4"
+      "scope": "P-051 original Android suspend-inclusive transport/idle/offer clocks; existing native owners and protocol unchanged",
+      "project_source": "src/main/go/deliverycore/receive_operation.go",
+      "previous_sha256": "728b3f50848eceb769a2bc7a8c9c96d86193e1cfbcd1ad1a630847c0a9aadf47",
+      "previous_origin": {
+        "scope": "P-051 original Android suspend-inclusive deadline; no file-v1/cryptography changes",
+        "project_source": "src/main/go/deliverycore/receive_operation.go",
+        "previous_sha256": "31afd706946180c1b7c786e02233f17318162767d791a86fc879c6da9d945c50",
+        "previous_origin": {
+          "scope": "Staged private original-claim directional relay correction; focused source tests passed; native/API/Android runtime and independent review not yet verified",
+          "previous_origin": {
+            "candidate_manifest": ".scratch/parallel-receive-native-bridge-1/manifest.json",
+            "candidate_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
+            "candidate_source": ".scratch/parallel-receive-native-bridge-4/leaves/liveDeliveryNative/src/main/go/deliverycore/receive_operation.go",
+            "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
+            "native_round1_lifecycle_correction": {
+              "path": ".scratch/parallel-receive-native-bridge-4/manifest.json",
+              "sha256": "f3231414ab744f55849d5d0909501e12f78e12e6159c756600b8422ccffc67d4"
+            },
+            "preceding_origin": {
+              "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
+              "current_delta": "receive fixed-workspace claim only in receive_operation.go and platform_workspace.go; other leaves exact reviewed bytes",
+              "reviewed_source_packet": "P-051-receive-owned-source3/source2/source6; bounded backend approval 2026-10-14",
+              "scope": "Go Receive backend independently approved; current four-ABI build and Android zero-sink admission evidence recorded; positive Android sink and transfer remain gated"
+            },
+            "preceding_source_sha256": "5f5a214fc4581b9b21654bd7ca0332e2fe85e9e343c9a00bec07654d88cc4b00",
+            "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified"
+          },
+          "previous_sha256": "2b9f465a8ccf610dc8bb1ecc31f0b6aa152a9cc50558153490036d48204100d3",
+          "selected_source": ".scratch/parallel-relay-direction-1/files/liveDeliveryNative/src/main/go/deliverycore/receive_operation.go",
+          "no_public_api_or_capability_expansion": true
+        }
       }
     }
   },
   {
-    "path": "liveDeliveryNative/src/main/go/deliverycore/receive_sink.go",
     "bytes": 6579,
-    "sha256": "ec68c865b1238d295dde95b999fd4556a43103ebe9141497905cc253b6bd5d3a",
     "origin": {
-      "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified",
-      "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-2/leaves/liveDeliveryNative/src/main/go/deliverycore/receive_sink.go",
       "candidate_manifest": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/manifest.json",
       "candidate_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
+      "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-2/leaves/liveDeliveryNative/src/main/go/deliverycore/receive_sink.go",
       "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
-      "preceding_source_sha256": "c6034b65d7db17a7a152d7b30d71b47def36f22323eda3399cc96b593f0571a1",
       "preceding_origin": {
-        "scope": "Go Receive backend independently approved; current four-ABI build and Android zero-sink admission evidence recorded; positive Android sink and transfer remain gated",
-        "reviewed_source_packet": "P-051-receive-owned-source3/source2/source6; bounded backend approval 2026-10-14",
+        "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
         "current_delta": "receive fixed-workspace claim only in receive_operation.go and platform_workspace.go; other leaves exact reviewed bytes",
-        "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained"
+        "reviewed_source_packet": "P-051-receive-owned-source3/source2/source6; bounded backend approval 2026-10-14",
+        "scope": "Go Receive backend independently approved; current four-ABI build and Android zero-sink admission evidence recorded; positive Android sink and transfer remain gated"
       },
+      "preceding_source_sha256": "c6034b65d7db17a7a152d7b30d71b47def36f22323eda3399cc96b593f0571a1",
+      "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified",
       "typed_profile_correction": {
         "path": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-2/manifest.json",
         "sha256": "725c561f1bf8d8be88615ee12419cf36fa8c3f851f301f6096b62b848d5cbde3"
       }
-    }
+    },
+    "path": "liveDeliveryNative/src/main/go/deliverycore/receive_sink.go",
+    "sha256": "ec68c865b1238d295dde95b999fd4556a43103ebe9141497905cc253b6bd5d3a"
   },
   {
-    "path": "liveDeliveryNative/src/main/go/vendor/github.com/psanford/wormhole-william/wormhole/purl_receive_offer.go",
     "bytes": 4157,
-    "sha256": "7c7eee9b6593c65e92049d3ff6ed0052818c2b075a1d4e49430197216939b163",
     "origin": {
-      "scope": "Go Receive backend independently approved; current four-ABI build and Android zero-sink admission evidence recorded; positive Android sink and transfer remain gated",
-      "reviewed_source_packet": "P-051-receive-owned-source3/source2/source6; bounded backend approval 2026-10-14",
-      "current_delta": "receive fixed-workspace claim only in receive_operation.go and platform_workspace.go; other leaves exact reviewed bytes",
-      "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained"
-    }
-  },
-  {
-    "path": "liveDeliveryNative/tools/build.py",
-    "bytes": 15589,
-    "sha256": "d0697937c6208c6313b1a788a969aa062d565b9a50fbedb19be78744d3996ac1",
-    "origin": {
-      "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified",
-      "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/leaves/liveDeliveryNative/tools/build.py",
-      "candidate_manifest": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/manifest.json",
-      "candidate_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
-      "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained"
-    }
-  },
-  {
-    "path": "liveDeliveryNative/src/main/go/deliverycore/receive_android.go",
-    "bytes": 11424,
-    "sha256": "9e9e169ecca687d0a350ea860e535a6ea198eb6bd848ede223b57e073b6c99a2",
-    "origin": {
-      "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified",
-      "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-3/leaves/liveDeliveryNative/src/main/go/deliverycore/receive_android.go",
-      "candidate_manifest": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/manifest.json",
-      "candidate_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
       "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
+      "current_delta": "receive fixed-workspace claim only in receive_operation.go and platform_workspace.go; other leaves exact reviewed bytes",
+      "reviewed_source_packet": "P-051-receive-owned-source3/source2/source6; bounded backend approval 2026-10-14",
+      "scope": "Go Receive backend independently approved; current four-ABI build and Android zero-sink admission evidence recorded; positive Android sink and transfer remain gated"
+    },
+    "path": "liveDeliveryNative/src/main/go/vendor/github.com/psanford/wormhole-william/wormhole/purl_receive_offer.go",
+    "sha256": "7c7eee9b6593c65e92049d3ff6ed0052818c2b075a1d4e49430197216939b163"
+  },
+  {
+    "bytes": 15589,
+    "origin": {
+      "candidate_manifest": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/manifest.json",
+      "candidate_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
+      "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/leaves/liveDeliveryNative/tools/build.py",
+      "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
+      "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified"
+    },
+    "path": "liveDeliveryNative/tools/build.py",
+    "sha256": "d0697937c6208c6313b1a788a969aa062d565b9a50fbedb19be78744d3996ac1"
+  },
+  {
+    "bytes": 11424,
+    "origin": {
+      "candidate_manifest": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/manifest.json",
+      "candidate_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
+      "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-3/leaves/liveDeliveryNative/src/main/go/deliverycore/receive_android.go",
+      "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
+      "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified",
       "typed_seq_reference_correction": {
         "path": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-3/manifest.json",
         "sha256": "27564399a94059663d0e10cfed2c3b6ea372d1de773732d5043f73a188ea7394"
       }
+    },
+    "path": "liveDeliveryNative/src/main/go/deliverycore/receive_android.go",
+    "sha256": "9e9e169ecca687d0a350ea860e535a6ea198eb6bd848ede223b57e073b6c99a2"
+  },
+  {
+    "bytes": 1226,
+    "origin": {
+      "copyright_and_license": "project private bridge; existing module licenses/notices retained",
+      "project_source": ".scratch/parallel-send-original-owner-1/files/liveDeliveryNative/src/main/go/deliverycore/send_owner.go",
+      "scope": "unreviewed dormant original Android Send owner candidate; no activation/runtime/adoption evidence"
+    },
+    "path": "liveDeliveryNative/src/main/go/deliverycore/send_owner.go",
+    "sha256": "1eb9fbbc9bf406297d3865cd127865bb3379d8ece552bcd215db77c5f5b36427"
+  },
+  {
+    "bytes": 2916,
+    "origin": {
+      "copyright_and_license": "project private bridge; existing module licenses/notices retained",
+      "project_source": ".scratch/parallel-send-original-owner-1/files/liveDeliveryNative/src/main/go/deliverycore/send_android.go",
+      "scope": "unreviewed dormant original Android Send owner candidate; no activation/runtime/adoption evidence"
+    },
+    "path": "liveDeliveryNative/src/main/go/deliverycore/send_android.go",
+    "sha256": "fca6dc8d6e921babb20b1ab3488c50680c7e52ab06f3119ff914da4087994b77"
+  },
+  {
+    "path": "liveDeliveryNative/src/main/go/deliverycore/send_operation.go",
+    "bytes": 13683,
+    "sha256": "ba73eaadcf4c8956cd69822b71003c7675f4293d3c3a402fcaae8d47293b2528",
+    "origin": {
+      "scope": "P-051 original Android suspend-inclusive transport/idle/offer clocks; existing native owners and protocol unchanged",
+      "project_source": "src/main/go/deliverycore/send_operation.go",
+      "previous_sha256": "3573592e01c8b968f3193eba953a9d1248b99c494f1ce2926148ca35c36e9f55",
+      "previous_origin": {
+        "copyright_and_license": "project private bridge; existing module licenses/notices retained",
+        "preceding_origin": {
+          "scope": "exact approved sender/workspace source successor; runtime remains unverified",
+          "source": ".scratch/P-051-transfer-workspace-ownership-source-1/files/liveDeliveryNative/src/main/go/deliverycore/send_operation.go",
+          "source_transition_sha256": "0a1ad8193833162a57c149a989c738f48fad1a567639e8c8a95f8d263a0d7b10"
+        },
+        "preceding_source_sha256": "931f3be6511c8313c8edaa0758106d4f87eebcb903919fd371532b474387201b",
+        "project_source": ".scratch/parallel-send-original-owner-1/files/liveDeliveryNative/src/main/go/deliverycore/send_operation.go",
+        "scope": "unreviewed dormant original Android Send owner candidate; no activation/runtime/adoption evidence"
+      }
+    }
+  },
+  {
+    "path": "liveDeliveryNative/src/main/go/deliverycore/elapsed_clock.go",
+    "bytes": 757,
+    "sha256": "fc962a019fe02b26a5ec44151eb8667f93481de763ca8ec74080c3075a7ae1bf",
+    "origin": {
+      "scope": "P-051 original Android suspend-inclusive deadline; no file-v1/cryptography changes",
+      "project_source": "src/main/go/deliverycore/elapsed_clock.go"
+    }
+  },
+  {
+    "path": "liveDeliveryNative/src/main/go/deliverycore/elapsed_other.go",
+    "bytes": 167,
+    "sha256": "a2cd5e0b0dad934d4fdc9ee7ab70a1ada26cad47d6e92c3f0c10ad2652edf0c4",
+    "origin": {
+      "scope": "P-051 original Android suspend-inclusive deadline; no file-v1/cryptography changes",
+      "project_source": "src/main/go/deliverycore/elapsed_other.go"
+    }
+  },
+  {
+    "path": "liveDeliveryNative/src/main/go/deliverycore/elapsed_policy.go",
+    "bytes": 459,
+    "sha256": "4ac99d1576e44b4d74392362318d629885c0572ce3313a1b5cfa7291e9701e61",
+    "origin": {
+      "scope": "P-051 original Android suspend-inclusive transport/idle/offer clocks; existing native owners and protocol unchanged",
+      "project_source": "src/main/go/deliverycore/elapsed_policy.go"
+    }
+  },
+  {
+    "path": "liveDeliveryNative/src/main/go/deliverycore/elapsed_policy_android.go",
+    "bytes": 112,
+    "sha256": "0dcd0fabbaacf77d0f47f160ba542c1ba488c033a8ee55534ac853c545cbec5a",
+    "origin": {
+      "scope": "P-051 original Android suspend-inclusive transport/idle/offer clocks; existing native owners and protocol unchanged",
+      "project_source": "src/main/go/deliverycore/elapsed_policy_android.go"
+    }
+  },
+  {
+    "path": "liveDeliveryNative/src/main/go/deliverycore/elapsed_policy_other.go",
+    "bytes": 93,
+    "sha256": "c898d6f0a7ca32499cd9a2a0742782df538f0fbc72390b45f3b46c7bcda8e19a",
+    "origin": {
+      "scope": "P-051 original Android suspend-inclusive transport/idle/offer clocks; existing native owners and protocol unchanged",
+      "project_source": "src/main/go/deliverycore/elapsed_policy_other.go"
     }
   }
 ]

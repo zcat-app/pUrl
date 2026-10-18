@@ -13,5 +13,10 @@
         <provider android:name="crypto.crab.app.purl.ui.web.ArchiveTransferProvider"
             android:authorities="crypto.crab.app.purl.test.archive_transfer"
             android:exported="true" />
+        <provider android:name="crypto.crab.app.purl.ui.web.LiveExportProvider"
+            android:authorities="crypto.crab.app.purl.test.live_export" android:permission="android.permission.MANAGE_DOCUMENTS"
+            android:exported="true" android:grantUriPermissions="true">
+            <intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER" /></intent-filter>
+        </provider>
     </application>
 </manifest>

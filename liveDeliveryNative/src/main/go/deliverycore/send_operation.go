@@ -26,7 +26,8 @@ type SendOperation struct {
 	ctx                                            context.Context
 	cancel                                         context.CancelFunc
 	done, wake                                     chan struct{}
-	now                                            func() time.Time // private logical-clock tests; production always time.Now
+	now                                            func() time.Time // Android boot clock; private logical-clock tests
+	suspendClock, clockFailed                      bool
 	started, cancelled, settled, retired, retiring bool
 	verifiedClose, sourceRetired, coreRetired      bool
 	workers, callbacks, sockets                    int
@@ -59,6 +60,7 @@ func (c *Client) NewSend(sourceGeneration, declaredBytes int64, suggestedName st
 	c.sendSequence++
 	ctx, cancel := context.WithCancel(context.Background())
 	o := &SendOperation{owner: c, id: c.sendSequence, sourceGeneration: sourceGeneration, length: declaredBytes, name: suggestedName, source: source, events: events, ctx: ctx, cancel: cancel, done: make(chan struct{}), wake: make(chan struct{}, 1), now: time.Now}
+	configureOperationClock(o)
 	c.activeSend = o
 	return o, nil
 }
@@ -118,7 +120,7 @@ func (o *SendOperation) liveLocked() bool {
 		return false
 	}
 	now := o.now()
-	return (o.idle.IsZero() || now.Before(o.idle)) && (o.absolute.IsZero() || now.Before(o.absolute))
+	return !o.clockFailed && (o.idle.IsZero() || now.Before(o.idle)) && (o.absolute.IsZero() || now.Before(o.absolute))
 }
 func (o *SendOperation) live() bool {
 	o.owner.sendMu.Lock()
@@ -219,6 +221,8 @@ func (o *SendOperation) workerDone() {
 }
 func (o *SendOperation) watch() {
 	defer o.workerDone()
+	timer := time.NewTimer(0)
+	defer timer.Stop()
 	for {
 		o.owner.sendMu.Lock()
 		deadline := o.idle
@@ -226,23 +230,32 @@ func (o *SendOperation) watch() {
 			deadline = o.absolute
 		}
 		wait := deadline.Sub(o.now())
+		if o.clockFailed {
+			wait = 0
+		}
+		if o.suspendClock {
+			wait = min(wait, 50*time.Millisecond)
+		}
 		o.owner.sendMu.Unlock()
 		if wait <= 0 {
 			o.Cancel()
 			return
 		}
-		timer := time.NewTimer(wait)
+		timer.Reset(wait)
 		select {
 		case <-o.ctx.Done():
-			timer.Stop()
 			return
 		case <-o.wake:
-			timer.Stop()
 		case <-timer.C:
 		}
 	}
 }
 func (o *SendOperation) allocated(code string) error {
+	// Before the foreign Events proxy creates UTF16/String backing. A mailbox
+	// nameplate is peer supplied; the private Java owner has a fixed code budget.
+	if len(code) > 255 {
+		return errors.New("code_bounds_refused")
+	}
 	o.owner.sendMu.Lock()
 	if !o.liveLocked() || !o.absolute.IsZero() {
 		o.owner.sendMu.Unlock()

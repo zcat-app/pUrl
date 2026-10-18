@@ -495,6 +495,12 @@ final class OwnedContentLedger {
         require(!output.writerClaimed && !output.sealed,Reason.STALE);
         final var result=scope(output,output.operation,Role.WRITER);output.writerClaimed=true;checkpoint();return result;
     }
+    synchronized boolean inboundActorsRetired(WorkerToken token) {
+        final var original=worker(token);require(original.kind==OwnedContentJournal.WorkerKind.INBOUND,Reason.INVALID);
+        for(final var a:allocations)if(original.pins(a.id))
+            if(!a.scopes.isEmpty() || a.pendingWrite!=null)return false;
+        return true;
+    }
     synchronized Allocation inboundOutput(WorkerToken token) {
         final var w=registeredInbound(token);require(w.inboundStage!=OwnedContentJournal.InboundStage.CONTROL,Reason.STALE);
         return inboundAllocation(w.output);

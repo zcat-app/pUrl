@@ -82,6 +82,9 @@ func (c *Client) dialWith(ctx context.Context, network, address string, gate Gat
 			err = c.working.beginMailbox()
 		} else {
 			err = c.working.beginRelay()
+			if err == nil {
+				_, _, err = c.working.relayWireBudget(c.generation)
+			}
 		}
 		if err != nil {
 			return nil, err
@@ -129,7 +132,7 @@ func (c *Client) dialWith(ctx context.Context, network, address string, gate Gat
 			return newPrivateTLSWire(raw, ctx, func() bool { return c.currentWith(ctx, gate) })
 		}
 		if c.platform {
-			return newPrivateRelayWire(raw, ctx, func() bool { return c.currentWith(ctx, gate) })
+			return newPrivateRelayWire(raw, ctx, func() bool { return c.currentWith(ctx, gate) }, c.working, c.generation)
 		}
 		return raw, nil
 	}

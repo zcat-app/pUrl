@@ -4,12 +4,15 @@ import java.io.IOException;
 
 /** Original worker's cumulative app-created metadata backing; never a storage or retirement grant. */
 final class OwnedTransferMetadata {
-    static final long LIMIT = 524288;
+    static final long LIMIT = 1048576;
     // Two ordinary control handshakes <=64KiB; source calls <=768B attributable
     // backing each, including request BAOS/output copies, status/facts/digest
     // arrays/clones and bounded index/argument arrays. Reply content is charged
     // separately against <=L BEFORE allocation by OwnedSourceState.chargeReply.
     static final int CONTROL = 32768, SOURCE = 768;
+    // Fixed private owner/facts/job and one <=255-character code including conversion coexistence.
+    // 516 Source calls + two controls + fixed components leave exactly this allowance.
+    static final int SEND_OWNER = 1536;
     // One retained proc observer plus fixed worst-case OPEN/FINISH/CANCEL extras
     // on BOTH endpoints, beyond the combined per-call768B component envelope.
     static final int TERMINAL_EXTRAS = 19968;

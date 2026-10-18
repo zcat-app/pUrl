@@ -9,7 +9,7 @@ const privateWorkingLimit int64 = 2097152
 const privateRecordBytes int64 = 196668
 
 // Retained Java metadata producer slice, separate from cumulative <=L chunks.
-const privateJavaMetadataBytes int64 = 524288
+const privateJavaMetadataBytes int64 = 1048576
 
 // One mailbox: fixed HTTP/WebSocket buffers and finite endpoint/SOCKS/factory
 // backing. Engine/provider objects are operational, not an all-heap assertion.
@@ -83,4 +83,32 @@ func (w *privateWorking) beginRelay() error {
 	}
 	w.relayClaimed = true
 	return nil
+}
+
+// Captured original direction only. beginRelay is a one-attempt producer latch;
+// an invalid claim is refused BEFORE any raw dial and cannot reset that latch.
+func (w *privateWorking) relayWireBudget(generation int64) (int64, int64, error) {
+	if w == nil {
+		return 0, 0, errors.New("relay_owner_required")
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	claim := w.claim
+	if !w.relayClaimed || claim == nil || claim.id <= 0 || claim.worker <= 0 || claim.operation <= 0 || !workspaceJob(claim.job) || generation <= 0 || claim.generation != generation {
+		return 0, 0, errors.New("relay_original_claim_required")
+	}
+	if claim.receiving {
+		if !claim.receiveClaimed || claim.sendClaimed || claim.source != 0 || claim.length != 0 {
+			return 0, 0, errors.New("relay_receive_claim_required")
+		}
+		return privateRelayReceivePayloadBytes, privateRelayControlBytes, nil
+	}
+	if !claim.sendClaimed || claim.receiveClaimed || claim.source <= 0 {
+		return 0, 0, errors.New("relay_send_claim_required")
+	}
+	bytes, err := privateRelaySenderBytes(claim.length)
+	if err != nil {
+		return 0, 0, err
+	}
+	return privateRelayControlBytes, bytes, nil
 }

@@ -21,6 +21,16 @@ final class OwnedContentRecovery {
      * The prior storage FD proof does not retire copied parent heap backing for pixel and incoming private payload kinds. */
     static void requirePixelMemoryRetirement(OwnedContentJournal.Generation old,
             OwnedContentJournal.ProcessIdentity current) throws IOException {
+        // The provisional v8 component exposed copied client bytes without a durable foreign UI holder.
+        // Parent ESRCH cannot upgrade that missing provenance. Preserve it until an actual new boot.
+        if(old.version==OwnedContentJournal.LIBRARY_SERVICE) {
+            OwnedContentJournal.encode(old);
+            boolean content=false;for(final var e:old.state.entries)content|=(e.flags&256)==0;
+            if(content && (current==null || current.boot==null || current.boot.version()!=4 || current.boot.variant()!=2
+                    || current.pid<1 || current.startTicks<1 || old.kernel.boot.equals(current.boot)))
+                throw new IOException("Prior provisional library UI retirement unavailable");
+            return;
+        }
         if(old.version!=OwnedContentJournal.PIXEL_SERVICE && old.version!=OwnedContentJournal.INBOUND_SERVICE)return;
         OwnedContentJournal.encode(old);
         boolean held=false;
@@ -40,14 +50,24 @@ final class OwnedContentRecovery {
         // A positively different actual kernel boot retires old storage-parent and child heap/helpers.
         // No PID/ESRCH, actor callback, file absence or CLEAN flag substitutes for this proof.
     }
+    /** Renderer copies cannot inherit a filtered-main ESRCH proof after their closure receipt is lost.
+     * The Android adapter supplies positively reread actual kernel context, never a boot counter. */
+    static void requireUiPolicyRetirement(OwnedContentJournal.UiHolder holder,
+            OwnedContentJournal.ProcessIdentity current) throws IOException {
+        if(holder==null || holder.process==null || !OwnedContentJournal.uiPolicy(holder.policy)
+                || current==null || current.boot==null)throw new IOException("Unknown UI retirement policy");
+        if(holder.policy==OwnedContentJournal.UI_RENDERER_POLICY && holder.process.boot.equals(current.boot))
+            throw new IOException("Prior renderer retirement unavailable in this boot");
+    }
     static OwnedContentJournal.State plan(OwnedContentJournal.Generation old,
             Map<Long, FileState> files) throws IOException {
         OwnedContentJournal.encode(old); // Validate the complete input, including old actor identities.
         if (old.version != OwnedContentJournal.CAPPED_SERVICE && old.version != OwnedContentJournal.WORKER_SERVICE
                 && old.version != OwnedContentJournal.TRANSFER_SERVICE && old.version != OwnedContentJournal.PIXEL_SERVICE
-                && old.version != OwnedContentJournal.INBOUND_SERVICE)
+                && old.version != OwnedContentJournal.INBOUND_SERVICE && old.version != OwnedContentJournal.LIBRARY_SERVICE && old.version != OwnedContentJournal.UI_SERVICE)
             throw new IOException("Legacy ownership");
         if (old.state.worker != null) throw new IOException("External worker not independently retired");
+        for(final var actor:old.state.actors)if(actor.holder!=null)throw new IOException("Foreign UI holder not independently retired");
         final var entries = new ArrayList<OwnedContentJournal.Entry>();
         int expectedFiles = 0;
         for (final var e : old.state.entries) {

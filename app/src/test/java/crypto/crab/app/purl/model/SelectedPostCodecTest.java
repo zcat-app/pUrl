@@ -38,6 +38,44 @@ public class SelectedPostCodecTest {
         assertArrayEquals(wire, sender.getWireBytes());
     }
 
+    @Test public void inertDescriptionPreservesEveryRecordWithoutExposingCompressedRaster() throws Exception {
+        final var wire=SelectedPostCodec.create("https://example.invalid/","unverified","sender date",List.of(
+            SelectedPostCodec.text("full first 😀"),SelectedPostCodec.png(2,1,image(2,1,6,new byte[]{1,2,3})),
+            SelectedPostCodec.text("full last"))).getWireBytes();
+        final var d=SelectedPostCodec.describeOwned(wire);
+        assertEquals("https://example.invalid/",d.source());assertEquals("unverified",d.author());assertEquals("sender date",d.date());
+        assertEquals(3,d.records().size());assertEquals("full first 😀",d.records().get(0).text());
+        assertNull(d.records().get(1).text());assertEquals(2,d.records().get(1).width());assertEquals(1,d.records().get(1).height());
+        assertEquals("full last",d.records().get(2).text());
+        assertThrows(UnsupportedOperationException.class,()->d.records().clear());
+        Arrays.fill(wire,(byte)0);assertEquals("full first 😀",d.records().get(0).text());
+    }
+    @Test public void inertDescriptionValidatesTheWholePackageIncludingUnshownTail() throws Exception {
+        final var wire=SelectedPostCodec.create("","","",List.of(SelectedPostCodec.text("first"),SelectedPostCodec.text("last"))).getWireBytes();
+        for(int i=0;i<wire.length;i++) {
+            final var truncated=Arrays.copyOf(wire,i);
+            assertThrows(IllegalArgumentException.class,()->SelectedPostCodec.describeOwned(truncated));
+        }
+        final var trailing=Arrays.copyOf(wire,wire.length+1);
+        assertThrows(IllegalArgumentException.class,()->SelectedPostCodec.describeOwned(trailing));
+    }
+
+    @Test public void boundedStreamingFramingMatchesIndependentWireAndFullValidationRemainsRequired() throws Exception {
+        final var png=image(2,1,6,new byte[]{1,2,3});final var output=new ByteArrayOutputStream();
+        output.write(SelectedPostCodec.frameHeader("https://example.invalid/","author","date",3));
+        output.write(SelectedPostCodec.frameText("first 😀"));output.write(SelectedPostCodec.framePng(2,1,png.length));
+        output.write(png);output.write(SelectedPostCodec.frameText("last"));
+        assertArrayEquals(wire(utf8("https://example.invalid/"),utf8("author"),utf8("date"),
+            textBytes(utf8("first 😀")),imageBytes(2,1,png),textBytes(utf8("last"))),output.toByteArray());
+        assertEquals(3,SelectedPostCodec.describeOwned(output.toByteArray()).records().size());
+        assertThrows(IllegalArgumentException.class,()->SelectedPostCodec.frameHeader("https://u:p@example.invalid/","","",1));
+        assertThrows(IllegalArgumentException.class,()->SelectedPostCodec.frameHeader("","","",65));
+        assertThrows(IllegalArgumentException.class,()->SelectedPostCodec.frameText(""));
+        assertThrows(IllegalArgumentException.class,()->SelectedPostCodec.framePng(4096,4096,1));
+        final var partial=SelectedPostCodec.frameHeader("","","",1);
+        assertThrows(IllegalArgumentException.class,()->SelectedPostCodec.describeOwned(partial));
+    }
+
     @Test public void independentLiteralMagicHasNoTerminator() throws Exception {
         // Literal wire fixture: eight magic bytes, four u16s, three empty u32s, one text record.
         final byte[] known = {80, 85, 82, 76, 80, 79, 83, 84, 0, 1, 0, 0, 0, 1, 0, 0,

@@ -1,3 +1,41 @@
+# 2026-10-18 — P-048 completed locally
+
+The actual saved-post/editor/final-preview/private-library workflow is implemented,
+verified and independently approved. Main reaches explicit immutable HTML/MHT
+import, empty native selection/edit/order/remove, complete final text/pixels,
+atomic Keep/Delete and kept Selected-post/Raw reopening. P-047 remains deferred;
+content is labeled **Not scanned** and its future scanner seam has no implementation.
+Private Library requires API28+ admission; application minimum remains26.
+
+Fresh Astra/high round2 returned **APPROVE** after actual storage-owner-only loss
+with surviving original raster and EXIF-oriented JPEG corrections were verified.
+1105 JVM,11 native UI and4 backend checks pass; scoped recovery/backup/compatibility
+evidence and ordinary debug/test/lint/unsigned-release exclusion checks are recorded.
+See [the P-048 checkpoint](plan/tickets/P-048-selected-post-and-library.md),
+[verification scope](verification/P-048-library-workflow.md) and
+[actual review](verification/P-048-library-review/report.md).
+
+The single focused local-main integration preserves unrelated edits, the P-047
+deferred branch and P-051's separate clean worktree. No push or distribution is
+selected. Recorded API/device/provider/backup limits remain explicit.
+
+# 2026-10-17 — P-047 deferred; scanner dependency removed
+
+The user approved optional future malware scanning, keeping P-047 deferred and
+preserving its work. `codex/p047-local-scanner-deferred` snapshots the existing
+integrated sources and current P-047 research/ticket/options-review documents;
+ignored native sources, prerequisite builds and evidence remain in their original
+scratch paths. No scanner build, feed acquisition or runtime was resumed.
+
+Current SPEC B-10/B-11/D-4 and P-048/P-051 planning remove mandatory scanner
+admission. Supported workflows must disclose **Not scanned** and retain all format,
+raster sanitization, worker retirement, storage, route and publication/UI gates.
+A future requested scan must not fabricate success or silently fail open. No
+production scanner/extension implementation or feature activation is added.
+P-048 remains in progress with actual raster/runtime and full UI/library work open;
+P-051 and its separate branch/worktree are preserved. Earlier mandatory-scanner
+blockers in dated records are historical and superseded by this decision.
+
 # 2026-10-08 — Full authorized implementation plan completed locally
 
 All 13 selected topics in the user-authorized implementation plan are complete,

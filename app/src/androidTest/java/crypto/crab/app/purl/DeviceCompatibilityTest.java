@@ -63,6 +63,12 @@ public class DeviceCompatibilityTest {
         assertEquals("Wrong target-process page size", expectedPageSize, processPageSize);
         assertNotNull("Build fingerprint unavailable", Build.FINGERPRINT);
         assertFalse("Build fingerprint empty", Build.FINGERPRINT.trim().isEmpty());
+        final var ownedUi=arguments.getString("purlOwnedUiBoundary");
+        assertTrue("purlOwnedUiBoundary must be true or false",ownedUi==null || "true".equals(ownedUi) || "false".equals(ownedUi));
+        if("true".equals(ownedUi)){
+            crypto.crab.app.purl.model.OwnedUiBoundary.initialize(InstrumentationRegistry.getInstrumentation().getTargetContext());
+            Log.i(TAG,"Owned main UI boundary admitted before compatibility behavior checks");
+        }
         inspectWebViewOnMain(arguments);
     }
 

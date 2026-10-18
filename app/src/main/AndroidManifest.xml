@@ -13,6 +13,8 @@
     <application
         android:networkSecurityConfig="@xml/viewer_network_security"
         android:allowBackup="true"
+        android:backupAgent=".model.PrivateContentBackupAgent"
+        android:fullBackupOnly="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/purl_round"
@@ -60,6 +62,8 @@
         </activity>
 
         <activity android:name=".ui.SharingServersActivity" android:exported="false" />
+        <activity android:name=".ui.web.PrivateLibraryActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".i2p.I2pVisitActivity" android:exported="false" />
         <activity android:name=".ui.I2pNamesActivity" android:exported="false" />
 
@@ -148,6 +152,9 @@
             android:process=":owned_content" android:exported="false" />
         <service android:name=".i2p.I2pPreparationService"
             android:process=":i2p_prepare" android:exported="false" />
+        <service android:name=".model.OwnedRasterService"
+            android:exported="false" android:isolatedProcess="true"
+            android:process=":post_raster" android:stopWithTask="false" />
     </application>
 
 </manifest>

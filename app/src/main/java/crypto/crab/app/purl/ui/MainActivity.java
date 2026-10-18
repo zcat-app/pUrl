@@ -13,6 +13,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.ui.addressbook.AddressBookActivity;
 import crypto.crab.app.purl.ui.web.WebActivity;
+import crypto.crab.app.purl.ui.web.PrivateLibraryActivity;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
 /**
@@ -43,6 +44,7 @@ public class MainActivity extends AppCompatActivity {
             final var intent = new Intent(this, WebActivity.class);
             startActivity(intent);
         });
+        findViewById(R.id.private_library).setOnClickListener(v->startActivity(new Intent(this,PrivateLibraryActivity.class)));
 
         findViewById(R.id.settings).setOnClickListener(v->{
             final var intent = new Intent(this, SettingsActivity.class);

@@ -140,7 +140,12 @@ If this seam fails compare croc/Rust; if later receipt is selected evaluate an
 encrypted-store protocol such as XFTP with a concrete retention/deletion contract.
 No new cryptography or actual sends to friends are authorized by feature development.
 
-## Local scanner gate
+## Optional local scanner — deferred 2026-10-17
+
+The user approved preserving P-047 as deferred optional work and removing it as a
+prerequisite for P-048/P-051. Current SPEC B-10/B-11/D-4 governs **Not scanned**
+disclosure and unchanged validation, raster and retirement requirements. The
+following research describes a possible future provider, not a current blocker.
 
 A lightweight local scanner is a goal to test, not a verified product. No official
 Android ClamAV Lite SDK has been established. libclamav-only removes tools/daemon;
@@ -160,8 +165,9 @@ payload, and test cancellation/crash/limit/error handling in an owned process.
 Definition authentication, atomic replacement/previous generation, freshness and
 old-result reuse need exact policy. Private bytes/hashes/URLs never fall back to a
 cloud scanner. Update traffic must follow its selected routing policy; a separate
-updater cannot be assumed to inherit pURL's OkHttp route. A mandatory scanner failure
-leaves dependent new flows unavailable pending an explicit coverage decision.
+updater cannot be assumed to inherit pURL's OkHttp route. If a future scan is explicitly requested, failure blocks that requested action;
+absence of a provider is **Not scanned**, not a successful scan or a feature-wide
+mandatory dependency.
 
 ## Acceptance boundary
 

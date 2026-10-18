@@ -1,0 +1,20 @@
+{
+  "date": "2026-10-10",
+  "reviewer": "/root/selected_post_envelope_review",
+  "model": "gpt-6-astra",
+  "reasoning_effort": "high",
+  "fork_turns": "none",
+  "verdict": "APPROVE",
+  "scope": "unexposed two-file version1 envelope only",
+  "base_commit": "cfeb8cbff5bd22f5ccbbc579692e847fc7efa3fe",
+  "reviewed_diff_sha256": "43fc7dd402689b059b5dbdebd24330cfaacd2832c72cb03e335b025e0bcb20c6",
+  "reviewed_source_sha256": {
+    "app/src/main/java/crypto/crab/app/purl/model/SelectedPostCodec.java": "7b31e2e3cbe5d233c1bd955292921cde1761766cc592a2af286c2ec60b910c7c",
+    "app/src/test/java/crypto/crab/app/purl/model/SelectedPostCodecTest.java": "6b16eb42af75595aee619b503e89a8dccd6c73429ed214c9fc1ce0156a8833ad"
+  },
+  "validation_receipt_sha256": "d2ecb3a30352e47610f3b9408b0e6080f5980679f5a866068d7176d0076711a2",
+  "report_sha256": "f2eae35f3c533377073d64efd09fa802bfb035cd1e111ca000e430053a5d7508",
+  "full_feature_complete": false,
+  "required_checks_missing_for_component": [],
+  "root_disposition": "accept component; full-feature gates remain open"
+}

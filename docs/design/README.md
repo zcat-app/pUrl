@@ -13,7 +13,8 @@ They are working proposals unless a decision is explicitly marked accepted.
 | [Archive Links list analysis](archive-links-list-analysis.md) | Proposed native link selection, bounded parsing, ownership and route consequences |
 | [Archive policy B amendment](archive-policy-B-amendment.md) | Approved online-list contract in SPEC; implementation outstanding in P-035 |
 | [Hidden networks and archive sharing](hidden-networks-and-archive-sharing.md) | Selected scope, reviewed planning and unresolved contracts; exact onion amendment awaits approval |
-| [Selected-post/library amendment](selected-post-library-amendment.md) | Freshly reviewed conditional native content/library contract; awaiting human SPEC approval and material runtime gates |
+| [Selected-post/library amendment](selected-post-library-amendment.md) | Adopted SPEC B-10/D-4; P-048 native workflow implemented, scoped runtime checks and independent review complete; private Library requires API28+ admission; P-047 scanner remains optional and deferred |
+| [Live-delivery amendment](live-delivery-amendment.md) | Approved conditional SPEC B-11/D-4 live-transfer contract; Android, operator and storage gates remain open; mandatory scanning superseded by the 2026-10-17 optional policy |
 | [Usability](usability.md) | Adaptive layouts, accessibility, state restoration, device checks |
 
 ## Evidence and decisions

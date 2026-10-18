@@ -29,7 +29,9 @@ public final class ArchiveTransferProvider extends ContentProvider {
         if (!AUTHORITY.equals(uri.getAuthority())) throw new IllegalArgumentException();
         String path = uri.getLastPathSegment();
         if (!"import".equals(path) && !"blocked".equals(path) && !"export".equals(path)
-                && !"fail-export".equals(path)) throw new IllegalArgumentException();
+                && !"fail-export".equals(path) && !"post".equals(path) && !"raw-links".equals(path)
+                && !"empty".equals(path) && !"ambiguous".equals(path) && !"bad-format".equals(path)
+                && !"post-large".equals(path) && !"raw-http".equals(path) && !"post-jpeg".equals(path)) throw new IllegalArgumentException();
         return path;
     }
     @Override public Bundle call(String method, String arg, Bundle extras) {
@@ -61,10 +63,45 @@ public final class ArchiveTransferProvider extends ContentProvider {
         }
         try {
             File file = new File(getContext().getCacheDir(), "export".equals(path) ? "transfer-output.mht" : "transfer-input.mht");
-            if (!"export".equals(path)) Files.write(file.toPath(), ArchiveResearchProvider.bytes(true));
+            if (!"export".equals(path)) Files.write(file.toPath(),switch(path){
+                case "post"->post();
+                case "post-large"->post(true);
+                case "post-jpeg"->orientedPost(uri);
+                case "raw-http"->new String(ArchiveResearchProvider.bytes(true),java.nio.charset.StandardCharsets.UTF_8)
+                    .replace("https://archive.purl.invalid","http://archive.purl.invalid").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                case "raw-links"->new String(ArchiveResearchProvider.bytes(true),java.nio.charset.StandardCharsets.UTF_8)
+                    .replace("</body>","<a href='https://purl.invalid/fixture'>Online fixture</a></body>").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                case "empty"->"<!doctype html><html><body><script>ignored()</script></body></html>".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                case "ambiguous"->"<!doctype html><html><body><noscript>Unverified tree</noscript></body></html>".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                case "bad-format"->new byte[]{0,1,2};
+                default->ArchiveResearchProvider.bytes(true);
+            });
             return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode),
                     new Handler(Looper.getMainLooper()), error -> closed.incrementAndGet());
         } catch (IOException failure) { throw new FileNotFoundException("Synthetic provider failure"); }
+    }
+    private static byte[] orientedPost(Uri uri) {
+        final int orientation=Integer.parseInt(uri.getQueryParameter("orientation"));
+        if(orientation!=6 && orientation!=8)throw new IllegalArgumentException();
+        final var bytes=crypto.crab.app.purl.fixtures.JpegOrientationFixture.tagged(
+                "true".equals(uri.getQueryParameter("progressive")),orientation,orientation==6);
+        return ("<!doctype html><html><body><img src='data:image/jpeg;base64,"
+            +java.util.Base64.getEncoder().encodeToString(bytes)+"'></body></html>").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+    private static byte[] post() throws IOException {
+        return post(false);
+    }
+    private static byte[] post(boolean large) throws IOException {
+        final int side=large?2000:2;
+        final var bitmap=android.graphics.Bitmap.createBitmap(side,side,android.graphics.Bitmap.Config.ARGB_8888);
+        final var output=new java.io.ByteArrayOutputStream();
+        try {
+            if(large)bitmap.eraseColor(android.graphics.Color.RED);
+            else bitmap.setPixels(new int[]{android.graphics.Color.RED,android.graphics.Color.GREEN,android.graphics.Color.BLUE,android.graphics.Color.WHITE},0,2,0,0,2,2);
+            if(!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,output))throw new IOException("Fixture encoding failed");
+            return ("<!doctype html><html><head><title>private-library-fixture</title></head><body><p>Alpha saved text</p><img src='data:image/png;base64,"
+                +java.util.Base64.getEncoder().encodeToString(output.toByteArray())+"'><p>Omega saved text</p><p hidden>Hidden fixture</p><script>ignored()</script></body></html>").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        } finally {bitmap.recycle();}
     }
     @Override public Uri insert(Uri uri, ContentValues values) { throw new UnsupportedOperationException(); }
     @Override public int delete(Uri uri, String selection, String[] args) { throw new UnsupportedOperationException(); }

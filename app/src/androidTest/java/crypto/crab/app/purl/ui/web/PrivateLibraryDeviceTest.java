@@ -1,0 +1,381 @@
+package crypto.crab.app.purl.ui.web;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.TextView;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.model.OwnedLibraryClient;
+import java.lang.reflect.Field;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import static org.junit.Assert.*;
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.is;
+
+/** Functional ordinary-package screens. Only generated test imports/items are changed;
+ * no app-data clearing, existing-item deletion, system settings or transport changes. */
+@RunWith(AndroidJUnit4.class)
+public class PrivateLibraryDeviceTest {
+    private android.content.Context context;
+    @Before public void setup(){context=InstrumentationRegistry.getInstrumentation().getTargetContext();provider("reset");}
+    @After public void release() throws Exception {provider("release");await(()->!hasOwner(),"Original UI/storage owner retired");}
+    private android.os.Bundle provider(String method){return context.getContentResolver().call(ArchiveTransferProvider.uri("import"),method,null,null);}
+    private static Object field(Object object,String name){try{final Field f=object.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(object);}catch(Exception failure){throw new AssertionError(failure);}}
+    private static PrivateLibrarySession owner(PrivateLibraryActivity activity){return (PrivateLibrarySession)field(activity,"session");}
+    private static boolean hasOwner(){try{final Field f=PrivateLibrarySession.class.getDeclaredField("active");f.setAccessible(true);return f.get(null)!=null;}catch(Exception failure){throw new AssertionError(failure);}}
+    private static <T> T read(ActivityScenario<PrivateLibraryActivity> scenario,Function<PrivateLibraryActivity,T> query){
+        final var answer=new AtomicReference<T>();BoundedActivityAction.onActivity(scenario,a->answer.set(query.apply(a)));return answer.get();
+    }
+    private interface Check {boolean get() throws Exception;}
+    private static void await(Check check,String label) throws Exception {
+        final long deadline=SystemClock.uptimeMillis()+30000;
+        while(SystemClock.uptimeMillis()<deadline){if(check.get())return;SystemClock.sleep(40);}fail(label);
+    }
+    private static void state(ActivityScenario<PrivateLibraryActivity> scenario,PrivateLibrarySession.State expected) throws Exception {
+        await(()->read(scenario,a->!owner(a).busy && owner(a).state==expected),"Screen reached "+expected+"; current="+read(scenario,a->owner(a).state+" / "+owner(a).notice));
+    }
+    private ActivityScenario<PrivateLibraryActivity> launch() throws Exception {
+        final var scenario=ActivityScenario.launch(PrivateLibraryActivity.class);state(scenario,PrivateLibrarySession.State.LIBRARY);return scenario;
+    }
+    private static View find(View view,int id,Object tag){
+        if(view.getId()==id && (tag==null || tag.equals(view.getTag())))return view;
+        if(view instanceof ViewGroup group)for(int i=0;i<group.getChildCount();i++){final var match=find(group.getChildAt(i),id,tag);if(match!=null)return match;}return null;
+    }
+    private static void row(ActivityScenario<PrivateLibraryActivity> scenario,int position,int id,Object tag) throws Exception {
+        BoundedActivityAction.onActivity(scenario,a->{final RecyclerView rows=a.findViewById(R.id.library_rows);rows.scrollToPosition(position);});
+        await(()->read(scenario,a->{final var view=find(a.findViewById(R.id.library_rows),id,tag);return view!=null && view.isShown();}),"Native row/control is reachable: "+id+" row "+position);
+        BoundedActivityAction.onActivity(scenario,a->{final var view=find(a.findViewById(R.id.library_rows),id,tag);assertNotNull(view);view.requestRectangleOnScreen(new android.graphics.Rect(0,0,view.getWidth(),view.getHeight()),true);});
+    }
+    private static void tap(ActivityScenario<PrivateLibraryActivity> scenario,int position,int id) throws Exception {
+        row(scenario,position,id,null);onView(withId(id)).perform(click());
+    }
+    private static void tap(ActivityScenario<PrivateLibraryActivity> scenario,int position,int id,Object tag) throws Exception {
+        row(scenario,position,id,tag);onView(allOf(withId(id),withTagValue(is(tag)))).perform(click());
+    }
+    private void importFixture(ActivityScenario<PrivateLibraryActivity> scenario,String path) throws Exception {
+        // The actual picker intent is intercepted; its one original activity result uses the
+        // same entry and remote provider as a user selection, never a direct session import.
+        final var instrumentation=InstrumentationRegistry.getInstrumentation();
+        final var filter=new android.content.IntentFilter(Intent.ACTION_OPEN_DOCUMENT);filter.addCategory(Intent.CATEGORY_OPENABLE);filter.addDataType("*/*");
+        final var monitor=instrumentation.addMonitor(filter,new android.app.Instrumentation.ActivityResult(Activity.RESULT_OK,new Intent().setData(ArchiveTransferProvider.uri(path))),true);
+        try {
+            tap(scenario,0,R.id.library_import);assertEquals(1,monitor.getHits());
+        } finally {instrumentation.removeMonitor(monitor);}
+    }
+    private static void range(ActivityScenario<PrivateLibraryActivity> scenario,int candidate,int from,int to) throws Exception {
+        final int selected=read(scenario,a->owner(a).draft.count());final int position=selected+2+candidate;
+        row(scenario,position,R.id.library_candidate,candidate);
+        BoundedActivityAction.onActivity(scenario,a->{final var input=(EditText)find(a.findViewById(R.id.library_rows),R.id.library_candidate,candidate);assertNotNull(input);assertTrue(input.requestFocus());input.setSelection(from,to);});
+        tap(scenario,position,R.id.library_add_range,candidate);
+    }
+    private static void cleanOwnDecision(ActivityScenario<PrivateLibraryActivity> scenario) throws Exception {
+        if(read(scenario,a->owner(a).busy))return;
+        if(read(scenario,a->owner(a).state)!=PrivateLibrarySession.State.LIBRARY){
+            BoundedActivityAction.onActivity(scenario,a->owner(a).delete());state(scenario,PrivateLibrarySession.State.LIBRARY);
+        }
+    }
+    @Test public void mainMenuReachesNativeLibraryWithoutAnImportOrRoute() throws Exception {
+        final var instrumentation=InstrumentationRegistry.getInstrumentation();
+        final var monitor=instrumentation.addMonitor(PrivateLibraryActivity.class.getName(),new android.app.Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null),true);
+        try(final var main=ActivityScenario.launch(crypto.crab.app.purl.ui.MainActivity.class);final var finish=BoundedActivityAction.finishBeforeClose(main)){
+            BoundedActivityAction.onActivity(main,a->{final View button=a.findViewById(R.id.private_library);assertNotNull(button);assertTrue(button.isShown());assertTrue(button.performClick());});assertEquals(1,monitor.getHits());
+        }finally{instrumentation.removeMonitor(monitor);}
+        try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            assertNull(read(screen,a->owner(a).original));assertEquals(0,provider("status").getInt("opened"));
+            assertFalse(context.getPackageManager().getActivityInfo(new android.content.ComponentName(context,PrivateLibraryActivity.class),0).exported);
+        }
+    }
+    @Test public void explicitRangesEditsReorderFullFinalPixelsKeepAndDeleteSurviveRecreation() throws Exception {
+        try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            try {
+                final int baseline=read(screen,a->owner(a).items.size());importFixture(screen,"post");state(screen,PrivateLibrarySession.State.CHOICE);
+                tap(screen,0,R.id.library_choose_post);state(screen,PrivateLibrarySession.State.SELECT);
+                assertEquals(0,(int)read(screen,a->owner(a).draft.count()));
+                assertEquals(4,(int)read(screen,a->owner(a).draft.candidates().size()));
+                assertTrue(read(screen,a->owner(a).source.isEmpty() && owner(a).author.isEmpty() && owner(a).date.isEmpty()));
+                range(screen,0,0,5);
+                tap(screen,4,R.id.library_add_image,1);range(screen,2,0,16);
+                tap(screen,3,R.id.library_move_up,2);tap(screen,1,R.id.library_remove,0);
+                row(screen,1,R.id.library_selected_text,0);
+                BoundedActivityAction.onActivity(screen,a->((EditText)find(a.findViewById(R.id.library_rows),R.id.library_selected_text,0)).setText("Edited Ω\ncomplete text"));
+                final var exactOwner=read(screen,PrivateLibraryDeviceTest::owner);screen.recreate();state(screen,PrivateLibrarySession.State.SELECT);
+                assertSame(exactOwner,read(screen,PrivateLibraryDeviceTest::owner));assertEquals("Edited Ω\ncomplete text",read(screen,a->owner(a).textEdits.get(0)));
+                assertEquals(1,provider("status").getInt("opened"));range(screen,0,0,5);
+                tap(screen,3,R.id.library_move_up,2);
+                row(screen,0,R.id.library_source,null);
+                BoundedActivityAction.onActivity(screen,a->{((EditText)a.findViewById(R.id.library_source)).setText("https://example.invalid/unverified");((EditText)a.findViewById(R.id.library_author)).setText("Unverified author");});
+                tap(screen,0,R.id.library_prepare);state(screen,PrivateLibrarySession.State.POST);
+                assertEquals(3,(int)read(screen,a->owner(a).description.records().size()));assertEquals("Edited Ω\ncomplete text",read(screen,a->owner(a).description.records().get(0).text()));
+                assertEquals("Alpha",read(screen,a->owner(a).description.records().get(1).text()));
+                assertEquals("https://example.invalid/unverified",read(screen,a->owner(a).description.source()));
+                row(screen,1,R.id.library_record,null);assertEquals("Edited Ω\ncomplete text",read(screen,a->((TextView)a.findViewById(R.id.library_record)).getText().toString()));
+                tap(screen,2,R.id.library_next);state(screen,PrivateLibrarySession.State.POST);
+                row(screen,1,R.id.library_record,null);assertEquals("Alpha",read(screen,a->((TextView)a.findViewById(R.id.library_record)).getText().toString()));
+                tap(screen,2,R.id.library_next);state(screen,PrivateLibrarySession.State.POST);
+                row(screen,1,R.id.library_image,null);
+                BoundedActivityAction.onActivity(screen,a->{final var image=(ImageView)a.findViewById(R.id.library_image);assertNotNull(image.getDrawable());final var bitmap=owner(a).picture.bitmap;assertEquals(android.graphics.Color.RED,bitmap.getPixel(0,0));assertEquals(android.graphics.Color.WHITE,bitmap.getPixel(1,1));});
+                final var decision=read(screen,a->owner(a).review.id());final long identity=read(screen,a->owner(a).item.id());
+                screen.recreate();state(screen,PrivateLibrarySession.State.POST);assertEquals(decision,read(screen,a->owner(a).review.id()));assertEquals(1,provider("status").getInt("opened"));
+                tap(screen,0,R.id.library_keep);state(screen,PrivateLibrarySession.State.POST);
+                assertTrue(read(screen,a->owner(a).kept));assertEquals(baseline+1,(int)read(screen,a->owner(a).items.size()));
+                BoundedActivityAction.onActivity(screen,a->{final var keep=a.findViewById(R.id.library_keep);assertFalse(keep.isEnabled());keep.performClick();});
+                assertEquals(identity,(long)read(screen,a->owner(a).item.id()));assertEquals(baseline+1,(int)read(screen,a->owner(a).items.size()));
+                tap(screen,0,R.id.library_delete);onView(withId(android.R.id.button1)).perform(click());state(screen,PrivateLibrarySession.State.LIBRARY);
+                assertEquals(baseline,(int)read(screen,a->owner(a).items.size()));
+            } finally {cleanOwnDecision(screen);}
+        }
+    }
+    @Test public void asymmetricExifJpegsSelectDerivePreviewKeepAndReopenWithCorrectPixels() throws Exception {
+        for(boolean progressive:new boolean[]{false,true})for(int orientation:new int[]{6,8}) {
+            final byte[] jpeg=crypto.crab.app.purl.fixtures.JpegOrientationFixture.jpeg(progressive);
+            // BitmapFactory's unrotated synthetic reference distinguishes the intended EXIF transform.
+            final var reference=android.graphics.BitmapFactory.decodeByteArray(jpeg,0,jpeg.length);
+            assertEquals(16,reference.getWidth());assertEquals(8,reference.getHeight());
+            long identity=0;
+            try {
+                try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
+                    try {
+                        importFixture(screen,"post-jpeg?orientation="+orientation+"&progressive="+progressive);
+                        state(screen,PrivateLibrarySession.State.CHOICE);tap(screen,0,R.id.library_choose_post);state(screen,PrivateLibrarySession.State.SELECT);
+                        assertEquals(0,(int)read(screen,a->owner(a).draft.count()));assertEquals(1,(int)read(screen,a->owner(a).draft.candidates().size()));
+                        final var candidate=read(screen,a->owner(a).draft.candidates().get(0));assertTrue(candidate.image());assertEquals(8,candidate.width());assertEquals(16,candidate.height());
+                        tap(screen,2,R.id.library_add_image,0);tap(screen,0,R.id.library_prepare);state(screen,PrivateLibrarySession.State.POST);
+                        assertOrientedPixels(screen,reference,orientation);
+                        identity=read(screen,a->owner(a).item.id());tap(screen,0,R.id.library_keep);state(screen,PrivateLibrarySession.State.POST);assertTrue(read(screen,a->owner(a).kept));
+                    } finally {if(!read(screen,a->owner(a).kept))cleanOwnDecision(screen);}
+                }
+                await(()->!hasOwner(),"Original oriented image owner retired");
+                try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
+                    final long saved=identity;
+                    final int position=read(screen,a->{for(int i=0;i<owner(a).items.size();i++)if(owner(a).items.get(i).id()==saved)return i+1;return -1;});assertTrue(position>0);
+                    tap(screen,position,R.id.library_item,saved);state(screen,PrivateLibrarySession.State.POST);assertOrientedPixels(screen,reference,orientation);
+                    tap(screen,0,R.id.library_delete);onView(withId(android.R.id.button1)).perform(click());state(screen,PrivateLibrarySession.State.LIBRARY);identity=0;
+                }
+                await(()->!hasOwner(),"Reopened oriented image owner retired");
+            } finally {
+                reference.recycle();java.util.Arrays.fill(jpeg,(byte)0);
+                if(identity!=0){await(()->!hasOwner(),"Failed oriented image screen closed");try(final var client=new OwnedLibraryClient(context)){for(final var item:client.list())if(item.id()==identity)client.delete(item);}}
+            }
+        }
+    }
+    private static void assertOrientedPixels(ActivityScenario<PrivateLibraryActivity> screen,android.graphics.Bitmap reference,int orientation) throws Exception {
+        row(screen,1,R.id.library_image,null);
+        BoundedActivityAction.onActivity(screen,a->{
+            final var bitmap=owner(a).picture.bitmap;assertEquals(8,bitmap.getWidth());assertEquals(16,bitmap.getHeight());
+            assertEquals(1,owner(a).description.records().size());
+            for(int y=0;y<16;y++)for(int x=0;x<8;x++){
+                final int expected=orientation==6?reference.getPixel(y,7-x):reference.getPixel(15-y,x);
+                final int actual=bitmap.getPixel(x,y);assertEquals(255,android.graphics.Color.alpha(actual));
+                assertTrue(Math.abs(android.graphics.Color.red(expected)-android.graphics.Color.red(actual))<=3);
+                assertTrue(Math.abs(android.graphics.Color.green(expected)-android.graphics.Color.green(actual))<=3);
+                assertTrue(Math.abs(android.graphics.Color.blue(expected)-android.graphics.Color.blue(actual))<=3);
+            }
+        });
+    }
+    @Test public void originalBlockedProviderCancelAndRotationNeverStartReplacementImport() throws Exception {
+        try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            importFixture(screen,"blocked");await(()->provider("status").getInt("opened")==1,"Original provider entered");
+            screen.recreate();assertEquals(1,provider("status").getInt("opened"));
+            BoundedActivityAction.onActivity(screen,a->{final View cancel=a.findViewById(R.id.library_cancel);assertNotNull(cancel);assertTrue(cancel.performClick());});
+            assertTrue(read(screen,a->owner(a).busy));assertEquals(1,provider("status").getInt("opened"));
+            provider("release");state(screen,PrivateLibrarySession.State.LIBRARY);assertNull(read(screen,a->owner(a).original));assertEquals(1,provider("status").getInt("opened"));
+        }
+    }
+    @Test public void keptPostReopensThroughAFreshScreenAndStorageBinding() throws Exception {
+        long identity=0;java.util.UUID oldReview=null;
+        try {
+            try(final var first=launch();final var finish=BoundedActivityAction.finishBeforeClose(first)){
+                importFixture(first,"post");state(first,PrivateLibrarySession.State.CHOICE);tap(first,0,R.id.library_choose_post);state(first,PrivateLibrarySession.State.SELECT);
+                range(first,0,0,5);tap(first,0,R.id.library_prepare);state(first,PrivateLibrarySession.State.POST);
+                identity=read(first,a->owner(a).item.id());oldReview=read(first,a->owner(a).review.id());tap(first,0,R.id.library_keep);state(first,PrivateLibrarySession.State.POST);
+            }
+            await(()->!hasOwner(),"Original selection owner closed");
+            try(final var second=launch();final var finish=BoundedActivityAction.finishBeforeClose(second)){
+                final long saved=identity;final var before=oldReview;
+                final int position=read(second,a->{for(int i=0;i<owner(a).items.size();i++)if(owner(a).items.get(i).id()==saved)return i+1;return -1;});assertTrue(position>0);
+                tap(second,position,R.id.library_item,saved);state(second,PrivateLibrarySession.State.POST);
+                assertTrue(read(second,a->owner(a).kept));assertEquals(saved,(long)read(second,a->owner(a).item.id()));assertNotEquals(before,read(second,a->owner(a).review.id()));
+                assertEquals("Alpha",read(second,a->owner(a).description.records().get(0).text()));assertEquals(1,provider("status").getInt("opened"));
+                tap(second,0,R.id.library_delete);
+                final var stale=new AtomicReference<View>();BoundedActivityAction.onActivity(second,a->stale.set(((androidx.appcompat.app.AlertDialog)field(a,"confirmation")).getButton(android.content.DialogInterface.BUTTON_POSITIVE)));
+                onView(withId(android.R.id.button2)).perform(click());BoundedActivityAction.onActivity(second,a->stale.get().performClick());
+                assertEquals(PrivateLibrarySession.State.POST,read(second,a->owner(a).state));assertTrue(read(second,a->owner(a).kept));
+                tap(second,0,R.id.library_delete);onView(withId(android.R.id.button1)).perform(click());state(second,PrivateLibrarySession.State.LIBRARY);identity=0;
+            }
+        } finally {
+            if(identity!=0){await(()->!hasOwner(),"Failed test's own screen closed");try(final var client=new OwnedLibraryClient(context)){
+                for(final var item:client.list())if(item.id()==identity)client.delete(item);
+            }}
+        }
+    }
+    @Test public void shippedLocalesReachSelectionPreviewAndLocalizedWarnings() throws Exception {
+        final var previous=crypto.crab.app.purl.utils.SharedPreferencesUtils.getAppLanguage(context);
+        try {
+            for(final var locale:new String[]{"en","cs","es","ru"}){
+                assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppLanguage(context,locale));
+                try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+                    try {
+                        assertEquals(locale,read(screen,a->a.getResources().getConfiguration().getLocales().get(0).getLanguage()));
+                        final String title=read(screen,a->a.getString(R.string.library_title));
+                        assertEquals(title,read(screen,a->((TextView)a.findViewById(R.id.library_title)).getText().toString()));
+                        importFixture(screen,"post");state(screen,PrivateLibrarySession.State.CHOICE);tap(screen,0,R.id.library_choose_post);state(screen,PrivateLibrarySession.State.SELECT);
+                        assertEquals(0,(int)read(screen,a->owner(a).draft.count()));range(screen,0,0,5);tap(screen,0,R.id.library_prepare);state(screen,PrivateLibrarySession.State.POST);
+                        assertEquals("Alpha",read(screen,a->owner(a).description.records().get(0).text()));
+                        final var warning=read(screen,a->a.getString(R.string.library_not_scanned));row(screen,0,R.id.library_keep,null);
+                        assertTrue(read(screen,a->containsText(a.findViewById(R.id.library_rows),warning)));
+                    } finally {cleanOwnDecision(screen);}
+                }
+                await(()->!hasOwner(),"Locale screen owner retired");
+            }
+        } finally {assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppLanguage(context,previous));}
+    }
+    private static boolean containsText(View view,String text){
+        if(view instanceof TextView label && text.contentEquals(label.getText()))return true;
+        if(view instanceof ViewGroup group)for(int i=0;i<group.getChildCount();i++)if(containsText(group.getChildAt(i),text))return true;return false;
+    }
+    @Test public void maximumSingleImageGetsACompleteNativePreviewWithoutOverlappingRetiredDecodeBudget() throws Exception {
+        try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            try {
+                importFixture(screen,"post-large");state(screen,PrivateLibrarySession.State.CHOICE);tap(screen,0,R.id.library_choose_post);state(screen,PrivateLibrarySession.State.SELECT);
+                tap(screen,3,R.id.library_add_image,1);assertEquals(1,(int)read(screen,a->owner(a).draft.count()));
+                tap(screen,0,R.id.library_prepare);state(screen,PrivateLibrarySession.State.POST);
+                assertEquals(1,(int)read(screen,a->owner(a).description.records().size()));
+                row(screen,1,R.id.library_image,null);
+                BoundedActivityAction.onActivity(screen,a->{final var bitmap=owner(a).picture.bitmap;assertEquals(2000,bitmap.getWidth());assertEquals(2000,bitmap.getHeight());assertEquals(android.graphics.Color.RED,bitmap.getPixel(0,0));assertEquals(android.graphics.Color.RED,bitmap.getPixel(1999,1999));});
+            } finally {cleanOwnDecision(screen);}
+        }
+    }
+    @Test public void rawHttpIdentifiersStaySavedResourcesWithoutAnOnlineLease() throws Exception {
+        try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            try {
+                importFixture(screen,"raw-http");state(screen,PrivateLibrarySession.State.CHOICE);tap(screen,0,R.id.library_choose_raw);state(screen,PrivateLibrarySession.State.RAW);
+                await(()->read(screen,a->owner(a).rawReady),"HTTP-identified raw root served locally");
+                assertTrue(read(screen,a->owner(a).raw.base.startsWith("http://")));
+                assertEquals("archive-probe",read(screen,a->((RawPageRenderer)field(a,"rawRenderer")).view.getTitle()));
+                assertTrue(read(screen,a->((RawPageRenderer)field(a,"rawRenderer")).view.getSettings().getBlockNetworkLoads()));
+            } finally {cleanOwnDecision(screen);}
+        }
+    }
+    @Test public void providerAndFormatRefusalsAreDistinctFromZeroUsableCandidatesAndRemainRecoverable() throws Exception {
+        try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            try {
+                final int baseline=read(screen,a->owner(a).items.size());
+                importFixture(screen,"fail-export");state(screen,PrivateLibrarySession.State.LIBRARY);assertEquals(PrivateLibrarySession.Notice.PROVIDER,read(screen,a->owner(a).notice));
+                importFixture(screen,"bad-format");state(screen,PrivateLibrarySession.State.LIBRARY);assertEquals(PrivateLibrarySession.Notice.SOURCE,read(screen,a->owner(a).notice));
+                importFixture(screen,"empty");state(screen,PrivateLibrarySession.State.CHOICE);tap(screen,0,R.id.library_choose_post);state(screen,PrivateLibrarySession.State.SELECT);
+                assertTrue(read(screen,a->owner(a).draft.candidates().isEmpty()));assertEquals(PrivateLibrarySession.Notice.NONE,read(screen,a->owner(a).notice));
+                assertTrue(read(screen,a->containsText(a.findViewById(R.id.library_rows),a.getString(R.string.library_no_candidates))));
+                tap(screen,0,R.id.library_delete);state(screen,PrivateLibrarySession.State.LIBRARY);
+                importFixture(screen,"ambiguous");state(screen,PrivateLibrarySession.State.CHOICE);tap(screen,0,R.id.library_choose_post);state(screen,PrivateLibrarySession.State.CHOICE);
+                assertEquals(PrivateLibrarySession.Notice.SOURCE,read(screen,a->owner(a).notice));assertNull(read(screen,a->owner(a).draft));
+                tap(screen,0,R.id.library_delete);state(screen,PrivateLibrarySession.State.LIBRARY);assertEquals(baseline,(int)read(screen,a->owner(a).items.size()));
+            } finally {cleanOwnDecision(screen);}
+        }
+    }
+    @Test public void rawLinksCancelLocallyConfirmOneChildAndRecoverOnlyOnExplicitDisplay() throws Exception {
+        final var browser=new WebActivityJavaScriptTest();browser.setUp();
+        final var instrumentation=InstrumentationRegistry.getInstrumentation();
+        final var wire=new AtomicReference<okhttp3.Request>();
+        final var clients=crypto.crab.app.purl.utils.TorUtils.class.getDeclaredField("httpClientNoTor");clients.setAccessible(true);
+        final var builder=crypto.crab.app.purl.utils.TorUtils.getHttpClient(false).newBuilder();
+        builder.interceptors().add(0,chain->{if(chain.request().url().encodedPath().equals("/fixture"))wire.set(chain.request());return chain.proceed(chain.request());});clients.set(null,builder.build());
+        final var monitor=instrumentation.addMonitor(ArchiveOnlineActivity.class.getName(),null,false);
+        WebActivity child=null;
+        try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            try {
+                importFixture(screen,"raw-links");state(screen,PrivateLibrarySession.State.CHOICE);tap(screen,0,R.id.library_choose_raw);state(screen,PrivateLibrarySession.State.RAW);
+                await(()->read(screen,a->owner(a).rawReady),"Original raw local display ready");final var page=read(screen,a->owner(a).raw);
+                final var controller=crypto.crab.app.purl.tor.TorController.get(context);final long generation=controller.snapshot().generation;
+                tap(screen,0,R.id.archive_links);onView(withId(android.R.id.text1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+                assertNull(wire.get());onView(withId(android.R.id.button2)).perform(click());assertNull(wire.get());assertTrue(page.hasRenderer());assertEquals(generation,controller.snapshot().generation);
+                // Changing the global setting cannot change the local session's frozen Direct choice.
+                assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseTor(context,true));
+                tap(screen,0,R.id.archive_links);onView(withId(android.R.id.text1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+                BoundedActivityAction.onActivity(screen,a->{
+                    final var links=(ArchiveLinksController)field(a,"rawLinks");final var dialog=(androidx.appcompat.app.AlertDialog)field(links,"dialog");
+                    assertEquals(a.getString(R.string.archive_online_confirmation,"https://purl.invalid/fixture",a.getString(R.string.archive_route_direct)),((TextView)dialog.findViewById(android.R.id.message)).getText().toString());
+                    final var yes=dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);assertTrue(yes.performClick());yes.performClick();
+                });
+                child=(WebActivity)instrumentation.waitForMonitorWithTimeout(monitor,10000);assertNotNull("Separate real child Activity",child);
+                await(()->wire.get()!=null,"Confirmed child GET reached controlled adapter");assertFalse(page.hasRenderer());
+                assertEquals("GET",wire.get().method());assertEquals("https://purl.invalid/fixture",wire.get().url().toString());assertNull(wire.get().body());
+                for(final var header:new String[]{"Referer","Origin","Content-Location"})assertNull(wire.get().header(header));
+                assertEquals(1,((java.util.concurrent.atomic.AtomicInteger)field(browser,"pageRequests")).get());
+                final var shown=child;mainAction(shown::finish);await(shown::isDestroyed,"Original online child destroyed");child=null;
+                state(screen,PrivateLibrarySession.State.RAW);assertFalse(page.hasRenderer());assertNull(read(screen,a->field(a,"rawRenderer")));
+                tap(screen,0,R.id.library_display_raw);await(()->read(screen,a->owner(a).rawReady),"Explicit retained-byte recovery ready");assertSame(page,read(screen,a->owner(a).raw));
+                assertEquals(1,provider("status").getInt("opened"));assertEquals(1,((java.util.concurrent.atomic.AtomicInteger)field(browser,"pageRequests")).get());
+            } finally {if(child!=null){final var shown=child;mainAction(shown::finish);await(shown::isDestroyed,"Failed test child destroyed");child=null;}cleanOwnDecision(screen);}
+        } finally {instrumentation.removeMonitor(monitor);browser.tearDown();}
+    }
+    private static void mainAction(Runnable action) throws Exception {
+        final var handler=new android.os.Handler(android.os.Looper.getMainLooper());final var task=new java.util.concurrent.FutureTask<Void>(action,null);
+        assertTrue(handler.post(task));try{task.get(5,java.util.concurrent.TimeUnit.SECONDS);}finally{task.cancel(false);handler.removeCallbacks(task);}
+    }
+    @Test public void rawUsesOriginalOfflineBytesAndEmbeddedPixelsAcrossRecreationKeepAndDelete() throws Exception {
+        final boolean oldTor=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseTor(context);
+        final boolean oldJs=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseJavascript(context);
+        final boolean oldCapture=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppProtectScreenContent(context);
+        assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseTor(context,false));
+        assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseJavascript(context,true));
+        assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppProtectScreenContent(context,false));
+        try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            try {
+                final int baseline=read(screen,a->owner(a).items.size());importFixture(screen,"import");state(screen,PrivateLibrarySession.State.CHOICE);
+                tap(screen,0,R.id.library_choose_raw);state(screen,PrivateLibrarySession.State.RAW);
+                row(screen,0,R.id.library_raw_view,null);
+                await(()->read(screen,a->owner(a).rawReady),"Original raw root rendered");
+                BoundedActivityAction.onActivity(screen,a->{
+                    final var renderer=(RawPageRenderer)field(a,"rawRenderer");final var settings=renderer.view.getSettings();
+                    assertEquals("archive-probe",renderer.view.getTitle());assertFalse(settings.getJavaScriptEnabled());assertTrue(settings.getLoadsImagesAutomatically());
+                    assertTrue(settings.getBlockNetworkLoads());assertFalse(settings.getAllowFileAccess());assertFalse(settings.getAllowContentAccess());assertFalse(settings.getDomStorageEnabled());
+                    assertEquals(android.webkit.WebSettings.LOAD_NO_CACHE,settings.getCacheMode());
+                    assertNull(owner(a).description);assertEquals(OwnedLibraryClient.Kind.RAW_PAGE,owner(a).item.kind());
+                });
+                // Actual displayed saved SVG pixels, independently of script settings. No screenshot is persisted.
+                await(()->greenPixels(screen)>100,"Saved embedded image actually displayed");
+                final var originalPage=read(screen,a->owner(a).raw);final var originalReview=read(screen,a->owner(a).review.id());
+                final long identity=read(screen,a->owner(a).item.id());
+                final var blob=new java.io.File(context.getNoBackupFilesDir(),"owned-content-v1/p-"+String.format(java.util.Locale.ROOT,"%016x",identity));
+                assertTrue(blob.isFile());assertArrayEquals(ArchiveResearchProvider.bytes(true),java.nio.file.Files.readAllBytes(blob.toPath()));
+                assertEquals("crypto.crab.app.purl.model.PrivateContentBackupAgent",context.getApplicationInfo().backupAgentName);
+                screen.recreate();state(screen,PrivateLibrarySession.State.RAW);assertSame(originalPage,read(screen,a->owner(a).raw));assertEquals(originalReview,read(screen,a->owner(a).review.id()));
+                assertEquals(1,provider("status").getInt("opened"));await(()->read(screen,a->owner(a).rawReady),"Retained local bytes reconstructed");
+                tap(screen,0,R.id.library_keep);state(screen,PrivateLibrarySession.State.RAW);assertTrue(read(screen,a->owner(a).kept));
+                assertEquals(baseline+1,(int)read(screen,a->owner(a).items.size()));
+                tap(screen,0,R.id.library_delete);onView(withId(android.R.id.button1)).perform(click());state(screen,PrivateLibrarySession.State.LIBRARY);
+                assertFalse(blob.exists());assertFalse(originalPage.hasRenderer());assertThrows(java.io.IOException.class,originalPage::beginRenderer);
+                assertEquals(baseline,(int)read(screen,a->owner(a).items.size()));
+            } finally {cleanOwnDecision(screen);}
+        } finally {
+            assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseTor(context,oldTor));
+            assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseJavascript(context,oldJs));
+            assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppProtectScreenContent(context,oldCapture));
+        }
+    }
+    private static int greenPixels(ActivityScenario<PrivateLibraryActivity> screen){
+        final var bounds=new android.graphics.Rect();read(screen,a->{final View view=a.findViewById(R.id.library_raw_view);assertNotNull(view);view.getGlobalVisibleRect(bounds);return true;});
+        final var image=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();assertNotNull(image);int count=0;
+        try {for(int y=Math.max(0,bounds.top);y<Math.min(bounds.bottom,image.getHeight());y+=4)for(int x=Math.max(0,bounds.left);x<Math.min(bounds.right,image.getWidth());x+=4){
+            final int c=image.getPixel(x,y);if(Math.abs(android.graphics.Color.red(c)-17)<8 && Math.abs(android.graphics.Color.green(c)-203)<8 && Math.abs(android.graphics.Color.blue(c)-119)<8)count++;
+        }}finally{image.recycle();}return count;
+    }
+}

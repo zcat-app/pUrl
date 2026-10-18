@@ -3,6 +3,8 @@ plugins {
     id 'realm-android'
 }
 
+apply from: rootProject.file('gradle/jpeg-vendor.gradle')
+
 // The recovery init script alone adds the diagnostic Java/manifest sources.
 // Native diagnostic selection additionally requires that explicit property.
 def ownedRecoveryDiagnostic = providers.gradleProperty('purlOwnedContentRecovery').getOrElse('false') == 'true'
@@ -37,7 +39,7 @@ android {
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86' }
         externalNativeBuild {
             ndkBuild {
-                arguments "PURL_STORAGE_DIAGNOSTIC=${ownedRecoveryDiagnostic ? '1' : '0'}", 'APP_STL=none'
+                arguments "PURL_STORAGE_DIAGNOSTIC=${ownedRecoveryDiagnostic ? '1' : '0'}", 'APP_STL=none', '-j1', "PURL_JPEG_SOURCE=${ownedJpegSourceDir.get().asFile.absolutePath}"
             }
         }
     }

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="id" name="library_import"/>
+    <item type="id" name="library_refresh"/>
+    <item type="id" name="library_choose_post"/>
+    <item type="id" name="library_choose_raw"/>
+    <item type="id" name="library_prepare"/>
+    <item type="id" name="library_keep"/>
+    <item type="id" name="library_delete"/>
+    <item type="id" name="library_edit"/>
+    <item type="id" name="library_previous"/>
+    <item type="id" name="library_next"/>
+    <item type="id" name="library_record"/>
+    <item type="id" name="library_candidate"/>
+    <item type="id" name="library_add_range"/>
+    <item type="id" name="library_add_image"/>
+    <item type="id" name="library_selected_text"/>
+    <item type="id" name="library_move_up"/>
+    <item type="id" name="library_move_down"/>
+    <item type="id" name="library_remove"/>
+    <item type="id" name="library_source"/>
+    <item type="id" name="library_author"/>
+    <item type="id" name="library_date"/>
+    <item type="id" name="library_info"/>
+    <item type="id" name="library_image"/>
+    <item type="id" name="library_image_size"/>
+    <item type="id" name="library_cancel"/>
+    <item type="id" name="library_item"/>
+    <item type="id" name="library_display_raw"/>
+    <item type="id" name="library_raw_view"/>
+</resources>

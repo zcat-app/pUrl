@@ -1,0 +1,397 @@
+package crypto.crab.app.purl.ui.web;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import crypto.crab.app.purl.model.OwnedLibraryClient;
+import crypto.crab.app.purl.model.SelectedPostCodec;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+
+/** One process-retained native screen owner and one original off-main storage client.
+ * No Activity/provider URI enters saved state; a blocked original job admits no replacement. */
+final class PrivateLibrarySession {
+    enum State { OPENING, LIBRARY, CHOICE, SELECT, POST, RAW, WORKING, CLOSING, UNAVAILABLE }
+    enum Notice { NONE, CANCELLED, FORMAT, SOURCE, LIMIT, PROVIDER, STORAGE, CAPABILITY, CLEANUP }
+    private static final class SourceUnavailable extends IOException {SourceUnavailable(IOException cause){super("Saved source unavailable",cause);}}
+    private static final class ProviderUnavailable extends IOException {ProviderUnavailable(Exception cause){super("Saved provider unavailable",cause);}}
+    private static final long MIB=1024L*1024;
+    private static PrivateLibrarySession active;
+    static synchronized PrivateLibrarySession acquire(Context context,PrivateLibrarySession retained) {
+        if(retained!=null && active==retained && !retained.closing)return retained;
+        if(active!=null)throw new IllegalStateException("Original library owner remains active");
+        active=new PrivateLibrarySession(context.getApplicationContext());return active;
+    }
+    private final Context context;
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private final ThreadPoolExecutor worker;
+    private volatile Thread ownerThread;
+    private volatile OwnedLibraryClient client;
+    private volatile long generation;
+    private volatile boolean closing,cancelled,commit;
+    private volatile ArchiveTransferWorker.Operation provider;
+    private WeakReference<Runnable> observer=new WeakReference<>(null);
+    private final LinkedHashMap<Long,OwnedLibraryClient.Item> pending=new LinkedHashMap<>();
+    State state=State.OPENING;
+    Notice notice=Notice.NONE;
+    boolean busy=true,picker,kept,recoveredDecision;
+    List<OwnedLibraryClient.Item> items=List.of();
+    OwnedLibraryClient.Status status;
+    OwnedLibraryClient.Item original,item;
+    OwnedLibraryClient.Review review;
+    SelectedPostCodec.Description description;
+    SelectedPostDraft draft;
+    SelectedPostDraft.Content reedit;
+    String source="",author="",date="";
+    int page;
+    boolean actualSize;
+    final ArrayList<String> textEdits=new ArrayList<>();
+    Picture picture;
+    RawSavedPage raw;
+    boolean rawReady,rawDisplayRequested;
+    final boolean rawTor;
+    private SelectedPostSource.Quarantine extraction;
+    private OwnedLibraryClient.Memory extractionMemory,descriptionMemory,mementoMemory,rawMemory;
+    private PrivateLibrarySession(Context context) {
+        this.context=context;
+        rawTor=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseTor(context);
+        worker=new ThreadPoolExecutor(1,1,0,TimeUnit.SECONDS,new ArrayBlockingQueue<>(1),task->{
+            final var t=new Thread(task,"private-library");t.setDaemon(true);ownerThread=t;return t;
+        });
+        worker.execute(()->{
+            try{client=new OwnedLibraryClient(context);refresh();finish(State.LIBRARY,Notice.NONE);}
+            catch(Exception|Error failure){finish(State.UNAVAILABLE,failure instanceof OwnedLibraryClient.CapabilityUnavailable?Notice.CAPABILITY:Notice.CLEANUP);}
+        });
+    }
+    boolean committing(){return commit;}
+    long actionGeneration(){return generation;}
+    void rendererRetirementFailed(){requireMain();generation++;state=State.UNAVAILABLE;notice=Notice.CLEANUP;}
+    boolean cancelling(){return cancelled;}
+    boolean acceptsEditLength(int index,int nextLength){
+        if(nextLength>65536)return false;long total=nextLength;
+        for(int i=0;i<textEdits.size();i++)if(i!=index && textEdits.get(i)!=null)total+=textEdits.get(i).length();
+        return total<=512*1024;
+    }
+    void attach(Runnable next){requireMain();observer=new WeakReference<>(next);notifyUi();}
+    void detach(Runnable exact){requireMain();if(observer.get()==exact)observer.clear();}
+    private void notifyUi(){final var o=observer.get();if(o!=null)o.run();}
+    private static void requireMain(){if(Looper.myLooper()!=Looper.getMainLooper())throw new IllegalStateException("Main owner required");}
+    private boolean current(long token){return !closing && !cancelled && token==generation;}
+    private void check(long token) throws IOException {if(!current(token))throw new IOException("Private action cancelled");}
+    private interface Work {void run(long token) throws Exception;}
+    private void start(State fallback,Work work){start(fallback,true,work);}
+    private void start(State fallback,boolean retireImage,Work work) {
+        requireMain();if(busy || closing || state==State.UNAVAILABLE)return;
+        cancelled=false;busy=true;notice=Notice.NONE;state=State.WORKING;final long token=++generation;
+        // Native Activity synchronously detaches all old private Views before a worker can release them.
+        notifyUi();
+        if(state==State.UNAVAILABLE){busy=false;commit=false;notifyUi();return;}
+        worker.execute(()->{
+            State next=fallback;Notice result=Notice.NONE;
+            try{if(retireImage)retirePicture();work.run(token);check(token);next=state;}
+            catch(Exception|Error failure) {
+                result=failure instanceof OwnedLibraryClient.Refused r && r.code==5?Notice.LIMIT:Notice.STORAGE;
+                if(failure instanceof SourceUnavailable)result=Notice.SOURCE;
+                if(failure instanceof OwnedLibraryClient.Refused r && r.code==OwnedLibraryClient.FORMAT_REFUSED)result=Notice.SOURCE;
+                if(failure instanceof ProviderUnavailable)result=Notice.PROVIDER;
+                if(cancelled)result=Notice.CANCELLED;
+                if(next==State.SELECT && draft==null)next=State.CHOICE;
+                if(failure instanceof Error || client==null || !client.isAlive()
+                        || client.status()!=null && client.status().recoveryBlocked())next=State.UNAVAILABLE;
+            } finally {
+                provider=null;commit=false;Thread.interrupted();
+                if(closing){cleanupAndClose();return;}
+                if(cancelled) {
+                    try{clearPending();refresh();next=State.LIBRARY;}
+                    catch(Exception failure){next=State.UNAVAILABLE;result=Notice.CLEANUP;}
+                }
+                finish(next,result);
+            }
+        });
+    }
+    private void finish(State next,Notice result) {
+        main.post(()->{
+            if(closing){worker.execute(this::cleanupAndClose);return;}
+            state=next;notice=result;busy=false;notifyUi();
+        });
+    }
+    private void refresh() throws IOException {items=List.copyOf(client.list());status=client.refresh();recoveredDecision=client.recoveredDecision();}
+    void reload(){start(State.LIBRARY,token->{client.acknowledgeRecovery();client.sweep();refresh();state=State.LIBRARY;});}
+    void importSaved(Uri uri) {
+        if(state!=State.LIBRARY || uri==null)return;
+        if(!"content".equals(uri.getScheme()) || uri.toString().length()>8192){notice=Notice.PROVIDER;notifyUi();return;}
+        start(State.LIBRARY,token->{
+            client.acknowledgeRecovery();recoveredDecision=false;
+            final long id=client.begin(OwnedLibraryClient.Kind.RAW_PAGE,ArchiveDocument.INPUT_LIMIT);
+            final var operation=new ArchiveTransferWorker.Operation();provider=operation;
+            try {
+                ArchiveTransferWorker.copy(operation,()->{
+                    final java.io.InputStream input;
+                    try{input=context.getContentResolver().openInputStream(uri);if(input==null)throw new IOException("Missing saved document stream");}
+                    catch(IOException|SecurityException failure){throw new ProviderUnavailable(failure);}
+                    return new java.io.FilterInputStream(input){
+                        @Override public int read(byte[] bytes,int at,int count) throws IOException {
+                            check(token);final int n;
+                            try{n=in.read(bytes,at,count);if(n==0 || n < -1 || n>count)throw new IOException("Invalid saved document read");}
+                            catch(IOException|SecurityException failure){throw new ProviderUnavailable(failure);}check(token);return n;
+                        }
+                        @Override public void close() throws IOException {try{in.close();}catch(IOException|SecurityException failure){throw new ProviderUnavailable(failure);}}
+                    };
+                },()->new OutputStream(){
+                    boolean closed;
+                    @Override public void write(int value) throws IOException {write(new byte[]{(byte)value},0,1);}
+                    @Override public void write(byte[] bytes,int offset,int count) throws IOException {
+                        check(token);for(int at=0;at<count;at+=32768)client.write(id,bytes,offset+at,Math.min(32768,count-at));
+                    }
+                    @Override public void close() throws IOException {if(!closed){closed=true;client.finish(id);}}
+                },ArchiveDocument.INPUT_LIMIT);
+                check(token);final var saved=client.info(id);pending.put(id,saved);
+                final var accepted=client.review(saved,token);client.invalidate(accepted);check(token);
+                original=saved;item=null;kept=false;reedit=null;source="";author="";date="";state=State.CHOICE;
+            } catch(Exception failure) {
+                try{client.discard(id);pending.remove(id);}catch(Exception retained){failure.addSuppressed(retained);}throw failure;
+            }
+        });
+    }
+    void selectSaved() {
+        if(original==null || !(state==State.CHOICE || state==State.POST))return;
+        final var retained=reedit;
+        start(State.CHOICE,token->{
+            invalidate();releaseExtraction();releaseRaw();
+            for(final var old:new ArrayList<>(pending.values()))if(original==null || old.id()!=original.id()){
+                client.discard(old.id());pending.remove(old.id());
+            }
+            item=null;kept=original!=null && !pending.containsKey(original.id());
+            final var memory=client.reserveMemory(Math.addExact(16*MIB,Math.multiplyExact(4,original.length())));
+            byte[] bytes=null;SelectedPostSource.Quarantine next=null;OwnedLibraryClient.Memory held=null;
+            try {
+                bytes=client.read(original,memory);
+                try{next=SelectedPostSource.read(bytes,()->!current(token));}catch(IOException failure){throw new SourceUnavailable(failure);}
+                final var editor=new SelectedPostDraft(next);if(retained!=null)editor.restore(retained);
+                held=client.reserveMemory(next.retainedByteBudget());check(token);
+                extraction=next;next=null;extractionMemory=held;held=null;draft=editor;
+                source=editor.source();author=editor.author();date=editor.date();reedit=null;
+                textEdits.clear();for(final var record:editor.selections())textEdits.add(record.text());
+                if(mementoMemory!=null){mementoMemory.close();mementoMemory=null;}state=State.SELECT;
+            } finally {
+                if(bytes!=null)Arrays.fill(bytes,(byte)0);if(next!=null)next.close();if(held!=null)held.close();memory.close();
+            }
+        });
+    }
+    void metadataChanged(int field,String value) {
+        requireMain();if(busy || state!=State.SELECT || draft==null)return;
+        if(field==0)source=value;else if(field==1)author=value;else date=value;draft.edited();
+    }
+    boolean textChanged(int index,String value) {
+        requireMain();if(busy || state!=State.SELECT || draft==null)return false;
+        textEdits.set(index,value);
+        try{draft.editText(index,value);notice=Notice.NONE;return true;}
+        catch(IllegalArgumentException invalid){notice=Notice.FORMAT;return false;}
+    }
+    void addRange(int candidate,int start,int end) {
+        requireMain();if(busy || state!=State.SELECT || draft==null)return;
+        try{draft.addText(candidate,start,end);textEdits.add(draft.selections().get(draft.count()-1).text());notice=Notice.NONE;}
+        catch(IllegalArgumentException invalid){notice=Notice.FORMAT;}notifyUi();
+    }
+    void addImage(int candidate) {
+        requireMain();if(busy || state!=State.SELECT || draft==null)return;
+        try{draft.addImage(candidate);textEdits.add(null);notice=Notice.NONE;}
+        catch(IllegalArgumentException invalid){notice=Notice.FORMAT;}notifyUi();
+    }
+    void remove(int index) {
+        requireMain();if(busy || state!=State.SELECT || draft==null)return;
+        draft.remove(index);textEdits.remove(index);notice=Notice.NONE;notifyUi();
+    }
+    void move(int from,int to) {
+        requireMain();if(busy || state!=State.SELECT || draft==null || to<0 || to>=draft.count())return;
+        draft.move(from,to);textEdits.add(to,textEdits.remove(from));notice=Notice.NONE;notifyUi();
+    }
+
+    void previewSelected() {
+        if(state!=State.SELECT || draft==null)return;
+        final var editor=draft;
+        try{
+            editor.metadata(source,author,date);
+            for(int i=0;i<editor.selections().size();i++)if(!editor.selections().get(i).image())editor.editText(i,textEdits.get(i));
+        }catch(IllegalArgumentException invalid){notice=Notice.FORMAT;notifyUi();return;}
+        final SelectedPostDraft.Content selected;
+        try{selected=editor.snapshot();}catch(IllegalArgumentException empty){notice=Notice.FORMAT;notifyUi();return;}
+        start(State.SELECT,token->{
+            final var temporary=new ArrayList<OwnedLibraryClient.Item>();
+            long target=0;
+            Throwable failed=null;
+            try(final var wireMemory=client.reserveMemory(512*1024)) {
+                long maximum=28+2048+1024+128;
+                for(final var record:selected.records())maximum+=record.image()?16+SelectedPostCodec.MAX_PNG_BYTES:8+SelectedPostCodec.MAX_TEXT_BYTES;
+                target=client.begin(OwnedLibraryClient.Kind.SELECTED_POST,Math.min(SelectedPostCodec.MAX_PACKAGE_BYTES,maximum));
+                append(target,SelectedPostCodec.frameHeader(selected.source(),selected.author(),selected.date(),selected.records().size()));
+                for(int i=0;i<selected.records().size();i++) {
+                    check(token);editor.requireContent(selected);final var record=selected.records().get(i);
+                    if(!record.image())append(target,SelectedPostCodec.frameText(record.text()));
+                    else {
+                        final int ordinal=i;
+                        final OwnedLibraryClient.Item sourceItem;
+                        try(final var sourceMemory=client.reserveMemory(4*MIB+128*1024)) {
+                            sourceItem=editor.withSource(selected,ordinal,(mime,width,height,borrowed)->{
+                                final var stored=client.store(OwnedLibraryClient.Kind.SOURCE_RASTER,borrowed);
+                                pending.put(stored.id(),stored);temporary.add(stored);return stored;
+                            });
+                        } // Exact source storage completed; withSource scrubbed the borrowed main copy.
+                        check(token);editor.requireContent(selected);
+                        final var dimensions=editor.candidates().get(record.sourceOrdinal());
+                        final var derived=client.derive(sourceItem,dimensions.mime(),dimensions.width(),dimensions.height());
+                        pending.put(derived.id(),derived);temporary.add(derived);
+                        client.discard(sourceItem.id());pending.remove(sourceItem.id());temporary.remove(sourceItem);
+                        append(target,SelectedPostCodec.framePng(dimensions.width(),dimensions.height(),derived.length()));
+                        client.copyToWriter(derived,target,wireMemory,()->!current(token));
+                        client.discard(derived.id());pending.remove(derived.id());temporary.remove(derived);
+                    }
+                }
+                final var complete=client.finish(target);pending.put(complete.id(),complete);target=0;
+                check(token);editor.requireContent(selected);
+                if(mementoMemory==null)mementoMemory=client.reserveMemory(MIB);reedit=selected;
+                releaseExtraction(); // Old private Views were synchronously detached before this task.
+                review=client.review(complete,token);item=complete;kept=false;
+                descriptionMemory=client.reserveMemory(2*MIB);description=client.description(review,descriptionMemory);
+                page=0;
+                if(!description.records().get(0).isText())picture=picture(description.records().get(0),0,token);
+                state=State.POST;
+            } catch(Exception|Error failure){failed=failure;throw failure;
+            } finally {
+                IOException cleanup=null;
+                if(target!=0)try{client.discard(target);}catch(IOException failure){cleanup=failure;}
+                for(final var value:temporary)try{client.discard(value.id());pending.remove(value.id());}
+                catch(IOException failure){if(cleanup==null)cleanup=failure;else cleanup.addSuppressed(failure);}
+                if(cleanup!=null){if(failed!=null)failed.addSuppressed(cleanup);else throw cleanup;}
+            }
+        });
+    }
+    void previewRaw() {
+        if(state!=State.CHOICE || original==null)return;
+        start(State.CHOICE,token->{
+            invalidate();releaseExtraction();releaseRaw();item=original;kept=!pending.containsKey(item.id());
+            review=client.review(item,token);prepareRaw(token);state=State.RAW;
+        });
+    }
+    private void prepareRaw(long token) throws IOException {
+        final var memory=client.reserveRendererMemory(Math.addExact(8*MIB,Math.multiplyExact(5,item.length())));
+        byte[] bytes=null;RawSavedPage next=null;boolean transferred=false;
+        try {
+            bytes=client.read(item,memory);
+            try{next=RawSavedPage.read(bytes,()->!current(token));}catch(IOException failure){throw new SourceUnavailable(failure);}check(token);
+            raw=next;next=null;rawMemory=memory;rawReady=false;rawDisplayRequested=true;transferred=true;
+        } finally {
+            if(bytes!=null)Arrays.fill(bytes,(byte)0);if(next!=null)next.close();if(!transferred)memory.close();
+        }
+    }
+    private void releaseRaw() throws IOException {
+        if(raw!=null){raw.close();raw=null;}
+        if(rawMemory!=null){rawMemory.close();rawMemory=null;}rawReady=false;rawDisplayRequested=false;
+    }
+    private void append(long target,byte[] frame) throws IOException {
+        try{for(int at=0;at<frame.length;at+=32768)client.write(target,frame,at,Math.min(32768,frame.length-at));}
+        finally{Arrays.fill(frame,(byte)0);}
+    }
+    void open(OwnedLibraryClient.Item selected) {
+        if(state!=State.LIBRARY || selected==null)return;
+        start(State.LIBRARY,token->{
+            clearPending();item=selected;original=selected.kind()==OwnedLibraryClient.Kind.RAW_PAGE?selected:null;kept=true;
+            review=client.review(selected,token);
+            if(selected.kind()==OwnedLibraryClient.Kind.SELECTED_POST) {
+                descriptionMemory=client.reserveMemory(2*MIB);description=client.description(review,descriptionMemory);page=0;
+                if(!description.records().get(0).isText())picture=picture(description.records().get(0),0,token);
+                state=State.POST;
+            } else {prepareRaw(token);state=State.RAW;}
+        });
+    }
+    void turn(int ordinal) {
+        if(state!=State.POST || description==null || ordinal<0 || ordinal>=description.records().size())return;
+        start(State.POST,token->{
+            page=ordinal;final var record=description.records().get(ordinal);
+            if(!record.isText())picture=picture(record,ordinal,token);state=State.POST;
+        });
+    }
+    private Picture picture(SelectedPostCodec.PreviewRecord record,int ordinal,long token) throws IOException {
+        OwnedLibraryClient.Memory memory=null;
+        Bitmap bitmap=null;int[] row=null;boolean opened=false,transferred=false;Throwable failed=null;
+        try {
+            final var shape=client.openPixels(review,ordinal);opened=true;
+            if(shape[0]!=record.width() || shape[1]!=record.height())throw new IOException("Final image changed");
+            // No UI pixels exist during backend decoding. Reserve their unchanged
+            // maximum only after the contained worker retired, before Bitmap/row allocation.
+            memory=client.reserveMemory(Math.addExact(8L*record.width()*record.height(),128*1024));
+            bitmap=Bitmap.createBitmap(shape[0],shape[1],Bitmap.Config.ARGB_8888);bitmap.setDensity(Bitmap.DENSITY_NONE);row=new int[shape[0]];
+            for(int y=0;y<shape[1];y++){check(token);client.row(review,y,row);bitmap.setPixels(row,0,row.length,0,y,row.length,1);}
+            client.closePixels(review);opened=false;check(token);
+            final var result=new Picture(bitmap,memory);bitmap=null;transferred=true;return result;
+        } catch(IOException|RuntimeException|Error failure){failed=failure;throw failure;}
+        finally {
+            if(row!=null)Arrays.fill(row,0);if(bitmap!=null)bitmap.recycle();
+            Exception cleanup=null;
+            try{if(opened)client.closePixels(review);}catch(IOException|RuntimeException failure){cleanup=failure;}
+            try{if(!transferred && memory!=null)memory.close();}
+            catch(IOException|RuntimeException failure){if(cleanup==null)cleanup=failure;else cleanup.addSuppressed(failure);}
+            if(cleanup!=null){if(failed!=null)failed.addSuppressed(cleanup);else if(cleanup instanceof IOException io)throw io;else throw (RuntimeException)cleanup;}
+        }
+    }
+    static final class Picture {
+        final Bitmap bitmap;final OwnedLibraryClient.Memory memory;
+        Picture(Bitmap bitmap,OwnedLibraryClient.Memory memory){this.bitmap=bitmap;this.memory=memory;}
+        void close() throws IOException {bitmap.recycle();memory.close();}
+    }
+    private void retirePicture() throws IOException {if(picture!=null){picture.close();picture=null;}}
+    void keep() {
+        if(!(state==State.POST || state==State.RAW) || review==null || kept || busy || closing
+                || state==State.RAW && !rawReady)return;
+        commit=true;
+        start(state,false,token->{final long id=client.keep(review);pending.remove(id);kept=true;refresh();state=item.kind()==OwnedLibraryClient.Kind.SELECTED_POST?State.POST:State.RAW;});
+    }
+    void delete() {
+        if(!(state==State.POST || state==State.RAW || state==State.CHOICE || state==State.SELECT))return;
+        start(State.LIBRARY,token->{if(item!=null){client.delete(item);pending.remove(item.id());}clearPending();refresh();state=State.LIBRARY;});
+    }
+    void backToLibrary() {
+        if(state==State.LIBRARY)return;
+        start(State.LIBRARY,token->{clearPending();refresh();state=State.LIBRARY;});
+    }
+    void cancel() {
+        requireMain();if(!busy || commit)return;cancelled=true;generation++;state=State.CLOSING;notifyUi();
+        final var original=provider;if(original!=null)original.cancel();final var c=client;if(c!=null)c.cancelCurrent();
+        final var thread=ownerThread;if(thread!=null)thread.interrupt();
+    }
+    private void invalidate() throws IOException {
+        retirePicture();if(review!=null){client.invalidate(review);review=null;}
+        description=null;if(descriptionMemory!=null){descriptionMemory.close();descriptionMemory=null;}
+    }
+    private void releaseExtraction() throws IOException {
+        if(draft!=null){draft.close();draft=null;}if(extraction!=null){extraction.close();extraction=null;}
+        if(extractionMemory!=null){extractionMemory.close();extractionMemory=null;}
+    }
+    private void clearPending() throws IOException {
+        invalidate();releaseExtraction();releaseRaw();
+        for(final var owned:new ArrayList<>(pending.values())){client.discard(owned.id());pending.remove(owned.id());}
+        original=null;item=null;reedit=null;textEdits.clear();actualSize=false;
+        if(mementoMemory!=null){mementoMemory.close();mementoMemory=null;}
+        source="";author="";date="";kept=false;
+    }
+    void close() {
+        requireMain();if(closing)return;closing=true;generation++;observer.clear();
+        if(busy){final var op=provider;if(op!=null)op.cancel();final var c=client;if(c!=null && !commit)c.cancelCurrent();
+            final var thread=ownerThread;if(thread!=null && !commit)thread.interrupt();return;}
+        busy=true;worker.execute(this::cleanupAndClose);
+    }
+    private void cleanupAndClose() {
+        try{if(client!=null){clearPending();client.close();}synchronized(PrivateLibrarySession.class){if(active==this)active=null;}worker.shutdown();}
+        catch(Exception failure){state=State.UNAVAILABLE;notice=Notice.CLEANUP;/* Unknown owners remain charged and block replacements. */}
+    }
+}

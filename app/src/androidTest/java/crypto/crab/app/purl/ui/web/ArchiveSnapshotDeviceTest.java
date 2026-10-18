@@ -43,7 +43,7 @@ import okhttp3.OkHttpClient;
 @RunWith(AndroidJUnit4.class)
 public class ArchiveSnapshotDeviceTest {
     private Context context;
-    private boolean oldTor, oldJs, oldSafe;
+    private boolean oldTor, oldJs, oldSafe, oldCapture;
     private String cookieUrl;
     private ArchivePolicyFixture fixture;
     private Field clientField;
@@ -56,6 +56,9 @@ public class ArchiveSnapshotDeviceTest {
         oldTor = SharedPreferencesUtils.isAppUseTor(context);
         oldJs = SharedPreferencesUtils.isAppUseJavascript(context);
         oldSafe = SharedPreferencesUtils.isAppUseSafeBrowsing(context);
+        oldCapture = SharedPreferencesUtils.isAppProtectScreenContent(context);
+        // Pixel assertions need the app's explicit screenshot opt-out; restore the prior setting below.
+        assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, false));
         SharedPreferencesUtils.setAppUseTor(context, false);
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         SharedPreferencesUtils.setAppUseSafeBrowsing(context, false);
@@ -71,6 +74,7 @@ public class ArchiveSnapshotDeviceTest {
         SharedPreferencesUtils.setAppUseTor(context, oldTor);
         SharedPreferencesUtils.setAppUseJavascript(context, oldJs);
         SharedPreferencesUtils.setAppUseSafeBrowsing(context, oldSafe);
+        assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, oldCapture));
         for (File file : files) Files.deleteIfExists(file.toPath());
         if (fixture != null) { fixture.healthy(); fixture.close(); }
     }

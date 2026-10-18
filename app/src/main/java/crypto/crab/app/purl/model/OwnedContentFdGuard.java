@@ -43,6 +43,13 @@ public final class OwnedContentFdGuard {
         throw new IOException("Storage FD guard lost");
     }
 
+    static synchronized int atomicCloseOnExecFlag() throws IOException {
+        requireAdmitted();
+        final int flag = nativeCloseOnExecFlag();
+        if (flag <= 0) throw new IOException("Atomic close-on-exec unavailable");
+        return flag;
+    }
+    private static native int nativeCloseOnExecFlag();
     private static native boolean nativeInitialize();
     private static native boolean nativeVerify();
     private static native void nativeFence();

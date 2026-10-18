@@ -172,6 +172,26 @@ public final class SelectedPostCodec {
         return new Envelope(source, author, date, ownedRecords, output.toByteArray());
     }
 
+    /** Exact version1 framing for the owned streaming producer. Framing alone grants no
+     * admission: the complete closed immutable package must pass strict final review. */
+    public static byte[] frameHeader(String source,String author,String date,int count) {
+        require(count>=1 && count<=MAX_RECORDS);
+        final var sourceBytes=encodeText(source,MAX_SOURCE_BYTES);require(source.isEmpty() || validSource(source));
+        final var authorBytes=encodeText(author,MAX_AUTHOR_BYTES);final var dateBytes=encodeText(date,MAX_DATE_BYTES);
+        final var out=new ByteArrayOutputStream(28+sourceBytes.length+authorBytes.length+dateBytes.length);
+        out.write(MAGIC,0,MAGIC.length);write16(out,1);write16(out,0);write16(out,count);write16(out,0);
+        writeBytes(out,sourceBytes);writeBytes(out,authorBytes);writeBytes(out,dateBytes);return out.toByteArray();
+    }
+    public static byte[] frameText(String text) {
+        final var bytes=encodeText(text,MAX_TEXT_BYTES);require(bytes.length>0);
+        final var out=new ByteArrayOutputStream(8+bytes.length);out.write(TEXT);out.write(0);write16(out,0);writeBytes(out,bytes);return out.toByteArray();
+    }
+    public static byte[] framePng(int width,int height,long length) {
+        validateDimensions(width,height);require(length>=1 && length<=MAX_PNG_BYTES);
+        final var out=new ByteArrayOutputStream(16);out.write(PNG);out.write(0);write16(out,0);
+        write32(out,8+length);write32(out,width);write32(out,height);return out.toByteArray();
+    }
+
     /** Reject the complete received package on any violation; never repair its bytes. */
     public static Envelope decode(final byte[] received) {
         require(received != null && received.length <= MAX_PACKAGE_BYTES);
@@ -193,8 +213,22 @@ public final class SelectedPostCodec {
         require(owned != null && owned.length <= MAX_PACKAGE_BYTES);
         parse(owned, -1, false);
     }
-    private record Parsed(Envelope envelope, BorrowedImage image) { }
-    private static Parsed parse(final byte[] wire, final int ordinal, final boolean materialize) {
+    /** Complete inert preview projection: no original/compressed raster bytes escape. */
+    public record PreviewRecord(String text,int width,int height) {
+        public boolean isText(){return text!=null;}
+    }
+    public record Description(String source,String author,String date,List<PreviewRecord> records) {
+        public Description {records=List.copyOf(records);}
+    }
+    static Description describeOwned(byte[] owned) {
+        require(owned!=null && owned.length<=MAX_PACKAGE_BYTES);
+        return parse(owned,-1,false,true).description();
+    }
+    private record Parsed(Envelope envelope,BorrowedImage image,Description description) { }
+    private static Parsed parse(final byte[] wire,final int ordinal,final boolean materialize) {
+        return parse(wire,ordinal,materialize,false);
+    }
+    private static Parsed parse(final byte[] wire,final int ordinal,final boolean materialize,final boolean describe) {
         final var input = new Reader(wire);
         require(Arrays.equals(input.bytes(MAGIC.length), MAGIC));
         require(input.u16() == 1 && input.u16() == 0);
@@ -205,6 +239,7 @@ public final class SelectedPostCodec {
         final var author = readText(input, MAX_AUTHOR_BYTES);
         final var date = readText(input, MAX_DATE_BYTES);
         final var records = materialize ? new ArrayList<Record>(count) : null;
+        final var summary=describe?new ArrayList<PreviewRecord>(count):null;
         BorrowedImage selected = null;
         long totalText = 0, totalPixels = 0;
         int images = 0;
@@ -218,6 +253,7 @@ public final class SelectedPostCodec {
                 require(totalText <= MAX_TOTAL_TEXT_BYTES);
                 final var text = decodeText(input.bytes((int) length));
                 if (materialize) records.add(new Record(text, 0, 0, null));
+                if(describe)summary.add(new PreviewRecord(text,0,0));
             } else if (type == PNG) {
                 require(length >= 8 && length <= 8L + MAX_PNG_BYTES && length <= input.remaining());
                 final long width = input.u32(), height = input.u32();
@@ -229,10 +265,12 @@ public final class SelectedPostCodec {
                 if (materialize) records.add(new Record(null, (int) width, (int) height, input.bytes(pngLength)));
                 else input.skip(pngLength);
                 if (i == ordinal) selected = new BorrowedImage(offset, pngLength, (int) width, (int) height);
+                if(describe)summary.add(new PreviewRecord(null,(int)width,(int)height));
             } else throw new InvalidPackageException();
         }
         require(input.remaining() == 0);
-        return new Parsed(materialize ? new Envelope(source, author, date, records, wire) : null, selected);
+        return new Parsed(materialize ? new Envelope(source,author,date,records,wire) : null,selected,
+            describe?new Description(source,author,date,summary):null);
     }
 
     /** Explicit sender transformation; illegal Cc/surrogates still fail, without truncation. */

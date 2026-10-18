@@ -19,6 +19,16 @@ import static org.junit.Assert.*;
 /** Real v4 Store/journal/Reader/Writer transitions with modeled endpoint/retirement facts.
  * Generated PNG envelope is byte-ordering data, never an actual decoder/sanitization proof. */
 public class OwnedRasterDerivationTest {
+    @Test public void exactImmutableCopyAndFullOutputAdmitNearTheUnchangedPendingCap() throws Exception {
+        final var f=new Fixture();
+        final long room=OwnedRasterDerivation.IMAGE_LIMIT+f.input.length;
+        f.store.reserve(f.store.operation(),Kind.METADATA,PENDING_LIMIT-f.store.status().pendingBytes-room);
+        final var result=f.coordinator.run();
+        assertEquals(3,f.worker.chunks);assertArrayEquals(f.input,f.worker.received.toByteArray());
+        assertArrayEquals(f.worker.png,f.disk.nodes.get(result.derivative.id).bytes);
+        assertEquals(0,f.store.status().externalWorkers);assertEquals(1,f.disk.copyAbsenceChecks);
+        assertTrue(f.store.status().pendingBytes<=PENDING_LIMIT);
+    }
     @Test public void fullCopiedInputClosesBeforeGrantAndProvenRetirementPrecedesOutputWriter() throws Exception {
         final var f=new Fixture(); final long before=f.store.status().pendingBytes;
         final var result=f.coordinator.run();
@@ -34,6 +44,16 @@ public class OwnedRasterDerivationTest {
         assertEquals(1,f.disk.copyAbsenceChecks);f.store.cleanupHidden();
         result.source.checkCurrent();result.bytes.checkCurrent();
         assertThrows(IOException.class,f.coordinator::run);
+    }
+    @Test public void productionSourceFactoryUsesOriginalGenerationInsteadOfForeignAction() throws Exception {
+        final var f=new Fixture();
+        final var wrong=new OwnedRasterDerivation(f.store,f.store.operation(),f.source,"image/png",1,1);
+        assertEquals(Reason.BUSY,assertThrows(Refused.class,wrong::run).reason);
+        assertEquals(0,f.worker.decodes);assertEquals(0,f.store.status().externalWorkers);
+        wrong.retireFailedWorker();f.store.cleanupHidden();
+        final var exact=OwnedRasterDerivation.forSource(f.store,f.source,"image/png",1,1);
+        final var result=exact.run();assertNotNull(result);assertEquals(1,f.worker.decodes);
+        assertEquals(0,f.store.status().externalWorkers);
     }
     @Test public void defaultAndroidLikeAuthenticationRefusesBeforeAnyInputOrDecode() throws Exception {
         final var f=new Fixture();f.disk.defaultAuthentication=true;
@@ -156,12 +176,12 @@ public class OwnedRasterDerivationTest {
             final var durable=f.disk.state();assertNull(durable.state.worker);
             final var copy=durable.state.entries.stream().filter(e->e.id==f.disk.copyId).findFirst().get();
             assertEquals(Kind.DECODED_PART.ordinal(),copy.kind);
-            assertEquals(OwnedRasterDerivation.IMAGE_LIMIT,copy.charged);
+            assertEquals(f.input.length,copy.charged);
             assertEquals(1,f.disk.creates);assertEquals(1,f.disk.proofs);
             assertTrue(f.store.status().recoveryBlocked);
             assertThrows(Refused.class,()->f.store.reader(f.source,f.op));
             assertThrows(IOException.class,f.coordinator::run);
-            if(failure<3) assertEquals(f.input.length+2L*OwnedRasterDerivation.IMAGE_LIMIT+WORKER_CAPACITY,
+            if(failure<3) assertEquals(2L*f.input.length+OwnedRasterDerivation.IMAGE_LIMIT+WORKER_CAPACITY,
                     f.store.status().pendingBytes);
             // Release-checkpoint failure blocks after volatile subtraction; durable charge above is decisive.
         }

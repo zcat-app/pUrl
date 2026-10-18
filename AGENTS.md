@@ -200,9 +200,27 @@ all-device/provider support are not established; I2P debugging/archiving extensi
 remain separately gated. See
 `docs/verification/P-046-production-i2p-review/acceptance-evidence.md` for current
 checks, remaining gates and the actual review verdict.
+P-048's separate raster library source-builds pinned scalar libjpeg-turbo3.1.4.1
+from `vendor/libjpeg-turbo/`, verified/extracted offline by `gradle/jpeg-vendor.gradle`
+using the version catalog and existing NDK. Native compilation uses one job; no
+CMake, downloaded codec binary or additional SDK is needed. Warning-fatal JPEG
+entropy validation runs in the same isolated worker before API28+ ImageDecoder;
+PNG partial-image refusal, fresh pixels and original retirement still apply. This
+is raster validation, with P-047 scanning deferred. The application minimum stays26;
+private Library requires the complete-decoder API28 capability before main confinement.
 `SelectedPostSourceTest` covers structural extraction from saved HTML/MHT, including
 ambiguous part-base refusal; `ArchiveDocumentTest` preserves ordinary snapshot parsing.
-These checks do not verify raster sanitization, scanning, preview, Keep or Send.
+These parser checks do not verify raster sanitization or product actions.
+P-048's `PrivateLibraryDeviceTest` covers explicit native ranges/edits/order/removal,
+complete final pixels including the4M-pixel image bound and asymmetric EXIF6/8
+baseline/progressive JPEG selection/Keep/reopen, exact Raw saved resources,
+rotation/cancellation/stale confirmations, four locales and Keep/Delete/reopen.
+`OwnedLibraryDeviceTest` exercises the production storage/raster binding and exact
+final pixels. Consult P-048 for source-matched results and missing process-loss,
+backup/adverse/adjacent gates; component results do not establish full completion.
+The native preview is inert; Raw retains fixed B-4 display and explicit native Links.
+Keep no-backup ownership, v9 UI/renderer actor recovery and original worker retirement;
+process loss never restores a pending decision or reopens its provider.
 `OwnedIncomingPreparationTest` covers original registered CONTROL metadata and
 completion/source/stale/cancel/refusal separation. The excluded recovery profile's
 `OwnedReceivePreparationDeviceTest` covers original incoming native workspace

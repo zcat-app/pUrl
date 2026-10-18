@@ -27,6 +27,10 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
     private final String mainProcess;
     private final Context context;
     private OwnedTransferBinding transfer;
+    private volatile AndroidOwnedRasterWorker raster;
+    private volatile java.util.function.BooleanSupplier rasterOwner=()->true;
+    private android.os.IBinder rasterReleaseWitness;
+    private int recoveredDomain = OwnedContentJournal.UI_SERVICE;
     // Deliberate lifetime retention: no close-on-Activity/owner-loss shortcut.
     private FileChannel mutexChannel;
     private FileLock mutex;
@@ -74,7 +78,7 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
             throw new IOException("Unknown owner task incarnation", failure);
         }
     }
-    @Override public int ownershipVersion() { return OwnedContentJournal.INBOUND_SERVICE; }
+    @Override public int ownershipVersion() { return OwnedContentJournal.UI_SERVICE; }
     @Override public OwnedContentJournal.State reconcile(OwnedContentJournal.Generation old,
             OwnedContentJournal.ProcessIdentity current) throws IOException {
         OwnedContentFdGuard.requireAdmitted();
@@ -83,7 +87,8 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
                 || actual.startTicks!=current.startTicks) throw new IOException("Recovery context identity mismatch");
         OwnedContentRecovery.requirePixelMemoryRetirement(old,actual);
         if ((old.version != OwnedContentJournal.CAPPED_SERVICE && old.version != OwnedContentJournal.WORKER_SERVICE
-                && old.version != OwnedContentJournal.TRANSFER_SERVICE && old.version != OwnedContentJournal.INBOUND_SERVICE)
+                && old.version != OwnedContentJournal.TRANSFER_SERVICE && old.version != OwnedContentJournal.INBOUND_SERVICE
+                && old.version != OwnedContentJournal.LIBRARY_SERVICE && old.version != OwnedContentJournal.UI_SERVICE)
                 || old.state.worker != null || old.kernel.boot.version() != 4 || old.kernel.boot.variant() != 2)
             throw new IOException("Unknown prior service provenance or boot identity");
         if ((old.state.flags & 4) == 0 && old.kernel.boot.equals(current.boot)) {
@@ -118,14 +123,28 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
         return state;
     }
     @Override public OwnedContentStore.WorkerIdentity authenticateWorker(OwnedContentJournal.Worker pending) throws IOException {
+        return authenticateWorker(pending, null);
+    }
+    @Override public OwnedContentStore.WorkerIdentity authenticateWorker(OwnedContentJournal.Worker pending,UUID owner) throws IOException {
         OwnedContentFdGuard.requireAdmitted();
-        if (pending == null || pending.phase != OwnedContentJournal.WorkerPhase.SPAWN_PENDING
-                || (pending.kind != OwnedContentJournal.WorkerKind.TRANSFER && pending.kind != OwnedContentJournal.WorkerKind.INBOUND)
-                || transfer != null)
-            throw new IOException("No authenticated worker adapter");
-        // Retain the failure owner before binding. An ambiguous bind/handshake never allows retry.
-        transfer = new OwnedTransferBinding(context, pending);
+        if(pending==null || pending.phase!=OwnedContentJournal.WorkerPhase.SPAWN_PENDING || transfer!=null || raster!=null)
+            throw new IOException("Owned worker slot unavailable");
+        if(pending.kind==OwnedContentJournal.WorkerKind.RASTER || pending.kind==OwnedContentJournal.WorkerKind.PIXELS) {
+            if(owner==null)throw new IOException("Missing raster owner epoch");
+            raster=new AndroidOwnedRasterWorker(context,pending,owner,rasterOwner,rasterReleaseWitness);
+            return raster.authenticate();
+        }
+        if(pending.kind!=OwnedContentJournal.WorkerKind.TRANSFER && pending.kind!=OwnedContentJournal.WorkerKind.INBOUND)
+            throw new IOException("Unknown worker kind");
+        transfer=new OwnedTransferBinding(context,pending);
         return transfer.authenticate();
+    }
+    @Override public OwnedRasterDerivation.Worker rasterWorker(OwnedContentJournal.Worker exact) throws IOException {
+        return pixelsWorker(exact);
+    }
+    @Override public AndroidOwnedRasterWorker pixelsWorker(OwnedContentJournal.Worker exact) throws IOException {
+        if(raster==null)throw new IOException("Missing original raster endpoint");
+        raster.requireExact(exact);return raster;
     }
     /** Eligibility only: durable full reservation and the later native witness still precede Source_OPEN. */
     @Override public void requireTransferWorkspace(long maximum) throws IOException {
@@ -138,21 +157,56 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
         if (transfer == null || !transfer.matches(exact)) throw new IOException("Unknown transfer endpoint");
         return transfer;
     }
+    void setRasterOwner(java.util.function.BooleanSupplier current,android.os.IBinder originalClient){
+        rasterOwner=current;rasterReleaseWitness=originalClient;
+    }
+    void requestRasterRetirement(){final var original=raster;if(original!=null)original.requestRetirement(null);}
     void requestTransferRetirement() {
         final var retained=transfer; if(retained!=null) retained.requestRetirement();
     }
-    /** No same-boot proof exists here: Binder loss, worker/owner ESRCH and unbind are insufficient. */
+    /** v8 raster authority is confined to original filtered processes and copied frames.
+     * Earlier profiles and transfer/native helpers retain their conservative boundary. */
     @Override public void proveWorkerRetirement(OwnedContentJournal.Worker worker,
             OwnedContentJournal.ProcessIdentity current) throws IOException {
         OwnedContentFdGuard.requireAdmitted();
-        final var actual = processIdentity(); // Re-read actual strictly validated kernel facts; no guessed caller boot.
-        if (worker == null || current == null || current.boot == null || worker.boot == null
-                || !actual.boot.equals(current.boot) || actual.pid != current.pid || actual.startTicks != current.startTicks
-                || worker.boot.version() != 4 || worker.boot.variant() != 2
-                || actual.boot.equals(worker.boot)) throw new IOException("External worker retirement unknown");
-        // processIdentity reads and strictly validates the actual kernel boot in this call.
-        // A distinct kernel cannot retain prior tasks/helpers/descriptors. This supplies no
-        // worker authentication, input/decode grant, delegation or new descriptor authority.
+        final var actual=processIdentity();
+        if(worker==null || current==null || current.boot==null || worker.boot==null
+                || !actual.boot.equals(current.boot) || actual.pid!=current.pid || actual.startTicks!=current.startTicks
+                || worker.boot.version()!=4 || worker.boot.variant()!=2)
+            throw new IOException("Retirement context mismatch");
+        if(!actual.boot.equals(worker.boot))return; // Positively changed actual kernel retires all old actors.
+        if((recoveredDomain!=OwnedContentJournal.LIBRARY_SERVICE && recoveredDomain!=OwnedContentJournal.UI_SERVICE)
+                || (worker.kind!=OwnedContentJournal.WorkerKind.RASTER && worker.kind!=OwnedContentJournal.WorkerKind.PIXELS))
+            throw new IOException("External worker retirement unknown");
+        if(raster!=null) {
+            raster.proveRetired(worker,current);
+            raster.closePayloadParcels(); // Original owner thread; scrub/close before releasing worker pins.
+            raster=null;return;
+        }
+        // Startup only: v8 registered the exact filtered worker durably before any input.
+        // The old storage owner is separately reconciled before namespace cleanup. Never
+        // bind a replacement to infer retirement, or guess an unresolved SPAWN_PENDING PID.
+        if(worker.pid<1 || worker.pid>Integer.MAX_VALUE || worker.startTicks<1)
+            throw new IOException("Unresolved raster spawn");
+        try { Os.kill((int)worker.pid,0); throw new IOException("Prior raster PID occupied"); }
+        catch(ErrnoException observed) {
+            if(observed.errno!=OsConstants.ESRCH)throw io(observed);
+        }
+    }
+    @Override public void proveUiRetirement(OwnedContentJournal.UiHolder holder,
+            OwnedContentJournal.ProcessIdentity current) throws IOException {
+        OwnedContentFdGuard.requireAdmitted();final var actual=processIdentity();
+        if(holder==null || !OwnedContentJournal.uiPolicy(holder.policy) || holder.process==null
+                || holder.process.boot==null || holder.process.boot.version()!=4 || holder.process.boot.variant()!=2
+                || holder.process.pid<1 || holder.process.pid>Integer.MAX_VALUE || holder.process.startTicks<1
+                || current==null || !actual.boot.equals(current.boot) || actual.pid!=current.pid || actual.startTicks!=current.startTicks)
+            throw new IOException("UI retirement context unavailable");
+        OwnedContentRecovery.requireUiPolicyRetirement(holder,actual);
+        if(!actual.boot.equals(holder.process.boot))return;
+        if(holder.process.pid==actual.pid)throw new IOException("UI process remains alive");
+        try {Os.kill((int)holder.process.pid,0);throw new IOException("UI PID remains occupied");}
+        catch(ErrnoException observed){if(observed.errno!=OsConstants.ESRCH)throw io(observed);}
+        if(!actual.boot.equals(processIdentity().boot))throw new IOException("UI retirement boot raced");
     }
     @Override public void closeNamespace() throws IOException {
         // Store has already committed a proven-empty terminal generation. No old token can mutate it.
@@ -211,7 +265,10 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
         } catch (ErrnoException failure) { throw io(failure); }
     }
     @Override public byte[] readCurrent() throws IOException {
-        checkRoot(); return readOwned(new File(root, "current"), OwnedContentJournal.INBOUND_MAX_BYTES);
+        checkRoot();
+        final var bytes=readOwned(new File(root,"current"),OwnedContentJournal.UI_MAX_BYTES);
+        recoveredDomain=OwnedContentJournal.decode(bytes).version;
+        return bytes;
     }
     @Override public void checkInventory(HashSet<Long> allocations) throws IOException {
         checkRoot();
@@ -225,7 +282,7 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
                 if (name.equals("mutex")) {
                     if (info.st_size != 0) throw new IOException("Invalid owned mutex");
                 } else if (name.equals("current") || name.equals("next")) {
-                    if (info.st_size > OwnedContentJournal.INBOUND_MAX_BYTES) throw new IOException("Oversized owned journal");
+                    if (info.st_size > OwnedContentJournal.UI_MAX_BYTES) throw new IOException("Oversized owned journal");
                 } else {
                     if (!name.matches("p-[0-9a-f]{16}")) throw new IOException("Unknown owned member");
                     final long id;
@@ -237,11 +294,14 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
         } catch (ErrnoException failure) { throw io(failure); }
     }
     @Override public OwnedContentStore.Handle createNext() throws IOException {
-        checkRoot(); return create(new File(root, "next"), OwnedContentJournal.INBOUND_MAX_BYTES);
+        checkRoot(); return create(new File(root, "next"), OwnedContentJournal.UI_MAX_BYTES);
     }
     @Override public void replaceCurrent() throws IOException {
         checkRoot();
-        try { Os.rename(new File(root, "next").getPath(), new File(root, "current").getPath()); }
+        try {
+            Os.rename(new File(root,"next").getPath(),new File(root,"current").getPath());
+            recoveredDomain=OwnedContentJournal.UI_SERVICE;
+        }
         catch (ErrnoException failure) { throw io(failure); }
     }
     @Override public void forceDirectory() throws IOException { checkRoot(); force(root); }
@@ -406,9 +466,7 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
         finally { if (fd != null) close(fd); }
     }
     private static int closeOnExecFlag() throws IOException {
-        if (android.os.Build.VERSION.SDK_INT < 27)
-            throw new IOException("Atomic descriptor inheritance protection unavailable");
-        return OsConstants.O_CLOEXEC;
+        return OwnedContentFdGuard.atomicCloseOnExecFlag();
     }
     private static void close(FileDescriptor fd) throws IOException {
         try { Os.close(fd); } catch (ErrnoException failure) { throw io(failure); }

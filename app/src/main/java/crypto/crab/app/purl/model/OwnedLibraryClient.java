@@ -1,0 +1,377 @@
+package crypto.crab.app.purl.model;
+
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.os.Binder;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.Parcel;
+import android.os.RemoteException;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+/** Single process-local owner. Blocking methods belong to one off-main serialized
+ * executor; binding survives Activity recreation. No URI/path/FD crosses IPC.
+ */
+public final class OwnedLibraryClient implements AutoCloseable {
+    public static final long FORMAT_REFUSED=7;
+    public enum Kind { SELECTED_POST, RAW_PAGE, SOURCE_RASTER, DERIVATIVE }
+    public record Item(long id,Kind kind,long length,byte[] digest) {
+        public Item { digest=digest.clone(); }
+        @Override public byte[] digest(){return digest.clone();}
+    }
+    public record Review(UUID id,long revision,Item item) { }
+    public record Status(long pending,long kept,int items,int tombstones,boolean recoveryBlocked) { }
+    public static final class Refused extends IOException {
+        public final long code;
+        Refused(long code){super("Private content operation refused (code "+code+")");this.code=code;}
+    }
+    public static final class CapabilityUnavailable extends IOException {
+        private CapabilityUnavailable(IOException cause){super("Private content platform admission unavailable",cause);}
+    }
+    private final Context context;
+    private final OwnedContentJournal.UiHolder holder;
+    private final java.util.HashMap<Long,Memory> memories=new java.util.HashMap<>();
+    private Memory baseMemory;
+    private volatile long inFlight;
+    private final java.util.concurrent.ThreadPoolExecutor cancellation=new java.util.concurrent.ThreadPoolExecutor(
+        0,1,10,TimeUnit.SECONDS,new java.util.concurrent.ArrayBlockingQueue<>(1),r->{final var t=new Thread(r,"library-cancel");t.setDaemon(true);return t;},
+        new java.util.concurrent.ThreadPoolExecutor.DiscardPolicy());
+    private final Thread thread=Thread.currentThread();
+    private final Binder token=new Binder();
+    private final CountDownLatch connected=new CountDownLatch(1);
+    private volatile IBinder endpoint;
+    private volatile boolean dead;
+    private volatile String connectionState="BINDING";
+    private boolean bound;
+    private volatile boolean closed;
+    private volatile long high,low;
+    private long sequence,storagePid;
+    private Status status;
+    private final ServiceConnection connection=new ServiceConnection(){
+        @Override public void onServiceConnected(ComponentName name,IBinder binder){
+            if(closed || endpoint!=null){connectionState="RETIRED_OR_DUPLICATE";dead=true;connected.countDown();return;}
+            connectionState="CONNECTED";
+            endpoint=binder;
+            try{binder.linkToDeath(()->{dead=true;connected.countDown();},0);}catch(RemoteException e){dead=true;}
+            connected.countDown();
+        }
+        @Override public void onServiceDisconnected(ComponentName name){connectionState="DISCONNECTED";dead=true;connected.countDown();}
+        @Override public void onBindingDied(ComponentName name){connectionState="BINDING_DIED";dead=true;connected.countDown();}
+        @Override public void onNullBinding(ComponentName name){connectionState="NULL_BINDING";dead=true;connected.countDown();}
+    };
+    public OwnedLibraryClient(Context context) throws IOException {
+        if(Looper.myLooper()==Looper.getMainLooper())throw new IOException("Content binding cannot block main");
+        this.context=context.getApplicationContext();
+        try{holder=OwnedUiBoundary.holder(this.context);}catch(IOException failure){throw new CapabilityUnavailable(failure);}
+        bound=this.context.bindService(new Intent(this.context,OwnedContentService.class),connection,Context.BIND_AUTO_CREATE);
+        if(!bound)throw new IOException("Private content service unavailable");
+        try {
+            // Cold private-process/class loading occurs before any payload or owned namespace grant.
+            // One bounded startup attempt; timeout closes the original binding and fences late callbacks.
+            if(!connected.await(15,TimeUnit.SECONDS))throw new IOException("Content startup deadline: "+connectionState);
+            if(dead || endpoint==null)throw new IOException("Content binding refused: "+connectionState);
+            rpc1(body(out->out.writeInt(OwnedContentService.OPEN)),true);
+            baseMemory=reserveMemory(512L*1024);
+        } catch(InterruptedException e) {
+            Thread.currentThread().interrupt();close();throw new IOException("Content binding interrupted",e);
+        } catch(IOException|RuntimeException e) {close();throw e;}
+    }
+    private interface Body {void write(DataOutputStream out) throws IOException;}
+    private static byte[] body(Body writer) throws IOException {
+        final var b=new ByteArrayOutputStream();writer.write(new DataOutputStream(b));return b.toByteArray();
+    }
+    private void current() throws IOException {
+        if(Thread.currentThread()!=thread || Looper.myLooper()==Looper.getMainLooper() || dead || closed || endpoint==null)
+            throw new IOException("Content owner unavailable");
+    }
+    private Parcel request(int version,byte[] body,boolean open) throws IOException {
+        current();final var p=Parcel.obtain();p.writeInt(OwnedContentService.MAGIC);p.writeInt(version);p.writeStrongBinder(token);
+        p.writeLong(open?0:high);p.writeLong(open?0:low);p.writeLong(open?0:++sequence);p.writeByteArray(body);return p;
+    }
+    private void transact(int transaction,Parcel request,Parcel reply) throws IOException {
+        try{if(!endpoint.transact(transaction,request,reply,0) || reply.hasFileDescriptors() || reply.dataSize()>65536)
+            throw new IOException("Content IPC refused");}
+        catch(RemoteException|RuntimeException|IOException e){dead=true;throw new IOException("Content IPC failed",e);}
+    }
+    private static long[] longs(Parcel p,int expected) throws IOException {
+        if(p.dataAvail()<4 || p.readInt()!=expected || p.dataAvail()<8*expected)throw new IOException("Content reply shape");
+        final var values=new long[expected];for(int i=0;i<expected;i++)values[i]=p.readLong();return values;
+    }
+    private static byte[] bytes(Parcel p,int maximum) throws IOException {
+        if(p.dataAvail()<4)throw new IOException("Missing content bytes");final int at=p.dataPosition(),n=p.readInt();
+        if(n<0 || n>maximum || p.dataAvail()<((n+3)&~3))throw new IOException("Content reply byte limit");
+        final var bytes=new byte[n];p.setDataPosition(at);p.readByteArray(bytes);return bytes;
+    }
+    private void status(long[] s) throws IOException {
+        if(s.length!=12 || s[4]<0 || s[5]<0 || s[6]<0 || s[6]>128 || s[8]<0 || (s[9]!=0 && s[9]!=1))
+            throw new IOException("Content status shape");
+        if(s[3]<1 || s[11]!=sequence || (storagePid!=0 && storagePid!=s[3]))throw new IOException("Content owner/sequence changed");
+        storagePid=s[3];high=s[1];low=s[2];status=new Status(s[4],s[5],(int)s[6],(int)s[8],s[9]!=0);
+        if(s[0]!=0)throw new Refused(s[0]);
+    }
+    public Status status(){return status;}
+    public long storagePid(){return storagePid;}
+    public boolean isAlive(){return !dead && !closed && endpoint!=null && endpoint.isBinderAlive();}
+    private long[] rpc1(byte[] body,boolean open) throws IOException {
+        final var p=request(1,body,open);final var r=Parcel.obtain();
+        try{transact(OwnedContentService.TRANSACTION,p,r);final var s=longs(r,12);if(r.dataAvail()!=0)throw new IOException("Content status trailing bytes");status(s);return s;}
+        finally{p.recycle();r.recycle();}
+    }
+    private DataInputStream rpc(Body write) throws IOException {
+        final var content=body(write);if(content.length>512)throw new IOException("Content request bound");
+        final int command=new DataInputStream(new ByteArrayInputStream(content)).readInt();
+        final var p=request(7,content,false);final var r=Parcel.obtain();
+        final boolean cancellable=command==OwnedContentService.LIBRARY_DERIVE || command==OwnedContentService.LIBRARY_REVIEW
+            || command==OwnedContentService.LIBRARY_PIXELS_OPEN;
+        if(cancellable)inFlight=sequence;
+        try{
+            transact(OwnedContentService.LIBRARY_TRANSACTION,p,r);
+            if(r.readInt()!=OwnedContentService.MAGIC || r.readInt()!=7)throw new IOException("Content reply version");
+            final var bytes=bytes(r,65520);if(r.dataAvail()!=0)throw new IOException("Content reply trailing bytes");
+            final var in=new DataInputStream(new ByteArrayInputStream(bytes));final var s=new long[12];
+            for(int i=0;i<12;i++)s[i]=in.readLong();final int n=in.readInt();
+            if(n<0 || n!=in.available())throw new IOException("Content body shape");status(s);return in;
+        }finally{inFlight=0;p.recycle();r.recycle();}
+    }
+    private static void end(DataInputStream in) throws IOException {if(in.available()!=0)throw new IOException("Trailing content result");}
+    public final class Memory implements AutoCloseable {
+        private final long id,maximum;private boolean released;
+        private Memory(long id,long maximum){this.id=id;this.maximum=maximum;}
+        public long maximum(){return maximum;}
+        private void require(long bytes) throws IOException {
+            current();if(released || memories.get(id)!=this || bytes<0 || bytes>maximum)throw new IOException("UI memory reservation unavailable");
+        }
+        /** Caller must first retire its exact buffers/Bitmap/renderer resources. */
+        @Override public void close() throws IOException {
+            if(released)return;current();
+            final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_MEMORY_END);out.writeLong(id);});end(in);
+            released=true;memories.remove(id);
+        }
+    }
+    public Memory reserveMemory(long maximum) throws IOException {return reserveMemory(maximum,false);}
+    /** Hold through actual renderer destruction and closed resource streams. After lost closure,
+     * recovery requires a new actual kernel boot, not merely this main process's death. */
+    public Memory reserveRendererMemory(long maximum) throws IOException {return reserveMemory(maximum,true);}
+    private Memory reserveMemory(long maximum,boolean renderer) throws IOException {
+        if(maximum<1 || maximum>64L*1024*1024)throw new IOException("UI memory bound");
+        final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_MEMORY_BEGIN);
+            out.writeLong(holder.process.boot.getMostSignificantBits());out.writeLong(holder.process.boot.getLeastSignificantBits());
+            out.writeLong(holder.process.startTicks);out.writeLong(renderer?OwnedContentJournal.UI_RENDERER_POLICY:holder.policy);out.writeLong(maximum);});
+        final long id=in.readLong(),capacity=in.readLong();end(in);
+        if(id<1 || capacity!=maximum || memories.containsKey(id))throw new IOException("UI memory identity changed");
+        final var memory=new Memory(id,capacity);memories.put(id,memory);return memory;
+    }
+    /** Thread-safe request fencing only. It grants no retirement, release or retry. */
+    public void cancelCurrent() {
+        final long request=inFlight,h=high,l=low;final var original=endpoint;
+        if(request<1 || closed || dead || original==null)return;
+        cancellation.execute(()->{
+            final var p=Parcel.obtain();final var r=Parcel.obtain();
+            try {
+                p.writeInt(OwnedContentService.MAGIC);p.writeInt(6);p.writeStrongBinder(token);
+                p.writeLong(h);p.writeLong(l);p.writeLong(request);
+                // This original endpoint only; a refused/missing acknowledgement is not a cleanup proof.
+                original.transact(OwnedContentService.LIBRARY_CANCEL_TRANSACTION,p,r,0);
+            }catch(RemoteException|RuntimeException ignored){ /* Current owner still owes retirement. */ }
+            finally{p.recycle();r.recycle();}
+        });
+    }
+    private boolean recoveredDecision;
+    public boolean recoveredDecision(){return recoveredDecision;}
+    public Status refresh() throws IOException {
+        final var in=rpc(out->out.writeInt(OwnedContentService.LIBRARY_STATUS));final int bit=in.readUnsignedByte();
+        if(bit>1)throw new IOException("Invalid recovery notice");end(in);recoveredDecision=bit==1;return status;
+    }
+    public void acknowledgeRecovery() throws IOException {
+        final var in=rpc(out->out.writeInt(OwnedContentService.LIBRARY_RECOVERY_ACK));end(in);recoveredDecision=false;
+    }
+    public void sweep() throws IOException {rpc1(body(out->out.writeInt(OwnedContentService.SWEEP_HIDDEN)),false);}
+    private static String text(DataInputStream in,int maximum) throws IOException {
+        final int n=in.readInt();if(n<0 || n>maximum || n>in.available())throw new IOException("Preview text limit");
+        final var bytes=new byte[n];in.readFully(bytes);
+        try{return java.nio.charset.StandardCharsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(bytes)).toString();}
+        catch(java.nio.charset.CharacterCodingException e){throw new IOException("Preview text encoding",e);}
+    }
+    public SelectedPostCodec.Description description(Review exact,Memory memory) throws IOException {
+        memory.require(1024L*1024);
+        final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_DESCRIPTION);decision(out,exact);});
+        final var source=text(in,2048);final var author=text(in,1024);final var date=text(in,128);final int count=in.readInt();end(in);
+        if(count<1 || count>64)throw new IOException("Preview record count");
+        final var records=new ArrayList<SelectedPostCodec.PreviewRecord>();
+        for(int i=0;i<count;i++) {
+            final int ordinal=i;final var record=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_RECORD);decision(out,exact);out.writeInt(ordinal);});
+            if(record.readInt()!=i)throw new IOException("Preview record identity");
+            final int type=record.readInt();
+            if(type==0)records.add(new SelectedPostCodec.PreviewRecord(text(record,32768),0,0));
+            else if(type==1) {
+                final int w=record.readInt(),h=record.readInt();
+                if(w<1 || h<1 || w>4096 || h>4096 || (long)w*h>4000000)throw new IOException("Preview image bounds");
+                records.add(new SelectedPostCodec.PreviewRecord(null,w,h));
+            }else throw new IOException("Preview record type");end(record);
+        }
+        return new SelectedPostCodec.Description(source,author,date,records);
+    }
+    private static int kind(Kind kind){return switch(kind){case SELECTED_POST->0;case RAW_PAGE->1;case SOURCE_RASTER->4;case DERIVATIVE->5;};}
+    private static Item item(DataInputStream in) throws IOException {
+        final long id=in.readLong();final int kind=in.readInt();final long length=in.readLong();final var digest=new byte[32];in.readFully(digest);
+        final Kind type=switch(kind){case 0->Kind.SELECTED_POST;case 1->Kind.RAW_PAGE;case 4->Kind.SOURCE_RASTER;case 5->Kind.DERIVATIVE;default->throw new IOException("Unsupported content class");};
+        if(id<1 || length<1 || length>16L*1024*1024)throw new IOException("Content item bounds");return new Item(id,type,length,digest);
+    }
+    public long begin(Kind kind,long maximum) throws IOException {
+        final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_BEGIN);out.writeInt(kind(kind));out.writeLong(maximum);});
+        final long id=in.readLong();end(in);if(id<1)throw new IOException("Invalid allocation");return id;
+    }
+    public void write(long id,byte[] bytes,int offset,int count) throws IOException {
+        if(bytes==null || offset<0 || count<1 || count>32768 || offset>bytes.length-count)throw new IOException("Write bounds");
+        rpc1(body(out->{out.writeInt(OwnedContentService.WRITE);out.writeLong(id);out.write(bytes,offset,count);}),false);
+    }
+    public Item finish(long id) throws IOException {
+        rpc1(body(out->{out.writeInt(OwnedContentService.FINISH);out.writeLong(id);}),false);return info(id);
+    }
+    public Item store(Kind kind,byte[] exact) throws IOException {
+        final long id=begin(kind,exact.length);
+        try{for(int off=0;off<exact.length;off+=32768)write(id,exact,off,Math.min(32768,exact.length-off));return finish(id);}
+        catch(IOException|RuntimeException failure){try{discard(id);}catch(IOException|RuntimeException retained){failure.addSuppressed(retained);}throw failure;}
+    }
+    public Item info(long id) throws IOException {
+        final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_INFO);out.writeLong(id);});final var item=item(in);end(in);return item;
+    }
+    public List<Item> list() throws IOException {
+        final var in=rpc(out->out.writeInt(OwnedContentService.LIBRARY_LIST));final int n=in.readInt();
+        if(n<0 || n>128)throw new IOException("Library count");final var items=new ArrayList<Item>();
+        for(int i=0;i<n;i++)items.add(item(in));end(in);return List.copyOf(items);
+    }
+    public Item derive(Item source,String mime,int width,int height) throws IOException {
+        final int type="image/png".equals(mime)?1:"image/jpeg".equals(mime)?2:0;
+        final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_DERIVE);out.writeLong(source.id());out.writeInt(type);out.writeInt(width);out.writeInt(height);});
+        final var item=item(in);end(in);return item;
+    }
+    public Review review(Item item,long revision) throws IOException {
+        final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_REVIEW);out.writeLong(item.id());out.writeLong(revision);});
+        final var id=new UUID(in.readLong(),in.readLong());final long actual=in.readLong();final var exact=item(in);end(in);
+        if(actual!=revision || exact.id()!=item.id() || exact.length()!=item.length() || !MessageDigest.isEqual(exact.digest(),item.digest()))
+            throw new IOException("Preview generation changed");return new Review(id,actual,exact);
+    }
+    private static void decision(DataOutputStream out,Review exact) throws IOException {
+        out.writeLong(exact.id().getMostSignificantBits());out.writeLong(exact.id().getLeastSignificantBits());out.writeLong(exact.revision());
+        out.writeLong(exact.item().id());out.writeLong(exact.item().length());out.write(exact.item().digest());
+    }
+    public long keep(Review exact) throws IOException {
+        final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_KEEP);decision(out,exact);});final long id=in.readLong();end(in);return id;
+    }
+    public void invalidate(Review exact) throws IOException {
+        final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_INVALIDATE);out.writeLong(exact.id().getMostSignificantBits());out.writeLong(exact.id().getLeastSignificantBits());});end(in);
+    }
+    public void delete(Item item) throws IOException {
+        final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_DELETE);out.writeLong(item.id());out.writeLong(item.length());out.write(item.digest());});end(in);
+    }
+    /** Unsealed own producer discard. Never accepts a user/provider pathname. */
+    public void discard(long id) throws IOException {
+        final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_ABANDON);out.writeLong(id);});end(in);
+    }
+    public int[] openPixels(Review exact,int ordinal) throws IOException {
+        final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_PIXELS_OPEN);decision(out,exact);out.writeInt(ordinal);});
+        final int w=in.readInt(),h=in.readInt();end(in);
+        if(w<1 || h<1 || w>4096 || h>4096 || (long)w*h>4000000)throw new IOException("Final pixel bounds");return new int[]{w,h};
+    }
+    public void row(Review exact,int y,int[] into) throws IOException {
+        final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_PIXELS_ROW);decision(out,exact);out.writeInt(y);});
+        if(in.readInt()!=y || in.readInt()!=into.length || into.length<1 || into.length>4096)throw new IOException("Final row shape");
+        for(int i=0;i<into.length;i++)into[i]=in.readInt();end(in);
+    }
+    public void closePixels(Review exact) throws IOException {
+        final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_PIXELS_CLOSE);decision(out,exact);});end(in);
+    }
+    private record Source(long[] facts,byte[] digest,byte[] bytes) { }
+    private Source source(Body body) throws IOException {
+        final var content=body(body);final int command=new DataInputStream(new ByteArrayInputStream(content)).readInt();
+        final var p=request(2,content,false);final var r=Parcel.obtain();
+        try{
+            transact(OwnedContentService.SOURCE_TRANSACTION,p,r);
+            if(r.readInt()!=OwnedContentService.MAGIC || r.readInt()!=2 || r.readInt()!=command)throw new IOException("Source version/command");
+            final var s=longs(r,12);final var facts=longs(r,6);final var digest=bytes(r,32);final var data=bytes(r,32768);
+            if(r.dataAvail()!=0 || digest.length!=32)throw new IOException("Source reply shape");status(s);return new Source(facts,digest,data);
+        }finally{p.recycle();r.recycle();}
+    }
+    /** Bounded original-source copy into an already reserved own producer. No complete
+     * raster/package array is created in the UI process. Failure leaves the target pending. */
+    public void copyToWriter(Item exact,long target,Memory memory,java.util.function.BooleanSupplier cancelled) throws IOException {
+        memory.require(128L*1024);
+        if(target==exact.id() || exact.length()<1 || exact.length()>16L*1024*1024)throw new IOException("Copy bounds");
+        final var open=source(out->{out.writeInt(OwnedContentService.SOURCE_OPEN);out.writeLong(exact.id());out.writeLong(exact.length());out.write(exact.digest());});
+        if(open.facts()[0]!=exact.id() || open.facts()[5]!=exact.length() || open.facts()[3]<1 || open.facts()[4]<1
+                || open.bytes().length!=0 || !MessageDigest.isEqual(open.digest(),exact.digest()))throw new IOException("Copy source identity changed");
+        final long action=open.facts()[3],generation=open.facts()[4];
+        final java.security.MessageDigest digest;
+        try{digest=java.security.MessageDigest.getInstance("SHA-256");}catch(java.security.NoSuchAlgorithmException impossible){throw new IOException(impossible);}
+        byte[] chunk=null;
+        try {
+            long offset=0;
+            while(offset<exact.length()) {
+                if(cancelled.getAsBoolean())throw new IOException("Copy cancelled");final long at=offset;
+                final var part=source(out->{out.writeInt(OwnedContentService.SOURCE_READ);out.writeLong(action);out.writeLong(generation);
+                    out.writeLong(at);out.writeInt((int)Math.min(32768,exact.length()-at));});
+                chunk=part.bytes();
+                if(!java.util.Arrays.equals(part.facts(),open.facts()) || !MessageDigest.isEqual(part.digest(),exact.digest())
+                        || chunk.length!=Math.min(32768,exact.length()-offset))throw new IOException("Copy source sequence changed");
+                digest.update(chunk);write(target,chunk,0,chunk.length);offset+=chunk.length;
+                java.util.Arrays.fill(chunk,(byte)0);chunk=null;
+            }
+            final var finish=source(out->{out.writeInt(OwnedContentService.SOURCE_FINISH);out.writeLong(action);out.writeLong(generation);
+                out.writeLong(exact.length());out.write(exact.digest());});
+            if(!java.util.Arrays.equals(finish.facts(),open.facts()) || !MessageDigest.isEqual(finish.digest(),exact.digest())
+                    || finish.bytes().length!=0 || !MessageDigest.isEqual(digest.digest(),exact.digest()) || cancelled.getAsBoolean())
+                throw new IOException("Copy closed identity changed");
+        } catch(IOException|RuntimeException failure) {
+            try{source(out->{out.writeInt(OwnedContentService.SOURCE_CANCEL);out.writeLong(action);out.writeLong(generation);});}
+            catch(IOException|RuntimeException retained){failure.addSuppressed(retained);}throw failure;
+        } finally {if(chunk!=null)java.util.Arrays.fill(chunk,(byte)0);}
+    }
+    public byte[] read(Item exact,Memory memory) throws IOException {
+        memory.require(exact.length());
+        if(exact.length()<1 || exact.length()>16L*1024*1024)throw new IOException("Read limit");
+        final var open=source(out->{out.writeInt(OwnedContentService.SOURCE_OPEN);out.writeLong(exact.id());out.writeLong(exact.length());out.write(exact.digest());});
+        if(open.facts()[0]!=exact.id() || open.facts()[5]!=exact.length() || open.facts()[3]<1 || open.facts()[4]<1
+                || open.bytes().length!=0 || !MessageDigest.isEqual(open.digest(),exact.digest()))throw new IOException("Source identity changed");
+        final long action=open.facts()[3],generation=open.facts()[4];final var bytes=new byte[Math.toIntExact(exact.length())];
+        try{
+            int offset=0;while(offset<bytes.length){final int at=offset;
+                final var chunk=source(out->{out.writeInt(OwnedContentService.SOURCE_READ);out.writeLong(action);out.writeLong(generation);out.writeLong(at);out.writeInt(Math.min(32768,bytes.length-at));});
+                if(!java.util.Arrays.equals(chunk.facts(),open.facts()) || !MessageDigest.isEqual(chunk.digest(),exact.digest())
+                        || chunk.bytes().length!=Math.min(32768,bytes.length-offset))throw new IOException("Source sequence/identity");
+                System.arraycopy(chunk.bytes(),0,bytes,offset,chunk.bytes().length);offset+=chunk.bytes().length;
+            }
+            final var finish=source(out->{out.writeInt(OwnedContentService.SOURCE_FINISH);out.writeLong(action);out.writeLong(generation);out.writeLong(exact.length());out.write(exact.digest());});
+            if(!java.util.Arrays.equals(finish.facts(),open.facts()) || !MessageDigest.isEqual(finish.digest(),exact.digest())
+                    || finish.bytes().length!=0)throw new IOException("Source closure identity");
+            if(!MessageDigest.isEqual(MessageDigest.getInstance("SHA-256").digest(bytes),exact.digest()))throw new IOException("Read bytes changed");
+            return bytes;
+        }catch(java.security.NoSuchAlgorithmException impossible){throw new IOException("Digest unavailable",impossible);}
+        catch(IOException|RuntimeException failed){
+            java.util.Arrays.fill(bytes,(byte)0);
+            try{source(out->{out.writeInt(OwnedContentService.SOURCE_CANCEL);out.writeLong(action);out.writeLong(generation);});}
+            catch(IOException|RuntimeException retained){failed.addSuppressed(retained);}throw failed;
+        }
+    }
+    @Override public void close(){
+        if(closed)return;
+        if(Thread.currentThread()==thread && !dead && baseMemory!=null) {
+            try{baseMemory.close();}catch(IOException|RuntimeException retained){dead=true;}
+        }
+        closed=true;dead=true;cancellation.shutdownNow();
+        if(bound){context.unbindService(connection);bound=false;}
+    }
+}

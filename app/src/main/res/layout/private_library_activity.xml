@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/library_main" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical"
+    android:background="@drawable/background" android:importantForAutofill="noExcludeDescendants">
+    <TextView android:id="@+id/library_title" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:padding="12dp" android:textSize="22sp"
+        android:textStyle="bold" android:textColor="@color/cloud" android:text="@string/library_title"/>
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/library_rows"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:clipToPadding="false" android:padding="12dp"/>
+    <Button android:id="@+id/library_back" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/library_back"/>
+</LinearLayout>

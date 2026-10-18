@@ -48,7 +48,7 @@ current input without truncation. See [P-040](plan/tickets/P-040-cleaning-explan
 
 | Trigger | Activity | Behaviour |
 | --- | --- | --- |
-| Launcher | `ui.MainActivity` | menu → Purl / AddressBook / archive viewer / Settings / About |
+| Launcher | `ui.MainActivity` | menu → Purl / AddressBook / Archive / Library / Settings / About |
 | Text selection ("pURL - cut") | `ui.preprocess.ClipboardActivity` | silent clean, result straight to clipboard + toast, no UI |
 | Text selection ("pURL - edit") | `ui.preprocess.ContextActivity` | forwards to `PurlActivity` for manual editing |
 | Share sheet (`ACTION_SEND`) | `ui.ShareActivity` | forwards to `PurlActivity` |
@@ -732,7 +732,7 @@ Settings change has fresh Astra/high approval, 61 affected ordinary JVM regressi
 API26/API36 fourteen-case UI/atomic-file checks and scoped four-language large-text
 portrait/landscape observations. These do not establish installed TalkBack speech,
 all-device or sudden-power-loss coverage, and do not enable B-11 delivery or its
-mandatory scanner gates.
+required transport/storage/publication gates. Scanning is optional under SPEC B-10.
 
 `live.LiveDeliveryPlan` and `LiveDeliveryOperation` are dormant production
 prerequisites. A plan captures one complete server pair, content metadata and the
@@ -763,8 +763,9 @@ scopes and limitations. See the accepted
 [P-050 verification plan](plan/tickets/P-050-screen-capture-protection.md).
 
 `model.OwnedContentLedger`, `OwnedContentStore`, `OwnedContentJournal` and
-`AndroidOwnedContentFiles` are unexposed storage prerequisites, with no preview,
-scan, user Keep or Send authority. `OwnedContentService` provides bounded byte-only
+`AndroidOwnedContentFiles` provide the shared owned store. The private-library
+product layer below adds explicit preview/Keep/Delete authority; the separate
+transfer prerequisites do not grant Send/Receive or scanner authority. `OwnedContentService` provides bounded byte-only
 IPC in the non-exported `:owned_content` process. App takes an early lean branch
 there, before Realm/Tor/WebView/archive initialization. The minimal native guard
 sets hard/soft RLIMIT_NOFILE to1024 before owned file authority; normal main/Tor
@@ -886,28 +887,97 @@ After diagnostic source overlays, clean app outputs before ordinary rebuilding
 and inspect actual APK DEX/manifest exclusion; incremental restoration previously
 retained stale diagnostic classes despite correct sources.
 
-`OwnedRasterDerivation` composes the existing Store's byte-only derivation handoff:
-reserve/register before granting copy access, require the source Reader's complete
-verification and physical close before decode permission, validate bounded output
-identity/digest/envelope, and require actual worker/helper retirement before sealing
-an output. Successful intermediate cleanup follows retirement and preserves source
-and result receipts; physical/journal cleanup uncertainty remains charged and blocked.
-The Android endpoint authentication and same-boot external-worker retirement defaults
-still refuse. There is no production caller, native pixel decode, scanner, preview,
-Keep or Send authority. Fresh Astra/high approval and 18 modeled regressions cover
-this handoff and cleanup, not sanitized images or Android worker proof. The composed
-ordinary storage/derivation/configuration/lifecycle batch has210 passing JVM cases,
-ordinary debug/test/unsigned-release assembly and lint with zero errors.
+### Private content library and selected-post preview (P-048)
 
-The predecessor uncalled store and conservative main-process death diagnostic have
-separate scoped approval. The ordinary v5 acceptance above includes its bounded
-JVM/build/lint and changed-profile Android evidence; earlier source preparation or
-the separate API36 guard experiment alone does not establish those results. The
-adapter still refuses API26 atomic descriptor handling. Full D4 UI/publication,
-backup transports, other ABI/page-size/runtime gates and mandatory scanning remain
-open.
+`PrivateLibraryActivity` is a non-exported, localized native screen reached from
+Main's Library button. `PrivateLibrarySession` retains one process-local owner,
+original off-main storage binding and bounded worker through configuration changes.
+An explicit SAF selection copies one bounded immutable HTML/MHT input; the URI is
+never saved or reopened automatically. `SelectedPostSource` offers bounded saved
+text and unambiguous PNG/JPEG candidates. `SelectedPostDraft` starts empty and owns
+explicit native ranges, text edits, image choices, metadata and record ordering.
+Every edit invalidates the prior generation. Optional metadata starts absent.
+There is no live DOM, platform/account visit or missing-resource fetch.
+
+`OwnedLibraryClient` uses typed byte-only commands on the original serialized
+`OwnedContentService` owner. `OwnedLibrary` verifies complete immutable bytes before
+minting a decision and validates every final raster through contained full-plane
+decoding. Keep atomically sets the journal's publication bit with retained-item
+accounting and is idempotent for that decision. Old accounting-only retained items
+are never relabeled. Delete hides/fences first; cleanup stays charged until actual
+readers/actors retire. Source and intermediate stages retire as soon as their last
+owned user closes. The composer scrubs/closes its borrowed source copy after exact
+storage completion and before native derivation; keeping that copy through decode
+would exceed the common cap for the maximum image. Kept items are listed and reopened through fresh verified reads.
+
+`AndroidOwnedRasterWorker` and isolated `OwnedRasterService` exchange bounded copied
+frames with exact original job/generation/source/copy/output and Binder/PID/UID/
+boot/incarnation identities. Before accepting payload, native TSYNC confinement in
+the storage parent and raster child denies fork, non-thread clone, clone3 and exec.
+Ordinary threads remain allowed. The child's native CLOCK_BOOTTIME watchdog kills
+it without relying on Java/Binder/main locks after60 seconds. The original trusted
+parent also owns an absolute elapsedRealtime60-second deadline and requests original
+unbind even when every child thread is stopped; elapsed time itself never releases
+quota. Its single control thread exits when original retirement begins. Source Reader closure
+precedes the decode grant. API28+ software ImageDecoder explicitly refuses partial
+images; no BitmapFactory fallback is admitted. JPEG additionally passes pinned
+scalar libjpeg-turbo3.1.4.1 full entropy/scanline validation with every warning
+refused, in the same original isolated job. The offline build verifies the official
+source archive hash; no-backing-store native allocations are explicitly destroyed
+before platform pixel conversion. JPEG reserves the32 MiB native phase ceiling.
+Structural inspection keeps encoded SOF dimensions separately from EXIF-oriented
+display dimensions; only bounded IFD0 inline orientation is read, with malformed
+or ambiguous orientation refused. Native JPEG validation uses encoded dimensions;
+ImageDecoder, selection, final framing and preview use display dimensions. EXIF
+metadata is discarded by fresh canonical PNG encoding.
+Source reservations include an
+eight-byte-per-pixel original plus a four-byte fresh raster; canonical8-bit final
+PNGs keep the strict four-byte original budget. Static PNG/JPEG decode produces a fresh sRGB/ARGB Bitmap
+and a new strictly canonical PNG, never original compressed output. Final preview
+uses exact final full pixels in native controls, all ordered text/metadata and
+pagination/whole-image or actual-size scrolling. Original Binder death, kernel
+absence, original unbind, cleared owned arenas and a synchronous original parent
+callback precede worker quota release. Unsupported identity/native admission refuses
+visibly; API26's observed unreadable boot identity is not a successful feature cell.
+The private Library additionally requires API28's complete-image decoder before
+irreversible main confinement; the application minimum remains26.
+
+Journal v9 adds explicit foreign-main UI holders over v8 product-publication and
+no-descendant provenance, preserving older format/recovery rules. Main installs the
+same no-process-creation filter before copied library content, without lowering its
+FD limit. UI buffers/bitmaps require precharged memory actors and explicit closure.
+After process loss, native-copy actor recovery requires the recorded original main
+process to be absent; a lost Raw renderer closure receipt conservatively requires a
+positively different actual kernel boot. Unknown retirement stays charged, reports
+recovery blocked and refuses replacements. No draft, provider, publication or online
+visit resumes after process loss. A fresh Library launch carries an informational
+notice from validated abandoned decisions or actual original-client death; only
+explicit Refresh/import acknowledges it. Product library IPC v7 carries this status
+without changing the journal or legacy source/transfer protocols.
+
+Raw saved pages retain their exact original bytes. `RawSavedPage` indexes only
+unambiguous saved parts, preserves original root bytes/charset and supplies them
+through a fresh local virtual origin; `RawPageRenderer` uses fixed B-4 settings,
+refuses unknown online/local/provider resources and in-page navigation, and bounds
+stream concurrency and cumulative grants. Native Links confirms a frozen route,
+destroys the actual parent renderer and observes native route retirement before a
+one-use separate ordinary child. Returning requires explicit local Display recovery.
+Raw rendering is not selected-post sanitization, an isolated cookie profile or an
+all-process offline guarantee. Known buffers and renderer reservations stay owned
+through actual WebView destruction and stream closure.
+
+Payloads, labels, journal and all new operation data use the existing no-backup
+root. Backup rules also exclude WebView profile/preferences; the backup agent
+refuses private/profile restore paths and unselected iOS transfer while preserving
+ordinary Android bookmark/settings backup. See the ticket for actual transport,
+SDK/ABI/page-size, failure-path evidence and remaining verification gates.
+
+There is no scanner implementation, definitions or fabricated successful receipt.
+Both classes disclose **Not scanned** and their distinct sensitivity limits. Future
+optional scanning has only a narrow interface, with no production provider.
+P-047 remains deferred; live delivery remains separately gated in P-051.
 See [SPEC D-4](SPEC.md#d-4-owned-private-content-and-explicit-local-library) and
-[P-048](plan/tickets/P-048-selected-post-and-library.md).
+[P-048](plan/tickets/P-048-selected-post-and-library.md) for completion/review status.
 
 ## Localization
 
@@ -970,13 +1040,14 @@ form from actively navigating over a newer admitted page.
 [SPEC B-11](SPEC.md#b-11-explicit-short-live-delivery) and the D-4 clarification
 were explicitly approved on 2026-10-10. They define bounded live Send/Receive and a
 visible disabled Receive later choice. This is an accepted conditional contract;
-there is currently no delivery screen, recipient preview or library owner.
+there is currently no delivery screen or recipient flow. The local library is
+described above and grants no delivery authority.
 `liveDeliveryNative` is now an ordinary source-built dependency, generating the
 bounded Go/JNI API for four ABIs. Its private transfer service is wired for
 workspace preparation and leased Source ownership. That bounded composition has
 independent prerequisite approval; it exposes no Start/Accept network-execution
 command. `LiveDeliveryOperation.start` remains closed. The
-unexposed `SelectedPostCodec` implements bounded package encoding/validation.
+`SelectedPostCodec` implements bounded package encoding/validation shared with the library.
 The native receive adoption adds an explicit Connect/offer/Receive-or-Decline
 operation using the same bounded relay-only file-v1 transport. Its receive control
 workspace claim is distinct from the outgoing source/length claim and remains
@@ -988,22 +1059,22 @@ before network work. The package-private original-owner bridge uses the existing
 fixed32KiB frame, finite pre-producer JNI/Parcel admission and the original
 closed storage receipt. Successful drain preserves the pending local decision;
 explicit abort fences it. Original incoming CONTROL preparation is described
-above; UI/route/scanner/lifecycle admission still gates product Android Connect. Four-ABI builds and the focused
+above; UI/route/storage/lifecycle admission still gates product Android Connect. Four-ABI builds and the focused
 API36/x86_64/4KiB device check verify actual generated initialization and zero-sink
 refusal/retirement, with no route/TLS callbacks. This is native backend source,
 not usable Send/Receive or publication admission.
 Scratch Go/Python transport and Android binding probes remain diagnostics and do
-not authorize product admission. Mandatory scanner,
-Android routing/lifetime/storage and relay-operator gates remain open; deferred
-ClamAV/LibreAV work does not waive content-publication admission. See
+not authorize product admission. Android routing/lifetime/storage and relay-operator
+gates remain open. Under the user-approved 2026-10-17 SPEC policy, ClamAV/LibreAV and
+P-047 remain deferred optional work; no scanner provider is wired into production.
+Supported content workflows no longer depend on P-047. They must disclose **Not
+scanned** and still pass all required format/raster/publication admission. A future
+requested scan cannot fabricate success or silently continue after failure. See
 [P-051](plan/tickets/P-051-live-transfer-feasibility.md) and
 [accepted amendment](design/live-delivery-amendment.md).
 
-`SelectedPostSource` is now an ordinary, uncalled structural extractor for a bounded
-saved HTML/MHT source. It uses the explicit selected-source path in
-`ArchiveDocument`; ordinary B-4 snapshot parsing keeps its existing policy. The
-extractor refuses ambiguous part-base associations, including per-part
-Content-Base, and returns bounded text/image source candidates. It does not decode
-or sanitize raster pixels, own a capture generation, scan content, present a
-preview, or publish a package. Those separate ownership, decoder, scanner and UI
-gates remain necessary before the selected-post flow can be enabled.
+`SelectedPostSource` is the bounded structural extractor used by private-library
+selection. Its explicit `ArchiveDocument` path refuses ambiguous saved part bases;
+ordinary B-4 parsing keeps its existing policy. Structural extraction grants no
+platform decode/publication authority by itself: the owned raster and immutable
+review layers above supply those separate gates.

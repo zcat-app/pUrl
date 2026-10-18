@@ -88,10 +88,14 @@
             android:textColor="@color/sand"
             />
 
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal">
         <Button
             android:id="@+id/archive"
             android:padding="@dimen/general_4dp"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:minHeight="48dp"
             android:layout_height="wrap_content"
             android:textSize="@dimen/general_14"
             android:text="@string/open_archive"
@@ -99,6 +103,12 @@
             android:backgroundTint="@color/violet"
             android:textColor="@color/sand"
             />
+        <Button android:id="@+id/private_library" android:layout_width="0dp"
+            android:layout_weight="1" android:layout_height="match_parent" android:minHeight="48dp"
+            android:padding="@dimen/general_4dp" android:textSize="@dimen/general_14"
+            android:text="@string/library_title" android:elevation="@dimen/general_16dp"
+            android:backgroundTint="@color/violet" android:textColor="@color/sand"/>
+        </LinearLayout>
 
         <Button
             android:id="@+id/settings"

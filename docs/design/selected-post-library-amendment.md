@@ -1,5 +1,13 @@
 # Selected-post and local-library amendment — unapproved
 
+> **2026-10-17 policy update:** The user approved keeping P-047 deferred and
+> removing mandatory malware scanning from P-048/P-051 dependencies. Current
+> [SPEC B-10](../SPEC.md#b-10-explicit-selected-post-snapshots), B-11 and D-4 now
+> govern optional future scanning, **Not scanned** disclosure and unchanged
+> structural/raster/ownership gates. The historical proposal/accepted text below
+> is preserved for its original review identity; its mandatory-scan clauses are
+> superseded. This update enables no unfinished implementation.
+
 2026-10-08. Candidate exact text for review and explicit human approval. This file
 changes no product SPEC. New B-10 and D-4 numbers assume the separately proposed
 B-9 onion amendment; adjust numbering only if that amendment changes. Delivery

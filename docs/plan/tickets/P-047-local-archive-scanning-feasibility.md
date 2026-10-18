@@ -1,7 +1,7 @@
 ---
 id: P-047
 title: Establish a bounded local scanner and definition policy for private archives
-status: in-progress
+status: deferred
 kind: investigation
 blocked_by: []
 spec_refs:
@@ -10,6 +10,58 @@ design_refs: []
 ---
 
 # P-047: Establish a bounded local scanner and definition policy for private archives
+
+
+## Current decision — 2026-10-17: deferred optional scanner
+
+The user confirmed that P-047 stays **deferred** and its existing work is preserved.
+ClamAV/LibreAV integration, definition acquisition and further scanner runtime work
+are not selected. Mandatory malware scanning is removed as a dependency of P-048,
+P-051 and their supported content workflows under the approved optional-scanner
+policy in SPEC B-10/B-11/D-4. This does not complete or enable those workflows;
+format validation, bounded raster sanitization, actual worker retirement, storage,
+routing, UI and independent implementation review remain required.
+
+**Analysis and change plan.** The previous mandatory scanner gate blocked candidate
+publication even for saved text. The investigation has not established full-engine
+Android operation or an affordable full-definition memory footprint. Retaining that
+gate would make unrelated delivery depend on the deferred port; removing all content
+checks would discard necessary protections. The selected alternative is optional
+future scanning, with an honest **Not scanned** state and the existing structural,
+renderer and ownership controls retained. A future requested scan must report actual
+coverage and exact-byte/engine/definition/policy identities; detection, incomplete,
+unavailable, stale, error or cancelled results cannot become a successful scan or
+silently continue the action requested with scanning. No always-successful provider,
+cloud fallback, engine dependency or generic plugin framework is introduced now.
+
+Order: preserve existing scanner work on `codex/p047-local-scanner-deferred`;
+update SPEC and current P-048/P-051 planning, remove the P-048 front-matter blocker,
+annotate historical proposals, then regenerate the board. Verify the bounded diff,
+local links, preservation branch content, unchanged staging/unrelated sources and
+absence of remaining active mandatory-scanner dependencies; obtain fresh Astra/high
+review of this policy/documentation change. No Android build or device run is needed
+for documentation only, and none is claimed. Raster runtime and other feature gates
+remain open; this decision is not permission to bypass them.
+
+The preservation branch snapshots the existing integrated source plus the current
+P-047 ticket, compatibility research and scanner-options review. Ignored source,
+prerequisite builds, failed runs and evidence remain in their original local scratch
+paths; they are not Git-tracked by that branch. The separate P-051 worktree is retained.
+All older scanner requirements/checkpoints below describe the deferred investigation
+and its former mandatory dependency, superseded by this current decision and SPEC.
+
+**Verification and independent review.** Documentation checks passed: diff
+whitespace, new local links/anchors, board regeneration/idempotence, no remaining
+P-047 front-matter blockers, exact preservation-branch content and unchanged
+staging/unrelated-source guards. Fresh-context `gpt-6-astra/high` reviewer
+`/root/p047_optional_policy_review` returned **APPROVE**, with no blockers or
+missing documentation checks, for diff SHA256
+`1993ca88b5cc4add53a61b0c8066a408f97cddd113f7e4ae538ac4da33841f83`.
+The actual verdict is retained at
+`.scratch/P-047-optional-scanner-policy-20261017/independent-review.md`.
+Preservation commit: `2eea26623e2076f2bf72337bb135260652ca132b`.
+This post-review record changes no reviewed policy; scanner status stays deferred.
+No Android build/device execution or scanner/feature completion is claimed.
 
 ## Problem and evidence
 

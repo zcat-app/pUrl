@@ -36,13 +36,14 @@ final class SelectedPostSource {
     static final class Part {
         private final int ordinal;
         private final String mimeType;
-        private final byte[] bytes;
+        private final byte[] bytes;private boolean closed;
         private Part(int ordinal, String mimeType, byte[] bytes) {
             this.ordinal = ordinal; this.mimeType = mimeType; this.bytes = bytes.clone();
         }
         int ordinal() { return ordinal; }
         String mimeType() { return mimeType; }
-        byte[] bytes() { return bytes.clone(); }
+        synchronized byte[] bytes() {if(closed)throw new IllegalStateException("Saved part retired");return bytes.clone();}
+        private synchronized void close(){closed=true;java.util.Arrays.fill(bytes,(byte)0);}
     }
 
     /** Ordered text or image/media occurrence; never preselected or published by this class. */
@@ -61,20 +62,31 @@ final class SelectedPostSource {
     }
 
     /** Carries original and decoded sets separately; no policy infers scan coverage from either. */
-    static final class Quarantine {
+    static final class Quarantine implements AutoCloseable {
         private final byte[] original;
         private final ArchiveDocument.Format format;
         private final List<Part> parts;
-        private final List<Entry> entries;
+        private final List<Entry> entries;private boolean closed;
         private Quarantine(byte[] original, ArchiveDocument.Format format, List<Part> parts, List<Entry> entries) {
             this.original = original; this.format = format;
             this.parts = Collections.unmodifiableList(new ArrayList<>(parts));
             this.entries = Collections.unmodifiableList(new ArrayList<>(entries));
         }
-        byte[] original() { return original.clone(); }
-        ArchiveDocument.Format format() { return format; }
-        List<Part> parts() { return parts; }
-        List<Entry> entries() { return entries; }
+        private void current(){if(closed)throw new IllegalStateException("Saved extraction retired");}
+        synchronized byte[] original() {current();return original.clone();}
+        synchronized ArchiveDocument.Format format() {current();return format;}
+        synchronized List<Part> parts() {current();return parts;}
+        synchronized List<Entry> entries() {current();return entries;}
+        synchronized long retainedByteBudget(){
+            current();long bytes=4L*1024*1024+original.length;
+            for(final var part:parts)bytes+=part.bytes.length;
+            for(final var entry:entries)if(entry.text!=null)bytes+=4L*entry.text.length();
+            return bytes;
+        }
+        @Override public synchronized void close(){
+            if(closed)return;closed=true;java.util.Arrays.fill(original,(byte)0);
+            for(final var part:parts)part.close();
+        }
     }
 
     /** Caller must supply owned immutable-generation bytes and later retain/retire worker authority. */

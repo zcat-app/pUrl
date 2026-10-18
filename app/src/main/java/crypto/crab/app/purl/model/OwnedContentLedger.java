@@ -61,6 +61,7 @@ final class OwnedContentLedger {
         private long charged, actual, device, inode;
         private byte[] digest = new byte[32];
         private boolean infrastructure, fileOpened;
+        private boolean published;
         private boolean writerClaimed, sealed, kept, tombstone, uncertainWrite, blocked, cleanupFailed;
         private Write pendingWrite;
         private Cleanup cleanup;
@@ -82,9 +83,13 @@ final class OwnedContentLedger {
         private final Operation operation;
         private final Role role;
         private final long id, threadId;
+        private final OwnedContentJournal.UiHolder holder;
         private boolean closed;
-        private Scope(OwnedContentLedger ledger, Allocation allocation, Operation operation, Role role, long id, long threadId) {
-            this.id = id; this.threadId = threadId;
+        private Scope(OwnedContentLedger ledger,Allocation allocation,Operation operation,Role role,long id,long threadId) {
+            this(ledger,allocation,operation,role,id,threadId,null);
+        }
+        private Scope(OwnedContentLedger ledger,Allocation allocation,Operation operation,Role role,long id,long threadId,OwnedContentJournal.UiHolder holder) {
+            this.holder=holder;this.id = id; this.threadId = threadId;
             this.ledger = ledger; this.allocation = allocation; this.operation = operation; this.role = role;
         }
         void checkCurrent() { ledger.checkScope(this); }
@@ -136,12 +141,12 @@ final class OwnedContentLedger {
     }
     static final class Usage {
         final long actualBytes, chargedBytes, remainingCapacity;
-        final boolean actualKnown, sealed, kept, tombstone, recoveryBlocked;
+        final boolean actualKnown, sealed, kept, published, tombstone, recoveryBlocked;
         private Usage(Allocation allocation) {
             actualBytes = allocation.actual; chargedBytes = allocation.charged;
             remainingCapacity = allocation.charged - allocation.actual;
             actualKnown = !allocation.uncertainWrite && allocation.pendingWrite == null && !allocation.blocked;
-            sealed = allocation.sealed; kept = allocation.kept;
+            sealed = allocation.sealed; kept = allocation.kept; published = allocation.published;
             tombstone = allocation.tombstone; recoveryBlocked = allocation.blocked;
         }
     }
@@ -217,6 +222,11 @@ final class OwnedContentLedger {
                 || allocation.kind == Kind.SCANNER_SCRATCH, Reason.INVALID);
         final var result = scope(allocation, action, Role.CALLBACK); checkpoint(); return result;
     }
+    synchronized Scope uiMemoryActor(Allocation allocation,Operation action,OwnedContentJournal.UiHolder holder) {
+        mutable(allocation);current(action);
+        require(allocation.kind==Kind.PIXEL_WORKSPACE && holder!=null && OwnedContentJournal.uiPolicy(holder.policy),Reason.INVALID);
+        final var result=scope(allocation,action,Role.CALLBACK,holder);checkpoint();return result;
+    }
     synchronized void expandWorkspace(Allocation allocation, long maximum) {
         mutable(allocation); current(allocation.operation);
         require(allocation.kind == Kind.PIXEL_WORKSPACE && !allocation.writerClaimed && !allocation.sealed
@@ -232,7 +242,7 @@ final class OwnedContentLedger {
                 && copy.kind == Kind.PIXEL_WORKSPACE && output.kind == Kind.PIXEL_PLANE
                 && !copy.writerClaimed && !output.writerClaimed && output.scopes.isEmpty(), Reason.INVALID);
         checkScope(parentMemory);
-        require(parentMemory.allocation==copy && parentMemory.role==Role.CALLBACK && copy.scopes.size()==1
+        require(parentMemory.allocation==copy && parentMemory.role==Role.CALLBACK && parentMemory.holder==null && copy.scopes.size()==1
                 && parentMemory.threadId==Thread.currentThread().getId(),Reason.INVALID);
         require(ordinal >= 0 && ordinal < 64 && width >= 1 && height >= 1 && width <= 4096 && height <= 4096
                 && (long)width*height <= 4_000_000 && imageLength > 0 && imageLength <= 4*1024*1024
@@ -274,9 +284,10 @@ final class OwnedContentLedger {
         final var scope = scope(parent.allocation, parent.operation, Role.CALLBACK);
         checkpoint(); return scope;
     }
-    private Scope scope(Allocation allocation, Operation operation, Role role) {
+    private Scope scope(Allocation allocation,Operation operation,Role role) {return scope(allocation,operation,role,null);}
+    private Scope scope(Allocation allocation,Operation operation,Role role,OwnedContentJournal.UiHolder holder) {
         require(scopeCount < SCOPE_LIMIT, Reason.LIMIT);
-        final var scope = new Scope(this, allocation, operation, role, mint(), Thread.currentThread().getId());
+        final var scope = new Scope(this, allocation, operation, role, mint(), Thread.currentThread().getId(),holder);
         allocation.scopes.add(scope); scopeCount++;
         return scope;
     }
@@ -349,6 +360,11 @@ final class OwnedContentLedger {
     }
     /** Atomic complete-item accounting only; there is no content or Keep authority. */
     synchronized RetainedAccounting accountRetainedGroup(Allocation... members) {
+        return accountGroup(false, members);
+    }
+    /** Product owner only, after exact immutable review; one journal publication. */
+    synchronized void publishLibraryItem(Allocation item) { accountGroup(true, item); }
+    private RetainedAccounting accountGroup(boolean publish, Allocation... members) {
         require(members != null && members.length > 0 && members.length <= ALLOCATION_LIMIT, Reason.INVALID);
         final var exact = new LinkedHashSet<Allocation>();
         RetainedAccounting retained = null;
@@ -375,11 +391,15 @@ final class OwnedContentLedger {
             for (final var allocation : members) require(allocation.retained == retained, Reason.STALE);
             for (final var allocation : allocations)
                 if (allocation.retained == retained) require(exact.contains(allocation), Reason.STALE);
+            if (publish) for (final var allocation : members) require(allocation.published, Reason.STALE);
             return retained;
         }
         room(keptBytes, total, KEPT_LIMIT); require(keptItems < KEPT_ITEM_LIMIT, Reason.LIMIT);
         retained = new RetainedAccounting(mint());
-        for (final var allocation : members) { allocation.kept = true; allocation.retained = retained; }
+        for (final var allocation : members) {
+            allocation.kept = true; allocation.retained = retained;
+            if (publish) allocation.published = true;
+        }
         pendingBytes -= total; keptBytes += total; keptItems++;
         checkpoint(); return retained;
     }
@@ -749,6 +769,12 @@ final class OwnedContentLedger {
         require(allocation.sealed && allocation.fileOpened && !allocation.uncertainWrite
                 && allocation.pendingWrite == null, Reason.STALE);
     }
+    synchronized Operation originalRasterOperation(Allocation source) {
+        mutable(source);current(source.operation);
+        require(source.kind==Kind.SOURCE_RASTER && source.sealed && source.fileOpened && !source.kept,Reason.INVALID);
+        require(!workerPins(source) && source.scopes.isEmpty(),Reason.BUSY);
+        return source.operation;
+    }
     synchronized StoredIdentity storedIdentity(Allocation allocation, Operation action) {
         checkStoredIdentityCurrent(allocation, action);
         return new StoredIdentity(allocation); // Original independently cloned snapshot API.
@@ -775,13 +801,14 @@ final class OwnedContentLedger {
             int flags = (a.writerClaimed ? 1 : 0) | (a.sealed ? 2 : 0) | (a.kept ? 4 : 0)
                     | (a.tombstone ? 8 : 0) | (a.uncertainWrite ? 16 : 0) | (a.blocked ? 32 : 0)
                     | (a.cleanupFailed ? 64 : 0) | (a.operation.cancelled ? 128 : 0)
-                    | (a.infrastructure ? 256 : 0) | (a.fileOpened ? 512 : 0) | (a.cleanup != null ? 1024 : 0);
+                    | (a.infrastructure ? 256 : 0) | (a.fileOpened ? 512 : 0) | (a.cleanup != null ? 1024 : 0)
+                    | (a.published ? 2048 : 0);
             entries.add(new OwnedContentJournal.Entry(a.id, a.operation.id, a.operation.generation,
                     a.kind.ordinal(), flags, a.charged, a.actual, a.retained == null ? 0 : a.retained.id,
                     a.device, a.inode, a.digest, a.pendingWrite == null ? 0 : a.pendingWrite.maximum));
             for (final var scope : a.scopes)
                 actors.add(new OwnedContentJournal.Actor(scope.id, a.id, scope.operation.id,
-                        scope.operation.generation, scope.role.ordinal(), scope.threadId, scope.operation.cancelled));
+                        scope.operation.generation, scope.role.ordinal(), scope.threadId, scope.operation.cancelled,scope.holder));
         }
         return new OwnedContentJournal.State(nextIdentity, (ownerAlive ? 1 : 0) | (recoveryBlocked ? 2 : 0) | (cleanClosed ? 4 : 0), entries, actors, worker);
     }
@@ -798,7 +825,7 @@ final class OwnedContentLedger {
             op.cancelled = (e.flags & 128) != 0;
             final var a = new Allocation(ledger, op, Kind.values()[e.kind], e.charged, e.id);
             a.actual = e.actual; a.writerClaimed = (e.flags & 1) != 0; a.sealed = (e.flags & 2) != 0;
-            a.kept = (e.flags & 4) != 0;
+            a.kept = (e.flags & 4) != 0; a.published = (e.flags & 2048) != 0;
             a.tombstone = (e.flags & 8) != 0 || (!a.kept && (e.flags & 256) == 0);
             a.uncertainWrite = (e.flags & 16) != 0 || e.pendingMaximum != 0;
             a.blocked = true; a.cleanupFailed = (e.flags & (64 | 1024)) != 0;
@@ -814,7 +841,7 @@ final class OwnedContentLedger {
                     id -> new Operation(ledger.epoch, id, actor.generation));
             op.cancelled = actor.cancelled;
             final var a = byId.get(actor.allocation);
-            a.scopes.add(new Scope(ledger, a, op, Role.values()[actor.role], actor.id, actor.thread));
+            a.scopes.add(new Scope(ledger, a, op, Role.values()[actor.role], actor.id, actor.thread,actor.holder));
             ledger.scopeCount++;
         }
         return ledger;
@@ -827,13 +854,13 @@ final class OwnedContentLedger {
         for (final var a : ledger.allocations) a.blocked = false;
         return ledger;
     }
-    /** Before new durable owner/cleanup: metadata growth is charged within the same pending pool. */
+    /** After old hidden-stage cleanup: charge metadata growth and durably switch the attached journal format. */
     synchronized void upgradeInfrastructure(long capacity) {
-        admit(); require(journal == null && worker == null, Reason.INVALID);
+        admit(); require(worker == null && scopeCount == 0, Reason.INVALID);
         for (final var a : allocations) if (a.infrastructure) {
             require(capacity >= a.charged, Reason.INVALID);
             room(pendingBytes, capacity - a.charged, PENDING_LIMIT);
-            pendingBytes += capacity - a.charged; a.charged = capacity; return;
+            pendingBytes += capacity - a.charged; a.charged = capacity; if(journal!=null)checkpoint(); return;
         }
         throw new IllegalArgumentException("Missing infrastructure");
     }

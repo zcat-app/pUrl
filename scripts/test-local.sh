@@ -10,6 +10,12 @@ case "$mode" in
     *) echo "Usage: $0 [--check|--smoke|--i2p-browsing|--i2p-owned-tls|--i2p-lifetime|--i2p-adverse|--i2p-dns|--i2p-first-use|--i2p-shared-owners|--i2p-write-fault|--i2p-parent-loss|--i2p-byte-fence|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes|--i2p-feasibility|--i2p-local-startup|--i2p-process-stop|--onion-classifier|--scanner-isolation|--owned-storage]" >&2; exit 2 ;;
 esac
 [[ $# -le 1 ]] || { echo "Only one mode is supported." >&2; exit 2; }
+focused_class=${PURL_TEST_CLASS:-}
+if [[ -n "$focused_class" ]]; then
+    [[ "$mode" == --full || "$mode" == --release ]] || { echo 'PURL_TEST_CLASS requires --full or --release.' >&2; exit 2; }
+    [[ "$focused_class" =~ ^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)+(#[a-zA-Z_][a-zA-Z0-9_]*)?$ ]] || { echo 'Invalid PURL_TEST_CLASS.' >&2; exit 2; }
+fi
+
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
 if [[ "$mode" == --i2p-feasibility || "$mode" == --i2p-local-startup || "$mode" == --i2p-process-stop ]]; then
@@ -67,12 +73,12 @@ if [[ "$mode" == --compatibility || "$mode" == --tor-compatibility ]]; then
     for key in class annotation notAnnotation; do
         [[ -z $(printenv "$argument_prefix$key" || true) ]] || fail "Compatibility selection owns $key; remove conflicting instrumentation filter."
     done
-    for key in purlExpectedWebViewPackage purlExpectedWebViewVersion purlExpectedProxyOverride purlExpectedDocumentStartScript purlExpectedSafeBrowsing purlExpectedServiceWorker; do
+    for key in purlExpectedWebViewPackage purlExpectedWebViewVersion purlExpectedProxyOverride purlExpectedDocumentStartScript purlExpectedSafeBrowsing purlExpectedServiceWorker purlOwnedUiBoundary; do
         if value=$(printenv "$argument_prefix$key"); then
             [[ -n "$value" ]] || fail "Optional compatibility expectation empty: $key"
             [[ "$value" != *,* ]] || fail "Compatibility expectation cannot contain an instrumentation delimiter: $key"
             case "$key" in
-                purlExpectedProxyOverride|purlExpectedDocumentStartScript|purlExpectedSafeBrowsing|purlExpectedServiceWorker)
+                purlExpectedProxyOverride|purlExpectedDocumentStartScript|purlExpectedSafeBrowsing|purlExpectedServiceWorker|purlOwnedUiBoundary)
                     [[ "$value" == true || "$value" == false ]] || fail "$key must be true or false." ;;
             esac
             compatibility_args+=("-Pandroid.testInstrumentationRunnerArguments.$key=$value")
@@ -477,6 +483,10 @@ if [[ "$mode" == --i2p-byte-fence ]]; then
     fault_observer_pid=$!
 fi
 test_args=()
+if [[ -n "$focused_class" ]]; then
+    test_args+=("-Pandroid.testInstrumentationRunnerArguments.class=$focused_class")
+    echo "Instrumentation selection: $focused_class"
+fi
 if [[ "$compatibility" == true ]]; then
     compatibility_class=$(python3 scripts/compatibility-results.py "$compatibility_profile" --instrumentation-class)
     test_args+=("-Pandroid.testInstrumentationRunnerArguments.class=$compatibility_class" "${compatibility_args[@]}")
@@ -569,7 +579,7 @@ if [[ "$compatibility" == true ]]; then
     exit 0
 fi
 # A successful Gradle exit can still export assumption failures. Check actual selected outcomes.
-python3 - "$module/build/outputs/androidTest-results/connected/${variant,,}" "$mode" "$results_started_ns" <<'PY'
+python3 - "$module/build/outputs/androidTest-results/connected/${variant,,}" "$mode" "$results_started_ns" "$focused_class" <<'PY'
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -581,7 +591,7 @@ tests = failures = errors = skipped = 0
 classes = set()
 cases = []
 for report in reports:
-    if sys.argv[2] in ('--i2p-byte-fence', '--i2p-write-fault', '--i2p-first-use', '--i2p-shared-owners', '--i2p-dns', '--i2p-adverse', '--i2p-lifetime', '--i2p-owned-tls', '--i2p-browsing', '--hidden-routes', '--i2p-feasibility', '--i2p-local-startup', '--i2p-process-stop', '--onion-classifier', '--scanner-isolation', '--owned-storage') and report.stat().st_mtime_ns < int(sys.argv[3]):
+    if (sys.argv[4] or sys.argv[2] in ('--i2p-byte-fence', '--i2p-write-fault', '--i2p-first-use', '--i2p-shared-owners', '--i2p-dns', '--i2p-adverse', '--i2p-lifetime', '--i2p-owned-tls', '--i2p-browsing', '--hidden-routes', '--i2p-feasibility', '--i2p-local-startup', '--i2p-process-stop', '--onion-classifier', '--scanner-isolation', '--owned-storage')) and report.stat().st_mtime_ns < int(sys.argv[3]):
         raise SystemExit('ERROR: Stale focused device report.')
     root = ET.parse(report).getroot()
     classes.update(case.get('classname', '') for case in root.iter('testcase'))
@@ -590,6 +600,13 @@ for report in reports:
     failures += int(root.get('failures', 0))
     errors += int(root.get('errors', 0))
     skipped += int(root.get('skipped', 0))
+if sys.argv[4]:
+    selected_class, separator, selected_method = sys.argv[4].partition('#')
+    if (classes != {selected_class} or not cases or tests != len(cases)
+            or len({(case.get('classname'),case.get('name')) for case in cases}) != len(cases)
+            or any(case.find(tag) is not None for case in cases for tag in ('failure','error','skipped'))
+            or (separator and (len(cases)!=1 or cases[0].get('name')!=selected_method))):
+        raise SystemExit('ERROR: Explicit focused instrumentation selection did not execute exactly.')
 if sys.argv[2] == '--i2p-owned-tls':
     expected = {('crypto.crab.app.purl.i2p.I2pOwnedTlsDeviceTest', 'validAndRejectedTlsUseActualI2pAdapterAndNativeEngine')}
     if (tests != len(expected) or len(cases) != len(expected) or {(case.get('classname'), case.get('name')) for case in cases} != expected

@@ -31,6 +31,12 @@ public class App extends Application {
     public void onCreate() {
         super.onCreate();
 
+        if (crypto.crab.app.purl.model.OwnedRasterBirth.isRasterProcess(this)) {
+            try { crypto.crab.app.purl.model.OwnedRasterNative.initialize(this); }
+            catch (java.io.IOException failure) { throw new IllegalStateException("Raster admission failed", failure); }
+            return;
+        }
+
         // PREPARE owns a private incarnation only. No ordinary Realm/Tor/archive/preferences graph.
         if (crypto.crab.app.purl.i2p.I2pPreparationService.isWorkerProcess(this)) {
             try { crypto.crab.app.purl.i2p.I2pFdGuard.requireAdmitted(); }

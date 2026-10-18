@@ -89,6 +89,14 @@ public final class ArchiveDocument {
         return new Source(Format.HTML, part, List.of(part), null);
     }
 
+    /** Raw B-4 display retains bounded MIME parts without applying selected-post
+     * PNG/JPEG source limits. No raster decoder or candidate publication runs here. */
+    static Source rawSource(byte[] bytes,BooleanSupplier cancelled) throws IOException {
+        check(cancelled);if(bytes==null || bytes.length>INPUT_LIMIT)throw invalid("Input byte limit");
+        if(isHtml(bytes))return source(bytes,cancelled);
+        return parseMime(bytes,cancelled,true,false,false);
+    }
+
     // Caller owns the stream; copy gives parsing one immutable, bounded byte sequence.
     public static ArchiveDocument read(InputStream input, BooleanSupplier cancelled) throws IOException {
         byte[] bytes = read(input, INPUT_LIMIT, cancelled);
@@ -122,6 +130,9 @@ public final class ArchiveDocument {
         return parseMime(bytes,cancelled,retainDecoded,false);
     }
     private static Source parseMime(byte[] bytes, BooleanSupplier cancelled, boolean retainDecoded,boolean validationOnly) throws IOException {
+        return parseMime(bytes,cancelled,retainDecoded,validationOnly,true);
+    }
+    private static Source parseMime(byte[] bytes, BooleanSupplier cancelled, boolean retainDecoded,boolean validationOnly,boolean selectedRasterBounds) throws IOException {
         final byte[] drain=validationOnly?new byte[4096]:null;
         var config = MimeConfig.custom().setStrictParsing(true).setMaxLineLen(4096)
                 .setMaxHeaderLen(8192).setMaxHeaderCount(64).setMaxContentLen(INPUT_LIMIT)
@@ -183,7 +194,7 @@ public final class ArchiveDocument {
                             current.charset = parameters(current.headers.get("content-type")).get("charset");
                             if (retainDecoded) current.decoded = current.html;
                         } else if (retainDecoded) {
-                            int limit = Set.of("image/png", "image/jpeg").contains(current.mimeType)
+                            int limit = selectedRasterBounds && Set.of("image/png", "image/jpeg").contains(current.mimeType)
                                     ? 4 * 1024 * 1024 : INPUT_LIMIT;
                             current.decoded = read(mime.getDecodedInputStream(), limit, cancelled);
                         }

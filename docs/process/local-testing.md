@@ -175,6 +175,15 @@ ignore that compatibility-hook environment variable. A successful non-strict run
 records observed pages and makes no assistance-off claim. Physical ARM requires
 a separate procedure; x86_64 results cannot fill its hardware cells.
 
+For a single ordinary instrumentation class (optionally `Class#method`), use
+`PURL_TEST_CLASS=crypto.crab.app.purl.model.OwnedLibraryDeviceTest scripts/test-local.sh --full`.
+The runner passes an explicit Gradle `-Pandroid.testInstrumentationRunnerArguments.class`
+and verifies fresh XML contains only that class/method, with no failures or skips.
+This option also supports `--release`; dedicated diagnostic profiles keep their own
+exact selection. Do not rely on an `ORG_GRADLE_PROJECT_...class` environment key to
+select instrumentation: it did not constrain the observed AGP run. Resource,
+assembly/lint, JVM and emulator ownership guards remain unchanged.
+
 ## SDK and emulator setup
 
 Provide JDK 25 via `PURL_TEST_JAVA_HOME` and the SDK via `ANDROID_HOME` (or

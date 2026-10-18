@@ -21,6 +21,9 @@ final class OwnedContentStore {
         default int ownershipVersion() { return OwnedContentJournal.LEGACY_MAIN; }
         default OwnedContentJournal.State reconcile(OwnedContentJournal.Generation old,
                 OwnedContentJournal.ProcessIdentity current) throws IOException { throw new IOException("No retirement authority"); }
+        /** Actual foreign UI-process heap retirement; default refuses. */
+        default void proveUiRetirement(OwnedContentJournal.UiHolder holder,
+                OwnedContentJournal.ProcessIdentity current) throws IOException {throw new IOException("No UI retirement authority");}
         /** Trusted authenticated Binder handshake only. Default refuses; no Android worker exists. */
         default WorkerIdentity authenticateWorker(OwnedContentJournal.Worker pending) throws IOException {
             throw new IOException("No authenticated external worker adapter");
@@ -35,6 +38,9 @@ final class OwnedContentStore {
         /** Exact retained authenticated raster endpoint only: lookup, never bind/IPC/grant. */
         default OwnedRasterDerivation.Worker rasterWorker(OwnedContentJournal.Worker registered) throws IOException {
             throw new IOException("No authenticated raster endpoint");
+        }
+        default AndroidOwnedRasterWorker pixelsWorker(OwnedContentJournal.Worker registered) throws IOException {
+            throw new IOException("No authenticated final-pixel endpoint");
         }
         /** Exact worker AND independent helpers/backing-resource retirement, never owner ESRCH. */
         default void proveWorkerRetirement(OwnedContentJournal.Worker worker,
@@ -111,13 +117,15 @@ final class OwnedContentStore {
     private final OwnedContentJournal.ProcessIdentity kernel;
     private final OwnedContentLedger ledger;
     private final java.util.ArrayList<ReceivedContentClassifier> classifications = new java.util.ArrayList<>();
+    private boolean recoveredDecision;
     private long sequence;
     private final int version;
+    private int journalVersion;
     private InboundWriter activeInbound; // Original buffer/handles retained even after an ambiguous create/close.
 
     /** Android callers use AndroidOwnedContentFiles.open; this constructor is the JVM seam. */
     OwnedContentStore(Files files) throws IOException {
-        this.files = files; version = files.ownershipVersion();
+        this.files = files; version = files.ownershipVersion();journalVersion=version;
         final var currentProcess = files.processIdentity();
         if (files.initialize()) {
             owner = UUID.randomUUID(); process = PROCESS; kernel = currentProcess;
@@ -128,6 +136,7 @@ final class OwnedContentStore {
             // The sole current record is the only authority. Never read/promote next as fallback.
             final var current = OwnedContentJournal.decode(files.readCurrent());
             owner = current.owner; sequence = current.sequence;
+            recoveredDecision=current.version>=OwnedContentJournal.LIBRARY_SERVICE && uncommittedDecision(current.state);
             final var ids = new HashSet<Long>();
             for (final var e : current.state.entries) if ((e.flags & 256) == 0) ids.add(e.id);
             files.checkInventory(ids);
@@ -137,7 +146,7 @@ final class OwnedContentStore {
                     || (version == OwnedContentJournal.TRANSFER_SERVICE
                     && (current.version == OwnedContentJournal.CAPPED_SERVICE || current.version == OwnedContentJournal.WORKER_SERVICE
                     || current.version == OwnedContentJournal.TRANSFER_SERVICE))
-                    || ((version == OwnedContentJournal.PIXEL_SERVICE || version == OwnedContentJournal.INBOUND_SERVICE)
+                    || ((version == OwnedContentJournal.PIXEL_SERVICE || version >= OwnedContentJournal.INBOUND_SERVICE)
                     && current.version >= OwnedContentJournal.CAPPED_SERVICE && current.version <= version)) {
                 // Proven capped generations only. Opening old bytes never confers new provenance.
                 // Remove no external record on storage-owner death/ESRCH alone. A successful trusted
@@ -148,12 +157,27 @@ final class OwnedContentStore {
                     files.proveWorkerRetirement(current.state.worker, currentProcess);
                     retired = withoutWorker(current);
                 }
+                for(final var actor:retired.state.actors)if(actor.holder!=null)
+                    files.proveUiRetirement(actor.holder,currentProcess);
+                retired=withoutUiActors(retired);
                 final var reconciled = files.reconcile(retired, currentProcess);
                 process = PROCESS; kernel = currentProcess;
                 ledger = OwnedContentLedger.restoreConfined(reconciled);
-                ledger.upgradeInfrastructure(OwnedContentJournal.capacity(version));
-                ledger.attachRecoveredJournal(this::commit);
-                cleanupHidden();
+                if(current.version<OwnedContentJournal.LIBRARY_SERVICE) {
+                    // Preserve accepted v3-v7 migration admission/commit cuts: no cleanup or
+                    // replacement is permitted merely to make room for a newer metadata domain.
+                    ledger.upgradeInfrastructure(OwnedContentJournal.capacity(version));
+                    ledger.attachRecoveredJournal(this::commit);
+                    cleanupHidden();
+                } else {
+                    // v8+ provenance permits a durable same-format recovery owner first.
+                    // Retire proven hidden stages before charging the larger foreign-UI journal.
+                    journalVersion=current.version;
+                    ledger.attachRecoveredJournal(this::commit);
+                    cleanupHidden();
+                    journalVersion=version;
+                    ledger.upgradeInfrastructure(OwnedContentJournal.capacity(version));
+                }
             } else {
                 // Valid legacy data stays visible as blocked accounting, with no attached writer journal.
                 // Its CLEAN bit, a new process cap or a changed boot cannot promote its provenance.
@@ -162,16 +186,30 @@ final class OwnedContentStore {
             }
         }
     }
+    private static boolean uncommittedDecision(OwnedContentJournal.State state) {
+        for(final var entry:state.entries)
+            if((entry.flags&4)==0 && (entry.kind==OwnedContentLedger.Kind.RAW_PAGE.ordinal()
+                    || entry.kind==OwnedContentLedger.Kind.SELECTED_POST.ordinal()))return true;
+        return false;
+    }
+    synchronized boolean recoveredDecision(){return recoveredDecision;}
+    synchronized boolean hasUncommittedLibraryDecision(){return uncommittedDecision(ledger.durableState());}
     private static OwnedContentJournal.Generation withoutWorker(OwnedContentJournal.Generation g) {
         final var s = g.state;
         return new OwnedContentJournal.Generation(g.version, g.owner, g.process, g.kernel, g.sequence,
                 new OwnedContentJournal.State(s.nextIdentity, s.flags, s.entries, s.actors));
     }
+    private static OwnedContentJournal.Generation withoutUiActors(OwnedContentJournal.Generation g) {
+        final var s=g.state;final var actors=new java.util.ArrayList<OwnedContentJournal.Actor>();
+        for(final var actor:s.actors)if(actor.holder==null)actors.add(actor);
+        return new OwnedContentJournal.Generation(g.version,g.owner,g.process,g.kernel,g.sequence,
+            new OwnedContentJournal.State(s.nextIdentity,s.flags,s.entries,actors,s.worker));
+    }
     private void commit(OwnedContentLedger source) {
         try {
             if (sequence == Long.MAX_VALUE) throw new IOException("Owned generation exhausted");
             final var bytes = OwnedContentJournal.encode(new OwnedContentJournal.Generation(
-                    version, owner, process, kernel, sequence + 1, source.durableState()));
+                    journalVersion, owner, process, kernel, sequence + 1, source.durableState()));
             try (final var next = files.createNext()) {
                 int offset = 0;
                 while (offset < bytes.length) {
@@ -194,14 +232,14 @@ final class OwnedContentStore {
     /** Durable spawn permission only; no source bytes, bind implementation or DECODE grant. */
     synchronized WorkerToken spawnPending(Operation operation, Allocation source, Allocation copy, Allocation output) {
         if (version != OwnedContentJournal.WORKER_SERVICE && version != OwnedContentJournal.TRANSFER_SERVICE
-                && version != OwnedContentJournal.PIXEL_SERVICE && version != OwnedContentJournal.INBOUND_SERVICE)
+                && version != OwnedContentJournal.PIXEL_SERVICE && version < OwnedContentJournal.INBOUND_SERVICE)
             throw new IllegalStateException("No worker journal provenance");
         return ledger.spawnPending(operation, source, copy, output, kernel.boot);
     }
     /** Durable copy reservations/worker intent only; no reading, spawning, native or Send grant. */
     synchronized TransferReservation reserveTransfer(Operation action, Allocation source) throws IOException {
         if (version != OwnedContentJournal.TRANSFER_SERVICE && version != OwnedContentJournal.PIXEL_SERVICE
-                && version != OwnedContentJournal.INBOUND_SERVICE)
+                && version < OwnedContentJournal.INBOUND_SERVICE)
             throw new IOException("No transfer journal provenance");
         ledger.storedIdentity(source, action); // Refuse stale authority before observing a capability.
         files.requireTransferWorkspace(TRANSFER_WORKING_BYTES);
@@ -209,7 +247,7 @@ final class OwnedContentStore {
     }
     /** Durable incoming accounting/registration intent; no payload or network grant. */
     synchronized InboundReservation reserveInbound(Operation action) throws IOException {
-        if(version!=OwnedContentJournal.INBOUND_SERVICE) throw new IOException("No incoming journal provenance");
+        if(version<OwnedContentJournal.INBOUND_SERVICE) throw new IOException("No incoming journal provenance");
         return ledger.reserveInbound(action,kernel.boot);
     }
     synchronized OwnedContentJournal.ProcessIdentity incomingStorageIdentity() {return kernel;}
@@ -218,7 +256,7 @@ final class OwnedContentStore {
     synchronized OwnedContentJournal.Worker currentInboundWorker(WorkerToken token) {return ledger.currentInboundWorker(token);}
     synchronized Allocation acceptInboundStorage(WorkerToken token,long declared) {return ledger.acceptInboundStorage(token,declared);}
     synchronized Allocation acceptInbound(WorkerToken token,long declared) throws IOException {
-        if(version!=OwnedContentJournal.INBOUND_SERVICE) throw new IOException("No incoming journal provenance");
+        if(version<OwnedContentJournal.INBOUND_SERVICE) throw new IOException("No incoming journal provenance");
         return ledger.acceptInbound(token,declared);
     }
     synchronized InboundWriter originalInboundActor(WorkerToken token) {
@@ -229,7 +267,7 @@ final class OwnedContentStore {
         return activeInbound==null?ledger.status().scopes==0:activeInbound.token==token && activeInbound.actorRetired();
     }
     synchronized InboundWriter inboundWriter(WorkerToken token) throws IOException {
-        if(version!=OwnedContentJournal.INBOUND_SERVICE || activeInbound!=null) throw new IOException("Incoming writer unavailable");
+        if(version<OwnedContentJournal.INBOUND_SERVICE || activeInbound!=null) throw new IOException("Incoming writer unavailable");
         final var allocation=ledger.inboundOutput(token);
         final var arenaScope=ledger.inboundArena(token); // Durable BEFORE original arena producer.
         final var scope=ledger.inboundWriter(token); // Durable BEFORE private file creation.
@@ -422,6 +460,21 @@ final class OwnedContentStore {
         if (endpoint == null) throw new IOException("Missing authenticated raster endpoint");
         return endpoint;
     }
+    synchronized AndroidOwnedRasterWorker pixelsWorker(WorkerToken token) throws IOException {
+        final var registered=ledger.completingWorker(token);
+        if(registered.kind!=OwnedContentJournal.WorkerKind.PIXELS)throw new IOException("Different worker purpose");
+        return files.pixelsWorker(registered);
+    }
+    synchronized Allocation[] allocations() { return ledger.ownedAllocations(); }
+    synchronized Allocation find(long id) {
+        for(final var allocation:ledger.ownedAllocations())if(allocation.id==id)return allocation;
+        throw new IllegalArgumentException("Unknown owned allocation");
+    }
+    synchronized void publishLibraryItem(Allocation exact,ReadReceipt receipt) {
+        if(version<OwnedContentJournal.LIBRARY_SERVICE || receipt==null || receipt.allocation!=exact)
+            throw new IllegalStateException("No library publication domain");
+        receipt.checkCurrent();ledger.publishLibraryItem(exact);
+    }
     synchronized void retireWorker(WorkerToken token) throws IOException {
         ledger.retiringWorker(token); // Durable fencing before any retirement observation/request.
         final var retiring = ledger.worker(token);
@@ -436,7 +489,39 @@ final class OwnedContentStore {
         files.proveWorkerRetirement(expected, files.processIdentity());
         synchronized (this) { ledger.completedWorker(token, expected); }
     }
-    boolean pixelBackend() { return version==OwnedContentJournal.PIXEL_SERVICE || version==OwnedContentJournal.INBOUND_SERVICE; }
+    boolean pixelBackend() { return version==OwnedContentJournal.PIXEL_SERVICE || version>=OwnedContentJournal.INBOUND_SERVICE; }
+    /** Foreign copied UI resources. Created before the first producer; no URI/FD delegated. */
+    final class UiMemory {
+        final Allocation allocation;final Operation action;final Scope actor;
+        final OwnedContentJournal.UiHolder holder;private boolean closed;
+        private UiMemory(Allocation allocation,Operation action,Scope actor,OwnedContentJournal.UiHolder holder) {
+            this.allocation=allocation;this.action=action;this.actor=actor;this.holder=holder;
+        }
+        long id(){return allocation.id;}
+        long maximum(){return usage(allocation).chargedBytes;}
+        void closeAfterResourcesRetired() throws IOException {
+            synchronized(OwnedContentStore.this) {
+                if(closed)return;
+                actor.close();discard(allocation);cleanup(allocation);closed=true;
+            }
+        }
+        void closeAfterProcessRetired() throws IOException {
+            synchronized(OwnedContentStore.this) {
+                if(closed)return;
+                files.proveUiRetirement(holder,files.processIdentity());
+                cancel(action);closeAfterResourcesRetired();
+            }
+        }
+    }
+    synchronized UiMemory reserveUiMemory(OwnedContentJournal.UiHolder holder,long maximum) {
+        if(version<OwnedContentJournal.UI_SERVICE || holder==null || !OwnedContentJournal.uiPolicy(holder.policy)
+                || holder.process==null || holder.process.boot==null || holder.process.boot.version()!=4 || holder.process.boot.variant()!=2
+                || !kernel.boot.equals(holder.process.boot) || holder.process.pid<1 || holder.process.pid>Integer.MAX_VALUE
+                || holder.process.startTicks<1 || holder.process.pid==kernel.pid)
+            throw new IllegalArgumentException("No UI ownership domain");
+        final var action=operation();final var allocation=reserve(action,Kind.PIXEL_WORKSPACE,maximum);
+        return new UiMemory(allocation,action,ledger.uiMemoryActor(allocation,action,holder),holder);
+    }
     synchronized Scope memoryActor(Allocation allocation,Operation action) { return ledger.memoryActor(allocation,action); }
     synchronized void expandWorkspace(Allocation allocation,long maximum) { ledger.expandWorkspace(allocation,maximum); }
     synchronized WorkerToken spawnPixels(Operation action,Allocation source,Allocation copy,Allocation output,
@@ -446,6 +531,7 @@ final class OwnedContentStore {
     }
     synchronized Status status() { return ledger.status(); }
     synchronized Usage usage(Allocation allocation) { return ledger.usage(allocation); }
+    synchronized Operation originalRasterOperation(Allocation source) {return ledger.originalRasterOperation(source);}
     synchronized StoredIdentity storedIdentity(Allocation allocation, Operation action) {
         return ledger.storedIdentity(allocation, action);
     }
@@ -697,7 +783,7 @@ final class OwnedContentStore {
     synchronized void cleanClose() throws IOException {
         if (version != OwnedContentJournal.CAPPED_SERVICE && version != OwnedContentJournal.WORKER_SERVICE
                 && version != OwnedContentJournal.TRANSFER_SERVICE && version != OwnedContentJournal.PIXEL_SERVICE
-                && version != OwnedContentJournal.INBOUND_SERVICE)
+                && version < OwnedContentJournal.INBOUND_SERVICE)
             throw new IOException("Legacy close is not a recovery receipt");
         ledger.cleanClose(); // Terminal before releasing the exact mutex/channel.
         try { files.closeNamespace(); }

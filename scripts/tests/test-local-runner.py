@@ -308,6 +308,7 @@ esac
         self.env.pop('PURL_TEST_SCOPE', None)
         self.env.pop('PURL_MIN_AVAILABLE_MIB', None)
         self.env.pop('PURL_TEST_GPU', None)
+        self.env.pop('PURL_TEST_CLASS', None)
         self.env.pop('PURL_COMPATIBILITY_PRETEST', None)
         self.env.pop('PURL_I2P_EXPECTED_SDK', None)
         self.env.pop('PURL_FIXTURE_PROCESS_STOP', None)
@@ -398,6 +399,33 @@ esac
         self.assertIn('memory.high=5368709120', limits)
         self.assertIn('memory.max=6442450944', limits)
         self.assertIn('memory.swap.max=536870912', limits)
+
+    def test_explicit_ordinary_method_is_passed_to_agp_and_verified(self):
+        self.env['PURL_TEST_CLASS']='fixture.Test#example'
+        result=self.run_fixture('success',profile='--full')
+        self.assertEqual(0,result.returncode,result.stdout+result.stderr)
+        effective=json.loads((self.root/'effective-instrumentation-args.json').read_text())
+        self.assertEqual('fixture.Test#example',effective['class'])
+        self.assertIn('Instrumentation selection: fixture.Test#example',result.stdout)
+
+    def test_explicit_ordinary_method_rejects_wrong_stale_missing_or_hidden_failure(self):
+        self.env['PURL_TEST_CLASS']='fixture.Test#example'
+        for mode in ('xml-wrong-method','xml-extra','xml-duplicate','xml-stale','xml-no-report',
+                     'xml-lied-skip','xml-lied-fail','xml-lied-error','xml-count'):
+            with self.subTest(mode=mode):
+                for old in self.root.glob('app/build/outputs/androidTest-results/connected/debug/TEST*.xml'):
+                    old.unlink()
+                result=self.run_fixture(mode,profile='--full')
+                self.assertNotEqual(0,result.returncode,result.stdout+result.stderr)
+
+    def test_explicit_method_refuses_conflicting_profile_or_invalid_identifier_before_work(self):
+        for selected,profile in [('fixture.Test#example','--smoke'),('fixture.Test,other.Test','--full')]:
+            with self.subTest(selected=selected,profile=profile):
+                self.env['PURL_TEST_CLASS']=selected
+                result=self.run_fixture('success',profile=profile)
+                self.assertNotEqual(0,result.returncode)
+                self.assertFalse((self.root/'build-finished').exists())
+                self.assertFalse((self.root/'emulator.pid').exists())
 
     def test_i2p_write_fault_exact_selection_and_observer(self):
         result = self.run_fixture('success', profile='--i2p-write-fault')
@@ -1058,6 +1086,23 @@ esac
         self.assertTrue((self.root / 'force-stopped').exists())
         self.assertTrue((self.root / 'compatibility-diagnostics-captured').exists())
         self.assertIn('exact 13 selected methods passed', result.stdout)
+
+    def test_compatibility_owned_ui_boundary_is_forwarded_only_when_explicit(self):
+        self.compatibility_cell()
+        self.env['ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlOwnedUiBoundary'] = 'true'
+        result = self.run_fixture('success', profile='--compatibility')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        effective = json.loads((self.root / 'effective-instrumentation-args.json').read_text())
+        self.assertEqual('true', effective['purlOwnedUiBoundary'])
+
+    def test_invalid_owned_ui_boundary_refuses_before_build(self):
+        self.compatibility_cell()
+        self.env['ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlOwnedUiBoundary'] = 'yes'
+        result = self.run_fixture('success', profile='--compatibility')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('purlOwnedUiBoundary must be true or false', result.stderr)
+        self.assertFalse((self.root / 'build-called').exists())
+        self.assertFalse((self.root / 'instrumentation-called').exists())
 
     def test_compatibility_suite_missing_or_wrong_method_source_refuses_exact_receipt(self):
         self.compatibility_cell()

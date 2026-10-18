@@ -5,6 +5,7 @@
 #include <unistd.h>
 #include <sys/capability.h>
 #include <sys/resource.h>
+#include "owned_threads.h"
 
 // The diagnostic build must explicitly substitute its exact .ownedrecovery application ID.
 // No runtime argument, suffix match or caller-selected limit can change this identity or cap.
@@ -45,7 +46,8 @@ __attribute__((visibility("hidden"))) int purl_owned_fd_guard_ready(void) {
     struct rlimit limits;
     if (atomic_load(&state) == READY && owner_pid == getpid() && owner_uid == getuid()
             && caller_unprivileged() && getrlimit(RLIMIT_NOFILE, &limits) == 0
-            && limits.rlim_cur == 1024 && limits.rlim_max == 1024) return 1;
+            && limits.rlim_cur == 1024 && limits.rlim_max == 1024
+            && prctl(PR_GET_SECCOMP, 0, 0, 0, 0) == SECCOMP_MODE_FILTER) return 1;
     atomic_store(&state, FAILED);
     return 0;
 }
@@ -64,7 +66,8 @@ Java_crypto_crab_app_purl_model_OwnedContentFdGuard_nativeInitialize(JNIEnv *env
             || before.rlim_cur < 1024 || before.rlim_max < 1024
             || setrlimit(RLIMIT_NOFILE, &fixed) != 0
             || getrlimit(RLIMIT_NOFILE, &after) != 0
-            || after.rlim_cur != 1024 || after.rlim_max != 1024 || !caller_unprivileged()) {
+            || after.rlim_cur != 1024 || after.rlim_max != 1024 || !caller_unprivileged()
+            || !purl_confine_owned_threads()) {
         atomic_store(&state, FAILED); return JNI_FALSE;
     }
     owner_pid = getpid(); owner_uid = getuid();
@@ -81,4 +84,10 @@ Java_crypto_crab_app_purl_model_OwnedContentFdGuard_nativeVerify(JNIEnv *env, jc
 JNIEXPORT void JNICALL
 Java_crypto_crab_app_purl_model_OwnedContentFdGuard_nativeFence(JNIEnv *env, jclass cls) {
     (void)env; (void)cls; atomic_store(&state, FAILED);
+}
+
+// API26 header value; no open/fcntl inheritance window or guessed Java constant.
+JNIEXPORT jint JNICALL
+Java_crypto_crab_app_purl_model_OwnedContentFdGuard_nativeCloseOnExecFlag(JNIEnv* env,jclass cls) {
+    (void)env;(void)cls;return O_CLOEXEC;
 }

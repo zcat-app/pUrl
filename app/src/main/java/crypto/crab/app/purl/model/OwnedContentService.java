@@ -23,12 +23,18 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-/** Dormant quarantine IPC. Bounded copied bytes only; no descriptor, URI, scan or publication authority. */
+/** Serialized owned-content IPC. Bounded copied bytes; original typed epochs own Library publication and retirement. No descriptor/URI or scan grants. */
 public final class OwnedContentService extends Service {
     public static final int TRANSACTION = IBinder.FIRST_CALL_TRANSACTION, MAGIC = 0x504f5332;
     public static final int OPEN = 0, BEGIN = 1, WRITE = 2, FINISH = 3, DELETE = 4,
             STATUS = 5, CLEAN_CLOSE = 6, SWEEP_HIDDEN = 7;
     public static final int MAX_BODY = 65536;
+    public static final int LIBRARY_TRANSACTION=IBinder.FIRST_CALL_TRANSACTION+4;
+    public static final int LIBRARY_CANCEL_TRANSACTION=IBinder.FIRST_CALL_TRANSACTION+5;
+    public static final int LIBRARY_BEGIN=20,LIBRARY_INFO=21,LIBRARY_LIST=22,LIBRARY_DERIVE=23,
+            LIBRARY_REVIEW=24,LIBRARY_KEEP=25,LIBRARY_INVALIDATE=26,LIBRARY_DELETE=27,
+            LIBRARY_PIXELS_OPEN=28,LIBRARY_PIXELS_ROW=29,LIBRARY_PIXELS_CLOSE=30,
+            LIBRARY_MEMORY_BEGIN=31,LIBRARY_MEMORY_END=32,LIBRARY_DESCRIPTION=33,LIBRARY_RECORD=34,LIBRARY_STATUS=35,LIBRARY_ABANDON=36,LIBRARY_RECOVERY_ACK=37;
     /** Separate owner-control v3. It does not reinterpret unleased v1/v2 commands. */
     public static final int LEASE_TRANSACTION = IBinder.FIRST_CALL_TRANSACTION + 2, LEASE_PREPARE = 12;
     public static final int MAX_LEASE_REQUEST = 4096;
@@ -49,7 +55,7 @@ public final class OwnedContentService extends Service {
         return semantic == 0 || semantic == 0x2;
     }
     public static boolean isStorageProcess(Context context) {
-        // API 26 is already unsupported by the atomic descriptor adapter. Use no guessed identity.
+        // Public own-process identity only; no guessed name or descriptor constant.
         if (android.os.Build.VERSION.SDK_INT >= 28)
             return (context.getPackageName() + ":owned_content").equals(Application.getProcessName());
         final var manager = (android.app.ActivityManager) context.getSystemService(ACTIVITY_SERVICE);
@@ -116,6 +122,8 @@ public final class OwnedContentService extends Service {
         }
         private Binder endpoint(long binding) { return new Binder() {
             @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+                if(code==LIBRARY_CANCEL_TRANSACTION)return cancelLibrary(binding,data,reply,flags);
+                if(code==LIBRARY_TRANSACTION)return libraryTransaction(binding,data,reply,flags);
                 if (code == SOURCE_TRANSACTION) return sourceTransaction(binding, data, reply, flags);
                 if (code == LEASE_TRANSACTION) return leaseTransaction(binding, data, reply, flags,3);
                 if (code == RECEIVE_TRANSACTION) return leaseTransaction(binding, data, reply, flags,4);
@@ -158,16 +166,20 @@ public final class OwnedContentService extends Service {
         private final class Client implements IBinder.DeathRecipient {
             final IBinder token; final long binding; final UUID epoch = UUID.randomUUID();
             volatile boolean dead;
-            long last;
-            byte[] lastBody;
+            volatile long cancelledRequest,dispatchedRequest;
+            volatile int dispatchedCommand;
+            volatile long last;
+            byte[] lastBody,lastLibraryReply;
             long[] lastReply;
             int lastVersion = 1;
             SourceReply lastSourceReply;
+            volatile OwnedContentJournal.UiHolder uiHolder;
             Client(IBinder token, long binding) { this.token = token; this.binding = binding; }
             @Override public synchronized void binderDied() {
                 if (dead) return;
                 dead = true;
                 final var original=incoming;if(original!=null && original.storage!=null)original.storage.fence();
+                if(files!=null)files.requestRasterRetirement();
                 try { worker.execute(() -> retire(this)); }
                 catch (java.util.concurrent.RejectedExecutionException ignored) {
                     // Stopping/full queue never releases charges. The admitted call's finally also observes dead.
@@ -194,7 +206,7 @@ public final class OwnedContentService extends Service {
                 if (openFailed) throw new IOException("Prior opening uncertain");
                 if (store == null) {
                     openFailed = true; files = AndroidOwnedContentFiles.confined(context);
-                    store = new OwnedContentStore(files); openFailed = false;
+                    store = new OwnedContentStore(files); libraryRecoveryNotice|=store.recoveredDecision(); openFailed = false;
                 }
                 final var next = new Client(token, binding); token.linkToDeath(next, 0);
                 client = next;
@@ -242,7 +254,7 @@ public final class OwnedContentService extends Service {
                     case STATUS:
                         if (in.available() != 0) throw new IOException("Invalid status"); break;
                     case SWEEP_HIDDEN:
-                        if (in.available() != 0) throw new IOException("Invalid sweep"); store.cleanupHidden(); break;
+                        if (in.available() != 0) throw new IOException("Invalid sweep"); cleanupHidden(); break;
                     case CLEAN_CLOSE:
                         if (in.available() != 0 || !writers.isEmpty()) throw new IOException("Invalid close");
                         store.cleanClose(); break;
@@ -257,6 +269,230 @@ public final class OwnedContentService extends Service {
                 c.token.unlinkToDeath(c, 0); client = null; store = null; allocations.clear();
             }
             return c.lastReply.clone();
+        }
+        /** Cancellation fences a known original request only. No file IO, publication,
+         * new operation, quota release or replacement permission runs on this Binder thread. */
+        private boolean cancelLibrary(long binding,Parcel data,Parcel reply,int flags) {
+            if(reply==null || !synchronousFlags(flags) || Binder.getCallingUid()!=Process.myUid()
+                    || binding!=activeBinding || data.dataSize()>128 || data.hasFileDescriptors())return false;
+            try {
+                if(data.readInt()!=MAGIC || data.readInt()!=6)return false;
+                final var token=data.readStrongBinder();final long high=data.readLong(),low=data.readLong(),request=data.readLong();
+                if(data.dataAvail()!=0 || request<1)return false;final var c=client;
+                if(c==null || c.dead || c.token!=token || c.binding!=binding || c.uiHolder==null
+                        || c.uiHolder.process.pid!=Binder.getCallingPid()
+                        || high!=c.epoch.getMostSignificantBits() || low!=c.epoch.getLeastSignificantBits())return false;
+                if(request!=c.dispatchedRequest || request<=c.last || c.dispatchedCommand==LIBRARY_KEEP
+                        || c.dispatchedCommand==LIBRARY_DELETE || c.dispatchedCommand==LIBRARY_MEMORY_END)return false;
+                synchronized(c){c.cancelledRequest=Math.max(c.cancelledRequest,request);}
+                if(files!=null)files.requestRasterRetirement();reply.writeInt(1);return true;
+            }catch(RuntimeException malformed){return false;}
+        }
+        private boolean libraryTransaction(long binding,Parcel data,Parcel reply,int flags) {
+            if(reply==null || !synchronousFlags(flags) || Binder.getCallingUid()!=Process.myUid()
+                    || binding!=activeBinding || data.hasFileDescriptors() || data.dataSize()>1024 || !admission.tryAcquire())return false;
+            try {
+                if(data.dataAvail()<52 || data.readInt()!=MAGIC || data.readInt()!=7)return false;
+                final var token=data.readStrongBinder();final long high=data.readLong(),low=data.readLong(),request=data.readLong();
+                final int position=data.dataPosition(),length=data.readInt();
+                if(token==null || length<4 || length>512 || data.dataAvail()!=((length+3)&~3))return false;
+                final var body=new byte[length];data.setDataPosition(position);data.readByteArray(body);
+                if(data.dataAvail()!=0)return false;
+                final int callerPid=Binder.getCallingPid();
+                final var current=client;
+                if(current==null || current.dead || current.token!=token || current.binding!=binding
+                        || high!=current.epoch.getMostSignificantBits() || low!=current.epoch.getLeastSignificantBits())return false;
+                current.dispatchedCommand=new DataInputStream(new ByteArrayInputStream(body)).readInt();
+                current.dispatchedRequest=request;
+                final var task=new FutureTask<byte[]>(()-> {
+                    try{return executeLibrary(binding,token,high,low,request,body,callerPid);}
+                    catch(Error failed){final var c=client;if(c!=null)c.dead=true;if(store!=null)store.ownerLost();throw failed;}
+                    finally{final var c=client;if(c!=null && c.dead)retire(c);}
+                });
+                worker.execute(task);final var result=await(task);
+                final var c=client;if(c==null || c.dead || binding!=activeBinding || result.length>MAX_BODY)return false;
+                reply.writeInt(MAGIC);reply.writeInt(7);reply.writeByteArray(result);return true;
+            }catch(ExecutionException|IOException|RuntimeException failed){return false;}
+            finally{admission.release();}
+        }
+        private boolean libraryRecoveryNotice;
+        private OwnedLibrary library;
+        private OwnedContentLedger.Allocation libraryPool;
+        private int[] libraryRow;
+        private final HashMap<Long,OwnedContentStore.UiMemory> uiMemory=new HashMap<>();
+        private boolean mainLibraryCaller(int pid) {
+            final var manager=(android.app.ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE);
+            if(manager==null || manager.getRunningAppProcesses()==null)return false;
+            for(final var process:manager.getRunningAppProcesses())
+                if(process.pid==pid && process.uid==Process.myUid() && context.getPackageName().equals(process.processName))return true;
+            return false;
+        }
+        private static void text(java.io.DataOutputStream out,String text) throws IOException {
+            final var bytes=text.getBytes(java.nio.charset.StandardCharsets.UTF_8);out.writeInt(bytes.length);out.write(bytes);
+        }
+        private OwnedContentLedger.Allocation libraryAllocation(long id) throws IOException {
+            final var owned=allocations.get(id);
+            if(owned!=null)return owned;
+            final var a=store.find(id);final var use=store.usage(a);
+            if(!use.kept || !use.published || use.tombstone)throw new IOException("No published item");
+            allocations.put(id,a);return a;
+        }
+        private static void end(java.io.DataInputStream in) throws IOException {
+            if(in.available()!=0)throw new IOException("Trailing library command");
+        }
+        private OwnedLibrary.Decision libraryDecision(java.io.DataInputStream in) throws IOException {
+            final var id=new UUID(in.readLong(),in.readLong());final long revision=in.readLong(),allocation=in.readLong(),length=in.readLong();
+            final var digest=new byte[32];in.readFully(digest);
+            return library.current(id,revision,allocation,length,digest);
+        }
+        private void item(java.io.DataOutputStream out,OwnedLibrary.Item item) throws IOException {
+            out.writeLong(item.id());out.writeInt(item.kind().ordinal());out.writeLong(item.length());out.write(item.digest());
+        }
+        private byte[] executeLibrary(long binding,IBinder token,long high,long low,long request,byte[] body,int callerPid) throws Exception {
+            OwnedContentFdGuard.requireAdmitted();final var c=client;
+            if(c==null || c.dead || c.token!=token || binding!=activeBinding || c.binding!=binding
+                    || high!=c.epoch.getMostSignificantBits() || low!=c.epoch.getLeastSignificantBits() || request<1)
+                throw new IOException("Stale library owner");
+            if(request==c.last) {
+                if(c.lastVersion!=7 || !Arrays.equals(body,c.lastBody))throw new IOException("Different library replay");
+                return c.lastLibraryReply.clone();
+            }
+            if(c.last==Long.MAX_VALUE || request!=c.last+1)throw new IOException("Library request order");
+            final var bytes=new java.io.ByteArrayOutputStream();final var out=new java.io.DataOutputStream(bytes);
+            final var in=new java.io.DataInputStream(new java.io.ByteArrayInputStream(body));
+            final int command=in.readInt();long error=0;
+            try {
+                if(lease!=null || incoming!=null)throw new IOException("Transfer owns the content endpoint");
+                if(request<=c.cancelledRequest)throw new IOException("Library request cancelled before admission");
+                files.setRasterOwner(()->!c.dead && request>c.cancelledRequest && binding==activeBinding,c.token);
+                if(command!=LIBRARY_MEMORY_BEGIN && (c.uiHolder==null || c.uiHolder.process.pid!=callerPid || uiMemory.isEmpty()))
+                    throw new IOException("No current UI-memory owner");
+                if(library==null)library=new OwnedLibrary(store);
+                if(libraryPool==null)libraryPool=store.reserve(store.operation(),OwnedContentLedger.Kind.METADATA,512L*1024);
+                switch(command) {
+                    case LIBRARY_MEMORY_BEGIN -> {
+                        final var boot=new UUID(in.readLong(),in.readLong());final long ticks=in.readLong(),policy=in.readLong(),capacity=in.readLong();end(in);
+                        if(!mainLibraryCaller(callerPid) || !OwnedContentJournal.uiPolicy(policy) || ticks<1)
+                            throw new IOException("UI main-role admission refused");
+                        final var holder=new OwnedContentJournal.UiHolder(new OwnedContentJournal.ProcessIdentity(boot,callerPid,ticks),policy);
+                        if(c.uiHolder!=null && (!c.uiHolder.process.boot.equals(boot) || c.uiHolder.process.pid!=callerPid
+                                || c.uiHolder.process.startTicks!=ticks))throw new IOException("UI incarnation changed");
+                        if(c.uiHolder==null && policy!=OwnedContentJournal.UI_SERVICE)throw new IOException("Initial UI owner required");
+                        final var memory=store.reserveUiMemory(holder,capacity);uiMemory.put(memory.id(),memory);
+                        if(c.uiHolder==null)c.uiHolder=holder;
+                        out.writeLong(memory.id());out.writeLong(memory.maximum());
+                    }
+                    case LIBRARY_MEMORY_END -> {
+                        final long id=in.readLong();end(in);final var memory=uiMemory.get(id);
+                        if(memory==null)throw new IOException("Unknown UI memory owner");
+                        memory.closeAfterResourcesRetired();uiMemory.remove(id);
+                    }
+                    case LIBRARY_STATUS -> {end(in);out.writeByte(libraryRecoveryNotice?1:0);}
+                    case LIBRARY_RECOVERY_ACK -> {end(in);libraryRecoveryNotice=false;}
+                    case LIBRARY_DESCRIPTION -> {
+                        final var d=libraryDecision(in);end(in);final var description=library.description(d);
+                        text(out,description.source());text(out,description.author());text(out,description.date());out.writeInt(description.records().size());
+                    }
+                    case LIBRARY_RECORD -> {
+                        final var d=libraryDecision(in);final int ordinal=in.readInt();end(in);final var description=library.description(d);
+                        if(ordinal<0 || ordinal>=description.records().size())throw new IOException("Record ordinal");
+                        final var record=description.records().get(ordinal);out.writeInt(ordinal);out.writeInt(record.isText()?0:1);
+                        if(record.isText())text(out,record.text());else{out.writeInt(record.width());out.writeInt(record.height());}
+                    }
+                    case LIBRARY_BEGIN -> {
+                        final int kind=in.readInt();final long capacity=in.readLong();end(in);
+                        if(kind!=OwnedContentLedger.Kind.RAW_PAGE.ordinal() && kind!=OwnedContentLedger.Kind.SELECTED_POST.ordinal()
+                                && kind!=OwnedContentLedger.Kind.SOURCE_RASTER.ordinal())throw new IOException("Unsupported content kind");
+                        if(kind==OwnedContentLedger.Kind.SOURCE_RASTER.ordinal() && (capacity<1 || capacity>4L*1024*1024))
+                            throw new IOException("Source raster capacity");
+                        final var a=store.reserve(store.operation(),OwnedContentLedger.Kind.values()[kind],capacity);
+                        allocations.put(a.id,a);writers.put(a.id,store.writer(a));out.writeLong(a.id);
+                    }
+                    case LIBRARY_INFO -> {final var a=libraryAllocation(in.readLong());end(in);item(out,library.item(a));}
+                    case LIBRARY_LIST -> {
+                        end(in);final var items=library.list();out.writeInt(items.length);for(final var item:items)item(out,item);
+                    }
+                    case LIBRARY_DERIVE -> {
+                        final var a=libraryAllocation(in.readLong());final int mime=in.readInt(),width=in.readInt(),height=in.readInt();end(in);
+                        if(store.storedIdentity(a,store.operation()).kind!=OwnedContentLedger.Kind.SOURCE_RASTER || (mime!=1 && mime!=2))
+                            throw new IOException("Not a source raster");
+                        final var work=OwnedRasterDerivation.forSource(store,a,mime==1?"image/png":"image/jpeg",width,height);
+                        try {
+                            final var result=work.run();
+                            if(c.dead || request<=c.cancelledRequest || binding!=activeBinding){work.cancel();cleanupHidden();throw new IOException("Raster action cancelled");}
+                            allocations.put(result.derivative.id,result.derivative);item(out,library.item(result.derivative));
+                        }catch(IOException|RuntimeException failed){
+                            try{work.retireFailedWorker();cleanupHidden();}catch(IOException|RuntimeException retained){failed.addSuppressed(retained);}
+                            throw failed;
+                        }
+                    }
+                    case LIBRARY_REVIEW -> {
+                        final var a=libraryAllocation(in.readLong());final long revision=in.readLong();end(in);
+                        final var d=library.review(a,revision,()->c.dead || request<=c.cancelledRequest || binding!=activeBinding);
+                        out.writeLong(d.id.getMostSignificantBits());out.writeLong(d.id.getLeastSignificantBits());out.writeLong(d.revision);
+                        item(out,library.item(a));
+                    }
+                    case LIBRARY_KEEP -> {
+                        final var d=libraryDecision(in);end(in);out.writeLong(library.keep(d));
+                    }
+                    case LIBRARY_INVALIDATE -> {
+                        final var id=new UUID(in.readLong(),in.readLong());end(in);library.invalidate(id);
+                    }
+                    case LIBRARY_DELETE -> {
+                        final var a=libraryAllocation(in.readLong());final long length=in.readLong();final var digest=new byte[32];in.readFully(digest);end(in);
+                        final var current=library.item(a);
+                        if(length!=current.length() || !java.security.MessageDigest.isEqual(digest,current.digest()))throw new IOException("Delete identity changed");
+                        library.delete(a);
+                        if(source!=null && !source.retired && source.allocation==a) {
+                            store.cancel(source.action);source.reader.close();source.retired=true;
+                            cleanupHidden();
+                        }
+                        boolean exists=false;for(final var live:store.allocations())if(live==a)exists=true;
+                        if(!exists)allocations.remove(a.id);
+                    }
+                    case LIBRARY_ABANDON -> {
+                        final long id=in.readLong();end(in);if(id<1)throw new IOException("Invalid pending identity");final var a=allocations.get(id);
+                        if(a==null) {
+                            // Failed/cancelled work may already have durably removed this stage.
+                            // Acknowledging its proven absence grants no Keep/read or new authority.
+                            for(final var live:store.allocations())if(live.id==id)throw new IOException("No owned pending item");
+                            break;
+                        }
+                        if(store.usage(a).kept)throw new IOException("No owned pending item");
+                        if(source!=null && !source.retired && source.allocation==a) {
+                            store.cancel(source.action);source.reader.close();source.retired=true;
+                        }
+                        final var writer=writers.get(id);
+                        if(writer!=null){writer.close();writers.remove(id);}
+                        library.delete(a);
+                        boolean exists=false;for(final var live:store.allocations())if(live==a)exists=true;
+                        if(!exists)allocations.remove(id);
+                    }
+                    case LIBRARY_PIXELS_OPEN -> {
+                        final var d=libraryDecision(in);final int ordinal=in.readInt();end(in);library.openPixels(d,ordinal);
+                        out.writeInt(library.width());out.writeInt(library.height());libraryRow=new int[library.width()];
+                    }
+                    case LIBRARY_PIXELS_ROW -> {
+                        libraryDecision(in);final int y=in.readInt();end(in);
+                        if(libraryRow==null)throw new IOException("No image row arena");library.row(y,libraryRow);
+                        out.writeInt(y);out.writeInt(libraryRow.length);for(final int pixel:libraryRow)out.writeInt(pixel);
+                    }
+                    case LIBRARY_PIXELS_CLOSE -> {
+                        libraryDecision(in);end(in);library.closePixels();if(libraryRow!=null)Arrays.fill(libraryRow,0);libraryRow=null;
+                    }
+                    default -> throw new IOException("Unknown library command");
+                }
+                if(c.dead || request<=c.cancelledRequest || client!=c || binding!=activeBinding) {
+                    library.invalidate();throw new IOException("Library owner retired during work");
+                }
+            }catch(OwnedLibrary.FormatRefused format){error=7;}
+            catch(OwnedContentLedger.Refused refused){error=2+refused.reason.ordinal();}
+            catch(IOException|IllegalArgumentException|IllegalStateException failed){error=1;}
+            final var encoded=new java.io.ByteArrayOutputStream();final var reply=new java.io.DataOutputStream(encoded);
+            c.last=request;c.lastVersion=7;c.lastBody=body.clone();c.lastReply=null;c.lastSourceReply=null;
+            for(final long value:status(c,error,0))reply.writeLong(value);
+            final var payload=error==0?bytes.toByteArray():new byte[0];reply.writeInt(payload.length);reply.write(payload);
+            c.lastLibraryReply=encoded.toByteArray();return c.lastLibraryReply.clone();
         }
         private boolean leaseTransaction(long binding, Parcel data, Parcel reply, int flags,int version) {
             if (reply == null || !synchronousFlags(flags) || Binder.getCallingUid() != Process.myUid()
@@ -411,8 +647,8 @@ public final class OwnedContentService extends Service {
             volatile OwnedContentJournal.Worker registered;
             volatile int pid;
             volatile crypto.crab.app.purl.live.OwnedProcessObserver observer;
-            long last;
-            byte[] lastBody;
+            volatile long last;
+            byte[] lastBody,lastLibraryReply;
             SourceReply lastReply;
             Source selected;
             TransferLease(Client owner,OwnedContentLedger.Allocation allocation,OwnedContentLedger.Operation action,
@@ -604,7 +840,8 @@ public final class OwnedContentService extends Service {
                             throw new IOException("Invalid or busy source open");
                         final long id = in.readLong(), length = in.readLong();
                         final var digest = new byte[32]; in.readFully(digest);
-                        final var allocation = allocations.get(id);
+                        var allocation = allocations.get(id);
+                        if(allocation==null && library!=null && c.uiHolder!=null)allocation=libraryAllocation(id);
                         if (allocation == null || writers.containsKey(id)) throw new IOException("Unknown or unsealed source");
                         final var action = store.operation();
                         final var identity = store.storedIdentity(allocation, action);
@@ -673,11 +910,32 @@ public final class OwnedContentService extends Service {
                     Process.myPid(), s.pendingBytes, s.keptBytes, s.keptItems, s.scopes,
                     s.tombstones, s.recoveryBlocked ? 1 : 0, allocation, c.last};
         }
+        /** Forget only exact identities already durably removed by the Store. This
+         * bookkeeping map grants no physical retirement or reservation release. */
+        private void pruneRemovedAllocations() {
+            final var live=new java.util.HashSet<>(java.util.Arrays.asList(store.allocations()));
+            allocations.values().removeIf(allocation->!live.contains(allocation));
+        }
+        private void cleanupHidden() throws IOException {
+            store.cleanupHidden();pruneRemovedAllocations();
+        }
         private void retire(Client old) {
             if (client != old) return;
             // Exact handle closures run on their original serialized writer thread. Death is cancellation,
             // not cleanup or a capacity release. Any close uncertainty keeps this service fenced.
             boolean failed = false;
+            if(!old.token.isBinderAlive())libraryRecoveryNotice|=store.hasUncommittedLibraryDecision();
+            pruneRemovedAllocations();
+            for(final var memory:new java.util.ArrayList<>(uiMemory.values())) {
+                try {
+                    // Normal explicit closure already retired its resources. A dead binding alone
+                    // cannot refund copied UI bytes while that original process remains alive.
+                    if(old.token.isBinderAlive())throw new IOException("Original UI resources remain owned");
+                    memory.closeAfterProcessRetired();uiMemory.remove(memory.id());
+                }catch(IOException|RuntimeException retained){failed=true;}
+            }
+            if(library!=null)try{library.invalidate();}catch(IOException|RuntimeException retained){failed=true;}
+            if(libraryRow!=null){Arrays.fill(libraryRow,0);libraryRow=null;}
             if (incoming != null) {
                 try { incoming.requestRetirement(); }
                 catch (IOException | RuntimeException retained) { failed = true; }
@@ -706,6 +964,7 @@ public final class OwnedContentService extends Service {
             if (failed) {
                 store.ownerLost(); // Preserve maps/dead client and refuse replacement after uncertain retirement.
             } else {
+                try{cleanupHidden();}catch(IOException|RuntimeException retained){store.ownerLost();return;}
                 writers.clear(); allocations.clear(); source = null;
                 // Fixed source pool remains physically allocated and durably charged for this
                 // Coordinator/store incarnation. Dead-client closure is not pool retirement.

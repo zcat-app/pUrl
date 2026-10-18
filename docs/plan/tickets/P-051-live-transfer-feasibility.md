@@ -14,6 +14,22 @@ design_refs:
 
 # P-051: Establish bounded relay-only live transfer before Android integration
 
+## Current policy — 2026-10-17: P-047 dependency removed
+
+The user approved the optional-scanner policy in current SPEC B-10/B-11/D-4.
+P-047 remains deferred and no longer blocks Send/Receive, supported previews,
+Keep or explicit opaque Save to Downloads. Show **Not scanned** when applicable;
+opaque files still have no preview/extraction/installation/library Keep, and external
+save requires its explicit warning. Future requested scanning must preserve exact
+byte coverage, generation/freshness and distinct failure outcomes.
+
+All existing transport, route/TLS/DNS, immutable storage, parser/raster/retirement,
+publication/UI and independent-review gates remain required. No feature or runtime
+check is passed by this policy change. The separate `codex/p051-wormhole-completion`
+branch/worktree and its shared native/storage sources are preserved; no source or
+worktree update is made here. Older dated scanner-blocker claims below are
+historical and superseded by this policy and current SPEC.
+
 ## Current checkpoint — 2026-10-16
 
 - **Whole combined build passed:** the mechanical Android-test import correction now passed the complete915-method/71-suite JVM run, Java25 compiler membership, debug/test APK assembly, lint and actual DEX/manifest/native inspection. Receipt `.scratch/parallel-send-tor-execution-4/build-rjamprpq/build-result.json`, SHAaf493cf23675684645b4bdd3878d8e18b8b6ca7c04bd28b713bc70100ff35823. Source-built private486 libraries match the inspected four ABIs; public14/raw27 remain unchanged and ordinary native484 outputs are preserved. All resource-event counters zero. This is build evidence, not runtime: the next launcher stopped before creating an emulator because an old Python helper module was cached. Only that launcher import is being corrected; app sources/build results remain unchanged. Six corrected combined runtime methods, ordinary restoration and independent whole-composition review remain pending.
@@ -28,7 +44,7 @@ design_refs:
 - **First actual Tor receive composition passed:** after905 JVM methods (all883 existing plus22 new), actual Java25 diagnostic assembly/lint/artifact inspection passed; build09d8904c. The API36/x86_64/4KiB/current155 method then received32769 bytes through real native Tor/original Client→JNI/Binder/Writer, verified exact physical length/SHA, drained/retired native transport and preserved local pending bytes after authenticated native DisableNetwork. Runtime `.scratch/parallel-receive-tor-validation-2/run-mk1rbb1s/runtime-result.json`, SHA7a497b335d1f9f744098d531a350564645ba981e258117b1feb13b8d99e33095; separate host ACK/core/socket retirement, actual original storage/transfer kernel retirement, package removal and natural guest exit0/no survivors. Memory/PID events zero, socket236 unattributed; no performance/helper/quota claim. Eight existing device methods remain (MAX16MiB, pre-local loss, five CURRENT faults and retained backing/generation), followed by ordinary restoration and independent implementation review. No Send/Receive UI is enabled.
 - **Adverse Tor diagnostics remain failed, with source causes identified:** first run cf5c8d2e incorrectly required an Outcome callback after intentional route cancellation, where original native/Java event fencing suppresses it. The corrected diagnostic retained native retirement, zero-offer, route-fence and missing-completion checks. Its actual retry `.scratch/parallel-receive-tor-validation-2/run-zncd5zll/runtime-result.json` (SHA646f5d10adc32a3fc57c5c8d8feb223433fe959695518e35c87fa3d7c55a8f55) then failed stage103: it passed15000ms to the native AwaitRetired API whose maximum is10000ms. That run also recorded86 memory.high events and is resource-ineligible. The emulator exited naturally; the exact new diagnostic pair remains installed, UID10220/10221, for authenticated next-boot removal. The next diagnostic also corrects both thrown and explicitly serialized Binder exception cases to supported IllegalStateException; neither will claim RemoteException coverage. These are excluded fixture corrections only; no adverse case is accepted or production timer increased. First positive Tor transfer remains a separate pass.
 - **Private Send source/link progress:** staged original-owner facade/JNI implementation passed118 ordinary plus118 race tests. Actual private API generation preserved all27 raw/14 public Java files and verified both Receive/Send cgo declarations. All four ABI/API26 native binaries then linked successfully with all23 required defined symbols, checked file hashes/ELF identities and zero memory/PID events (peak716410880B). Native result `.scratch/parallel-send-native-generation-1/api-zabwizb8/admission/native-build/private-send/result.json`, SHA3a100d04eec26fe626c0cd678dd48ebb2e501a8b673021b6d0d68f137a211ebe; root read-only inspection `.scratch/parallel-send-native-generation-1/api-zabwizb8/admission/native-link-inspection.json`, SHA00671c2a3750d834e2b703aa83fddb461c4b40a02bf4b58947b57c8ec1b2dc14. Outputs remain private; Java885/device sending, ordinary restoration, independent review and adoption have not passed.
-- **Still open:** complete live Send/Receive and preview/library/publication. Mandatory scanner remains user-deferred and dependent UI unavailable. No whole-feature completion or release claim.
+- **Still open:** complete live Send/Receive and preview/library/publication. Scanning is optional and deferred; remaining required implementation/runtime gates still leave the UI unavailable. No whole-feature completion or release claim.
 
 Older dated checkpoints below are historical evidence.
 

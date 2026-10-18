@@ -20,7 +20,10 @@ import static crypto.crab.app.purl.model.OwnedContentLedger.*;
 
 /** Complete bounded accounting generations. No payload strings, paths or admission receipts. */
 final class OwnedContentJournal {
-    static final int LEGACY_MAIN = 1, UNCAPPED_SERVICE = 2, CAPPED_SERVICE = 3, WORKER_SERVICE = 4, TRANSFER_SERVICE = 5, PIXEL_SERVICE = 6, INBOUND_SERVICE = 7;
+    static final int LEGACY_MAIN = 1, UNCAPPED_SERVICE = 2, CAPPED_SERVICE = 3, WORKER_SERVICE = 4, TRANSFER_SERVICE = 5, PIXEL_SERVICE = 6, INBOUND_SERVICE = 7, LIBRARY_SERVICE = 8, UI_SERVICE = 9;
+    // Same v9 holder framing; renderer copies need a different recovery proof from filtered main-only copies.
+    static final long UI_RENDERER_POLICY=0x10009L;
+    static boolean uiPolicy(long value){return value==UI_SERVICE || value==UI_RENDERER_POLICY;}
     private static final long MAGIC = 0x5055524c4f574e31L; // PURLOWN1
     static final int HEADER_BYTES = 104, ENTRY_BYTES = 112, ACTOR_BYTES = 48, DIGEST_BYTES = 32;
     static final int MAX_BYTES = HEADER_BYTES + DIGEST_BYTES
@@ -38,11 +41,15 @@ final class OwnedContentJournal {
     static final int INBOUND_EXTRA_BYTES = 4;
     static final int INBOUND_MAX_BYTES = PIXEL_MAX_BYTES + INBOUND_EXTRA_BYTES;
     static final long INBOUND_CAPACITY = 2L * INBOUND_MAX_BYTES;
+    static final int UI_ACTOR_EXTRA_BYTES = 40;
+    static final int UI_MAX_BYTES = INBOUND_MAX_BYTES + SCOPE_LIMIT * UI_ACTOR_EXTRA_BYTES;
+    static final long UI_CAPACITY = 2L * UI_MAX_BYTES;
+    private static int actorBytes(int version) {return ACTOR_BYTES + (version>=UI_SERVICE?UI_ACTOR_EXTRA_BYTES:0);}
     static long capacity(int version) {
-        return version == INBOUND_SERVICE ? INBOUND_CAPACITY : version == PIXEL_SERVICE ? PIXEL_CAPACITY : version == TRANSFER_SERVICE ? TRANSFER_CAPACITY : version == WORKER_SERVICE ? WORKER_CAPACITY : CAPACITY;
+        return version >= UI_SERVICE ? UI_CAPACITY : version >= INBOUND_SERVICE ? INBOUND_CAPACITY : version == PIXEL_SERVICE ? PIXEL_CAPACITY : version == TRANSFER_SERVICE ? TRANSFER_CAPACITY : version == WORKER_SERVICE ? WORKER_CAPACITY : CAPACITY;
     }
     static int maximum(int version) {
-        return version == INBOUND_SERVICE ? INBOUND_MAX_BYTES : version == PIXEL_SERVICE ? PIXEL_MAX_BYTES : version == TRANSFER_SERVICE ? TRANSFER_MAX_BYTES : version == WORKER_SERVICE ? WORKER_MAX_BYTES : MAX_BYTES;
+        return version >= UI_SERVICE ? UI_MAX_BYTES : version >= INBOUND_SERVICE ? INBOUND_MAX_BYTES : version == PIXEL_SERVICE ? PIXEL_MAX_BYTES : version == TRANSFER_SERVICE ? TRANSFER_MAX_BYTES : version == WORKER_SERVICE ? WORKER_MAX_BYTES : MAX_BYTES;
     }
     // Same fixed four wire arenas, four bounded IPC buffers and both maximum row arrays;
     // parser text/metadata capacities remain independent of selected PNG/package length.
@@ -62,7 +69,7 @@ final class OwnedContentJournal {
         // One borrowed package, selected worker input/JNI bytes and original+fresh full ARGB.
         return Math.addExact(pixelParserBytes(packageLength),Math.addExact(2L*encoded,8L*width*height));
     }
-    private static int workerBytes(int version) { return version == INBOUND_SERVICE ? TRANSFER_WORKER_BYTES + PIXEL_EXTRA_BYTES + INBOUND_EXTRA_BYTES : version == PIXEL_SERVICE ? TRANSFER_WORKER_BYTES + PIXEL_EXTRA_BYTES : version == TRANSFER_SERVICE ? TRANSFER_WORKER_BYTES : WORKER_BYTES; }
+    private static int workerBytes(int version) { return version >= INBOUND_SERVICE ? TRANSFER_WORKER_BYTES + PIXEL_EXTRA_BYTES + INBOUND_EXTRA_BYTES : version == PIXEL_SERVICE ? TRANSFER_WORKER_BYTES + PIXEL_EXTRA_BYTES : version == TRANSFER_SERVICE ? TRANSFER_WORKER_BYTES : WORKER_BYTES; }
     enum WorkerKind { RASTER, TRANSFER, PIXELS, INBOUND }
     enum InboundStage { NONE, CONTROL, ACCEPTED, STAGED }
     enum WorkerPhase { SPAWN_PENDING, REGISTERED, RETIRING, RETIRED }
@@ -132,12 +139,21 @@ final class OwnedContentJournal {
             this.digest = digest.clone(); this.pendingMaximum = pendingMaximum;
         }
     }
+    /** Fixed trusted UI policy, before granting copies; not a scan or user confirmation. */
+    static final class UiHolder {
+        final ProcessIdentity process;final long policy;
+        UiHolder(ProcessIdentity process,long policy){this.process=process;this.policy=policy;}
+    }
     static final class Actor {
         final long id, allocation, operation, generation, thread;
         final int role;
         final boolean cancelled;
-        Actor(long id, long allocation, long operation, long generation, int role, long thread, boolean cancelled) {
-            this.id = id; this.allocation = allocation; this.operation = operation;
+        final UiHolder holder;
+        Actor(long id,long allocation,long operation,long generation,int role,long thread,boolean cancelled) {
+            this(id,allocation,operation,generation,role,thread,cancelled,null);
+        }
+        Actor(long id,long allocation,long operation,long generation,int role,long thread,boolean cancelled,UiHolder holder) {
+            this.holder=holder;this.id = id; this.allocation = allocation; this.operation = operation;
             this.generation = generation; this.role = role; this.thread = thread; this.cancelled = cancelled;
         }
     }
@@ -202,6 +218,10 @@ final class OwnedContentJournal {
         for (final var a : s.actors) {
             out.writeLong(a.id); out.writeLong(a.allocation); out.writeLong(a.operation); out.writeLong(a.generation);
             out.writeInt(a.role); out.writeLong(a.thread); out.writeInt(a.cancelled ? 1 : 0);
+            if(generation.version>=UI_SERVICE) {
+                final var h=a.holder;uuid(out,h==null?new UUID(0,0):h.process.boot);
+                out.writeLong(h==null?0:h.process.pid);out.writeLong(h==null?0:h.process.startTicks);out.writeLong(h==null?0:h.policy);
+            }
         }
         if (s.worker != null) {
             final var w = s.worker;
@@ -214,22 +234,22 @@ final class OwnedContentJournal {
             if(generation.version>=PIXEL_SERVICE) {
                 out.writeInt(w.ordinal);out.writeInt(w.width);out.writeInt(w.height);out.writeInt(w.imageLength);out.write(w.imageDigest);
             }
-            if(generation.version==INBOUND_SERVICE) out.writeInt(w.inboundStage.ordinal());
+            if(generation.version>=INBOUND_SERVICE) out.writeInt(w.inboundStage.ordinal());
         }
         final var body = bytes.toByteArray();
         require(body.length == (generation.version >= WORKER_SERVICE ? WORKER_HEADER_BYTES : HEADER_BYTES)
-                + s.entries.size() * ENTRY_BYTES + s.actors.size() * ACTOR_BYTES + (s.worker == null ? 0 : workerBytes(generation.version)));
+                + s.entries.size() * ENTRY_BYTES + s.actors.size() * actorBytes(generation.version) + (s.worker == null ? 0 : workerBytes(generation.version)));
         out.write(sha256().digest(body)); out.flush();
         require(bytes.size() <= maximum(generation.version)); return bytes.toByteArray();
     }
     static Generation decode(byte[] bytes) throws IOException {
-        require(bytes != null && bytes.length >= HEADER_BYTES + DIGEST_BYTES && bytes.length <= INBOUND_MAX_BYTES);
+        require(bytes != null && bytes.length >= HEADER_BYTES + DIGEST_BYTES && bytes.length <= UI_MAX_BYTES);
         final int bodyLength = bytes.length - DIGEST_BYTES;
         require(MessageDigest.isEqual(sha256().digest(Arrays.copyOf(bytes, bodyLength)),
                 Arrays.copyOfRange(bytes, bodyLength, bytes.length)));
         final var in = new DataInputStream(new ByteArrayInputStream(bytes, 0, bodyLength));
         require(in.readLong() == MAGIC);
-        final int version = in.readInt(); require(version == LEGACY_MAIN || version == UNCAPPED_SERVICE || version == CAPPED_SERVICE || version == WORKER_SERVICE || version == TRANSFER_SERVICE || version == PIXEL_SERVICE || version == INBOUND_SERVICE);
+        final int version = in.readInt(); require(version == LEGACY_MAIN || version == UNCAPPED_SERVICE || version == CAPPED_SERVICE || version == WORKER_SERVICE || version == TRANSFER_SERVICE || version == PIXEL_SERVICE || version == INBOUND_SERVICE || version == LIBRARY_SERVICE || version == UI_SERVICE);
         final var owner = uuid(in); final var process = uuid(in);
         final var kernel = new ProcessIdentity(uuid(in), in.readLong(), in.readLong());
         final long sequence = in.readLong();
@@ -239,7 +259,7 @@ final class OwnedContentJournal {
         require(workers == 0 || workers == 1);
         require(count >= 1 && count <= ALLOCATION_LIMIT && actors >= 0 && actors <= SCOPE_LIMIT);
         require(bodyLength == (version >= WORKER_SERVICE ? WORKER_HEADER_BYTES : HEADER_BYTES)
-                + count * ENTRY_BYTES + actors * ACTOR_BYTES + workers * workerBytes(version));
+                + count * ENTRY_BYTES + actors * actorBytes(version) + workers * workerBytes(version));
         final var entries = new ArrayList<Entry>(count);
         final var scopes = new ArrayList<Actor>(actors);
         for (int i = 0; i < count; i++) {
@@ -255,7 +275,13 @@ final class OwnedContentJournal {
             final long id = in.readLong(), allocation = in.readLong(), operation = in.readLong(), generation = in.readLong();
             final int role = in.readInt(); final long thread = in.readLong(); final int cancelled = in.readInt();
             require(cancelled == 0 || cancelled == 1);
-            scopes.add(new Actor(id, allocation, operation, generation, role, thread, cancelled == 1));
+            UiHolder holder=null;
+            if(version>=UI_SERVICE) {
+                final var boot=uuid(in);final long pid=in.readLong(),ticks=in.readLong(),policy=in.readLong();
+                if(pid==0){require(boot.equals(new UUID(0,0)) && ticks==0 && policy==0);}
+                else holder=new UiHolder(new ProcessIdentity(boot,pid,ticks),policy);
+            }
+            scopes.add(new Actor(id,allocation,operation,generation,role,thread,cancelled==1,holder));
         }
         Worker worker = null;
         if (workers == 1) {
@@ -273,7 +299,7 @@ final class OwnedContentJournal {
                 final var imageDigest=new byte[32];in.readFully(imageDigest);
                 worker=worker.pixels(ordinal,width,height,imageLength,imageDigest);
             }
-            if(version==INBOUND_SERVICE) {
+            if(version>=INBOUND_SERVICE) {
                 final int stage=in.readInt();require(stage>=0 && stage<InboundStage.values().length);
                 worker=worker.inbound(InboundStage.values()[stage],worker.output,worker.length,worker.digest());
             }
@@ -284,7 +310,7 @@ final class OwnedContentJournal {
     }
     private static void validate(Generation g) throws IOException {
         require(g != null && (g.version == LEGACY_MAIN || g.version == UNCAPPED_SERVICE || g.version == CAPPED_SERVICE
-                || g.version == WORKER_SERVICE || g.version == TRANSFER_SERVICE || g.version == PIXEL_SERVICE || g.version == INBOUND_SERVICE)
+                || g.version == WORKER_SERVICE || g.version == TRANSFER_SERVICE || g.version == PIXEL_SERVICE || g.version == INBOUND_SERVICE || g.version == LIBRARY_SERVICE || g.version == UI_SERVICE)
                 && g.owner != null && g.process != null && g.sequence > 0);
         require(g.kernel != null && g.kernel.boot != null && g.kernel.pid > 0 && g.kernel.startTicks > 0);
         final var s = g.state;
@@ -301,16 +327,18 @@ final class OwnedContentJournal {
         for (final var e : s.entries) {
             identity(ids, e.id, "allocation", s.nextIdentity, false);
             operation(ids, operations, e.operation, e.generation, (e.flags & 128) != 0, s.nextIdentity);
-            require(e.kind >= 0 && e.kind < Kind.values().length && (e.flags & ~2047) == 0);
+            require(e.kind >= 0 && e.kind < Kind.values().length && (e.flags & ~(g.version >= LIBRARY_SERVICE ? 4095 : 2047)) == 0);
             require(e.charged >= 0 && e.actual >= 0 && e.actual <= e.charged && e.digest.length == DIGEST_BYTES);
             final var kind = Kind.values()[e.kind];
             require(g.version >= TRANSFER_SERVICE || kind != Kind.TRANSFER_SCRATCH);
             require(e.charged <= (kind.payload ? ITEM_LIMIT : PENDING_LIMIT));
             require(g.version>=PIXEL_SERVICE || (kind!=Kind.RASTER_WORKSPACE && kind!=Kind.PIXEL_WORKSPACE && kind!=Kind.PIXEL_PLANE));
-            require(g.version==INBOUND_SERVICE || (kind!=Kind.INBOUND_WORKSPACE && kind!=Kind.INBOUND_QUARANTINE));
+            require(g.version>=INBOUND_SERVICE || (kind!=Kind.INBOUND_WORKSPACE && kind!=Kind.INBOUND_QUARANTINE));
             require(e.pendingMaximum >= 0 && e.pendingMaximum <= e.charged - e.actual);
             final boolean writer = (e.flags & 1) != 0, sealed = (e.flags & 2) != 0, retained = (e.flags & 4) != 0;
             final boolean infra = (e.flags & 256) != 0, opened = (e.flags & 512) != 0;
+            require((e.flags & 2048) == 0 || (retained && sealed
+                    && (kind == Kind.SELECTED_POST || kind == Kind.RAW_PAGE)));
             require(!opened || (writer && e.device >= 0 && e.inode > 0));
             require(opened || (e.device == 0 && e.inode == 0));
             require(!sealed || (writer && opened && e.actual == e.charged && e.pendingMaximum == 0 && (e.flags & 16) == 0));
@@ -355,6 +383,15 @@ final class OwnedContentJournal {
             final var e = entries.get(a.allocation);
             require(e != null && (e.flags & 256) == 0 && a.thread > 0 && a.role >= 0 && a.role < Role.values().length);
             require((e.flags & 1024) == 0);
+            if(a.holder!=null) {
+                final var h=a.holder;
+                require(g.version>=UI_SERVICE && uiPolicy(h.policy) && h.process!=null
+                        && h.process.boot!=null && h.process.boot.version()==4 && h.process.boot.variant()==2
+                        && h.process.boot.equals(g.kernel.boot) && h.process.pid>0 && h.process.pid<=Integer.MAX_VALUE
+                        && h.process.pid!=g.kernel.pid && h.process.startTicks>0
+                        && a.role==Role.CALLBACK.ordinal() && e.kind==Kind.PIXEL_WORKSPACE.ordinal()
+                        && (e.flags&(1|2|4|16|256|512))==0);
+            }
             if (a.role == Role.WRITER.ordinal()) {
                 require(writers.add(a.allocation) && (e.flags & 1) != 0 && (e.flags & 2) == 0);
                 require(a.operation == e.operation && a.generation == e.generation);
@@ -425,7 +462,7 @@ final class OwnedContentJournal {
         }
     }
     private static void validateInbound(Generation g,Worker w,Map<Long,Entry> entries) throws IOException {
-        require(g.version==INBOUND_SERVICE && w.source==0 && w.inboundStage!=null && w.inboundStage!=InboundStage.NONE);
+        require(g.version>=INBOUND_SERVICE && w.source==0 && w.inboundStage!=null && w.inboundStage!=InboundStage.NONE);
         final var control=entries.get(w.copy);
         require(control!=null && control.kind==Kind.INBOUND_WORKSPACE.ordinal()
                 && control.operation==w.operation && control.generation==w.generation

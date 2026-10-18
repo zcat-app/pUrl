@@ -471,24 +471,34 @@ visibly, without claiming full live-post capture support. A failed, cancelled,
 replaced or unsupported source
 cannot publish candidates or silently switch to live content. Preserve B-4 for
 ordinary archive import/display and online Links actions. B-4 format acceptance
-alone is not malware admission. In this new selected-post flow, the exact immutable
-original archive/HTML must complete the separately approved mandatory local scan
-admission before publishing any text/media candidates or candidate preview. Its
-coverage, engine/options/definition/policy generation and freshness requirements are
-selected separately; detection, incomplete, unavailable, error, cancellation or a
-stale result blocks candidate publication. Do not silently apply this new gate to
-ordinary B-4 import/display or its Links list.
+alone is not malware detection. Malware scanning is optional and is not a
+prerequisite for candidate publication, decoding, preview, Keep or Send. No scanner
+engine or definitions are included or selected by this contract; P-047 remains
+deferred. Show **Not scanned** when no scan has completed, including in final review,
+without claiming that validation or sanitization detected malware or made content
+safe. Disclose that malicious content a scanner might detect can remain undetected.
+Ordinary B-4 import/display and its Links list retain their contract.
 
-Bounded structural classification and MIME/data decoding needed to supply original
-and decoded byte sets to the scanner may run in owned quarantine without UI
-publication, scripts, fetching or platform raster decoding. Every original raster/
-decoded part must also have applicable exact-byte admission before any platform
-raster decoder call, including bounds-only probes and thumbnails. An original
-admission result can cover a part only when the approved policy explicitly records
-that part's identity and coverage; do not infer coverage from a benign selected
-image or final package. Recheck exact identities, generation and required freshness
-before candidate publication and each new decode/action. Invalidated work cannot
-publish stale candidates or confirmations.
+Preserve a narrow extension point for a future separately approved local scanner,
+without an always-successful implementation or fabricated scan receipts. A future
+provider must report actual coverage of exact immutable original/decoded/final byte
+identities, engine/options/definitions/policy generation and freshness. A result for
+one part never implicitly covers other parts or the final package. If scanning is
+explicitly requested for an action, detection, incomplete coverage, unavailable
+engine, error, cancellation or stale results block that requested action; never
+silently continue it unscanned. Changed bytes/generation invalidate the result.
+Only a completed scan with no detection and the required coverage can report
+“No threat detected”, with its coverage and without a safety guarantee. No cloud
+scanning or private-content disclosure is authorized.
+
+Bounded structural classification and MIME/data decoding run in owned quarantine
+without UI publication, scripts, fetching or platform raster decoding. Every source
+and decoded raster must pass its applicable format, encoded-size and pixel bounds
+and proven decoder-platform/ownership admission before any platform raster decoder
+call, including bounds-only probes and thumbnails. Scanner absence waives none of
+those checks, raster sanitization or worker/deadline/retirement requirements. Recheck
+exact byte identities and generation before publication and each new decode/action.
+Invalidated work cannot publish stale candidates or confirmations.
 
 Provide native saved-text selection/editing and saved-image selection. Identify
 this as a manually selected snapshot, not an authenticated original post or faithful
@@ -558,9 +568,10 @@ than claim metadata removal. The package contains no original archive or raster
 source bytes. This strips container metadata, not identifying information visible
 inside pixels.
 
-Finish derivation and the separately accepted local scan admission policy before
-publishing the exact final-package preview. Preview decodes the immutable final
-package, showing every ordered text/image record and all metadata natively, without
+Finish derivation and strict final-package validation before publishing the exact
+final-package preview. Apply the optional-scanner policy above when a scan is
+requested. Preview decodes the immutable final package, showing every ordered
+text/image record and all metadata natively, without
 WebView, linkification, external intents, network clients or cookie access. Scrolling
 or accessibility pagination must make all records reviewable; do not use a cropped
 thumbnail as the only image review. Clearly distinguish “Selected post” from
@@ -571,18 +582,18 @@ or treated as a sanitized selected post.
 
 An explicit Send action may hand only that reviewed immutable generation to a
 separately approved delivery flow. Retries never re-extract content or fetch media;
-a changed generation requires review again. Receipt classification, local scan
-admission and strict package validation precede native selected-post preview.
-Unavailable, failed, cancelled or limited mandatory admission blocks that action;
-it does not fall back to cloud scanning or a fresh platform visit. “No threat
-detected” is not a guarantee that text, images or raw archives are safe. This
-amendment selects no scanner coverage, delivery endpoint or recipient discovery.
+a changed generation requires review again. Receipt classification, strict package
+validation and proven decoder/ownership admission precede native selected-post
+preview. Missing or failed required validation blocks the action without a fresh
+platform visit. Apply the optional-scanner policy above and disclose **Not scanned**
+when applicable. This amendment selects no scanner coverage, delivery endpoint or
+recipient discovery.
 
 ### B-11 Explicit short live delivery
 
 Offer **Send live** and **Receive live** for one bounded file between two simultaneously active peers. The initial flow includes Selected posts and Raw saved pages, and distinguishes other received files as opaque. Selected posts can be reviewed locally without visiting the originating platform, loading its resources, invoking its application or accessing an account/cookie store. Their text, pixels and sender-supplied attribution remain unauthenticated. Raw saved pages retain their separate B-4 presentation and B-10 sensitivity warning. A visible, disabled **Receive later** action explains that later receipt is unavailable and both peers must remain active. Preserve later asynchronous delivery as a future choice; implement no relay-storage retention, polling or offline inbox in this flow.
 
-**Starting and confirming.** Send live takes only the exact immutable generation explicitly reviewed and admitted under B-10/D-4. Sending a raw saved page requires its separately labeled exact-byte review and applicable mandatory admission. The sender confirms content class, byte count and the chosen Direct or Tor route before creating a code. Changing bytes, selection, metadata or route invalidates the operation and requires fresh review and a new explicit start. Receive live starts only when the user enters a code, selects/confirms a route and presses Connect; opening the screen creates no network session. No contacts discovery, account, automatic code redemption, background autoaccept or idle transfer listener/daemon is introduced.
+**Starting and confirming.** Send live takes only the exact immutable generation explicitly reviewed and admitted under B-10/D-4. Sending a raw saved page requires its separately labeled exact-byte review and required format/ownership admission, with scan status disclosed under B-10. The sender confirms content class, byte count and the chosen Direct or Tor route before creating a code. Changing bytes, selection, metadata or route invalidates the operation and requires fresh review and a new explicit start. Receive live starts only when the user enters a code, selects/confirms a route and presses Connect; opening the screen creates no network session. No contacts discovery, account, automatic code redemption, background autoaccept or idle transfer listener/daemon is introduced.
 
 Use a fresh **numeric Wormhole nameplate followed by six generated PGP words**, separated by hyphens. The words use the existing cryptographically random generator, never a remembered/human-chosen password or a fixed test code; the nameplate is public and adds no secrecy. The six words provide 48 random password bits under the inspected generator, not a claimed security guarantee. The sender confirms that they are sharing the code privately with the intended friend; the receiver confirms that the entered code came from the intended sender. Any holder of the code may connect: it is not proof of a person's identity. No automatic posting, address-book transmission or default clipboard copy. Codes, plaintext, source URLs and filenames do not enter routine logs/analytics or persistent history. No code is reused after completion, rejection, failure, cancellation or expiry, and there is no automatic rejoin/retry under that code.
 
@@ -596,9 +607,15 @@ Classify the exact received immutable bytes in owned quarantine, without launchi
 
 **What completion means.** Distinguish “Transport acknowledged” from “Received locally”, “Admission complete” and “Kept”. Transport ACK confirms authenticated byte receipt at the transport boundary; it is not durable-storage proof, scanning success, user approval, Keep or permission to open content. The receiver reports Received locally only after exact immutable staging, verification of its staged length and SHA-256 against its own transport-byte receipt, and required successful close/commit writes have their owned receipt. This checks local byte preservation, rather than an unavailable peer-announced digest or proof that the sender accepted ACK. Later storage or admission failure is visible even if the sender has already received ACK. The sender's success text states that the peer acknowledged transport bytes and that this does not prove saving, scanning or Keep. This flow adds no invented scan/Keep acknowledgment to file-v1 and does not require scanning before its transport ACK.
 
-Before native content preview, image decoding, Keep, Send or external publication, require the applicable separately approved mandatory exact-byte local scan policy and validation, including covered parts, engine/options/definitions/policy identity, generation and freshness as B-10 requires. Detection, incomplete coverage, stale result, limits, unavailable engine, error or cancellation blocks the dependent action. Show actual coverage and “No threat detected” without a safety guarantee. No cloud scanning, platform revisit or arbitrary user override substitutes for the gate. ClamAV/LibreAV remain deferred; no scanner policy or coverage is selected by this amendment, so dependent new user-content flows remain unavailable until that policy and its implementation gates pass.
+Before native content preview, image decoding, Keep, Send or external publication,
+require the applicable exact-byte format, bounds, immutable-storage and proven
+renderer/worker-retirement validation. Malware scanning follows B-10's optional
+policy; P-047/ClamAV/LibreAV remain deferred and do not block these workflows by their
+absence. Show **Not scanned** when applicable. A future explicitly requested scan
+cannot silently fail open or substitute a cloud service or platform revisit. This
+policy removes only the mandatory antivirus dependency, not the other enablement gates.
 
-After admission, show the complete native Selected-post preview or separate fixed-policy Raw-page preview, with **Keep** and **Delete** on that exact decision. Neither receiving nor ACK creates a library item. Keep follows D-4's complete, immutable, atomic, one-decision publication; Delete follows its invalidation and owned retirement/cleanup rules. No automatic opening/import, platform visit, URL linkification, external intent or timeout Keep occurs. Later deliberate Links actions remain subject to B-4 and the selected-post preview remains inert. Opaque bytes offer only Delete and a separately explicit **Save to Downloads** action: after applicable mandatory admission, copy to a user-selected new destination, without overwrite or private-library Keep. Cancellation returns to the same owned pending decision; partial write/failed close is reported and never represented as a successful save.
+After admission, show the complete native Selected-post preview or separate fixed-policy Raw-page preview, with **Keep** and **Delete** on that exact decision. Neither receiving nor ACK creates a library item. Keep follows D-4's complete, immutable, atomic, one-decision publication; Delete follows its invalidation and owned retirement/cleanup rules. No automatic opening/import, platform visit, URL linkification, external intent or timeout Keep occurs. Later deliberate Links actions remain subject to B-4 and the selected-post preview remains inert. Opaque bytes offer only Delete and a separately explicit **Save to Downloads** action: after required byte-preservation/storage admission and an explicit warning when **Not scanned**, copy to a user-selected new destination, without overwrite or private-library Keep. Do not automatically open or install the external copy; another application may process malicious content if the user later opens it. Cancellation returns to the same owned pending decision; partial write/failed close is reported and never represented as a successful save.
 
 **Lifetime and ownership.** Apply a five-minute absolute transport-session deadline starting at sender code allocation/receiver Connect, a 60-second no-progress I/O deadline and at most 60 seconds for the offer decision, all within the absolute deadline. Display expiry and Cancel throughout waiting/transfer; these are selected product limits, not inferred host timings. Expiry, Cancel, back/explicit exit, peer decline, route loss or connection failure fences publication, closes admitted connections and requests owned worker retirement without fallback, automatic retry, resend, platform capture or provider replay. Already delivered bytes cannot be retracted. Rotation retains only the same process-owned decision/operation; owner-process loss never resumes it automatically. After receipt, transport retires while the pending local decision remains governed by D-4; no transport connection waits for Keep or scanning.
 
@@ -667,11 +684,11 @@ listener is added. Coming back after process loss never resumes a transfer.
 
 This amendment enables no user-content flow by itself. Android trust, public
 service interoperability, actual Direct/Tor routing and lifetime/storage/resource
-evidence, compatibility, and mandatory exact-byte scanner admission remain required.
-ClamAV/LibreAV are deferred. A missing gate keeps the affected flow visibly
-unavailable; custom configuration supplies no scanner bypass or safety guarantee.
+evidence and compatibility remain required. ClamAV/LibreAV are deferred optional
+work under B-10. A missing required non-scanner gate keeps the affected flow visibly
+unavailable; custom configuration supplies no validation bypass or safety guarantee.
 
-Enable this flow only after the remaining Android Java/native/API26/current-Android/ABI/page-size and lifecycle/resource evidence; owned immutable source/staging/local receipt and provider retirement; route/TLS/operator/native Tor/DNS and outstanding adverse-transfer evidence; and mandatory scanner/publication admission. Host approvals are insufficient. A missing prerequisite leaves the affected new flow visibly unavailable; it does not replace the requested Selected-post capability with a weaker opaque-download-only feature.
+Enable this flow only after the remaining Android Java/native/API26/current-Android/ABI/page-size and lifecycle/resource evidence; owned immutable source/staging/local receipt and provider retirement; route/TLS/operator/native Tor/DNS and outstanding adverse-transfer evidence; and required validation/publication admission. Scanning is optional under B-10. Host approvals are insufficient. A missing prerequisite leaves the affected new flow visibly unavailable; it does not replace the requested Selected-post capability with a weaker opaque-download-only feature.
 
 ### B-12 Embedded I2P lifetime, resource and naming
 
@@ -793,8 +810,8 @@ preservation, localized UI/consent reachability and resource measurement. Prove
 API26/current Android and actual supported ABIs/page sizes before claiming them;
 diagnostic API36/x86_64/4KiB success is insufficient. Distribution separately
 requires source/artifact/notice/license admission. Archive I2P extensions have
-their own B-4 gates. Existing selected-post, scanner and live-delivery gates remain
-independent; this amendment does not enable them or waive their admission rules.
+their own B-4 gates. Existing selected-post and live-delivery gates, plus any future explicitly requested
+scanner admission, remain independent; this amendment does not enable them or waive their admission rules.
 
 ### B-13 Shared viewer route and network status
 
@@ -955,8 +972,8 @@ the kept library has a256 MiB/128-item cap. Individual raw archives and selected
 packages have a16 MiB cap. Thumbnail cache has an8 MiB cap within the pending budget.
 Deletion-pending bytes continue to count until actually removed. Storage exhaustion
 or failed reservation refuses new work visibly and never evicts kept items.
-Scanner engine/definitions use a separately documented budget; private payload
-scanner scratch remains charged to the pending-content cap.
+Any future optional scanner engine/definitions require a separately documented
+budget; its private payload scratch remains charged to the pending-content cap.
 
 The common pending owner accounts for all new content classes: receive framing/
 plaintext/opaque bytes, immutable archive inputs, decoded MIME/data-image stages,
@@ -981,7 +998,7 @@ Cleanup touches only the app's generated owned paths, never original provider fi
 external user documents, unrelated cache/files or kept items. Failed deletion stays
 journaled and charged; startup retries owned abandoned-stage cleanup without replay.
 
-Keep opaque received bytes distinct: no package/archive preview, extraction, installation or library Keep. B-11 permits only explicitly requested, applicable-scan-admitted Save to Downloads into a user-selected new destination. A partial external write or failed close is reported; private pending bytes remain owned until retirement or an explicit discard. Website downloads continue to use the archive-only contract. B-11 governs this selected bounded live-delivery flow; later/asynchronous storage and other delivery/framing flows remain pending separate approval.
+Keep opaque received bytes distinct: no package/archive preview, extraction, installation or library Keep. B-11 permits only explicitly requested Save to Downloads into a user-selected new destination after required storage/byte validation and an explicit warning when **Not scanned**. Scanning follows B-10's optional policy; no preview, automatic opening or installation is authorized. A partial external write or failed close is reported; private pending bytes remain owned until retirement or an explicit discard. Website downloads continue to use the archive-only contract. B-11 governs this selected bounded live-delivery flow; later/asynchronous storage and other delivery/framing flows remain pending separate approval.
 
 ### U-1 Language choice
 

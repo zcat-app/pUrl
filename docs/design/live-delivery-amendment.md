@@ -1,5 +1,13 @@
 # Accepted live-delivery amendment — P-051
 
+> **2026-10-17 policy update:** The user approved keeping P-047 deferred and
+> removing mandatory malware scanning from P-048/P-051 dependencies. Current
+> [SPEC B-10](../SPEC.md#b-10-explicit-selected-post-snapshots), B-11 and D-4 now
+> govern optional future scanning, **Not scanned** disclosure and unchanged
+> structural/raster/ownership gates. The historical proposal/accepted text below
+> is preserved for its original review identity; its mandatory-scan clauses are
+> superseded. This update enables no unfinished implementation.
+
 The user explicitly approved the exact revised proposal on 2026-10-10 after fresh
 Astra/medium independent review. Adopted in SPEC B-11 and the D-4 final paragraph.
 This selects conditional behavior and limits; implementation/enabling gates remain open.

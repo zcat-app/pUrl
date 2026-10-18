@@ -19,19 +19,23 @@ final class ArchiveLinksController {
     private final BooleanSupplier interactive;
     private final Consumer<String> open;
     private final boolean tor;
+    private final View links;
+    private final TextView status;
     private ArchiveDocument document;
     private AlertDialog dialog;
     private long generation;
 
     ArchiveLinksController(Activity activity, boolean tor, BooleanSupplier interactive, Consumer<String> open) {
+        this(activity,tor,interactive,open,activity.findViewById(R.id.archive_links),activity.findViewById(R.id.archive_links_status));
+    }
+    ArchiveLinksController(Activity activity,boolean tor,BooleanSupplier interactive,Consumer<String> open,View links,TextView status) {
         this.activity = activity; this.tor = tor; this.interactive = interactive; this.open = open;
-        activity.findViewById(R.id.archive_links).setOnClickListener(v -> show());
+        this.links=links;this.status=status;links.setOnClickListener(v -> show());
     }
 
     void replace(ArchiveDocument next) {
         dismiss(); document = next;
-        activity.findViewById(R.id.archive_links).setEnabled(next != null);
-        TextView status = activity.findViewById(R.id.archive_links_status);
+        links.setEnabled(next != null);
         if (next == null) status.setText(R.string.archive_links_none_loaded);
         else if (next.index.state != ArchiveDocument.IndexState.READY) status.setText(stateMessage(next.index.state));
         else status.setText(activity.getString(R.string.archive_links_count, next.index.links.size(),

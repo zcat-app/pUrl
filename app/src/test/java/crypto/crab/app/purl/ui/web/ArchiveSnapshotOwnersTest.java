@@ -275,6 +275,257 @@ public class ArchiveSnapshotOwnersTest {
         }
     }
 
+    @Test public void exportSealsExactBytesWithoutAClaimedRendererOrSecondPublication() throws Exception {
+        try (Harness h = harness(Files::delete)) {
+            final var candidate = h.owners.reserve();
+            final var ready = h.publish(candidate, "export");
+            assertThrows(IOException.class, ready::commit); // No renderer load was issued.
+            assertFalse(ready.reader.claimTransfer());
+            final var exported = ready.sealForExport();
+            assertSame(ready.snapshot, exported.snapshot);
+            assertThrows(IOException.class, ready::sealForExport);
+            assertThrows(IOException.class, ready::commit);
+            assertFalse(ready.reader.attach());
+            ready.close(); h.owners.cancel(candidate); h.drain();
+            assertEquals(1, h.owners.status().owners);
+            assertEquals(0, h.owners.status().readers);
+            assertArrayEquals(html("export"), Files.readAllBytes(exported.snapshot.file.toPath()));
+            assertEquals("https://owned.invalid/export", exported.snapshot.document.index.links.get(0).url);
+
+            final var otherNamespace = new ArchiveSnapshotNamespace(temporary.newFolder().getCanonicalFile(), true);
+            final var other = new ArchiveSnapshotOwners(otherNamespace, Files::delete, h.preparation, h.cleanup);
+            try {
+                assertThrows(IOException.class, () -> other.prepareTransferReader(exported));
+                other.retire(exported); h.drain();
+                assertTrue(exported.snapshot.file.exists());
+            } finally { other.close(); h.drain(); other.shutdownIfComplete(); }
+
+            h.owners.retire(exported); h.drain();
+            assertFalse(exported.snapshot.file.exists()); assertEquals(0, h.owners.status().owners);
+        }
+    }
+
+    @Test public void retiringExportWaitsForOriginalTransferStreamFinally() throws Exception {
+        try (Harness h = harness(Files::delete)) {
+            final var ready = h.publish(h.owners.reserve(), "held-export");
+            final var exported = ready.sealForExport(); h.drain();
+            final var request = h.owners.prepareTransferReader(exported);
+            assertNull(request.take()); h.preparation.run(); h.drain();
+            final var reader = request.take(); assertNotNull(reader);
+            assertFalse(reader.attach()); assertTrue(reader.claimTransfer()); assertFalse(reader.claimTransfer());
+            final var reading = new CountDownLatch(1); final var unwind = new CountDownLatch(1);
+            final var failure = new AtomicReference<Throwable>();
+            final Thread provider = new Thread(() -> {
+                try (final var input = new java.io.FileInputStream(reader.snapshot().file)) {
+                    assertEquals('<', input.read()); reading.countDown();
+                    if (!unwind.await(5, TimeUnit.SECONDS)) throw new IOException("Fixture timeout");
+                    assertArrayEquals(java.util.Arrays.copyOfRange(html("held-export"), 1, html("held-export").length),
+                            input.readAllBytes());
+                } catch (Throwable error) { failure.set(error); }
+                finally { reader.close(); }
+            }, "owned-export-provider");
+            provider.start();
+            try {
+                assertTrue(reading.await(5, TimeUnit.SECONDS));
+                h.owners.retire(exported); h.drain();
+                assertTrue(exported.snapshot.file.exists());
+                assertEquals(1, h.owners.status().owners); assertEquals(1, h.owners.status().readers);
+                assertThrows(IOException.class, () -> h.owners.prepareTransferReader(exported));
+                assertThrows(IOException.class, h.owners::shutdownIfComplete);
+            } finally { unwind.countDown(); provider.join(5000); }
+            assertFalse(provider.isAlive()); assertNull(failure.get());
+            h.drain(); assertFalse(exported.snapshot.file.exists());
+            assertEquals(0, h.owners.status().owners);
+        }
+    }
+
+    @Test public void cancelledLateExportReadAndSequentialRetryKeepOriginalCleanupCharged() throws Exception {
+        try (Harness h = harness(Files::delete)) {
+            final var exported = h.publish(h.owners.reserve(), "retry-export").sealForExport(); h.drain();
+            final var cancelled = h.owners.prepareTransferReader(exported);
+            cancelled.close(); assertThrows(IOException.class, () -> h.owners.prepareTransferReader(exported));
+            h.preparation.run(); assertNull(cancelled.take());
+            assertThrows(IOException.class, () -> h.owners.prepareTransferReader(exported));
+            h.drain(); assertEquals(0, h.owners.status().readers);
+            final var next = h.owners.prepareTransferReader(exported); h.preparation.run(); h.drain();
+            final var reader = next.take(); assertNotNull(reader); assertNull(next.take());
+            next.close(); assertTrue(reader.claimTransfer());
+            assertThrows(IOException.class, () -> h.owners.prepareTransferReader(exported));
+            try (final var input = new java.io.FileInputStream(reader.snapshot().file)) {
+                assertArrayEquals(html("retry-export"), input.readAllBytes());
+            } finally { reader.close(); }
+            assertThrows(IOException.class, () -> h.owners.prepareTransferReader(exported));
+            h.drain(); assertEquals(0, h.owners.status().readers); assertTrue(exported.snapshot.file.exists());
+            final var last = h.owners.prepareTransferReader(exported); h.preparation.run();
+            last.close(); h.owners.retire(exported); h.drain();
+            assertNull(last.take()); assertFalse(exported.snapshot.file.exists());
+        }
+    }
+
+    @Test public void rendererPublicationCannotBeSubstitutedWithExportAuthority() throws Exception {
+        try (Harness h = harness(Files::delete)) {
+            final var ready = h.publish(h.owners.reserve(), "renderer");
+            assertTrue(ready.reader.attach());
+            assertThrows(IOException.class, ready::sealForExport);
+            assertFalse(ready.reader.claimTransfer());
+            final var committed = ready.commit();
+            assertThrows(IOException.class, ready::sealForExport);
+            h.owners.retire(committed); h.drain(); assertTrue(committed.snapshot.file.exists());
+            ready.reader.close(); h.drain(); assertFalse(committed.snapshot.file.exists());
+        }
+    }
+
+    @Test public void cancelledWorkerAwaitRefusesBeforeLatePreparationAndReclaimsOriginalLease() throws Exception {
+        try (Harness h = harness(Files::delete)) {
+            final var exported = h.publish(h.owners.reserve(), "await").sealForExport(); h.drain();
+            final var request = h.owners.prepareTransferReader(exported);
+            final var pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+            final var started = new CountDownLatch(1);
+            try {
+                final var waiting = pool.submit(() -> { started.countDown(); return request.await(); });
+                assertTrue(started.await(2, TimeUnit.SECONDS));
+                assertThrows(java.util.concurrent.TimeoutException.class, () -> waiting.get(100, TimeUnit.MILLISECONDS));
+                request.close();
+                final var refused = assertThrows(java.util.concurrent.ExecutionException.class,
+                        () -> waiting.get(2, TimeUnit.SECONDS));
+                assertTrue(refused.getCause() instanceof IOException);
+                assertTrue("Original preparation still owns its finite slot", h.owners.status().preparationBusy);
+                h.preparation.run(); h.drain();
+                assertNull(request.take()); assertEquals(0, h.owners.status().readers);
+                final var next = h.owners.prepareTransferReader(exported); h.preparation.run(); h.drain();
+                final var reader = next.await(); assertTrue(reader.claimTransfer());
+                assertNull(next.take()); assertThrows(IOException.class, next::await);
+                try (final var input = new java.io.FileInputStream(reader.snapshot().file)) {
+                    assertArrayEquals(html("await"), input.readAllBytes());
+                } finally { reader.close(); }
+                h.drain(); h.owners.retire(exported); h.drain();
+            } finally {
+                request.close(); h.owners.retire(exported);
+                pool.shutdownNow(); assertTrue(pool.awaitTermination(2, TimeUnit.SECONDS));
+            }
+        }
+    }
+
+    @Test public void retirementWakesWorkerAwaitWithoutGrantingThePendingReader() throws Exception {
+        try (Harness h = harness(Files::delete)) {
+            final var exported = h.publish(h.owners.reserve(), "await-stop").sealForExport(); h.drain();
+            final var request = h.owners.prepareTransferReader(exported);
+            final var pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+            final var started = new CountDownLatch(1);
+            try {
+                final var waiting = pool.submit(() -> { started.countDown(); return request.await(); });
+                assertTrue(started.await(2, TimeUnit.SECONDS)); h.owners.retire(exported);
+                final var refused = assertThrows(java.util.concurrent.ExecutionException.class,
+                        () -> waiting.get(2, TimeUnit.SECONDS));
+                assertTrue(refused.getCause() instanceof IOException);
+                assertTrue(exported.snapshot.file.exists());
+                h.preparation.run(); h.drain(); assertNull(request.take());
+                assertFalse(exported.snapshot.file.exists()); assertEquals(0, h.owners.status().owners);
+            } finally {
+                request.close(); h.owners.retire(exported);
+                pool.shutdownNow(); assertTrue(pool.awaitTermination(2, TimeUnit.SECONDS));
+            }
+        }
+    }
+
+    @Test public void exportsAndImportsShareTheOriginalReservationCeiling() throws Exception {
+        try (Harness absent = harness(Files::delete)) {
+            assertThrows(IOException.class, absent.owners::reserveExport);
+            assertEquals(0, absent.owners.status().owners);
+        }
+        final var saved = temporary.newFolder("saved").getCanonicalFile();
+        final var unrelated = saved.toPath().resolve("existing.mht"); Files.writeString(unrelated, "existing saved bytes");
+        try (Harness h = new Harness(namespace(), new ArchiveSnapshotNamespace(saved, true), Files::delete)) {
+            final var admitted = new ArrayList<ArchiveSnapshotOwners.Candidate>();
+            for (int i = 0; i < ArchiveSnapshotOwners.OWNER_LIMIT; i++)
+                admitted.add(i % 2 == 0 ? h.owners.reserve() : h.owners.reserveExport());
+            assertEquals(16, h.owners.status().owners);
+            assertThrows(IOException.class, h.owners::reserve);
+            assertThrows(IOException.class, h.owners::reserveExport);
+            for (final var owner : admitted) h.owners.cancel(owner);
+            h.drain(); assertEquals(0, h.owners.status().owners);
+        }
+        assertEquals("existing saved bytes", Files.readString(unrelated));
+    }
+
+    @Test public void retainedPublicationWaitsForOriginalTransferCleanupAndPreservesExactSavedFile() throws Exception {
+        final var saved = temporary.newFolder("saved").getCanonicalFile();
+        final var result = new AtomicReference<java.io.File>();
+        try (Harness h = new Harness(namespace(), new ArchiveSnapshotNamespace(saved, true), Files::delete)) {
+            final var exported = h.publish(h.owners.reserveExport(), "saved").sealForExport(); h.drain();
+            assertTrue(exported.snapshot.file.toPath().startsWith(saved.toPath()));
+            final var identity = Files.readAttributes(exported.snapshot.file.toPath(),
+                    java.nio.file.attribute.BasicFileAttributes.class).fileKey();
+            final var request = h.owners.prepareTransferReader(exported); h.preparation.run(); h.drain();
+            final var reader = request.take(); assertNotNull(reader); assertTrue(reader.claimTransfer());
+            final var pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+            final var started = new CountDownLatch(1);
+            try {
+                final var publication = pool.submit(() -> { started.countDown(); return h.owners.publishRetained(exported); });
+                assertTrue(started.await(2, TimeUnit.SECONDS));
+                assertThrows(java.util.concurrent.TimeoutException.class, () -> publication.get(100, TimeUnit.MILLISECONDS));
+                try (final var input = new java.io.FileInputStream(reader.snapshot().file)) {
+                    assertArrayEquals(html("saved"), input.readAllBytes());
+                }
+                reader.close(); // Actual streams have closed, but the original lease is not cleaned yet.
+                assertThrows(java.util.concurrent.TimeoutException.class, () -> publication.get(100, TimeUnit.MILLISECONDS));
+                h.drain(); result.set(publication.get(2, TimeUnit.SECONDS)); h.drain();
+                assertEquals(saved, result.get().getParentFile()); assertTrue(result.get().getName().endsWith(".html"));
+                assertEquals(identity, Files.readAttributes(result.get().toPath(),
+                        java.nio.file.attribute.BasicFileAttributes.class).fileKey());
+                assertArrayEquals(html("saved"), Files.readAllBytes(result.get().toPath()));
+                assertFalse(exported.snapshot.file.exists()); assertEquals(0, h.owners.status().owners);
+                assertThrows(IOException.class, () -> h.owners.prepareTransferReader(exported));
+                assertThrows(IOException.class, () -> h.owners.publishRetained(exported));
+            } finally {
+                reader.close(); h.owners.retire(exported); h.drain();
+                pool.shutdownNow(); assertTrue(pool.awaitTermination(2, TimeUnit.SECONDS));
+            }
+        }
+        assertTrue(result.get().isFile()); assertArrayEquals(html("saved"), Files.readAllBytes(result.get().toPath()));
+        try (final var recovery = new ArchiveSnapshotNamespace(saved, true)) {
+            recovery.cleanAbandoned(true); // The saved file is outside every temporary incarnation.
+            assertArrayEquals(html("saved"), Files.readAllBytes(result.get().toPath()));
+        }
+    }
+
+    @Test public void cacheReceiptAndCancelledExportCannotPublishRetainedContent() throws Exception {
+        final var saved = temporary.newFolder("saved").getCanonicalFile();
+        try (Harness h = new Harness(namespace(), new ArchiveSnapshotNamespace(saved, true), Files::delete)) {
+            final var cache = h.publish(h.owners.reserve(), "cache").sealForExport(); h.drain();
+            assertThrows(IOException.class, () -> h.owners.publishRetained(cache));
+            assertTrue(cache.snapshot.file.isFile()); h.owners.retire(cache); h.drain();
+            final var cancelled = h.publish(h.owners.reserveExport(), "cancelled").sealForExport(); h.drain();
+            h.owners.retire(cancelled);
+            assertThrows(IOException.class, () -> h.owners.publishRetained(cancelled));
+            h.drain(); assertFalse(cancelled.snapshot.file.exists());
+            try (final var files = Files.list(saved.toPath())) {
+                assertFalse(files.anyMatch(path -> path.getFileName().toString().startsWith("website-")));
+            }
+        }
+    }
+
+    @Test public void failedExportCleanupRetainsItsSharedAdmissionUntilExplicitRetry() throws Exception {
+        final var saved = temporary.newFolder("saved").getCanonicalFile(); final var refuse = new AtomicBoolean(true);
+        try (Harness h = new Harness(namespace(), new ArchiveSnapshotNamespace(saved, true), path -> {
+            if (refuse.get() && path.getFileName().toString().endsWith(".html")) throw new IOException("Held original export deletion");
+            Files.delete(path);
+        })) {
+            final var exported = h.publish(h.owners.reserveExport(), "held").sealForExport(); h.drain();
+            h.owners.retire(exported); h.drain();
+            assertTrue(exported.snapshot.file.isFile()); assertEquals(1, h.owners.status().owners);
+            assertTrue(h.owners.status().failures > 0);
+            final var others = new ArrayList<ArchiveSnapshotOwners.Candidate>();
+            for (int i = 1; i < ArchiveSnapshotOwners.OWNER_LIMIT; i++) others.add(h.owners.reserve());
+            assertThrows(IOException.class, h.owners::reserveExport);
+            refuse.set(false); h.owners.retryCleanup(); h.drain();
+            assertFalse(exported.snapshot.file.exists());
+            final var newExport = h.owners.reserveExport(); h.owners.cancel(newExport);
+            for (final var other : others) h.owners.cancel(other);
+            h.drain(); assertEquals(0, h.owners.status().owners);
+        }
+    }
+
     private Harness harness(ArchiveSnapshotSession.Deleter deleter) throws IOException { return new Harness(namespace(), deleter); }
     private ArchiveSnapshotNamespace namespace() throws IOException {
         return new ArchiveSnapshotNamespace(temporary.getRoot().getCanonicalFile(), true);
@@ -307,7 +558,11 @@ public class ArchiveSnapshotOwnersTest {
         final Slot preparation = new Slot(), cleanup = new Slot();
         final ArchiveSnapshotOwners owners;
         Harness(ArchiveSnapshotNamespace namespace, ArchiveSnapshotSession.Deleter deleter) {
-            this.namespace = namespace; owners = new ArchiveSnapshotOwners(namespace, deleter, preparation, cleanup);
+            this(namespace, null, deleter);
+        }
+        Harness(ArchiveSnapshotNamespace namespace, ArchiveSnapshotNamespace exports,
+                ArchiveSnapshotSession.Deleter deleter) {
+            this.namespace = namespace; owners = new ArchiveSnapshotOwners(namespace, exports, deleter, preparation, cleanup);
         }
         ArchiveSnapshotOwners.Producer producer(ArchiveSnapshotOwners.Candidate candidate) throws Exception {
             assertTrue(owners.prepareStage(candidate)); preparation.run(); drain(); return owners.awaitProducer(candidate);

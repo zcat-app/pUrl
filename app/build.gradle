@@ -30,7 +30,7 @@ android {
 
     defaultConfig {
         applicationId "crypto.crab.app.purl"
-        minSdk 26
+        minSdk 30
         targetSdk 36
         versionCode 9
         versionName "1.1.1"

@@ -194,6 +194,12 @@ public final class TorController {
 
     public Snapshot snapshot() { return current; }
 
+    /** Main-thread startup observation only; grants no readiness, lease or restart permission. */
+    public boolean hasStarted() {
+        if (Looper.myLooper() != main.getLooper()) throw new IllegalStateException("Main thread required");
+        return started;
+    }
+
     public void addListener(final Listener listener) {
         onMain(() -> {
             if (!listeners.add(listener)) return;

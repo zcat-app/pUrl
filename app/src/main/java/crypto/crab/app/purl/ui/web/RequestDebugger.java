@@ -15,7 +15,23 @@ import java.util.function.BooleanSupplier;
  * never sent or dropped by elapsed time. Waiting happens on request threads, never the UI thread.
  */
 final class RequestDebugger {
-    enum Decision { CONTINUE, DROP }
+    enum Decision { CONTINUE, DROP, UNAVAILABLE }
+
+    /** Fixed eligibility at I2P work admission; never a resource, route or transport-pause grant. */
+    static final class Admission {
+        private final RequestDebugger debugger;
+        private final Object epoch, context;
+        private volatile boolean responseInspected;
+
+        private Admission(final RequestDebugger debugger, final Object epoch, final Object context) {
+            this.debugger = debugger; this.epoch = epoch; this.context = context;
+        }
+        Object context() { return context; }
+
+        /** Remains true after revocation: original eligible work retains its admission/cleanup ownership. */
+        boolean wasEligible() { return epoch != null; }
+        boolean responseWasInspected() { return responseInspected; }
+    }
 
     /** Called (on a request or UI thread) after the queue changed; the UI posts its own refresh. */
     interface Listener { void changed(); }
@@ -27,11 +43,13 @@ final class RequestDebugger {
         /** True at checkpoints after the request was sent: DROP then only discards the response. */
         final boolean sent;
         final long pausedAt;
+        final Admission admission;
         private final BooleanSupplier current;
         private Decision decision;
 
         private Pause(final long request, final String label, final boolean sent, final long pausedAt,
-                      final BooleanSupplier current) {
+                      final BooleanSupplier current, final Admission admission) {
+            this.admission = admission;
             this.request = request;
             this.label = label;
             this.sent = sent;
@@ -49,6 +67,7 @@ final class RequestDebugger {
     private final Listener listener;
     private long nextRequest;
     private boolean pausing;
+    private Object enabledEpoch;
 
     RequestDebugger(final Listener listener) { this.listener = Objects.requireNonNull(listener); }
 
@@ -59,9 +78,34 @@ final class RequestDebugger {
     /** Debug switch on: later checkpoints pause. Off: releases every paused request (as RUN). */
     void setPausing(final boolean enabled) {
         if (enabled) {
-            synchronized (lock) { pausing = true; }
+            synchronized (lock) {
+                if (!pausing) enabledEpoch = new Object();
+                pausing = true;
+            }
             listener.changed();
         } else run();
+    }
+
+    /** Capture before the admitted request's first checkpoint or client/pool allocation. */
+    Admission admit() { return admit(null); }
+    Admission admit(Object context) {
+        synchronized (lock) { return new Admission(this, enabledEpoch, context); }
+    }
+    boolean canPause(Admission admission) {
+        synchronized (lock) { return admission != null && admission.debugger == this && admission.epoch != null
+                && admission.epoch == enabledEpoch && pausing; }
+    }
+
+    /** I2P checkpoints use only their original admission, including response and redirect work. */
+    Decision awaitAdmitted(final Admission admission, final String label, final boolean sent, final long now,
+                           final BooleanSupplier current) throws InterruptedException {
+        return awaitAdmitted(admission, label, sent, now, current, true);
+    }
+
+    Decision awaitAdmitted(final Admission admission, final String label, final boolean sent, final long now,
+                           final BooleanSupplier current, final boolean pauseAvailable) throws InterruptedException {
+        Objects.requireNonNull(admission);
+        return await(admission, label, sent, now, current, admission, pauseAvailable);
     }
 
     /**
@@ -72,16 +116,27 @@ final class RequestDebugger {
     Decision await(final Object owner, final String label, final boolean sent, final long now,
                    final BooleanSupplier current)
             throws InterruptedException {
+        return await(owner, label, sent, now, current, null, true);
+    }
+
+    private Decision await(final Object owner, final String label, final boolean sent, final long now,
+                           final BooleanSupplier current, final Admission admission, final boolean pauseAvailable) throws InterruptedException {
         final Pause pause;
         synchronized (lock) {
+            if (admission != null) {
+                if (admission.debugger != this || !current.getAsBoolean()) return Decision.DROP;
+                if (admission.epoch == null || admission.epoch != enabledEpoch) return Decision.CONTINUE;
+            }
             if (!pausing) return Decision.CONTINUE;
-            if (!current.getAsBoolean()) return Decision.DROP;
+            if (admission == null && !current.getAsBoolean()) return Decision.DROP;
+            if (!pauseAvailable) return Decision.UNAVAILABLE;
             Long order = requestOrder.get(owner);
             if (order == null) {
                 order = nextRequest++;
                 requestOrder.put(owner, order);
             }
-            pause = new Pause(order, label, sent, now, current);
+            pause = new Pause(order, label, sent, now, current, admission);
+            if (admission != null && sent) admission.responseInspected = true;
             int index = 0;
             while (index < paused.size() && paused.get(index).request <= order) index++;
             paused.add(index, pause);
@@ -143,6 +198,7 @@ final class RequestDebugger {
     void run() {
         synchronized (lock) {
             pausing = false;
+            enabledEpoch = null;
             for (final var pause : paused) if (pause.decision == null) pause.decision = Decision.CONTINUE;
             lock.notifyAll();
         }

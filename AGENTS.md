@@ -71,7 +71,8 @@ explicitly changes it.
 
 Use the checked-in Gradle wrapper from the repository root. Current configuration:
 Gradle 9.8.1, AGP 9.4.1, Java 25 source/target, compile SDK 37.1, target SDK 36,
-minimum SDK 26.
+minimum SDK 30 (Android11), approved during P-053. Historical API26 results do not
+establish the new minimum cell; actual API30/current-Android checks remain required.
 Java source compatibility is separate from the JDK that runs Gradle.
 
 Use JDK 25 for Gradle, with an Android SDK configured through `ANDROID_HOME` or an
@@ -200,18 +201,92 @@ all-device/provider support are not established; I2P debugging/archiving extensi
 remain separately gated. See
 `docs/verification/P-046-production-i2p-review/acceptance-evidence.md` for current
 checks, remaining gates and the actual review verdict.
+P-053 uses the later approved API30 minimum, published/shared OkHttp running-clock
+B-12 contract and DNS warning/external-VPN scope. Its current ordinary debugger13
+passes on API30/36; actual API30 owned-I2P Stop/capacity/network/expiry/forms/resource
+epoch cases retain exact source/artifact/retirement evidence. Actual paused screen
+loss, additional API36 I2P composition, current network archive-child completion,
+full fresh Astra/high review and local integration remain open. Read the current
+acceptance map in `docs/plan/tickets/P-053-i2p-follow-ups.md`; historical fork/API26/
+VPN proposals do not override the selected contract. Host-only public peer-cache
+fixture input does not grant Android bootstrap/readiness or permit private data
+copying; see `docs/process/local-testing.md`.
+P-053's branch capture pipeline now seals bounded native bytes before SAF and
+retains a one-use local export receipt across recreation/background route loss.
+The ordinary15-case archive suite and four actual public-Os native ownership
+methods passed on API30/x86_64/4KiB/WebView83. Shared capture admits I2P only with
+the current exact renderer/native lease/route, repeated at dispatch. The ordinary
+opt-in `--i2p-archive` profile passed both exact real-network methods on that cell:
+actual capture, original BACKGROUND retirement, sealed export/offline reopen, plus
+actual parent/reader destruction before an I2P child, explicit Start/Load/Stop,
+original STOP retirement and explicit same-byte local recovery after recreation.
+See `docs/verification/P-053-i2p-archive.md` for exact evidence and remaining adverse/
+provider/Raw/runtime gates. These results do not authorize debugger activation,
+a production VPN or complete DNS-isolation claims. Full P-053 review and main
+integration remain open.
+The separately approved excluded P-053 DNS seed resolver trial uses
+`test-dns-seed.init.gradle`/`--dns-vpn-i2p-seed`, exact original-source pins and one
+worker/fetch/guard/network-bound capability for the literal bootstrap seed.
+Original fresh bootstrap/real page/Stop succeeded on API30/36; only API36/WebView133
+also supplied the required measured page-hint TUN refusals. API30/WebView83's
+missing receipt remains a failed gate. No shipping resolver/dependency, production
+VPN/B-13 approval, all-DNS or original netd-query retirement claim follows. Preserve
+all finite bounds/identity/names, source/artifact evidence, and clean ordinary DEX/
+manifest exclusion after this diagnostic. See P-053 DNS feasibility evidence.
+Expanded original host-send observation is an explicit
+`PURL_DNS_SEED_OBSERVATION=1` option, not an automatic fallback or a requirement for
+separate functional lifecycle cases. Its actual API30 outside controls and fresh
+worker-window seed questions do not replace the missing hint positive, guest UID/
+netd retirement, adverse or production approval gates. Preserve both traced API36
+boot failure and API30 failing hint gate; do not infer containment from silence.
+The excluded `dnsPrefetch`/`test-dns-prefetch.init.gradle` investigation uses only
+an opt-in test-client response filter and synthetic TLS/SOCKS fixtures. Its two
+API36/WebView133 runs reached28 hint/four compatibility receipts but failed final
+fixture health after refusing Google's Autofill endpoint, also seen in the
+unfiltered form baseline. Static-only query suppression is partial; dynamic,
+srcdoc and header hints still emitted A/AAAA. Keep the warning, no shipping hook,
+and ordinary clean DEX/manifest exclusion. Never ignore that failure, allow the
+endpoint or describe the trial as passing complete DNS/website protection. See
+`docs/verification/P-053-dns-prefetch-suppression.md` for exact scope and evidence.
+The in-progress archive-child extension uses the original16-entry expiring launch
+registry for explicit Direct/Tor/I2P policy. Its I2P entry ticket grants no Start,
+naming, readiness or GET and is retained only as an object for configuration
+change. Parent/Raw renderer destruction and coordinator barriers remain required.
+Seven local grant/entry device cases, four route-helper JVM cases and actual
+ordinary parent-to-I2P Start/Load/Stop/local recovery passed on API30. A later7-case
+local class passed pending Cancel/pause/recreate/close, controlled launch failure,
+real proxy-clear completion ordering and four locales. The historical Library UI
+class passed on the API30 guest, including Raw->I2P local entry/cancelled Start,
+original reader retirement and explicit same-byte return/recreation recovery, plus
+existing raster/Raw->Direct/Keep/Delete checks. Current API36 Library13 and
+failed-clear quarantine/late-callback recovery pass; current API30 full13 remains
+interrupted, with both affected Raw label/child-reader singleton checks passing.
+Current network child/runtime and full-goal acceptance remain open. See
+`docs/verification/P-053-archive-children.md`. Do not treat the provisional branch integration
+as full B-4 acceptance or enable a production VPN/debugger from it.
+The provisional Library-list source projection now labels only exact Raw bytes,
+with a bounded original memory reservation, shared parser, enum-only exact-digest
+cache and separate Source unavailable status in all four locales. Seven new JVM
+cases and the full1186-case ordinary JVM suite pass; cold UI and cancellation
+acceptance remain unrun. The explicitly opt-in `PURL_LIBRARY_MEMORY_RECEIPT=1`
+probe is isolated from ordinary suites and requires its exact method/read-only
+owned guest and8192MiB launch floor; see the local runner guide. It investigates
+a possible original MEMORY_BEGIN cancellation/receipt race without changing the
+production service. No allocation is refunded from a cancellation ACK or missing
+client receipt. Preserve original charges until actual retirement is proved.
 P-048's separate raster library source-builds pinned scalar libjpeg-turbo3.1.4.1
 from `vendor/libjpeg-turbo/`, verified/extracted offline by `gradle/jpeg-vendor.gradle`
 using the version catalog and existing NDK. Native compilation uses one job; no
 CMake, downloaded codec binary or additional SDK is needed. Warning-fatal JPEG
 entropy validation runs in the same isolated worker before API28+ ImageDecoder;
 PNG partial-image refusal, fresh pixels and original retirement still apply. This
-is raster validation, with P-047 scanning deferred. The application minimum stays26;
+is raster validation, with P-047 scanning deferred. P-053 raises the application minimum to30;
 private Library requires the complete-decoder API28 capability before main confinement.
 `SelectedPostSourceTest` covers structural extraction from saved HTML/MHT, including
 ambiguous part-base refusal; `ArchiveDocumentTest` preserves ordinary snapshot parsing.
 These parser checks do not verify raster sanitization or product actions.
 P-048's `PrivateLibraryDeviceTest` covers explicit native ranges/edits/order/removal,
+including refusal of retired adapter binds/buttons after selection removal,
 complete final pixels including the4M-pixel image bound and asymmetric EXIF6/8
 baseline/progressive JPEG selection/Keep/reopen, exact Raw saved resources,
 rotation/cancellation/stale confirmations, four locales and Keep/Delete/reopen.
@@ -247,7 +322,8 @@ Tor composition, helpers, quota release, scanners or usable Send/Receive.
 The opt-in `app/src/scannerIsolation/` and `--scanner-isolation` profile (P-047)
 measure passed synthetic descriptors, private pathname/scratch access and actual
 numeric-loopback socket refusal in a non-exported isolated Service. Require the
-selected actual API26/36 x86_64/4KiB cell, descriptor closure and worker retirement.
+selected actual API30/36 x86_64/4KiB cell, descriptor closure and worker retirement.
+Earlier API26 diagnostic results remain historical evidence.
 This does not verify ClamAV, definitions or archive scanning. Never distribute it;
 clean ordinary artifacts and verify diagnostic exclusion after opt-in builds.
 P-036 `DeviceCompatibilityTest` requires explicit SDK/64-bit ABI/process-page
@@ -280,7 +356,12 @@ call does not bound its initial instrumentation idle wait.
 file/content import differences for P-030; it does not verify archive network isolation.
 `ArchiveTransferWorkerTest` and `ArchiveTransferDeviceTest` cover P-031 stream ownership,
 blocked-provider cancellation and admission, lifecycle invalidation, immutable file
-and content staging, cleanup, and real WebView export/roundtrip behavior.
+and content staging, cleanup, and real WebView export/roundtrip behavior. P-053 now
+captures bounded original bytes before the save picker, retains only a sealed
+one-use receipt across recreation, and copies those bytes on the result. The
+15-method ordinary Direct/scripts-off class passed on API30/x86_64/4KiB/WebView83;
+held native callbacks are controlled fixtures. This does not establish I2P export,
+native overflow or other runtime cells. The full P-053 gates remain open.
 `ArchiveLinksProbeTest` and `ArchiveLinksSelectionTest` investigate P-034 bounded
 MHT anchor extraction and native selection against synthetic fixtures. Shared
 `app/src/probeFixtures/` sources belong only to JVM/device tests. Released parser
@@ -353,6 +434,40 @@ This is not broad product coverage.
   GET. Frame/script redirects and final non-GET responses fail with localized
   feedback, as accepted in SPEC B-8. Preserve lifecycle/transport checks and
   never promote an embedded frame into a top-level load.
+- The explicitly approved P-053 B-12 debugger policy uses published OkHttp with
+  shared HTTP1/HTTP2 connections and running original clocks. Immutable I2P admission
+  epochs affect future requests only. Original authenticated worker timing drives
+  the warning/countdown; unknown time is unavailable, and a countdown never decides
+  work. Sixteen logical charges span renderers and old-generation app cleanup,
+  including later retained-body bindings; original producer/binding exit and actual
+  Call/body disposal are required before refund. This is not a complete library/heap
+  bound. Preserve the separate physical/session/generation/Stop barriers. Private
+  pools, exclusive pause receipts and clock exemptions were explicitly removed;
+  do not revive a source-client fork as an assumed prerequisite. The current P-053
+  worktree has actual API30 original-I2P Stop/capacity/expiry/forms/resources/
+  network-loss/screen-off and archive capture/child evidence, plus the current
+  actual API36 TLS/resource/epoch/Stop pass. These are x86_64/4KiB WebView83/133
+  cells with their exact assertion scope; they establish no other ABI/provider
+  or I2P HTTP2 composition. Final ordinary2 assembly/1235 JVM/lint and actual overlay exclusions pass;
+  fresh Astra/high review and local integration remain required. The user's later P-053 DNS
+  decision retains clear warnings and existing B-13 passive VPN/DNS Not tested
+  behavior, leaving the VPN slot to the user. Do not resume VPN-trial extensions,
+  select an engine migration or infer DNS protection from a VPN/provider badge.
+- I2P renderer revocation and successful WebView destruction do not prove client
+  disposal. Keep `I2pClientDisposals` off-main cancellation/idle-pool eviction on its
+  separate single worker; drain the already-owned renderer records without a new
+  per-request queue. Release a renderer member/session only from its exact original
+  successful main completion. Failed/rejected/stuck disposal retains ownership and
+  blocks recovery; never weaken the independent worker/writer/proxy barriers or
+  refund debugger handles from that client receipt. The P-053 correction has actual
+  original-worker API30 Stop and the selected adverse/resource/epoch checks;
+  ordinary debugger13/native-form26 pass on API30 and36 in their recorded provider
+  branches. The separate actual API36 real TLS/resource/epoch/Stop case also
+  passes with original retirement and data preservation. Full independent review
+  and local integration remain required; retain every earlier failed/refused case.
+  Warning layout/presentation verification remains required; recorded diagnostics
+  never become production containment proof. Consult its ticket and the
+  published-client reassessment before relying on historical fork/trial proposals.
 - The request debugger (P-029) never sends or drops a paused request by elapsed time: STEP/DROP
   act on the oldest paused request, RUN or debug off releases all, invalidation cancels, and the
   60-second prompt only asks. Paused requests wait on request threads, never the UI thread.

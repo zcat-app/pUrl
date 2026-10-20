@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="destination_web">Web</string>
+    <string name="destination_onion">Onion service</string>
+    <string name="destination_eepsite">I2P · Eepsite</string>
+    <string name="destination_unknown">Invalid or unsupported destination</string>
+    <string name="destination_source_unavailable">Source unavailable</string>
+    <string name="destination_source_unknown">Unknown source</string>
+    <string name="destination_source_declared">Source: %1$s (declared by saved page; unverified)</string>
+    <string name="destination_offline_snapshot">Offline snapshot</string>
+    <string name="archive_i2p_confirmation">%1$s\n\nRoute: I2P\n\nOpen the dedicated I2P viewer? It makes no connection until you confirm “%2$s”. Then choose “%3$s” to send a fresh GET, which may send ordinary browsing cookies. The fragment may be available to scripts enabled there. This confirmation does not promise safety or anonymity.</string>
+</resources>

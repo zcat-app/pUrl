@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_debug_notice">После включения отладки I2P приостанавливаются только новые запросы. Лимиты соединения и сеанса продолжают действовать во время проверки. После истечения срока ШАГ может завершиться ошибкой; pURL никогда не повторяет и не отправляет запрос из-за прошедшего времени.</string>
+    <string name="i2p_debug_time_unknown">Время соединения недоступно. Это не новый полный срок ожидания.</string>
+    <string name="i2p_debug_session_time">Осталось времени сеанса / поколения I2P: %1$s</string>
+    <string name="i2p_debug_native_time">Время нативного соединения формы недоступно; проверка возможна только до отправки.</string>
+    <string name="i2p_debug_not_connected">Нет соединения: срок соединения ещё не применяется.</string>
+    <string name="i2p_debug_released">Этот запрос освободил соединение; действует только время сеанса / поколения.</string>
+    <string name="i2p_debug_connection_time">Осталось до простоя: %1$s · Осталось активного времени: %2$s</string>
+    <string name="i2p_debug_limit_session">Сеанс / поколение</string>
+    <string name="i2p_debug_limit_active">Активное время соединения</string>
+    <string name="i2p_debug_limit_idle">Простой соединения</string>
+    <string name="i2p_debug_final_seconds">⚠ До наблюдаемого лимита pURL осталось не более пятнадцати секунд. После истечения срока ШАГ может завершиться ошибкой.</string>
+    <string name="i2p_debug_earliest">Ближайший наблюдаемый лимит pURL: %1$s · %2$s</string>
+    <string name="i2p_debug_shared_warning">Другой трафик может обновить срок простоя общего соединения. Сервер или сеть могут закрыть его раньше.</string>
+    <string name="i2p_debug_capacity">Достигнут предел отладки I2P: шестнадцать запросов, включая ожидающую очистку. Запрос не поставлен в очередь и не повторён.</string>
+    <string name="i2p_debug_time_refused">Невозможно проверить этот ответ I2P: текущее время соединения недоступно. Ответ отклонён без повторной попытки.</string>
+    <string name="i2p_debug_response_expired">Проверяемый ответ I2P больше недоступен; срок соединения мог истечь. Соединение не восстановлено, запрос не отправлен повторно.</string>
+</resources>

@@ -18,12 +18,12 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** Test APK only. Gates provider opening and stores only fixed synthetic transfer data. */
+/** Test APK only. Gates provider opening and stores only explicit test-owned transfer data. */
 public final class ArchiveTransferProvider extends ContentProvider {
     static final String AUTHORITY = "crypto.crab.app.purl.test.archive_transfer";
     private volatile CountDownLatch gate = new CountDownLatch(1);
     private final AtomicInteger opened = new AtomicInteger(), closed = new AtomicInteger();
-    static Uri uri(String path) { return Uri.parse("content://" + AUTHORITY + "/" + path); }
+    public static Uri uri(String path) { return Uri.parse("content://" + AUTHORITY + "/" + path); }
     @Override public boolean onCreate() { return true; }
     private String path(Uri uri) {
         if (!AUTHORITY.equals(uri.getAuthority())) throw new IllegalArgumentException();
@@ -31,7 +31,7 @@ public final class ArchiveTransferProvider extends ContentProvider {
         if (!"import".equals(path) && !"blocked".equals(path) && !"export".equals(path)
                 && !"fail-export".equals(path) && !"post".equals(path) && !"raw-links".equals(path)
                 && !"empty".equals(path) && !"ambiguous".equals(path) && !"bad-format".equals(path)
-                && !"post-large".equals(path) && !"raw-http".equals(path) && !"post-jpeg".equals(path)) throw new IllegalArgumentException();
+                && !"raw-i2p-links".equals(path) && !"post-large".equals(path) && !"raw-http".equals(path) && !"post-jpeg".equals(path)) throw new IllegalArgumentException();
         return path;
     }
     @Override public Bundle call(String method, String arg, Bundle extras) {
@@ -77,6 +77,8 @@ public final class ArchiveTransferProvider extends ContentProvider {
                     .replace("https://archive.purl.invalid","http://archive.purl.invalid").getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 case "raw-links"->new String(ArchiveResearchProvider.bytes(true),java.nio.charset.StandardCharsets.UTF_8)
                     .replace("</body>","<a href='https://purl.invalid/fixture'>Online fixture</a></body>").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                case "raw-i2p-links"->new String(ArchiveResearchProvider.bytes(true),java.nio.charset.StandardCharsets.UTF_8)
+                    .replace("</body>","<a href='http://demo.i2p/a?q=1#saved'>I2P fixture</a></body>").getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 case "empty"->"<!doctype html><html><body><script>ignored()</script></body></html>".getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 case "ambiguous"->"<!doctype html><html><body><noscript>Unverified tree</noscript></body></html>".getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 case "bad-format"->new byte[]{0,1,2};

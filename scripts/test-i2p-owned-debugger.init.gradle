@@ -1,0 +1,71 @@
+// Opt-in owned emulator test profile only. Published client resolution is unchanged.
+import groovy.json.JsonSlurper
+import groovy.json.JsonOutput
+import java.security.MessageDigest
+
+def root = gradle.startParameter.currentDir.canonicalFile
+def selected = gradle.startParameter.projectProperties['purlI2pOwnedDebugger'] == 'true'
+def profile = null
+if (selected) {
+    profile = new File(System.getenv('PURL_I2P_DEBUGGER_PROFILE') ?: '').canonicalFile
+    def marker = new File(profile, 'manifest.json')
+    if (!profile.path.startsWith(new File(root, '.scratch').path + File.separator)
+            || java.nio.file.Files.isSymbolicLink(marker.toPath()) || !marker.isFile() || marker.length() > 8192)
+        throw new GradleException('Owned debugger profile required')
+    def manifest = new JsonSlurper().parse(marker)
+    def expected = ['res/xml/viewer_network_security.xml', 'res/raw/p053_owned_debugger_ca.pem',
+                    'assets/p053-owned-debugger.json'] as Set
+    if (manifest.keySet() != (['kind', 'nonce', 'files'] as Set)
+            || manifest.kind != 'p053-owned-debugger' || !(manifest.nonce ==~ /[a-f0-9]{32}/)
+            || !(manifest.files instanceof Map) || manifest.files.keySet() != expected)
+        throw new GradleException('Exact owned debugger profile provenance required')
+    def actual = [] as Set
+    ['res', 'assets'].each { base ->
+        def folder = new File(profile, base)
+        if (!folder.isDirectory()) throw new GradleException('Owned debugger source directory missing')
+        folder.eachFileRecurse { file ->
+            if (java.nio.file.Files.isSymbolicLink(file.toPath())) throw new GradleException('Owned debugger symbolic source')
+            if (file.isFile()) actual.add(profile.toPath().relativize(file.toPath()).toString().replace('\\', '/'))
+        }
+    }
+    if (actual != expected) throw new GradleException('Unexpected owned debugger source member')
+    manifest.files.each { name, sha ->
+        def file = new File(profile, name)
+        if (!file.canonicalPath.startsWith(profile.path + File.separator)
+                || java.nio.file.Files.isSymbolicLink(file.toPath()) || !file.isFile() || file.length() > 16384
+                || !(sha ==~ /[a-f0-9]{64}/)
+                || MessageDigest.getInstance('SHA-256').digest(file.bytes).encodeHex().toString() != sha)
+            throw new GradleException('Owned debugger profile changed: ' + name)
+    }
+}
+gradle.beforeProject { project ->
+    if (project.path == ':app') project.plugins.withId('com.android.application') {
+        project.tasks.register('writeP053OwnedDebuggerClasspath') {
+            dependsOn project.tasks.named('testDebugUnitTest')
+            doLast {
+                def target = new File(project.buildDir, 'p053-owned-debugger/classpath.txt')
+                target.parentFile.mkdirs()
+                def entries = project.tasks.named('testDebugUnitTest').get().classpath.files
+                def noSource = [:]
+                project.rootProject.allprojects.each { owner ->
+                    owner.tasks.matching { it.name == 'processDebugJavaRes' || it.name == 'processDebugUnitTestJavaRes' }.each { task ->
+                        if (task.state.noSource) task.outputs.files.files.each { file ->
+                            noSource[file.canonicalPath] = [task: task.path, state: 'NO-SOURCE']
+                        }
+                    }
+                }
+                def omitted = [:]
+                entries.findAll { !it.exists() }.each { file ->
+                    if (!noSource.containsKey(file.canonicalPath)) throw new GradleException('Missing ordinary host classpath artifact: ' + file)
+                    omitted[file.canonicalPath] = noSource[file.canonicalPath]
+                }
+                target.text = entries.findAll { it.exists() }.collect { it.path }.join(File.pathSeparator)
+                new File(target.parentFile, 'classpath-omitted.json').text = JsonOutput.prettyPrint(JsonOutput.toJson(omitted)) + '\n'
+            }
+        }
+        if (selected) {
+            project.android.sourceSets.debug.res.srcDir new File(profile, 'res')
+            project.android.sourceSets.androidTest.assets.srcDir new File(profile, 'assets')
+        }
+    }
+}

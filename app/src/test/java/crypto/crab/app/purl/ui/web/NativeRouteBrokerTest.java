@@ -49,6 +49,8 @@ public final class NativeRouteBrokerTest {
                 greet(client);
                 domain(client, 1, "EXAMPLE.COM.", 443);
                 assertEquals(0, read(client, 10)[1]);
+                assertEquals(0, broker.observeConnections().length);
+                assertNull(broker.observeConnection(client.getLocalPort(), 0));
                 client.getOutputStream().write(new byte[]{0, (byte) 255, 2, 3});
                 client.shutdownOutput();
                 assertArrayEquals(new byte[]{9, 0, (byte) 255, 8}, read(client, 4));
@@ -604,6 +606,81 @@ public final class NativeRouteBrokerTest {
                 stopped(broker);
             } finally { worker.join(2000); assertFalse(worker.isAlive()); }
         }
+    }
+
+    @Test public void i2pTimerObservationUsesActualElapsedAndIoWithoutResettingActiveClock() throws Exception {
+        try (final var fixture = server(); final var broker = timerBroker(fixture, 4000, 8000)) {
+            long oldIncarnation;
+            try (final var front = client(broker)) {
+                await(() -> broker.activeSessions() == 1);
+                assertNull(broker.observeConnection(front.getLocalPort(), 0));
+                greet(front); domain(front, 1, B32, 80); assertEquals(0, read(front, 10)[1]);
+                try (final var peer = fixture.accept()) {
+                    final var first = broker.observeConnection(front.getLocalPort(), 0); assertNotNull(first);
+                    assertEquals(front.getLocalPort(), first.clientPort); assertTrue(first.incarnation > 0);
+                    oldIncarnation = first.incarnation;
+                    final var batch = broker.observeConnections(); assertEquals(1, batch.length);
+                    assertEquals(first.incarnation, batch[0].incarnation); assertEquals(front.getLocalPort(), batch[0].clientPort);
+                    final long idleDeadline = first.observedAtNanos + first.idleRemainingNanos;
+                    final long activeDeadline = first.observedAtNanos + first.activeRemainingNanos;
+                    Thread.sleep(25);
+                    final var elapsed = broker.observeConnection(front.getLocalPort(), first.incarnation); assertNotNull(elapsed);
+                    assertTrue(elapsed.observedAtNanos > first.observedAtNanos);
+                    assertTrue(elapsed.idleRemainingNanos < first.idleRemainingNanos);
+                    assertTrue(elapsed.activeRemainingNanos < first.activeRemainingNanos);
+                    assertEquals(idleDeadline, elapsed.observedAtNanos + elapsed.idleRemainingNanos);
+                    assertEquals(activeDeadline, elapsed.observedAtNanos + elapsed.activeRemainingNanos);
+                    assertNull(broker.observeConnection(front.getLocalPort(), first.incarnation + 1));
+                    assertNull(broker.observeConnection(0, first.incarnation));
+                    assertNull(broker.observeConnection(front.getLocalPort(), -1));
+                    front.getOutputStream().write(7); assertEquals(7, peer.getInputStream().read());
+                    await(() -> { final var current = broker.observeConnection(front.getLocalPort(), first.incarnation);
+                        return current != null && current.observedAtNanos + current.idleRemainingNanos > idleDeadline; });
+                    final var refreshed = broker.observeConnection(front.getLocalPort(), first.incarnation); assertNotNull(refreshed);
+                    assertEquals(activeDeadline, refreshed.observedAtNanos + refreshed.activeRemainingNanos);
+                }
+            }
+            await(() -> broker.activeSessions() == 0);
+            try (final var replacement = client(broker)) {
+                greet(replacement); domain(replacement, 1, B32, 80); assertEquals(0, read(replacement, 10)[1]);
+                try (final var peer = fixture.accept()) {
+                    assertNull(broker.observeConnection(replacement.getLocalPort(), oldIncarnation));
+                    final var current = broker.observeConnection(replacement.getLocalPort(), 0); assertNotNull(current);
+                    assertTrue(current.incarnation > oldIncarnation);
+                    stopped(broker); assertNull(broker.observeConnection(replacement.getLocalPort(), current.incarnation));
+                    assertEquals(0, broker.observeConnections().length);
+                }
+            }
+        }
+    }
+
+    @Test public void i2pTimerPollingCannotPostponeActualIdleRetirement() throws Exception {
+        try (final var fixture = server(); final var broker = timerBroker(fixture, 150, 3000); final var front = client(broker)) {
+            greet(front); domain(front, 1, B32, 80); assertEquals(0, read(front, 10)[1]);
+            try (final var peer = fixture.accept()) {
+                final var first = broker.observeConnection(front.getLocalPort(), 0); assertNotNull(first);
+                final long idleDeadline = first.observedAtNanos + first.idleRemainingNanos;
+                final long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
+                while (System.nanoTime() < end) {
+                    final var observed = broker.observeConnection(front.getLocalPort(), first.incarnation);
+                    if (observed == null) break;
+                    if (observed.idleRemainingNanos > 0) assertEquals(idleDeadline, observed.observedAtNanos + observed.idleRemainingNanos);
+                    Thread.sleep(5);
+                }
+                assertEquals(-1, front.getInputStream().read());
+                await(() -> broker.activeSessions() == 0);
+                assertNull(broker.observeConnection(front.getLocalPort(), first.incarnation)); stopped(broker);
+            }
+        }
+    }
+
+    private static NativeRouteBroker timerBroker(ServerSocket fixture, int idleMs, long activeMs) throws IOException {
+        return NativeRouteBroker.i2p(new I2pRoutePolicy(1, java.util.Collections.emptyMap()), () -> true,
+                (host, port, owner) -> {
+                    final var socket = new Socket(); final var stream = new NativeRouteUpstream.SocketStream(socket);
+                    if (!owner.own(stream) || !owner.beginConnect()) throw new IOException("Retired");
+                    socket.connect(new InetSocketAddress(loopback(), fixture.getLocalPort()), 1000); return stream;
+                }, new NativeRouteBroker.Limits(1, 1000, idleMs, activeMs, 16384));
     }
 
     private static NativeRouteBroker broker(final boolean tor, final ServerSocket fixture,

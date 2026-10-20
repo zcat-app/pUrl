@@ -13,6 +13,7 @@ import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.ui.web.ViewerNetworkDisplay;
 import crypto.crab.app.purl.ui.web.NativeRouteIdentity;
 import crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator;
+import crypto.crab.app.purl.ui.web.ArchiveOnlineActivity;
 import android.webkit.WebView;
 import android.widget.LinearLayout;
 import android.widget.CheckBox;
@@ -32,11 +33,16 @@ public final class I2pVisitActivity extends WebActivity {
     private I2pController controller;
     private I2pController.Preparation preparation;
     private I2pPreparationAdmission.Owner ownership;
+    private boolean archiveEntryRequired;
+    private ArchiveOnlineActivity.I2pEntry archiveEntry;
     private static final class RetainedOwner {
         final I2pController.Preparation preparation;
         final I2pPreparationAdmission.Owner owner;
-        RetainedOwner(I2pController.Preparation preparation, I2pPreparationAdmission.Owner owner) {
-            this.preparation = preparation; this.owner = owner;
+        final Object archive;
+        final ArchiveOnlineActivity.I2pEntry entry;
+        RetainedOwner(I2pController.Preparation preparation, I2pPreparationAdmission.Owner owner, Object archive,
+                      ArchiveOnlineActivity.I2pEntry entry) {
+            this.preparation = preparation; this.owner = owner; this.archive = archive; this.entry = entry;
         }
     }
     private I2pVisitDestination destination;
@@ -62,6 +68,13 @@ public final class I2pVisitActivity extends WebActivity {
     };
 
     @Override public void onCreate(Bundle savedInstanceState) {
+        archiveEntryRequired = ArchiveOnlineActivity.isArchiveEntry(getIntent());
+        final var retained = getLastCustomNonConfigurationInstance();
+        if (archiveEntryRequired) {
+            if (retained instanceof RetainedOwner value) archiveEntry = value.entry;
+            else if (savedInstanceState == null) archiveEntry = ArchiveOnlineActivity.consumeI2pEntry(getIntent());
+            if (archiveEntry != null && !archiveEntry.matches(getIntent())) archiveEntry = null;
+        }
         super.onCreate(savedInstanceState);
         final LinearLayout controls = findViewById(R.id.i2p_controls_container);
         getLayoutInflater().inflate(R.layout.i2p_visit_activity, controls, true);
@@ -74,7 +87,6 @@ public final class I2pVisitActivity extends WebActivity {
         ((TextView) findViewById(R.id.i2p_visit_destination)).setText(exactUrl == null ? "" : exactUrl);
         destination = I2pVisitDestination.parse(exactUrl);
         controller = I2pController.get();
-        final var retained = getLastCustomNonConfigurationInstance();
         if (retained instanceof RetainedOwner value) { preparation = value.preparation; ownership = value.owner; }
         if (savedInstanceState != null) localRefusal = savedInstanceState.getInt("i2p.localRefusal");
         if (destination == null) localRefusal = R.string.i2p_visit_destination_refused;
@@ -98,6 +110,7 @@ public final class I2pVisitActivity extends WebActivity {
         findViewById(R.id.i2p_visit_load).setOnClickListener(view -> loadPageExplicitly());
         findViewById(R.id.i2p_visit_load).setEnabled(false);
         render(null);
+        if (archiveEntryRequired && archiveEntry == null) finish();
     }
 
     @Override protected void onStart() {
@@ -134,14 +147,19 @@ public final class I2pVisitActivity extends WebActivity {
         if (preparation != null && !isChangingConfigurations()) controller.closeOwner(preparation, ownership, this);
     }
     @Override public Object onRetainCustomNonConfigurationInstance() {
-        return preparation == null ? null : new RetainedOwner(preparation, ownership);
+        final var archive = super.onRetainCustomNonConfigurationInstance();
+        return preparation == null && archive == null && archiveEntry == null ? null
+                : new RetainedOwner(preparation, ownership, archive, archiveEntry);
+    }
+    @Override protected Object archiveRetentionPayload(Object retained) {
+        return retained instanceof RetainedOwner value ? value.archive : null;
     }
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putInt("i2p.localRefusal", localRefusal); super.onSaveInstanceState(state);
     }
 
     private void confirmStart() {
-        if (!visible || !isSafeContext(this) || destination == null || readingNaming || confirmation != null) return;
+        if (!visible || !isSafeContext(this) || !initialEntryAllowed() || destination == null || readingNaming || confirmation != null) return;
         final var observed = controller.preparationSnapshot(preparation);
         if (observed != null && observed.retirement != I2pGenerationOwner.Retirement.COMPLETE) return;
         final var firstIdentity = new CheckBox(this);
@@ -157,7 +175,7 @@ public final class I2pVisitActivity extends WebActivity {
     }
 
     private void startConfirmed(boolean explicitFirstIdentity) {
-        if (!visible || !isSafeContext(this) || destination == null) return;
+        if (!visible || !isSafeContext(this) || !initialEntryAllowed() || destination == null) return;
         final var refusal = controller.startRefusal(this, destination);
         if (refusal != I2pController.StartRefusal.NONE) {
             localRefusal = startReason(refusal); render(controller.preparationSnapshot(preparation)); return;
@@ -275,7 +293,11 @@ public final class I2pVisitActivity extends WebActivity {
     @Override protected boolean isI2pViewer() { return true; }
     @Override protected boolean initialTorSelection() { return false; }
     @Override protected boolean initialEntryAllowed() {
-        return I2pVisitDestination.parse(getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW)) != null;
+        return (!archiveEntryRequired || archiveEntry != null && archiveEntry.matches(getIntent()))
+                && I2pVisitDestination.parse(getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW)) != null;
+    }
+    @Override protected int initialEntryRefusalMessage() {
+        return archiveEntryRequired ? R.string.archive_child_cancelled : super.initialEntryRefusalMessage();
     }
     @Override protected boolean initialNavigationAllowed() { return false; }
     @Override protected NativeRouteIdentity i2pReadyIdentity() throws IOException {
@@ -309,7 +331,7 @@ public final class I2pVisitActivity extends WebActivity {
         }
     }
     @Override protected void authorizeI2pLoad(String exactUrl) throws IOException {
-        if (displayOnly || controller == null || i2pRenderer == null || !exactUrl.equals(controller.consumeLoad(i2pRenderer, exactUrl)))
+        if (!initialEntryAllowed() || displayOnly || controller == null || i2pRenderer == null || !exactUrl.equals(controller.consumeLoad(i2pRenderer, exactUrl)))
             throw new IOException("I2P Load unavailable");
     }
     @Override protected ViewerNetworkDisplay.Stage i2pNetworkStage() {

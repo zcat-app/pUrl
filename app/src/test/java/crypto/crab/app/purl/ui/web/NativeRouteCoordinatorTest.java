@@ -437,6 +437,58 @@ public class NativeRouteCoordinatorTest {
         assertTrue(h.coordinator.releaseI2p(epoch, cohort).matches(reservation));
     }
 
+    @Test public void i2pRetirementOrdersRequireEveryOriginalBarrierBeforeOneUseRelease() {
+        for (final boolean retiredBeforeProbe : new boolean[]{false, true}) {
+            // A provider cannot complete clear before the last renderer releases it.
+            for (final int order : new int[]{0, 1, 2}) {
+                final boolean destroyBeforeProbe = order != 0, clearBeforeProbe = order == 2;
+                final String label = "retiredBeforeProbe=" + retiredBeforeProbe + ",order=" + order;
+                final var h = new Harness(); final var epoch = new Object();
+                final var reservation = h.coordinator.reservePreparation(epoch);
+                final var retired = new java.util.concurrent.atomic.AtomicBoolean();
+                final var cohort = h.coordinator.convertPreparation(epoch, reservation,
+                        NativeRouteIdentity.i2p(epoch, 1, BROKER), () -> true, retired::get);
+                final var renderer = new Object(); final var capture = new Capture();
+                h.coordinator.acquireI2p(renderer, cohort, capture);
+                h.backend.complete(0); h.backend.flush();
+                assertTrue(label, h.coordinator.isRouteReady(renderer, capture.lease));
+                h.coordinator.retireI2p(cohort);
+                assertFalse(label, capture.lease.isCurrent());
+                if (destroyBeforeProbe) h.coordinator.releaseAfterDestroy(renderer);
+                if (clearBeforeProbe) { h.backend.complete(1); h.backend.flush(); }
+                assertNull(label, h.coordinator.releaseI2p(epoch, cohort));
+                assertTrue(label, reservation.isCurrent());
+                assertNull(label, h.coordinator.releasePreparation(epoch, reservation));
+                assertEquals(label, List.of("failed:BUSY"), h.acquireAndFlush(new Object(), DIRECT).events);
+
+                if (retiredBeforeProbe) retired.set(true);
+                h.worker.run(); h.backend.flush();
+                if (!destroyBeforeProbe) {
+                    assertNull(label, h.coordinator.releaseI2p(epoch, cohort));
+                    h.coordinator.releaseAfterDestroy(renderer);
+                }
+                if (!retiredBeforeProbe) {
+                    assertNull(label, h.coordinator.releaseI2p(epoch, cohort));
+                    retired.set(true);
+                    h.coordinator.checkI2pRetirement(cohort); // Rechecks only the retained private object.
+                    h.worker.run(); h.backend.flush();
+                }
+                if (!clearBeforeProbe) {
+                    assertNull(label, h.coordinator.releaseI2p(epoch, cohort));
+                    h.backend.complete(1); h.backend.flush();
+                }
+                final var proof = h.coordinator.releaseI2p(epoch, cohort);
+                assertNotNull(label, proof); assertTrue(label, proof.matches(reservation));
+                assertFalse(label, reservation.isCurrent());
+                assertNull(label, h.coordinator.releaseI2p(epoch, cohort));
+                assertNull(label, h.coordinator.preparationFailure());
+                assertEquals(label, List.of("apply", "clear"), h.backend.calls.stream().map(call -> call.kind).toList());
+                assertEquals(label, 1, capture.events.stream().filter("ready"::equals).count());
+                assertTrue(label, h.worker.tasks.isEmpty()); assertTrue(label, h.brokers.isEmpty());
+            }
+        }
+    }
+
     @Test public void i2pConversionRefusesForeignReservationStaleGenerationAndUnsupportedProviderBeforeEffects() {
         final var h = new Harness(); final var epoch = new Object();
         final var reservation = h.coordinator.reservePreparation(epoch);

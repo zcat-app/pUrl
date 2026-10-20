@@ -40,6 +40,7 @@ public final class I2pPreparationService extends Service {
     private boolean runClaimed, firstReadyClaimed;
     private volatile String observedStage;
     private volatile int brokerPort;
+    private volatile crypto.crab.app.purl.ui.web.NativeRouteBroker observedBroker;
     private long namingGeneration;
     private IBinder admissionBinder;
     private I2pWireTerminalMap terminalMap;
@@ -160,6 +161,10 @@ public final class I2pPreparationService extends Service {
                     catch (java.io.IOException unavailable) { selfRetire(); return false; }
                 }
                 @Override public void stage(String observed) { I2pPreparationService.this.stage(observed); }
+                @Override public void observeBroker(crypto.crab.app.purl.ui.web.NativeRouteBroker broker) {
+                    if (observedBroker != null || broker == null) selfRetire();
+                    observedBroker = broker;
+                }
                 @Override public void engineReady(int port) {
                     brokerPort = port; observedStage = "engine-route-ready"; send(I2pPreparationProtocol.ENGINE_READY);
                 }
@@ -230,6 +235,23 @@ public final class I2pPreparationService extends Service {
         if (kind == I2pPreparationProtocol.STAGE || kind == I2pPreparationProtocol.ENGINE_READY) {
             receipt.putString("stage", observedStage); receipt.putInt("brokerPort", brokerPort);
             receipt.putLong("namingGeneration", namingGeneration);
+            final var broker = observedBroker;
+            if (broker != null) {
+                // Earlier elapsed anchor conservatively subtracts collection/delivery delay.
+                final long at = SystemClock.elapsedRealtime();
+                final var rows = broker.observeConnections();
+                if (rows.length > I2pConnectionTimes.MAX_CONNECTIONS) selfRetire();
+                final var ports = new int[rows.length]; final var ids = new long[rows.length];
+                final var idle = new long[rows.length]; final var active = new long[rows.length];
+                for (int i = 0; i < rows.length; i++) {
+                    ports[i] = rows[i].clientPort; ids[i] = rows[i].incarnation;
+                    idle[i] = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(rows[i].idleRemainingNanos);
+                    active[i] = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(rows[i].activeRemainingNanos);
+                }
+                receipt.putLong("timingAt", at); receipt.putIntArray("timingPorts", ports);
+                receipt.putLongArray("timingIds", ids); receipt.putLongArray("timingIdle", idle);
+                receipt.putLongArray("timingActive", active);
+            }
             final var wire = wireObservation;
             if (wire != null) {
                 receipt.putLong("wireAt", wire.at);

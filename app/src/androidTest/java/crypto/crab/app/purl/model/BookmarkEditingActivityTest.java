@@ -194,6 +194,55 @@ public class BookmarkEditingActivityTest {
         assertSaved(C);
     }
 
+    @Test public void destinationLabelsTrackUnsavedHostsAndRecreationWithoutOpeningAViewer() {
+        seed(A, "source");
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var web = instrumentation.addMonitor(WebActivity.class.getName(), null, true);
+        final var i2p = instrumentation.addMonitor(crypto.crab.app.purl.i2p.I2pVisitActivity.class.getName(), null, true);
+        final var oldLanguage = SharedPreferencesUtils.getAppLanguage(context);
+        final boolean oldTor = SharedPreferencesUtils.isAppUseTor(context);
+        try {
+            assertTrue(SharedPreferencesUtils.setAppUseTor(context, true));
+            for (final var language : new String[]{"en", "cs", "es", "ru"}) {
+                assertTrue(SharedPreferencesUtils.setAppLanguage(context, language));
+                try (final var editor = edit(A)) {
+                    BoundedActivityAction.onActivity(editor, activity -> {
+                        assertLabel(activity, R.string.destination_web);
+                        set(activity, R.id.add_url, "https://site.i2p/");
+                        assertLabel(activity, R.string.destination_eepsite);
+                        set(activity, R.id.add_url,
+                                "https://pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion/page");
+                        assertLabel(activity, R.string.destination_onion);
+                        set(activity, R.id.add_url, "https://example.invalid/site.i2p?host=site.onion");
+                        assertLabel(activity, R.string.destination_web);
+                        set(activity, R.id.add_url, "not a URL");
+                        assertLabel(activity, R.string.destination_unknown);
+                        set(activity, R.id.add_url, "https://site.i2p/");
+                    });
+                    editor.recreate();
+                    BoundedActivityAction.onActivity(editor, activity -> {
+                        assertLabel(activity, R.string.destination_eepsite);
+                        assertEquals("https://site.i2p/", ((EditText) activity.findViewById(R.id.add_url)).getText().toString());
+                    });
+                }
+                assertOriginal(A, "source");
+                assertNull("Typing/recreation cannot save a new bookmark", UrlRecordDao.findByUrl("https://site.i2p/"));
+            }
+            assertEquals("Labels never launch the Web viewer", 0, web.getHits());
+            assertEquals("Labels never launch an I2P visit", 0, i2p.getHits());
+        } finally {
+            instrumentation.removeMonitor(web); instrumentation.removeMonitor(i2p);
+            SharedPreferencesUtils.setAppUseTor(context, oldTor);
+            SharedPreferencesUtils.setAppLanguage(context, oldLanguage);
+        }
+    }
+
+    private static void assertLabel(AddressBookDetailActivity activity, int label) {
+        final TextView destination = activity.findViewById(R.id.address_destination);
+        assertEquals(View.VISIBLE, destination.getVisibility());
+        assertEquals(activity.getString(label), destination.getText().toString());
+    }
+
     @Test public void newDraftStaysNewAcrossRecreationAndRefusesNewlyOccupiedUrl() {
         try (final var editor = ActivityScenario.launch(AddressBookDetailActivity.class)) {
             editor.onActivity(activity -> draft(activity, B));

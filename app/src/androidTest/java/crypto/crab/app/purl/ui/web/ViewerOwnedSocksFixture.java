@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicReference;
 final class ViewerOwnedSocksFixture implements Closeable {
     final AtomicInteger connects = new AtomicInteger();
     private final int allowedPort;
+    private final java.util.function.BiConsumer<String, Integer> refusalObserver;
     private final ServerSocket listener;
     private final Thread acceptor;
     private final Set<Socket> sockets = ConcurrentHashMap.newKeySet();
@@ -29,9 +30,13 @@ final class ViewerOwnedSocksFixture implements Closeable {
     private volatile boolean closed;
 
     ViewerOwnedSocksFixture(String ownedOrigin) throws IOException {
+        this(ownedOrigin, (host, port) -> { });
+    }
+    ViewerOwnedSocksFixture(String ownedOrigin, java.util.function.BiConsumer<String, Integer> refusalObserver) throws IOException {
         URI uri = URI.create(ownedOrigin);
         if (!"127.0.0.1".equals(uri.getHost()) || uri.getPort() < 1) throw new IllegalArgumentException("Owned loopback origin required");
         allowedPort = uri.getPort();
+        this.refusalObserver = java.util.Objects.requireNonNull(refusalObserver);
         listener = new ServerSocket(0, 8, InetAddress.getByAddress(new byte[]{127,0,0,1}));
         acceptor = new Thread(() -> {
             while (!closed) {
@@ -64,7 +69,10 @@ final class ViewerOwnedSocksFixture implements Closeable {
                 host=new String(bytes,StandardCharsets.US_ASCII);
             } else throw new IOException("Numeric fixture refuses address type");
             int port=(read(in)<<8)|read(in);
-            if (!"127.0.0.1".equals(host) || port!=allowedPort) throw new IOException("Request escaped owned origin");
+            if (!"127.0.0.1".equals(host) || port!=allowedPort) {
+                refusalObserver.accept(host, port);
+                throw new IOException("Request escaped owned origin");
+            }
             Socket upstream=new Socket(); sockets.add(upstream);
             try(upstream) {
                 upstream.connect(new InetSocketAddress(InetAddress.getByAddress(new byte[]{127,0,0,1}), allowedPort),3000);

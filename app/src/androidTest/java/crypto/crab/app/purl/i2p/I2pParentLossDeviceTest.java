@@ -41,7 +41,7 @@ public final class I2pParentLossDeviceTest {
         return context().getCodeCacheDir().getCanonicalFile().toPath().resolve("i2p-parent-" + nonce + ".json");
     }
     private static Path root() throws Exception { return context().getNoBackupFilesDir().getCanonicalFile().toPath().resolve("i2p-router-v1"); }
-    private static String hash(byte[] bytes) throws Exception { return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)); }
+    private static String hash(byte[] bytes) throws Exception { return crypto.crab.app.purl.DeviceTestDigest.hex(MessageDigest.getInstance("SHA-256").digest(bytes)); }
     private static String names() throws Exception {
         try (final var session = AndroidI2pNamingFiles.open(context())) {
             final var state = session.refresh(); assertEquals(I2pNamingStore.Status.PRESENT, state.status);

@@ -12,6 +12,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.utils.ViewerDestination;
+import crypto.crab.app.purl.utils.DestinationLabels;
 
 /** Main-thread native link intent, tied to one displayed snapshot and foreground dialog. */
 final class ArchiveLinksController {
@@ -69,7 +70,7 @@ final class ArchiveLinksController {
             String[] labels = new String[selected.index.links.size()];
             for (int i = 0; i < labels.length; i++) {
                 ArchiveDocument.Link link = selected.index.links.get(i);
-                labels[i] = link.label + "\n" + link.url;
+                labels[i] = DestinationLabels.destination(activity, link.url) + "\n" + link.label + "\n" + link.url;
             }
             var adapter = new ArrayAdapter<String>(activity, android.R.layout.simple_list_item_1, labels) {
                 @Override public View getView(int position, View convert, ViewGroup parent) {
@@ -93,16 +94,25 @@ final class ArchiveLinksController {
     private void confirm(ArchiveDocument selected, String destination) {
         dismiss();
         final var classification = ViewerDestination.classifyUrl(destination);
-        if (!classification.permits(tor || classification.kind() == ViewerDestination.Kind.ONION)) {
+        final var policy = ArchiveChildRoute.select(destination, tor);
+        if (policy == null) {
             Toast.makeText(activity, classification.kind() == ViewerDestination.Kind.UNSUPPORTED_I2P
-                    ? R.string.destination_i2p_unsupported : R.string.destination_invalid, Toast.LENGTH_LONG).show();
+                    ? R.string.i2p_visit_destination_refused : R.string.destination_invalid, Toast.LENGTH_LONG).show();
             return;
         }
         final long token = generation;
-        String route = activity.getString((tor || ViewerDestination.classifyUrl(destination).kind() == ViewerDestination.Kind.ONION) ? R.string.archive_route_tor : R.string.archive_route_direct);
+        final String route = activity.getString(policy == NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION ? R.string.archive_route_tor : R.string.archive_route_direct);
+        String confirmation = policy == NativeRouteIdentity.Policy.I2P_ONLY
+                ? activity.getString(R.string.archive_i2p_confirmation, destination,
+                        activity.getString(R.string.i2p_visit_start), activity.getString(R.string.load_page))
+                : activity.getString(R.string.archive_online_confirmation, destination, route);
+        if (classification.kind() == ViewerDestination.Kind.ONION
+                && !crypto.crab.app.purl.tor.TorController.get(activity.getApplicationContext()).hasStarted())
+            confirmation += "\n\n" + activity.getString(R.string.onion_route_confirmation_message, destination)
+                    + "\n\n" + activity.getString(R.string.tor_network_privacy_limits);
         dialog = new AlertDialog.Builder(activity)
                 .setTitle(R.string.archive_online_question)
-                .setMessage(activity.getString(R.string.archive_online_confirmation, destination, route))
+                .setMessage(confirmation)
                 .setPositiveButton(R.string.archive_open_online, (source, which) -> {
                     if (source != dialog || token != generation || document != selected || !interactive.getAsBoolean()) return;
                     dismiss(); // Consume authorization before launching; duplicate callbacks are stale.

@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
@@ -36,6 +37,7 @@ import java.util.Objects;
 final class ArchiveSnapshotSession implements AutoCloseable {
     static final int FILE_LIMIT = 16, READER_LIMIT = 64;
     interface Deleter { void delete(Path path) throws IOException; }
+    interface Mover { void move(Path source, Path destination) throws IOException; }
 
     static final class Snapshot {
         final File file;
@@ -110,9 +112,10 @@ final class ArchiveSnapshotSession implements AutoCloseable {
     private final Path root;
     private final Object rootKey;
     private final Deleter deleter;
+    private final Mover mover;
     private final LinkedHashMap<Path, Entry> entries = new LinkedHashMap<>();
     private Entry current;
-    private boolean closed, rootDeleted, rootCleaning;
+    private boolean closed, rootDeleted, rootCleaning, publishing;
     private IOException rootFailure;
     private int creating;
 
@@ -121,8 +124,13 @@ final class ArchiveSnapshotSession implements AutoCloseable {
     }
 
     ArchiveSnapshotSession(final File freshPrivateRoot, final Deleter deleter) throws IOException {
+        this(freshPrivateRoot, deleter, (source, destination) -> Files.move(source, destination, StandardCopyOption.ATOMIC_MOVE));
+    }
+
+    ArchiveSnapshotSession(final File freshPrivateRoot, final Deleter deleter, final Mover mover) throws IOException {
         root = exactAbsolute(Objects.requireNonNull(freshPrivateRoot).toPath());
         this.deleter = Objects.requireNonNull(deleter);
+        this.mover = Objects.requireNonNull(mover);
         if (root.getParent() == null) throw new IOException("Missing archive root parent");
         requireDirectoryChain(root.getParent());
         Files.createDirectory(root); // Existing/borrowed roots are never adopted.
@@ -136,7 +144,7 @@ final class ArchiveSnapshotSession implements AutoCloseable {
 
     Stage createStage() throws IOException {
         synchronized (lock) {
-            if (closed) throw new IOException("Archive session closed");
+            if (closed || publishing) throw new IOException("Archive session admission closed");
             if (entries.size() + creating >= FILE_LIMIT) throw new IOException("Archive ownership limit");
             creating++;
         }
@@ -175,7 +183,7 @@ final class ArchiveSnapshotSession implements AutoCloseable {
         Objects.requireNonNull(document);
         final Entry entry;
         synchronized (lock) {
-            if (closed) throw new IOException("Archive session closed");
+            if (closed || publishing) throw new IOException("Archive session admission closed");
             entry = requireStage(stage);
             if (entry.busy) throw new IOException("Archive stage busy");
             entry.busy = true;
@@ -227,10 +235,47 @@ final class ArchiveSnapshotSession implements AutoCloseable {
         synchronized (lock) { return closed || current == null ? null : current.snapshot; }
     }
 
+    /** Ownership I/O after provider streams and every original reader have closed.
+     * The namespace supplies a fresh name in its fixed private saved directory.
+     * Claiming publication is the commit point; later retirement waits for this I/O.
+     * Atomic move forbids a cross-filesystem copy or a second output producer.
+     * This protocol assumes cooperating private writers, like stage adoption.
+     */
+    File publishCurrent(final File freshDestination) throws IOException {
+        final Path destination = exactAbsolute(Objects.requireNonNull(freshDestination).toPath());
+        final Entry entry;
+        synchronized (lock) {
+            if (closed || publishing || current == null || creating != 0) throw new IOException("Archive publication unavailable");
+            for (final var owned : entries.values())
+                if (owned.producer || owned.readers != 0 || owned.busy || owned.cleaning)
+                    throw new IOException("Archive publication still has an original owner");
+            entry = current;
+            if (entry.retired || entry.failure != null) throw new IOException("Archive publication retired");
+            entry.busy = true; publishing = true;
+        }
+        boolean published = false;
+        try {
+            validateRoot(); validateIdentity(entry, true);
+            if (destination.getParent() == null || destination.getParent().equals(root))
+                throw new IOException("Archive saved destination unavailable");
+            requireDirectoryChain(destination.getParent());
+            requireAbsent(destination); // Never replace an existing saved/unknown file.
+            mover.move(entry.path, destination);
+            published = true;
+            return destination.toFile();
+        } finally {
+            synchronized (lock) {
+                entry.busy = false; publishing = false;
+                if (published) { entries.remove(entry.path); current = null; }
+            }
+            cleanup(false);
+        }
+    }
+
     Lease acquireCurrent() throws IOException {
         final Entry entry;
         synchronized (lock) {
-            if (closed || current == null) throw new IOException("Archive snapshot unavailable");
+            if (closed || publishing || current == null) throw new IOException("Archive snapshot unavailable");
             int readers = 0;
             for (final var owned : entries.values()) readers += owned.readers;
             if (readers >= READER_LIMIT) throw new IOException("Archive reader limit");

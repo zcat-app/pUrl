@@ -14,7 +14,7 @@ spec = importlib.util.spec_from_file_location("release_verify", Path(__file__).w
 verifier = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verifier)
 CERT = "a" * 64
-BADGING = "package: name='crypto.crab.app.purl' versionCode='10' versionName='1.2.0'\nminSdkVersion:'26'\ntargetSdkVersion:'36'\n"
+BADGING = "package: name='crypto.crab.app.purl' versionCode='10' versionName='1.2.0'\nminSdkVersion:'30'\ntargetSdkVersion:'36'\n"
 MANIFEST = "  E: manifest\n    E: application\n      A: android:extractNativeLibs(0x1)=false\n      E: activity\n"
 SIGNER = f"Verified using v2 scheme (APK Signature Scheme v2): true\nNumber of signers: 1\nSigner #1 certificate DN: CN=Synthetic Test\nSigner #1 certificate SHA-256 digest: {CERT}\n"
 
@@ -121,9 +121,9 @@ class FlowChecks(unittest.TestCase):
     def sdk(self, tool, *arguments):
         if tool.name == "apksigner":
             if "--min-sdk-version" in arguments:
-                self.assertEqual(arguments[arguments.index("--min-sdk-version") + 1], "26")
-                self.assertEqual(arguments[arguments.index("--max-sdk-version") + 1], "26")
-                self.assertNotIn("-Werr", arguments)
+                self.assertEqual(arguments[arguments.index("--min-sdk-version") + 1], "30")
+                self.assertEqual(arguments[arguments.index("--max-sdk-version") + 1], "30")
+                self.assertIn("-Werr", arguments)
             else:
                 self.assertNotIn("--max-sdk-version", arguments)
                 self.assertIn("-Werr", arguments)
@@ -138,7 +138,7 @@ class FlowChecks(unittest.TestCase):
         self.assertEqual(receipt["apk_sha256"], self.args.apk_sha256)
         self.assertFalse(receipt["publication_authorized"])
         self.assertEqual(len(receipt["native_libraries"]), 8)
-        self.assertEqual(receipt["api26_certificate_sha256"], CERT)
+        self.assertEqual(receipt["api30_certificate_sha256"], CERT)
         self.assertEqual(json.loads((self.args.out_dir / "verification.json").read_text()), receipt)
         self.assertEqual((self.args.out_dir / "SHA256SUMS").read_text(), f"{self.args.apk_sha256}  purl-1.2.0.apk\n")
 
@@ -173,7 +173,8 @@ class FlowChecks(unittest.TestCase):
 
     def test_wrong_package_or_sdk_contract_is_refused(self):
         for text in (BADGING.replace(verifier.PACKAGE, "other.package"),
-                     BADGING.replace("minSdkVersion:'26'", "minSdkVersion:'28'"),
+                     BADGING.replace("minSdkVersion:'30'", "minSdkVersion:'26'"),
+                     BADGING.replace("minSdkVersion:'30'", "minSdkVersion:'28'"),
                      BADGING.replace("targetSdkVersion:'36'", "targetSdkVersion:'35'")):
             def wrong(tool, *arguments):
                 return text if tool.name == "aapt2" and "badging" in arguments else self.sdk(tool, *arguments)
@@ -181,7 +182,7 @@ class FlowChecks(unittest.TestCase):
                 verifier.verify(self.args)
             self.assertFalse(self.args.out_dir.exists())
 
-    def test_valid_v3_rotation_with_different_api26_signer_is_refused(self):
+    def test_valid_v3_rotation_with_different_api30_signer_is_refused(self):
         def rotated(tool, *arguments):
             if tool.name == "apksigner":
                 if "--max-sdk-version" in arguments:
@@ -192,7 +193,7 @@ class FlowChecks(unittest.TestCase):
             verifier.verify(self.args)
         self.assertFalse(self.args.out_dir.exists())
 
-    def test_rotated_android_debug_api26_root_is_refused(self):
+    def test_rotated_android_debug_api30_root_is_refused(self):
         def rotated(tool, *arguments):
             if tool.name == "apksigner" and "--max-sdk-version" in arguments:
                 return SIGNER.replace("Synthetic Test", "Android Debug").replace(CERT, "b" * 64)
@@ -201,7 +202,7 @@ class FlowChecks(unittest.TestCase):
             verifier.verify(self.args)
         self.assertFalse(self.args.out_dir.exists())
 
-    def test_api26_check_supplements_complete_manifest_range(self):
+    def test_api30_check_supplements_complete_manifest_range(self):
         with patch.object(verifier, "run", side_effect=self.sdk) as sdk:
             verifier.verify(self.args)
         calls = [call.args[1:] for call in sdk.call_args_list if call.args[0].name == "apksigner"]
@@ -211,18 +212,15 @@ class FlowChecks(unittest.TestCase):
         self.assertIn("--min-sdk-version", calls[1])
         self.assertIn("--max-sdk-version", calls[1])
 
-    def test_api26_warning_requires_authenticated_full_v3_and_exact_reference(self):
+    def test_api30_projection_rejects_every_warning(self):
         warning = "WARNING: APK Signature Scheme v2 signer #1: APK Signature Scheme v2 signer: 0 references unknown APK signature scheme ID: 3"
-        full = SIGNER + "Verified using v3 scheme (APK Signature Scheme v3): true\n"
-        self.assertEqual(verifier.api26_warnings(full, SIGNER + warning + "\n"), [warning])
-        for complete, lower in ((SIGNER, SIGNER + warning),
-                                (full, SIGNER + warning.replace("ID: 3", "ID: 99")),
-                                (full, SIGNER + warning + "\nWARNING: unrecognized signature issue"),
-                                (full, SIGNER + warning + "\n" + warning)):
-            with self.subTest(complete=complete, lower=lower), self.assertRaises(verifier.Refusal):
-                verifier.api26_warnings(complete, lower)
+        self.assertEqual(verifier.api30_warnings(SIGNER), [])
+        for text in (SIGNER + warning, SIGNER + "WARNING: unknown signature issue",
+                     SIGNER + warning + "\n" + warning):
+            with self.subTest(text=text), self.assertRaises(verifier.Refusal):
+                verifier.api30_warnings(text)
 
-    def test_api26_sdk_signature_failure_is_never_treated_as_warning(self):
+    def test_api30_sdk_signature_failure_is_never_treated_as_warning(self):
         def failing(tool, *arguments):
             if tool.name == "apksigner" and "--max-sdk-version" in arguments:
                 raise verifier.Refusal("SDK cryptographic verification failed")
@@ -231,7 +229,7 @@ class FlowChecks(unittest.TestCase):
             verifier.verify(self.args)
         self.assertFalse(self.args.out_dir.exists())
 
-    def test_full_range_sdk_failure_cannot_be_replaced_by_api26_success(self):
+    def test_full_range_sdk_failure_cannot_be_replaced_by_api30_success(self):
         signature_calls = []
         def failing(tool, *arguments):
             if tool.name == "apksigner":

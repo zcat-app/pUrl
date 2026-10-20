@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import crypto.crab.app.purl.model.OwnedLibraryClient;
 import crypto.crab.app.purl.model.SelectedPostCodec;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.lang.ref.WeakReference;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -24,6 +26,7 @@ final class PrivateLibrarySession {
     enum State { OPENING, LIBRARY, CHOICE, SELECT, POST, RAW, WORKING, CLOSING, UNAVAILABLE, LIVE, OPAQUE }
     enum Notice { NONE, CANCELLED, FORMAT, SOURCE, LIMIT, PROVIDER, STORAGE, CAPABILITY, CLEANUP }
     private static final class SourceUnavailable extends IOException {SourceUnavailable(IOException cause){super("Saved source unavailable",cause);}}
+    private static final class ProjectionCleanupFailure extends IOException {ProjectionCleanupFailure(Exception cause){super("Source label memory retirement unproved",cause);}}
     private static final class ProviderUnavailable extends IOException {ProviderUnavailable(Exception cause){super("Saved provider unavailable",cause);}}
     private static final long MIB=1024L*1024;
     private static PrivateLibrarySession active;
@@ -46,6 +49,9 @@ final class PrivateLibrarySession {
     Notice notice=Notice.NONE;
     boolean busy=true,picker,kept,recoveredDecision;
     List<OwnedLibraryClient.Item> items=List.of();
+    Map<Long,LibrarySourceProjection.Entry> sourceRows=Map.of();
+    private OwnedLibraryClient.Memory sourceMetadata;
+    private boolean sourceMetadataAttempted;
     OwnedLibraryClient.Status status;
     OwnedLibraryClient.Item original,item;
     OwnedLibraryClient.Review review;
@@ -83,7 +89,14 @@ final class PrivateLibrarySession {
         });
         worker.execute(()->{
             try{client=new OwnedLibraryClient(context);refresh();finish(State.LIBRARY,Notice.NONE);}
-            catch(Exception|Error failure){finish(State.UNAVAILABLE,failure instanceof OwnedLibraryClient.CapabilityUnavailable?Notice.CAPABILITY:Notice.CLEANUP);}
+            catch(Exception|Error failure){
+                Thread.interrupted();
+                if(cancelled && !closing && failure instanceof IOException && !(failure instanceof ProjectionCleanupFailure)
+                        && client!=null && client.isAlive()) {
+                    try{refresh();finish(State.LIBRARY,Notice.CANCELLED);return;}catch(Exception retained){/* Original cleanup refusal below. */}
+                }
+                finish(State.UNAVAILABLE,failure instanceof OwnedLibraryClient.CapabilityUnavailable?Notice.CAPABILITY:Notice.CLEANUP);
+            }
         });
     }
     boolean committing(){return commit;}
@@ -110,21 +123,22 @@ final class PrivateLibrarySession {
         notifyUi();
         if(state==State.UNAVAILABLE){busy=false;commit=false;notifyUi();return;}
         worker.execute(()->{
-            State next=fallback;Notice result=Notice.NONE;
+            State next=fallback;Notice result=Notice.NONE;boolean projectionCleanupFailed=false;
             try{if(retireImage)retirePicture();work.run(token);check(token);next=state;}
             catch(Exception|Error failure) {
+                projectionCleanupFailed=failure instanceof ProjectionCleanupFailure;
                 result=failure instanceof OwnedLibraryClient.Refused r && r.code==5?Notice.LIMIT:Notice.STORAGE;
                 if(failure instanceof SourceUnavailable)result=Notice.SOURCE;
                 if(failure instanceof OwnedLibraryClient.Refused r && r.code==OwnedLibraryClient.FORMAT_REFUSED)result=Notice.SOURCE;
                 if(failure instanceof ProviderUnavailable)result=Notice.PROVIDER;
                 if(cancelled)result=Notice.CANCELLED;
                 if(next==State.SELECT && draft==null)next=State.CHOICE;
-                if(failure instanceof Error || client==null || !client.isAlive()
+                if(failure instanceof Error || failure instanceof ProjectionCleanupFailure || client==null || !client.isAlive()
                         || client.status()!=null && client.status().recoveryBlocked())next=State.UNAVAILABLE;
             } finally {
                 provider=null;commit=false;Thread.interrupted();
                 if(closing){cleanupAndClose();return;}
-                if(cancelled) {
+                if(cancelled && !projectionCleanupFailed) {
                     try{if(fallback==State.OPAQUE){next=State.OPAQUE;opaqueSaved=false;}else{clearPending();refresh();next=State.LIBRARY;}}
                     catch(Exception failure){next=State.UNAVAILABLE;result=Notice.CLEANUP;}
                 }
@@ -138,8 +152,53 @@ final class PrivateLibrarySession {
             state=next;notice=result;busy=false;notifyUi();
         });
     }
-    private void refresh() throws IOException {items=List.copyOf(client.list());status=client.refresh();recoveredDecision=client.recoveredDecision();}
-    void reload(){start(State.LIBRARY,token->{client.acknowledgeRecovery();client.sweep();refresh();state=State.LIBRARY;});}
+    private void refresh() throws IOException {refresh(false);}
+    private void refresh(boolean retryUnavailable) throws IOException {
+        final long token=generation;
+        final var currentItems=List.copyOf(client.list());
+        status=client.refresh();recoveredDecision=client.recoveredDecision();
+        final boolean scan=current(token);
+        if(scan && sourceMetadata==null && !sourceMetadataAttempted
+                && currentItems.stream().anyMatch(value->value.kind()==OwnedLibraryClient.Kind.RAW_PAGE)) {
+            sourceMetadataAttempted=true;
+            try{sourceMetadata=client.reserveMemory(LibrarySourceProjection.METADATA_BYTES);check(token);}
+            catch(OwnedLibraryClient.Refused limit){
+                if(limit.code!=5 || !client.isAlive())throw limit;check(token);
+            }
+        }
+        if(sourceMetadata!=null) {
+            final var seed=raw!=null?item:null;
+            final var seedKind=raw!=null?raw.document.sourceKind:null;
+            sourceRows=LibrarySourceProjection.refresh(currentItems,sourceRows,seed,seedKind,scan,retryUnavailable,
+                    value->readSourceCategory(value,token));
+        } else sourceRows=Map.of();
+        items=currentItems;
+    }
+    private crypto.crab.app.purl.utils.ViewerDestination.Kind readSourceCategory(OwnedLibraryClient.Item exact,long token) throws IOException {
+        check(token);
+        final long charge=Math.addExact(8*MIB,Math.multiplyExact(5,exact.length()));
+        if(charge>64*MIB)return null; // Same existing Raw reservation maximum, never raised for a label.
+        final OwnedLibraryClient.Memory memory;
+        try{memory=client.reserveMemory(charge);}
+        catch(OwnedLibraryClient.Refused limit){if(limit.code!=5 || !client.isAlive())throw limit;check(token);return null;}
+        byte[] bytes=null;Throwable primary=null;
+        try {
+            check(token);bytes=client.read(exact,memory);check(token); // Read/integrity failures remain storage failures.
+            try {
+                final var source=ArchiveDocument.read(new ByteArrayInputStream(bytes),()->!current(token)).sourceKind;
+                check(token);return source;
+            } catch(IOException parse){check(token);return null;}
+        } catch(IOException|RuntimeException|Error failed){primary=failed;throw failed;}
+        finally {
+            if(bytes!=null)Arrays.fill(bytes,(byte)0);
+            try{memory.close();}catch(IOException|RuntimeException retained){final var failure=new ProjectionCleanupFailure(retained);if(primary!=null)failure.addSuppressed(primary);throw failure;}
+        }
+    }
+    private void closeSourceMetadata() throws IOException {
+        sourceRows=Map.of();
+        if(sourceMetadata!=null){sourceMetadata.close();sourceMetadata=null;}
+    }
+    void reload(){start(State.LIBRARY,token->{client.acknowledgeRecovery();client.sweep();if(sourceMetadata==null)sourceMetadataAttempted=false;refresh(true);state=State.LIBRARY;});}
     void importSaved(Uri uri) {
         if(state!=State.LIBRARY || uri==null)return;
         if(!"content".equals(uri.getScheme()) || uri.toString().length()>8192){notice=Notice.PROVIDER;notifyUi();return;}
@@ -551,7 +610,7 @@ final class PrivateLibrarySession {
         busy=true;worker.execute(this::cleanupAndClose);
     }
     private void cleanupAndClose() {
-        try{if(client!=null){clearPending();client.close();}synchronized(PrivateLibrarySession.class){if(active==this)active=null;}worker.shutdown();}
+        try{if(client!=null){clearPending();closeSourceMetadata();client.close();}synchronized(PrivateLibrarySession.class){if(active==this)active=null;}worker.shutdown();}
         catch(Exception failure){
             state=State.UNAVAILABLE;notice=Notice.CLEANUP;
             if(client!=null)client.close(); // Still unbind the original client so private workers receive owner retirement.

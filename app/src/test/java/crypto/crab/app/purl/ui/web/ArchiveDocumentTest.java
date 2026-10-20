@@ -17,6 +17,41 @@ public class ArchiveDocumentTest {
     }
     private ArchiveDocument.Result html(String html) throws IOException { return parse(archive(html, ORIGIN)); }
 
+    @Test public void sourceCategoryUsesMainPartHostRatherThanBaseOrOutgoingLinks() throws Exception {
+        final var onion = "https://pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion/page";
+        final var html = "<base href='" + onion + "'><a href='https://site.i2p/'>Other network</a>";
+        final var web = ArchiveDocument.read(new ByteArrayInputStream(archive(html, ORIGIN)), () -> false);
+        assertEquals(crypto.crab.app.purl.utils.ViewerDestination.Kind.ORDINARY, web.sourceKind);
+        // Source classification stays independent of the base used for relative link extraction.
+        assertEquals("https://site.i2p/", web.index.links.get(0).url);
+        final var hidden = ArchiveDocument.read(new ByteArrayInputStream(archive(html, onion)), () -> false);
+        assertEquals(crypto.crab.app.purl.utils.ViewerDestination.Kind.ONION, hidden.sourceKind);
+        final var i2p = ArchiveDocument.read(new ByteArrayInputStream(archive(html, "https://site.i2p/page")), () -> false);
+        assertEquals(crypto.crab.app.purl.utils.ViewerDestination.Kind.UNSUPPORTED_I2P, i2p.sourceKind);
+    }
+
+    @Test public void missingAmbiguousOrDeceptiveSourceNeverBorrowsAResourceOrLinkOrigin() throws Exception {
+        final var html = "<html><base href='https://site.i2p/'><a href='https://site.i2p/'>Link</a></html>";
+        final var standalone = ArchiveDocument.read(new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8)), () -> false);
+        assertEquals(crypto.crab.app.purl.utils.ViewerDestination.Kind.INVALID, standalone.sourceKind);
+        final var missing = ArchiveDocument.read(new ByteArrayInputStream(multipart("",
+                part("<root>", "page.html", html), part("<other>", "https://site.i2p/", "Other"))), () -> false);
+        assertEquals(crypto.crab.app.purl.utils.ViewerDestination.Kind.INVALID, missing.sourceKind);
+        final var deceptive = ArchiveDocument.read(new ByteArrayInputStream(archive(html,
+                "https://web.invalid/site.i2p?source=https://site.i2p/#site.i2p")), () -> false);
+        assertEquals(crypto.crab.app.purl.utils.ViewerDestination.Kind.ORDINARY, deceptive.sourceKind);
+    }
+
+    @Test public void sourceCategorySurvivesReopenOfTheSameImmutableBytesWithoutUrlRewriting() throws Exception {
+        final var wire = archive("<p>Owned source</p>", "HtTpS://SITE.I2P.:443/page?x=%2f&x=2#part");
+        final var original = wire.clone();
+        for (int reopen = 0; reopen < 2; reopen++) {
+            final var document = ArchiveDocument.read(new ByteArrayInputStream(wire), () -> false);
+            assertEquals(crypto.crab.app.purl.utils.ViewerDestination.Kind.UNSUPPORTED_I2P, document.sourceKind);
+            assertArrayEquals(original, wire);
+        }
+    }
+
     @Test public void rejectsDeclaredRootThatWebViewWouldNotDisplay() {
         assertThrows(IOException.class, () -> parse(multipart("; start=\"<root>\"",
                 part("<frame>", ORIGIN, "<a href='/wrong'>Frame</a>"),

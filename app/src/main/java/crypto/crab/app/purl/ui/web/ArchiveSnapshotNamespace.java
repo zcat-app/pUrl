@@ -23,7 +23,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Dedicated, canonical app-cache namespace. Call on ownership I/O, never the UI.
+ * Dedicated namespace under a canonical app-private parent. Call on ownership I/O, never the UI.
  * The caller must positively establish main-process identity before construction
  * or abandonment scanning. This class does not infer identity from a pathname.
  *
@@ -35,7 +35,7 @@ import java.util.UUID;
  * No general cache sweep, recursive deletion or saved-path restoration exists.
  *
  * Durable identity deliberately requires the Unix NIO fileKey representation
- * (device/inode). Actual Android filesystem support needs API26/36 device proof;
+ * (device/inode). Actual Android filesystem support requires supported-cell device proof;
  * unsupported providers fail closed. Cooperating app-private writers only.
  */
 final class ArchiveSnapshotNamespace implements AutoCloseable {
@@ -64,7 +64,7 @@ final class ArchiveSnapshotNamespace implements AutoCloseable {
         }
     }
     private final Path namespace, incarnation, lockPath;
-    private final String namespaceKey, namespaceMarkerKey, incarnationKey, lockKey;
+    private final String parentKey, namespaceKey, namespaceMarkerKey, incarnationKey, lockKey;
     private final FileChannel channel;
     private final FileLock processLock;
     private volatile boolean closed;
@@ -75,6 +75,7 @@ final class ArchiveSnapshotNamespace implements AutoCloseable {
         requireExactChain(cache);
         if (!canonicalPrivateCache.equals(canonicalPrivateCache.getCanonicalFile()))
             throw new IOException("Archive cache must be canonical");
+        parentKey = key(directory(cache));
         namespace = cache.resolve(VERSION);
         try {
             Files.createDirectory(namespace);
@@ -116,6 +117,7 @@ final class ArchiveSnapshotNamespace implements AutoCloseable {
     private void validate() throws IOException {
         if (closed || !processLock.isValid()) throw new IOException("Archive incarnation closed");
         requireExactChain(namespace.getParent());
+        sameDirectory(namespace.getParent(), parentKey);
         sameDirectory(namespace, namespaceKey); sameDirectory(incarnation, incarnationKey);
         sameRegular(namespace.resolve(".namespace"), namespaceMarkerKey);
         Record marker = readRecord(namespace.resolve(".namespace"));
@@ -152,6 +154,17 @@ final class ArchiveSnapshotNamespace implements AutoCloseable {
             sameRegular(entry.manifest, entry.manifestKey);
             out.truncate(0); writeAll(out, bytes); out.force(true);
         }
+    }
+    /** Exact sealed file, after actual transfer-reader cleanup. No second copy. */
+    File publishRetained(Entry entry) throws IOException {
+        validate();
+        if (!incarnation.equals(entry.root.getParent())) throw new IOException("Foreign archive publication");
+        sameDirectory(entry.root, entry.rootKey); sameRegular(entry.manifest, entry.manifestKey);
+        final var snapshot = entry.session.current();
+        if (snapshot == null) throw new IOException("Archive publication has no snapshot");
+        final String suffix = snapshot.document.format == ArchiveDocument.Format.HTML ? ".html" : ".mht";
+        final Path destination = namespace.getParent().resolve("website-" + UUID.randomUUID() + suffix);
+        return entry.session.publishCurrent(destination.toFile());
     }
     /** Called only after helper completion. Failure retains registry ownership. */
     void removeManifest(Entry entry) throws IOException {

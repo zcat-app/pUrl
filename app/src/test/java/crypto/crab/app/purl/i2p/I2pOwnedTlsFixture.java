@@ -33,6 +33,13 @@ public final class I2pOwnedTlsFixture {
     private static long deadline;
     private static int connections, receipts;
     private static long responseBytes;
+    private static String debuggerNonce;
+    private static DebuggerHold debuggerHold;
+    private static final Object DEBUGGER_LOCK = new Object();
+    private static final class DebuggerHold {
+        final CountDownLatch release = new CountDownLatch(1);
+        boolean released;
+    }
     private I2pOwnedTlsFixture() { }
 
     public static void main(String[] args) throws Exception {
@@ -48,13 +55,30 @@ public final class I2pOwnedTlsFixture {
         System.setProperty("router.configLocation", root.resolve("router/router.config").toString());
         if (args[0].equals("prepare")) { prepare(); return; }
         if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Prepared fixture required");
+        final var nonce = root.resolve("debugger-nonce");
+        if (Files.exists(nonce, LinkOption.NOFOLLOW_LINKS)) {
+            if (!Files.isRegularFile(nonce, LinkOption.NOFOLLOW_LINKS) || Files.size(nonce) != 32)
+                throw new IOException("Owned debugger nonce shape");
+            debuggerNonce = Files.readString(nonce, StandardCharsets.US_ASCII);
+            if (!debuggerNonce.matches("[a-f0-9]{32}")) throw new IOException("Owned debugger nonce format");
+        }
         deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(LIFETIME_MS);
         final var watchdog = new Thread(() -> {
             while (System.nanoTime() < deadline) try { Thread.sleep(100); } catch (InterruptedException ignored) { }
             Runtime.getRuntime().halt(92);
         }, "owned-i2p-fixture-deadline");
         watchdog.setDaemon(true); watchdog.start();
-        serve();
+        try { serve(); }
+        catch (Throwable failed) {
+            // Router threads are non-daemon: an uncaught main exception alone
+            // leaves this diagnostic endpoint process alive without readiness.
+            // This is the owned host fixture, never the production worker.
+            try {
+                Files.writeString(root.resolve("terminal-failure"), failed.getClass().getName() + "\n",
+                        StandardCharsets.US_ASCII, StandardOpenOption.CREATE_NEW);
+                failed.printStackTrace();
+            } finally { Runtime.getRuntime().halt(95); }
+        }
     }
 
     private static void prepare() throws Exception {
@@ -118,7 +142,11 @@ public final class I2pOwnedTlsFixture {
         });
         NTCPWireBudget.install(context, budget); router.runRouter();
         while (router.getRouterIdentity() == null || !context.clientManager().isAlive() || !context.netDb().isInitialized()) { check(); Thread.sleep(25); }
-        if (context.netDb().getAllRouters().size() < 20) {
+        final int initialPeers = context.netDb().getAllRouters().size();
+        if (Files.exists(state.resolve("p053-owned-public-peer-cache")) && initialPeers < 20)
+            throw new IOException("Selected public peer cache did not initialize twenty routers");
+        System.out.println("Owned fixture initialized peers=" + initialPeers + "; pinnedFetch=" + (initialPeers < 20));
+        if (initialPeers < 20) {
             I2pReseedBootstrap.run(context, state.toFile(), I2pOwnedTlsFixture::check,
                     phase -> System.out.println("Owned fixture stage: " + phase), context.clock()::now,
                     context.netDb().reseedChecker()::requestReseed, budget, () -> {
@@ -138,7 +166,10 @@ public final class I2pOwnedTlsFixture {
                     });
         }
         final var pool = new ThreadPoolExecutor(4, 4, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(16));
-        for (int i = 0; i < NAMES.length; i++) {
+        // Debugger mode uses only the good TLS destination. Certificate-negative
+        // checks retain the original three endpoints in ordinary fixture mode.
+        final int endpointCount = debuggerNonce == null ? NAMES.length : 1;
+        for (int i = 0; i < endpointCount; i++) {
             final int id = i;
             final var options = I2pRouterRuntime.sessionOptions(); options.setProperty("i2cp.dontPublishLeaseSet", "false");
             final net.i2p.client.streaming.I2PSocketManager manager;
@@ -179,7 +210,8 @@ public final class I2pOwnedTlsFixture {
                 } catch (Exception failure) { try { receipt(id, "listener_refused", 0); } catch (IOException ignored) { } }
             }, "owned-i2p-fixture-accept-" + i); thread.start();
         }
-        Files.writeString(root.resolve("ready"), "three_owned_i2p_sessions\n", StandardOpenOption.CREATE_NEW);
+        Files.writeString(root.resolve("ready"), debuggerNonce == null
+                ? "three_owned_i2p_sessions\n" : "owned_debugger_i2p_session\n", StandardOpenOption.CREATE_NEW);
         System.out.println("Owned I2P TLS endpoint ready; lifetime is bounded to fifteen minutes.");
         while (true) { check(); Thread.sleep(250); }
     }
@@ -230,6 +262,41 @@ public final class I2pOwnedTlsFixture {
         }
         final var body = input.readNBytes(length); if (body.length != length) throw new EOFException();
         final var path = request[1];
+        for (final String attempt : new String[]{"default", "declined", "drop", "step"}) {
+            final String suffix="?nonce="+debuggerNonce+"&case="+attempt;
+            if (id == 0 && debuggerNonce != null && path.equals("/debugger-form" + suffix)
+                    && request[0].equals("GET") && length == 0) {
+                final var content = ("<!doctype html><link rel=icon href='data:,'><title>pURL owned I2P TLS</title>"
+                        + "<form method=post action='/debugger-form-echo" + suffix + "'>"
+                        + "<input type=hidden name=value value='pURL-owned-fixture'>"
+                        + "<input type=hidden name=attempt value='" + attempt + "'>"
+                        + "<button style='display:block;width:100%;height:220px'>Send</button></form>").getBytes(StandardCharsets.UTF_8);
+                response(output, 200, "Content-Type: text/html; charset=UTF-8\r\n", content);
+                receipt(id, "debugger_form_"+attempt, 0); return;
+            }
+            if (id == 0 && debuggerNonce != null && path.equals("/debugger-form-echo" + suffix)
+                    && request[0].equals("POST")) {
+                final byte[] expected = ("value=pURL-owned-fixture&attempt="+attempt).getBytes(StandardCharsets.UTF_8);
+                if (!java.util.Arrays.equals(expected, body)) {
+                    response(output, 400, "", new byte[0]); receipt(id, "debugger_form_body_refused", body.length); return;
+                }
+                response(output, 200, "Content-Type: text/html; charset=UTF-8\r\n",
+                        ("<!doctype html><link rel=icon href='data:,'><title>pURL owned I2P echo</title><pre>value=pURL-owned-fixture&amp;attempt="+attempt+"</pre>").getBytes(StandardCharsets.UTF_8));
+                receipt(id, "debugger_form_body_" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(body)), body.length); return;
+            }
+        }
+        if (id == 0 && debuggerNonce != null && request[0].equals("GET") && length == 0) {
+            if (path.equals("/debugger?nonce=" + debuggerNonce)) { debuggerResponse(id, input, output); return; }
+            if (path.equals("/debugger-resources?nonce=" + debuggerNonce)) { debuggerResponse(id, input, output, true); return; }
+            if (path.equals("/debugger-release?nonce=" + debuggerNonce)) { releaseDebugger(id, output); return; }
+            for (final String resource : new String[]{"a", "b"}) {
+                if (path.equals("/debugger-style-" + resource + "?nonce=" + debuggerNonce)) {
+                    response(output, 200, "Content-Type: text/css; charset=UTF-8\r\n",
+                            ("p{color:" + (resource.equals("a") ? "#123456" : "#654321") + "}").getBytes(StandardCharsets.US_ASCII));
+                    receipt(id, "debugger_style_" + resource, 0); return;
+                }
+            }
+        }
         if (request[0].equals("OPTIONS")) {
             response(output, 200, "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\n", new byte[0]);
             receipt(id, "options", 0); return;
@@ -246,14 +313,82 @@ public final class I2pOwnedTlsFixture {
         if (path.equals("/form")) text = "<form method=post action=/echo><input type=hidden name=value value='pURL-owned-fixture'><button style='display:block;width:100%;height:220px'>Send</button></form>";
         else if (path.equals("/echo")) { text = "<pre>" + new String(body, StandardCharsets.UTF_8).replace("&", "&amp;").replace("<", "&lt;") + "</pre>"; receipt(id, "post_body_" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(body)), body.length); }
         else if (path.equals("/") || path.equals("/final")) text = "<p>Owned I2P TLS response</p>";
-        else { response(output, 404, "", new byte[0]); receipt(id, "other_path", 0); return; }
+        else {
+            response(output, 404, "", new byte[0]);
+            final String observed = id == 0 && debuggerNonce != null && length == 0 && request[0].equals("GET")
+                    ? path.equals("/favicon.ico") ? "debugger_favicon"
+                    : path.matches("/debugger-capacity/(?:[0-9]|1[0-8])\\?nonce=" + debuggerNonce)
+                            ? "debugger_capacity_path" : "other_path"
+                    : "other_path";
+            receipt(id, observed, 0); return;
+        }
         final String title = path.equals("/echo") ? "pURL owned I2P echo" : path.equals("/final") ? "pURL owned I2P final" : "pURL owned I2P TLS";
         final var content = ("<!doctype html><link rel=icon href='data:,'><title>" + title + "</title>" + text).getBytes(StandardCharsets.UTF_8);
         response(output, 200, "Content-Type: text/html; charset=UTF-8\r\n", content);
         receipt(id, path.equals("/final") ? "final" : path.equals("/form") ? "form" : path.equals("/echo") ? "echo" : "main", body.length);
     }
+    private static void releaseDebugger(int id, OutputStream output) throws Exception {
+        final DebuggerHold hold;
+        synchronized (DEBUGGER_LOCK) {
+            hold = debuggerHold;
+            if (hold != null && !hold.released) hold.released = true;
+            else { throw new IOException("No current unreleased debugger body"); }
+        }
+        hold.release.countDown();
+        response(output, 200, "Content-Type: text/plain\r\n", "released".getBytes(StandardCharsets.US_ASCII));
+        receipt(id, "debugger_release", 0);
+    }
+
+    private static void debuggerResponse(int id, InputStream input, OutputStream output) throws Exception {
+        debuggerResponse(id, input, output, false);
+    }
+    private static void debuggerResponse(int id, InputStream input, OutputStream output, boolean resources) throws Exception {
+        final var hold = new DebuggerHold();
+        synchronized (DEBUGGER_LOCK) {
+            if (debuggerHold != null) throw new IOException("Owned debugger holder capacity");
+            debuggerHold = hold;
+        }
+        final byte[] bytes = ("<!doctype html><link rel=icon href='data:,'><title>pURL owned I2P debugger</title>"
+                + (resources ? "<link rel=stylesheet href='/debugger-style-a?nonce=" + debuggerNonce + "'>"
+                        + "<link rel=stylesheet href='/debugger-style-b?nonce=" + debuggerNonce + "'>" : "")
+                + "<p>Original explicitly released I2P response</p>").getBytes(StandardCharsets.UTF_8);
+        try {
+            chargeResponse(bytes.length);
+            output.write(("HTTP/1.1 200 Fixture\r\nConnection: keep-alive\r\nCache-Control: no-store\r\n"
+                    + "Content-Type: text/html; charset=UTF-8\r\nContent-Length: " + bytes.length + "\r\n\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+            output.flush(); receipt(id, "debugger_headers_held", 0);
+            final long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
+            while (!hold.release.await(25, TimeUnit.MILLISECONDS)) {
+                check(); if (System.nanoTime() >= until) throw new IOException("Owned debugger hold deadline");
+            }
+            check(); output.write(bytes); output.flush(); receipt(id, "debugger_body_written", bytes.length);
+            try {
+                final int next = input.read();
+                if (next == -1) receipt(id, "debugger_original_peer_eof", 0);
+                else {
+                    // The original response advertises keep-alive. A shared client may
+                    // reuse it; dispatch exactly one next bounded request, whose ordinary
+                    // response closes this connection. Never loop or discard its first byte.
+                    check(); receipt(id, "debugger_reuse_attempt", 0);
+                    http(id, new SequenceInputStream(new ByteArrayInputStream(new byte[]{(byte) next}), input), output);
+                    receipt(id, "debugger_reused_response", 0);
+                }
+            } catch (SocketTimeoutException finiteKeepalive) { receipt(id, "debugger_keepalive_complete", 0); }
+        } finally {
+            synchronized (DEBUGGER_LOCK) {
+                if (debuggerHold == hold) debuggerHold = null;
+            }
+            receipt(id, "debugger_holder_retired", 0);
+        }
+    }
+    private static synchronized void chargeResponse(int bytes) throws IOException {
+        responseBytes += bytes;
+        if (responseBytes > 4 * 1024 * 1024) throw new IOException("Fixture aggregate response bound");
+    }
+
     private static void response(OutputStream output, int code, String extra, byte[] body) throws IOException {
-        synchronized (I2pOwnedTlsFixture.class) { responseBytes += body.length; if (responseBytes > 4 * 1024 * 1024) throw new IOException("Fixture aggregate response bound"); }
+        chargeResponse(body.length);
         output.write(("HTTP/1.1 " + code + " Fixture\r\nConnection: close\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: " + body.length + "\r\n" + extra + "\r\n").getBytes(StandardCharsets.US_ASCII)); output.write(body); output.flush();
     }
     private static final class StreamSocket extends Socket {

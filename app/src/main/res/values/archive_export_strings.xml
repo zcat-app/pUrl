@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_export_again">Saving the archive was interrupted. Start a new archive export when the page is available.</string>
+</resources>

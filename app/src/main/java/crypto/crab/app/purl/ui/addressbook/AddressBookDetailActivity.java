@@ -12,6 +12,8 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -31,6 +33,7 @@ import crypto.crab.app.purl.model.UrlRecordDao;
 import crypto.crab.app.purl.model.AddressBookException;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.BookmarkUrlValidator;
+import crypto.crab.app.purl.utils.DestinationLabels;
 
 
 public class AddressBookDetailActivity extends AppCompatActivity {
@@ -124,6 +127,16 @@ public class AddressBookDetailActivity extends AppCompatActivity {
         addressUrl = findViewById(R.id.add_url);
         addressUrlError = findViewById(R.id.add_url_error);
         addressDescription = findViewById(R.id.add_description);
+        final TextView destination = findViewById(R.id.address_destination);
+        addressUrl.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
+                final var label = DestinationLabels.destination(context, text.toString());
+                if (!label.contentEquals(destination.getText())) destination.setText(label);
+            }
+            @Override public void afterTextChanged(Editable text) { }
+        });
+        destination.setText(DestinationLabels.destination(context, addressUrl.getText().toString()));
 
         removeButton = findViewById(R.id.remove_address);
 

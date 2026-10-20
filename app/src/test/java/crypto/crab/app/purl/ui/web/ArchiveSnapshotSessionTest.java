@@ -331,6 +331,78 @@ public class ArchiveSnapshotSessionTest {
         session.close(); assertTrue(session.status().complete);
     }
 
+    @Test public void retainedPublicationMovesExactImmutableFileAfterLastReaderAndSurvivesClose() throws Exception {
+        final var session = session("session"); final var snapshot = publish(session, "saved");
+        final var identity = Files.readAttributes(snapshot.file.toPath(), BasicFileAttributes.class).fileKey();
+        final var destination = new File(temporary.newFolder("saved"), "saved.html");
+        final var reader = session.acquireCurrent();
+        assertThrows(IOException.class, () -> session.publishCurrent(destination));
+        assertFalse(destination.exists()); assertTrue(snapshot.file.isFile());
+        assertEquals(html("saved"), Files.readString(reader.snapshot().file.toPath()));
+        reader.close();
+        assertEquals(destination, session.publishCurrent(destination));
+        assertEquals(identity, Files.readAttributes(destination.toPath(), BasicFileAttributes.class).fileKey());
+        assertEquals(html("saved"), Files.readString(destination.toPath()));
+        assertFalse(snapshot.file.exists()); assertNull(session.current());
+        assertThrows(IOException.class, session::acquireCurrent);
+        assertEquals(0, session.status().ownedFiles);
+        session.close(); assertTrue(session.status().complete);
+        assertTrue(destination.isFile()); assertEquals(html("saved"), Files.readString(destination.toPath()));
+    }
+
+    @Test public void retainedPublicationRefusesLiveProducerExistingDestinationAndChangedBytes() throws Exception {
+        final var session = session("session"); final var snapshot = publish(session, "saved");
+        final var pending = session.createStage();
+        final var saved = temporary.newFolder("saved"); final var destination = new File(saved, "saved.html");
+        assertThrows(IOException.class, () -> session.publishCurrent(destination));
+        assertFalse(destination.exists()); pending.close();
+        Files.writeString(destination.toPath(), "existing unrelated saved file");
+        assertThrows(IOException.class, () -> session.publishCurrent(destination));
+        assertEquals("existing unrelated saved file", Files.readString(destination.toPath()));
+        assertEquals(html("saved"), Files.readString(snapshot.file.toPath()));
+        Files.writeString(snapshot.file.toPath(), "changed exact inode and different length");
+        final var fresh = new File(saved, "fresh.html");
+        assertThrows(IOException.class, () -> session.publishCurrent(fresh));
+        assertFalse(fresh.exists()); session.close(); assertTrue(session.status().complete);
+        assertEquals("existing unrelated saved file", Files.readString(destination.toPath()));
+    }
+
+    @Test public void heldSavedPublicationRefusesNewReadersProducersAndSecondPublication() throws Exception {
+        final var entered = new CountDownLatch(1); final var release = new CountDownLatch(1);
+        final var calls = new AtomicInteger();
+        final var session = new ArchiveSnapshotSession(root("session"), Files::delete, (source, destination) -> {
+            calls.incrementAndGet(); entered.countDown();
+            try { if (!release.await(2, TimeUnit.SECONDS)) throw new IOException("Held publication not released"); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IOException(interrupted); }
+            Files.move(source, destination, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        });
+        final var snapshot = publish(session, "saved");
+        final var saved = temporary.newFolder("saved"); final var destination = new File(saved, "saved.html");
+        final var pool = Executors.newSingleThreadExecutor();
+        try {
+            final var publication = pool.submit(() -> session.publishCurrent(destination));
+            assertTrue(entered.await(2, TimeUnit.SECONDS));
+            assertThrows(IOException.class, session::acquireCurrent);
+            assertThrows(IOException.class, session::createStage);
+            assertThrows(IOException.class, () -> session.publishCurrent(new File(saved, "second.html")));
+            assertEquals(html("saved"), Files.readString(snapshot.file.toPath())); assertFalse(destination.exists());
+            release.countDown(); assertEquals(destination, publication.get(2, TimeUnit.SECONDS));
+            assertEquals(1, calls.get()); assertFalse(snapshot.file.exists());
+            assertEquals(html("saved"), Files.readString(destination.toPath()));
+        } finally {
+            release.countDown(); pool.shutdownNow(); assertTrue(pool.awaitTermination(2, TimeUnit.SECONDS)); session.close();
+        }
+        assertTrue(session.status().complete); assertTrue(destination.isFile());
+    }
+
+    @Test public void retiredSnapshotCannotBecomeRetainedSavedContent() throws Exception {
+        final var session = session("session"); publish(session, "saved");
+        final var destination = new File(temporary.newFolder("saved"), "saved.html");
+        session.close(); assertTrue(session.status().complete);
+        assertThrows(IOException.class, () -> session.publishCurrent(destination));
+        assertFalse(destination.exists());
+    }
+
     private File root(final String name) { return new File(temporary.getRoot(), name).getAbsoluteFile(); }
     private ArchiveSnapshotSession session(final String name) throws IOException { return new ArchiveSnapshotSession(root(name)); }
     private static String html(final String name) { return "<!DOCTYPE html><html><body>" + name + "</body></html>"; }

@@ -61,7 +61,7 @@ public final class I2pBrowsingDeviceTest {
             // preserved; a conflicting trusted mapping refuses instead of being replaced.
             final String publicDestination;
             try (final var input = instrumentation.getContext().getAssets().open("i2p-project-destination.txt")) {
-                publicDestination = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.US_ASCII).trim();
+                publicDestination = new String(crypto.crab.app.purl.DeviceTestInput.readBounded(input,8192), java.nio.charset.StandardCharsets.US_ASCII).trim();
             }
             try (final var store = AndroidI2pNamingFiles.open(context)) {
                 final var current = store.refresh();
@@ -171,13 +171,14 @@ public final class I2pBrowsingDeviceTest {
             assertEquals(I2pVisitActivity.class.getName(), namedIntent.getComponent().getClassName());
             try (final ActivityScenario<I2pVisitActivity> named = ActivityScenario.launch(namedIntent);
                  final var namedCleanup = BoundedActivityAction.finishBeforeClose(named)) {
-                chooseScripts(named, true);
+                final boolean namedScriptsSupported = chooseScripts(named, true);
                 start(named, false);
                 awaitReady(named, 3 * 60 * 1000L);
                 BoundedActivityAction.onActivity(named, activity ->
                         assertEquals("Named Start never loads a page", "0", ((TextView) activity.findViewById(R.id.request_counter_value)).getText().toString()));
                 // No public page/resource has been admitted in this worker.
-                nativeSockets(named);
+                if (namedScriptsSupported) nativeSockets(named);
+                else BoundedActivityAction.onActivity(named, I2pBrowsingDeviceTest::assertScriptsUnavailable);
                 BoundedActivityAction.onActivity(named, activity -> {
                     assertTrue(activity.findViewById(R.id.i2p_visit_load).performClick());
                 });
@@ -265,15 +266,46 @@ public final class I2pBrowsingDeviceTest {
     }
 
     static void chooseScriptsOff(ActivityScenario<I2pVisitActivity> scenario) { chooseScripts(scenario, false); }
-    static void chooseScripts(ActivityScenario<I2pVisitActivity> scenario, boolean enabled) {
-        await(scenario, activity -> field(activity, "torJavaScriptDialog") != null, 5000, "I2P-specific script choice");
-        BoundedActivityAction.onActivity(scenario, activity -> {
+    static boolean chooseScripts(ActivityScenario<I2pVisitActivity> scenario, boolean enabled) {
+        final var supported = new java.util.concurrent.atomic.AtomicBoolean();
+        await(scenario, activity -> {
+            final WebView view = activity.findViewById(R.id.activity_web_view);
+            if (view == null) return false;
+            supported.set((boolean) field(activity, "torScriptsContainable"));
+            if (!supported.get()) { assertScriptsUnavailable(activity); return true; }
             final var dialog = (AlertDialog) field(activity, "torJavaScriptDialog");
-            assertEquals(activity.getString(R.string.i2p_javascript_warning), ((TextView) dialog.findViewById(android.R.id.message)).getText().toString());
-            dialog.getButton(enabled ? AlertDialog.BUTTON_NEGATIVE : AlertDialog.BUTTON_POSITIVE).performClick();
+            return dialog != null && dialog.isShowing();
+        }, 5000, "I2P-specific script choice or actual provider refusal");
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            final boolean documentStart = androidx.webkit.WebViewFeature.isFeatureSupported(
+                    androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT);
+            if (supported.get()) {
+                assertTrue("Contained scripts require document-start support", documentStart);
+                final var dialog = (AlertDialog) field(activity, "torJavaScriptDialog");
+                assertEquals(activity.getString(R.string.i2p_javascript_warning), ((TextView) dialog.findViewById(android.R.id.message)).getText().toString());
+                assertTrue(dialog.getButton(enabled ? AlertDialog.BUTTON_NEGATIVE : AlertDialog.BUTTON_POSITIVE).performClick());
+            } else assertScriptsUnavailable(activity);
             assertTrue("Viewer choice preserves global JavaScript preference", SharedPreferencesUtils.isAppUseJavascript(activity));
-            assertEquals("Script consent never authorizes Load", "0", ((TextView) activity.findViewById(R.id.request_counter_value)).getText().toString());
+            assertEquals("Script choice/refusal never authorizes Load", "0", ((TextView) activity.findViewById(R.id.request_counter_value)).getText().toString());
+            final String report = "requested=" + enabled + ",containable=" + supported.get()
+                    + ",documentStart=" + documentStart + ",sdk=" + android.os.Build.VERSION.SDK_INT;
+            android.util.Log.i("P053I2pScripts", report);
+            final var status = new android.os.Bundle(); status.putString("p053_i2p_scripts", report);
+            InstrumentationRegistry.getInstrumentation().sendStatus(2, status);
         });
+        return supported.get();
+    }
+
+    private static void assertScriptsUnavailable(I2pVisitActivity activity) {
+        final WebView view = activity.findViewById(R.id.activity_web_view);
+        assertNotNull(view);
+        assertFalse(view.getSettings().getJavaScriptEnabled());
+        final TextView notice = activity.findViewById(R.id.tor_javascript_notice);
+        assertTrue(notice.isShown());
+        assertEquals(activity.getString(R.string.i2p_javascript_unavailable), notice.getText().toString());
+        assertEquals(android.view.View.GONE, activity.findViewById(R.id.tor_javascript_choice).getVisibility());
+        final var dialog = (AlertDialog) field(activity, "torJavaScriptDialog");
+        assertTrue(dialog == null || !dialog.isShowing());
     }
 
     static void start(ActivityScenario<I2pVisitActivity> scenario, boolean firstIdentity) {

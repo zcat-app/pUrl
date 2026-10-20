@@ -94,13 +94,14 @@ public class NativeFormForwardingTest {
     private TorFixtureController fakeTor;
     private NativePostProxyFixture fixture;
     private final AtomicInteger adapterPosts = new AtomicInteger();
-    // Only the four selected positive Tor methods own a temporary production coordinator.
+    // Controlled Tor methods own an actual coordinator bound to their exact fake controller.
     private boolean ownedTorSelected, ownedCoordinatorInstalled;
     private NativeFormProxyCoordinator previousCoordinator, ownedCoordinator;
     private TorController previousController;
     private Consumer<WebView> previousDestroyObserver;
     private final List<NativeScenario> ownedScenarios = new ArrayList<>();
     private final IdentityHashMap<WebView, Boolean> ownedRenderers = new IdentityHashMap<>();
+    private final IdentityHashMap<WebView, Object> ownedRendererStates = new IdentityHashMap<>();
 
 
     @Before public void setUp() throws Exception {
@@ -172,7 +173,7 @@ public class NativeFormForwardingTest {
 
             load(scenario, "/form");
             awaitTitle(scenario, "native-form-ready");
-            requestConsent();
+            requestConsent(scenario);
             onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click());
             assertNoDialog();
             scenario.client().resetPost();
@@ -396,13 +397,15 @@ public class NativeFormForwardingTest {
     }
 
     @Test public void differentRouteViewerCannotReplaceAnExistingNativeRouteOwner() throws Exception {
+        useOwnedTor();
+        SharedPreferencesUtils.setAppUseTor(context, false);
         try (final var directViewer = launch("/form")) {
             approveConsent(directViewer);
             useFakeTor();
             final int before = fixture.receipts().size();
             // P-028: a Tor viewer needs its own route lease before loading, so the conflict blocks it outright.
             try (final var torViewer = startFrom(directViewer, "/form")) {
-                await(torViewer, activity -> text("tor_route_busy").contentEquals(
+                await(torViewer, activity -> text("viewer_route_conflict").contentEquals(
                         ((TextView) activity.findViewById(R.id.tor_connection_message)).getText()), "Tor route busy notice");
                 SystemClock.sleep(1000);
                 assertEquals("A blocked Tor viewer sends nothing", before, fixture.receipts().size());
@@ -451,10 +454,14 @@ public class NativeFormForwardingTest {
             assertNoDialog();
             assertVisible(scenario, "native_forms_enable");
             scenario.scenario.recreate();
-            scenario.installClient();
             assertNoDialog();
-            awaitReadyNotice(scenario);
+            scenario.onActivity(activity -> {
+                assertNull("Recreation does not restore a renderer or replay its page", web(activity));
+                assertEquals(true, readField(activity, "nativeFormsConsent"));
+            });
             assertEquals("Lifecycle must not replay the earlier page", before, fixture.receipts().size());
+            prepareEmptyRoute(scenario);
+            assertEquals("Retry prepares without replaying the earlier page", before, fixture.receipts().size());
             // Explicit app Load follows recreation; no direct WebView load bypasses app controls.
             scenario.onActivity(activity -> {
                 final View load = activity.findViewById(R.id.tor_load_page);
@@ -462,6 +469,7 @@ public class NativeFormForwardingTest {
                 assertTrue(load.performClick());
             });
             awaitTitle(scenario, "native-form-ready");
+            awaitReadyNotice(scenario);
             scenario.installClient(); // Load runs configureViewer(), restoring the production client.
             tapForm(scenario, false);
             awaitTitle(scenario, "native-destination-rendered");
@@ -470,7 +478,7 @@ public class NativeFormForwardingTest {
         }
         try (final var nextViewer = launch("/form")) {
             assertVisible(nextViewer, "native_forms_enable");
-            requestConsent();
+            requestConsent(nextViewer);
             onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click());
         }
     }
@@ -534,6 +542,8 @@ public class NativeFormForwardingTest {
 
     /** P-028: a Tor viewer cannot navigate without its route lease, and nothing is replayed after Retry. */
     @Test public void torViewerWithoutRouteLeaseShowsBusyAndNeverLoadsUntilExplicitLoad() throws Exception {
+        useOwnedTor();
+        SharedPreferencesUtils.setAppUseTor(context, false);
         try (final var directViewer = launch("/form")) {
             approveConsent(directViewer); // holds the direct (cleared-override) route lease
             useFakeTor();
@@ -550,7 +560,7 @@ public class NativeFormForwardingTest {
             } finally { instrumentation.removeMonitor(monitor); }
             final var torViewer = new NativeScenario(torActivity);
             try {
-                await(torViewer, activity -> text("tor_route_busy").contentEquals(
+                await(torViewer, activity -> text("viewer_route_conflict").contentEquals(
                         ((TextView) activity.findViewById(R.id.tor_connection_message)).getText()), "Tor route busy notice");
                 SystemClock.sleep(1000);
                 assertEquals("A Tor viewer without its route must not load anything", before, fixture.receipts().size());
@@ -575,13 +585,18 @@ public class NativeFormForwardingTest {
     /** P-028: scripts-on Tor viewers have no WebRTC; scripts-on direct viewers keep it. */
     @Test public void scriptsOnTorViewerHasNoWebRtcWhileDirectViewerKeepsIt() throws Exception {
         SharedPreferencesUtils.setAppUseJavascript(context, true);
+        useOwnedTor();
+        SharedPreferencesUtils.setAppUseTor(context, false);
         try (final var direct = launch("/form")) {
             assertEquals("\"function\"", evaluateJs(direct, "typeof RTCPeerConnection"));
         }
         useFakeTor();
         final var intent = new Intent(context, WebActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, fixture.url(0, "/form"));
         try (final var tor = new NativeScenario(ActivityScenario.<WebActivity>launch(intent))) {
-            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click()); // informed choice: enable scripts
+            if (!choosePrivateScripts(tor, true, "scriptsOnTorViewerHasNoWebRtcWhileDirectViewerKeepsIt")) {
+                assertUnsupportedScriptLifecycle(tor, "/form", "native-form-ready");
+                return;
+            }
             awaitTitle(tor, "native-form-ready");
             tor.onActivity(activity -> assertTrue(web(activity).getSettings().getJavaScriptEnabled()));
             assertEquals("\"undefined\"", evaluateJs(tor, "typeof RTCPeerConnection"));
@@ -609,25 +624,19 @@ public class NativeFormForwardingTest {
     @Test public void torArchiveLinkWaitsForRouteLeaseThenLoadsOnlyViaSocks() throws Exception {
         useFakeTor();
         fakeTor.markUnavailable();
-        final var endpoint = new InetSocketAddress("127.0.0.1", fixture.proxyPort());
         final int directBefore = fixture.directConnections.get();
         try (final var archive = new NativeScenario(ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)))) {
             deliverImport(archive, crypto.crab.app.purl.tor.ArchiveFixtureProvider.linkUri(fixture.url(0, "/form")));
             // Ordinary archive rendering does not need the network route.
             await(archive, activity -> "Archive link fixture".equals(web(activity).getTitle())
                     && web(activity).getProgress() == 100 && web(activity).getContentHeight() > 0, "Synthetic link archive rendered");
-            final var archiveUrl = new java.util.concurrent.atomic.AtomicReference<String>();
+            final var archiveUrl = new AtomicReference<String>();
+            final var retained = new AtomicReference<Object>();
             archive.onActivity(activity -> {
-                assertFalse(web(activity).getSettings().getJavaScriptEnabled());
-                assertFalse("Unavailable Tor has no route lease",
-                        crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator.getInstance().isOwnerReady(web(activity), endpoint));
+                assertOfflineSnapshot(activity);
                 archiveUrl.set(web(activity).getUrl());
-                // The blocked links are explained visibly, with Retry and no page Load.
-                assertEquals(View.VISIBLE, activity.findViewById(R.id.tor_connection_panel).getVisibility());
-                assertEquals(text("tor_archive_links_failed"),
-                        ((TextView) activity.findViewById(R.id.tor_connection_message)).getText().toString());
-                assertEquals(View.VISIBLE, activity.findViewById(R.id.tor_retry).getVisibility());
-                assertEquals(View.GONE, activity.findViewById(R.id.tor_load_page).getVisibility());
+                retained.set(snapshot(activity));
+                assertNotNull(retained.get());
             });
             awaitArchivePaint(archive);
             onView(withId(R.id.archive_links)).perform(scrollTo(), click());
@@ -640,15 +649,13 @@ public class NativeFormForwardingTest {
             });
             assertEquals("Nothing reaches the network before the Tor route is ready", 0, fixture.receipts().size());
             fakeTor.recover();
-            // The archive viewer itself now holds the Tor SOCKS route (native browser traffic is contained).
-            await(archive, activity -> crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator.getInstance()
-                    .isOwnerReady(web(activity), endpoint)
-                    && activity.findViewById(R.id.tor_connection_panel).getVisibility() == View.GONE,
-                    "Archive viewer holds the Tor route lease");
-            SystemClock.sleep(500);
-            archive.onActivity(activity -> assertEquals("Recovery must not follow the refused link",
-                    archiveUrl.get(), web(activity).getUrl()));
-            assertEquals("Route recovery alone sends nothing", 0, fixture.receipts().size());
+            SystemClock.sleep(1000);
+            archive.onActivity(activity -> {
+                assertOfflineSnapshot(activity);
+                assertSame("Transport recovery keeps the exact local bytes", retained.get(), snapshot(activity));
+                assertEquals("Recovery must not follow the refused link", archiveUrl.get(), web(activity).getUrl());
+            });
+            assertEquals("Recovery alone sends nothing", 0, fixture.receipts().size());
             // The parent route is immutable even if Settings changed while it was open.
             SharedPreferencesUtils.setAppUseTor(context, false);
             SharedPreferencesUtils.setAppUseJavascript(context, true);
@@ -662,13 +669,22 @@ public class NativeFormForwardingTest {
                 WebActivity started = (WebActivity) instrumentation.waitForMonitorWithTimeout(monitor, 10000);
                 assertNotNull("Separate confirmed viewer", started);
                 try (var child = new NativeScenario(started)) {
-                    onView(withText(R.string.tor_javascript_warning_title)).inRoot(isDialog()).check(matches(isDisplayed()));
-                    assertTrue("The new viewer waits for its own script choice", fixture.receipts().isEmpty());
-                    onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click()); // own choice: keep scripts off
+                    final boolean supported = privateScriptsSupported(child, "archive_child_scripts_off");
+                    if (supported) {
+                        onView(withText(R.string.tor_javascript_warning_title)).inRoot(isDialog()).check(matches(isDisplayed()));
+                        assertTrue("The new viewer waits for its own script choice", fixture.receipts().isEmpty());
+                        onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click()); // own choice: keep scripts off
+                    }
                     awaitTitle(child, "native-form-ready");
+                    if (!supported) child.onActivity(this::assertPrivateScriptsUnavailable);
                 }
             } finally { instrumentation.removeMonitor(monitor); }
-            archive.onActivity(activity -> assertEquals("Back preserves the snapshot", "Archive link fixture", web(activity).getTitle()));
+            archive.onActivity(activity -> {
+                assertSame("Back retains the exact snapshot receipt", retained.get(), snapshot(activity));
+                if (web(activity) == null) assertTrue(activity.findViewById(R.id.archive_display_snapshot).performClick());
+            });
+            awaitTitle(archive, "Archive link fixture");
+            archive.onActivity(this::assertOfflineSnapshot);
             assertEquals(1, count("GET", "/form"));
             for (final var receipt : fixture.receipts()) assertTrue("Link traffic must use SOCKS", receipt.proxied);
             assertEquals("The archive link never connects directly", directBefore, fixture.directConnections.get());
@@ -689,7 +705,6 @@ public class NativeFormForwardingTest {
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         useFakeTor();
         fakeTor.markUnavailable();
-        final var endpoint = new InetSocketAddress("127.0.0.1", fixture.proxyPort());
         final String socket = fixture.url(0, "/ws").replace("https://", "wss://");
         final var html = new java.io.File(context.getCacheDir(), "p028-probe.html");
         java.nio.file.Files.write(html.toPath(),
@@ -706,8 +721,7 @@ public class NativeFormForwardingTest {
             awaitTitle(archive, "html-probe");
             archive.onActivity(activity -> assertFalse(web(activity).getSettings().getJavaScriptEnabled()));
             fakeTor.recover();
-            await(archive, activity -> crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator.getInstance()
-                    .isOwnerReady(web(activity), endpoint), "Archive viewer holds the Tor route lease");
+            archive.onActivity(this::assertOfflineSnapshot);
             archive.scenario.moveToState(Lifecycle.State.CREATED);
             archive.scenario.moveToState(Lifecycle.State.RESUMED);
             deliverImport(archive, htmlUri);
@@ -730,7 +744,10 @@ public class NativeFormForwardingTest {
         useFakeTor();
         final var intent = new Intent(context, WebActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, fixture.url(0, "/form"));
         try (final var tor = new NativeScenario(ActivityScenario.<WebActivity>launch(intent))) {
-            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click()); // recommended: scripts off
+            if (!choosePrivateScripts(tor, false, "scriptsEnabledLaterStartOnlyWithANewDocumentWithoutWebRtc")) {
+                assertUnsupportedScriptLifecycle(tor, "/form", "native-form-ready");
+                return;
+            }
             awaitTitle(tor, "native-form-ready");
             tor.onActivity(activity -> assertTrue(activity.findViewById(R.id.tor_javascript_choice).performClick()));
             onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click()); // Review: enable scripts
@@ -761,7 +778,6 @@ public class NativeFormForwardingTest {
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         useFakeTor();
         fakeTor.markUnavailable();
-        final var endpoint = new InetSocketAddress("127.0.0.1", fixture.proxyPort());
         final String socket = fixture.url(0, "/ws").replace("https://", "wss://");
         final var html = new java.io.File(context.getCacheDir(), "p028-button-probe.html");
         java.nio.file.Files.write(html.toPath(), ("<!doctype html><html><head><title>button-probe</title></head><body style='margin:0'>"
@@ -804,6 +820,8 @@ public class NativeFormForwardingTest {
         java.nio.file.Files.write(html.toPath(), ("<!doctype html><html><head><title>iframe-probe</title></head><body>"
                 + "<iframe src='" + fixture.url(0, "/form") + "'></iframe></body></html>").getBytes(StandardCharsets.UTF_8));
         final var htmlUri = android.net.Uri.fromFile(html);
+        useOwnedTor();
+        SharedPreferencesUtils.setAppUseTor(context, false);
         try (final var directViewer = launch("/form")) {
             approveConsent(directViewer); // holds the direct (cleared-override) route lease
             useFakeTor();
@@ -819,8 +837,6 @@ public class NativeFormForwardingTest {
             } finally { instrumentation.removeMonitor(monitor); }
             final var archive = new NativeScenario(started);
             try {
-                await(archive, activity -> text("tor_archive_links_busy").contentEquals(
-                        ((TextView) activity.findViewById(R.id.tor_connection_message)).getText()), "Archive route busy");
                 deliverImport(archive, htmlUri);
                 await(archive, activity -> "iframe-probe".equals(web(activity).getTitle())
                         && web(activity).getProgress() == 100, "Imported page rendered without its route");
@@ -830,9 +846,10 @@ public class NativeFormForwardingTest {
                 final long released = SystemClock.elapsedRealtime() + 10000;
                 while (!directViewer.scenario.getState().equals(Lifecycle.State.DESTROYED)
                         && SystemClock.elapsedRealtime() < released) SystemClock.sleep(50);
-                archive.onActivity(activity -> assertTrue(activity.findViewById(R.id.tor_retry).performClick()));
-                await(archive, activity -> activity.findViewById(R.id.tor_connection_panel).getVisibility() == View.GONE,
-                        "Archive route recovered by Retry");
+                fakeTor.markUnavailable();
+                archive.onActivity(this::assertOfflineSnapshot);
+                fakeTor.recover();
+                archive.onActivity(this::assertOfflineSnapshot);
                 SystemClock.sleep(1000);
                 assertEquals("Route recovery refetches nothing", before, fixture.receipts().size());
                 deliverImport(archive, htmlUri); // a fresh user action
@@ -845,63 +862,51 @@ public class NativeFormForwardingTest {
         }
     }
 
-    /**
-     * P-028 review 4, finding 2: a contained document regains scripts after pause/resume without
-     * WebRTC; a navigation that commits while a scripts-on Tor viewer has scripts off (pause or a
-     * pending route) keeps scripts off after recovery, and its handlers never run.
-     */
-    @Test public void documentCommittedWhilePausedNeverRegainsScriptsWithoutContainment() throws Exception {
+    /** A contained document resumes normally, but route loss retires it without replay. */
+    @Test public void routeLossRetiresPausedDocumentAndRequiresExplicitNewLoad() throws Exception {
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         useFakeTor();
-        final var endpoint = new InetSocketAddress("127.0.0.1", fixture.proxyPort());
-        final var first = new java.io.File(context.getCacheDir(), "p028-pause-a.html");
-        final var second = new java.io.File(context.getCacheDir(), "p028-pause-b.html");
-        java.nio.file.Files.write(first.toPath(), "<!doctype html><html><head><title>pause-a</title></head><body>A</body></html>"
-                .getBytes(StandardCharsets.UTF_8));
-        java.nio.file.Files.write(second.toPath(), ("<!doctype html><html><head><title>pause-b</title></head><body style='margin:0'>"
-                + "<button onclick=\"document.title='b-clicked'\" style='display:block;width:100%;height:4000px'>B</button></body></html>")
-                .getBytes(StandardCharsets.UTF_8));
-        try (final var archive = new NativeScenario(ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)
-                .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, android.net.Uri.fromFile(first).toString())))) {
-            archive.onActivity(activity -> web(activity).getSettings().setAllowFileAccess(true)); // test-only local document seam
-            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click()); // informed choice: scripts on
-            await(archive, activity -> web(activity).getSettings().getJavaScriptEnabled()
-                    && "pause-a".equals(web(activity).getTitle()), "Contained scripted document");
-            // Positive control: pause/resume without a navigation keeps the contained document scripted.
-            archive.scenario.moveToState(Lifecycle.State.CREATED);
-            archive.scenario.moveToState(Lifecycle.State.RESUMED);
-            await(archive, activity -> web(activity).getSettings().getJavaScriptEnabled(), "Contained document regains scripts");
-            assertEquals("\"undefined\"", evaluateJs(archive, "typeof RTCPeerConnection"));
-            // Pause, lose the route meanwhile, resume: scripts stay off without a route, and a
-            // navigation now commits with scripts off (WebView defers loads while stopped, so the
-            // commit is forced after resume; a commit during pause is gated the same way).
-            archive.scenario.moveToState(Lifecycle.State.CREATED);
+        final var intent = new Intent(context, WebActivity.class)
+                .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, fixture.url(0, "/pause-a"));
+        try (final var viewer = new NativeScenario(ActivityScenario.<WebActivity>launch(intent))) {
+            if (!choosePrivateScripts(viewer, true, "routeLossRetiresPausedDocumentAndRequiresExplicitNewLoad")) {
+                assertUnsupportedScriptLifecycle(viewer, "/pause-a", "pause-a");
+                return;
+            }
+            await(viewer, activity -> ownedTorReady(activity) && web(activity).getSettings().getJavaScriptEnabled()
+                    && "pause-a".equals(web(activity).getTitle()), "Contained scripted HTTPS document");
+            final var original = new AtomicReference<WebView>();
+            viewer.onActivity(activity -> original.set(web(activity)));
+            viewer.scenario.moveToState(Lifecycle.State.CREATED);
+            viewer.scenario.moveToState(Lifecycle.State.RESUMED);
+            await(viewer, activity -> ownedTorReady(activity) && web(activity).getSettings().getJavaScriptEnabled(),
+                    "Unchanged contained document resumes");
+            assertEquals("\"undefined\"", evaluateJs(viewer, "typeof RTCPeerConnection"));
+            final int before = fixture.receipts().size();
+            viewer.scenario.moveToState(Lifecycle.State.CREATED);
             fakeTor.markUnavailable();
-            archive.scenario.moveToState(Lifecycle.State.RESUMED);
-            archive.onActivity(activity -> {
-                assertFalse("No route, no scripts", web(activity).getSettings().getJavaScriptEnabled());
-                web(activity).loadUrl(android.net.Uri.fromFile(second).toString());
+            viewer.scenario.moveToState(Lifecycle.State.RESUMED);
+            await(viewer, activity -> web(activity) == null, "Stale renderer actually retired");
+            viewer.onActivity(activity -> {
+                assertEquals(Boolean.TRUE, ownedRenderers.get(original.get()));
+                assertFalse(members(ownedCoordinator).containsKey(original.get()));
             });
-            await(archive, activity -> "pause-b".equals(web(activity).getTitle()), "Navigation committed with scripts off");
             fakeTor.recover();
-            await(archive, activity -> crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator.getInstance()
-                    .isOwnerReady(web(activity), endpoint), "Route lease reacquired after recovery");
             SystemClock.sleep(1000);
-            archive.onActivity(activity -> {
-                assertFalse("A document committed with scripts off stays scriptless", web(activity).getSettings().getJavaScriptEnabled());
-                assertEquals(text("tor_javascript_next_document"),
-                        ((TextView) activity.findViewById(R.id.tor_javascript_notice)).getText().toString());
+            viewer.onActivity(activity -> {
+                assertNull("Recovered transport restores no renderer", web(activity));
             });
-            tapForm(archive, false);
-            SystemClock.sleep(1000);
-            archive.onActivity(activity -> assertEquals("Its handler never runs", "pause-b", web(activity).getTitle()));
-            // Reopening is a new user action: a contained document with scripts and no WebRTC.
-            archive.onActivity(activity -> assertTrue(activity.findViewById(R.id.tor_load_page).performClick()));
-            await(archive, activity -> web(activity).getSettings().getJavaScriptEnabled()
-                    && "pause-a".equals(web(activity).getTitle()), "Explicitly loaded contained document");
-            assertEquals("\"undefined\"", evaluateJs(archive, "typeof RTCPeerConnection"));
-        } finally {
-            assertTrue((first.delete() || !first.exists()) && (second.delete() || !second.exists()));
+            assertEquals("Recovery sends no request", before, fixture.receipts().size());
+            prepareEmptyRoute(viewer);
+            assertEquals("Retry prepares without a page request", before, fixture.receipts().size());
+            viewer.onActivity(activity -> assertTrue(activity.findViewById(R.id.tor_load_page).performClick()));
+            await(viewer, activity -> ownedTorReady(activity) && web(activity).getSettings().getJavaScriptEnabled()
+                    && "pause-a".equals(web(activity).getTitle()), "Explicit new contained document");
+            viewer.onActivity(activity -> assertNotSame(original.get(), web(activity)));
+            assertEquals(2, count("GET", "/pause-a"));
+            assertEquals("\"undefined\"", evaluateJs(viewer, "typeof RTCPeerConnection"));
+            for (final var receipt : fixture.receipts()) assertTrue(receipt.proxied);
+            assertEquals(0, fixture.directConnections.get());
         }
     }
 
@@ -914,11 +919,13 @@ public class NativeFormForwardingTest {
     @Test public void navigationInFlightAtPauseIsNotReplayedAndScriptsWaitForANewDocument() throws Exception {
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         useFakeTor();
-        final var endpoint = new InetSocketAddress("127.0.0.1", fixture.proxyPort());
         final var intent = new Intent(context, WebActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, fixture.url(0, "/form"));
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         try (final var tor = new NativeScenario(ActivityScenario.<WebActivity>launch(intent))) {
-            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click()); // informed choice: scripts on
+            if (!choosePrivateScripts(tor, true, "navigationInFlightAtPauseIsNotReplayedAndScriptsWaitForANewDocument")) {
+                assertUnsupportedScriptLifecycle(tor, "/form", "native-form-ready");
+                return;
+            }
             await(tor, activity -> web(activity).getSettings().getJavaScriptEnabled()
                     && "native-form-ready".equals(web(activity).getTitle()), "Contained scripted page");
             final var activityRef = new java.util.concurrent.atomic.AtomicReference<WebActivity>();
@@ -933,8 +940,7 @@ public class NativeFormForwardingTest {
             SystemClock.sleep(2000);
             final int whilePaused = fixture.receipts().size();
             onMain(() -> instrumentation.callActivityOnResume(activityRef.get()));
-            await(tor, activity -> crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator.getInstance()
-                    .isOwnerReady(web(activity), endpoint), "Route lease reacquired after resume");
+            await(tor, activity -> ownedTorReady(activity), "Route lease reacquired after resume");
             SystemClock.sleep(1500);
             assertEquals("Resume does not replay the interrupted navigation", whilePaused, fixture.receipts().size());
             tor.onActivity(activity -> {
@@ -964,11 +970,13 @@ public class NativeFormForwardingTest {
     @Test public void pauseDuringBlankReplacementCancelsTheScriptedLoad() throws Exception {
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         useFakeTor();
-        final var endpoint = new InetSocketAddress("127.0.0.1", fixture.proxyPort());
         final var intent = new Intent(context, WebActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, fixture.url(0, "/form"));
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         try (final var tor = new NativeScenario(ActivityScenario.<WebActivity>launch(intent))) {
-            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click()); // scripts off
+            if (!choosePrivateScripts(tor, false, "pauseDuringBlankReplacementCancelsTheScriptedLoad")) {
+                assertUnsupportedScriptLifecycle(tor, "/form", "native-form-ready");
+                return;
+            }
             awaitTitle(tor, "native-form-ready");
             tor.onActivity(activity -> assertTrue(activity.findViewById(R.id.tor_javascript_choice).performClick()));
             onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click()); // Review: enable scripts
@@ -982,8 +990,7 @@ public class NativeFormForwardingTest {
             });
             SystemClock.sleep(2000);
             onMain(() -> instrumentation.callActivityOnResume(activityRef.get()));
-            await(tor, activity -> crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator.getInstance()
-                    .isOwnerReady(web(activity), endpoint), "Route lease reacquired after resume");
+            await(tor, activity -> ownedTorReady(activity), "Route lease reacquired after resume");
             SystemClock.sleep(1500);
             assertEquals("The cancelled continuation never loads", 1, count("GET", "/form"));
             tor.onActivity(activity -> {
@@ -1010,18 +1017,13 @@ public class NativeFormForwardingTest {
     @Test public void scriptsChosenDuringAnInFlightNavigationWaitForANewDocument() throws Exception {
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         useFakeTor();
-        final var next = new java.io.File(context.getCacheDir(), "p028-inflight-b.html");
-        java.nio.file.Files.write(next.toPath(), ("<!doctype html><html><head><title>inflight-b</title></head><body style='margin:0'>"
-                + "<button onclick=\"document.title='b-clicked'\" style='display:block;width:100%;height:4000px'>B</button></body></html>")
-                .getBytes(StandardCharsets.UTF_8));
-        final var first = new java.io.File(context.getCacheDir(), "p028-inflight-a.html");
-        java.nio.file.Files.write(first.toPath(), "<!doctype html><html><head><title>inflight-a</title></head><body>A</body></html>"
-                .getBytes(StandardCharsets.UTF_8));
-        // Ordinary browsing regression, with test-only file access for deterministic local commits.
+        // Owned HTTPS documents use ordinary URL admission and the existing exact fixture TLS pin.
         try (final var tor = new NativeScenario(ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)
-                .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, android.net.Uri.fromFile(first).toString())))) {
-            tor.onActivity(activity -> web(activity).getSettings().setAllowFileAccess(true)); // test-only local document seam
-            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click()); // informed choice: scripts on
+                .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, fixture.url(0, "/inflight-a"))))) {
+            if (!choosePrivateScripts(tor, true, "scriptsChosenDuringAnInFlightNavigationWaitForANewDocument")) {
+                assertUnsupportedScriptLifecycle(tor, "/inflight-a", "inflight-a");
+                return;
+            }
             await(tor, activity -> web(activity).getSettings().getJavaScriptEnabled()
                     && "inflight-a".equals(web(activity).getTitle()), "Contained scripted document");
             tor.onActivity(activity -> assertTrue(activity.findViewById(R.id.tor_javascript_choice).performClick()));
@@ -1029,7 +1031,7 @@ public class NativeFormForwardingTest {
             final var progress = new java.util.concurrent.atomic.AtomicInteger();
             tor.onActivity(activity -> {
                 assertFalse("Review turns scripts off while choosing", web(activity).getSettings().getJavaScriptEnabled());
-                web(activity).loadUrl(android.net.Uri.fromFile(next).toString());
+                web(activity).loadUrl(fixture.url(0, "/inflight-b"));
                 progress.set(web(activity).getProgress());
                 try {
                     final Field field = WebActivity.class.getDeclaredField("torJavaScriptDialog");
@@ -1049,8 +1051,6 @@ public class NativeFormForwardingTest {
             tapForm(tor, false);
             SystemClock.sleep(1000);
             tor.onActivity(activity -> assertEquals("Its handler never runs", "inflight-b", web(activity).getTitle()));
-        } finally {
-            assertTrue((next.delete() || !next.exists()) && (first.delete() || !first.exists()));
         }
     }
 
@@ -1166,12 +1166,14 @@ public class NativeFormForwardingTest {
                 if (ownedTorSelected) BoundedActivityAction.onActivity(scenario, activity -> {
                     rememberOwnedRenderer(activity); action.perform(activity); rememberOwnedRenderer(activity);
                 });
-                else scenario.onActivity(action);
+                else BoundedActivityAction.onActivity(scenario, action);
                 return;
             }
             onMain(() -> {
                 if (child.isDestroyed()) throw new NullPointerException("Child viewer has been destroyed already");
+                if (ownedTorSelected) rememberOwnedRenderer(child);
                 action.perform(child);
+                if (ownedTorSelected) rememberOwnedRenderer(child);
             });
         }
         PinnedDelegatingClient client() {
@@ -1294,14 +1296,24 @@ public class NativeFormForwardingTest {
         assertTrue("Missing candidate UI resource: " + name, result != 0);
         return result;
     }
-    private void requestConsent() {
-        onView(withId(id("native_forms_enable"))).perform(scrollTo(), click());
+    private void requestConsent(final NativeScenario scenario) {
+        onView(withId(id("native_forms_enable"))).perform(scrollTo());
+        scenario.onActivity(activity -> {
+            assertEquals(false, readField(activity, "nativeFormsConsent"));
+            assertFalse(web(activity).getSettings().getJavaScriptEnabled());
+            final var button = activity.findViewById(R.id.native_forms_enable);
+            assertTrue(button.isShown()); assertTrue(button.isEnabled());
+            assertTrue(button.performClick());
+            final var dialog = (androidx.appcompat.app.AlertDialog) readField(activity, "nativeFormsDialog");
+            assertNotNull("The actual button must open its confirmation", dialog);
+            assertTrue(dialog.isShowing());
+        });
         onView(withText(text("native_forms_warning"))).inRoot(isDialog()).check(matches(isDisplayed()));
         onView(withId(android.R.id.button1)).inRoot(isDialog()).check(matches(isDisplayed()));
         onView(withId(android.R.id.button2)).inRoot(isDialog()).check(matches(isDisplayed()));
     }
     private void approveConsent(final NativeScenario scenario) {
-        requestConsent();
+        requestConsent(scenario);
         onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
         assertNoDialog();
         awaitReadyNotice(scenario);
@@ -1315,6 +1327,103 @@ public class NativeFormForwardingTest {
     private void awaitReadyNotice(final NativeScenario scenario) {
         awaitNotice(scenario, "native_forms_enabled");
     }
+
+    /** Actual provider/production result; never override the feature or suppress a failed action. */
+    private boolean privateScriptsSupported(final NativeScenario scenario, final String use) {
+        final var supported = new AtomicBoolean();
+        await(scenario, activity -> {
+            if (web(activity) == null) return false;
+            supported.set((boolean) readField(activity, "torScriptsContainable"));
+            if (!supported.get()) assertPrivateScriptsUnavailable(activity);
+            return true;
+        }, "Actual script containment capability");
+        scenario.onActivity(activity -> {
+            final boolean documentStart = androidx.webkit.WebViewFeature.isFeatureSupported(
+                    androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT);
+            if (supported.get()) assertTrue("Containment requires document-start support", documentStart);
+            else assertPrivateScriptsUnavailable(activity);
+            final String report = "script_case=" + use + ",containable=" + supported.get()
+                    + ",documentStart=" + documentStart + ",sdk=" + android.os.Build.VERSION.SDK_INT;
+            android.util.Log.i("P053NativeScripts", report);
+            final var status = new android.os.Bundle(); status.putString("p053_native_scripts", report);
+            InstrumentationRegistry.getInstrumentation().sendStatus(2, status);
+        });
+        return supported.get();
+    }
+
+    private boolean choosePrivateScripts(final NativeScenario scenario, final boolean enabled, final String use) {
+        if (!privateScriptsSupported(scenario, use)) return false;
+        onView(withText(R.string.tor_javascript_warning_title)).inRoot(isDialog()).check(matches(isDisplayed()));
+        onView(withId(enabled ? android.R.id.button2 : android.R.id.button1)).inRoot(isDialog()).perform(click());
+        return true;
+    }
+
+    private void assertPrivateScriptsUnavailable(final WebActivity activity) {
+        assertFalse(web(activity).getSettings().getJavaScriptEnabled());
+        assertTrue("Local refusal preserves the ordinary preference", SharedPreferencesUtils.isAppUseJavascript(activity));
+        final TextView notice = activity.findViewById(R.id.tor_javascript_notice);
+        assertTrue(notice.isShown());
+        assertEquals(activity.getString(R.string.tor_javascript_unavailable), notice.getText().toString());
+        assertEquals(View.GONE, activity.findViewById(R.id.tor_javascript_choice).getVisibility());
+        final var dialog = (androidx.appcompat.app.AlertDialog) readField(activity, "torJavaScriptDialog");
+        assertTrue(dialog == null || !dialog.isShowing());
+    }
+
+    /** Unsupported providers execute refusal, route-loss, no-replay and explicit recovery checks. */
+    private void assertUnsupportedScriptLifecycle(final NativeScenario scenario, final String path, final String title) {
+        awaitTitle(scenario, title);
+        await(scenario, this::ownedTorReady, "Actual scripts-off Tor lease");
+        final int before = fixture.receipts().size();
+        final int pageBefore = count("GET", path);
+        final int directBefore = fixture.directConnections.get();
+        final var original = new AtomicReference<WebView>();
+        scenario.onActivity(activity -> { assertPrivateScriptsUnavailable(activity); original.set(web(activity)); });
+        scenario.scenario.moveToState(Lifecycle.State.CREATED);
+        scenario.scenario.moveToState(Lifecycle.State.RESUMED);
+        await(scenario, this::ownedTorReady, "Unavailable scripts retain a current route after resume");
+        scenario.onActivity(this::assertPrivateScriptsUnavailable);
+        assertEquals("Resume never replays the scripts-off page", before, fixture.receipts().size());
+        scenario.scenario.moveToState(Lifecycle.State.CREATED);
+        fakeTor.markUnavailable();
+        scenario.scenario.moveToState(Lifecycle.State.RESUMED);
+        await(scenario, activity -> web(activity) == null, "Route loss retires the original scripts-off renderer");
+        scenario.onActivity(activity -> {
+            assertEquals(Boolean.TRUE, ownedRenderers.get(original.get()));
+            assertFalse(members(ownedCoordinator).containsKey(original.get()));
+        });
+        fakeTor.recover();
+        scenario.onActivity(activity -> assertNull("Recovery restores no document", web(activity)));
+        assertEquals("Transport recovery sends nothing", before, fixture.receipts().size());
+        prepareEmptyRoute(scenario);
+        assertEquals("Retry prepares without replay", before, fixture.receipts().size());
+        scenario.onActivity(activity -> {
+            assertPrivateScriptsUnavailable(activity);
+            assertTrue(activity.findViewById(R.id.tor_load_page).performClick());
+        });
+        awaitTitle(scenario, title);
+        await(scenario, this::ownedTorReady, "Explicit new scripts-off page has its own current lease");
+        scenario.onActivity(activity -> { assertPrivateScriptsUnavailable(activity); assertNotSame(original.get(), web(activity)); });
+        assertEquals("Explicit Load fetches exactly once", pageBefore + 1, count("GET", path));
+        for (final var receipt : fixture.receipts().subList(before, fixture.receipts().size())) assertTrue(receipt.proxied);
+        assertEquals("Unsupported scripts never use direct transport", directBefore, fixture.directConnections.get());
+        assertEquals("No native form was authorized", 0, adapterPosts.get());
+        assertEquals(0, count("POST", "/post"));
+    }
+
+    private void prepareEmptyRoute(final NativeScenario scenario) {
+        await(scenario, activity -> activity.findViewById(R.id.tor_retry).isShown()
+                && activity.findViewById(R.id.tor_retry).isEnabled(), "Explicit empty-route Retry reachable");
+        scenario.onActivity(activity -> assertTrue(activity.findViewById(R.id.tor_retry).performClick()));
+        await(scenario, activity -> {
+            final var view = web(activity);
+            final var load = activity.findViewById(R.id.tor_load_page);
+            if (view == null || !load.isShown() || !load.isEnabled()) return false;
+            assertNull("Retry never loads a page", view.getUrl());
+            if (ownedTorSelected) currentOwnedLease(activity);
+            else assertEquals(true, readField(activity, "nativeFormsReady"));
+            return true;
+        }, "Current empty renderer and separate explicit Load");
+    }
     private void awaitNotice(final NativeScenario scenario, final String message) {
         await(scenario, activity -> {
             final View notice = activity.findViewById(id("native_forms_notice"));
@@ -1323,7 +1432,7 @@ public class NativeFormForwardingTest {
             return notice.getVisibility() == View.VISIBLE && text(message).contentEquals(content.getText());
         }, "Native forwarding status " + message);
     }
-    /** Temporary actual production coordinator for the four selected positive Tor methods only. */
+    /** Temporary actual production coordinator for the controlled Tor method. */
     private void useOwnedTor() {
         assertFalse("A selected method may allocate one owned coordinator", ownedTorSelected);
         ownedTorSelected = true;
@@ -1332,7 +1441,9 @@ public class NativeFormForwardingTest {
             previousCoordinator = NativeFormProxyCoordinator.getInstance(context);
         });
         awaitInactive(previousCoordinator, "Previous actual coordinator must drain before replacement");
-        useFakeTor(); // Other conflict methods retain their unchanged useFakeTor behavior.
+        SharedPreferencesUtils.setAppUseTor(context, true);
+        fakeTor = new TorFixtureController(new InetSocketAddress("127.0.0.1", fixture.proxyPort()),
+                endpoint -> fixtureClient.newBuilder().proxy(new Proxy(Proxy.Type.SOCKS, endpoint)).build());
         ownedMain(() -> {
             assertTrue("Previous coordinator is still inactive and detached", detached(previousCoordinator));
             previousDestroyObserver = destroyObserver();
@@ -1351,7 +1462,12 @@ public class NativeFormForwardingTest {
             assertEquals(new Proxy(Proxy.Type.SOCKS, route.endpoint), route.client().proxy());
             setDestroyObserver(view -> {
                 if (ownedRenderers.containsKey(view)) {
-                    assertTrue("Actual destroy must precede exact member release", members(ownedCoordinator).containsKey(view));
+                    final var original = ownedRendererStates.get(view);
+                    assertNotNull("Destruction belongs to the exact observed renderer", original);
+                    if (readField(original, "lease") != null)
+                        assertTrue("Actual destroy must precede exact member release", members(ownedCoordinator).containsKey(view));
+                    else if (readField(original, "requestedIdentity") == null)
+                        assertFalse("Renderer without a route request never acquires a native member", members(ownedCoordinator).containsKey(view));
                     ownedRenderers.put(view, true);
                 }
             });
@@ -1361,6 +1477,34 @@ public class NativeFormForwardingTest {
     private TorController.ReadyRoute readyTransport() {
         try { return fakeTor.controller().requireReadyRoute(); }
         catch (java.io.IOException unavailable) { throw new AssertionError("Controlled route must actually be current", unavailable); }
+    }
+
+    private boolean ownedTorReady(final WebActivity activity) {
+        final var view = web(activity);
+        if (view == null) return false;
+        final var owner = readField(activity, "renderer");
+        if (owner == null || Boolean.TRUE.equals(readField(owner, "retired"))) return false;
+        final var lease = (NativeFormProxyCoordinator.RouteLease) readField(owner, "lease");
+        if (lease == null || !ownedCoordinator.isRouteReady(view, lease)) return false;
+        currentOwnedLease(activity);
+        return true;
+    }
+
+    private void assertOfflineSnapshot(final WebActivity activity) {
+        final var view = web(activity);
+        assertNotNull(view);
+        assertFalse(view.getSettings().getJavaScriptEnabled());
+        assertTrue(view.getSettings().getBlockNetworkLoads());
+        assertNull("An imported snapshot acquires no online lease", readField(readField(activity, "renderer"), "lease"));
+        assertFalse("Local reader is not a native route member", members(ownedCoordinator).containsKey(view));
+        assertEquals(View.GONE, activity.findViewById(R.id.tor_connection_panel).getVisibility());
+    }
+
+    private Object snapshot(final WebActivity activity) {
+        try {
+            final var method = WebActivity.class.getDeclaredMethod("archiveSnapshotForTests");
+            method.setAccessible(true); return method.invoke(activity);
+        } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
     }
 
     private NativeFormProxyCoordinator.RouteLease currentOwnedLease(final WebActivity activity) {
@@ -1382,7 +1526,12 @@ public class NativeFormForwardingTest {
 
     private void rememberOwnedRenderer(final WebActivity activity) {
         final var current = web(activity);
-        if (current != null && !ownedRenderers.containsKey(current)) ownedRenderers.put(current, false);
+        if (current != null && !ownedRenderers.containsKey(current)) {
+            final var original = readField(activity, "renderer");
+            assertNotNull(original); assertSame(current, readField(original, "view"));
+            ownedRendererStates.put(current, original);
+            ownedRenderers.put(current, false);
+        }
     }
 
     private static Object readField(final Object target, final String name) {
@@ -1523,9 +1672,12 @@ public class NativeFormForwardingTest {
     }
 
     private void useFakeTor() {
-        SharedPreferencesUtils.setAppUseTor(context, true);
-        fakeTor = new TorFixtureController(new InetSocketAddress("127.0.0.1", fixture.proxyPort()),
-                endpoint -> fixtureClient.newBuilder().proxy(new Proxy(Proxy.Type.SOCKS, endpoint)).build());
+        if (!ownedTorSelected) useOwnedTor();
+        else {
+            assertNotNull("Reuse only this method's controlled engine", fakeTor);
+            assertSame(fakeTor.controller(), TorController.get(context));
+            SharedPreferencesUtils.setAppUseTor(context, true);
+        }
     }
     private static void assertNoDialog() { onView(withId(android.R.id.message)).check(doesNotExist()); }
     private void assertVisible(final NativeScenario scenario, final String name) {

@@ -33,21 +33,61 @@ import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 @RunWith(AndroidJUnit4.class)
 public class ArchiveTransferDeviceTest {
     private Context context;
-    private boolean oldTor, oldJs;
+    private boolean oldTor, oldJs, oldSafe;
+    private static final String ONLINE = "https://p053-archive-source.example/page";
+    private final java.util.concurrent.atomic.AtomicInteger pickerLaunches = new java.util.concurrent.atomic.AtomicInteger();
+    private final java.util.concurrent.atomic.AtomicInteger captures = new java.util.concurrent.atomic.AtomicInteger();
+    private final java.util.concurrent.atomic.AtomicInteger requests = new java.util.concurrent.atomic.AtomicInteger();
+    private java.lang.reflect.Field clientField;
+    private okhttp3.OkHttpClient previousClient, fixtureClient;
+    private HeldCapture heldCapture;
     private final Set<String> originalExports = new HashSet<>();
-    @Before public void setUp() {
+    @Before public void setUp() throws Exception {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         oldTor = SharedPreferencesUtils.isAppUseTor(context); oldJs = SharedPreferencesUtils.isAppUseJavascript(context);
         SharedPreferencesUtils.setAppUseTor(context, false); SharedPreferencesUtils.setAppUseJavascript(context, false);
+        oldSafe = SharedPreferencesUtils.isAppUseSafeBrowsing(context);
+        SharedPreferencesUtils.setAppUseSafeBrowsing(context, false);
+        previousClient = crypto.crab.app.purl.utils.TorUtils.getHttpClient(false);
+        clientField = crypto.crab.app.purl.utils.TorUtils.class.getDeclaredField("httpClientNoTor"); clientField.setAccessible(true);
+        fixtureClient = previousClient.newBuilder().dispatcher(new okhttp3.Dispatcher())
+                .connectionPool(new okhttp3.ConnectionPool(0, 1, java.util.concurrent.TimeUnit.SECONDS))
+                .addInterceptor(chain -> {
+                    if (!ONLINE.equals(chain.request().url().toString()) || !"GET".equals(chain.request().method()))
+                        throw new java.io.IOException("Only the owned export document");
+                    requests.incrementAndGet();
+                    return new okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                            .code(200).message("Owned export fixture").header("Content-Type", "text/html; charset=utf-8")
+                            .header("Cache-Control", "no-store").body(okhttp3.ResponseBody.create(
+                                    "<!doctype html><html><head><title>archive-probe</title><link rel=icon href='data:,'></head>"
+                                            + "<body>Owned export bytes<a href='https://archive-source.example/post'>Owned link</a></body></html>",
+                                    okhttp3.MediaType.get("text/html; charset=utf-8"))).build();
+                }).build();
+        clientField.set(null, fixtureClient);
+        WebViewExportActivity.beforeArchivePickerLaunchForTests = intent -> {
+            assertEquals(Intent.ACTION_CREATE_DOCUMENT, intent.getAction()); pickerLaunches.incrementAndGet();
+        };
+        WebViewExportActivity.archiveCaptureInvokerForTests = (view, path, callback) -> {
+            captures.incrementAndGet(); view.saveWebArchive(path, false, callback);
+        };
         call("reset");
         File[] files = archiveDirectory().listFiles();
-        if (files != null) for (File file : files) originalExports.add(file.getName());
+        if (files != null) for (File file : files) if (file.isFile()) originalExports.add(file.getName());
     }
     @After public void tearDown() throws Exception {
         call("release");
+        if (heldCapture != null && heldCapture.callback != null) onMain(() -> heldCapture.finish(null));
+        WebViewExportActivity.beforeArchivePickerLaunchForTests = null;
+        WebViewExportActivity.archiveCaptureInvokerForTests = null;
+        WebViewExportActivity.omitArchiveRetentionForTests = false;
+        if (clientField != null) clientField.set(null, previousClient);
+        if (fixtureClient != null) {
+            fixtureClient.dispatcher().executorService().shutdownNow(); fixtureClient.connectionPool().evictAll();
+        }
+        SharedPreferencesUtils.setAppUseSafeBrowsing(context, oldSafe);
         SharedPreferencesUtils.setAppUseTor(context, oldTor); SharedPreferencesUtils.setAppUseJavascript(context, oldJs);
         File[] files = archiveDirectory().listFiles();
-        if (files != null) for (File file : files) if (!originalExports.contains(file.getName())) Files.deleteIfExists(file.toPath());
+        if (files != null) for (File file : files) if (file.isFile() && !originalExports.contains(file.getName())) Files.deleteIfExists(file.toPath());
     }
 
     @Test public void blockedImportCanBeCancelledAndNeverLoadsLate() throws Exception {
@@ -82,7 +122,7 @@ public class ArchiveTransferDeviceTest {
             awaitTitle(scenario);
             imported = new File(Uri.parse(read(scenario, a -> web(a).getUrl())).getPath());
             assertTrue(imported.exists());
-            assertEquals(context.getCacheDir().getCanonicalFile(), imported.getCanonicalFile().getParentFile());
+            assertTrue("Original owned namespace remains under private cache", imported.getCanonicalFile().toPath().startsWith(context.getCacheDir().getCanonicalFile().toPath()));
             assertArrayEquals(ArchiveResearchProvider.bytes(true), Files.readAllBytes(imported.toPath()));
         }
         assertFalse("Owned copy deleted after WebView destruction", imported.exists());
@@ -142,17 +182,17 @@ public class ArchiveTransferDeviceTest {
     @Test public void fileExportCompletesWithoutRetainedPrivateCopy() throws Exception {
         File destination = File.createTempFile("p031-export-", ".mht", context.getCacheDir());
         try {
-            try (var scenario = launch();
+            try (var scenario = launchOnline();
                  var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
-                deliver(scenario, false, Activity.RESULT_OK, ArchiveTransferProvider.uri("import"));
                 awaitTitle(scenario);
+                beginExport(scenario);
                 deliver(scenario, true, Activity.RESULT_OK, Uri.fromFile(destination));
                 await(() -> read(scenario, this::currentJob) == null, "File export completed");
                 assertEquals(context.getString(R.string.processing_mht_ok, destination.getAbsolutePath()), read(scenario,
                         a -> ((TextView) dialog(a).findViewById(R.id.info_label)).getText().toString()));
                 assertTrue(new String(Files.readAllBytes(destination.toPath()), StandardCharsets.UTF_8).contains("multipart/related"));
                 File[] files = archiveDirectory().listFiles();
-                if (files != null) for (File file : files) assertTrue("File export retains no private copy", originalExports.contains(file.getName()));
+                if (files != null) for (File file : files) if (file.isFile()) assertTrue("File export retains no private copy", originalExports.contains(file.getName()));
             }
         } finally { Files.deleteIfExists(destination.toPath()); }
     }
@@ -169,12 +209,12 @@ public class ArchiveTransferDeviceTest {
     }
 
     @Test public void exportClosesDestinationAndRoundTripsWithoutProviderChosenPath() throws Exception {
-        try (var scenario = launch();
+        byte[] output;
+        try (var scenario = launchOnline();
              var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
-            deliver(scenario, false, Activity.RESULT_OK, ArchiveTransferProvider.uri("import"));
             awaitTitle(scenario);
-            await(() -> call("status").getInt("closed") >= 1, "Import source closed");
             int closedBefore = call("status").getInt("closed");
+            beginExport(scenario);
             deliver(scenario, true, Activity.RESULT_OK, ArchiveTransferProvider.uri("export"));
             await(() -> read(scenario, this::currentJob) == null, "Export completed");
             await(() -> call("status").getInt("closed") > closedBefore, "Destination closed");
@@ -184,10 +224,9 @@ public class ArchiveTransferDeviceTest {
             File[] copies = archiveDirectory().listFiles();
             assertNotNull(copies);
             File saved = null;
-            for (File file : copies) if (!originalExports.contains(file.getName())) saved = file;
+            for (File file : copies) if (file.isFile() && !originalExports.contains(file.getName())) saved = file;
             assertNotNull("Successful private copy retained", saved);
             assertTrue("Success identifies the retained private copy", message.contains(saved.getAbsolutePath()));
-            byte[] output;
             try (var input = context.getContentResolver().openInputStream(ArchiveTransferProvider.uri("export"))) {
                 assertNotNull(input); var bytes = new ByteArrayOutputStream(); byte[] buffer = new byte[1024]; int n;
                 while ((n = input.read(buffer)) != -1) { bytes.write(buffer, 0, n); assertTrue(bytes.size() < 65536); }
@@ -195,93 +234,198 @@ public class ArchiveTransferDeviceTest {
             }
             assertArrayEquals(Files.readAllBytes(saved.toPath()), output);
             assertTrue(new String(output, StandardCharsets.UTF_8).contains("multipart/related"));
-            BoundedActivityAction.onActivity(scenario, a -> dialog(a).dismiss());
-            String previous = read(scenario, a -> web(a).getUrl());
-            deliver(scenario, false, Activity.RESULT_OK, ArchiveTransferProvider.uri("export"));
-            await(() -> read(scenario, this::currentJob) == null
-                    && !previous.equals(read(scenario, a -> web(a).getUrl())), "New exported document opened");
-            awaitTitle(scenario);
+        }
+        try (var reopened = launch(); var close = BoundedActivityAction.finishBeforeClose(reopened)) {
+            deliver(reopened, false, Activity.RESULT_OK, ArchiveTransferProvider.uri("export"));
+            awaitTitle(reopened);
+            assertArrayEquals(output, Files.readAllBytes(read(reopened, a -> a.archiveSnapshotForTests().file).toPath()));
+            assertFalse(read(reopened, a -> web(a).getSettings().getJavaScriptEnabled()));
         }
     }
 
     @Test public void destinationOpenFailureShowsFailureAndRemovesNewStage() throws Exception {
-        try (var scenario = launch();
+        try (var scenario = launchOnline();
              var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
-            deliver(scenario, false, Activity.RESULT_OK, ArchiveTransferProvider.uri("import"));
             awaitTitle(scenario);
+            beginExport(scenario);
             deliver(scenario, true, Activity.RESULT_OK, ArchiveTransferProvider.uri("fail-export"));
             await(() -> read(scenario, this::currentJob) == null, "Failed export completed");
             assertEquals(context.getString(R.string.archive_export_fail), read(scenario,
                     a -> ((TextView) dialog(a).findViewById(R.id.info_label)).getText().toString()));
             File[] files = archiveDirectory().listFiles();
-            if (files != null) for (File file : files) assertTrue("No failed staging retained", originalExports.contains(file.getName()));
+            if (files != null) for (File file : files) if (file.isFile()) assertTrue("No failed staging retained", originalExports.contains(file.getName()));
         }
     }
 
     @Test public void failedCaptureNeverOpensDestination() throws Exception {
-        try (var scenario = launch();
-             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
-            AtomicReference<WebView> original = new AtomicReference<>();
-            AtomicReference<HeldCaptureView> held = new AtomicReference<>();
-            BoundedActivityAction.onActivity(scenario, a -> {
-                original.set(a.getWebView()); held.set(new HeldCaptureView(a)); setWebView(a, held.get());
-            });
-            try {
-                deliver(scenario, true, Activity.RESULT_OK, ArchiveTransferProvider.uri("export"));
-                await(() -> held.get().callback != null, "Capture dispatched");
-                BoundedActivityAction.onActivity(scenario, a -> held.get().callback.onReceiveValue(null));
-                await(() -> read(scenario, this::currentJob) == null, "Capture failure delivered");
-                assertEquals(0, call("status").getInt("opened"));
-                assertEquals(context.getString(R.string.archive_export_fail), read(scenario,
-                        a -> ((TextView) dialog(a).findViewById(R.id.info_label)).getText().toString()));
-                assertFalse(new File(held.get().path).exists());
-            } finally {
-                BoundedActivityAction.onActivity(scenario, a -> { setWebView(a, original.get()); held.get().destroy(); });
-            }
+        heldCapture = new HeldCapture();
+        WebViewExportActivity.archiveCaptureInvokerForTests = (view, path, callback) -> heldCapture.accept(path, callback);
+        try (var scenario = launchOnline(); var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitTitle(scenario); startExport(scenario);
+            await(() -> heldCapture.callback != null, "Capture dispatched on the original renderer");
+            final var capture = capture(scenario);
+            BoundedActivityAction.onActivity(scenario, a -> heldCapture.finish(null));
+            await(() -> read(scenario, this::currentJob) == null, "Capture failure delivered");
+            await(() -> !capture.stage.exists(), "Original candidate cleanup completed");
+            assertEquals(0, pickerLaunches.get()); assertEquals(0, call("status").getInt("opened"));
+            assertEquals(context.getString(R.string.archive_export_fail), read(scenario,
+                    a -> ((TextView) dialog(a).findViewById(R.id.info_label)).getText().toString()));
+            assertFalse(capture.reader.getFileDescriptor().valid()); assertFalse(capture.anchor.getFileDescriptor().valid());
+            assertTrue(capture.noWriterProven);
         }
     }
 
     @Test public void destroyedViewerRejectsLateCaptureAndDeletesItsStage() throws Exception {
-        AtomicReference<HeldCaptureView> held = new AtomicReference<>();
-        try (var scenario = launch();
-             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
-            AtomicReference<WebView> original = new AtomicReference<>();
-            BoundedActivityAction.onActivity(scenario, a -> {
-                original.set(a.getWebView()); held.set(new HeldCaptureView(a)); setWebView(a, held.get());
-            });
-            try {
-                deliver(scenario, true, Activity.RESULT_OK, ArchiveTransferProvider.uri("export"));
-                await(() -> held.get().callback != null, "Capture dispatched");
-            } finally {
-                // Restore the real viewer before its normal destruction and route-lease release.
-                BoundedActivityAction.onActivity(scenario, a -> { setWebView(a, original.get()); held.get().destroy(); });
-            }
+        heldCapture = new HeldCapture();
+        WebViewExportActivity.archiveCaptureInvokerForTests = (view, path, callback) -> heldCapture.accept(path, callback);
+        final ArchiveNativeCapture capture;
+        try (var scenario = launchOnline(); var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitTitle(scenario); startExport(scenario);
+            await(() -> heldCapture.callback != null, "Original native claim dispatched"); capture = capture(scenario);
         }
-        File stage = new File(held.get().path);
-        // A native capture may finish after the owner has gone away. Control that boundary.
-        Files.write(stage.toPath(), ArchiveResearchProvider.bytes(true));
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> held.get().callback.onReceiveValue(held.get().path));
-        assertFalse("Late native completion cleans its unique path", stage.exists());
-        assertEquals("Destroyed owner never opens the selected destination", 0, call("status").getInt("opened"));
-        try (var next = launch();
-             var finish = BoundedActivityAction.finishBeforeClose(next)) { assertNull(read(next, ArchiveTransferDeviceTest::dialog)); }
+        assertTrue("Original producer remains charged while its native callback is missing", capture.stage.exists());
+        final byte[] bytes = ArchiveResearchProvider.bytes(true); assertTrue(bytes.length < capture.capacity);
+        // Controlled late writer: original stable FD remains reserved until this writer closes and its callback arrives.
+        try (var output = new java.io.FileOutputStream(heldCapture.path)) { output.write(bytes); }
+        onMain(() -> heldCapture.finish(heldCapture.path));
+        await(() -> !capture.stage.exists(), "Cancelled original producer and exact stage retired");
+        assertTrue(capture.noWriterProven); assertFalse(capture.reader.getFileDescriptor().valid());
+        assertFalse(capture.anchor.getFileDescriptor().valid()); assertEquals(0, pickerLaunches.get());
+        assertEquals("Destroyed owner never opens a selected destination", 0, call("status").getInt("opened"));
+        try (var next = launch(); var finish = BoundedActivityAction.finishBeforeClose(next)) {
+            assertNull(read(next, ArchiveTransferDeviceTest::dialog));
+        }
     }
 
-    private static final class HeldCaptureView extends WebView {
-        volatile String path;
-        volatile android.webkit.ValueCallback<String> callback;
-        HeldCaptureView(Context context) { super(context); }
-        @Override public void saveWebArchive(String filename, boolean autoname, android.webkit.ValueCallback<String> result) {
-            path = filename; callback = result;
+    @Test public void sealedCaptureSurvivesRotationAndExportsOnceWithoutRecapture() throws Exception {
+        byte[] original; File saved;
+        try (var scenario = launchOnline(); var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitTitle(scenario); beginExport(scenario);
+            final var receipt = pendingReceipt(scenario);
+            original = Files.readAllBytes(receipt.snapshot.file.toPath());
+            assertEquals(crypto.crab.app.purl.utils.ViewerDestination.Kind.ORDINARY, receipt.snapshot.document.sourceKind);
+            assertEquals(1, captures.get()); assertEquals(1, requests.get());
+            assertEquals(0, call("status").getInt("opened"));
+            scenario.recreate();
+            assertSame(receipt, pendingReceipt(scenario)); assertEquals(1, pickerLaunches.get());
+            deliver(scenario, true, Activity.RESULT_OK, ArchiveTransferProvider.uri("export"));
+            await(() -> read(scenario, this::currentJob) == null && call("status").getInt("closed") == 1,
+                    "Original sealed copy closed after recreation");
+            // Find the user-owned saved file independently of feedback formatting.
+            saved = null;
+            for (File candidate : archiveDirectory().listFiles())
+                if (candidate.isFile() && !originalExports.contains(candidate.getName())) saved = candidate;
+            assertNotNull(saved); assertArrayEquals(original, Files.readAllBytes(saved.toPath()));
+            final int opened = call("status").getInt("opened");
+            deliver(scenario, true, Activity.RESULT_OK, ArchiveTransferProvider.uri("export"));
+            assertNull(read(scenario, this::currentJob)); assertEquals(opened, call("status").getInt("opened"));
+            assertEquals(1, captures.get()); assertEquals(1, requests.get()); assertEquals(1, pickerLaunches.get());
+        }
+        try (var reopened = launch(); var finish = BoundedActivityAction.finishBeforeClose(reopened)) {
+            deliver(reopened, false, Activity.RESULT_OK, Uri.fromFile(saved)); awaitTitle(reopened);
+            assertArrayEquals(original, Files.readAllBytes(read(reopened, a -> a.archiveSnapshotForTests().file).toPath()));
+            assertEquals(crypto.crab.app.purl.utils.ViewerDestination.Kind.ORDINARY,
+                    read(reopened, a -> a.archiveSnapshotForTests().document.sourceKind));
+            assertFalse(read(reopened, a -> web(a).getSettings().getJavaScriptEnabled()));
+            assertEquals(1, captures.get()); assertEquals(1, requests.get());
         }
     }
-    private static void setWebView(WebActivity activity, WebView view) {
-        try { var f = WebActivity.class.getDeclaredField("webView"); f.setAccessible(true); f.set(activity, view); }
-        catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+
+    @Test public void cancelledSealedPickerRetiresOriginalBytesAndRefusesStaleResult() throws Exception {
+        try (var scenario = launchOnline(); var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitTitle(scenario); beginExport(scenario); final var receipt = pendingReceipt(scenario);
+            assertTrue(receipt.snapshot.file.isFile());
+            deliver(scenario, true, Activity.RESULT_CANCELED, null);
+            await(() -> !receipt.snapshot.file.exists(), "Cancelled sealed capture physically retired");
+            assertNull(read(scenario, a -> field(a, "pendingExport")));
+            assertNull(read(scenario, this::currentJob)); assertNull(read(scenario, ArchiveTransferDeviceTest::dialog));
+            assertEquals(0, call("status").getInt("opened"));
+            deliver(scenario, true, Activity.RESULT_OK, ArchiveTransferProvider.uri("export"));
+            assertNull(read(scenario, this::currentJob)); assertEquals(0, call("status").getInt("opened"));
+            assertEquals(1, captures.get()); assertEquals(1, requests.get()); assertEquals(1, pickerLaunches.get());
+        }
+    }
+
+    @Test public void lostSealedReceiptRefusesStalePickerResultAndShowsNewExportRequired() throws Exception {
+        try (var scenario = launchOnline(); var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitTitle(scenario); beginExport(scenario); final var receipt = pendingReceipt(scenario);
+            WebViewExportActivity.omitArchiveRetentionForTests = true;
+            try { scenario.recreate(); } finally { WebViewExportActivity.omitArchiveRetentionForTests = false; }
+            await(() -> dialogText(scenario).equals(context.getString(R.string.archive_export_again)), "Visible export-again refusal");
+            await(() -> !receipt.snapshot.file.exists(), "Original lost receipt retired");
+            assertNull(read(scenario, a -> field(a, "pendingExport")));
+            deliver(scenario, true, Activity.RESULT_OK, ArchiveTransferProvider.uri("export"));
+            assertNull(read(scenario, this::currentJob)); assertEquals(0, call("status").getInt("opened"));
+            assertEquals(1, captures.get()); assertEquals(1, requests.get()); assertEquals(1, pickerLaunches.get());
+        }
+    }
+
+    @Test public void cancelledBlockedDestinationRetainsOriginalReaderAndNeverQueuesAnotherCapture() throws Exception {
+        try (var scenario = launchOnline(); var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitTitle(scenario); beginExport(scenario); final var receipt = pendingReceipt(scenario);
+            deliver(scenario, true, Activity.RESULT_OK, ArchiveTransferProvider.uri("blocked"));
+            await(() -> call("status").getInt("opened") == 1, "Original destination open blocked");
+            BoundedActivityAction.onActivity(scenario, a -> assertTrue(dialog(a).findViewById(R.id.info_close).performClick()));
+            assertNull(read(scenario, this::currentJob)); assertTrue(receipt.snapshot.file.exists());
+            assertTrue(read(scenario, a -> a.snapshotOwners().status().readers > 0));
+            startExport(scenario); assertNull(read(scenario, this::currentJob));
+            assertEquals(1, captures.get()); assertEquals(1, pickerLaunches.get()); assertEquals(1, call("status").getInt("opened"));
+            call("release");
+            await(() -> call("status").getInt("closed") >= 1 && !receipt.snapshot.file.exists(),
+                    "Original streams and transfer lease physically retired");
+            assertEquals(1, captures.get()); assertEquals(1, requests.get());
+        }
+    }
+
+    private static ArchiveSnapshotOwners.Exported pendingReceipt(ActivityScenario<WebActivity> scenario) {
+        return read(scenario, a -> {
+            final var pending = field(a, "pendingExport"); assertNotNull(pending);
+            try { final var f = pending.getClass().getDeclaredField("receipt"); f.setAccessible(true); return (ArchiveSnapshotOwners.Exported) f.get(pending); }
+            catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+        });
+    }
+    private static String dialogText(ActivityScenario<WebActivity> scenario) {
+        return read(scenario, a -> dialog(a) == null ? "" : ((TextView) dialog(a).findViewById(R.id.info_label)).getText().toString());
+    }
+
+    private static final class HeldCapture {
+        volatile String path; volatile android.webkit.ValueCallback<String> callback;
+        final java.util.concurrent.atomic.AtomicBoolean finished = new java.util.concurrent.atomic.AtomicBoolean();
+        void accept(String path, android.webkit.ValueCallback<String> callback) { this.path = path; this.callback = callback; }
+        void finish(String result) { if (callback != null && finished.compareAndSet(false, true)) callback.onReceiveValue(result); }
+    }
+
+    private void startExport(ActivityScenario<WebActivity> scenario) {
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            assertTrue(activity.findViewById(R.id.add_address).performClick());
+            assertNotNull(dialog(activity)); assertTrue(dialog(activity).findViewById(R.id.dialog_add_archive_mht).performClick());
+        });
+    }
+    private void beginExport(ActivityScenario<WebActivity> scenario) {
+        int before = pickerLaunches.get(); startExport(scenario);
+        await(() -> pickerLaunches.get() == before + 1 && read(scenario, this::currentJob) == null,
+                "Actual native archive sealed before picker launch");
+        assertNotNull(read(scenario, a -> field(a, "pendingExport")));
+    }
+    private static ArchiveNativeCapture capture(ActivityScenario<WebActivity> scenario) {
+        return read(scenario, a -> {
+            final var job = field(a, "archiveJob");
+            try { final var f = job.getClass().getDeclaredField("capture"); f.setAccessible(true); return (ArchiveNativeCapture) f.get(job); }
+            catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+        });
+    }
+    private static void onMain(Runnable action) throws Exception {
+        final var done = new java.util.concurrent.CountDownLatch(1); final var failure = new AtomicReference<Throwable>();
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            try { action.run(); } catch (Throwable error) { failure.set(error); } finally { done.countDown(); }
+        });
+        assertTrue("Bounded main dispatch", done.await(2, java.util.concurrent.TimeUnit.SECONDS));
+        if (failure.get() != null) throw new AssertionError(failure.get());
     }
 
     private File archiveDirectory() { return new File(context.getExternalFilesDir(null), "SavedWebArchives"); }
     private android.os.Bundle call(String method) { return context.getContentResolver().call(ArchiveTransferProvider.uri("import"), method, null, null); }
+    private ActivityScenario<WebActivity> launchOnline() { return ActivityScenario.launch(new Intent(context, WebActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, ONLINE)); }
     private ActivityScenario<WebActivity> launch() { return ActivityScenario.launch(new Intent(context, WebActivity.class)); }
     private static WebView web(WebActivity activity) { return activity.findViewById(R.id.activity_web_view); }
     private Object currentJob(WebActivity activity) { return field(activity, "archiveJob"); }

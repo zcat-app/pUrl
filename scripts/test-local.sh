@@ -6,10 +6,16 @@ repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo_dir"
 mode=${1:---full}
 case "$mode" in
-    --check|--live-delivery|--smoke|--i2p-browsing|--i2p-owned-tls|--i2p-lifetime|--i2p-adverse|--i2p-dns|--i2p-first-use|--i2p-shared-owners|--i2p-write-fault|--i2p-parent-loss|--i2p-byte-fence|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes|--i2p-feasibility|--i2p-local-startup|--i2p-process-stop|--onion-classifier|--scanner-isolation|--owned-storage) ;;
-    *) echo "Usage: $0 [--check|--live-delivery|--smoke|--i2p-browsing|--i2p-owned-tls|--i2p-lifetime|--i2p-adverse|--i2p-dns|--i2p-first-use|--i2p-shared-owners|--i2p-write-fault|--i2p-parent-loss|--i2p-byte-fence|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes|--i2p-feasibility|--i2p-local-startup|--i2p-process-stop|--onion-classifier|--scanner-isolation|--owned-storage]" >&2; exit 2 ;;
+    --check|--live-delivery|--smoke|--i2p-browsing|--i2p-archive|--i2p-owned-tls|--i2p-lifetime|--i2p-adverse|--i2p-dns|--dns-vpn|--dns-vpn-i2p-admission|--dns-vpn-i2p-bootstrap|--dns-vpn-i2p-seed|--archive-capture|--i2p-first-use|--i2p-shared-owners|--i2p-write-fault|--i2p-parent-loss|--i2p-byte-fence|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes|--i2p-feasibility|--i2p-local-startup|--i2p-process-stop|--onion-classifier|--scanner-isolation|--owned-storage) ;;
+    *) echo "Usage: $0 [--check|--live-delivery|--smoke|--i2p-browsing|--i2p-archive|--i2p-owned-tls|--i2p-lifetime|--i2p-adverse|--i2p-dns|--dns-vpn|--dns-vpn-i2p-admission|--dns-vpn-i2p-bootstrap|--dns-vpn-i2p-seed|--archive-capture|--i2p-first-use|--i2p-shared-owners|--i2p-write-fault|--i2p-parent-loss|--i2p-byte-fence|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes|--i2p-feasibility|--i2p-local-startup|--i2p-process-stop|--onion-classifier|--scanner-isolation|--owned-storage]" >&2; exit 2 ;;
 esac
 [[ $# -le 1 ]] || { echo "Only one mode is supported." >&2; exit 2; }
+seed_observation=false
+case "${PURL_DNS_SEED_OBSERVATION:-}" in
+    "") ;;
+    1) [[ "$mode" == --dns-vpn-i2p-seed ]] || { echo 'PURL_DNS_SEED_OBSERVATION=1 requires --dns-vpn-i2p-seed.' >&2; exit 2; }; seed_observation=true ;;
+    *) echo 'PURL_DNS_SEED_OBSERVATION must be unset or 1.' >&2; exit 2 ;;
+esac
 focused_class=${PURL_TEST_CLASS:-}
 if [[ -n "$focused_class" ]]; then
     [[ "$mode" == --full || "$mode" == --release ]] || { echo 'PURL_TEST_CLASS requires --full or --release.' >&2; exit 2; }
@@ -18,23 +24,198 @@ fi
 
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
+provider_admission=false
+provider_sdk=
+if [[ "$focused_class" == crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest#actualProviderCapabilityControlsOnlineAdmission ]]; then
+    [[ "$mode" == --full && "${PURL_TEST_READ_ONLY:-}" == 1 ]] || fail "Provider admission requires its exact --full read-only method."
+    provider_sdk=$(printenv ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedSdk) || fail "Provider admission requires explicit purlExpectedSdk."
+    [[ ( "$provider_sdk" == 30 && "${PURL_TEST_AVD:-}" == Purl_P053_API30_ReadOnly )
+        || ( "$provider_sdk" == 36 && "${PURL_TEST_AVD:-}" == Purl_P053_API36_ReadOnly ) ]] || fail "Provider admission requires matching explicit SDK30/36 and owned AVD."
+    provider_admission=true
+fi
+privacy_notice_check=false
+privacy_notice_sdk=
+if [[ "$focused_class" == crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest#torPrivacyNoticeIsReachableWithScriptsOffAndChoicePendingAndHiddenInDirect ]]; then
+    [[ "$mode" == --full && "${PURL_TEST_READ_ONLY:-}" == 1 ]] || fail "Privacy notice check requires its exact --full read-only method."
+    privacy_notice_sdk=$(printenv ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedSdk) || fail "Privacy notice check requires explicit purlExpectedSdk."
+    [[ "$privacy_notice_sdk" == 36 && "${PURL_TEST_AVD:-}" == Purl_P053_API36_ReadOnly ]] || fail "Privacy notice check requires explicit SDK36 and its owned AVD for the positive script-choice path."
+    privacy_notice_check=true
+fi
+network_layout_check=false
+network_layout_sdk=
+if [[ "$focused_class" == crypto.crab.app.purl.ui.web.ViewerNetworkDisplayDeviceTest#largeTextLandscapeKeepsLocalizedStatusAndControlsReachable ]]; then
+    [[ "$mode" == --full && "${PURL_TEST_READ_ONLY:-}" == 1 ]] || fail "Network layout check requires its exact --full read-only method."
+    network_layout_sdk=$(printenv ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedSdk) || fail "Network layout check requires explicit purlExpectedSdk."
+    [[ "$network_layout_sdk" == 36 && "${PURL_TEST_AVD:-}" == Purl_P053_API36_ReadOnly ]] || fail "Network layout check requires explicit SDK36 and its owned AVD."
+    [[ -z $(printenv ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlNetworkLayoutProbe || true) ]] || fail "Network layout check owns purlNetworkLayoutProbe."
+    network_layout_check=true
+fi
+prefetch_trial=false
+case "${PURL_DNS_PREFETCH_TRIAL:-}" in
+    "") ;;
+    1)
+        [[ "$mode" == --full && "$focused_class" == crypto.crab.app.purl.ui.web.DnsPrefetchDeviceTest#staticFilteringAndDynamicHoldoutsHavePositiveDnsAndCompatibilityControls
+            && "${PURL_TEST_READ_ONLY:-}" == 1 ]] || fail "DNS-prefetch trial requires its exact --full read-only method."
+        case "${PURL_TEST_AVD:-}" in
+            Purl_P053_API30_ReadOnly) prefetch_sdk=30 ;;
+            Purl_P053_API36_ReadOnly) prefetch_sdk=36 ;;
+            *) fail "DNS-prefetch trial requires an owned API30/36 read-only guest." ;;
+        esac
+        for key in class annotation notAnnotation purlDnsPrefetch purlDnsPrefetchNonce purlDnsPrefetchExpectedSdk; do
+            [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "DNS-prefetch trial owns $key."
+        done
+        prefetch_trial=true ;;
+    *) fail "PURL_DNS_PREFETCH_TRIAL must be unset or 1." ;;
+esac
+dns_vpn_case=${PURL_DNS_VPN_CASE-component}
+case "$dns_vpn_case" in
+    component|guard-loss) ;;
+    *) fail "PURL_DNS_VPN_CASE must be component or guard-loss." ;;
+esac
+if [[ ${PURL_DNS_VPN_CASE+x} && "$mode" != --dns-vpn ]]; then
+    fail "PURL_DNS_VPN_CASE requires --dns-vpn."
+fi
+if [[ "$dns_vpn_case" == guard-loss && "${PURL_DNS_VPN_EXPECTED_SDK:-}" != 36 ]]; then
+    fail "The guard-loss discriminator requires its positive-hint SDK36 cell."
+fi
+case "${PURL_TEST_READ_ONLY:-}" in
+    "") ;;
+    1)
+        if [[ "$mode" == --live-delivery ]]; then
+            [[ "${PURL_TEST_AVD:-}" == Purl_P053_API30_ReadOnly || "${PURL_TEST_AVD:-}" == Purl_P053_API36_ReadOnly ]] \
+                || fail "Read-only live delivery requires an owned P053 API30/36 guest."
+        else
+            [[ -n "$focused_class" ]] || fail "PURL_TEST_READ_ONLY=1 requires an ordinary focused method/class."
+        fi ;;
+    *) fail "PURL_TEST_READ_ONLY must be unset or 1." ;;
+esac
+i2p_debugger=false
+if [[ "$focused_class" == crypto.crab.app.purl.i2p.I2pDebuggerDeviceTest* ]]; then
+    [[ "$mode" == --full && "$focused_class" == crypto.crab.app.purl.i2p.I2pDebuggerDeviceTest#actualWorkerTimesDriveVisibleControlsWithoutAutomaticSendAndStopRetires
+        && "${PURL_TEST_READ_ONLY:-}" == 1 ]] || fail "I2P debugger composition requires its exact --full read-only method."
+    case "${PURL_TEST_AVD:-}" in
+        Purl_P053_API30_ReadOnly) i2p_debugger_sdk=30 ;;
+        Purl_P053_API36_ReadOnly) i2p_debugger_sdk=36 ;;
+        *) fail "I2P debugger composition requires an owned API30/36 read-only guest." ;;
+    esac
+    for key in class annotation notAnnotation purlI2pDebugger purlI2pDebuggerExpectedSdk; do
+        [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "I2P debugger composition owns $key."
+    done
+    i2p_debugger=true
+fi
+owned_debugger=false
+if [[ "$focused_class" == crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest* ]]; then
+    [[ "$mode" == --full && "${PURL_TEST_READ_ONLY:-}" == 1 ]] || fail "Owned I2P debugger requires its exact --full read-only method."
+    case "$focused_class" in
+        crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsBodyAndExplicitStopUseOriginalWorkerAndDebugger|\
+        crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsPausedRequestNetworkLossRetiresWithoutReplay|\
+        crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsPausedRequestScreenOffRetiresWithoutReplay|\
+        crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsExpiryWarnsAndStepRefusesWithoutReplay|\
+        crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsSubresourcesKeepEpochsAcrossDropAndOffOnWithoutReplay|\
+        crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsNativeFormConsentDropAndStepsForwardOnlyOriginalPost|\
+        crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedLogicalCapacityRefusesSeventeenthAndStopDisposesOriginalCallbacks|\
+        crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsWithoutDebuggerUsesOriginalTransportAndRetires) ;;
+        *) fail "Owned I2P debugger requires one exact owned method." ;;
+    esac
+    case "${PURL_TEST_AVD:-}" in
+        Purl_P053_API30_ReadOnly) i2p_debugger_sdk=30 ;;
+        Purl_P053_API36_ReadOnly) i2p_debugger_sdk=36 ;;
+        *) fail "Owned I2P debugger requires an owned API30/36 guest." ;;
+    esac
+    for key in class annotation notAnnotation purlI2pDebugger purlI2pDebuggerExpectedSdk purlI2pOwnedDebuggerNonce; do
+        [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "Owned I2P debugger owns $key."
+    done
+    [[ -f scripts/test-i2p-owned-debugger.init.gradle && -f scripts/probes/p053-owned-debugger-verify.py ]] || fail "Owned I2P debugger hooks unavailable."
+    [[ -f "${PURL_I2P_DEBUGGER_PROFILE:-}/manifest.json" ]] || fail "Owned I2P debugger requires its fresh profile."
+    python3 scripts/probes/p053-owned-debugger-verify.py profile "$PURL_I2P_DEBUGGER_PROFILE" > /dev/null
+    owned_debugger=true; i2p_debugger=true
+elif [[ -n ${PURL_I2P_DEBUGGER_PROFILE:-} ]]; then
+    fail "Owned I2P debugger profile requires its exact selection."
+fi
+terminal_proxy=false
+if [[ "$focused_class" == crypto.crab.app.purl.ui.web.ArchiveQuarantinedChildDeviceTest* ]]; then
+    [[ "$mode" == --full && "$focused_class" == crypto.crab.app.purl.ui.web.ArchiveQuarantinedChildDeviceTest#failedProxyClearRefusesI2pChildAndLateCallbackCannotReplay
+        && "${PURL_TEST_READ_ONLY:-}" == 1 ]] || fail "Terminal proxy refusal requires its exact --full read-only focused method."
+    [[ "${PURL_TEST_AVD:-}" == Purl_P053_API30_ReadOnly || "${PURL_TEST_AVD:-}" == Purl_P053_API36_ReadOnly ]] || fail "Terminal proxy refusal requires an owned API30/36 read-only guest."
+    for key in class annotation notAnnotation purlTerminalProxyTrial; do
+        [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "Terminal proxy refusal owns $key."
+    done
+    terminal_proxy=true
+fi
+live_direct=false
+case "${PURL_LIVE_DIRECT_ONLY:-}" in
+    "") ;;
+    1) [[ "$mode" == --live-delivery ]] || fail "PURL_LIVE_DIRECT_ONLY=1 requires --live-delivery."; live_direct=true ;;
+    *) fail "PURL_LIVE_DIRECT_ONLY must be unset or 1." ;;
+esac
+live_tor=false
+live_tor_sdk=
+case "${PURL_LIVE_TOR_ONLY:-}" in
+    "") ;;
+    1)
+        [[ "$mode" == --live-delivery && "${PURL_TEST_READ_ONLY:-}" == 1 ]] || fail "PURL_LIVE_TOR_ONLY=1 requires --live-delivery and read-only mode."
+        case "${PURL_TEST_AVD:-}" in
+            Purl_P053_API30_ReadOnly) live_tor_sdk=30 ;;
+            Purl_P053_API36_ReadOnly) live_tor_sdk=36 ;;
+            *) fail "Tor-only live delivery requires an owned API30/36 AVD." ;;
+        esac
+        [[ "$live_direct" == false ]] || fail "Live Direct-only and Tor-only selections are mutually exclusive."
+        [[ -z $(printenv ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlNativeTorLiveExpectedSdk || true) ]] || fail "Tor-only live delivery owns purlNativeTorLiveExpectedSdk."
+        live_tor=true ;;
+    *) fail "PURL_LIVE_TOR_ONLY must be unset or 1." ;;
+esac
+memory_receipt=false
+case "${PURL_LIBRARY_MEMORY_RECEIPT:-}" in
+    "") ;;
+    1)
+        [[ "$mode" == --full && "$focused_class" == crypto.crab.app.purl.model.OwnedLibraryMemoryDeviceTest#cancellationAfterOriginalReservationPreservesItsExactRetirementReceipt
+            && "${PURL_TEST_READ_ONLY:-}" == 1 ]] || fail "PURL_LIBRARY_MEMORY_RECEIPT=1 requires its exact --full read-only focused method."
+        [[ "${PURL_TEST_AVD:-}" == Purl_P053_API30_ReadOnly || "${PURL_TEST_AVD:-}" == Purl_P053_API36_ReadOnly ]] || fail "Memory receipt probe requires an owned API30/36 read-only guest."
+        for key in class annotation notAnnotation purlLibraryMemoryReceipt purlLibraryMemoryNonce; do
+            [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "Memory receipt probe owns $key; remove conflicting instrumentation filter."
+        done
+        memory_receipt=true ;;
+    *) fail "PURL_LIBRARY_MEMORY_RECEIPT must be unset or 1." ;;
+esac
+http_bounds=false
+http_i2p=false
+case "${PURL_HTTP_BOUNDS_TRIAL:-}" in
+    "") ;;
+    1|i2p)
+        http_class=crypto.crab.app.purl.httpbounds.HttpBoundsDeviceTest
+        if [[ "$PURL_HTTP_BOUNDS_TRIAL" == i2p ]]; then
+            http_class=crypto.crab.app.purl.i2p.I2pHttpBoundsDeviceTest#selectedPrivateCallsUseOriginalI2pRouteAndRetire
+            [[ -f "${PURL_HTTP_I2P_PROFILE:-}/manifest.json" ]] || fail "Owned I2P TLS profile required."
+            http_i2p=true
+        else
+            [[ -z ${PURL_HTTP_I2P_PROFILE:-} ]] || fail "I2P fixture profile requires its exact composition selection."
+        fi
+        [[ "$mode" == --full && "$focused_class" == "$http_class"
+            && "${PURL_TEST_READ_ONLY:-}" == 1 && "$memory_receipt" == false ]] || fail "HTTP bounds trial requires its exact --full read-only class."
+        [[ "${PURL_TEST_AVD:-}" == Purl_P053_API30_ReadOnly || "${PURL_TEST_AVD:-}" == Purl_P053_API36_ReadOnly ]] || fail "HTTP bounds trial requires an owned API30/36 read-only guest."
+        for key in class annotation notAnnotation purlHttpBoundsTrial purlHttpI2pTrial purlHttpI2pExpectedSdk purlHttpI2pNonce; do
+            [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "HTTP bounds trial owns $key."
+        done
+        http_bounds=true ;;
+    *) fail "PURL_HTTP_BOUNDS_TRIAL must be unset,1 or i2p." ;;
+esac
 if [[ "$mode" == --i2p-feasibility || "$mode" == --i2p-local-startup || "$mode" == --i2p-process-stop ]]; then
     i2p_expected_sdk=${PURL_I2P_EXPECTED_SDK:-}
-    [[ "$i2p_expected_sdk" =~ ^[1-9][0-9]*$ && "$i2p_expected_sdk" -ge 26 ]] || fail "PURL_I2P_EXPECTED_SDK must identify the I2P cell SDK >=26."
+    [[ "$i2p_expected_sdk" =~ ^[1-9][0-9]*$ && "$i2p_expected_sdk" -ge 30 ]] || fail "PURL_I2P_EXPECTED_SDK must identify the I2P cell SDK >=30."
     for key in class annotation notAnnotation; do
         [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "I2P selection owns $key; remove conflicting instrumentation filter."
     done
 fi
 if [[ "$mode" == --onion-classifier ]]; then
     onion_expected_sdk=${PURL_ONION_EXPECTED_SDK:-}
-    [[ "$onion_expected_sdk" == 26 || "$onion_expected_sdk" == 36 ]] || fail "PURL_ONION_EXPECTED_SDK must identify the onion classifier cell (26 or 36)."
+    [[ "$onion_expected_sdk" == 30 || "$onion_expected_sdk" == 36 ]] || fail "PURL_ONION_EXPECTED_SDK must identify the onion classifier cell (30 or 36)."
     for key in class annotation notAnnotation; do
         [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "Onion classifier selection owns $key; remove conflicting instrumentation filter."
     done
 fi
 if [[ "$mode" == --scanner-isolation ]]; then
     scanner_expected_sdk=${PURL_SCANNER_EXPECTED_SDK:-}
-    [[ "$scanner_expected_sdk" == 26 || "$scanner_expected_sdk" == 36 ]] || fail "PURL_SCANNER_EXPECTED_SDK must identify the scanner isolation cell (26 or 36)."
+    [[ "$scanner_expected_sdk" == 30 || "$scanner_expected_sdk" == 36 ]] || fail "PURL_SCANNER_EXPECTED_SDK must identify the scanner isolation cell (30 or 36)."
     for key in class annotation notAnnotation; do
         [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "Scanner isolation selection owns $key; remove conflicting instrumentation filter."
     done
@@ -46,6 +227,15 @@ if [[ "$mode" == --owned-storage ]]; then
     for key in class annotation notAnnotation; do
         [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "Owned storage selection owns $key; remove conflicting instrumentation filter."
     done
+fi
+if [[ "$mode" == --dns-vpn || "$mode" == --dns-vpn-i2p-admission || "$mode" == --dns-vpn-i2p-bootstrap || "$mode" == --dns-vpn-i2p-seed ]]; then
+    [[ "${PURL_DNS_VPN_EXPECTED_SDK:-}" == 30 || "${PURL_DNS_VPN_EXPECTED_SDK:-}" == 36 ]] || fail "PURL_DNS_VPN_EXPECTED_SDK must identify the disposable SDK30 or36 cell."
+fi
+if [[ "$mode" == --archive-capture ]]; then
+    [[ "${PURL_CAPTURE_EXPECTED_SDK:-}" == 30 || "${PURL_CAPTURE_EXPECTED_SDK:-}" == 36 ]] || fail "PURL_CAPTURE_EXPECTED_SDK must identify the native capture SDK30 or36 cell."
+fi
+if [[ "$mode" == --i2p-archive ]]; then
+    [[ "${PURL_I2P_ARCHIVE_EXPECTED_SDK:-}" == 30 || "${PURL_I2P_ARCHIVE_EXPECTED_SDK:-}" == 36 ]] || fail "PURL_I2P_ARCHIVE_EXPECTED_SDK must identify the actual I2P archive SDK30 or36 cell."
 fi
 compatibility=false
 compatibility_profile=regular
@@ -65,7 +255,7 @@ if [[ "$mode" == --compatibility || "$mode" == --tor-compatibility ]]; then
             purlExpectedPageSize) expected_page_size=$value ;;
         esac
     done
-    [[ "$expected_sdk" =~ ^[1-9][0-9]*$ && "$expected_sdk" -ge 26 ]] || fail "Expected compatibility SDK must be >=26."
+    [[ "$expected_sdk" =~ ^[1-9][0-9]*$ && "$expected_sdk" -ge 30 ]] || fail "Expected compatibility SDK must be >=30."
     [[ "$expected_abi" == x86_64 ]] || fail "Owned compatibility emulator requires expected ABI x86_64. Physical ARM uses a separate procedure."
     [[ "$expected_page_size" == 4096 || "$expected_page_size" == 16384 ]] || fail "Expected compatibility page size must be 4096 or 16384."
     compatibility_strict=$(printenv "${argument_prefix}purlRequireStrictPageMode" || true)
@@ -88,6 +278,22 @@ if [[ "$mode" == --compatibility || "$mode" == --tor-compatibility ]]; then
         fi
     done
 fi
+# The only optional guest profile is the previously authorized API36 usability cell.
+# Host caps and the memory/device admission floor stay unchanged.
+case "${PURL_TEST_GUEST_PROFILE:-}" in
+    ""|3072x4) ;;
+    *) fail "PURL_TEST_GUEST_PROFILE must be unset or 3072x4." ;;
+esac
+guest_cores=2
+guest_memory_mib=2048
+# API30's ordinary2GiB/two-vCPU cell already passed the archive lifecycle suite.
+# Keep the larger established API36/native and DNS/I2P profiles explicit.
+if [[ "$mode" == --dns-vpn-i2p-admission
+        || ( "$mode" == --archive-capture && "${PURL_CAPTURE_EXPECTED_SDK:-}" == 36 )
+        || "${PURL_TEST_GUEST_PROFILE:-}" == 3072x4 ]]; then
+    guest_cores=4
+    guest_memory_mib=3072
+fi
 gpu=${PURL_TEST_GPU-auto}
 case "$gpu" in
     auto|host) ;;
@@ -102,6 +308,9 @@ avd=${PURL_TEST_AVD:-Medium_Phone_API_36.0}
 serial="emulator-5556"
 min_available_mib=${PURL_MIN_AVAILABLE_MIB:-6144}
 [[ "$min_available_mib" =~ ^[0-9]+$ && "$min_available_mib" -ge 6144 ]] || fail "Memory threshold must be at least 6144 MiB."
+[[ "$memory_receipt" != true || "$min_available_mib" -ge 8192 ]] || fail "Memory receipt probe requires the unchanged 8192 MiB launch admission floor."
+[[ "$http_bounds" != true || "$min_available_mib" -ge 8192 ]] || fail "HTTP bounds trial requires its8192 MiB launch admission floor."
+[[ "$prefetch_trial" != true || "$min_available_mib" -ge 8192 ]] || fail "DNS-prefetch observation retains the8192 MiB DNS-trial admission floor."
 
 available_mib() { awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo; }
 check_memory() {
@@ -115,7 +324,7 @@ check_devices() {
 }
 
 for command in systemd-run flock timeout python3; do command -v "$command" >/dev/null || fail "Missing $command."; done
-if [[ "$mode" == --i2p-dns ]]; then
+if [[ "$mode" == --i2p-dns || "$mode" == --dns-vpn || "$seed_observation" == true || "$prefetch_trial" == true ]]; then
     command -v strace >/dev/null || fail "I2P DNS observation requires strace."
 fi
 [[ -x "$emulator" && -x "$adb" && -x "$JAVA_HOME/bin/java" ]] || fail "Configure ANDROID_HOME and PURL_TEST_JAVA_HOME (JDK 25)."
@@ -128,7 +337,7 @@ check_devices
 echo "Requested emulator GPU mode: $gpu (inspect emulator.log for the actual renderer)."
 if [[ "$mode" == --check ]]; then
     echo "Preflight passed. No build or emulator was started."
-    echo "Run limits: 5 GiB RAM high watermark / 6 GiB RAM hard limit / 512 MiB swap / 300% CPU; Gradle 1 worker, build heap 1536 MiB / device heap 512 MiB; emulator 2 cores / requested 2048 MiB / GPU $gpu (guest may enforce a higher floor)."
+    echo "Run limits: 5 GiB RAM high watermark / 6 GiB RAM hard limit / 512 MiB swap / 300% CPU; Gradle 1 worker, build heap 1536 MiB / device heap 512 MiB; emulator $guest_cores cores / requested $guest_memory_mib MiB / GPU $gpu (guest may enforce a higher floor)."
     exit 0
 fi
 
@@ -153,11 +362,19 @@ exec 9>.scratch/local-test.lock
 flock -n 9 || fail "Another local test run holds the repository lock."
 run_dir=$(mktemp -d "$repo_dir/.scratch/local-test-XXXXXXXX")
 echo "Logs: $run_dir"
+if [[ "$prefetch_trial" == true ]]; then
+    prefetch_nonce=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
+    printf '%s\n' "$prefetch_nonce" > "$run_dir/dns-prefetch-nonce.txt"
+    python3 scripts/dns-prefetch-results.py prepare "$run_dir"
+fi
+if [[ "$mode" == --dns-vpn ]]; then printf '%s\n' "$dns_vpn_case" > "$run_dir/dns-vpn-case.txt"; fi
 for setting in memory.high memory.max memory.swap.max memory.oom.group cpu.max; do
     echo "$setting=$(cat "$cgroup_dir/$setting")"
 done > "$run_dir/limits.txt"
 lab_output="/data/local/tmp/purl-viewer-lab-${run_dir##*/}"
 emulator_pid=
+original_font_scale=
+font_scale_owned=false
 monitor_pid=
 dns_tracer_pid=
 dns_observer_pid=
@@ -165,7 +382,9 @@ fault_observer_pid=
 live_peer_pid=
 live_nonce=
 fault_nonce=
-if [[ "$mode" == --i2p-write-fault || "$mode" == --i2p-byte-fence ]]; then
+dns_peer_pid=
+dns_peer_nonce=
+if [[ "$mode" == --i2p-write-fault || "$mode" == --i2p-byte-fence || "$memory_receipt" == true ]]; then
     fault_nonce=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
 fi
 capture_ui_diagnostics() {
@@ -177,6 +396,19 @@ capture_ui_diagnostics() {
         -s ActivityManager:I InputDispatcher:I am_anr:I > "$run_dir/final-system-log.txt" 2>&1 || true
     timeout 5 "$adb" -s "$serial" exec-out screencap -p > "$run_dir/final-screen.png" 2> "$run_dir/final-screen-error.txt" || true
 }
+restore_font_scale() {
+    [[ -n "$emulator_pid" ]] && kill -0 "$emulator_pid" 2>/dev/null || return 1
+    local restore_result=0 observed
+    if [[ "$original_font_scale" == null ]]; then
+        timeout 5 "$adb" -s "$serial" shell settings delete system font_scale || restore_result=1
+    else
+        timeout 5 "$adb" -s "$serial" shell settings put system font_scale "$original_font_scale" || restore_result=1
+    fi
+    observed=$(timeout 5 "$adb" -s "$serial" shell settings get system font_scale | tr -d '\r') || return 1
+    printf '%s\n' "$observed" > "$run_dir/font-restored.txt"
+    [[ "$observed" == "$original_font_scale" ]] || restore_result=1
+    return "$restore_result"
+}
 cleanup() {
     local result=$?
     trap - EXIT INT TERM
@@ -184,9 +416,21 @@ cleanup() {
         kill -TERM "$live_peer_pid" 2>/dev/null || true
         wait "$live_peer_pid" 2>/dev/null || true
     fi
+    if [[ -n "$dns_peer_pid" ]]; then
+        kill -TERM "$dns_peer_pid" 2>/dev/null || true
+        wait "$dns_peer_pid" 2>/dev/null || result=1
+    fi
     if [[ -n "$fault_observer_pid" ]]; then
         kill -TERM "$fault_observer_pid" 2>/dev/null || true
         wait "$fault_observer_pid" 2>/dev/null || true
+    fi
+    if [[ "$font_scale_owned" == true ]]; then
+        if restore_font_scale > "$run_dir/font-restoration.log" 2>&1; then
+            echo PASS > "$run_dir/font-restoration-status.txt"
+        else
+            echo FAIL > "$run_dir/font-restoration-status.txt"
+            result=1
+        fi
     fi
     if [[ -n "$emulator_pid" ]] && kill -0 "$emulator_pid" 2>/dev/null; then
         if [[ "$result" -ne 0 ]]; then capture_ui_diagnostics; fi
@@ -221,6 +465,19 @@ cleanup() {
                 "$run_dir/viewer-lab-files" > "$run_dir/viewer-lab-pull.txt" 2>&1 || true
             timeout 5 "$adb" -s "$serial" shell rm -rf "$lab_output" >/dev/null 2>&1 || true
         fi
+        if [[ "$mode" == --dns-vpn || "$mode" == --dns-vpn-i2p-admission || "$mode" == --dns-vpn-i2p-bootstrap || "$mode" == --dns-vpn-i2p-seed ]]; then
+            timeout 5 "$adb" -s "$serial" logcat -d -v raw -s PurlDnsVpn053:I > "$run_dir/dns-vpn-events.log" 2>&1 || result=1
+            timeout 5 "$adb" -s "$serial" shell dumpsys connectivity > "$run_dir/dns-vpn-network-after.txt" 2>&1 || result=1
+        fi
+        if [[ "$mode" == --i2p-archive ]]; then
+            timeout 5 "$adb" -s "$serial" logcat -d -v raw -s PurlI2pArchive053:I > "$run_dir/i2p-archive-events.log" 2>&1 || result=1
+        fi
+        if [[ "$prefetch_trial" == true ]]; then
+            timeout 5 "$adb" -s "$serial" logcat -d -v raw -s PurlDnsPrefetch053:I > "$run_dir/dns-prefetch-events.log" 2>&1 || result=1
+        fi
+        if [[ "$mode" == --archive-capture ]]; then
+            timeout 5 "$adb" -s "$serial" logcat -d -v raw -s PurlCapture053:I > "$run_dir/archive-capture-events.log" 2>&1 || result=1
+        fi
         timeout 5 "$adb" -s "$serial" emu kill >/dev/null 2>&1 || true
         for ((i=0; i<10; i++)); do
             kill -0 "$emulator_pid" 2>/dev/null || break
@@ -252,6 +509,17 @@ cleanup() {
             result=1
         fi
         wait "$dns_observer_pid" 2>/dev/null || result=1
+    fi
+    if [[ "$mode" == --dns-vpn && -f "$run_dir/dns-vpn-events.log" ]]; then
+        dns_analyzer=scripts/dns-vpn-results.py
+        [[ "$dns_vpn_case" != guard-loss ]] || dns_analyzer=scripts/dns-vpn-loss-results.py
+        python3 "$dns_analyzer" "$run_dir" > "$run_dir/dns-vpn-analysis.log" 2>&1 || result=1
+    fi
+    if [[ "$seed_observation" == true && -f "$run_dir/dns-vpn-events.log" ]]; then
+        python3 scripts/dns-seed-results.py "$run_dir" > "$run_dir/dns-seed-analysis.log" 2>&1 || result=1
+    fi
+    if [[ "$prefetch_trial" == true && -f "$run_dir/dns-prefetch-events.log" ]]; then
+        python3 scripts/dns-prefetch-results.py analyze "$run_dir" > "$run_dir/dns-prefetch-analysis.log" 2>&1 || result=1
     fi
     if [[ -n "$monitor_pid" ]]; then
         kill "$monitor_pid" 2>/dev/null || true
@@ -289,6 +557,29 @@ monitor_pid=$!
 
 gradle=(./gradlew "-Dorg.gradle.java.home=$JAVA_HOME" --no-daemon --max-workers=1 --no-parallel -Dorg.gradle.priority=low)
 unit_test_args=()
+if [[ "$prefetch_trial" == true ]]; then
+    gradle+=(--init-script scripts/test-dns-prefetch.init.gradle)
+    unit_test_args+=(--tests crypto.crab.app.purl.dnsprefetch.StaticDnsPrefetchTrialTest)
+fi
+if [[ "$http_bounds" == true ]]; then
+    gradle+=(--init-script scripts/test-http-bounds.init.gradle -PpurlHttpBoundsTrial=true)
+    if [[ "$http_i2p" == true ]]; then gradle+=(--init-script scripts/test-http-bounds-i2p.init.gradle); fi
+fi
+if [[ "$mode" == --archive-capture ]]; then
+    gradle+=(--init-script scripts/test-archive-capture.init.gradle)
+    unit_test_args+=(--tests crypto.crab.app.purl.ui.web.ArchiveDocumentTest)
+fi
+if [[ "$mode" == --dns-vpn || "$mode" == --dns-vpn-i2p-admission || "$mode" == --dns-vpn-i2p-bootstrap || "$mode" == --dns-vpn-i2p-seed ]]; then
+    if [[ "$mode" == --dns-vpn-i2p-seed ]]; then
+        gradle+=(--init-script scripts/test-dns-seed.init.gradle)
+    else
+        gradle+=(--init-script scripts/test-dns-vpn.init.gradle)
+    fi
+    unit_test_args+=(--tests crypto.crab.app.purl.dnsvpn.DnsRefusalPacketTest)
+fi
+if [[ "$owned_debugger" == true ]]; then
+    gradle+=(--init-script scripts/test-i2p-owned-debugger.init.gradle -PpurlI2pOwnedDebugger=true)
+fi
 if [[ "$mode" == --i2p-owned-tls ]]; then
     [[ -n ${PURL_I2P_TLS_PROFILE:-} && -f "$PURL_I2P_TLS_PROFILE" ]] || fail "Explicit generated owned TLS profile required."
     for key in class annotation notAnnotation; do
@@ -297,7 +588,7 @@ if [[ "$mode" == --i2p-owned-tls ]]; then
     gradle+=(--init-script "$PURL_I2P_TLS_PROFILE")
     unit_test_args+=(--tests crypto.crab.app.purl.i2p.I2pReseedBootstrapTest)
 fi
-if [[ "$mode" == --live-delivery || "$mode" == --i2p-lifetime || "$mode" == --i2p-adverse || "$mode" == --i2p-dns || "$mode" == --i2p-first-use || "$mode" == --i2p-shared-owners || "$mode" == --i2p-write-fault || "$mode" == --i2p-parent-loss || "$mode" == --i2p-byte-fence ]]; then
+if [[ "$mode" == --live-delivery || "$mode" == --i2p-archive || "$mode" == --i2p-lifetime || "$mode" == --i2p-adverse || "$mode" == --i2p-dns || "$mode" == --dns-vpn || "$mode" == --dns-vpn-i2p-admission || "$mode" == --dns-vpn-i2p-bootstrap || "$mode" == --dns-vpn-i2p-seed || "$mode" == --archive-capture || "$mode" == --i2p-first-use || "$mode" == --i2p-shared-owners || "$mode" == --i2p-write-fault || "$mode" == --i2p-parent-loss || "$mode" == --i2p-byte-fence ]]; then
     for key in class annotation notAnnotation; do
         [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "Focused selection owns $key."
     done
@@ -341,11 +632,40 @@ if [[ "$mode" == --viewer-lab ]]; then
     gradle+=(-PpurlViewerLab=true)
     extra_build+=(:viewerLab:assembleDebug)
 fi
+printf 'expanded_seed_observation=%s\n' "$seed_observation" > "$run_dir/dns-seed-observation-mode.txt"
 echo "Phase 1: build ($variant), JVM tests, and lint; emulator is off."
+overlay_clean=()
+if [[ "$mode" == --dns-vpn || "$mode" == --dns-vpn-i2p-admission || "$mode" == --dns-vpn-i2p-bootstrap || "$mode" == --dns-vpn-i2p-seed || "$mode" == --archive-capture ]]; then
+    # Source-overlay transitions can otherwise retain stale diagnostic DEX.
+    overlay_clean+=(":$module:clean")
+fi
+if [[ "$prefetch_trial" == true ]]; then overlay_clean+=(":$module:clean"); fi
 lint_task=":$module:lint"
 if [[ "$mode" == --i2p-owned-tls ]]; then lint_task=":$module:lintDebug"; fi
-timeout --kill-after=15s 10m "${gradle[@]}" "-Dorg.gradle.jvmargs=$build_jvmargs" ":$module:assemble$variant" ":$module:assemble${variant}AndroidTest" "${extra_build[@]}" \
+if [[ "$http_bounds" == true ]]; then
+    # A source-set/dependency transition requires clean. An unchanged admitted
+    # diagnostic artifact already has this exact profile and needs no transition.
+    # Gradle still performs all normal input checks; post-build admission repeats.
+    if ! python3 scripts/probes/p053-http-android-verify.py artifacts "$run_dir/http-bounds-existing" > "$run_dir/http-bounds-existing.log" 2>&1; then
+        overlay_clean+=(":$module:clean")
+    fi
+    lint_task=":$module:lintDebug"
+fi
+if [[ "$owned_debugger" == true ]]; then
+    if ! python3 scripts/probes/p053-owned-debugger-verify.py artifacts "$run_dir/owned-debugger-existing" > "$run_dir/owned-debugger-existing.log" 2>&1; then
+        overlay_clean+=(":$module:clean")
+    fi
+    lint_task=":$module:lintDebug"
+fi
+timeout --kill-after=15s 10m "${gradle[@]}" "-Dorg.gradle.jvmargs=$build_jvmargs" "${overlay_clean[@]}" ":$module:assemble$variant" ":$module:assemble${variant}AndroidTest" "${extra_build[@]}" \
     ":$module:test${variant}UnitTest" "${unit_test_args[@]}" "$lint_task" > "$run_dir/build.log" 2>&1
+if [[ "$http_bounds" == true ]]; then
+    python3 scripts/probes/p053-http-android-verify.py artifacts "$run_dir/http-bounds" > "$run_dir/http-bounds-artifacts.log" 2>&1
+fi
+if [[ "$owned_debugger" == true ]]; then
+    python3 scripts/probes/p053-owned-debugger-verify.py artifacts "$run_dir/owned-debugger" > "$run_dir/owned-debugger-artifacts.log" 2>&1
+fi
+if [[ "$prefetch_trial" == true ]]; then python3 scripts/dns-prefetch-results.py artifacts "$run_dir"; fi
 if [[ "$mode" == --live-delivery ]]; then
     [[ -n ${ORG_GRADLE_PROJECT_purlGoPath:-} ]] || fail 'Select the existing Go SDK with ORG_GRADLE_PROJECT_purlGoPath.'
     (cd liveDeliveryNative/src/main/go && GOTOOLCHAIN=local GOMAXPROCS=2 GOPROXY=off GOSUMDB=off GOENV=off GOOS=linux GOARCH=amd64 CGO_ENABLED=0 \
@@ -369,19 +689,29 @@ PY
 echo "Phase 2: start the emulator and wait for boot."
 # Emulator 37.2+ supports automatic renderer selection with -no-window.
 disposable_args=()
-if [[ "$mode" == --i2p-adverse || "$mode" == --i2p-owned-tls || "$mode" == --i2p-dns || "$mode" == --i2p-first-use || "$mode" == --i2p-shared-owners || "$mode" == --i2p-write-fault || "$mode" == --i2p-parent-loss || "$mode" == --i2p-byte-fence ]]; then
+[[ "${PURL_TEST_READ_ONLY:-}" != 1 ]] || disposable_args+=(-read-only)
+if [[ "$mode" == --i2p-archive || "$mode" == --i2p-adverse || "$mode" == --i2p-owned-tls || "$mode" == --i2p-dns || "$mode" == --dns-vpn || "$mode" == --dns-vpn-i2p-admission || "$mode" == --dns-vpn-i2p-bootstrap || "$mode" == --dns-vpn-i2p-seed || "$mode" == --archive-capture || "$mode" == --i2p-first-use || "$mode" == --i2p-shared-owners || "$mode" == --i2p-write-fault || "$mode" == --i2p-parent-loss || "$mode" == --i2p-byte-fence ]]; then
     disposable_args+=(-read-only -tcpdump "$run_dir/i2p-ethernet.pcap")
 fi
-emulator_command=("$emulator" "${disposable_args[@]}" -avd "$avd" -port 5556 -cores 2 -memory 2048
+printf 'requested_cores=%s\nrequested_memory_mib=%s\n' "$guest_cores" "$guest_memory_mib" > "$run_dir/guest-request.txt"
+printf 'explicit_read_only=%s\n' "${PURL_TEST_READ_ONLY:-0}" >> "$run_dir/guest-request.txt"
+emulator_command=("$emulator" "${disposable_args[@]}" -avd "$avd" -port 5556 -cores "$guest_cores" -memory "$guest_memory_mib"
     -gpu "$gpu" -no-window -no-audio -no-snapshot -camera-back none -camera-front none)
-if [[ "$mode" == --i2p-dns ]]; then
+if [[ "$mode" == --i2p-dns || "$mode" == --dns-vpn || "$seed_observation" == true || "$prefetch_trial" == true ]]; then
     mkdir -m 700 "$run_dir/android-tmp"
     mkfifo -m 600 "$run_dir/dns-send.pipe"
-    python3 scripts/i2p-dns-send-observer.py "$run_dir/dns-sends.jsonl" \
+    dns_identity_args=()
+    if [[ "$mode" == --dns-vpn || "$seed_observation" == true || "$prefetch_trial" == true ]]; then
+        dns_identity_args+=("$run_dir/dns-send-identities.jsonl")
+    fi
+    [[ "$seed_observation" != true ]] || dns_identity_args+=(--pinned-i2p-seed)
+    python3 scripts/i2p-dns-send-observer.py "$run_dir/dns-sends.jsonl" "${dns_identity_args[@]}" \
         < "$run_dir/dns-send.pipe" > "$run_dir/dns-observer.log" 2>&1 &
     dns_observer_pid=$!
+    dns_syscalls=sendto
+    [[ "$seed_observation" != true ]] || dns_syscalls=sendto,sendmsg
     ANDROID_TMP="$run_dir/android-tmp" strace --seccomp-bpf -f -I 1 --kill-on-exit -ttt -s 192 -xx \
-        -e trace=sendto -o "$run_dir/dns-send.pipe" \
+        -e "trace=$dns_syscalls" -o "$run_dir/dns-send.pipe" \
         "${emulator_command[@]}" > "$run_dir/emulator.log" 2>&1 &
     dns_tracer_pid=$!
     # Keep existing resource accounting and cleanup tied to the real emulator,
@@ -414,9 +744,44 @@ done
 [[ $("$adb" devices | awk 'NR>1 && NF {print $1}') == "$serial" ]] || fail "Unexpected additional ADB device; refusing to run tests on it."
 "$adb" -s "$serial" shell wm size > "$run_dir/device.txt"
 "$adb" -s "$serial" shell wm density >> "$run_dir/device.txt"
-timeout 5 "$adb" -s "$serial" shell input keyevent 82
+# sys.boot_completed can precede launcher/input Java readiness on a fresh image.
+# One bounded command only; the independent responsive-window/ANR gate still follows.
+timeout 45 "$adb" -s "$serial" shell input keyevent 82
 echo "Checking current-boot ANR and foreground input health (up to 45 seconds)."
 python3 scripts/emulator-health.py "$adb" "$serial" "$run_dir" || fail "Emulator UI is unhealthy; inspect health and final diagnostics. Device tests were not started."
+if [[ "$http_i2p" == true || "$owned_debugger" == true ]]; then
+    coordination_profile=${PURL_HTTP_I2P_PROFILE:-}
+    [[ "$owned_debugger" != true ]] || coordination_profile=$PURL_I2P_DEBUGGER_PROFILE
+    http_boot_sdk=$(timeout 5 "$adb" -s "$serial" shell getprop ro.build.version.sdk | tr -d '\r')
+    http_boot_abi=$(timeout 5 "$adb" -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')
+    http_boot_expected=30; [[ "$avd" != Purl_P053_API36_ReadOnly ]] || http_boot_expected=36
+    [[ "$http_boot_sdk" == "$http_boot_expected" && "$http_boot_abi" == x86_64 ]] || fail "I2P TLS guest cell differs."
+    python3 scripts/compatibility-page-size.py "$adb" "$serial" "$run_dir" initial --expected 4096 > "$run_dir/http-i2p-page-size.txt"
+    timeout 5 "$adb" -s "$serial" shell getprop ro.build.fingerprint > "$run_dir/http-i2p-fingerprint.txt"
+    timeout 5 "$adb" -s "$serial" shell dumpsys webviewupdate > "$run_dir/http-i2p-webview.txt"
+    python3 - "$coordination_profile" "$run_dir" "$http_boot_sdk" <<'PYHTTPBOOT'
+from pathlib import Path
+import json,sys
+p=Path(sys.argv[1]);nonce=json.loads((p/'manifest.json').read_text())['nonce']
+target=p/'runner-boot-ready.json';assert not target.exists()
+staging=p/'runner-boot-ready-staging.json';assert not staging.exists()
+staging.write_text(json.dumps(dict(nonce=nonce,sdk=int(sys.argv[3]),run=sys.argv[2])))
+staging.rename(target)
+PYHTTPBOOT
+    echo "Healthy guest boot recorded; waiting for the original owned I2P TLS endpoint."
+    http_ready_file="$coordination_profile/../host/ready"
+    http_wait_deadline=$((SECONDS + 240))
+    while [[ ! -f "$http_ready_file" ]]; do
+        [[ "$SECONDS" -lt "$http_wait_deadline" ]] || fail "Owned I2P TLS endpoint readiness deadline."
+        sleep 1
+    done
+    python3 - "$http_ready_file" "$owned_debugger" <<'PYHTTPREADY'
+from pathlib import Path
+import sys
+p=Path(sys.argv[1]);assert not p.is_symlink() and p.stat().st_size<128
+assert p.read_bytes()==(b'owned_debugger_i2p_session\n' if sys.argv[2]=='true' else b'three_owned_i2p_sessions\n')
+PYHTTPREADY
+fi
 
 if [[ "$compatibility" == true ]]; then
     compatibility_sdk=$(timeout 5 "$adb" -s "$serial" shell getprop ro.build.version.sdk | tr -d '\r')
@@ -448,6 +813,26 @@ if [[ "$compatibility" == true ]]; then
     timeout 5 "$adb" -s "$serial" shell am force-stop crypto.crab.app.purl
     timeout 5 "$adb" -s "$serial" shell am force-stop crypto.crab.app.purl.test
 fi
+if [[ "$mode" == --i2p-archive ]]; then
+    archive_guest_sdk=$(timeout 5 "$adb" -s "$serial" shell getprop ro.build.version.sdk | tr -d '\r')
+    archive_guest_abi=$(timeout 5 "$adb" -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')
+    [[ "$archive_guest_sdk" == "$PURL_I2P_ARCHIVE_EXPECTED_SDK" ]] || fail "Guest SDK differs from required I2P archive cell."
+    [[ "$archive_guest_abi" == x86_64 ]] || fail "I2P archive runner requires its owned x86_64 cell."
+    archive_guest_pages=$(python3 scripts/compatibility-page-size.py "$adb" "$serial" "$run_dir" pretest --expected 4096)
+    timeout 5 "$adb" -s "$serial" shell dumpsys webviewupdate > "$run_dir/i2p-archive-webview.txt"
+    timeout 5 "$adb" -s "$serial" shell getprop ro.build.fingerprint > "$run_dir/i2p-archive-fingerprint.txt"
+    printf 'sdk=%s\nabi=%s\npage_size=%s\n' "$archive_guest_sdk" "$archive_guest_abi" "$archive_guest_pages" > "$run_dir/i2p-archive-cell.txt"
+fi
+if [[ "$mode" == --dns-vpn-i2p-bootstrap || "$mode" == --dns-vpn-i2p-seed ]]; then
+    bootstrap_sdk=$(timeout 5 "$adb" -s "$serial" shell getprop ro.build.version.sdk | tr -d '\r')
+    bootstrap_abi=$(timeout 5 "$adb" -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')
+    [[ "$bootstrap_sdk" == "$PURL_DNS_VPN_EXPECTED_SDK" ]] || fail "Guest SDK differs from required DNS/I2P bootstrap cell."
+    [[ "$bootstrap_abi" == x86_64 ]] || fail "DNS/I2P bootstrap requires actual x86_64."
+    bootstrap_pages=$(python3 scripts/compatibility-page-size.py "$adb" "$serial" "$run_dir" pretest --expected 4096)
+    timeout 5 "$adb" -s "$serial" shell getprop ro.build.fingerprint > "$run_dir/dns-i2p-bootstrap-fingerprint.txt"
+    timeout 5 "$adb" -s "$serial" shell dumpsys webviewupdate > "$run_dir/dns-i2p-bootstrap-webview.txt"
+    printf 'sdk=%s\nabi=%s\npage_size=%s\n' "$bootstrap_sdk" "$bootstrap_abi" "$bootstrap_pages" > "$run_dir/dns-i2p-bootstrap-cell.txt"
+fi
 if [[ "$mode" == --i2p-feasibility || "$mode" == --i2p-local-startup || "$mode" == --i2p-process-stop ]]; then
     i2p_guest_sdk=$(timeout 5 "$adb" -s "$serial" shell getprop ro.build.version.sdk | tr -d '\r')
     i2p_guest_abi=$(timeout 5 "$adb" -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')
@@ -478,10 +863,46 @@ if [[ "$mode" == --scanner-isolation ]]; then
     timeout 5 "$adb" -s "$serial" shell am force-stop crypto.crab.app.purl.scannerisolation.test
 fi
 
-if [[ "$mode" == --i2p-dns ]]; then
+if [[ "$mode" == --i2p-dns || "$mode" == --dns-vpn || "$seed_observation" == true || "$prefetch_trial" == true ]]; then
     timeout 5 "$adb" -s "$serial" shell dumpsys connectivity > "$run_dir/i2p-dns-network-before.txt"
 fi
+if [[ "$mode" == --dns-vpn ]]; then
+    dns_peer_nonce=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
+    python3 scripts/dns-vpn-peer.py "$run_dir/dns-peer.json" "$dns_peer_nonce" > "$run_dir/dns-peer.log" 2>&1 &
+    dns_peer_pid=$!
+    for ((i=0; i<50; i++)); do
+        [[ ! -f "$run_dir/dns-peer.json" ]] || break
+        kill -0 "$dns_peer_pid" 2>/dev/null || fail "Owned TCP control exited before readiness."
+        sleep 0.1
+    done
+    [[ -f "$run_dir/dns-peer.json" ]] || fail "Owned TCP control readiness absent."
+    dns_peer_port=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["port"])' "$run_dir/dns-peer.json")
+fi
 echo "Phase 3: connected tests ($mode); emulator stops on completion or failure."
+if [[ "$mode" == --i2p-archive || "$mode" == --dns-vpn-i2p-admission || "$mode" == --dns-vpn-i2p-bootstrap || "$mode" == --dns-vpn-i2p-seed || "$mode" == --archive-capture || "${PURL_TEST_GUEST_PROFILE:-}" == 3072x4 || "${PURL_TEST_READ_ONLY:-}" == 1 ]]; then
+    # This Play image can emit am_anr while dumpsys lastanr still says none.
+    timeout 5 "$adb" -s "$serial" logcat -d -b events -v brief -s am_anr:I > "$run_dir/pretest-am-anr.txt"
+    python3 - "$run_dir/pretest-am-anr.txt" <<'PY'
+from pathlib import Path
+import runpy
+import sys
+classify = runpy.run_path('scripts/emulator-health.py')['classify_anr_events']
+state, reason = classify(Path(sys.argv[1]).read_text())
+if state != 'ready':
+    raise SystemExit('ERROR: Focused emulator trial refused: ' + reason)
+PY
+fi
+if [[ "$network_layout_check" == true ]]; then
+    original_font_scale=$(timeout 5 "$adb" -s "$serial" shell settings get system font_scale | tr -d '\r') || fail "Cannot capture original owned-emulator font setting."
+    printf '%s\n' "$original_font_scale" > "$run_dir/font-before.txt"
+    [[ "$original_font_scale" == null || "$original_font_scale" =~ ^[0-9]+([.][0-9]+)?$ ]] || fail "Invalid original owned-emulator font setting; no mutation."
+    # Claim restoration before the first write, including a command with uncertain failure.
+    font_scale_owned=true
+    timeout 5 "$adb" -s "$serial" shell settings put system font_scale 1.6 || fail "Cannot select owned-emulator font scale."
+    selected_font_scale=$(timeout 5 "$adb" -s "$serial" shell settings get system font_scale | tr -d '\r') || fail "Cannot verify owned-emulator font setting."
+    printf '%s\n' "$selected_font_scale" > "$run_dir/font-selected.txt"
+    [[ "$selected_font_scale" == 1.6 ]] || fail "Owned-emulator font setting did not become1.6."
+fi
 if [[ "$mode" == --i2p-parent-loss ]]; then
     timeout --kill-after=5s 20m python3 scripts/i2p-parent-loss.py --adb "$adb" --serial "$serial" \
         --output "$run_dir/parent-loss" > "$run_dir/device-tests.log" 2>&1
@@ -498,14 +919,47 @@ if [[ "$mode" == --i2p-byte-fence ]]; then
         --nonce "$fault_nonce" --output "$run_dir/byte-fence-observer" > "$run_dir/byte-fence-observer.log" 2>&1 &
     fault_observer_pid=$!
 fi
+if [[ "$memory_receipt" == true ]]; then
+    python3 scripts/library-memory-receipt.py --adb "$adb" --serial "$serial" --java "$JAVA_HOME/bin/java" \
+        --nonce "$fault_nonce" --output "$run_dir/memory-receipt-observer" > "$run_dir/memory-receipt-observer.log" 2>&1 &
+    fault_observer_pid=$!
+fi
 if [[ "$mode" == --live-delivery ]]; then
     live_nonce=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
     python3 scripts/live-transfer-peer.py --nonce "$live_nonce" --adb "$adb" --serial "$serial" --peer "$run_dir/live-peer" --output "$run_dir/live-peer-results" > "$run_dir/live-peer.log" 2>&1 &
     live_peer_pid=$!
 fi
 test_args=()
+if [[ "$prefetch_trial" == true ]]; then
+    test_args+=("-Pandroid.testInstrumentationRunnerArguments.purlDnsPrefetch=true"
+                "-Pandroid.testInstrumentationRunnerArguments.purlDnsPrefetchNonce=$prefetch_nonce"
+                "-Pandroid.testInstrumentationRunnerArguments.purlDnsPrefetchExpectedSdk=$prefetch_sdk")
+fi
+if [[ "$http_bounds" == true ]]; then
+    test_args+=("-Pandroid.testInstrumentationRunnerArguments.purlHttpBoundsTrial=true")
+    if [[ "$http_i2p" == true ]]; then
+        http_sdk=30; [[ "$avd" != Purl_P053_API36_ReadOnly ]] || http_sdk=36
+        http_nonce=$(python3 -c 'import json,os;print(json.load(open(os.path.join(os.environ["PURL_HTTP_I2P_PROFILE"],"manifest.json")))["nonce"])')
+        test_args+=("-Pandroid.testInstrumentationRunnerArguments.purlHttpI2pTrial=true"
+                    "-Pandroid.testInstrumentationRunnerArguments.purlHttpI2pExpectedSdk=$http_sdk"
+                    "-Pandroid.testInstrumentationRunnerArguments.purlHttpI2pNonce=$http_nonce")
+    fi
+fi
+if [[ "$memory_receipt" == true ]]; then
+    test_args+=("-Pandroid.testInstrumentationRunnerArguments.purlLibraryMemoryReceipt=true" "-Pandroid.testInstrumentationRunnerArguments.purlLibraryMemoryNonce=$fault_nonce")
+fi
 if [[ -n "$focused_class" ]]; then
     test_args+=("-Pandroid.testInstrumentationRunnerArguments.class=$focused_class")
+    if [[ "$provider_admission" == true ]]; then
+        test_args+=("-Pandroid.testInstrumentationRunnerArguments.purlExpectedSdk=$provider_sdk")
+    fi
+    if [[ "$privacy_notice_check" == true ]]; then
+        test_args+=("-Pandroid.testInstrumentationRunnerArguments.purlExpectedSdk=$privacy_notice_sdk")
+    fi
+    if [[ "$network_layout_check" == true ]]; then
+        test_args+=("-Pandroid.testInstrumentationRunnerArguments.purlExpectedSdk=$network_layout_sdk"
+                    '-Pandroid.testInstrumentationRunnerArguments.purlNetworkLayoutProbe=true')
+    fi
     echo "Instrumentation selection: $focused_class"
 fi
 if [[ "$compatibility" == true ]]; then
@@ -520,6 +974,10 @@ elif [[ "$mode" == --viewer-lab ]]; then
 elif [[ "$mode" == --i2p-browsing ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.i2p.I2pIntegrationSuite'
                 '-Pandroid.testInstrumentationRunnerArguments.purlI2pBrowsing=true')
+elif [[ "$mode" == --i2p-archive ]]; then
+    test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.i2p.I2pArchiveDeviceTest'
+                '-Pandroid.testInstrumentationRunnerArguments.purlI2pArchive=true'
+                "-Pandroid.testInstrumentationRunnerArguments.purlI2pArchiveExpectedSdk=$PURL_I2P_ARCHIVE_EXPECTED_SDK")
 elif [[ "$mode" == --i2p-owned-tls ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.i2p.I2pOwnedTlsDeviceTest#validAndRejectedTlsUseActualI2pAdapterAndNativeEngine'
                 '-Pandroid.testInstrumentationRunnerArguments.purlI2pOwnedTls=true')
@@ -537,6 +995,33 @@ elif [[ "$mode" == --i2p-first-use ]]; then
 elif [[ "$mode" == --i2p-shared-owners ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.i2p.I2pSharedOwnersDeviceTest#realVisibleOwnersShareRejoinAndStopWithoutReplay'
                 '-Pandroid.testInstrumentationRunnerArguments.purlI2pSharedOwners=true')
+elif [[ "$mode" == --archive-capture ]]; then
+    test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.ui.web.ArchiveNativeCaptureTest'
+                '-Pandroid.testInstrumentationRunnerArguments.purlArchiveCapture=true'
+                "-Pandroid.testInstrumentationRunnerArguments.purlArchiveCaptureExpectedSdk=$PURL_CAPTURE_EXPECTED_SDK")
+elif [[ "$mode" == --dns-vpn-i2p-seed ]]; then
+    test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.i2p.DnsVpnI2pSeedTest#originalFreshBootstrapUsesBoundSeedWhilePageSeedHintIsRefused'
+                '-Pandroid.testInstrumentationRunnerArguments.purlDnsVpnI2pSeed=true'
+                "-Pandroid.testInstrumentationRunnerArguments.purlDnsVpnExpectedSdk=$PURL_DNS_VPN_EXPECTED_SDK")
+elif [[ "$mode" == --dns-vpn-i2p-bootstrap ]]; then
+    test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.i2p.DnsVpnI2pBootstrapTest#originalFreshBootstrapReachesRefusingGuardAndRetiresWithoutReset'
+                '-Pandroid.testInstrumentationRunnerArguments.purlDnsVpnI2pBootstrap=true'
+                "-Pandroid.testInstrumentationRunnerArguments.purlDnsVpnExpectedSdk=$PURL_DNS_VPN_EXPECTED_SDK")
+elif [[ "$mode" == --dns-vpn-i2p-admission ]]; then
+    test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.i2p.DnsVpnI2pAdmissionTest#originalStartAdmissionHasBeforeGuardedAndAfterControls'
+                '-Pandroid.testInstrumentationRunnerArguments.purlDnsVpnI2pAdmission=true'
+                "-Pandroid.testInstrumentationRunnerArguments.purlDnsVpnExpectedSdk=$PURL_DNS_VPN_EXPECTED_SDK")
+elif [[ "$mode" == --dns-vpn ]]; then
+    dns_test=crypto.crab.app.purl.dnsvpn.DnsVpnDeviceTest#resolverAndDirectHintsHaveTunAndOutsideControls
+    if [[ "$dns_vpn_case" == guard-loss ]]; then
+        dns_test=crypto.crab.app.purl.dnsvpn.DnsVpnGuardLossDeviceTest#originalRendererHintsAcrossOriginalTunLossNeedOutsideEvidence
+    fi
+    test_args+=("-Pandroid.testInstrumentationRunnerArguments.class=$dns_test"
+                '-Pandroid.testInstrumentationRunnerArguments.purlDnsVpn=true'
+                "-Pandroid.testInstrumentationRunnerArguments.purlDnsVpnCase=$dns_vpn_case"
+                "-Pandroid.testInstrumentationRunnerArguments.purlDnsVpnExpectedSdk=$PURL_DNS_VPN_EXPECTED_SDK"
+                "-Pandroid.testInstrumentationRunnerArguments.purlDnsVpnNonce=$dns_peer_nonce"
+                "-Pandroid.testInstrumentationRunnerArguments.purlDnsVpnPeerPort=$dns_peer_port")
 elif [[ "$mode" == --i2p-dns ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.i2p.I2pDnsDeviceTest#realI2pHintsHaveDirectEngineAndResolverControls'
                 '-Pandroid.testInstrumentationRunnerArguments.purlI2pDns=true')
@@ -577,12 +1062,34 @@ elif [[ "$mode" == --scanner-isolation ]]; then
                 "-Pandroid.testInstrumentationRunnerArguments.purlScannerIsolationExpectedSdk=$scanner_expected_sdk")
 elif [[ "$mode" == --live-delivery ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest' "-Pandroid.testInstrumentationRunnerArguments.purlLiveNonce=$live_nonce")
+    if [[ "$live_direct" == true ]]; then
+        test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.ui.web.NativeTorLiveCase')
+        echo 'Live-delivery selection: exact five Direct methods.'
+    elif [[ "$live_tor" == true ]]; then
+        test_args+=('-Pandroid.testInstrumentationRunnerArguments.annotation=crypto.crab.app.purl.ui.web.NativeTorLiveCase'
+                    "-Pandroid.testInstrumentationRunnerArguments.purlNativeTorLiveExpectedSdk=$live_tor_sdk")
+        echo 'Live-delivery selection: exact one native-Tor method.'
+    fi
 elif [[ "$mode" == --owned-storage ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.model.OwnedStoragePrerequisiteTest'
                 '-Pandroid.testInstrumentationRunnerArguments.purlOwnedStorageDiagnostic=true')
 else
     # Isolated probes have separate profiles and must not share a process with the regular suite.
-    test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.tor.IsolatedTorProbe')
+    # Exact admitted singleton checks own fresh runs; ordinary isolated probes stay excluded.
+    if [[ "$i2p_debugger" == true ]]; then
+        test_args+=('-Pandroid.testInstrumentationRunnerArguments.purlI2pDebugger=true'
+                    "-Pandroid.testInstrumentationRunnerArguments.purlI2pDebuggerExpectedSdk=$i2p_debugger_sdk")
+        if [[ "$owned_debugger" == true ]]; then
+            owned_nonce=$(python3 -c 'import json,os;print(json.load(open(os.path.join(os.environ["PURL_I2P_DEBUGGER_PROFILE"],"manifest.json")))["nonce"])')
+            test_args+=("-Pandroid.testInstrumentationRunnerArguments.purlI2pOwnedDebuggerNonce=$owned_nonce")
+        fi
+    fi
+    if [[ "$terminal_proxy" == true ]]; then
+        test_args+=('-Pandroid.testInstrumentationRunnerArguments.purlTerminalProxyTrial=true')
+    fi
+    if [[ "$memory_receipt" != true && "$http_bounds" != true && "$terminal_proxy" != true && "$i2p_debugger" != true && "$prefetch_trial" != true && "$focused_class" != crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest#actualOnionOverrideCancelFinishesWithoutFreshTorBootstrapOrDestinationRequest && "$provider_admission" != true && "$privacy_notice_check" != true && "$network_layout_check" != true ]]; then
+        test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.tor.IsolatedTorProbe')
+    fi
 fi
 if [[ "$mode" == --smoke ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.tor.IsolatedTorProbe')
@@ -591,8 +1098,9 @@ export ANDROID_SERIAL="$serial"
 device_timeout=10m
 # The expanded full suite can exceed ten minutes while making steady progress.
 if [[ "$mode" == --full || "$mode" == --i2p-browsing || "$mode" == --i2p-owned-tls ]]; then device_timeout=15m; fi
-if [[ "$mode" == --i2p-lifetime || "$mode" == --i2p-adverse || "$mode" == --i2p-dns || "$mode" == --i2p-first-use || "$mode" == --i2p-shared-owners || "$mode" == --i2p-write-fault || "$mode" == --i2p-parent-loss || "$mode" == --i2p-byte-fence ]]; then device_timeout=20m; fi
+if [[ "$mode" == --i2p-archive || "$mode" == --i2p-lifetime || "$mode" == --i2p-adverse || "$mode" == --i2p-dns || "$mode" == --dns-vpn || "$mode" == --dns-vpn-i2p-admission || "$mode" == --dns-vpn-i2p-bootstrap || "$mode" == --dns-vpn-i2p-seed || "$mode" == --archive-capture || "$mode" == --i2p-first-use || "$mode" == --i2p-shared-owners || "$mode" == --i2p-write-fault || "$mode" == --i2p-parent-loss || "$mode" == --i2p-byte-fence ]]; then device_timeout=20m; fi
 if [[ "$mode" == --live-delivery ]]; then device_timeout=25m; fi
+if [[ "$i2p_debugger" == true ]]; then device_timeout=20m; fi
 results_started_ns=$(python3 -c 'import time; print(time.time_ns())')
 timeout --kill-after=15s "$device_timeout" "${gradle[@]}" "-Dorg.gradle.jvmargs=$device_jvmargs" ":$module:connected${variant}AndroidTest" "${test_args[@]}" \
     > "$run_dir/device-tests.log" 2>&1
@@ -603,7 +1111,7 @@ if [[ "$compatibility" == true ]]; then
     exit 0
 fi
 # A successful Gradle exit can still export assumption failures. Check actual selected outcomes.
-python3 - "$module/build/outputs/androidTest-results/connected/${variant,,}" "$mode" "$results_started_ns" "$focused_class" <<'PY'
+python3 - "$module/build/outputs/androidTest-results/connected/${variant,,}" "$mode" "$results_started_ns" "$focused_class" "$dns_vpn_case" <<'PY'
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -615,7 +1123,7 @@ tests = failures = errors = skipped = 0
 classes = set()
 cases = []
 for report in reports:
-    if (sys.argv[4] or sys.argv[2] in ('--live-delivery', '--i2p-byte-fence', '--i2p-write-fault', '--i2p-first-use', '--i2p-shared-owners', '--i2p-dns', '--i2p-adverse', '--i2p-lifetime', '--i2p-owned-tls', '--i2p-browsing', '--hidden-routes', '--i2p-feasibility', '--i2p-local-startup', '--i2p-process-stop', '--onion-classifier', '--scanner-isolation', '--owned-storage')) and report.stat().st_mtime_ns < int(sys.argv[3]):
+    if (sys.argv[4] or sys.argv[2] in ('--live-delivery', '--i2p-archive', '--i2p-byte-fence', '--i2p-write-fault', '--i2p-first-use', '--i2p-shared-owners', '--i2p-dns', '--dns-vpn', '--dns-vpn-i2p-admission', '--dns-vpn-i2p-bootstrap', '--dns-vpn-i2p-seed', '--archive-capture', '--i2p-adverse', '--i2p-lifetime', '--i2p-owned-tls', '--i2p-browsing', '--hidden-routes', '--i2p-feasibility', '--i2p-local-startup', '--i2p-process-stop', '--onion-classifier', '--scanner-isolation', '--owned-storage')) and report.stat().st_mtime_ns < int(sys.argv[3]):
         raise SystemExit('ERROR: Stale focused device report.')
     root = ET.parse(report).getroot()
     classes.update(case.get('classname', '') for case in root.iter('testcase'))
@@ -632,9 +1140,31 @@ if sys.argv[4]:
             or (separator and (len(cases)!=1 or cases[0].get('name')!=selected_method))):
         raise SystemExit('ERROR: Explicit focused instrumentation selection did not execute exactly.')
 if sys.argv[2] == '--live-delivery':
+    import os
     expected_class = 'crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest'
-    if classes != {expected_class} or tests != 6 or len(cases) != 6 or any(case.find(tag) is not None for case in cases for tag in ('failure','error','skipped')):
+    expected = {
+        'directEmptySmallMaximumOpaqueAndRawStayExactAndFresh',
+        'declineCancelExpiryAndMalformedNeverPublish',
+        'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt',
+        'opaqueExportRequiresWarningCreatesNewExactCopyAndPreservesCancelledOrFailedDecision',
+        'directSelectedPostUsesActualEntryOfferClosedReceiptAndNativePreview',
+        'receiverAbsoluteAndNoProgressRetireOriginalOperationWithoutPublishing'}
+    if os.environ.get('PURL_LIVE_DIRECT_ONLY') == os.environ.get('PURL_LIVE_TOR_ONLY') == '1':
+        raise SystemExit('ERROR: Conflicting live-delivery selections.')
+    if os.environ.get('PURL_LIVE_DIRECT_ONLY') == '1':
+        expected.remove('torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt')
+    elif os.environ.get('PURL_LIVE_TOR_ONLY') == '1':
+        expected = {'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt'}
+    if (classes != {expected_class} or tests != len(expected) or len(cases) != len(expected)
+            or {case.get('name') for case in cases} != expected
+            or any(case.find(tag) is not None for case in cases for tag in ('failure','error','skipped'))):
         raise SystemExit('ERROR: Exact live-delivery functional matrix did not pass.')
+if sys.argv[2] == '--i2p-archive':
+    expected = {('crypto.crab.app.purl.i2p.I2pArchiveDeviceTest', name) for name in
+                ('actualI2pCaptureSurvivesRetirementAndReopensOffline', 'actualI2pChildRetiresParentAndReturnsToExactOfflineBytes')}
+    if (tests != len(expected) or len(cases) != len(expected) or {(case.get('classname'), case.get('name')) for case in cases} != expected
+            or any(case.find(tag) is not None for case in cases for tag in ('failure', 'error', 'skipped'))):
+        raise SystemExit('ERROR: Exact actual-I2P archive/child/retirement/offline methods missing.')
 if sys.argv[2] == '--i2p-owned-tls':
     expected = {('crypto.crab.app.purl.i2p.I2pOwnedTlsDeviceTest', 'validAndRejectedTlsUseActualI2pAdapterAndNativeEngine')}
     if (tests != len(expected) or len(cases) != len(expected) or {(case.get('classname'), case.get('name')) for case in cases} != expected
@@ -660,6 +1190,40 @@ if sys.argv[2] == '--i2p-shared-owners':
     if (tests != 1 or len(cases) != 1 or {(case.get('classname'), case.get('name')) for case in cases} != expected
             or any(case.find(tag) is not None for case in cases for tag in ('failure', 'error', 'skipped'))):
         raise SystemExit('ERROR: Exact actual-I2P shared-owner functional method missing.')
+if sys.argv[2] == '--archive-capture':
+    expected = {('crypto.crab.app.purl.ui.web.ArchiveNativeCaptureTest', method) for method in (
+        'captureNativeMhtThroughBoundedFifo',
+        'refuseLateNativeClaimAfterCancelledCollectorRetirement',
+        'refuseNativeFifoOverflowWithoutStoringExcess',
+        'retireNativeFifoWriterAfterExplicitCancellation')}
+    if (tests != len(expected) or len(cases) != len(expected) or {(case.get('classname'), case.get('name')) for case in cases} != expected
+            or any(case.find(tag) is not None for case in cases for tag in ('failure', 'error', 'skipped'))):
+        raise SystemExit('ERROR: Exact original native-capture functional cases missing.')
+if sys.argv[2] == '--dns-vpn-i2p-seed':
+    expected = {('crypto.crab.app.purl.i2p.DnsVpnI2pSeedTest', 'originalFreshBootstrapUsesBoundSeedWhilePageSeedHintIsRefused')}
+    if (tests != 1 or len(cases) != 1 or {(case.get('classname'), case.get('name')) for case in cases} != expected
+            or any(case.find(tag) is not None for case in cases for tag in ('failure', 'error', 'skipped'))):
+        raise SystemExit('ERROR: Exact original I2P/DNS guard bound-seed discriminator missing.')
+if sys.argv[2] == '--dns-vpn-i2p-bootstrap':
+    expected = {('crypto.crab.app.purl.i2p.DnsVpnI2pBootstrapTest', 'originalFreshBootstrapReachesRefusingGuardAndRetiresWithoutReset')}
+    if (tests != 1 or len(cases) != 1 or {(case.get('classname'), case.get('name')) for case in cases} != expected
+            or any(case.find(tag) is not None for case in cases for tag in ('failure', 'error', 'skipped'))):
+        raise SystemExit('ERROR: Exact original I2P/DNS guard bootstrap discriminator missing.')
+if sys.argv[2] == '--dns-vpn-i2p-admission':
+    expected = {('crypto.crab.app.purl.i2p.DnsVpnI2pAdmissionTest', 'originalStartAdmissionHasBeforeGuardedAndAfterControls')}
+    if (tests != 1 or len(cases) != 1 or {(case.get('classname'), case.get('name')) for case in cases} != expected
+            or any(case.find(tag) is not None for case in cases for tag in ('failure', 'error', 'skipped'))):
+        raise SystemExit('ERROR: Exact unchanged I2P/VPN admission method missing.')
+if sys.argv[2] == '--dns-vpn':
+    if sys.argv[5] == 'guard-loss':
+        expected = {('crypto.crab.app.purl.dnsvpn.DnsVpnGuardLossDeviceTest', 'originalRendererHintsAcrossOriginalTunLossNeedOutsideEvidence')}
+    elif sys.argv[5] == 'component':
+        expected = {('crypto.crab.app.purl.dnsvpn.DnsVpnDeviceTest', 'resolverAndDirectHintsHaveTunAndOutsideControls')}
+    else:
+        raise SystemExit('ERROR: Unknown disposable DNS-VPN case.')
+    if (tests != 1 or len(cases) != 1 or {(case.get('classname'), case.get('name')) for case in cases} != expected
+            or any(case.find(tag) is not None for case in cases for tag in ('failure', 'error', 'skipped'))):
+        raise SystemExit('ERROR: Exact disposable DNS-VPN component method missing.')
 if sys.argv[2] == '--i2p-dns':
     expected = {('crypto.crab.app.purl.i2p.I2pDnsDeviceTest', 'realI2pHintsHaveDirectEngineAndResolverControls')}
     if (tests != 1 or len(cases) != 1 or {(case.get('classname'), case.get('name')) for case in cases} != expected
@@ -741,6 +1305,9 @@ print(f'Device results: {tests} tests, {failures} failures, {errors} errors, {sk
 if tests == 0 or failures or errors or skipped:
     raise SystemExit('ERROR: Selected device checks did not all pass; inspect individual XML outcomes.')
 PY
+if [[ "$http_bounds" == true ]]; then
+    python3 scripts/probes/p053-http-android-verify.py results "$run_dir/http-bounds" > "$run_dir/http-bounds-results.log" 2>&1
+fi
 if [[ "$mode" == --i2p-local-startup ]]; then
     # XML/RESULT can race an uncaught router-thread crash during shutdown. The
     # test has observed worker retirement; admit the whole captured generation.
@@ -762,6 +1329,15 @@ if [[ "$mode" == --i2p-process-stop ]]; then
         || fail "I2P process-Stop generation log refused; inspect admission receipt and preserved Logcat."
 fi
 
+if [[ "$memory_receipt" == true ]]; then
+    wait "$fault_observer_pid" || fail "Original memory receipt observer failed."
+    fault_observer_pid=
+    python3 - "$run_dir/memory-receipt-observer/observer-result.json" "$fault_nonce" <<'PYMEMORY'
+import json,sys
+r=json.load(open(sys.argv[1]))
+assert r['nonce']==sys.argv[2] and all(r.get(k) is True for k in ['actual_memory_observation','worker_resumed','jdwp_disposed','forward_removed'])
+PYMEMORY
+fi
 if [[ "$mode" == --i2p-write-fault ]]; then
     wait "$fault_observer_pid" || fail "Actual upstream writer observer failed."
     fault_observer_pid=

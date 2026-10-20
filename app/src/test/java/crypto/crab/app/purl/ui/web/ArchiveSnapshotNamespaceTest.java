@@ -30,6 +30,25 @@ public class ArchiveSnapshotNamespaceTest {
         assertFalse(Files.exists(borrowed.resolve(".namespace")));
     }
 
+    @Test public void savedPublicationSurvivesAbandonedExportStageCleanup() throws Exception {
+        final var savedRoot = temporary.newFolder("SavedWebArchives").getCanonicalFile();
+        final var old = new ArchiveSnapshotNamespace(savedRoot, true);
+        final var complete = old.createSession(Files::delete);
+        final var stage = complete.session.createStage(); final var bytes = bytes("<html>saved exact bytes</html>");
+        Files.write(stage.file().toPath(), bytes); old.recordStage(complete, stage);
+        complete.session.adopt(stage, "saved.html", ArchiveDocument.read(new ByteArrayInputStream(bytes), () -> false));
+        final var saved = old.publishRetained(complete);
+        assertEquals(savedRoot, saved.getParentFile()); assertArrayEquals(bytes, Files.readAllBytes(saved.toPath()));
+        final var partial = old.createSession(Files::delete); final var unfinished = partial.session.createStage();
+        Files.write(unfinished.file().toPath(), bytes("partial owned bytes")); old.recordStage(partial, unfinished);
+        final var abandonedRoot = old.incarnation(); old.close(); // No original worker remains live.
+        try (final var recovery = new ArchiveSnapshotNamespace(savedRoot, true)) {
+            assertEquals(1, recovery.cleanAbandoned(true).removed);
+            assertFalse(Files.exists(abandonedRoot)); assertFalse(unfinished.file().exists());
+            assertArrayEquals(bytes, Files.readAllBytes(saved.toPath()));
+        } finally { old.close(); }
+    }
+
     @Test public void exclusiveLiveIncarnationPreservedThenAbandonedStageRemoved() throws Exception {
         final var old = namespace();
         final var entry = old.createSession(Files::delete);

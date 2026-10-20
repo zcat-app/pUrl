@@ -10,6 +10,10 @@ On a Linux development machine with systemd and cgroup v2, prefer:
 scripts/test-local.sh --check  # preflight only; no build or emulator
 scripts/test-local.sh --smoke  # build + all JVM/lint checks + one WebView device test
 scripts/test-local.sh --i2p-browsing # ordinary app: explicit Start, real I2P page, Stop and same-identity restart
+PURL_I2P_ARCHIVE_EXPECTED_SDK=30 scripts/test-local.sh --i2p-archive # ordinary app: actual capture, retirement, sealed export and offline reopen
+PURL_DNS_VPN_EXPECTED_SDK=36 scripts/test-local.sh --dns-vpn # approved disposable DNS-VPN discriminator, never distribute
+PURL_DNS_VPN_EXPECTED_SDK=36 scripts/test-local.sh --dns-vpn-i2p-admission # exact existing I2P admission before/guarded/after
+PURL_CAPTURE_EXPECTED_SDK=36 scripts/test-local.sh --archive-capture # excluded native MHT output-owner discriminator
 scripts/test-local.sh --full   # build + all JVM/lint checks + full debug device suite
 scripts/test-local.sh --release # same limits; non-debuggable release device suite
 scripts/test-local.sh --tor-readiness # isolated real Tor bootstrap/public diagnostic
@@ -17,7 +21,7 @@ scripts/test-local.sh --tor-coverage # isolated local browser/proxy traffic matr
 scripts/test-local.sh --hidden-routes # opt-in synthetic native hostname policy gate
 PURL_I2P_EXPECTED_SDK=36 scripts/test-local.sh --i2p-feasibility # offline pinned-library discriminator
 PURL_I2P_EXPECTED_SDK=36 scripts/test-local.sh --i2p-local-startup # real router, local connected streaming only
-PURL_ONION_EXPECTED_SDK=36 scripts/test-local.sh --onion-classifier # local checksum/admission on actual SDK26 or36
+PURL_ONION_EXPECTED_SDK=36 scripts/test-local.sh --onion-classifier # local checksum/admission on actual SDK30 or36
 PURL_SCANNER_EXPECTED_SDK=36 scripts/test-local.sh --scanner-isolation # synthetic isolated-process filesystem/network seam
 ```
 
@@ -32,11 +36,150 @@ device ceiling. It is not a benchmark.
 This opt-in class carries the ordinary-suite exclusion marker. Source integration
 and passing host tests do not establish that this device method passed.
 
+The separate `--i2p-archive` selector uses the ordinary APK and exactly two explicit
+real-network methods. The class selector avoids this AGP engine's comma-separated
+method-argument truncation; fresh XML must contain exactly both required names
+with no duplicate, missing, failure, error or skip. Require expected/actual SDK30 or36, x86_64/4KiB, the normal
+2GiB/two-vCPU read-only guest, current-boot ANR/input health and fresh exact XML.
+It preserves the real router identity/trusted names, confirms Start and Load, calls
+actual native MHT capture once before the held picker, recreates, verifies original
+I2P/background/Binder/kernel/native retirement, then exports the sealed original
+bytes once after Resume. A separate explicit offline import checks exact bytes,
+scripts/network refusal and source/Offline labels without new preparation or GET.
+It models external-picker lifecycle explicitly; it does not certify DocumentsUI,
+all providers or DNS isolation. The second method imports actual local bytes,
+cancels an I2P link confirmation without starting a child, then confirms it. It checks
+actual parent destruction, original reader release and native/proxy clearance before
+the dedicated child launches. Explicit Start/Load reaches the real public I2P page;
+Stop must retire the original generation before return/recreation and explicit
+local recovery from the same committed bytes after deleting the original source.
+The existing20minute device
+ceiling bounds the real startup flow; failure is never converted to a skipped pass.
+After a diagnostic overlay, clean ordinary outputs and inspect actual APK exclusion
+before using this mode.
+
 The smoke command is an actual controlled trial, not a simulated execution. It
 checks enabled JavaScript and inspected POST bodies through the real viewer. Use
 `--full` for a ticket requiring the full debug device suite. `--release` uses the
 existing opt-in release init script with the local debug key;
 its APKs are for testing only. Normal release signing is unchanged.
+
+The excluded `--dns-vpn-i2p-bootstrap` profile is one separate negative
+fresh-bootstrap discriminator under the already approved emulator-only trial.
+Require `PURL_DNS_VPN_EXPECTED_SDK=30` or36; the owned read-only2GiB/two-vCPU
+guest and8GiB host admission used for P-053 remain. It resolves the fixed seed
+before guard creation with one bounded joined thread, then confirms fresh I2P
+Start under the actual refusing TUN. Require its own real seed DNS receipt,
+original https-fetch/worker retirement, identity/naming preservation and TUN
+close/join. This tests a likely incompatibility; a passing negative discriminator
+does not mean guarded bootstrap or DNS protection works. It supplies no alternate
+resolver/seed/readiness/reset and never loads a page. Interrupted initial identity
+is preserved, not deleted for an after-positive. Strict exact XML/actual guest and
+current-boot health gates apply. Clean ordinary outputs and inspect actual DEX/
+manifest diagnostic exclusion afterward. Do not distribute diagnostic APKs.
+
+P-053's user-approved `--dns-vpn` mode adds only the explicit
+`test-dns-vpn.init.gradle` diagnostic overlay. It requires a read-only disposable
+emulator, no attached device, the existing memory/CPU limits and an expected SDK30
+or36 x86_64/4KiB cell. It asks the actual Android VPN dialog first to deny, then
+to consent, and refuses a preexisting VPN. One reader owns a nonblocking TUN for
+at most120 seconds/512 packets; only synthetic DNS-server host routes exist,
+with no default route, DNS forwarding or packet-to-SOCKS stack. It returns local
+DNS refusals, captures bounded synthetic receipts and requires original reader/
+descriptor retirement. A nonce-bound host numeric TCP echo supplies independent
+ordinary-routing controls and actual listener cleanup.
+Its180second control window starts at the first authenticated exchange and never
+resets. The earlier20minute absolute listener wall matches the connected invocation;
+Gradle setup does not consume that control window. Loopback/backlog1,4attempts and
+2second socket timeout remain bounded.
+
+The first discriminator compares actual Direct renderer/native leases with
+static hints (scripts off/on), dynamic hints (on), bracketing system resolver
+positives and explicit IPv4/IPv6 kernel/TUN controls. The bounded existing host
+`sendto` observer additionally captures the actual original host forwarding
+thread's UID, Tgid/start ticks, executable, network namespace and runner cgroup.
+It does not infer a guest UID or cover sendmsg, connected UDP, TCP/encrypted DNS
+or Safe Browsing. Cleanup evaluates current exact controls, TUN receipts, time
+attribution, outside sends, observer EOF/health and peer retirement. Missing
+positives, escaped guarded names or unhealthy observation cannot pass.
+
+This is stage-one feasibility evidence only: actual I2P composition, revocation/
+crash windows, other providers/devices and production lifetime/consent policy
+remain separate gates. The approval does not amend SPEC B-13 or enable a product
+VPN. After this overlay, clean ordinary artifacts, rebuild and inspect actual
+APK DEX/manifest exclusion; source-set membership alone is insufficient.
+
+The separately selected `PURL_DNS_VPN_CASE=guard-loss` with `--dns-vpn` is an
+excluded API36-only interface-loss discriminator. Default/unset remains the exact
+original component method; case, mode and runtime mismatches refuse before work.
+It retains the same reader/FD, synthetic routes, outside observer, numeric TCP
+control and all runner caps. A finite original-renderer hint emitter continues
+while app-main processing is deliberately delayed (4500ms wait bound; evidence
+requires the observed interval at most5000ms). Instrumentation closes only the
+original TUN and records actual removal before checking the same renderer/lease.
+Before/guarded/after controls and actual A/AAAA arrivals remain required.
+
+The loss analyzer accepts only a positively observed original-frame DNS question
+outside after interface removal and before main processing resumes, under the
+independently calibrated clock envelope. That is a scoped counterexample which
+rejects atomic containment; it is not a protected/privacy result. Missing controls,
+wrong identities, incomplete cleanup or observation fail admission; empty or
+unqualified capture is Inconclusive. This prepared case has no Android runtime
+acceptance yet and must follow the current UID component's actual positive checks.
+It introduces no product VPN, resolver/forwarder, I2P bootstrap, provider change or
+Private DNS setting. Retire and restore ordinary artifacts as for the base profile.
+
+The separate `--dns-vpn-i2p-admission` mode uses that same excluded overlay and
+checks the actual ordinary I2P Start predicate before, during and after the guard.
+It requires the explicit SDK30/36 argument and retains all ordinary admission
+requirements. It does not initialize trusted names, start a router or establish
+usable I2P routing. On API29+, the trial builder uses `setMetered(false)` to inherit
+actual underlying-network metering: target-Q VPNs otherwise default to metered.
+This flag grants no unmetered exception. The initial API36 observation correctly
+refused a default-metered VPN; the corrected API36 inherited-metering admission
+check passed on the owned Google APIs cell. This is not engine/bootstrap or DNS-containment verification;
+see the [exact scoped result](../verification/P-053-dns-vpn-feasibility.md).
+
+`--archive-capture` adds only `app/src/archiveCapture/java` to androidTest through
+`test-archive-capture.init.gradle`; it adds no product manifest or source overlay.
+It uses the ordinary Direct viewer/native lease with a fixed intercepted document,
+a native regular-file capture control and fixed small/overflow/cancellation pipe
+cases against the production ArchiveNativeCapture primitive, plus pre-invocation
+cancellation/late-claim refusal with actual descriptor-number reuse. The original
+collector limits retained bytes before writing; exact callback,
+EOF, descriptor closure and a same-inode no-writer observation are required. An
+unresolved original native capture keeps the single global diagnostic admission
+charged; later cases must refuse rather than create replacement jobs. These
+checks do not enable I2P archiving, establish a whole-native-heap bound, or replace
+production snapshot/renderer ownership. Never distribute diagnostic test APKs.
+The approved application minimum is Android11/API30. Public Os.fcntlInt configures
+the original descriptors and selects/verifies one supported kernel page (4KiB or
+16KiB); the temporary API26-only JNI adapter is removed. No new descriptor or
+thread is created by configuration. Actual API30/current-Android runtime proof
+remains required; historical API26 results do not establish that new minimum cell.
+
+The DNS/I2P-admission mode and API36 native-output probe select the existing
+3072MiB/four-vCPU guest. The API30 native-output probe uses the ordinary proven
+2048MiB/two-vCPU cell after the larger guest caused host pressure. All record
+`guest-request.txt`; host5/6GiB caps, CPU300%,512MiB swap and
+the6144MiB memory floor are unchanged. They additionally read current-boot
+`am_anr` events before instrumentation, because SystemUI startup ANRs were not
+always present in the latest-ANR dump. An event or unrecognized event output
+refuses the run. They do not dismiss the dialog or retry unchanged experiments.
+The DNS and archive capture modes clean app outputs before their diagnostic build
+to prevent stale overlay DEX. An ordinary clean rebuild and actual main/test
+APK DEX/manifest exclusion check are still required after returning from them.
+
+The separate P-053 narrow hint investigation uses `PURL_DNS_PREFETCH_TRIAL=1`
+with the exact focused `--full` method documented in
+[its evidence record](../verification/P-053-dns-prefetch-suppression.md).
+It retains the8192MiB DNS observation admission floor, the owned read-only API30/36
+cell, fixed limits, current-boot health and exact XML checks. Its test-only helper
+adds no shipping source/manifest or VPN. The independent observer and artifact
+hashes cannot turn an Android failure into a pass. Both current API36 methods
+failed final fixture health after a refused Autofill-server connection, including
+the unfiltered form baseline; no unchanged retry or endpoint allowance is selected.
+Keep the warning and restore/verify ordinary DEX/manifest exclusion afterward.
 
 The two Tor investigation modes are opt-in and use the same resource limits.
 `--tor-readiness` needs public network access: it occupies port 9050, bootstraps Tor,
@@ -58,9 +201,14 @@ The runner checks memory before work and again before emulator launch. At least
 It refuses an already attached ADB device to avoid testing on an unintended phone
 or emulator. Close/disconnect other test devices first; it never stops them for you.
 
-After boot and the existing unlock key, a read-only health gate waits at most 45
+After boot, a single MENU input command has a45second startup bound; a failed
+command still refuses instrumentation. This accommodates fresh-image Java/input
+startup without injecting replacement commands. Then a read-only health gate waits at most45
 seconds for enabled, unfrozen input dispatch and a responsive application window
-focused on display 0. Any ANR recorded in the current boot refuses the run before
+focused on display0. The observed API30 wrapped-modern format additionally
+requires the exact display/window/channel identities, native responsive=true,
+visible/unpaused/key-capable focused window and drained original queues. It does
+not fall back to legacy acknowledgement parsing. Any ANR recorded in the current boot refuses the run before
 connected tests. Unavailable or unrecognized diagnostic output cannot pass. This
 checks admission conditions, not future emulator stability or rendering readiness;
 instrumentation still needs its own app-window and content checks. It neither
@@ -109,7 +257,48 @@ caps/CPU300%/512MiB swap/6144MiB guard. Actual njdl662w passed120.383s health,
 115.363s launcher continuity and owned retirement; peak host memory was
 4,414,926,848bytes with zero recorded memory-cap/OOM events. The two guest changes
 test usability and do not establish the ANR's cause or application verification.
-The checked-in runner defaults remain unchanged; selected follow-on profiles must
+Ordinary focused checks may select that same finite guest profile with
+`PURL_TEST_GUEST_PROFILE=3072x4`; other nonempty values refuse before build/launch.
+An explicit ordinary `PURL_TEST_CLASS` check may additionally select
+`PURL_TEST_READ_ONLY=1` to use the emulator's disposable disk overlay without
+changing the AVD userdata. Other values or an unfocused run refuse before launch.
+This adds the same current-boot ANR gate, records the selection, and changes no
+boot deadline, host limits, renderer selection or product build inputs. It does
+not wipe or repair a failed guest. Unset ordinary runs retain their existing disk
+mode; I2P/DNS diagnostic profiles keep their existing disposable capture behavior.
+Three exact focused methods in `crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest`
+are admitted separately despite the class's isolated marker:
+`actualOnionOverrideCancelFinishesWithoutFreshTorBootstrapOrDestinationRequest`
+checks actual native Tor absence in a fresh process, and
+`actualProviderCapabilityControlsOnlineAdmission` checks the actual provider and
+production proxy/backend/lease path with explicit `purlExpectedSdk=30` or `36`.
+The provider method requires --full, read-only mode and the matching owned API30/36
+AVD. Supply `ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedSdk`;
+the runner validates and forwards that value explicitly to AGP before executing.
+The third method,
+`torPrivacyNoticeIsReachableWithScriptsOffAndChoicePendingAndHiddenInDirect`,
+checks four-locale native warning reachability with scripts off/pending/on and
+Direct hiding. It requires --full/read-only and explicit `purlExpectedSdk=36`
+with `Purl_P053_API36_ReadOnly`, because its positive script-choice path requires
+the capable current provider. The runner validates/forwards that exact SDK; this
+controlled local test starts no native Tor or external DNS/VPN probe.
+The separate exact
+`ViewerNetworkDisplayDeviceTest#largeTextLandscapeKeepsLocalizedStatusAndControlsReachable`
+requires the same --full/read-only/ownedSDK36 guard. The runner alone supplies
+`purlNetworkLayoutProbe=true`, captures a null/decimal original emulator font
+setting, selects/verifies1.6 before instrumentation, then restores and checks
+that exact setting before retiring the emulator on success or failure. Failed
+restoration prevents acceptance; no phone, root/sudo, persistent AVD edit or
+Configuration injection is used. The method checks actual font>=1.6/landscape,
+four-locale wrapping and keyboard/accessibility controls. Other isolated
+methods/class/near-name requests remain excluded.
+Ordinary suite/class and other method selectors still exclude isolated probes;
+these exceptions do not admit the whole class or a generic isolation override.
+It preserves the5/6GiB host caps/CPU300%/512MiB swap/6144MiB guard, records the
+requested guest facts and additionally checks current-boot `am_anr` events.
+The ordinary unset default remains2 cores/requested2048MiB. This selects a guest
+configuration, not a device/provider capability or a bypass of admission checks.
+Selected follow-on profiles must
 record the actual guest settings and provider rather than reuse the old receipts
 as proof of a new workload. See P-049's ticket and ignored execution evidence.
 
@@ -144,12 +333,12 @@ These are observed userspace interfaces. The x86_64 16KiB image emulates that
 interface over4KiB backing; it does not establish native16KiB hardware or assistance
 off. Physical ARM16KiB and strict assistance continuity remain separate evidence.
 
-For a prepared API26/x86_64/4KiB AVD, apply the current Intel environment described below
+For a prepared API30/x86_64/4KiB AVD, apply the current Intel environment described below
 and these arguments (replace the AVD with the actual prepared cell):
 
 ```bash
-env PURL_TEST_AVD=Purl_Compat_API26_x64 \
-  ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedSdk=26 \
+env PURL_TEST_AVD=Purl_Compat_API30_x64 \
+  ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedSdk=30 \
   ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedAbi=x86_64 \
   ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedPageSize=4096 \
   scripts/test-local.sh --compatibility
@@ -216,9 +405,10 @@ summary. The actual renderer and RAM adjustment are recorded in
 emulator rejects this mode, update and verify the runner instead of silently falling
 back to software. KVM acceleration must be usable.
 
-The upgraded build needs SDK platform `android-37.1`; the test guest remains API 36.
-Keep generated AVD data and SDK paths out of Git. No additional system image is
-installed by this setup. Tests run without a visible window; this does not replace
+The upgraded build needs SDK platform `android-37.1`. The P-053 minimum-cell
+work uses an additional owned API30 Google APIs/x86_64 image revision16 and a
+separate AVD; current-Android checks retain their actual API36 cell. Keep
+generated AVD data and SDK paths out of Git. Tests run without a visible window; this does not replace
 manual layout/accessibility checks or checks on other Android versions.
 
 ### Current Intel hardware profile
@@ -398,7 +588,7 @@ This does not run the production suite or establish Tor isolation. See
 
 `--scanner-isolation` applies `scripts/test-scanner-isolation.init.gradle` with
 `-PpurlScannerIsolation=true` in both build and connected phases. Set
-`PURL_SCANNER_EXPECTED_SDK=26` or `36`; guest admission requires that actual SDK,
+`PURL_SCANNER_EXPECTED_SDK=30` or `36`; guest admission requires that actual SDK,
 x86_64 and4KiB pages. The separate `.scannerisolation` debug package uses plain
 Application and no backup, retaining owner INTERNET for numeric loopback positive
 controls. A non-exported isolated Service receives only synthetic file descriptors,
@@ -423,10 +613,10 @@ See [P-047](../plan/tickets/P-047-local-archive-scanning-feasibility.md).
 ### Hidden-network foundation checks
 
 `--onion-classifier` uses the ordinary APK and runs exactly one local production
-checksum/parser test. `PURL_ONION_EXPECTED_SDK` must be26 or36; the runner verifies
+checksum/parser test. `PURL_ONION_EXPECTED_SDK` must be30 or36; the runner verifies
 the actual guest SDK/ABI before instrumentation and requires one fresh matching XML
 without skips. No viewer, Tor bootstrap or onion visit is performed. This does not
-verify browsing. The paired minimum-API cell can use the existing owned API26 AVD
+verify browsing. The paired minimum-API cell requires a prepared owned API30 AVD
 via `PURL_TEST_AVD` and `ANDROID_AVD_HOME`, retaining the same memory guard.
 
 `--i2p-local-startup` uses the same opt-in no-INTERNET I2P diagnostic APK and pinned
@@ -593,6 +783,24 @@ servers and real native Tor for its Tor cases. It selects exactly the six
 the combined functional/deadline cases, including the actual five-minute held-main
 case. Its total build/boot/test scope is35 minutes; memory/CPU/lock guards and
 individual product deadlines remain unchanged.
+For P-053's two owned API30/36 AVDs, `PURL_TEST_READ_ONLY=1` also selects the
+existing read-only emulator flag in this exact profile; its six-method selection
+and synthetic-peer/Go preflight stay authoritative. Foreign AVDs refuse this
+opt-in. Ordinary read-only runs still require their focused method/class.
+`PURL_LIVE_DIRECT_ONLY=1` with `--live-delivery` selects the exact five Direct
+methods through the test's method marker and exact-name XML verification. It
+omits the independent real-native-Tor method before discovery, with no skipped
+pass; a passing subset never establishes the full six-method/Tor matrix. This
+allows changed Direct UI/compatibility work to proceed while retaining a failed
+native Tor result. Default remains all six; no other profile accepts this flag.
+`PURL_LIVE_TOR_ONLY=1` selects only the existing native-Tor method through
+`NativeTorLiveCase`; it requires --live-delivery, read-only mode and an owned
+API30/36 AVD, and conflicts with Direct-only. The profile owns/forwards its SDK
+argument, while the method verifies actual SDK/64-bit ABI/page/hardware and the
+production NativeBackend. Exact XML still requires the single original method
+and zero failures/errors/skips; the default six and Direct-only five matrices
+remain distinct. Go/peer/nonce, native readiness, transfer/ACK, route loss and
+retirement checks remain unchanged. A passing subset establishes only its scope.
 
 The temporary counterpart exists only during that run. Codes remain in private
 pipes and transient app-cache controls; retained host results contain synthetic
@@ -602,3 +810,212 @@ The profile adds no diagnostic source overlay, product listener, scanner or auto
 retry. Preserve failed results; inspect a causal failure before another attempt.
 Physical-device checks use the same ordinary APK/tests and equivalent bounded host
 controls, selecting the exact authorized serial and preserving data/settings.
+
+
+The separately user-approved P-053 `--dns-vpn-i2p-seed` mode uses
+`test-dns-seed.init.gradle`, exact original source pins and excluded replacement
+copies for the original controller/private fetch/TLS and diagnostic guard. It
+captures the underlying Network before TUN, admits one exact private-worker seed
+lookup within the unchanged original fetch watchdog, and requires a real WebView
+seed hint to remain refused. It preserves fresh identity/names on a negative
+result; no reset or automatic retry. Requires PURL_DNS_VPN_EXPECTED_SDK=30 or36,
+owned read-only x86_64 guest and8GiB host admission. It is not a production VPN,
+ordinary dependency change, all-DNS claim or B-13 amendment. Clean/rebuild and
+inspect actual ordinary DEX/manifest exclusion after any run of this overlay.
+
+Set `PURL_DNS_SEED_OBSERVATION=1` with `--dns-vpn-i2p-seed` to launch the
+emulator under the existing bounded host DNS tracer and runs `dns-seed-results.py` after its original reader reaches EOF.
+Only this explicit observation option opts into retaining the literal pinned seed alongside existing
+synthetic controls. Both successful explicit UDP53 sendto/sendmsg are observed;
+record syscall entry/return and live original host identities, not guest UID.
+Before/after unique synthetic controls calibrate clock uncertainty without seeding
+the real seed cache. Missing A/AAAA positives, ambiguous timing, stream/identity
+failure or outside-lookup seed sends refuse the scoped gate. This is not connected
+UDP/TCP/encrypted DNS, physical netd-query cancellation or production acceptance.
+
+Without that option, the seed mode remains the separate functional component test;
+there is no automatic fallback after trace failure. Invalid values or use with
+another mode refuse before build. The observation-mode receipt is stored in the
+run directory. Functional success cannot replace the required original ownership
+observation before production acceptance. API36 expanded-trace boot timed out;
+API30 captured original outside controls and worker-window seed A/AAAA questions,
+but its missing hint TUN positive still refuses acceptance. See scoped P-053 DNS
+feasibility evidence rather than treating either packet silence as containment.
+
+### P-053 original Library memory-receipt timing probe
+
+`PURL_LIBRARY_MEMORY_RECEIPT=1` is an explicit test-only timing investigation,
+accepted only with `--full`, `PURL_TEST_READ_ONLY=1`, an owned
+`Purl_P053_API30_ReadOnly` or `Purl_P053_API36_ReadOnly` AVD, and exactly
+`PURL_TEST_CLASS=crypto.crab.app.purl.model.OwnedLibraryMemoryDeviceTest#cancellationAfterOriginalReservationPreservesItsExactRetirementReceipt`.
+Use the existing actual launch floor `PURL_MIN_AVAILABLE_MIB=8192`; do not lower it.
+The API36 guest additionally keeps its established explicit3072x4 profile.
+Conflicting instrumentation selectors/nonce arguments are refused. The isolated
+method is excluded from ordinary suites and receives a new runner-generated nonce.
+
+The bounded host JDI observer runs inside the same resource scope. It validates
+original storage PID/UID/startticks, holds only the original worker at the
+128KiB UiMemory receipt boundary, and lets the real client cancellation executor
+complete its original RPC. No production hook, payload, kept item, root, phone,
+process kill, data reset or reservation refund is involved. The test requires the
+same returned allocation id, actual original Memory END and restored pending
+charge; cancellation ACK alone proves no cleanup. Host receipts also require
+worker resume, JDI disposal and removal of the original ADB forward. Cleanup owns
+the observer and emulator even when the deliberate baseline negative fails.
+Source/observations decide whether the timing exists; no acceptance follows merely
+from a successful debugger connection. This profile selects no production change.
+
+The timing probe's ready record uses an atomic file in its fresh, nonce-bound
+private test cache directory, shared with its existing armed/held/release/detached
+handshake. The host reads only that exact bounded record through run-as and
+validates its shape/nonce/path/runtime/PID/UID/startticks before JDI forwarding.
+An unknown package or absent record is bounded installation/startup observation;
+other errors refuse. UTP retains the exact method log. A duplicate global logcat
+dump is deliberately not an admission/cleanup gate: the original API30 run
+observed both5s and10s filtered dumps failing to return while UTP positively
+captured the app's ready record. That run is an invalid observer-startup result,
+not proof of a reservation race or original Memory END. Product/test deadlines
+and the original worker/physical accounting requirements remain unchanged.
+
+
+P-053's terminal proxy-clear failure test requires its exact isolated selector:
+`PURL_TEST_CLASS=crypto.crab.app.purl.ui.web.ArchiveQuarantinedChildDeviceTest#failedProxyClearRefusesI2pChildAndLateCallbackCannotReplay`,
+`PURL_TEST_READ_ONLY=1`, one owned `Purl_P053_API30_ReadOnly` or
+`Purl_P053_API36_ReadOnly` AVD, and `--full`. The runner owns its admission argument
+and excludes the class from ordinary suites with the existing `IsolatedTorProbe`
+marker. Real proxy application precedes the injected clear exception. The original
+coordinator remains quarantined through offline recovery and a late callback; no
+singleton reset or successful clearing is used as test cleanup. The runner must
+retire the original guest/process before any subsequent run. This is a controlled
+terminal failure, not evidence of a naturally failing provider or DNS containment.
+
+
+The approved P-053 published-client debugger composition uses the exact isolated
+selector `PURL_TEST_CLASS=crypto.crab.app.purl.i2p.I2pDebuggerDeviceTest#actualWorkerTimesDriveVisibleControlsWithoutAutomaticSendAndStopRetires`,
+`PURL_TEST_READ_ONLY=1`, an owned `Purl_P053_API30_ReadOnly` or
+`Purl_P053_API36_ReadOnly` guest and `--full`. The runner owns the SDK/trial arguments,
+omits the ordinary isolated-marker exclusion only for that exact method and
+allows20 minutes for the existing10-minute startup ceiling plus the bounded real
+page/countdown/Stop flow. It uses published OkHttp and the original router/worker,
+not the diagnostic source-client profile. It preserves identity/names and refuses
+conflicting existing trust. A failure does not select another seed, retry a page
+or widen TLS policy. Runtime acceptance still requires actual exact results and
+original emulator retirement; the runner's fake-SDK selector tests alone are not
+Android or I2P evidence.
+
+The separate owned-endpoint P-053 debugger check is
+`I2pOwnedDebuggerDeviceTest#ownedTlsBodyAndExplicitStopUseOriginalWorkerAndDebugger`.
+The wrapper defaults to `PURL_I2P_DEBUGGER_TERMINAL=stop`. Its six other exact,
+separately selected cases are `network` for
+`ownedTlsPausedRequestNetworkLossRetiresWithoutReplay` and `screen` for
+`ownedTlsPausedRequestScreenOffRetiresWithoutReplay`, plus `expiry` for
+`ownedTlsExpiryWarnsAndStepRefusesWithoutReplay`, and `resources` for
+`ownedTlsSubresourcesKeepEpochsAcrossDropAndOffOnWithoutReplay`, and `forms` for
+`ownedTlsNativeFormConsentDropAndStepsForwardOnlyOriginalPost`, and `capacity` for
+`ownedLogicalCapacityRefusesSeventeenthAndStopDisposesOriginalCallbacks`. Each run selects one method
+and requires its own exact result/scope; the adverse/expiry cases do not substitute
+for the original body-delivery/Stop case.
+Unknown/combined terminal values, class-wide and multi-method selections refuse.
+Use `scripts/probes/p053-owned-debugger.py ABSOLUTE_FRESH_OWNED_SCRATCH_DIRECTORY`
+inside the existing shared5G/6G/512MiB/300%scope, with its matching `PURL_TEST_SCOPE`,
+`PURL_MIN_AVAILABLE_MIB=8192`, `PURL_TEST_READ_ONLY=1` and an owned API30/36 AVD.
+The wrapper freezes the ordinary published-client host classpath, prepares fresh
+keys/CA/nonce, builds and inspects the diagnostic APKs, boots the guest alone,
+then starts the original owned I2P peer. It has no client substitution. Do not
+invoke the exact device selector without its fresh verified profile/peer handoff.
+The runner owns the SDK/nonce instrumentation arguments and refuses conflicting
+values. Debugger mode starts only its good-certificate endpoint and publishes the
+exact `owned_debugger_i2p_session` receipt; ordinary TLS fixture mode retains its
+three good/wrong-host/untrusted endpoints and distinct three-session receipt.
+Neither marker proves independent delivery; the original Android method must do so.
+
+The wrapper observes the unchanged8192MiB floor for at most30 seconds after its
+build; it records samples and still requires the runner's normal final guard.
+Optional `PURL_I2P_HOST_PEER_CACHE` names an absolute canonical directory under
+owned `.scratch/` for the host fixture only. Freeze public routerInfo files from
+an actually retired owned test router, with a version1 manifest containing only
+`version` and the relative-name/SHA256 `files` map. Preserve the source and record
+its provenance/manifest hash. Admission refuses symlinks, foreign names, duplicate
+metadata, existing targets and inputs outside20..256 files/64KiB each/1MiB total.
+Compare the staged manifest hash with the frozen input. The actual host library
+must initialize at least20 peers or refuse before fetching; its original
+`router/wrapper.log` records the count and fetch decision. This uses the fixture's
+existing peer-cache branch. It copies no router identity, names, CA/private keys
+or application data and changes no Android bootstrap, readiness or runtime gate.
+
+The controlled response sends headers and holds its body under the fixture's finite bounds,
+then an explicit same-route test request releases its original body. RUN must
+deliver the exact page once. Page Loaded is not original response EOF/close;
+the test follows that exact work through explicit new Load and requires its
+actual disposal before checking the fresh paused reservation and original Stop.
+The adverse variants instead retain that exact fresh unsent pause, verify the
+owned emulator's original Wi-Fi/interactive/unsecured state, change only its Wi-Fi
+or screen, and require original full worker/native retirement. Restoration must
+leave no pause/charge, new generation, automatic Load or resend. Identity/names
+remain preserved. Event restoration is also attempted on failure. These methods
+are implemented/standalone-compiled, with host selector/profile/result controls;
+they are not Android runtime acceptance until their exact device method passes.
+The expiry case instead keeps the original response held, requires the actual
+visible final15s warning and a fresh worker observation without that exact
+connection, then explicitly STEP and checks specific refusal without replay.
+Missing/stale timing alone cannot pass. It retains the logical charge until
+actual original request disposal, releases only the separate host fixture holder
+after the failed response, and ends with original Stop/identity preservation.
+The host90s, worker60s and generation/runner limits remain unchanged; this case
+also awaits actual Android execution.
+The resources case uses a separately nonce-gated page with two fixed stylesheets.
+It keeps the main epoch through both response checkpoints, drops only one original
+stylesheet before send, then off/on revokes the other old admission. An8s test-only
+network gate ensures its response arrives after the new epoch, with no response
+pause or main reload. Every attempted stylesheet Call is counted, including one
+rejected by the test gate. The wrapper additionally requires exactly one good-endpoint
+stylesheet response receipt from the original host fixture; that receipt alone is
+not Android delivery or retirement proof. Failure cleanup releases the test gate
+before closing the Activity. The separate forms case checks default/declined
+consent, a consented unsent DROP and a fresh native POST through two pre-send
+STEP checkpoints. Its four fixed attempt tags distinguish an earlier leaked
+submission from the final authorized body. It requires no adapter POST or invented
+response pause and exactly one final-step digest/length receipt at the host,
+in addition to its exact Android result and original retirement. It is prepared
+but not runtime-admitted. The separate capacity case uses the original public
+WebView request bridge on bounded owned callback threads under the real route:
+after explicit new Load and actual old-work disposal, one real unsent main plus15
+controlled subresources fill16 same-epoch first pauses/charges. Explicit17th
+refusal and exact oldest-main DROP/producer disposal/expected page failure are
+followed by one oldest-original-resource DROP. A real error-document favicon may
+take the main's freed slot. At most two distinct controlled refills restore16:
+the14 original survivors, refill17 and exactly one of refill18 or the exact owned
+favicon. The unused refill must return explicit502. All18 distinct admitted
+handles must dispose through the full Stop barriers, with zero final charge.
+It requires no capacity Call creation/outbound adapter invocation and explicit
+refused responses, plus positive original host headers/body/release without an
+capacity or unknown path receipt. Exact owned favicon404 is separately classified
+without changing its response bytes; it supplies no capacity-send evidence.
+Host absence alone is not no-send proof. This checks
+controlled interceptor concurrency, not native page scheduling of16 resources or
+physical connection exhaustion. It is prepared and still needs actual execution.
+The test preserves primary failures, reports bounded stage/barrier labels and
+requires retirement before restoring names. Inspect the original XML/logcat,
+source/APK hashes and original namespace/boot/PID/start-tick retirement; never
+promote a successful prefix or host receipt to the full method's acceptance.
+After this CA overlay, clean/rebuild ordinary APKs and run
+`scripts/probes/p053-owned-debugger-verify.py ordinary OWNED_OUTPUT_DIRECTORY`
+to verify actual CA/assets/DEX/manifest exclusion. Never distribute diagnostic APKs.
+
+The owned debugger wrapper additionally requires10GiB of actual available host
+disk before preparation and again before guest launch. A host ENOSPC incident
+invalidates affected runtime evidence even if disk space later recovers; retire
+and verify the original guest/peer before a fresh attempt. Preserve completed
+source/artifact evidence; byte-identical immutable saved copies may be hard-linked
+only after hash verification, never linked to mutable build/current worker files.
+
+The live-transfer test coordinator keeps a generated code event in its original
+per-nonce private cache file until the test consumer deletes it. It waits at most
+30seconds, within the existing overall coordinator deadline, before reading the
+next peer event. Failed, unknown or late ADB observations refuse the handoff;
+a fast terminal event cannot overwrite an unconsumed code. This test-file protocol
+supplies no product route, payload, transport ACK or resource-retirement authority.
+`python3 scripts/tests/test-live-transfer-peer.py` exercises ordering, preallocation
+failure, failed/unknown ADB observations and original peer retirement on cancellation
+using fake local ADB/peer processes only. These checks establish no Android or
+public relay result. Codes stay in the private pipe/cache and out of host evidence.

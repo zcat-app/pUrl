@@ -175,6 +175,29 @@ func payload(r request) ([]byte, error) {
 		return nil, errors.New("kind")
 	}
 }
+
+// Fixed, nonsecret diagnostics only: never retain peer codes, raw errors or URLs.
+func setupFailureKind(err error) string {
+	if err == nil {
+		return "none"
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "deadline"
+	}
+	if errors.Is(err, context.Canceled) {
+		return "cancelled"
+	}
+	var networkError net.Error
+	if errors.As(err, &networkError) && networkError.Timeout() {
+		return "network_timeout"
+	}
+	var certificateError *tls.CertificateVerificationError
+	if errors.As(err, &certificateError) {
+		return "tls_certificate"
+	}
+	return "send_setup_failed"
+}
+
 func run() error {
 	var r request
 	if json.NewDecoder(io.LimitReader(os.Stdin, 4096)).Decode(&r) != nil {
@@ -244,7 +267,8 @@ func run() error {
 	var length int64
 	var digest string
 	ack := false
-	var locallyCancelled atomic.Bool
+	var locallyCancelled, codeAllocated atomic.Bool
+	setupFailure := "none"
 	if r.Mode == "send" || r.Mode == "send-cancel" || r.Mode == "send-expire" || r.Mode == "send-stall" || r.Mode == "send-slow" {
 		data, e := payload(r)
 		if e != nil {
@@ -254,6 +278,7 @@ func run() error {
 		d := sha256.Sum256(data)
 		digest = hex.EncodeToString(d[:])
 		_, status, e := client.SendFile(ctx, "unverified-file.bin", bytes.NewReader(data), wormhole.WithPURLCodeAllocated(func(code string) error {
+			codeAllocated.Store(true)
 			if r.Mode == "send-cancel" || r.Mode == "send-expire" {
 				delay := 10 * time.Second
 				if r.Mode == "send-expire" {
@@ -266,6 +291,9 @@ func run() error {
 			codeMu.Unlock()
 			return enc.Encode(map[string]any{"code": code})
 		}))
+		if !codeAllocated.Load() {
+			setupFailure = setupFailureKind(e)
+		}
 		if e == nil && status != nil {
 			select {
 			case result, ok := <-status:
@@ -315,7 +343,7 @@ func run() error {
 	case <-time.After(time.Second):
 		return errors.New("peer observer retained")
 	}
-	return enc.Encode(map[string]any{"done": true, "ack": ack, "locally_cancelled": locallyCancelled.Load(), "length": length, "sha256": digest, "sockets": admitted.Load(), "closed": closed.Load(), "payload_writes": payloadWrites.Load(), "peer_close_after_code_ms": peerCloseAfterCode.Load(), "unexpected_peer_bytes": unexpectedPeerBytes.Load(), "cancelled_after_observed_peer_close": cancelledAfterPeerClose.Load()})
+	return enc.Encode(map[string]any{"done": true, "code_allocated": codeAllocated.Load(), "setup_failure_kind": setupFailure, "ack": ack, "locally_cancelled": locallyCancelled.Load(), "length": length, "sha256": digest, "sockets": admitted.Load(), "closed": closed.Load(), "payload_writes": payloadWrites.Load(), "peer_close_after_code_ms": peerCloseAfterCode.Load(), "unexpected_peer_bytes": unexpectedPeerBytes.Load(), "cancelled_after_observed_peer_close": cancelledAfterPeerClose.Load()})
 }
 func main() {
 	if run() != nil {

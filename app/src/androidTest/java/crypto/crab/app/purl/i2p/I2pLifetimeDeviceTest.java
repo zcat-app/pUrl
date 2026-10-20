@@ -231,9 +231,23 @@ public final class I2pLifetimeDeviceTest {
     }
     static byte[] boundedIdentity(java.nio.file.Path key) throws Exception {
         try (final var input = Files.newInputStream(key)) {
-            final var value = input.readNBytes(16385);
+            final var value = boundedInput(input, 16384);
             assertTrue("Bounded existing identity", value.length > 0 && value.length <= 16384);
             return value;
+        }
+    }
+    /** InputStream.readNBytes is unavailable on the API30 minimum cell. Retain at
+     * most limit bytes and observe only one excess byte before refusing. */
+    static byte[] boundedInput(java.io.InputStream input, int limit) throws java.io.IOException {
+        if (limit < 1) throw new IllegalArgumentException("Positive test input limit required");
+        final var output = new java.io.ByteArrayOutputStream(Math.min(limit, 4096));
+        final byte[] buffer = new byte[4096];
+        while (true) {
+            final int count = input.read(buffer, 0, Math.min(buffer.length, limit - output.size() + 1));
+            if (count == -1) return output.toByteArray();
+            if (count == 0) throw new java.io.IOException("Test input made no progress");
+            assertTrue("Bounded test input", count <= limit - output.size());
+            output.write(buffer, 0, count);
         }
     }
     static void awaitControllerRetirement(I2pController.Preparation previous) throws Exception {

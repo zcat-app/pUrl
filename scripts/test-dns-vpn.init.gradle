@@ -1,0 +1,12 @@
+// P-053 user-approved disposable-emulator diagnostic only. Never distribute.
+// Apply identically to assembly, JVM and connected tests; ordinary APKs exclude it.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        project.plugins.withId('com.android.application') {
+            project.android.sourceSets.debug.manifest.srcFile new File(project.rootDir, 'app/src/dnsVpn/AndroidManifest.xml')
+            project.android.sourceSets.debug.java.srcDir new File(project.rootDir, 'app/src/dnsVpn/diagnostic/java')
+            project.android.sourceSets.test.java.srcDir new File(project.rootDir, 'app/src/dnsVpn/test/java')
+            project.android.sourceSets.androidTest.java.srcDir new File(project.rootDir, 'app/src/dnsVpn/java')
+        }
+    }
+}

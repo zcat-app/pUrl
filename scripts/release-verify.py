@@ -94,18 +94,13 @@ def signer(text, expected):
     require(not re.search(r"\bAndroid Debug\b", subjects[0], re.I), "Android Debug signing is forbidden for distribution.")
     actual = fingerprint(certs[0])
     require(actual == expected, "APK signer does not match the independently trusted certificate SHA-256.")
-    require(re.search(r"^Verified using v2 scheme .*: true$", text, re.M), "APK signature scheme v2 is required for API 26.")
+    require(re.search(r"^Verified using v2 scheme .*: true$", text, re.M), "APK signature scheme v2 is required by the current release policy.")
     return actual
 
 
-def api26_warnings(full_range, api26):
-    warnings = [line.strip() for line in api26.splitlines() if line.strip().startswith("WARNING:")]
-    expected = "WARNING: APK Signature Scheme v2 signer #1: APK Signature Scheme v2 signer: 0 references unknown APK signature scheme ID: 3"
-    # API 26's verifier does not understand the v2 anti-stripping reference to
-    # v3. Only the complete-range verification may authenticate that v3 block.
-    require(not warnings or (warnings == [expected] and re.search(
-        r"^Verified using v3 scheme \(APK Signature Scheme v3\): true$", full_range, re.M)),
-        "API 26 signature verification has unsupported warnings.")
+def api30_warnings(text):
+    warnings = [line.strip() for line in text.splitlines() if line.strip().startswith("WARNING:")]
+    require(not warnings, "API 30 signature verification has unsupported warnings.")
     return warnings
 
 
@@ -171,28 +166,28 @@ def verify(args):
         require(digest(snapshot) == expected_apk, "APK changed while taking the verification snapshot.")
         facts = badging(run(tools["aapt2"], "dump", "badging", snapshot))
         require(facts == {"package": PACKAGE, "version_code": args.version_code,
-                          "version_name": args.version_name, "min_sdk": 26, "target_sdk": 36},
+                          "version_name": args.version_name, "min_sdk": 30, "target_sdk": 36},
                 "APK package/version/API contract does not match the selected release.")
         manifest(run(tools["aapt2"], "dump", "xmltree", snapshot, "--file", "AndroidManifest.xml"))
         full_signature = run(tools["apksigner"], "verify", "--verbose", "--print-certs", "-Werr", snapshot)
         actual_cert = signer(full_signature, expected_cert)
         # Full-range verification authenticates valid lineages too. Its printed
-        # certificate can be the latest v3 key while API 26 uses an older v2 key.
-        # Authenticate API 26 independently; this flow permits only one identity.
-        api26_signature = run(tools["apksigner"], "verify", "--verbose", "--print-certs",
-                              "--min-sdk-version", "26", "--max-sdk-version", "26", snapshot)
-        projection_warnings = api26_warnings(full_signature, api26_signature)
-        api26_cert = signer(api26_signature, expected_cert)
-        require(api26_cert == actual_cert, "API 26 and current APK signer identities differ; rotated signing needs a separate reviewed flow.")
+        # certificate can be the latest v3 key while the minimum supported API uses another key.
+        # Authenticate API 30 independently; this flow permits only one identity.
+        api30_signature = run(tools["apksigner"], "verify", "--verbose", "--print-certs",
+                              "--min-sdk-version", "30", "--max-sdk-version", "30", "-Werr", snapshot)
+        projection_warnings = api30_warnings(api30_signature)
+        api30_cert = signer(api30_signature, expected_cert)
+        require(api30_cert == actual_cert, "API 30 and current APK signer identities differ; rotated signing needs a separate reviewed flow.")
         run(tools["zipalign"], "-c", "-P", "16", "4", snapshot)
         libraries = native_libraries(snapshot)
         require(digest(snapshot) == expected_apk and digest(apk) == expected_apk, "APK bytes changed during verification.")
     receipt = {"format": 1, "artifact_checks": "passed", "publication_authorized": False,
                "source_commit": args.source_commit, "source_to_binary_reproducibility": "not established",
                "apk": apk.name, "apk_sha256": expected_apk, "bytes": apk.stat().st_size,
-               **facts, "certificate_sha256": actual_cert, "api26_certificate_sha256": api26_cert,
-               "signature_verification": "complete manifest API range with -Werr plus authenticated API 26 with narrow v3-reference warning policy",
-               "api26_projection_warnings": projection_warnings,
+               **facts, "certificate_sha256": actual_cert, "api30_certificate_sha256": api30_cert,
+               "signature_verification": "complete manifest API range and authenticated API 30, both with -Werr",
+               "api30_projection_warnings": projection_warnings,
                "zip_alignment": "zipalign -c -P 16 4", "native_libraries": libraries,
                "tools_sha256": {name: digest(tool) for name, tool in tools.items()},
                "runtime_and_old_to_new_update": "separate evidence required"}

@@ -53,6 +53,164 @@ public class RequestDebuggerTest {
         assertEquals(count, debugger.pendingCount());
     }
 
+    private BlockingQueue<RequestDebugger.Decision> admittedCheckpoint(final RequestDebugger.Admission admission,
+            final String label, final boolean sent, final java.util.function.BooleanSupplier current) {
+        final BlockingQueue<RequestDebugger.Decision> result = new ArrayBlockingQueue<>(1);
+        final var thread = new Thread(() -> {
+            try { result.add(debugger.awaitAdmitted(admission, label, sent, 0L, current)); }
+            catch (InterruptedException ignored) { }
+        });
+        threads.add(thread); thread.start(); return result;
+    }
+
+    @Test public void unavailableObservationRefusesOnlyCurrentEligibleEpochWithoutQueueing() throws Exception {
+        final var disabled = debugger.admit();
+        debugger.setPausing(true);
+        final var context = new Object();
+        final var eligible = debugger.admit(context);
+        assertSame(context, eligible.context());
+        assertEquals(RequestDebugger.Decision.UNAVAILABLE,
+                debugger.awaitAdmitted(eligible, "missing response time", true, 0, () -> true, false));
+        assertFalse(eligible.responseWasInspected());
+        assertEquals(0, debugger.pendingCount());
+        assertEquals(RequestDebugger.Decision.CONTINUE,
+                debugger.awaitAdmitted(disabled, "old ineligible", true, 0, () -> true, false));
+        debugger.run(); debugger.setPausing(true);
+        assertEquals(RequestDebugger.Decision.CONTINUE,
+                debugger.awaitAdmitted(eligible, "revoked", true, 0, () -> true, false));
+        assertEquals(RequestDebugger.Decision.DROP,
+                debugger.awaitAdmitted(eligible, "invalid work", true, 0, () -> false, false));
+        final var foreign = new RequestDebugger(() -> {}).admit();
+        assertEquals(RequestDebugger.Decision.DROP,
+                debugger.awaitAdmitted(foreign, "foreign", true, 0, () -> true, false));
+    }
+
+    @Test public void responseInspectionRetainsOriginalContextAndDoesNotGrantNewEpoch() throws Exception {
+        debugger.setPausing(true);
+        final var context = new Object();
+        final var admission = debugger.admit(context);
+        final var result = admittedCheckpoint(admission, "response", true, () -> true);
+        awaitPending(1);
+        assertSame(admission, debugger.head().admission);
+        assertSame(context, debugger.head().admission.context());
+        assertTrue(admission.responseWasInspected());
+        debugger.run();
+        assertEquals(RequestDebugger.Decision.CONTINUE, result.poll(1, TimeUnit.SECONDS));
+        debugger.setPausing(true);
+        assertEquals(RequestDebugger.Decision.CONTINUE,
+                debugger.awaitAdmitted(admission, "later response", true, 0, () -> true, false));
+        assertEquals(0, debugger.pendingCount());
+    }
+
+    @Test public void admissionBeforeEnableCannotPauseAtLaterSendResponseOrRedirect() throws Exception {
+        final var admission = debugger.admit();
+        assertFalse(admission.wasEligible());
+        debugger.setPausing(true);
+        for (final var phase : new String[]{"send", "response", "redirect"}) {
+            assertEquals(RequestDebugger.Decision.CONTINUE,
+                    debugger.awaitAdmitted(admission, phase, !phase.equals("send"), 0, () -> true));
+        }
+        assertEquals(0, debugger.pendingCount());
+        assertFalse(admission.wasEligible());
+    }
+
+    @Test public void eligibleAdmissionKeepsOldestOrderAcrossStepAndResponseCheckpoint() throws Exception {
+        debugger.setPausing(true);
+        final var older = debugger.admit(); final var newer = debugger.admit();
+        assertTrue(older.wasEligible()); assertTrue(newer.wasEligible());
+        final var first = admittedCheckpoint(older, "older send", false, () -> true);
+        awaitPending(1);
+        final var second = admittedCheckpoint(newer, "newer send", false, () -> true);
+        awaitPending(2);
+        assertTrue(debugger.step());
+        assertEquals(RequestDebugger.Decision.CONTINUE, first.poll(2, TimeUnit.SECONDS));
+        awaitPending(1);
+        final var response = admittedCheckpoint(older, "older response", true, () -> true);
+        awaitPending(2);
+        assertEquals("older response", debugger.head().label); assertTrue(debugger.head().sent);
+        assertTrue(debugger.drop());
+        assertEquals(RequestDebugger.Decision.DROP, response.poll(2, TimeUnit.SECONDS));
+        assertNull("Only the oldest was dropped", second.poll(100, TimeUnit.MILLISECONDS));
+        assertTrue(debugger.step());
+        assertEquals(RequestDebugger.Decision.CONTINUE, second.poll(2, TimeUnit.SECONDS));
+    }
+
+    @Test public void offOnAndRunReenableReleaseWaitsWithoutRevivingOldResponseEligibility() throws Exception {
+        for (boolean off : new boolean[]{true, false}) {
+            debugger.setPausing(true);
+            final var admission = debugger.admit();
+            final var first = admittedCheckpoint(admission, "original send", false, () -> true);
+            awaitPending(1);
+            if (off) debugger.setPausing(false); else debugger.run();
+            assertEquals(RequestDebugger.Decision.CONTINUE, first.poll(2, TimeUnit.SECONDS));
+            awaitPending(0);
+            debugger.setPausing(true);
+            assertEquals(RequestDebugger.Decision.CONTINUE,
+                    debugger.awaitAdmitted(admission, "old response", true, 0, () -> true));
+            assertTrue("Revocation cannot change the Call's original private-pool disposition", admission.wasEligible());
+            final var fresh = admittedCheckpoint(debugger.admit(), "new epoch", false, () -> true);
+            awaitPending(1); assertTrue(debugger.step());
+            assertEquals(RequestDebugger.Decision.CONTINUE, fresh.poll(2, TimeUnit.SECONDS));
+            awaitPending(0);
+        }
+    }
+
+    @Test public void repeatedEnabledStateDoesNotRevokeAlreadyAdmittedWork() throws Exception {
+        debugger.setPausing(true); final var admission = debugger.admit();
+        debugger.setPausing(true);
+        final var held = admittedCheckpoint(admission, "eligible response", true, () -> true);
+        awaitPending(1); assertTrue(debugger.step());
+        assertEquals(RequestDebugger.Decision.CONTINUE, held.poll(2, TimeUnit.SECONDS));
+    }
+
+    @Test public void foreignOrRetiredAdmissionCannotRegisterAHold() throws Exception {
+        debugger.setPausing(true);
+        final var other = new RequestDebugger(() -> { }); other.setPausing(true);
+        assertEquals(RequestDebugger.Decision.DROP,
+                debugger.awaitAdmitted(other.admit(), "foreign", true, 0, () -> true));
+        assertEquals(RequestDebugger.Decision.DROP,
+                debugger.awaitAdmitted(debugger.admit(), "retired", false, 0, () -> false));
+        assertEquals(0, debugger.pendingCount());
+    }
+
+    @Test public void ineligibleRetiredWorkStillDropsWithoutBorrowingANewEpoch() throws Exception {
+        final var admission = debugger.admit(); debugger.setPausing(true);
+        assertEquals(RequestDebugger.Decision.DROP,
+                debugger.awaitAdmitted(admission, "retired response", true, 0, () -> false));
+        assertEquals(0, debugger.pendingCount());
+    }
+
+    @Test public void invalidationReleasesAnAdmittedHoldWithoutAUserContinuation() throws Exception {
+        debugger.setPausing(true); final var current = new AtomicBoolean(true);
+        final var held = admittedCheckpoint(debugger.admit(), "response", true, current::get);
+        awaitPending(1); current.set(false); debugger.wake();
+        assertEquals(RequestDebugger.Decision.DROP, held.poll(2, TimeUnit.SECONDS));
+        awaitPending(0);
+    }
+
+    @Test public void revocationRacingPauseRegistrationLeavesNoSurvivingWait() throws Exception {
+        debugger.setPausing(true); final var admission = debugger.admit();
+        final var checking = new CountDownLatch(1); final var proceed = new CountDownLatch(1);
+        try {
+            final var held = admittedCheckpoint(admission, "response", true, () -> {
+                checking.countDown();
+                try {
+                    if (!proceed.await(2, TimeUnit.SECONDS)) throw new AssertionError("Admission gate expired");
+                } catch (InterruptedException failure) { throw new AssertionError(failure); }
+                return true;
+            });
+            assertTrue(checking.await(2, TimeUnit.SECONDS));
+            final var revoker = new Thread(debugger::run); threads.add(revoker); revoker.start();
+            proceed.countDown();
+            revoker.join(2000); assertFalse("RUN must finish", revoker.isAlive());
+            assertEquals(RequestDebugger.Decision.CONTINUE, held.poll(2, TimeUnit.SECONDS));
+            awaitPending(0);
+            debugger.setPausing(true);
+            assertEquals(RequestDebugger.Decision.CONTINUE,
+                    debugger.awaitAdmitted(admission, "later response", true, 0, () -> true));
+        } finally { proceed.countDown(); }
+    }
+
     @Test public void notPausingContinuesImmediately() throws InterruptedException {
         assertEquals(RequestDebugger.Decision.CONTINUE,
                 debugger.await(new Object(), "GET a", false, 0, () -> true));

@@ -65,7 +65,7 @@ public final class ScannerIsolationTest {
         assertEquals("explicit diagnostic admission", "true", arguments.getString("purlScannerIsolation"));
         assertNotNull("expected SDK required", arguments.getString("purlScannerIsolationExpectedSdk"));
         assertEquals("actual guest SDK", Integer.parseInt(arguments.getString("purlScannerIsolationExpectedSdk")), Build.VERSION.SDK_INT);
-        assertTrue("API26 minimum", Build.VERSION.SDK_INT >= 26);
+        assertTrue("API30 minimum", Build.VERSION.SDK_INT >= 30);
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertEquals("crypto.crab.app.purl.scannerisolation", context.getPackageName());
         assertEquals(Application.class, context.getApplicationContext().getClass());

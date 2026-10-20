@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_export_again">Ukládání archivu bylo přerušeno. Jakmile bude stránka dostupná, spusťte nový export archivu.</string>
+</resources>

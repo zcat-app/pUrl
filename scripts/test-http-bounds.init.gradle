@@ -1,0 +1,117 @@
+// Explicit, emulator-only P-053 experiment. Never applied by an ordinary build.
+import groovy.json.JsonOutput
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ModuleComponentSelector
+
+if (gradle.startParameter.projectProperties['purlHttpBoundsTrial'] != 'true') {
+    throw new GradleException('Explicit purlHttpBoundsTrial=true required')
+}
+if (!(System.getenv('PURL_TEST_AVD') in ['Purl_P053_API30_ReadOnly', 'Purl_P053_API36_ReadOnly'])
+        || System.getenv('PURL_TEST_READ_ONLY') != '1') {
+    throw new GradleException('Only the two owned read-only emulator cells are admitted')
+}
+def root = gradle.startParameter.currentDir
+def built = new File(root, '.scratch/p053-http-bounds-trial/android-built-2')
+gradle.taskGraph.whenReady { graph ->
+    // :app:clean includes this exact cleanup of old ordinary native outputs.
+    // It builds/packages nothing and is required for diagnostic transitions.
+    def releaseTasks = graph.allTasks.findAll { it.project.path == ':app'
+            && it.name.toLowerCase(Locale.ROOT).contains('release')
+            && it.name != 'externalNativeBuildCleanRelease' }
+    if (!releaseTasks.empty) {
+        throw new GradleException('Diagnostic release guard found: ' + releaseTasks*.path.join(', '))
+    }
+}
+gradle.settingsEvaluated { settings ->
+    // The complete source compiler is bounded to512MiB and runs inside the
+    // runner's existing build cgroup, before any emulator is started.
+    def child = new ProcessBuilder('python3', new File(root, 'scripts/probes/p053-http-android-package.py').path)
+            .directory(root).inheritIO().start()
+    if (!child.waitFor(210, java.util.concurrent.TimeUnit.SECONDS)) {
+        child.destroyForcibly()
+        throw new GradleException('Diagnostic source build deadline')
+    }
+    if (child.exitValue() != 0) throw new GradleException('Diagnostic source/input build refused')
+    def repositories = settings.dependencyResolutionManagement.repositories
+    def local = repositories.maven {
+        name = 'p053DiagnosticHttpSource'
+        url = new File(built, 'maven').toURI()
+        metadataSources { mavenPom() }
+    }
+    repositories.exclusiveContent {
+        forRepositories(local)
+        filter { includeGroup 'crypto.crab.app.purl.diagnostic' }
+    }
+}
+gradle.beforeProject { project ->
+    if (project.path != ':app') return
+    project.configurations.configureEach { configuration ->
+        if (!configuration.name.toLowerCase(Locale.ROOT).contains('debug')) return
+        configuration.resolutionStrategy.dependencySubstitution.all { substitution ->
+            def requested = substitution.requested
+            if (requested instanceof ModuleComponentSelector && requested.group == 'com.squareup.okhttp3'
+                    && requested.module in ['okhttp', 'okhttp-android', 'okhttp-jvm']) {
+                if (requested.version != '5.5.0') throw new GradleException('Unpinned OkHttp coordinate')
+                substitution.useTarget('crypto.crab.app.purl.diagnostic:okhttp-bounds:5.5.0-p053-2',
+                        'Explicit approved emulator-only complete source trial')
+            }
+        }
+    }
+    project.plugins.withId('com.android.application') {
+        project.android.sourceSets.androidTest.java.srcDir new File(root, 'app/src/httpBounds/androidTest/java')
+        project.tasks.register('writeP053HttpFixtureClasspath') {
+            dependsOn project.tasks.named('testDebugUnitTest')
+            doLast {
+                def target = new File(project.buildDir, 'p053-http-bounds/fixture-classpath.txt')
+                target.parentFile.mkdirs()
+                def entries = project.tasks.named('testDebugUnitTest').get().classpath.files
+                def noSource = [:]
+                project.rootProject.allprojects.each { owner ->
+                    owner.tasks.matching { it.name == 'processDebugJavaRes' || it.name == 'processDebugUnitTestJavaRes' }.each { task ->
+                        if (task.state.noSource) task.outputs.files.files.each { file ->
+                            noSource[file.canonicalPath] = [task: task.path, state: 'NO-SOURCE']
+                        }
+                    }
+                }
+                def omitted = [:]
+                entries.findAll { !it.exists() }.each { file ->
+                    if (!noSource.containsKey(file.canonicalPath)) throw new GradleException('Missing host classpath artifact: ' + file)
+                    omitted[file.canonicalPath] = noSource[file.canonicalPath]
+                }
+                target.text = entries.findAll { it.exists() }.collect { it.path }.join(File.pathSeparator)
+                new File(target.parentFile, 'fixture-classpath-omitted.json').text = JsonOutput.prettyPrint(JsonOutput.toJson(omitted)) + '\n'
+            }
+        }
+        def verify = project.tasks.register('verifyP053HttpBoundsGraph') {
+            doLast {
+                def results = [:]
+                ['debugCompileClasspath', 'debugRuntimeClasspath', 'debugAndroidTestCompileClasspath',
+                 'debugAndroidTestRuntimeClasspath'].each { name ->
+                    def cfg = project.configurations.getByName(name)
+                    def artifacts = cfg.incoming.artifactView {
+                        componentFilter { id -> id instanceof ModuleComponentIdentifier }
+                    }.artifacts.artifacts
+                    def rows = artifacts.collect { artifact ->
+                        def id = artifact.id.componentIdentifier
+                        [component: id.displayName, path: artifact.file.canonicalPath,
+                         sha256: java.security.MessageDigest.getInstance('SHA-256').digest(artifact.file.bytes).encodeHex().toString()]
+                    }
+                    def modules = cfg.incoming.resolutionResult.allComponents*.id.findAll { it instanceof ModuleComponentIdentifier }
+                    if (modules.any { it.group == 'com.squareup.okhttp3' && it.module in ['okhttp', 'okhttp-android', 'okhttp-jvm'] }) {
+                        throw new GradleException('Mixed published OkHttp client implementation')
+                    }
+                    if (modules.count { it.group == 'crypto.crab.app.purl.diagnostic' && it.module == 'okhttp-bounds' && it.version == '5.5.0-p053-2' } != 1) {
+                        throw new GradleException('Exact diagnostic implementation is missing/ambiguous')
+                    }
+                    results[name] = rows
+                }
+                def receipt = new File(project.buildDir, 'p053-http-bounds/resolved-graph.json')
+                receipt.parentFile.mkdirs()
+                receipt.text = JsonOutput.prettyPrint(JsonOutput.toJson(results)) + '\n'
+            }
+        }
+        project.tasks.matching { it.name == 'preDebugBuild' || it.name == 'preDebugAndroidTestBuild' }.configureEach {
+            dependsOn verify
+        }
+    }
+}

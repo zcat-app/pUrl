@@ -99,6 +99,7 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
     private final ScheduledExecutorService deadlines;
     private final Thread acceptor;
     private volatile boolean closed;
+    private long nextObservedIncarnation; // broker lock; observation identity only, never route authority
 
     public NativeRouteBroker(final boolean tor, final BooleanSupplier generationCurrent,
                              final Connector connector) throws IOException {
@@ -445,6 +446,54 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
         return executor.awaitTermination(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
     }
 
+    /** Current original I2P relay clocks. No pause, progress, route or cleanup authority. */
+    public static final class ConnectionTimers {
+        public final int clientPort;
+        public final long incarnation, observedAtNanos, idleRemainingNanos, activeRemainingNanos;
+        private ConnectionTimers(int clientPort, long incarnation, long at, long idle, long active) {
+            this.clientPort = clientPort; this.incarnation = incarnation; observedAtNanos = at;
+            idleRemainingNanos = idle; activeRemainingNanos = active;
+        }
+    }
+
+    /** Read only: the authenticated caller separately owes generation/current Connection binding.
+     * Initial lookup uses zero; every later lookup must retain the returned incarnation.
+     * No remote supplier, socket I/O or observer callback runs under this lock.
+     */
+    public ConnectionTimers observeConnection(int clientPort, long expectedIncarnation) {
+        if (i2pPolicy == null || clientPort < 1 || clientPort > 65535 || expectedIncarnation < 0) return null;
+        synchronized (lock) {
+            if (closed) return null;
+            for (final var session : sessions) {
+                if (session.retired || session.phase != 3 || session.client.getPort() != clientPort) continue;
+                if (expectedIncarnation != 0 && expectedIncarnation != session.observedIncarnation) return null;
+                if (session.observedIncarnation == 0) {
+                    if (nextObservedIncarnation == Long.MAX_VALUE) return null;
+                    session.observedIncarnation = ++nextObservedIncarnation;
+                }
+                final long activity = session.lastActivity;
+                final long at = System.nanoTime();
+                return new ConnectionTimers(clientPort, session.observedIncarnation, at,
+                        Math.max(0, TimeUnit.MILLISECONDS.toNanos(limits.idleMs) - (at - activity)),
+                        Math.max(0, session.deadline - at));
+            }
+            return null;
+        }
+    }
+
+    /** At most the original sixteen occupied relay sessions; no additional worker or queue. */
+    public ConnectionTimers[] observeConnections() {
+        synchronized (lock) {
+            if (closed || i2pPolicy == null) return new ConnectionTimers[0];
+            final var observed = new java.util.ArrayList<ConnectionTimers>(sessions.size());
+            for (final var session : sessions) {
+                final var value = observeConnection(session.client.getPort(), 0);
+                if (value != null) observed.add(value);
+            }
+            return observed.toArray(new ConnectionTimers[0]);
+        }
+    }
+
     // Narrow package-local resource observations for actual wire/retirement regressions.
     int activeSessions() { synchronized (lock) { return sessions.size(); } }
     int workerCount() { return workers.getPoolSize(); }
@@ -467,6 +516,7 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
         int phase; // 0=framing/legacy connect, 1=I2P lookup, 2=I2P connect, 3=relay
         long phaseDeadline;
         boolean retired; // guarded by broker lock
+        long observedIncarnation; // broker lock; assigned only by read-only timer lookup
         Session(final Socket client) { this.client = client; }
         boolean current() { // caller holds lock
             final long now = System.nanoTime();

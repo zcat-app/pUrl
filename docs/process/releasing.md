@@ -49,7 +49,7 @@ password input. Its certificate match and secure unlock remain unresolved.
 
 Matching certificates is necessary for the chosen single-signer update flow; it
 does not prove data preservation. Rotation or multiple signers require a separate
-reviewed procedure, especially because API 26 is supported.
+reviewed procedure, across the supported API30-and-newer range.
 [Android signing and update identity](https://developer.android.com/studio/publish/app-signing).
 
 ## Freeze and build the candidate
@@ -71,7 +71,7 @@ reviewed procedure, especially because API 26 is supported.
    optional suites if that APK is included in validation evidence. Do not run an
    unbounded raw Gradle build alongside an emulator.
 4. Stage the unsigned APK in a new ignored/local directory. Verify package
-   `crypto.crab.app.purl`, selected versions, min SDK 26, target 36,
+   `crypto.crab.app.purl`, selected versions, min SDK 30, target 36,
    `debuggable=false`, `testOnly=false`, no instrumentation manifest and all four
    current ABIs. Confirm native-library dependency provenance and 64-bit ELF LOAD
    alignment; ZIP alignment alone does not establish native runtime compatibility.
@@ -111,9 +111,9 @@ python3 scripts/release-verify.py --apk PATH/purl-VERSION.apk --build-tools SDK/
 It copies a bounded snapshot, checks identity/flags/signature/signer/alignment and
 all eight current native files, and confirms the original hash did not change.
 It retains full manifest-range signature verification and independently checks
-the authenticated API-26 signer using `--min-sdk-version 26 --max-sdk-version 26`.
+the authenticated API-30 signer using `--min-sdk-version 30 --max-sdk-version 30`.
 Both must match the independently trusted certificate. This refuses rotated keys
-that use one identity for API 26 and another for newer Android releases. Android
+that use one identity for API 30 and another for newer Android releases. Android
 Debug subjects are refused in both checks even if passed as the expected digest. On success
 the new explicit output directory contains a public `verification.json` and
 `SHA256SUMS`. Supply the APK itself separately. The receipt records artifact checks,
@@ -121,12 +121,9 @@ not publication permission, reproducible-build proof or runtime/update results.
 Use a trusted SDK; hashes of tool launchers in the receipt are identification aids,
 not authentication of every Java/native SDK dependency.
 
-The complete-range check uses `-Werr`. The API-26 projection requires SDK success
-and rejects warnings except one exact v2 anti-stripping reference to scheme ID 3
-when the complete-range check already authenticated v3. API 26 does not understand
-v3; SDK 36.0.0 emits that warning even for an ordinary same-key v2/v3 APK. The
-exception does not accept invalid signatures, unknown warning types or a missing
-authenticated v3 block. Any accepted projection warning appears in the receipt.
+Both the complete-range check and the API-30 projection use `-Werr`.
+The API26-only v3-reference warning exception is retired with the old floor;
+all minimum-cell warnings are refused.
 
 On an owned test device or isolated emulator, install the trusted old APK, create
 synthetic bookmarks and selected settings, then install the exact final APK as an

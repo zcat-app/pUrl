@@ -28,6 +28,77 @@ import okio.Source;
 import okio.Timeout;
 
 public class ViewerRequestScopeTest {
+    @Test public void retainedTransferBindingKeepsChargeUntilActualBindingExitAfterDisposal() throws Exception {
+        final var path = java.nio.file.Files.createTempFile("p053-original-binding-", ".bin");
+        java.nio.file.Files.write(path, new byte[]{1,2,3,4});
+        final var file = new java.io.FileInputStream(path.toFile());
+        final var original = Okio.buffer(Okio.source(file));
+        final var entered = new CountDownLatch(1); final var release = new CountDownLatch(1);
+        final var closes = new AtomicInteger(); final var executor = new ManualExecutor();
+        final var scope = new ViewerRequestScope(executor); final var work = scope.beginRequest();
+        final var budget = new I2pDebuggerCapacity(); final var call = new FakeCall();
+        final var transferred = new AtomicReference<java.io.InputStream>(); final var failure = new AtomicReference<Throwable>();
+        final var body = new ResponseBody() {
+            @Override public MediaType contentType() { return MediaType.get("application/octet-stream"); }
+            @Override public long contentLength() { return 4; }
+            @Override public BufferedSource source() {
+                entered.countDown();
+                try { if (!release.await(5, TimeUnit.SECONDS)) throw new AssertionError("Original body binding release missing"); }
+                catch (InterruptedException interrupted) { throw new AssertionError(interrupted); }
+                return original;
+            }
+            @Override public void close() {
+                try { original.close(); closes.incrementAndGet(); }
+                catch (IOException error) { throw new IllegalStateException(error); }
+            }
+        };
+        final var consumer = new Thread(() -> {
+            try { transferred.set(work.transferBody()); } catch (Throwable error) { failure.set(error); }
+        }, "p053-original-retained-consumer");
+        try {
+            assertTrue(work.ownDebugger(budget.tryAcquire())); assertTrue(work.registerCall(call));
+            assertTrue(work.ownResponse(response(body)));
+            work.producerFinished(); // The original adapter returned a retained response.
+            consumer.start(); assertTrue(entered.await(2, TimeUnit.SECONDS));
+            work.finish(); executor.runAll();
+            assertEquals(1, call.cancels.get()); assertEquals(1, closes.get());
+            assertFalse("Original physical file has actually closed", file.getChannel().isOpen());
+            assertEquals("The later original body binding is still executing", 1, budget.occupied());
+            release.countDown(); consumer.join(2000); assertFalse(consumer.isAlive());
+            assertNull(failure.get()); assertNotNull(transferred.get());
+            assertEquals(0, budget.occupied()); fails(() -> transferred.get().read());
+            assertEquals(1, closes.get());
+        } finally {
+            release.countDown(); consumer.join(2000); scope.close(); executor.runAll();
+            original.close(); java.nio.file.Files.deleteIfExists(path);
+            assertFalse("Original consumer joined", consumer.isAlive());
+        }
+    }
+
+    @Test public void actualBodyReadFailureReportsOnceAndStillDisposesOriginalOwnership() throws Exception {
+        for (final boolean bulk : new boolean[]{false,true}) {
+            final var executor = new ManualExecutor(); final var scope = new ViewerRequestScope(executor);
+            final var handle = scope.beginRequest(); final var call = new FakeCall();
+            final var body = new CountingBody("broken", true); final var feedback = new AtomicInteger();
+            handle.registerCall(call); handle.ownResponse(response(body));
+            handle.onBodyFailure(() -> { feedback.incrementAndGet(); throw new IllegalStateException("UI failed"); });
+            final var stream = handle.transferBody();
+            fails(() -> { if (bulk) stream.read(new byte[4]); else stream.read(); });
+            fails(stream::read); assertEquals(1,feedback.get());
+            executor.runAll(); assertEquals(1,call.cancels.get()); assertEquals(1,body.closes.get());
+            assertEquals(0,scope.activeCount()); scope.close();
+        }
+    }
+
+    @Test public void cancellationDuringReadCannotInventExpiryFeedback() throws Exception {
+        final var executor = new ManualExecutor(); final var scope = new ViewerRequestScope(executor);
+        final var handle = scope.beginRequest(); final var body = new CountingBody("cancelled",true);
+        body.onRead = scope::pause; final var feedback = new AtomicInteger();
+        handle.onBodyFailure(feedback::incrementAndGet); handle.ownResponse(response(body));
+        final var stream = handle.transferBody(); fails(stream::read); assertEquals(0,feedback.get());
+        executor.runAll(); assertEquals(1,body.closes.get()); scope.close();
+    }
+
     @Test public void rendererNavigationRetiresPriorCallsAndRetainedBodiesBeforeNewAdmission() throws Exception {
         final var executor = new ManualExecutor();
         final var scope = new ViewerRequestScope(executor);
@@ -326,6 +397,121 @@ public class ViewerRequestScopeTest {
             releaseClose.countDown();
             assertTrue(closeFinished.await(3, TimeUnit.SECONDS));
         }
+    }
+
+    @Test public void debugCapacityCountsBothScopesUntilActualCancellationAndBodyDisposal() {
+        final var budget = new I2pDebuggerCapacity(); final var executor = new ManualExecutor();
+        final var first = new ViewerRequestScope(executor); final var second = new ViewerRequestScope(executor);
+        final var calls = new ArrayList<FakeCall>(); final var bodies = new ArrayList<CountingBody>();
+        for (int i=0;i<16;i++) {
+            final var work=(i%2==0?first:second).beginRequest(); final var claim=budget.tryAcquire(); assertNotNull(claim);
+            assertTrue(work.ownDebugger(claim)); final var call=new FakeCall(); final var body=new CountingBody("held");
+            calls.add(call); bodies.add(body); assertTrue(work.registerCall(call)); assertTrue(work.ownResponse(response(body))); work.producerFinished();
+        }
+        assertEquals(16,budget.occupied()); assertNull(budget.tryAcquire());
+        first.close(); second.close(); assertEquals(0,first.activeCount()); assertEquals(0,second.activeCount());
+        assertEquals(16,budget.occupied()); assertNull(budget.tryAcquire());
+        executor.runAll(); assertEquals(0,budget.occupied());
+        for(final var call:calls)assertEquals(1,call.cancels.get());
+        for(final var body:bodies)assertEquals(1,body.closes.get());
+        final var fresh=budget.tryAcquire(); assertNotNull(fresh); fresh.releaseIfUnattached(); fresh.releaseIfUnattached(); assertEquals(0,budget.occupied());
+    }
+
+    @Test public void debugCancellationAcknowledgementCannotRefundBeforeProducerAndLateBodyReturn() {
+        final var budget=new I2pDebuggerCapacity(); final var executor=new ManualExecutor(); final var scope=new ViewerRequestScope(executor);
+        final var work=scope.beginRequest(); assertTrue(work.ownDebugger(budget.tryAcquire())); final var call=new FakeCall(); assertTrue(work.registerCall(call));
+        scope.pause(); executor.runAll(); assertEquals(1,call.cancels.get()); assertEquals(1,budget.occupied());
+        final var late=new CountingBody("late response"); assertFalse(work.ownResponse(response(late))); work.producerFinished();
+        assertEquals(1,budget.occupied()); assertEquals(0,late.closes.get());
+        executor.runAll(); assertEquals(1,late.closes.get()); assertEquals(0,budget.occupied());
+        work.finish(); work.producerFinished(); executor.runAll(); assertEquals(0,budget.occupied());
+    }
+
+    @Test public void originalResponseIdentityPreventsLateDuplicateClosureBeforeAndAfterRefund() {
+        final var executor = new ManualExecutor(); final var budget = new I2pDebuggerCapacity();
+        final var scope = new ViewerRequestScope(executor); final var work = scope.beginRequest();
+        final var call = new FakeCall(); final var body = new CountingBody("original held response");
+        final var response = response(body);
+        assertTrue(work.ownDebugger(budget.tryAcquire())); assertTrue(work.registerCall(call));
+        assertTrue(work.ownResponse(response)); work.producerFinished(); work.finish();
+        assertEquals(0, scope.activeCount()); assertEquals(1, budget.occupied());
+        assertFalse(work.ownResponse(response)); assertEquals(0, body.closes.get());
+        executor.runAll();
+        assertEquals(1, call.cancels.get()); assertEquals(1, body.closes.get()); assertEquals(0, budget.occupied());
+        assertFalse(work.ownResponse(response)); work.finish(); scope.close(); executor.runAll();
+        assertEquals(1, call.cancels.get()); assertEquals(1, body.closes.get()); assertEquals(0, budget.occupied());
+    }
+
+    @Test public void exactLengthReadWithoutEofStaysChargedUntilNavigationActuallyDisposesIt() throws Exception {
+        final var budget=new I2pDebuggerCapacity(); final var executor=new ManualExecutor(); final var scope=new ViewerRequestScope(executor);
+        final var work=scope.beginRequest(); assertTrue(work.ownDebugger(budget.tryAcquire()));
+        final var call=new FakeCall(); final var body=new CountingBody("body");
+        assertTrue(work.registerCall(call)); assertTrue(work.ownResponse(response(body)));
+        final var stream=work.transferBody(); work.producerFinished();
+        final var bytes=new byte[4]; assertEquals(4,stream.read(bytes,0,bytes.length));
+        assertArrayEquals("body".getBytes(java.nio.charset.StandardCharsets.UTF_8),bytes);
+        assertEquals(1,scope.activeCount()); assertEquals(1,budget.occupied()); assertEquals(0,body.closes.get());
+        scope.replaceWork(); assertEquals(1,budget.occupied()); assertEquals(0,body.closes.get());
+        executor.runAll(); assertEquals(1,call.cancels.get()); assertEquals(1,body.closes.get()); assertEquals(0,budget.occupied());
+        assertThrows(java.io.IOException.class,stream::read); scope.close(); executor.runAll(); assertEquals(1,body.closes.get());
+    }
+
+    @Test public void debugTransferredBodyAndQueuedClosureStayChargedAfterProducerExit() throws Exception {
+        final var budget=new I2pDebuggerCapacity(); final var executor=new ManualExecutor(); final var scope=new ViewerRequestScope(executor);
+        final var work=scope.beginRequest(); assertTrue(work.ownDebugger(budget.tryAcquire())); final var body=new CountingBody("body");
+        assertTrue(work.ownResponse(response(body))); final var stream=work.transferBody(); work.producerFinished();
+        assertEquals(1,budget.occupied()); assertArrayEquals("body".getBytes(java.nio.charset.StandardCharsets.UTF_8),stream.readAllBytes());
+        assertEquals(0,scope.activeCount()); assertEquals(1,budget.occupied()); assertEquals(0,body.closes.get());
+        executor.runAll(); assertEquals(1,body.closes.get()); assertEquals(0,budget.occupied());
+        stream.close(); work.finish(); work.producerFinished(); executor.runAll(); assertEquals(0,budget.occupied());
+    }
+
+    @Test public void uncertainDebugCancelOrBodyCloseKeepsItsChargeWithoutAutomaticRetry() {
+        for (final boolean failCancel:new boolean[]{false,true}) {
+            final var budget=new I2pDebuggerCapacity(); final var executor=new ManualExecutor(); final var scope=new ViewerRequestScope(executor);
+            final var work=scope.beginRequest(); assertTrue(work.ownDebugger(budget.tryAcquire())); final var call=new FakeCall(); final var body=new CountingBody("uncertain");
+            if(failCancel)call.onCancel=()->{throw new IllegalStateException("Controlled cancellation failure");};
+            else body.onClose=()->{throw new IllegalStateException("Controlled body close failure");};
+            assertTrue(work.registerCall(call)); assertTrue(work.ownResponse(response(body))); work.producerFinished(); work.finish(); executor.runAll();
+            assertEquals(1,budget.occupied()); assertEquals(1,call.cancels.get()); assertEquals(1,body.closes.get());
+            work.finish(); work.producerFinished(); scope.close(); executor.runAll(); assertEquals(1,budget.occupied());
+            assertEquals(1,call.cancels.get()); assertEquals(1,body.closes.get());
+        }
+    }
+
+    @Test public void blockedDebugBodyDoesNotRefundOrStarveAnotherCancellation() throws Exception {
+        final var budget=new I2pDebuggerCapacity(); final var scope=new ViewerRequestScope();
+        final var entered=new CountDownLatch(1); final var release=new CountDownLatch(1); final var cancelled=new CountDownLatch(1);
+        final var body=new CountingBody("blocked"); body.onClose=()->{
+            entered.countDown(); try { if(!release.await(5,TimeUnit.SECONDS))throw new AssertionError("Controlled close not released"); }
+            catch(InterruptedException interrupted){Thread.currentThread().interrupt();throw new AssertionError(interrupted);}
+        };
+        final var work=scope.beginRequest(); assertTrue(work.ownDebugger(budget.tryAcquire())); assertTrue(work.ownResponse(response(body)));
+        try {
+            work.producerFinished(); work.finish(); assertTrue(entered.await(3,TimeUnit.SECONDS)); assertEquals(1,budget.occupied());
+            final var later=scope.beginRequest(); assertTrue(later.ownDebugger(budget.tryAcquire())); final var call=new FakeCall();call.onCancel=cancelled::countDown;
+            assertTrue(later.registerCall(call)); later.producerFinished(); later.finish(); assertTrue(cancelled.await(3,TimeUnit.SECONDS));
+            awaitCapacity(budget,1); assertEquals(1,body.closes.get());
+        } finally { release.countDown(); scope.close(); }
+        awaitCapacity(budget,0);
+    }
+
+    @Test public void debugClaimCannotAttachTwiceAfterAllocationOrAfterTerminalWork() {
+        final var budget=new I2pDebuggerCapacity(); final var executor=new ManualExecutor(); final var scope=new ViewerRequestScope(executor);
+        final var first=scope.beginRequest(); final var second=scope.beginRequest(); final var claim=budget.tryAcquire();
+        assertTrue(first.ownDebugger(claim)); assertFalse(second.ownDebugger(claim)); claim.releaseIfUnattached(); assertEquals(1,budget.occupied());
+        second.finish(); second.producerFinished(); assertEquals(1,budget.occupied());
+        assertFalse(second.ownDebugger(budget.tryAcquire())); assertEquals(1,budget.occupied());
+        first.finish(); first.producerFinished(); assertEquals(0,budget.occupied());
+        final var allocated=scope.beginRequest(); assertTrue(allocated.registerCall(new FakeCall()));
+        assertFalse(allocated.ownDebugger(budget.tryAcquire())); assertEquals(0,budget.occupied());
+        scope.close(); executor.runAll();
+    }
+
+    private static void awaitCapacity(I2pDebuggerCapacity capacity,int expected) throws Exception {
+        final long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(2);
+        while(capacity.occupied()!=expected && System.nanoTime()<end)Thread.sleep(5);
+        assertEquals(expected,capacity.occupied());
     }
 
     private static Response response(final ResponseBody body) {

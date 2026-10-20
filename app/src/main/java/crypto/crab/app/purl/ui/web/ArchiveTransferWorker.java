@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.io.OutputStream;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -22,11 +21,9 @@ final class ArchiveTransferWorker {
     static final class Operation {
         private volatile boolean cancelled;
         private Thread thread;
-        final CompletableFuture<String> saved = new CompletableFuture<>();
 
         synchronized void cancel() {
             cancelled = true;
-            saved.cancel(false);
             if (thread != null) thread.interrupt();
         }
 

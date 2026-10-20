@@ -77,17 +77,20 @@ public final class LiveDeliveryDeviceTest {
     }
     private JSONObject response(String nonce,String field)throws Exception {
         final var file=new File(context.getCacheDir(),"live-response-"+nonce);final var result=new AtomicReference<JSONObject>();
-        await(()->{if(!file.exists())return false;try{final var json=new JSONObject(Files.readString(file.toPath()));if(json.has(field)){result.set(json);return true;}}catch(Exception partial){}return false;},350000,"Original synthetic peer "+field);
+        await(()->{if(!file.exists())return false;try{final var json=new JSONObject(Files.readString(file.toPath()));if(json.has(field)){result.set(json);return true;}
+            assertFalse("Original synthetic peer retired before "+field+"; setup="+json.optString("setup_failure_kind","unrecorded")
+                    +" sockets="+json.optInt("sockets",-1)+" closed="+json.optInt("closed",-1),json.optBoolean("done"));
+        }catch(org.json.JSONException|java.io.IOException partial){}return false;},350000,"Original synthetic peer "+field);
         assertTrue(file.delete());return result.get();
     }
     private static void start(ActivityScenario<PrivateLibraryActivity> screen)throws Exception {
         tap(screen,R.id.live_consent);tap(screen,R.id.live_start);onView(withId(android.R.id.button1)).perform(click());
     }
     private void receive(ActivityScenario<PrivateLibraryActivity> screen,String kind,int size,boolean tor,boolean delete)throws Exception {
-        final String nonce=peer("send",kind,size,"");final String code=response(nonce,"code").getString("code");
         tap(screen,R.id.live_receive);
+        route(screen,tor); // Prepare the route before starting the synthetic sender's finite lifetime.
+        final String nonce=peer("send",kind,size,"");final String code=response(nonce,"code").getString("code");
         BoundedActivityAction.onActivity(screen,a->{final var input=(EditText)find(a.findViewById(R.id.library_rows),R.id.live_code);assertNotNull(input);assertFalse(input.isSaveEnabled());input.setText(code);});
-        route(screen,tor);
         start(screen);
         await(()->read(screen,s->!s.liveOffer.isEmpty() || !s.liveRunning),90000,"Offer or explicit failure");
         assertFalse("Original inert offer is visible",read(screen,s->s.liveOffer.isEmpty()));
@@ -97,7 +100,7 @@ public final class LiveDeliveryDeviceTest {
         assertEquals(read(screen,s->s.notice.toString()),expected,read(screen,s->s.state));
         final var host=response(nonce,"done");assertTrue(host.optString("error"),host.getBoolean("ack"));assertEquals(host.getInt("sockets"),host.getInt("closed"));
         assertEquals(host.getLong("length"),(long)read(screen,s->s.item.length()));
-        assertEquals(host.getString("sha256"),java.util.HexFormat.of().formatHex(read(screen,s->s.item.digest())));
+        assertEquals(host.getString("sha256"),crypto.crab.app.purl.DeviceTestDigest.hex(read(screen,s->s.item.digest())));
         assertFalse(read(screen,s->s.kept));
         if(kind.equals("postmax")) {
             assertEquals(6,(int)read(screen,s->s.description.records().size()));assertNotNull(read(screen,s->s.picture));
@@ -114,12 +117,61 @@ public final class LiveDeliveryDeviceTest {
         if(tor) {
             final var controller=crypto.crab.app.purl.tor.TorController.get(context);
             tap(screen,R.id.live_start_tor);
-            await(()->controller.snapshot().state!=crypto.crab.app.purl.tor.TorController.State.STARTING,110000,"Native Tor startup settled");
-            assertEquals("Actual native Tor readiness",crypto.crab.app.purl.tor.TorController.State.READY,controller.snapshot().state);
+            try {await(()->controller.snapshot().state!=crypto.crab.app.purl.tor.TorController.State.STARTING,110000,"Native Tor startup settled");}
+            catch(AssertionError failure) {
+                throw new AssertionError("Native Tor startup did not settle; "+torFailureObservation(screen,controller,controller.snapshot()),failure);
+            }
+            final var snapshot=controller.snapshot();
+            final String observation=snapshot.state==crypto.crab.app.purl.tor.TorController.State.READY?""
+                    :"; "+torFailureObservation(screen,controller,snapshot);
+            assertEquals("Actual native Tor readiness"+observation,crypto.crab.app.purl.tor.TorController.State.READY,snapshot.state);
         }
     }
+
+    /** Fixed local fields only; no new binding, control command, worker or readiness authority. */
+    private static String torFailureObservation(ActivityScenario<PrivateLibraryActivity> screen,
+            crypto.crab.app.purl.tor.TorController controller,crypto.crab.app.purl.tor.TorController.Snapshot snapshot) {
+        final var result=new AtomicReference<String>();
+        try {
+            BoundedActivityAction.onActivity(screen,a->{
+                try {
+                    final boolean controlSeen=(boolean)torField(controller,"controlSeen");
+                    final var timing=torField(controller,"timing");
+                    final long deadline=(long)torField(timing,controlSeen?"startupTimeoutMs":"controlTimeoutMs");
+                    final long age=SystemClock.elapsedRealtime()-(long)torField(controller,"attemptStartedAt");
+                    final var worker=(Thread)torField(controller,"worker");
+                    final var text=new StringBuilder("state=").append(snapshot.state).append(",failure=").append(snapshot.failure)
+                            .append(",generation=").append(snapshot.generation).append(",controlSeen=").append(controlSeen)
+                            .append(",backendBound=").append(torField(controller,"backendBound"))
+                            .append(",workerAlive=").append(worker!=null&&worker.isAlive())
+                            .append(",attemptAgeMs=").append(age>=0&&age<=999999999?age:-1)
+                            .append(",configuredDeadlineMs=").append(deadline);
+                    final var backend=torField(controller,"backend");
+                    final boolean nativeBackend=backend.getClass().getName().equals("crypto.crab.app.purl.tor.TorController$NativeBackend");
+                    text.append(",nativeBackend=").append(nativeBackend);
+                    if(nativeBackend) {
+                        final var service=(org.torproject.jni.TorService)torField(backend,"service");
+                        text.append(",engineFailed=").append(torField(backend,"engineFailed"))
+                                .append(",servicePresent=").append(service!=null)
+                                .append(",controlPublished=").append(service!=null&&service.getTorControlConnection()!=null)
+                                .append(",socksListenerDiscovered=").append(service!=null&&service.getSocksPort()>0)
+                                .append(",ownershipTaken=").append(torField(backend,"ownedConnection")!=null);
+                    }
+                    result.set(text.toString());
+                } catch(ReflectiveOperationException|RuntimeException unavailable) {result.set("observation_unavailable");}
+            });
+        } catch(Throwable unavailable) {result.set("activity_observation_unavailable");}
+        final String observation=result.get()==null?"observation_unavailable":result.get();
+        final var status=new android.os.Bundle();status.putString("p053_tor_startup",observation);
+        try {InstrumentationRegistry.getInstrumentation().sendStatus(2,status);}
+        catch(RuntimeException unavailable) { /* The original readiness assertion remains the failure. */ }
+        return observation;
+    }
+    private static Object torField(Object owner,String name)throws ReflectiveOperationException {
+        final var field=owner.getClass().getDeclaredField(name);field.setAccessible(true);return field.get(owner);
+    }
     private void send(ActivityScenario<PrivateLibraryActivity> screen,boolean tor)throws Exception {
-        final long length=read(screen,s->s.item.length());final String digest=java.util.HexFormat.of().formatHex(read(screen,s->s.item.digest()));
+        final long length=read(screen,s->s.item.length());final String digest=crypto.crab.app.purl.DeviceTestDigest.hex(read(screen,s->s.item.digest()));
         tap(screen,R.id.live_send);route(screen,tor);start(screen);
         await(()->read(screen,s->!s.liveCode.isEmpty() || !s.liveRunning),60000,"Code or explicit failure");
         final String code=read(screen,s->s.liveCode);assertTrue("Six generated words",code.matches("[1-9][0-9]*(?:-[a-z]+){6}"));
@@ -181,6 +233,7 @@ public final class LiveDeliveryDeviceTest {
         try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
             final String early=peer("send-cancel","opaque",32769,"");final String earlyCode=response(early,"code").getString("code");
             tap(screen,R.id.live_receive);BoundedActivityAction.onActivity(screen,a->((EditText)find(a.findViewById(R.id.library_rows),R.id.live_code)).setText(earlyCode));route(screen,false);start(screen);tap(screen,R.id.library_cancel);
+            assertTrue("Actual Cancel tap fences the original live operation",read(screen,s->s.liveCancel));
             await(()->read(screen,s->!s.liveRunning && !s.busy),60000,"Original early cancellation drains");
             assertEquals(PrivateLibrarySession.State.LIVE,read(screen,s->s.state));assertEquals(PrivateLibrarySession.LiveEnd.CANCELLED,read(screen,s->s.liveEnd));
             assertNull(read(screen,s->s.item));assertFalse(response(early,"done").optBoolean("ack"));tap(screen,R.id.live_back);state(screen,PrivateLibrarySession.State.LIBRARY);
@@ -215,7 +268,20 @@ public final class LiveDeliveryDeviceTest {
             try{command.get(5,java.util.concurrent.TimeUnit.SECONDS);}finally{if(!command.isDone())command.cancel(true);}
         }finally{context.unbindService(connection);}
     }
+    @NativeTorLiveCase
     @Test public void torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt()throws Exception {
+        final String selectedSdk=InstrumentationRegistry.getArguments().getString("purlNativeTorLiveExpectedSdk");
+        if(selectedSdk!=null) {
+            assertTrue("Owned native-Tor live cell is SDK30 or36","30".equals(selectedSdk)||"36".equals(selectedSdk));
+            assertEquals(Integer.parseInt(selectedSdk),android.os.Build.VERSION.SDK_INT);
+            assertEquals("ranchu",android.os.Build.HARDWARE);assertEquals("x86_64",android.os.Build.SUPPORTED_ABIS[0]);
+            assertTrue(android.os.Process.is64Bit());assertEquals(4096,android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE));
+            final var controller=crypto.crab.app.purl.tor.TorController.get(context);
+            assertEquals("NativeBackend",torField(controller,"backend").getClass().getSimpleName());
+        }
+        android.util.Log.i("P053NativeTorLiveCell","sdk="+android.os.Build.VERSION.SDK_INT+",abi="+android.os.Build.SUPPORTED_ABIS[0]
+                +",is64Bit="+android.os.Process.is64Bit()+",page="+android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE)
+                +",hardware="+android.os.Build.HARDWARE);
         boolean disabled=false;
         try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
             receive(screen,"post",0,true,false);send(screen,true);tap(screen,R.id.library_delete);state(screen,PrivateLibrarySession.State.LIBRARY);
@@ -314,7 +380,7 @@ public final class LiveDeliveryDeviceTest {
         ordinaryProvider("grant-live-export");exportProvider("reset");
         try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
             receive(screen,"opaque",32769,false,false);final long original=read(screen,s->s.item.id());
-            final String digest=java.util.HexFormat.of().formatHex(read(screen,s->s.item.digest()));
+            final String digest=crypto.crab.app.purl.DeviceTestDigest.hex(read(screen,s->s.item.digest()));
             save(screen,false);state(screen,PrivateLibrarySession.State.OPAQUE);assertEquals(0,exportProvider("status").getInt("created"));assertFalse(read(screen,s->s.opaqueSaved));
             exportProvider("fail");save(screen,true);state(screen,PrivateLibrarySession.State.OPAQUE);
             assertFalse(read(screen,s->s.opaqueSaved));assertEquals(original,(long)read(screen,s->s.item.id()));

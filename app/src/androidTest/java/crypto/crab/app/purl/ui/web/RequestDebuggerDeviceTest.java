@@ -76,6 +76,10 @@ public class RequestDebuggerDeviceTest {
     private final Map<String, TrackedBody> bodies = new ConcurrentHashMap<>();
 
     @Before public void setUp() throws Exception {
+        android.util.Log.i("P053DebuggerCell", "sdk=" + android.os.Build.VERSION.SDK_INT
+                + ",abi=" + android.os.Build.SUPPORTED_ABIS[0] + ",is64Bit=" + android.os.Process.is64Bit()
+                + ",page=" + android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE)
+                + ",hardware=" + android.os.Build.HARDWARE);
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         oldTor = SharedPreferencesUtils.isAppUseTor(context);
         oldJs = SharedPreferencesUtils.isAppUseJavascript(context);
@@ -245,6 +249,31 @@ public class RequestDebuggerDeviceTest {
                 assertFalse(((CompoundButton) activity.findViewById(R.id.enable_debug_switch)).isChecked());
                 assertFalse("Recreation cannot restore hidden pausing", debugger(activity).isPausing());
             });
+            await(scenario, activity -> usableControl(activity, R.id.tor_load_page)
+                    || usableControl(activity, R.id.tor_retry), "Recreation offers an explicit route action");
+            final var retry = new AtomicBoolean();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertEquals("Recreation cannot replay the page", pagesBefore, count("/page"));
+                assertEquals(aBefore, count("/a")); assertEquals(bBefore, count("/b"));
+                retry.set(usableControl(activity, R.id.tor_retry));
+                if (retry.get()) {
+                    try {
+                        final Field failure=WebActivity.class.getDeclaredField("displayedRouteFailure");
+                        failure.setAccessible(true);
+                        assertEquals("Only original renderer retirement contention permits this recovery",
+                                NativeFormProxyCoordinator.Failure.BUSY, failure.get(activity));
+                    } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+                }
+                android.util.Log.i("PurlDebugger053", "recreation_explicit_busy_retry=" + retry.get());
+            });
+            if (retry.get()) {
+                await(scenario, activity -> NativeFormProxyCoordinator.getInstance(activity).availability()
+                        == NativeFormProxyCoordinator.Availability.IDLE, "Original recreated route actually retires");
+                click(scenario, R.id.tor_retry);
+                awaitControlInViewport(scenario, R.id.tor_load_page);
+                assertEquals("Retry prepares only an empty route", pagesBefore, count("/page"));
+                assertEquals(aBefore, count("/a")); assertEquals(bBefore, count("/b"));
+            }
             click(scenario, R.id.tor_load_page);
             await(scenario, activity -> "debug-page".equals(web(activity).getTitle())
                     && count("/page") == pagesBefore + 1 && count("/a") == aBefore + 1 && count("/b") == bBefore + 1,
@@ -545,6 +574,11 @@ public class RequestDebuggerDeviceTest {
     }
 
     /** Enabled, clickable, shown controls, with no debugger prompt covering the panel. */
+    private static boolean usableControl(final WebActivity activity, final int id) {
+        final View control=activity.findViewById(id);
+        return control.isShown() && control.isEnabled() && control.isClickable();
+    }
+
     private static void click(final ActivityScenario<WebActivity> scenario, final int id) {
         awaitControlInViewport(scenario, id);
         BoundedActivityAction.onActivity(scenario, activity -> clickControl(activity, id));

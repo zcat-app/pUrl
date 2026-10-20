@@ -45,7 +45,12 @@ public final class ArchiveDocument {
     public enum IndexState { READY, LIMITED, UNAVAILABLE, FAILED }
     public final Format format;
     public final Result index;
-    private ArchiveDocument(Format format, Result index) { this.format = format; this.index = index; }
+    /** Declared main-part origin only. This is not capture provenance or online authority. */
+    public final ViewerDestination.Kind sourceKind;
+    private ArchiveDocument(Format format, Result index, HttpUrl source) {
+        this.format = format; this.index = index;
+        sourceKind = ViewerDestination.classifyUrl(source == null ? null : source.toString()).kind();
+    }
 
     public static final class Result {
         public final IndexState state;
@@ -102,14 +107,16 @@ public final class ArchiveDocument {
         byte[] bytes = read(input, INPUT_LIMIT, cancelled);
         if (isHtml(bytes)) {
             if (bytes.length > HTML_LIMIT) throw invalid("HTML byte limit");
-            return new ArchiveDocument(Format.HTML, index(bytes, null, null, 1, bytes.length, cancelled));
+            return new ArchiveDocument(Format.HTML, index(bytes, null, null, 1, bytes.length, cancelled), null);
         }
-        return new ArchiveDocument(Format.MHT, readMime(bytes, cancelled));
+        return readMime(bytes, cancelled);
     }
 
-    private static Result readMime(byte[] bytes, BooleanSupplier cancelled) throws IOException {
+    private static ArchiveDocument readMime(byte[] bytes, BooleanSupplier cancelled) throws IOException {
         var source = parseMime(bytes, cancelled, false);
-        return index(source.root.html, source.root.charset, source.location, source.parts.size(), bytes.length, cancelled);
+        return new ArchiveDocument(Format.MHT,
+                index(source.root.html, source.root.charset, source.location, source.parts.size(), bytes.length, cancelled),
+                source.location);
     }
 
     /** Byte identification shared with ordinary B-4 import; names/provider MIME are never consulted. */

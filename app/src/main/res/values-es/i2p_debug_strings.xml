@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_debug_notice">Al activar la depuración I2P solo se pausan las nuevas solicitudes. Los límites de conexión y sesión siguen corriendo durante la inspección. PASO puede fallar tras caducar; pURL nunca reintenta ni envía por el tiempo transcurrido.</string>
+    <string name="i2p_debug_time_unknown">Tiempo de conexión no disponible. No significa que se haya renovado el límite.</string>
+    <string name="i2p_debug_session_time">Tiempo restante de sesión / generación I2P: %1$s</string>
+    <string name="i2p_debug_native_time">Tiempo de conexión del formulario nativo no disponible; solo se admite inspección antes del envío.</string>
+    <string name="i2p_debug_not_connected">Sin conectar: todavía no hay un plazo de conexión.</string>
+    <string name="i2p_debug_released">Esta solicitud liberó su conexión; solo se aplica el tiempo de sesión / generación.</string>
+    <string name="i2p_debug_connection_time">Inactividad restante: %1$s · Vida activa restante: %2$s</string>
+    <string name="i2p_debug_limit_session">Sesión / generación</string>
+    <string name="i2p_debug_limit_active">Vida activa de la conexión</string>
+    <string name="i2p_debug_limit_idle">Inactividad de la conexión</string>
+    <string name="i2p_debug_final_seconds">⚠ Quedan quince segundos o menos para un límite observado de pURL. PASO puede fallar tras caducar.</string>
+    <string name="i2p_debug_earliest">Próximo límite observado de pURL: %1$s · %2$s</string>
+    <string name="i2p_debug_shared_warning">Otro tráfico puede renovar el plazo de inactividad de la conexión compartida. El servidor o la red pueden cerrarla antes.</string>
+    <string name="i2p_debug_capacity">Capacidad del depurador I2P agotada: dieciséis solicitudes, incluida la limpieza pendiente. No se encoló ni reintentó la solicitud.</string>
+    <string name="i2p_debug_time_refused">No se puede inspeccionar esta respuesta I2P: el tiempo de conexión actual no está disponible. Se rechazó la respuesta sin reintentar.</string>
+    <string name="i2p_debug_response_expired">La respuesta I2P inspeccionada ya no está disponible; la conexión puede haber caducado. No se reconectó ni se reenvió la solicitud.</string>
+</resources>

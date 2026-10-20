@@ -1,0 +1,11 @@
+// P-053 opt-in DNS-prefetch investigation. No shipping source/manifest change.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        project.plugins.withId('com.android.application') {
+            project.android.sourceSets.test.java.srcDir new File(project.rootDir, 'app/src/dnsPrefetch/java')
+            project.android.sourceSets.test.java.srcDir new File(project.rootDir, 'app/src/dnsPrefetch/test')
+            project.android.sourceSets.androidTest.java.srcDir new File(project.rootDir, 'app/src/dnsPrefetch/java')
+            project.android.sourceSets.androidTest.java.srcDir new File(project.rootDir, 'app/src/dnsPrefetch/androidTest')
+        }
+    }
+}

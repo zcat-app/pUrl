@@ -13,7 +13,10 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
+import threading
+import time
 import unittest
 
 RUNNER = Path(__file__).resolve().parents[1] / "test-local.sh"
@@ -64,8 +67,36 @@ class LocalRunnerTest(unittest.TestCase):
         shutil.copy2(RUNNER, self.root / "scripts/test-local.sh")
         shutil.copy2(RUNNER.parent / "emulator-health.py", self.root / "scripts/emulator-health.py")
         for helper in ('compatibility-results.py', 'compatibility-page-size.py', 'test-compatibility.init.gradle',
-                       'i2p-startup-results.py', 'i2p-process-stop-results.py', 'i2p-dns-send-observer.py', 'i2p-write-fault.py', 'I2pWriteFault.java', 'i2p-byte-fence.py', 'I2pByteFence.java', 'i2p-parent-loss.py'):
+                       'test-archive-capture.init.gradle', 'test-i2p-owned-debugger.init.gradle', 'test-dns-vpn.init.gradle', 'test-dns-seed.init.gradle', 'i2p-startup-results.py', 'i2p-process-stop-results.py', 'i2p-dns-send-observer.py', 'dns-seed-results.py', 'i2p-write-fault.py', 'I2pWriteFault.java', 'i2p-byte-fence.py', 'I2pByteFence.java', 'i2p-parent-loss.py', 'library-memory-receipt.py', 'LibraryMemoryReceipt.java'):
             shutil.copy2(RUNNER.parent / helper, self.root / 'scripts' / helper)
+        # Fake runner plumbing only. Real evidence admission has separate adversarial tests.
+        self.write('scripts/probes/p053-owned-debugger-verify.py', r'''#!/usr/bin/env python3
+import json,sys,os
+from pathlib import Path
+if sys.argv[1]=='profile':
+ data=json.loads((Path(sys.argv[2])/'manifest.json').read_text());assert data['kind']=='p053-owned-debugger' and len(data['nonce'])==32
+else:Path(sys.argv[2]).mkdir(parents=True,exist_ok=True)
+''')
+
+        self.write('scripts/dns-seed-results.py', r'''#!/usr/bin/env python3
+import json,os,sys
+from pathlib import Path
+run=Path(sys.argv[1]);state=Path(os.environ['PURL_FIXTURE_STATE'])
+health=json.loads((run/'dns-sends.health.json').read_text())
+assert health['eof'] and health['pinned_seed'] and (run/'dns-send-identities.jsonl').exists()
+(state/'dns-seed-analysis-called').touch()
+if os.environ['PURL_FIXTURE_MODE']=='dns-seed-observer-fail':sys.exit(9)
+''')
+        self.write('scripts/library-memory-receipt.py', r'''#!/usr/bin/env python3
+import argparse,json,os,sys
+from pathlib import Path
+p=argparse.ArgumentParser()
+for name in ('adb','serial','java','nonce','output'):p.add_argument('--'+name,required=True)
+a=p.parse_args();out=Path(a.output);out.mkdir()
+if os.environ['PURL_FIXTURE_MODE']=='memory-observer-fail':sys.exit(7)
+nonce='0'*32 if os.environ['PURL_FIXTURE_MODE']=='memory-observer-wrong-nonce' else a.nonce
+(out/'observer-result.json').write_text(json.dumps(dict(nonce=nonce,actual_memory_observation=True,worker_resumed=True,jdwp_disposed=True,forward_removed=True)))
+''')
         self.write('scripts/i2p-write-fault.py', r'''#!/usr/bin/env python3
 import argparse,json,os,sys
 from pathlib import Path
@@ -97,12 +128,13 @@ if os.environ['PURL_FIXTURE_MODE']=='parent-driver-fail':sys.exit(7)
         suite_path = Path('app/src/compatibility/java/crypto/crab/app/purl/CompatibilitySuite.java')
         (self.root / suite_path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(RUNNER.parent.parent / suite_path, self.root / suite_path)
+        shutil.copy2(RUNNER.parent / 'tests/fixtures/input-api30-wrapped-modern.txt', self.root / 'input-api30.txt')
         self.write("sdk/emulator/emulator", r'''#!/usr/bin/env python3
 import os, signal, sys, time
 from pathlib import Path
 state = Path(os.environ['PURL_FIXTURE_STATE'])
 if '-list-avds' in sys.argv:
-    print('Medium_Phone_API_36.0'); sys.exit(0)
+    print(os.environ.get('PURL_TEST_AVD','Medium_Phone_API_36.0')); sys.exit(0)
 if '-accel-check' in sys.argv:
     print('fixture acceleration check'); sys.exit(0)
 if os.environ.get('PURL_FIXTURE_OWNED_STORAGE') == '1':
@@ -117,7 +149,7 @@ signal.signal(signal.SIGTERM, stop)
 while True: time.sleep(1)
 ''')
         self.write("sdk/platform-tools/adb", r'''#!/usr/bin/env python3
-import os, signal, struct, sys
+import os, signal, struct, sys, time
 from pathlib import Path
 state = Path(os.environ['PURL_FIXTURE_STATE'])
 args = sys.argv[1:]
@@ -125,10 +157,23 @@ if args == ['devices']:
     print('List of devices attached')
     if (state / 'running').exists(): print('emulator-5556\tdevice')
 elif args[-2:] == ['emu', 'kill']:
+    if (state / 'font-events').exists():
+        with (state / 'font-events').open('a') as output: output.write('emu kill\n')
     os.kill(int((state / 'emulator.pid').read_text()), signal.SIGTERM)
+elif args[-4:] == ['settings', 'get', 'system', 'font_scale']:
+    default = 'null' if os.environ['PURL_FIXTURE_MODE'] == 'font-null' else 'invalid' if os.environ['PURL_FIXTURE_MODE'] == 'font-invalid' else '1.0'
+    print((state / 'font-scale').read_text() if (state / 'font-scale').exists() else default)
+elif args[-5:-1] == ['settings', 'put', 'system', 'font_scale']:
+    value=args[-1]; mode=os.environ['PURL_FIXTURE_MODE']
+    with (state / 'font-events').open('a') as output: output.write('put '+value+'\n')
+    if (value == '1.6' and mode == 'font-set-fails') or (value == '1.0' and mode == 'font-restore-fails'): sys.exit(7)
+    if not (value == '1.6' and mode == 'font-set-ignored'): (state / 'font-scale').write_text(value)
+elif args[-4:] == ['settings', 'delete', 'system', 'font_scale']:
+    with (state / 'font-events').open('a') as output: output.write('delete\n')
+    (state / 'font-scale').write_text('null')
 elif 'getprop' in args:
     prop = args[-1]
-    print({'sys.boot_completed': '1', 'ro.build.version.sdk': os.environ.get('PURL_FIXTURE_SDK', '26'),
+    print({'sys.boot_completed': '1', 'ro.build.version.sdk': os.environ.get('PURL_FIXTURE_SDK', '30'),
            'ro.product.cpu.abi': 'x86_64', 'ro.build.fingerprint': 'fixture/fingerprint',
            'bionic.linker.16kb.app_compat.enabled': 'true', 'pm.16kb.app_compat.disabled': 'false'}.get(prop, ''))
 elif args[-2:] == ['getconf', 'PAGE_SIZE']:
@@ -151,12 +196,19 @@ elif args[-2:] == ['dumpsys', 'webviewupdate']:
     print('fixture provider receipt')
 elif 'force-stop' in args:
     with (state / 'force-stopped').open('a') as output: output.write(args[-1] + '\n')
+elif args[-3:] == ['input', 'keyevent', '82']:
+    if os.environ['PURL_FIXTURE_MODE'] == 'slow-boot-input':
+        time.sleep(6); (state / 'input-completed').touch()
+    if os.environ['PURL_FIXTURE_MODE'] == 'failed-boot-input': sys.exit(7)
 elif 'wm' in args: print('fixture display')
 elif args[-2:] == ['activity', 'lastanr']:
     print('ACTIVITY MANAGER LAST ANR')
     print('Process: com.android.systemui' if os.environ['PURL_FIXTURE_MODE'] == 'health-anr' else '  <no ANR has occurred since boot>')
 elif args[-2:] == ['dumpsys', 'input']:
-    print("  DispatchEnabled: true\n  DispatchFrozen: false\n  FocusedWindows:\n    displayId=0, name='abc com.example.home/.Home'\n  Connections:\n    1: channelName='abc com.example.home/.Home', status=NORMAL, monitor=false, responsive=true")
+    if os.environ['PURL_FIXTURE_MODE'] == 'wrapped-boot-input':
+        sys.stdout.write((state / 'input-api30.txt').read_text())
+    else:
+        print("  DispatchEnabled: true\n  DispatchFrozen: false\n  FocusedWindows:\n    displayId=0, name='abc com.example.home/.Home'\n  Connections:\n    1: channelName='abc com.example.home/.Home', status=NORMAL, monitor=false, responsive=true")
 elif 'logcat' in args:
     assert (state / 'running').exists()
     assert '-d' in args
@@ -169,7 +221,7 @@ elif 'logcat' in args:
         if os.environ.get('PURL_FIXTURE_PROCESS_STOP') == '1':
             if mode == 'i2p-process-stop-capture-fail': sys.exit(8)
             if mode != 'i2p-process-stop-log-missing':
-                sdk = os.environ.get('PURL_FIXTURE_SDK', '26')
+                sdk = os.environ.get('PURL_FIXTURE_SDK', '30')
                 payload = (state / 'process-stop-fixture.log').read_text()
                 assert payload.count('process-stop cell sdk=36 ') == 1
                 sys.stdout.write(payload.replace('process-stop cell sdk=36 ', f'process-stop cell sdk={sdk} '))
@@ -178,7 +230,7 @@ elif 'logcat' in args:
             sys.exit(0)
         if mode == 'i2p-capture-fail': sys.exit(8)
         if mode != 'i2p-log-missing':
-            sdk = os.environ.get('PURL_FIXTURE_SDK', '26')
+            sdk = os.environ.get('PURL_FIXTURE_SDK', '30')
             print(f'10-09 00:08:38.919 3515 3721 I PurlI2pProbe: cell sdk={sdk} abi=x86_64 parentPid=3515 application=android.app.Application')
             if mode == 'i2p-fatal':
                 print('10-09 00:08:48.154 3742 3874 E AndroidRuntime: FATAL EXCEPTION: EDH Precalc')
@@ -236,6 +288,32 @@ if connected:
         assert 'notAnnotation' not in effective
         source = (state / 'app/src/compatibility/java/crypto/crab/app/purl/CompatibilitySuite.java').read_text()
         cases = re.findall(r'"(crypto[.]crab[.]app[.]purl[.][A-Za-z0-9_.]+#[A-Za-z0-9_]+)"', source)
+    elif selection == 'crypto.crab.app.purl.ui.web.ArchiveNativeCaptureTest':
+        assert 'scripts/test-archive-capture.init.gradle' in sys.argv
+        assert (state / 'scripts/test-archive-capture.init.gradle').is_file()
+        assert effective.get('purlArchiveCapture') == 'true'
+        cases = [selection + '#' + name for name in (
+            'captureNativeMhtThroughBoundedFifo', 'refuseLateNativeClaimAfterCancelledCollectorRetirement',
+            'refuseNativeFifoOverflowWithoutStoringExcess', 'retireNativeFifoWriterAfterExplicitCancellation')]
+    elif selection == 'crypto.crab.app.purl.i2p.I2pArchiveDeviceTest':
+        assert effective.get('purlI2pArchive') == 'true'
+        assert 'notAnnotation' not in effective and 'annotation' not in effective
+        assert 'scripts/test-archive-capture.init.gradle' not in sys.argv
+        cases = [selection + '#' + name for name in (
+            'actualI2pCaptureSurvivesRetirementAndReopensOffline',
+            'actualI2pChildRetiresParentAndReturnsToExactOfflineBytes')]
+    elif selection == 'crypto.crab.app.purl.i2p.DnsVpnI2pSeedTest#originalFreshBootstrapUsesBoundSeedWhilePageSeedHintIsRefused':
+        assert effective.get('purlDnsVpnI2pSeed') == 'true'
+        assert effective.get('purlDnsVpnExpectedSdk') == os.environ['PURL_FIXTURE_SDK']
+        assert 'notAnnotation' not in effective and 'annotation' not in effective
+        assert 'scripts/test-dns-seed.init.gradle' in sys.argv
+        cases = [selection]
+    elif selection == 'crypto.crab.app.purl.i2p.DnsVpnI2pBootstrapTest#originalFreshBootstrapReachesRefusingGuardAndRetiresWithoutReset':
+        assert effective.get('purlDnsVpnI2pBootstrap') == 'true'
+        assert effective.get('purlDnsVpnExpectedSdk') == os.environ['PURL_FIXTURE_SDK']
+        assert 'notAnnotation' not in effective and 'annotation' not in effective
+        assert 'scripts/test-dns-vpn.init.gradle' in sys.argv
+        cases = [selection]
     elif selection == 'crypto.crab.app.purl.i2p.I2pOwnedTlsDeviceTest#validAndRejectedTlsUseActualI2pAdapterAndNativeEngine':
         cases = [selection]
     elif selection == 'crypto.crab.app.purl.i2p.I2pWriteInterruptionDeviceTest#interruptedOriginalNetDbWritePreservesAuthorityAndRefusesUnsafeReuse':
@@ -248,16 +326,53 @@ if connected:
         cases = [selection]
     elif selection == 'crypto.crab.app.purl.i2p.I2pDnsDeviceTest#realI2pHintsHaveDirectEngineAndResolverControls':
         cases = [selection]
+    elif selection == 'crypto.crab.app.purl.ui.web.ViewerNetworkDisplayDeviceTest#largeTextLandscapeKeepsLocalizedStatusAndControlsReachable':
+        assert effective.get('purlNetworkLayoutProbe') == 'true' and effective.get('purlExpectedSdk') == '36'
+        assert (state / 'font-scale').read_text() == '1.6'
+        assert 'notAnnotation' not in effective and 'annotation' not in effective
+        cases = [selection]
+    elif selection.startswith(('crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest',
+                               'crypto.crab.app.purl.ui.web.ViewerNetworkDisplayDeviceTest')):
+        cases = [selection if '#' in selection else selection + '#example']
     elif selection == 'crypto.crab.app.purl.i2p.I2pAdverseDeviceTest':
         cases = [selection + '#' + name for name in (
             'screenOffRetiresOriginalGenerationWithoutReturnReplay',
             'networkLossAndReplacementRetireOriginalGenerationWithoutReplay')]
+    elif selection in ('crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsBodyAndExplicitStopUseOriginalWorkerAndDebugger',
+                        'crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsPausedRequestNetworkLossRetiresWithoutReplay',
+                        'crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsPausedRequestScreenOffRetiresWithoutReplay',
+                        'crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsExpiryWarnsAndStepRefusesWithoutReplay',
+                        'crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsSubresourcesKeepEpochsAcrossDropAndOffOnWithoutReplay',
+                        'crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsNativeFormConsentDropAndStepsForwardOnlyOriginalPost',
+                        'crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedLogicalCapacityRefusesSeventeenthAndStopDisposesOriginalCallbacks',
+                        'crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsWithoutDebuggerUsesOriginalTransportAndRetires'):
+        assert effective.get('purlI2pDebugger') == 'true' and effective.get('purlI2pOwnedDebuggerNonce') == 'a'*32
+        assert 'notAnnotation' not in effective and 'annotation' not in effective
+        cases = [selection]
+    elif selection == 'crypto.crab.app.purl.i2p.I2pDebuggerDeviceTest#actualWorkerTimesDriveVisibleControlsWithoutAutomaticSendAndStopRetires':
+        assert effective.get('purlI2pDebugger') == 'true'
+        assert effective.get('purlI2pDebuggerExpectedSdk') in ('30','36')
+        assert 'notAnnotation' not in effective and 'annotation' not in effective
+        cases = [selection]
+    elif selection == 'crypto.crab.app.purl.ui.web.ArchiveQuarantinedChildDeviceTest#failedProxyClearRefusesI2pChildAndLateCallbackCannotReplay':
+        assert effective.get('purlTerminalProxyTrial') == 'true'
+        assert 'notAnnotation' not in effective and 'annotation' not in effective
+        cases = [selection]
     elif selection == 'crypto.crab.app.purl.model.OwnedStoragePrerequisiteTest':
         cases = [selection + '#' + name for name in
                  ('nativeIdentityAndCooperativeFileRetirement', 'pinnedRollbackSettingsAndBoundedChurn')]
     elif ('TorNativeCompatibilityTest#' in selection or 'DeviceCompatibilityTest#' in selection
           or 'HiddenRouteWebViewTest#' in selection or 'I2pOfflineCompatibilityTest#' in selection
-          or 'ScannerIsolationTest#' in selection or 'ViewerDestinationDeviceTest#' in selection):
+          or 'ScannerIsolationTest#' in selection or 'ViewerDestinationDeviceTest#' in selection
+          or 'OwnedLibraryMemoryDeviceTest#' in selection):
+        cases = [selection]
+    elif selection == 'crypto.crab.app.purl.httpbounds.HttpBoundsDeviceTest':
+        cases = [selection + '#hpackFieldLimitOverTls']
+    elif selection == 'crypto.crab.app.purl.i2p.I2pHttpBoundsDeviceTest#selectedPrivateCallsUseOriginalI2pRouteAndRetire':
+        assert effective.get('purlHttpI2pTrial') == 'true'
+        assert effective.get('purlHttpI2pExpectedSdk') == '30'
+        assert effective.get('purlHttpI2pNonce') == '1234567890abcdef1234567890abcdef'
+        assert 'scripts/test-http-bounds-i2p.init.gradle' in sys.argv
         cases = [selection]
     else:
         cases = ['fixture.Test#example']
@@ -305,10 +420,18 @@ esac
         self.env = dict(os.environ, ANDROID_HOME=str(self.root / "sdk"),
                         PURL_TEST_JAVA_HOME=str(self.root / "jdk"), PURL_FIXTURE_STATE=str(self.root),
                         PATH=str(self.root / "bin") + os.pathsep + os.environ['PATH'])
+        self.env.pop('PURL_DNS_VPN_EXPECTED_SDK', None)
+        self.env.pop('PURL_I2P_ARCHIVE_EXPECTED_SDK', None)
+        self.env.pop('PURL_CAPTURE_EXPECTED_SDK', None)
         self.env.pop('PURL_TEST_SCOPE', None)
         self.env.pop('PURL_MIN_AVAILABLE_MIB', None)
         self.env.pop('PURL_TEST_GPU', None)
+        self.env.pop('PURL_TEST_GUEST_PROFILE', None)
+        self.env.pop('PURL_TEST_READ_ONLY', None)
         self.env.pop('PURL_TEST_CLASS', None)
+        self.env.pop('PURL_LIBRARY_MEMORY_RECEIPT', None)
+        self.env.pop('PURL_LIVE_DIRECT_ONLY', None)
+        self.env.pop('PURL_LIVE_TOR_ONLY', None)
         self.env.pop('PURL_COMPATIBILITY_PRETEST', None)
         self.env.pop('PURL_I2P_EXPECTED_SDK', None)
         self.env.pop('PURL_FIXTURE_PROCESS_STOP', None)
@@ -387,6 +510,26 @@ esac
     def test_release_uses_signed_release_tasks_and_owned_serial(self):
         result = self.run_fixture('success', release=True)
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+    def test_api30_wrapped_native_responsiveness_reaches_exact_device_checks(self):
+        result = self.run_fixture('wrapped-boot-input')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertTrue((self.root / 'device-called').exists())
+        evidence = next((self.root / '.scratch').glob('local-test-*/health.txt')).read_text()
+        self.assertIn('wrapped modern responsive/drained channel', evidence)
+
+    def test_cold_boot_input_can_finish_before_unchanged_health_gate(self):
+        result = self.run_fixture('slow-boot-input')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertTrue((self.root / 'input-completed').exists())
+        self.assertTrue((self.root / 'device-called').exists())
+        self.assertFalse((self.root / 'running').exists())
+
+    def test_failed_initial_input_still_refuses_instrumentation_and_retires_guest(self):
+        result = self.run_fixture('failed-boot-input')
+        self.assertEqual(7, result.returncode, result.stdout + result.stderr)
+        self.assertFalse((self.root / 'device-called').exists())
+        self.assertFalse((self.root / 'running').exists())
 
     def test_success_stops_owned_emulator(self):
         result = self.run_fixture('success')
@@ -588,6 +731,783 @@ esac
                 self.assertNotEqual(0, result.returncode)
                 self.assertIn('Exact combined owned TLS/form functional method missing', result.stderr)
 
+    def test_dns_i2p_seed_exact_diagnostic_selection_cell_and_cleanup(self):
+        self.env.update(PURL_DNS_VPN_EXPECTED_SDK='30', PURL_FIXTURE_SDK='30')
+        result = self.run_fixture('success', profile='--dns-vpn-i2p-seed')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        effective = json.loads((self.root / 'effective-instrumentation-args.json').read_text())
+        self.assertEqual({'class':'crypto.crab.app.purl.i2p.DnsVpnI2pSeedTest#originalFreshBootstrapUsesBoundSeedWhilePageSeedHintIsRefused',
+                          'purlDnsVpnI2pSeed':'true', 'purlDnsVpnExpectedSdk':'30'}, effective)
+        args = (self.root / 'emulator-args').read_text().splitlines()
+        self.assertEqual('2', args[args.index('-cores') + 1]); self.assertEqual('2048', args[args.index('-memory') + 1])
+        self.assertIn('-read-only', args); self.assertIn('-tcpdump', args)
+        self.assertIn(':app:clean', (self.root / 'build-args').read_text())
+        self.assertIn('scripts/test-dns-seed.init.gradle', (self.root / 'build-args').read_text())
+        self.assertIn('Device results: 1 tests, 0 failures, 0 errors, 0 skipped.', result.stdout)
+        self.assertFalse((self.root / 'dns-seed-analysis-called').exists())
+
+    def test_dns_i2p_seed_observation_exact_trace_and_analysis(self):
+        self.env.update(PURL_DNS_VPN_EXPECTED_SDK='30', PURL_FIXTURE_SDK='30', PURL_DNS_SEED_OBSERVATION='1')
+        result=self.run_fixture('success',profile='--dns-vpn-i2p-seed')
+        self.assertEqual(0,result.returncode,result.stdout+result.stderr)
+        self.assertTrue((self.root/'dns-seed-analysis-called').exists())
+        run=next((self.root/'.scratch').glob('local-test-*'))
+        self.assertIn('expanded_seed_observation=true',(run/'dns-seed-observation-mode.txt').read_text())
+        self.assertTrue(json.loads((run/'dns-sends.health.json').read_text())['pinned_seed'])
+
+    def test_dns_i2p_seed_observation_option_is_strict(self):
+        self.env['PURL_DNS_SEED_OBSERVATION']='0'
+        self.assertNotEqual(0,self.run_fixture('success',profile='--dns-vpn-i2p-seed').returncode)
+        self.assertFalse((self.root/'build-called').exists())
+        self.env['PURL_DNS_SEED_OBSERVATION']='1'
+        self.assertNotEqual(0,self.run_fixture('success',profile='--full').returncode)
+        self.assertFalse((self.root/'build-called').exists())
+
+    def test_dns_i2p_seed_observer_rejection_cannot_pass(self):
+        self.env.update(PURL_DNS_VPN_EXPECTED_SDK='30', PURL_FIXTURE_SDK='30', PURL_DNS_SEED_OBSERVATION='1')
+        result=self.run_fixture('dns-seed-observer-fail', profile='--dns-vpn-i2p-seed')
+        self.assertNotEqual(0,result.returncode)
+        self.assertTrue((self.root/'dns-seed-analysis-called').exists(),result.stdout+result.stderr)
+        self.assertFalse((self.root/'running').exists())
+
+    def test_dns_i2p_seed_wrong_missing_skipped_extra_stale_hidden_failure_refuses(self):
+        self.env.update(PURL_DNS_VPN_EXPECTED_SDK='30', PURL_FIXTURE_SDK='30')
+        for mode in ('xml-empty','xml-wrong-method','xml-skip','xml-extra','xml-duplicate','xml-stale','xml-lied-fail'):
+            with self.subTest(mode=mode):
+                result = self.run_fixture(mode, profile='--dns-vpn-i2p-seed')
+                self.assertNotEqual(0,result.returncode,result.stdout+result.stderr)
+
+    def test_dns_i2p_seed_wrong_actual_cell_refuses_before_instrumentation(self):
+        self.env.update(PURL_DNS_VPN_EXPECTED_SDK='30', PURL_FIXTURE_SDK='36')
+        result = self.run_fixture('success', profile='--dns-vpn-i2p-seed')
+        self.assertNotEqual(0,result.returncode); self.assertIn('Guest SDK differs from required DNS/I2P bootstrap cell',result.stderr)
+        self.assertFalse((self.root / 'device-called').exists())
+
+    def test_dns_i2p_seed_invalid_or_conflicting_selection_refuses(self):
+        for sdk in ('','26','29','37','30,class=other'):
+            with self.subTest(sdk=sdk):
+                self.env['PURL_DNS_VPN_EXPECTED_SDK']=sdk
+                result = self.run_fixture('success', profile='--dns-vpn-i2p-seed')
+                self.assertNotEqual(0,result.returncode); self.assertFalse((self.root / 'build-called').exists())
+        self.env['PURL_DNS_VPN_EXPECTED_SDK']='30'
+        for key in ('class','annotation','notAnnotation'):
+            with self.subTest(key=key):
+                self.env['ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.'+key]='fixture.Other'
+                result = self.run_fixture('success', profile='--dns-vpn-i2p-seed')
+                self.assertNotEqual(0,result.returncode); self.assertFalse((self.root / 'build-called').exists())
+                self.env.pop('ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.'+key)
+
+    def test_dns_i2p_bootstrap_exact_diagnostic_selection_cell_and_cleanup(self):
+        self.env.update(PURL_DNS_VPN_EXPECTED_SDK='30', PURL_FIXTURE_SDK='30')
+        result = self.run_fixture('success', profile='--dns-vpn-i2p-bootstrap')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        effective = json.loads((self.root / 'effective-instrumentation-args.json').read_text())
+        self.assertEqual({'class':'crypto.crab.app.purl.i2p.DnsVpnI2pBootstrapTest#originalFreshBootstrapReachesRefusingGuardAndRetiresWithoutReset',
+                          'purlDnsVpnI2pBootstrap':'true', 'purlDnsVpnExpectedSdk':'30'}, effective)
+        args = (self.root / 'emulator-args').read_text().splitlines()
+        self.assertEqual('2', args[args.index('-cores') + 1]); self.assertEqual('2048', args[args.index('-memory') + 1])
+        self.assertIn('-read-only', args); self.assertIn('-tcpdump', args)
+        self.assertIn(':app:clean', (self.root / 'build-args').read_text())
+        self.assertIn('scripts/test-dns-vpn.init.gradle', (self.root / 'build-args').read_text())
+        self.assertIn('Device results: 1 tests, 0 failures, 0 errors, 0 skipped.', result.stdout)
+
+    def test_dns_i2p_bootstrap_wrong_missing_skipped_extra_stale_hidden_failure_refuses(self):
+        self.env.update(PURL_DNS_VPN_EXPECTED_SDK='30', PURL_FIXTURE_SDK='30')
+        for mode in ('xml-empty','xml-wrong-method','xml-skip','xml-extra','xml-duplicate','xml-stale','xml-lied-fail'):
+            with self.subTest(mode=mode):
+                result = self.run_fixture(mode, profile='--dns-vpn-i2p-bootstrap')
+                self.assertNotEqual(0,result.returncode,result.stdout+result.stderr)
+
+    def test_dns_i2p_bootstrap_wrong_actual_cell_refuses_before_instrumentation(self):
+        self.env.update(PURL_DNS_VPN_EXPECTED_SDK='30', PURL_FIXTURE_SDK='36')
+        result = self.run_fixture('success', profile='--dns-vpn-i2p-bootstrap')
+        self.assertNotEqual(0,result.returncode); self.assertIn('Guest SDK differs from required DNS/I2P bootstrap cell',result.stderr)
+        self.assertFalse((self.root / 'device-called').exists())
+
+    def test_dns_i2p_bootstrap_invalid_or_conflicting_selection_refuses(self):
+        for sdk in ('','26','29','37','30,class=other'):
+            with self.subTest(sdk=sdk):
+                self.env['PURL_DNS_VPN_EXPECTED_SDK']=sdk
+                result = self.run_fixture('success', profile='--dns-vpn-i2p-bootstrap')
+                self.assertNotEqual(0,result.returncode); self.assertFalse((self.root / 'build-called').exists())
+        self.env['PURL_DNS_VPN_EXPECTED_SDK']='30'
+        for key in ('class','annotation','notAnnotation'):
+            with self.subTest(key=key):
+                self.env['ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.'+key]='fixture.Other'
+                result = self.run_fixture('success', profile='--dns-vpn-i2p-bootstrap')
+                self.assertNotEqual(0,result.returncode); self.assertFalse((self.root / 'build-called').exists())
+                self.env.pop('ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.'+key)
+
+    def test_i2p_archive_exact_ordinary_filter_cell_and_owned_cleanup(self):
+        self.env.update(PURL_I2P_ARCHIVE_EXPECTED_SDK='30', PURL_FIXTURE_SDK='30')
+        result = self.run_fixture('success', profile='--i2p-archive')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        effective = json.loads((self.root / 'effective-instrumentation-args.json').read_text())
+        self.assertEqual({'class': 'crypto.crab.app.purl.i2p.I2pArchiveDeviceTest',
+                          'purlI2pArchive': 'true', 'purlI2pArchiveExpectedSdk': '30'}, effective)
+        args = (self.root / 'emulator-args').read_text().splitlines()
+        self.assertEqual('2', args[args.index('-cores') + 1])
+        self.assertEqual('2048', args[args.index('-memory') + 1]); self.assertIn('-read-only', args)
+        self.assertIn('Device results: 2 tests, 0 failures, 0 errors, 0 skipped.', result.stdout)
+        self.assertIn('sdk=30', next((self.root / '.scratch').glob('local-test-*/i2p-archive-cell.txt')).read_text())
+        self.assertTrue(next((self.root / '.scratch').glob('local-test-*/pretest-am-anr.txt')).exists())
+        self.assertNotIn('scripts/test-archive-capture.init.gradle', (self.root / 'build-args').read_text())
+
+    def test_i2p_archive_missing_wrong_skipped_extra_stale_or_hidden_failure_refuses(self):
+        self.env.update(PURL_I2P_ARCHIVE_EXPECTED_SDK='30', PURL_FIXTURE_SDK='30')
+        for mode in ('xml-empty', 'xml-first-only', 'xml-wrong-method', 'xml-replace-duplicate', 'xml-skip', 'xml-extra', 'xml-stale', 'xml-lied-fail'):
+            with self.subTest(mode=mode):
+                result = self.run_fixture(mode, profile='--i2p-archive')
+                self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
+
+    def test_i2p_archive_wrong_actual_cell_refuses_before_instrumentation(self):
+        self.env.update(PURL_I2P_ARCHIVE_EXPECTED_SDK='30', PURL_FIXTURE_SDK='36')
+        result = self.run_fixture('success', profile='--i2p-archive')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('Guest SDK differs from required I2P archive cell', result.stderr)
+        self.assertFalse((self.root / 'device-called').exists())
+
+    def test_i2p_archive_invalid_or_conflicting_selection_refuses_before_work(self):
+        for sdk in ('', '26', '29', '37', '30,class=other'):
+            with self.subTest(sdk=sdk):
+                self.env['PURL_I2P_ARCHIVE_EXPECTED_SDK'] = sdk
+                result = self.run_fixture('success', profile='--i2p-archive')
+                self.assertNotEqual(0, result.returncode)
+                self.assertFalse((self.root / 'build-called').exists())
+        self.env['PURL_I2P_ARCHIVE_EXPECTED_SDK'] = '30'
+        for key in ('class', 'annotation', 'notAnnotation'):
+            with self.subTest(key=key):
+                name = 'ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.' + key
+                self.env[name] = 'other.Selection'
+                result = self.run_fixture('success', profile='--i2p-archive')
+                self.env.pop(name)
+                self.assertNotEqual(0, result.returncode)
+                self.assertFalse((self.root / 'build-called').exists())
+
+    def test_native_capture_profiles_keep_exact_cell_selection_and_host_limits(self):
+        for sdk, cores, memory in [('30', '2', '2048'), ('36', '4', '3072')]:
+            with self.subTest(sdk=sdk):
+                self.env.update(PURL_CAPTURE_EXPECTED_SDK=sdk, PURL_FIXTURE_SDK=sdk)
+                result = self.run_fixture('success', profile='--archive-capture')
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                args = (self.root / 'emulator-args').read_text().splitlines()
+                self.assertEqual(cores, args[args.index('-cores') + 1])
+                self.assertEqual(memory, args[args.index('-memory') + 1])
+                self.assertIn('-read-only', args)
+                effective = json.loads((self.root / 'effective-instrumentation-args.json').read_text())
+                self.assertEqual({'class': 'crypto.crab.app.purl.ui.web.ArchiveNativeCaptureTest',
+                                  'purlArchiveCapture': 'true', 'purlArchiveCaptureExpectedSdk': sdk}, effective)
+                self.assertIn('Device results: 4 tests, 0 failures, 0 errors, 0 skipped.', result.stdout)
+                limits = next((self.root / '.scratch').glob('local-test-*/limits.txt')).read_text()
+                self.assertIn('memory.high=5368709120', limits)
+                self.assertIn('memory.max=6442450944', limits)
+                self.assertIn('memory.swap.max=536870912', limits)
+                self.assertIn('cpu.max=300000 100000', limits)
+                self.assertTrue(next((self.root / '.scratch').glob('local-test-*/pretest-am-anr.txt')).exists())
+
+    def test_native_capture_missing_skipped_extra_duplicate_or_hidden_failure_refuses(self):
+        self.env.update(PURL_CAPTURE_EXPECTED_SDK='30', PURL_FIXTURE_SDK='30')
+        for mode in ('xml-first-only', 'xml-skip', 'xml-extra', 'xml-duplicate', 'xml-lied-fail', 'xml-stale'):
+            with self.subTest(mode=mode):
+                result = self.run_fixture(mode, profile='--archive-capture')
+                self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
+
+    def test_native_capture_invalid_cell_refuses_before_work(self):
+        for sdk in ('', '26', '29', '37', '30,class=other'):
+            with self.subTest(sdk=sdk):
+                self.env['PURL_CAPTURE_EXPECTED_SDK'] = sdk
+                result = self.run_fixture('success', profile='--archive-capture')
+                self.assertNotEqual(0, result.returncode)
+                self.assertFalse((self.root / 'build-called').exists())
+                self.assertFalse((self.root / 'emulator-args').exists())
+
+    def test_authorized_guest_profile_preserves_host_limits(self):
+        self.env['PURL_TEST_GUEST_PROFILE'] = '3072x4'
+        result = self.run_fixture('success')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        args = (self.root / 'emulator-args').read_text().splitlines()
+        self.assertEqual('4', args[args.index('-cores') + 1])
+        self.assertEqual('3072', args[args.index('-memory') + 1])
+        limits = next((self.root / '.scratch').glob('local-test-*/limits.txt')).read_text()
+        self.assertIn('memory.high=5368709120', limits)
+        self.assertIn('memory.max=6442450944', limits)
+        self.assertIn('memory.swap.max=536870912', limits)
+        self.assertTrue(next((self.root / '.scratch').glob('local-test-*/pretest-am-anr.txt')).exists())
+
+    def test_unknown_guest_profile_refuses_before_build_or_launch(self):
+        self.env['PURL_TEST_GUEST_PROFILE'] = '4096x8'
+        result = self.run_fixture('success')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('PURL_TEST_GUEST_PROFILE must be unset or 3072x4', result.stderr)
+        self.assertFalse((self.root / 'build-called').exists())
+        self.assertFalse((self.root / 'emulator.pid').exists())
+
+    def test_owned_debugger_refuses_partial_or_foreign_or_conflicting_selection(self):
+        selected='crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsBodyAndExplicitStopUseOriginalWorkerAndDebugger'
+        profile=self.root/'.scratch/owned/profile';profile.mkdir(parents=True)
+        (profile/'manifest.json').write_text(json.dumps(dict(kind='p053-owned-debugger',nonce='a'*32)))
+        valid=dict(PURL_TEST_CLASS=selected,PURL_TEST_READ_ONLY='1',PURL_TEST_AVD='Purl_P053_API30_ReadOnly',PURL_I2P_DEBUGGER_PROFILE=str(profile))
+        for changed in ({'PURL_TEST_CLASS':selected.split('#')[0]}, {'PURL_TEST_READ_ONLY':''},
+                        {'PURL_TEST_CLASS':selected.split('#')[0]+'#unselectedMethod'},
+                        {'PURL_TEST_CLASS':selected+',crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsPausedRequestNetworkLossRetiresWithoutReplay'},
+                        {'PURL_TEST_AVD':'Medium_Phone_API_36.0'}, {'PURL_TEST_CLASS':'fixture.Test#example'},
+                        {'ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlI2pOwnedDebuggerNonce':'b'*32}):
+            with self.subTest(changed=changed):
+                self.env.update(valid);self.env.update(changed)
+                result=self.run_fixture('success',profile='--full')
+                self.assertNotEqual(0,result.returncode)
+                expected='Invalid PURL_TEST_CLASS.' if ',' in changed.get('PURL_TEST_CLASS','') else 'Owned I2P debugger'
+                self.assertIn(expected,result.stderr)
+                self.assertFalse((self.root/'build-called').exists());self.assertFalse((self.root/'emulator.pid').exists())
+                self.env.pop('ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlI2pOwnedDebuggerNonce',None)
+
+    def test_owned_debugger_selects_one_method_profile_and_boot_before_peer_handoff(self):
+        selected='crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsBodyAndExplicitStopUseOriginalWorkerAndDebugger'
+        self.assert_owned_debugger_selection(selected)
+
+    def test_owned_debugger_selects_exact_paused_network_loss_method(self):
+        self.assert_owned_debugger_selection('crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsPausedRequestNetworkLossRetiresWithoutReplay')
+
+    def test_owned_debugger_selects_exact_paused_screen_off_method(self):
+        self.assert_owned_debugger_selection('crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsPausedRequestScreenOffRetiresWithoutReplay')
+
+    def test_owned_debugger_selects_exact_expiry_refusal_method(self):
+        self.assert_owned_debugger_selection('crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsExpiryWarnsAndStepRefusesWithoutReplay')
+
+    def test_owned_debugger_selects_exact_subresource_epoch_method(self):
+        self.assert_owned_debugger_selection('crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsSubresourcesKeepEpochsAcrossDropAndOffOnWithoutReplay')
+
+    def test_owned_debugger_selects_exact_native_form_method(self):
+        self.assert_owned_debugger_selection('crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsNativeFormConsentDropAndStepsForwardOnlyOriginalPost')
+
+    def test_owned_debugger_selects_exact_logical_capacity_method(self):
+        self.assert_owned_debugger_selection('crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedLogicalCapacityRefusesSeventeenthAndStopDisposesOriginalCallbacks')
+
+    def test_owned_debugger_selects_exact_transport_control_method(self):
+        self.assert_owned_debugger_selection('crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsWithoutDebuggerUsesOriginalTransportAndRetires')
+
+    def assert_owned_debugger_selection(self, selected):
+        base=self.root/'.scratch/owned';profile=base/'profile';profile.mkdir(parents=True);(base/'host').mkdir()
+        (profile/'manifest.json').write_text(json.dumps(dict(kind='p053-owned-debugger',nonce='a'*32)))
+        self.env.update(PURL_TEST_CLASS=selected,PURL_TEST_READ_ONLY='1',PURL_TEST_AVD='Purl_P053_API30_ReadOnly',PURL_I2P_DEBUGGER_PROFILE=str(profile))
+        observations=[]
+        def host_after_boot():
+            end=time.monotonic()+10
+            while not (profile/'runner-boot-ready.json').is_file() and time.monotonic()<end:time.sleep(0.01)
+            if (profile/'runner-boot-ready.json').is_file():
+                observations.append(not (self.root/'device-called').exists())
+                (base/'host/ready').write_text('owned_debugger_i2p_session\n')
+        peer=threading.Thread(target=host_after_boot);peer.start()
+        result=self.run_fixture('success',profile='--full');peer.join(2)
+        self.assertFalse(peer.is_alive());self.assertEqual([True],observations)
+        self.assertEqual(0,result.returncode,result.stdout+result.stderr)
+        args=(self.root/'device-args').read_text();self.assertIn('class='+selected,args)
+        self.assertIn('purlI2pOwnedDebuggerNonce='+'a'*32,args);self.assertIn('purlI2pDebuggerExpectedSdk=30',args)
+        self.assertIn('test-i2p-owned-debugger.init.gradle',args);self.assertNotIn('notAnnotation=',args)
+        self.assertTrue((profile/'runner-boot-ready.json').is_file());self.assertFalse((self.root/'running').exists())
+
+    def test_owned_debugger_refuses_legacy_three_endpoint_ready_marker(self):
+        selected='crypto.crab.app.purl.i2p.I2pOwnedDebuggerDeviceTest#ownedTlsBodyAndExplicitStopUseOriginalWorkerAndDebugger'
+        base=self.root/'.scratch/owned';profile=base/'profile';profile.mkdir(parents=True);(base/'host').mkdir()
+        (profile/'manifest.json').write_text(json.dumps(dict(kind='p053-owned-debugger',nonce='a'*32)))
+        (base/'host/ready').write_bytes(b'three_owned_i2p_sessions\n')
+        self.env.update(PURL_TEST_CLASS=selected,PURL_TEST_READ_ONLY='1',PURL_TEST_AVD='Purl_P053_API30_ReadOnly',PURL_I2P_DEBUGGER_PROFILE=str(profile))
+        result=self.run_fixture('success',profile='--full')
+        self.assertNotEqual(0,result.returncode)
+        self.assertFalse((self.root/'device-called').exists());self.assertFalse((self.root/'running').exists())
+
+    def test_i2p_debugger_requires_exact_isolated_owned_read_only_method(self):
+        selected='crypto.crab.app.purl.i2p.I2pDebuggerDeviceTest#actualWorkerTimesDriveVisibleControlsWithoutAutomaticSendAndStopRetires'
+        valid=dict(PURL_TEST_CLASS=selected,PURL_TEST_READ_ONLY='1',PURL_TEST_AVD='Purl_P053_API30_ReadOnly')
+        for changed in ({'PURL_TEST_CLASS':selected.split('#')[0]}, {'PURL_TEST_READ_ONLY':''},
+                        {'PURL_TEST_AVD':'Medium_Phone_API_36.0'},
+                        {'ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlI2pDebuggerExpectedSdk':'36'},
+                        {'ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.notAnnotation':'fixture.Annotation'}):
+            with self.subTest(changed=changed):
+                self.env.update(valid);self.env.update(changed)
+                result=self.run_fixture('success',profile='--full')
+                self.assertNotEqual(0,result.returncode)
+                self.assertIn('I2P debugger composition',result.stderr)
+                self.assertFalse((self.root/'build-called').exists());self.assertFalse((self.root/'emulator.pid').exists())
+                self.env.pop('ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlI2pDebuggerExpectedSdk',None)
+                self.env.pop('ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.notAnnotation',None)
+
+    def test_i2p_debugger_exact_method_owns_arguments_and_stops_original_guest(self):
+        selected='crypto.crab.app.purl.i2p.I2pDebuggerDeviceTest#actualWorkerTimesDriveVisibleControlsWithoutAutomaticSendAndStopRetires'
+        self.env.update(PURL_TEST_CLASS=selected,PURL_TEST_READ_ONLY='1',PURL_TEST_AVD='Purl_P053_API30_ReadOnly')
+        result=self.run_fixture('success',profile='--full')
+        self.assertEqual(0,result.returncode,result.stdout+result.stderr)
+        args=(self.root/'device-args').read_text()
+        self.assertIn('class='+selected,args);self.assertIn('purlI2pDebugger=true',args)
+        self.assertIn('purlI2pDebuggerExpectedSdk=30',args);self.assertNotIn('notAnnotation=',args)
+        self.assertEqual(1,(self.root/'emulator-args').read_text().splitlines().count('-read-only'))
+        self.assertFalse((self.root/'running').exists())
+
+    def test_terminal_proxy_refusal_requires_exact_isolated_owned_read_only_method(self):
+        selected = 'crypto.crab.app.purl.ui.web.ArchiveQuarantinedChildDeviceTest#failedProxyClearRefusesI2pChildAndLateCallbackCannotReplay'
+        valid = dict(PURL_TEST_CLASS=selected, PURL_TEST_READ_ONLY='1', PURL_TEST_AVD='Purl_P053_API30_ReadOnly')
+        for changed in ({'PURL_TEST_CLASS':selected.split('#')[0]}, {'PURL_TEST_READ_ONLY':''},
+                        {'PURL_TEST_AVD':'Medium_Phone_API_36.0'},
+                        {'ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.annotation':'fixture.Annotation'}):
+            with self.subTest(changed=changed):
+                self.env.update(valid); self.env.update(changed)
+                result = self.run_fixture('success', profile='--full')
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn('Terminal proxy refusal', result.stderr)
+                self.assertFalse((self.root/'build-called').exists())
+                self.assertFalse((self.root/'emulator.pid').exists())
+                self.env.pop('ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.annotation',None)
+
+    def test_terminal_proxy_refusal_is_one_explicit_method_and_stops_original_guest(self):
+        self.env.update(PURL_TEST_CLASS='crypto.crab.app.purl.ui.web.ArchiveQuarantinedChildDeviceTest#failedProxyClearRefusesI2pChildAndLateCallbackCannotReplay',
+                        PURL_TEST_READ_ONLY='1', PURL_TEST_AVD='Purl_P053_API30_ReadOnly')
+        result=self.run_fixture('success',profile='--full')
+        self.assertEqual(0,result.returncode,result.stdout+result.stderr)
+        args=(self.root/'device-args').read_text()
+        self.assertIn('class=crypto.crab.app.purl.ui.web.ArchiveQuarantinedChildDeviceTest#failedProxyClearRefusesI2pChildAndLateCallbackCannotReplay',args)
+        self.assertIn('purlTerminalProxyTrial=true',args)
+        self.assertNotIn('notAnnotation=',args)
+        self.assertEqual(1,(self.root/'emulator-args').read_text().splitlines().count('-read-only'))
+        self.assertFalse((self.root/'running').exists())
+
+    def test_focused_ordinary_read_only_preserves_selector_and_health_guards(self):
+        self.env['PURL_TEST_CLASS'] = 'fixture.Test#example'
+        self.env['PURL_TEST_READ_ONLY'] = '1'
+        result = self.run_fixture('success', profile='--full')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        args = (self.root / 'emulator-args').read_text().splitlines()
+        self.assertEqual(1, args.count('-read-only'))
+        self.assertNotIn('-wipe-data', args)
+        self.assertNotIn('-tcpdump', args)
+        self.assertIn('class=fixture.Test#example', (self.root / 'device-args').read_text())
+        self.assertTrue(next((self.root / '.scratch').glob('local-test-*/pretest-am-anr.txt')).exists())
+        self.assertFalse((self.root / 'running').exists())
+
+    def test_invalid_or_unfocused_read_only_refuses_before_build_or_launch(self):
+        for selected, value in (('fixture.Test#example', 'true'), ('', '1')):
+            with self.subTest(selected=selected, value=value):
+                self.env['PURL_TEST_CLASS'] = selected
+                self.env['PURL_TEST_READ_ONLY'] = value
+                result = self.run_fixture('success', profile='--full')
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn('PURL_TEST_READ_ONLY', result.stderr)
+                self.assertFalse((self.root / 'build-called').exists())
+                self.assertFalse((self.root / 'emulator.pid').exists())
+
+    def test_read_only_live_profile_admits_only_owned_cells_and_retains_go_preflight(self):
+        self.env['PURL_TEST_READ_ONLY']='1'
+        self.env.pop('ORG_GRADLE_PROJECT_purlGoPath',None)
+        for avd in ('Purl_P053_API30_ReadOnly','Purl_P053_API36_ReadOnly'):
+            with self.subTest(avd=avd):
+                self.env['PURL_TEST_AVD']=avd
+                result=self.run_fixture('success',profile='--live-delivery')
+                self.assertNotEqual(0,result.returncode)
+                self.assertIn('Live peer requires ORG_GRADLE_PROJECT_purlGoPath',result.stderr)
+                self.assertFalse((self.root/'build-called').exists())
+                self.assertFalse((self.root/'emulator.pid').exists())
+        self.env['PURL_TEST_AVD']='Medium_Phone_API_36.0'
+        result=self.run_fixture('success',profile='--live-delivery')
+        self.assertNotEqual(0,result.returncode)
+        self.assertIn('Read-only live delivery requires an owned P053',result.stderr)
+        self.assertFalse((self.root/'build-called').exists())
+        self.assertFalse((self.root/'emulator.pid').exists())
+
+    def test_direct_live_flag_cannot_change_another_profile_or_skip_go_preflight(self):
+        self.env['PURL_LIVE_DIRECT_ONLY']='1'
+        result=self.run_fixture('success',profile='--full')
+        self.assertNotEqual(0,result.returncode)
+        self.assertIn('PURL_LIVE_DIRECT_ONLY=1 requires --live-delivery',result.stderr)
+        self.env.pop('ORG_GRADLE_PROJECT_purlGoPath',None)
+        result=self.run_fixture('success',profile='--live-delivery')
+        self.assertNotEqual(0,result.returncode)
+        self.assertIn('Live peer requires ORG_GRADLE_PROJECT_purlGoPath',result.stderr)
+        self.env['PURL_LIVE_DIRECT_ONLY']='true'
+        result=self.run_fixture('success',profile='--live-delivery')
+        self.assertNotEqual(0,result.returncode)
+        self.assertIn('PURL_LIVE_DIRECT_ONLY must be unset or 1',result.stderr)
+        self.assertFalse((self.root/'build-called').exists())
+        self.assertFalse((self.root/'emulator.pid').exists())
+
+    def test_native_tor_live_subset_requires_owned_readonly_mode_and_retains_go_preflight(self):
+        self.env['PURL_LIVE_TOR_ONLY']='1'
+        for profile, readonly, avd, direct in (('--full','', 'Purl_P053_API30_ReadOnly',''),
+                ('--live-delivery','', 'Purl_P053_API30_ReadOnly',''),
+                ('--live-delivery','1', 'Medium_Phone_API_36.0',''),
+                ('--live-delivery','1', 'Purl_P053_API30_ReadOnly','1')):
+            with self.subTest(profile=profile,readonly=readonly,avd=avd,direct=direct):
+                self.env.update(PURL_TEST_READ_ONLY=readonly,PURL_TEST_AVD=avd)
+                self.env.pop('PURL_LIVE_DIRECT_ONLY',None)
+                if direct:self.env['PURL_LIVE_DIRECT_ONLY']=direct
+                result=self.run_fixture('success',profile=profile)
+                self.assertNotEqual(0,result.returncode)
+                self.assertFalse((self.root/'build-called').exists());self.assertFalse((self.root/'emulator.pid').exists())
+        self.env.pop('PURL_LIVE_DIRECT_ONLY',None)
+        self.env.update(PURL_TEST_READ_ONLY='1',PURL_TEST_AVD='Purl_P053_API30_ReadOnly')
+        self.env.pop('ORG_GRADLE_PROJECT_purlGoPath',None)
+        result=self.run_fixture('success',profile='--live-delivery')
+        self.assertNotEqual(0,result.returncode);self.assertIn('Live peer requires ORG_GRADLE_PROJECT_purlGoPath',result.stderr)
+        self.env['PURL_LIVE_TOR_ONLY']='true'
+        result=self.run_fixture('success',profile='--live-delivery')
+        self.assertNotEqual(0,result.returncode);self.assertIn('PURL_LIVE_TOR_ONLY must be unset or 1',result.stderr)
+        self.assertFalse((self.root/'build-called').exists());self.assertFalse((self.root/'emulator.pid').exists())
+
+    def test_native_tor_live_subset_owns_sdk_argument_and_marker_discovery(self):
+        self.env.update(PURL_LIVE_TOR_ONLY='1',PURL_TEST_READ_ONLY='1',PURL_TEST_AVD='Purl_P053_API36_ReadOnly')
+        self.env['ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlNativeTorLiveExpectedSdk']='30'
+        result=self.run_fixture('success',profile='--live-delivery')
+        self.assertNotEqual(0,result.returncode);self.assertIn('owns purlNativeTorLiveExpectedSdk',result.stderr)
+        self.assertFalse((self.root/'build-called').exists());self.assertFalse((self.root/'emulator.pid').exists())
+        source=(RUNNER.parent.parent/'app/src/androidTest/java/crypto/crab/app/purl/ui/web/LiveDeliveryDeviceTest.java').read_text()
+        names=re.findall(r'@NativeTorLiveCase\s+@Test public void (\w+)\(',source)
+        self.assertEqual(['torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt'],names)
+
+    def test_live_xml_requires_exact_direct_subset_and_exact_full_default(self):
+        import xml.etree.ElementTree as ET
+        script=RUNNER.read_text().split('# A successful Gradle exit',1)[1].split("<<'PY'\n",1)[1].split('\nPY',1)[0]
+        names={'directEmptySmallMaximumOpaqueAndRawStayExactAndFresh',
+               'declineCancelExpiryAndMalformedNeverPublish',
+               'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt',
+               'opaqueExportRequiresWarningCreatesNewExactCopyAndPreservesCancelledOrFailedDecision',
+               'directSelectedPostUsesActualEntryOfferClosedReceiptAndNativePreview',
+               'receiverAbsoluteAndNoProgressRetireOriginalOperationWithoutPublishing'}
+        direct=names-{'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt'}
+        directory=self.root/'xml';directory.mkdir()
+        def check(methods,selected,expected,skip=False,nativeOnly=False,wrongClass=False):
+            root=ET.Element('testsuite',tests=str(len(methods)),failures='0',errors='0',skipped='0')
+            for index,name in enumerate(methods):
+                child=ET.SubElement(root,'testcase',classname='fixture.Wrong' if wrongClass else 'crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest',name=name)
+                if skip and index==0:ET.SubElement(child,'skipped')
+            ET.ElementTree(root).write(directory/'TEST-live.xml')
+            env=self.env.copy()
+            if selected:env['PURL_LIVE_DIRECT_ONLY']='1'
+            else:env.pop('PURL_LIVE_DIRECT_ONLY',None)
+            if nativeOnly:env['PURL_LIVE_TOR_ONLY']='1'
+            else:env.pop('PURL_LIVE_TOR_ONLY',None)
+            result=subprocess.run([sys.executable,'-c',script,str(directory),'--live-delivery','0',''],env=env,capture_output=True,text=True,timeout=5)
+            self.assertEqual(expected,result.returncode==0,result.stdout+result.stderr)
+        check(sorted(direct),True,True)
+        check(sorted(names),False,True)
+        check(sorted(names),True,False)
+        check(sorted(direct),False,False)
+        check(sorted(direct)[:-1],True,False)
+        check(sorted(direct)[:-1]+['wrongMethod'],True,False)
+        check(sorted(direct)[:-1]+[sorted(direct)[0]],True,False)
+        check(sorted(direct),True,False,skip=True)
+        native=names-direct
+        check(sorted(native),False,True,nativeOnly=True)
+        check(sorted(names),False,False,nativeOnly=True)
+        check(sorted(direct),False,False,nativeOnly=True)
+        check([],False,False,nativeOnly=True)
+        check(sorted(native)*2,False,False,nativeOnly=True)
+        check(['wrongMethod'],False,False,nativeOnly=True)
+        check(sorted(native),False,False,nativeOnly=True,wrongClass=True)
+        check(sorted(native),False,False,nativeOnly=True,skip=True)
+        check(sorted(direct),True,False,nativeOnly=True)
+
+    def test_only_exact_provider_onion_privacy_and_layout_checks_omit_ordinary_isolated_exclusion(self):
+        owner = 'crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest'
+        allowed = {owner + '#actualOnionOverrideCancelFinishesWithoutFreshTorBootstrapOrDestinationRequest',
+                   owner + '#actualProviderCapabilityControlsOnlineAdmission',
+                   owner + '#torPrivacyNoticeIsReachableWithScriptsOffAndChoicePendingAndHiddenInDirect',
+                   'crypto.crab.app.purl.ui.web.ViewerNetworkDisplayDeviceTest#largeTextLandscapeKeepsLocalizedStatusAndControlsReachable'}
+        for requested in (*sorted(allowed), owner, 'fixture.Test#example',
+                          owner + '#actualProviderCapabilityControlsOnlineAdmissionExtra',
+                          owner + '#actualOnionOverrideCancelFinishesWithoutFreshTorBootstrapOrDestinationRequestExtra',
+                          owner + '#torPrivacyNoticeIsReachableWithScriptsOffAndChoicePendingAndHiddenInDirectExtra',
+                          'crypto.crab.app.purl.ui.web.ViewerNetworkDisplayDeviceTest#largeTextLandscapeKeepsLocalizedStatusAndControlsReachableExtra'):
+            with self.subTest(requested=requested):
+                for key in ('PURL_TEST_READ_ONLY', 'PURL_TEST_AVD',
+                            'ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedSdk'):
+                    self.env.pop(key, None)
+                if requested.endswith('#actualProviderCapabilityControlsOnlineAdmission'):
+                    self.env.update(PURL_TEST_READ_ONLY='1', PURL_TEST_AVD='Purl_P053_API30_ReadOnly')
+                    self.env['ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedSdk'] = '30'
+                if requested.endswith(('#torPrivacyNoticeIsReachableWithScriptsOffAndChoicePendingAndHiddenInDirect',
+                                       '#largeTextLandscapeKeepsLocalizedStatusAndControlsReachable')):
+                    self.env.update(PURL_TEST_READ_ONLY='1', PURL_TEST_AVD='Purl_P053_API36_ReadOnly')
+                    self.env['ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedSdk'] = '36'
+                self.env['PURL_TEST_CLASS'] = requested
+                result = self.run_fixture('success', profile='--full')
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                args = (self.root / 'device-args').read_text()
+                self.assertIn('class=' + requested, args)
+                self.assertEqual(requested not in allowed, 'notAnnotation=' in args)
+
+    def test_exact_provider_forwards_explicit_sdk_for_each_owned_cell(self):
+        for sdk in ('30', '36'):
+            with self.subTest(sdk=sdk):
+                self.env.update(PURL_TEST_CLASS='crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest#actualProviderCapabilityControlsOnlineAdmission',
+                                PURL_TEST_READ_ONLY='1', PURL_TEST_AVD='Purl_P053_API' + sdk + '_ReadOnly')
+                self.env['ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedSdk'] = sdk
+                result = self.run_fixture('success', profile='--full')
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                effective = json.loads((self.root / 'effective-instrumentation-args.json').read_text())
+                self.assertEqual(sdk, effective['purlExpectedSdk'])
+                self.assertNotIn('notAnnotation', effective)
+
+    def test_exact_provider_refuses_absent_foreign_or_mismatched_sdk_before_work(self):
+        self.env['PURL_TEST_CLASS'] = 'crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest#actualProviderCapabilityControlsOnlineAdmission'
+        key = 'ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedSdk'
+        for sdk, avd, readonly, profile in ((None, 'Purl_P053_API30_ReadOnly', '1', '--full'),
+                ('26', 'Purl_P053_API30_ReadOnly', '1', '--full'),
+                ('30', 'Purl_P053_API36_ReadOnly', '1', '--full'),
+                ('36', 'Medium_Phone_API_36.0', '1', '--full'),
+                ('30', 'Purl_P053_API30_ReadOnly', '', '--full'),
+                ('30', 'Purl_P053_API30_ReadOnly', '1', '--release')):
+            with self.subTest(sdk=sdk, avd=avd, readonly=readonly, profile=profile):
+                self.env.update(PURL_TEST_AVD=avd, PURL_TEST_READ_ONLY=readonly)
+                self.env.pop(key, None)
+                if sdk is not None: self.env[key] = sdk
+                result = self.run_fixture('success', profile=profile)
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn('Provider admission', result.stderr)
+                self.assertFalse((self.root / 'build-called').exists())
+                self.assertFalse((self.root / 'emulator.pid').exists())
+
+    def test_exact_privacy_notice_forwards_sdk36(self):
+        self.env.update(PURL_TEST_CLASS='crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest#torPrivacyNoticeIsReachableWithScriptsOffAndChoicePendingAndHiddenInDirect',
+                        PURL_TEST_READ_ONLY='1', PURL_TEST_AVD='Purl_P053_API36_ReadOnly')
+        self.env['ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedSdk'] = '36'
+        result = self.run_fixture('success', profile='--full')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        effective = json.loads((self.root / 'effective-instrumentation-args.json').read_text())
+        self.assertEqual('36', effective['purlExpectedSdk'])
+        self.assertNotIn('notAnnotation', effective)
+
+    def test_exact_privacy_notice_refuses_wrong_or_missing_cell_before_work(self):
+        self.env['PURL_TEST_CLASS'] = 'crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest#torPrivacyNoticeIsReachableWithScriptsOffAndChoicePendingAndHiddenInDirect'
+        key = 'ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedSdk'
+        for sdk, avd, readonly, profile in ((None, 'Purl_P053_API36_ReadOnly', '1', '--full'),
+                ('30', 'Purl_P053_API30_ReadOnly', '1', '--full'),
+                ('36', 'Purl_P053_API30_ReadOnly', '1', '--full'),
+                ('36', 'Medium_Phone_API_36.0', '1', '--full'),
+                ('36', 'Purl_P053_API36_ReadOnly', '', '--full'),
+                ('36', 'Purl_P053_API36_ReadOnly', '1', '--release')):
+            with self.subTest(sdk=sdk, avd=avd, readonly=readonly, profile=profile):
+                self.env.update(PURL_TEST_AVD=avd, PURL_TEST_READ_ONLY=readonly)
+                self.env.pop(key, None)
+                if sdk is not None: self.env[key] = sdk
+                result = self.run_fixture('success', profile=profile)
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn('Privacy notice check', result.stderr)
+                self.assertFalse((self.root / 'build-called').exists())
+                self.assertFalse((self.root / 'emulator.pid').exists())
+
+    NETWORK_LAYOUT = 'crypto.crab.app.purl.ui.web.ViewerNetworkDisplayDeviceTest#largeTextLandscapeKeepsLocalizedStatusAndControlsReachable'
+
+    def select_network_layout(self):
+        self.env.update(PURL_TEST_CLASS=self.NETWORK_LAYOUT, PURL_TEST_READ_ONLY='1', PURL_TEST_AVD='Purl_P053_API36_ReadOnly')
+        self.env['ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedSdk'] = '36'
+
+    def test_exact_network_layout_owns_font_until_original_cleanup(self):
+        self.select_network_layout()
+        result = self.run_fixture('success', profile='--full')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        args = json.loads((self.root / 'effective-instrumentation-args.json').read_text())
+        self.assertEqual('true', args['purlNetworkLayoutProbe']); self.assertEqual('36', args['purlExpectedSdk'])
+        self.assertNotIn('notAnnotation', args)
+        self.assertEqual(['put 1.6', 'put 1.0', 'emu kill'], (self.root / 'font-events').read_text().splitlines())
+        self.assertEqual('1.0', (self.root / 'font-scale').read_text())
+        self.assertFalse((self.root / 'running').exists())
+
+    def test_exact_network_layout_restores_absent_font_setting(self):
+        self.select_network_layout()
+        result = self.run_fixture('font-null', profile='--full')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(['put 1.6', 'delete', 'emu kill'], (self.root / 'font-events').read_text().splitlines())
+        self.assertEqual('null', (self.root / 'font-scale').read_text())
+        self.assertFalse((self.root / 'running').exists())
+
+    def test_exact_network_layout_refuses_wrong_cell_or_foreign_flag_before_work(self):
+        self.env['PURL_TEST_CLASS'] = self.NETWORK_LAYOUT
+        key = 'ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlExpectedSdk'
+        flag = 'ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlNetworkLayoutProbe'
+        for sdk, avd, readonly, profile, probe in ((None, 'Purl_P053_API36_ReadOnly', '1', '--full', None),
+                ('30', 'Purl_P053_API30_ReadOnly', '1', '--full', None),
+                ('36', 'Purl_P053_API30_ReadOnly', '1', '--full', None),
+                ('36', 'Medium_Phone_API_36.0', '1', '--full', None),
+                ('36', 'Purl_P053_API36_ReadOnly', '', '--full', None),
+                ('36', 'Purl_P053_API36_ReadOnly', '1', '--release', None),
+                ('36', 'Purl_P053_API36_ReadOnly', '1', '--full', 'true')):
+            with self.subTest(sdk=sdk, avd=avd, readonly=readonly, profile=profile, probe=probe):
+                self.env.update(PURL_TEST_AVD=avd, PURL_TEST_READ_ONLY=readonly)
+                self.env.pop(key, None); self.env.pop(flag, None)
+                if sdk is not None: self.env[key] = sdk
+                if probe is not None: self.env[flag] = probe
+                result = self.run_fixture('success', profile=profile)
+                self.assertNotEqual(0, result.returncode); self.assertIn('Network layout check', result.stderr)
+                self.assertFalse((self.root / 'build-called').exists()); self.assertFalse((self.root / 'emulator.pid').exists())
+
+    def test_exact_network_layout_rejected_setup_still_restores_font(self):
+        for mode in ('font-set-fails', 'font-set-ignored'):
+            with self.subTest(mode=mode):
+                for name in ('font-events', 'font-scale'): (self.root / name).unlink(missing_ok=True)
+                self.select_network_layout()
+                result = self.run_fixture(mode, profile='--full')
+                self.assertNotEqual(0, result.returncode)
+                self.assertEqual(['put 1.6', 'put 1.0', 'emu kill'], (self.root / 'font-events').read_text().splitlines())
+                self.assertFalse((self.root / 'device-args').exists()); self.assertFalse((self.root / 'running').exists())
+
+    def test_exact_network_layout_invalid_original_refuses_before_mutation(self):
+        self.select_network_layout()
+        result = self.run_fixture('font-invalid', profile='--full')
+        self.assertNotEqual(0, result.returncode); self.assertIn('Invalid original', result.stderr)
+        self.assertFalse((self.root / 'font-events').exists()); self.assertFalse((self.root / 'running').exists())
+
+    def test_exact_network_layout_restore_failure_cannot_pass(self):
+        self.select_network_layout()
+        result = self.run_fixture('font-restore-fails', profile='--full')
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual(['put 1.6', 'put 1.0', 'emu kill'], (self.root / 'font-events').read_text().splitlines())
+        self.assertEqual('1.6', (self.root / 'font-scale').read_text()); self.assertFalse((self.root / 'running').exists())
+
+    def test_exact_network_layout_skipped_xml_restores_font_and_refuses_acceptance(self):
+        self.select_network_layout()
+        result = self.run_fixture('xml-skip', profile='--full')
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual(['put 1.6', 'put 1.0', 'emu kill'], (self.root / 'font-events').read_text().splitlines())
+        self.assertFalse((self.root / 'running').exists())
+
+    MEMORY_RECEIPT = 'crypto.crab.app.purl.model.OwnedLibraryMemoryDeviceTest#cancellationAfterOriginalReservationPreservesItsExactRetirementReceipt'
+
+    def memory_receipt_selection(self):
+        self.env.update(PURL_LIBRARY_MEMORY_RECEIPT='1', PURL_TEST_CLASS=self.MEMORY_RECEIPT,
+                        PURL_TEST_READ_ONLY='1', PURL_TEST_AVD='Purl_P053_API30_ReadOnly')
+
+    def test_memory_receipt_exact_opt_in_and_original_observer_cleanup(self):
+        self.memory_receipt_selection()
+        result=self.run_fixture('success',profile='--full',threshold='8192')
+        self.assertEqual(0,result.returncode,result.stdout+result.stderr)
+        args=json.loads((self.root/'effective-instrumentation-args.json').read_text())
+        self.assertEqual(self.MEMORY_RECEIPT,args['class'])
+        self.assertEqual('true',args['purlLibraryMemoryReceipt'])
+        self.assertRegex(args['purlLibraryMemoryNonce'],r'^[a-f0-9]{32}$')
+        self.assertNotIn('notAnnotation',args)
+        self.assertIn('-read-only',(self.root/'emulator-args').read_text())
+
+    def test_memory_receipt_observer_failure_or_wrong_nonce_refuses(self):
+        self.memory_receipt_selection()
+        for mode in ('memory-observer-fail','memory-observer-wrong-nonce'):
+            with self.subTest(mode=mode):
+                result=self.run_fixture(mode,profile='--full',threshold='8192')
+                self.assertNotEqual(0,result.returncode,result.stdout+result.stderr)
+                self.assertTrue((self.root/'device-called').exists())
+
+    def test_memory_receipt_invalid_scope_refuses_before_work(self):
+        for key,value in [('PURL_LIBRARY_MEMORY_RECEIPT','true'),('PURL_TEST_CLASS','fixture.Test#example'),
+                          ('PURL_TEST_READ_ONLY',''),('PURL_TEST_AVD','Medium_Phone_API_36.0'),
+                          ('ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.notAnnotation','fixture.Marker')]:
+            with self.subTest(key=key):
+                self.memory_receipt_selection();self.env[key]=value
+                result=self.run_fixture('success',profile='--full',threshold='8192')
+                self.assertNotEqual(0,result.returncode)
+                self.assertFalse((self.root/'build-called').exists())
+                self.assertFalse((self.root/'emulator.pid').exists())
+                self.env.pop(key,None)
+
+    def test_memory_receipt_remains_isolated_without_explicit_opt_in(self):
+        self.env['PURL_TEST_CLASS']=self.MEMORY_RECEIPT
+        result=self.run_fixture('success',profile='--full',threshold='8192')
+        self.assertEqual(0,result.returncode,result.stdout+result.stderr)
+        args=json.loads((self.root/'effective-instrumentation-args.json').read_text())
+        self.assertEqual('crypto.crab.app.purl.tor.IsolatedTorProbe',args['notAnnotation'])
+        self.assertNotIn('purlLibraryMemoryReceipt',args)
+        self.assertFalse(list((self.root/'.scratch').glob('local-test-*/memory-receipt-observer')))
+
+    def test_memory_receipt_floor_cannot_be_lowered(self):
+        self.memory_receipt_selection()
+        result=self.run_fixture('success',profile='--full',threshold='8191')
+        self.assertNotEqual(0,result.returncode)
+        self.assertIn('8192 MiB launch admission floor',result.stderr)
+        self.assertFalse((self.root/'build-called').exists())
+        self.assertFalse((self.root/'emulator.pid').exists())
+
+    def http_bounds_selection(self):
+        self.env.update(PURL_HTTP_BOUNDS_TRIAL='1', PURL_TEST_READ_ONLY='1',
+                        PURL_TEST_CLASS='crypto.crab.app.purl.httpbounds.HttpBoundsDeviceTest',
+                        PURL_TEST_AVD='Purl_P053_API30_ReadOnly')
+        shutil.copy2(RUNNER.parent / 'test-http-bounds.init.gradle', self.root / 'scripts')
+        # This fixture tests runner plumbing only; actual DEX/TLS admission is separate.
+        self.write('scripts/probes/p053-http-android-verify.py', '''import pathlib,sys
+pathlib.Path(sys.argv[2]).mkdir(parents=True,exist_ok=True)
+pathlib.Path(sys.argv[2],sys.argv[1]+'-called').touch()
+''')
+
+    def test_http_bounds_exact_opt_in(self):
+        self.http_bounds_selection()
+        result = self.run_fixture('success', profile='--full', threshold='8192')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        args = json.loads((self.root/'effective-instrumentation-args.json').read_text())
+        self.assertEqual('true', args['purlHttpBoundsTrial'])
+        self.assertEqual(self.env['PURL_TEST_CLASS'], args['class'])
+        self.assertNotIn('notAnnotation', args)
+        self.assertIn('-read-only', (self.root/'emulator-args').read_text())
+        self.assertTrue(list((self.root/'.scratch').glob('local-test-*/http-bounds/artifacts-called')))
+        self.assertTrue(list((self.root/'.scratch').glob('local-test-*/http-bounds/results-called')))
+
+    def test_http_bounds_invalid_scope_refuses_before_work(self):
+        for key, value in [('PURL_HTTP_BOUNDS_TRIAL','true'), ('PURL_TEST_CLASS','fixture.Test'),
+                           ('PURL_TEST_READ_ONLY',''), ('PURL_TEST_AVD','Medium_Phone_API_36.0'),
+                           ('ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.notAnnotation','fixture.Marker')]:
+            with self.subTest(key=key):
+                self.http_bounds_selection(); self.env[key] = value
+                result = self.run_fixture('success', profile='--full', threshold='8192')
+                self.assertNotEqual(0, result.returncode)
+                self.assertFalse((self.root/'build-called').exists())
+                self.assertFalse((self.root/'emulator.pid').exists())
+                self.env.pop(key, None)
+
+    def test_http_bounds_floor_cannot_be_lowered(self):
+        self.http_bounds_selection()
+        result = self.run_fixture('success', profile='--full', threshold='8191')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('8192 MiB launch admission floor', result.stderr)
+        self.assertFalse((self.root/'build-called').exists())
+
+    def http_i2p_selection(self):
+        self.http_bounds_selection()
+        self.env['PURL_HTTP_BOUNDS_TRIAL'] = 'i2p'
+        self.env['PURL_TEST_CLASS'] = 'crypto.crab.app.purl.i2p.I2pHttpBoundsDeviceTest#selectedPrivateCallsUseOriginalI2pRouteAndRetire'
+        profile = self.root / '.scratch/owned-http-i2p-profile'
+        profile.mkdir(parents=True, exist_ok=True)
+        (profile/'manifest.json').write_text(json.dumps(dict(nonce='1234567890abcdef1234567890abcdef')))
+        self.env['PURL_HTTP_I2P_PROFILE'] = str(profile)
+        shutil.copy2(RUNNER.parent/'test-http-bounds-i2p.init.gradle', self.root/'scripts')
+
+    def test_http_i2p_exact_owned_selection(self):
+        self.http_i2p_selection()
+        observations = []
+        def host_after_boot():
+            profile = Path(self.env['PURL_HTTP_I2P_PROFILE'])
+            end = time.monotonic() + 10
+            while not (profile/'runner-boot-ready.json').is_file() and time.monotonic() < end:
+                time.sleep(0.01)
+            if (profile/'runner-boot-ready.json').is_file():
+                observations.append(not (self.root/'device-called').exists())
+                host = profile.parent/'host'; host.mkdir()
+                (host/'ready').write_bytes(b'three_owned_i2p_sessions\n')
+        peer = threading.Thread(target=host_after_boot); peer.start()
+        result = self.run_fixture('success', profile='--full', threshold='8192')
+        peer.join(11)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertEqual([True], observations, 'Device producer waited for host readiness after healthy boot')
+        args = json.loads((self.root/'effective-instrumentation-args.json').read_text())
+        self.assertEqual('true', args['purlHttpI2pTrial'])
+        self.assertEqual('30', args['purlHttpI2pExpectedSdk'])
+        self.assertNotIn('notAnnotation', args)
+        self.assertIn('-read-only', (self.root/'emulator-args').read_text())
+
+    def test_http_i2p_refuses_foreign_selection_or_missing_profile(self):
+        for key, value in [('PURL_TEST_CLASS','fixture.Test'), ('PURL_HTTP_I2P_PROFILE',''),
+                           ('ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlHttpI2pNonce','foreign')]:
+            with self.subTest(key=key):
+                self.http_i2p_selection(); self.env[key] = value
+                result = self.run_fixture('success', profile='--full', threshold='8192')
+                self.assertNotEqual(0, result.returncode)
+                self.assertFalse((self.root/'build-called').exists())
+                self.assertFalse((self.root/'emulator.pid').exists())
+                self.env.pop(key, None)
+
     def test_host_gpu_reaches_emulator_and_is_reported(self):
         self.env['PURL_TEST_GPU'] = 'host'
         result = self.run_fixture('success')
@@ -740,7 +1660,7 @@ esac
                 self.assertTrue((self.root / 'ui-diagnostics-captured').exists())
 
     def i2p_cell(self):
-        self.env['PURL_I2P_EXPECTED_SDK'] = '26'
+        self.env['PURL_I2P_EXPECTED_SDK'] = '30'
         self.write('scripts/test-i2p-feasibility.init.gradle', '// fixture source-set hook\n')
 
     def test_i2p_profile_selects_exact_offline_cell_and_captures_before_cleanup(self):
@@ -755,7 +1675,7 @@ esac
         self.assertEqual('crypto.crab.app.purl.i2pfeasibility.I2pOfflineCompatibilityTest#'
                          'pinnedClassesCryptoAndInternalManagerRemainOffline', effective['class'])
         self.assertEqual('true', effective['purlI2pFeasibility'])
-        self.assertEqual('26', effective['purlI2pExpectedSdk'])
+        self.assertEqual('30', effective['purlI2pExpectedSdk'])
         self.assertTrue((self.root / 'i2p-diagnostics-captured').exists())
         self.assertIn('crypto.crab.app.purl.i2pfeasibility', (self.root / 'force-stopped').read_text())
 
@@ -772,7 +1692,7 @@ esac
         self.assertFalse((self.root / 'build-called').exists())
 
     def test_i2p_missing_hook_refuses_before_build(self):
-        self.env['PURL_I2P_EXPECTED_SDK'] = '26'
+        self.env['PURL_I2P_EXPECTED_SDK'] = '30'
         result = self.run_fixture('success', profile='--i2p-feasibility')
         self.assertNotEqual(0, result.returncode)
         self.assertIn('I2P source-set init script unavailable', result.stderr)
@@ -805,7 +1725,7 @@ esac
                          'realRouterLocalDestinationsExchangeWithoutNetwork', effective['class'])
         self.assertEqual('true', effective['purlI2pFeasibility'])
         self.assertEqual('true', effective['purlI2pLocalStartup'])
-        self.assertEqual('26', effective['purlI2pExpectedSdk'])
+        self.assertEqual('30', effective['purlI2pExpectedSdk'])
         self.assertTrue((self.root / 'i2p-diagnostics-captured').exists())
 
     def test_i2p_local_startup_fatal_log_refuses_success_xml_and_stops_guest(self):
@@ -851,7 +1771,7 @@ esac
                          'realRouterLocalExchangeThenPrivateProcessStopWithoutNetwork', effective['class'])
         self.assertEqual('true', effective['purlI2pFeasibility'])
         self.assertEqual('true', effective['purlI2pProcessStop'])
-        self.assertEqual('26', effective['purlI2pExpectedSdk'])
+        self.assertEqual('30', effective['purlI2pExpectedSdk'])
         self.assertNotIn('purlI2pLocalStartup', effective)
         receipt = next((self.root / '.scratch').glob('local-test-*/i2p-process-stop-admission.json'))
         admission = json.loads(receipt.read_text())
@@ -885,7 +1805,7 @@ esac
                 self.assertIn('crypto.crab.app.purl.i2pfeasibility', (self.root / 'force-stopped').read_text())
 
     def test_onion_classifier_exact_selection_and_sdk_observation(self):
-        self.env['PURL_ONION_EXPECTED_SDK'] = '26'
+        self.env['PURL_ONION_EXPECTED_SDK'] = '30'
         result = self.run_fixture('success', profile='--onion-classifier')
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         effective = json.loads((self.root / 'effective-instrumentation-args.json').read_text())
@@ -899,7 +1819,7 @@ esac
         self.assertNotEqual(0, result.returncode)
         self.assertIn('PURL_ONION_EXPECTED_SDK', result.stderr)
         self.assertFalse((self.root / 'build-called').exists())
-        self.env['PURL_ONION_EXPECTED_SDK'] = '26'
+        self.env['PURL_ONION_EXPECTED_SDK'] = '30'
         self.env['ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.class'] = 'fixture.Other'
         result = self.run_fixture('success', profile='--onion-classifier')
         self.assertNotEqual(0, result.returncode)
@@ -916,7 +1836,7 @@ esac
 
     def test_new_focused_profiles_reject_stale_extra_or_skipped_results(self):
         self.i2p_cell()
-        self.env['PURL_ONION_EXPECTED_SDK'] = '26'
+        self.env['PURL_ONION_EXPECTED_SDK'] = '30'
         for profile in ('--onion-classifier', '--i2p-local-startup'):
             for mode in ('xml-wrong-method', 'xml-stale', 'xml-extra', 'xml-lied-skip', 'xml-no-report'):
                 with self.subTest(profile=profile, mode=mode):
@@ -927,7 +1847,7 @@ esac
                     self.assertFalse((self.root / 'running').exists())
 
     def scanner_cell(self):
-        self.env['PURL_SCANNER_EXPECTED_SDK'] = '26'
+        self.env['PURL_SCANNER_EXPECTED_SDK'] = '30'
         self.write('scripts/test-scanner-isolation.init.gradle', '// fixture source-set hook\n')
 
     def test_scanner_profile_selects_exact_cell_and_captures_before_cleanup(self):
@@ -942,12 +1862,12 @@ esac
         self.assertEqual('crypto.crab.app.purl.scannerisolation.ScannerIsolationTest#'
                          'descriptorsPathsScratchAndNumericNetworkAreMeasured', effective['class'])
         self.assertEqual('true', effective['purlScannerIsolation'])
-        self.assertEqual('26', effective['purlScannerIsolationExpectedSdk'])
+        self.assertEqual('30', effective['purlScannerIsolationExpectedSdk'])
         self.assertTrue((self.root / 'scanner-diagnostics-captured').exists())
         self.assertIn('crypto.crab.app.purl.scannerisolation', (self.root / 'force-stopped').read_text())
 
     def test_scanner_missing_invalid_or_conflicting_cell_refuses_before_build(self):
-        for sdk in ('', '25', '37', '26,class=other'):
+        for sdk in ('', '26', '29', '37', '30,class=other'):
             with self.subTest(sdk=sdk):
                 self.env['PURL_SCANNER_EXPECTED_SDK'] = sdk
                 result = self.run_fixture('success', profile='--scanner-isolation')
@@ -963,7 +1883,7 @@ esac
         self.assertFalse((self.root / 'build-called').exists())
 
     def test_scanner_missing_hook_refuses_before_build(self):
-        self.env['PURL_SCANNER_EXPECTED_SDK'] = '26'
+        self.env['PURL_SCANNER_EXPECTED_SDK'] = '30'
         result = self.run_fixture('success', profile='--scanner-isolation')
         self.assertNotEqual(0, result.returncode)
         self.assertIn('Scanner isolation source-set init script unavailable', result.stderr)
@@ -998,11 +1918,11 @@ esac
 
     def compatibility_cell(self, *, strict=False):
         prefix = 'ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.'
-        self.env.update({prefix + 'purlExpectedSdk': '26' if not strict else '36',
+        self.env.update({prefix + 'purlExpectedSdk': '30' if not strict else '36',
                          prefix + 'purlExpectedAbi': 'x86_64',
                          prefix + 'purlExpectedPageSize': '4096' if not strict else '16384',
                          prefix + 'purlRequireStrictPageMode': 'true' if strict else 'false',
-                         'PURL_FIXTURE_SDK': '26' if not strict else '36',
+                         'PURL_FIXTURE_SDK': '30' if not strict else '36',
                          'PURL_FIXTURE_PAGE_SIZE': '4096' if not strict else '16384'})
         if strict:
             self.env['PURL_COMPATIBILITY_PRETEST'] = str(self.root / 'compatibility-hook')

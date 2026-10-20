@@ -1,0 +1,8 @@
+// P-053 local native-output discriminator; excluded from ordinary APKs/tests.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        project.plugins.withId('com.android.application') {
+            project.android.sourceSets.androidTest.java.srcDir new File(project.rootDir, 'app/src/archiveCapture/java')
+        }
+    }
+}

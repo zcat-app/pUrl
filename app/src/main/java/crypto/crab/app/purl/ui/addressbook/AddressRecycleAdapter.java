@@ -25,6 +25,7 @@ import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.model.UrlRecord;
 import crypto.crab.app.purl.model.UrlRecordDao;
 import crypto.crab.app.purl.model.AddressBookException;
+import crypto.crab.app.purl.utils.DestinationLabels;
 
 public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAdapter.AddressViewHolder> {
 
@@ -57,6 +58,7 @@ public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAd
         holder.name.setText(urlRecord.name);
         holder.description.setText(urlRecord.description);
         holder.url.setText(urlRecord.url);
+        holder.destination.setText(DestinationLabels.destination(context, urlRecord.url));
         holder.topic.setText(urlRecord.topic != null && !urlRecord.topic.isBlank()
                 ? urlRecord.topic : context.getString(R.string.no_topic));
         holder.date.setText(DD_MM_YY_HH_MM_DATE_FORMAT.format(new Date(urlRecord.timestamp)));
@@ -141,6 +143,7 @@ public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAd
         public TextView topic;
         public TextView date;
         public TextView url;
+        public TextView destination;
 
         public AddressViewHolder(Context context, @NonNull View itemView) {
             super(itemView);
@@ -151,6 +154,7 @@ public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAd
             topic=itemView.findViewById(R.id.address_topic);
             date=itemView.findViewById(R.id.address_timestamp);
             url = itemView.findViewById(R.id.address_url);
+            destination = itemView.findViewById(R.id.address_destination);
             delete = itemView.findViewById(R.id.address_remove);
 
         }

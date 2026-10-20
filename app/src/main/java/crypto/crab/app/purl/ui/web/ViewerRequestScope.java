@@ -108,8 +108,9 @@ final class ViewerRequestScope implements AutoCloseable {
 
     private void dispose(final Cleanup task) {
         // Unread body closure may block. It must never occupy the cancellation worker.
-        if (task.call != null) cancellation.submit(new Cleanup(task.call, null));
-        if (task.response != null) cleanup.submit(new Cleanup(null, task.response));
+        if (task.call != null) cancellation.submit(new Cleanup(task.call, null, task.owner));
+        if (task.response != null) cleanup.submit(new Cleanup(null, task.response, task.owner));
+        if (task.owner != null) task.owner.tryRetireDebugger();
     }
 
     /** Visible to package tests; includes responses already handed to the renderer. */
@@ -123,6 +124,93 @@ final class ViewerRequestScope implements AutoCloseable {
         private ResponseLease response;
         private boolean terminal;
         private boolean transferred;
+        private I2pDebuggerCapacity.Claim debuggerClaim;
+        private RequestDebugger.Admission debuggerAdmission;
+        private crypto.crab.app.purl.i2p.I2pRequestTiming requestTiming;
+        private boolean nativeTiming;
+        private Runnable bodyFailure;
+
+        void onBodyFailure(Runnable feedback) {
+            synchronized (lock) {
+                if (!terminal && currentLocked()) bodyFailure = Objects.requireNonNull(feedback);
+            }
+        }
+        private void bodyFailed() {
+            final Runnable feedback;
+            synchronized (lock) {
+                feedback = !terminal && currentLocked() ? bodyFailure : null;
+                bodyFailure = null;
+            }
+            try { if (feedback != null) feedback.run(); }
+            catch (RuntimeException ignored) { /* Feedback cannot prevent owned cleanup. */ }
+            finally { finish(); }
+        }
+
+
+        void recordDebuggerAdmission(RequestDebugger.Admission admission) {
+            synchronized (lock) {
+                if (debuggerAdmission != null) throw new IllegalStateException("Debugger admission is immutable");
+                debuggerAdmission = Objects.requireNonNull(admission);
+            }
+        }
+        RequestDebugger.Admission debuggerAdmission() { synchronized (lock) { return debuggerAdmission; } }
+        crypto.crab.app.purl.i2p.I2pRequestTiming requestTiming() { synchronized (lock) { return requestTiming; } }
+        void nativeTiming() { synchronized (lock) { nativeTiming = true; } }
+        boolean isNativeTiming() { synchronized (lock) { return nativeTiming; } }
+        boolean ownTiming(crypto.crab.app.purl.i2p.I2pRequestTiming timing) {
+            Objects.requireNonNull(timing);
+            synchronized (lock) {
+                if (!terminal && currentLocked() && debuggerClaim != null && !debuggerRetired && requestTiming == null) {
+                    requestTiming = timing; return true;
+                }
+            }
+            timing.close(); return false;
+        }
+        private boolean producerFinished, disposalFailed, debuggerRetired;
+        private int pendingDisposals, pendingBindings;
+
+        /** Must precede request-owned allocation; takes or releases the unattached claim. */
+        boolean ownDebugger(I2pDebuggerCapacity.Claim claim) {
+            Objects.requireNonNull(claim);
+            synchronized (lock) {
+                if (!terminal && currentLocked() && !producerFinished && call == null && response == null
+                        && debuggerClaim == null && claim.attach()) { debuggerClaim = claim; return true; }
+            }
+            claim.releaseIfUnattached(); return false;
+        }
+
+        /** Original request adapter invokes this in its final exit, including retained responses. */
+        void producerFinished() {
+            synchronized (lock) { producerFinished = true; }
+            tryRetireDebugger();
+        }
+
+        private Cleanup ownedCleanupLocked(Call cancelled, ResponseLease disposed) {
+            final var owner = debuggerClaim == null ? null : this;
+            if (owner != null) pendingDisposals += (cancelled == null ? 0 : 1) + (disposed == null ? 0 : 1);
+            return new Cleanup(cancelled, disposed, owner);
+        }
+
+        private void cleanupFinished(boolean success) {
+            synchronized (lock) {
+                if (pendingDisposals < 1) disposalFailed = true;
+                else pendingDisposals--;
+                if (!success) disposalFailed = true;
+            }
+            tryRetireDebugger();
+        }
+
+        private void tryRetireDebugger() {
+            final I2pDebuggerCapacity.Claim retired;
+            final crypto.crab.app.purl.i2p.I2pRequestTiming timing;
+            synchronized (lock) {
+                if (debuggerClaim == null || debuggerRetired || !terminal || !producerFinished
+                        || pendingDisposals != 0 || pendingBindings != 0 || disposalFailed) return;
+                debuggerRetired = true; retired = debuggerClaim; timing = requestTiming;
+            }
+            if (timing != null) timing.close();
+            retired.disposed();
+        }
 
         private Handle(final Object ownerEpoch) { this.ownerEpoch = ownerEpoch; }
 
@@ -138,20 +226,23 @@ final class ViewerRequestScope implements AutoCloseable {
         /** Register before execute. A late or duplicate call is cancelled off the caller thread. */
         boolean registerCall(final Call candidate) {
             Objects.requireNonNull(candidate);
+            final Cleanup rejected;
             synchronized (lock) {
                 if (!terminal && currentLocked() && call == null) {
                     call = candidate;
                     return true;
                 }
                 if (!terminal && currentLocked() && call == candidate) return true;
+                rejected = ownedCleanupLocked(candidate, null);
             }
-            dispose(new Cleanup(candidate, null));
+            dispose(rejected);
             return false;
         }
 
         /** Takes response ownership on both acceptance and rejection. Call at most once. */
         boolean ownResponse(final Response candidate) {
             Objects.requireNonNull(candidate);
+            final Cleanup rejected;
             synchronized (lock) {
                 // Do not close the same acquired response twice if a caller repeats registration.
                 if (response != null && response.response == candidate) return false;
@@ -159,14 +250,16 @@ final class ViewerRequestScope implements AutoCloseable {
                     response = new ResponseLease(candidate);
                     return true;
                 }
+                rejected = ownedCleanupLocked(null, new ResponseLease(candidate));
             }
-            dispose(new Cleanup(null, new ResponseLease(candidate)));
+            dispose(rejected);
             return false;
         }
 
         /** The stream becomes the only consumer; the scope retains cancellation ownership. */
         InputStream transferBody() throws IOException {
             final ResponseLease lease;
+            final boolean counted;
             synchronized (lock) {
                 if (terminal || !currentLocked() || response == null || transferred)
                     throw new IOException("Response ownership unavailable");
@@ -174,12 +267,22 @@ final class ViewerRequestScope implements AutoCloseable {
                     throw new IOException("Response body unavailable");
                 transferred = true;
                 lease = response;
+                counted = debuggerClaim != null;
+                if (counted) pendingBindings++;
             }
             try {
                 return new OwnedStream(this, lease.response.body().byteStream());
             } catch (RuntimeException exception) {
                 finish();
                 throw exception;
+            } finally {
+                if (counted) {
+                    synchronized (lock) {
+                        if (pendingBindings < 1) disposalFailed = true;
+                        else pendingBindings--;
+                    }
+                    tryRetireDebugger();
+                }
             }
         }
 
@@ -198,7 +301,8 @@ final class ViewerRequestScope implements AutoCloseable {
 
         private Cleanup detachLocked(final boolean cancel) {
             terminal = true;
-            final var task = new Cleanup(cancel ? call : null, response);
+            bodyFailure = null;
+            final var task = ownedCleanupLocked(cancel ? call : null, response);
             call = null;
             return task;
         }
@@ -231,7 +335,7 @@ final class ViewerRequestScope implements AutoCloseable {
                 else owner.requireReadable();
                 return value;
             } catch (IOException | RuntimeException exception) {
-                owner.finish();
+                owner.bodyFailed();
                 throw exception;
             }
         }
@@ -249,7 +353,7 @@ final class ViewerRequestScope implements AutoCloseable {
                 else owner.requireReadable();
                 return count;
             } catch (IOException | RuntimeException exception) {
-                owner.finish();
+                owner.bodyFailed();
                 throw exception;
             }
         }
@@ -279,22 +383,25 @@ final class ViewerRequestScope implements AutoCloseable {
     private static final class Cleanup {
         private final Call call;
         private final ResponseLease response;
+        private final Handle owner;
 
-        private Cleanup(final Call call, final ResponseLease response) {
-            this.call = call;
-            this.response = response;
+        private Cleanup(final Call call, final ResponseLease response, final Handle owner) {
+            this.call = call; this.response = response; this.owner = owner;
         }
 
         private void run() {
+            boolean callDisposed = call == null, bodyDisposed = response == null;
             try {
-                if (call != null) call.cancel();
+                if (call != null) { call.cancel(); callDisposed = true; }
             } catch (RuntimeException ignored) {
                 // A failing cancellation must not skip response closure or stop the drain.
             } finally {
                 try {
-                    if (response != null) response.close();
+                    if (response != null) { response.close(); bodyDisposed = true; }
                 } catch (RuntimeException ignored) {
-                    // Attempt exactly once; never expose network details in routine logs.
+                    // Uncertain closure keeps a debugging reservation; never log network details.
+                } finally {
+                    if (owner != null) owner.cleanupFinished(callDisposed && bodyDisposed);
                 }
             }
         }

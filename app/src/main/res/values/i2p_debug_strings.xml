@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_debug_notice">Only new requests pause after enabling I2P debugging. Connection and session limits keep running during inspection. STEP may fail after expiry; pURL never retries or sends because time elapsed.</string>
+    <string name="i2p_debug_time_unknown">Connection time unavailable. This is not a fresh timeout allowance.</string>
+    <string name="i2p_debug_session_time">I2P session / generation remaining: %1$s</string>
+    <string name="i2p_debug_native_time">Native form connection time unavailable; only pre-send inspection is supported.</string>
+    <string name="i2p_debug_not_connected">Not connected: no connection deadline applies yet.</string>
+    <string name="i2p_debug_released">This request released its connection; only session / generation time applies.</string>
+    <string name="i2p_debug_connection_time">Connection idle remaining: %1$s · Active lifetime remaining: %2$s</string>
+    <string name="i2p_debug_limit_session">Session / generation</string>
+    <string name="i2p_debug_limit_active">Connection active lifetime</string>
+    <string name="i2p_debug_limit_idle">Connection inactivity</string>
+    <string name="i2p_debug_final_seconds">⚠ Fifteen seconds or less remain for an observed pURL limit. STEP may fail after expiry.</string>
+    <string name="i2p_debug_earliest">Earliest observed pURL limit: %1$s · %2$s</string>
+    <string name="i2p_debug_shared_warning">Other traffic can refresh shared connection inactivity. The server or network can close earlier.</string>
+    <string name="i2p_debug_capacity">I2P debugger capacity reached: sixteen requests, including pending cleanup. No request was queued or retried.</string>
+    <string name="i2p_debug_time_refused">Cannot inspect this I2P response: current connection time is unavailable. The response was refused without retry.</string>
+    <string name="i2p_debug_response_expired">The inspected I2P response is no longer available; its connection may have expired. It was not reconnected or resent.</string>
+</resources>

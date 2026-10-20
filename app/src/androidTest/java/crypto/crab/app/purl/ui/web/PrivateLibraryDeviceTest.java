@@ -35,7 +35,13 @@ import static org.hamcrest.Matchers.is;
 @RunWith(AndroidJUnit4.class)
 public class PrivateLibraryDeviceTest {
     private android.content.Context context;
-    @Before public void setup(){context=InstrumentationRegistry.getInstrumentation().getTargetContext();provider("reset");}
+    @Before public void setup() throws Exception {
+        android.util.Log.i("P053LibraryCell", "sdk=" + android.os.Build.VERSION.SDK_INT
+                + ",abi=" + android.os.Build.SUPPORTED_ABIS[0] + ",is64Bit=" + android.os.Process.is64Bit()
+                + ",page=" + android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE)
+                + ",hardware=" + android.os.Build.HARDWARE);
+        context=InstrumentationRegistry.getInstrumentation().getTargetContext();provider("reset");
+    }
     @After public void release() throws Exception {provider("release");await(()->!hasOwner(),"Original UI/storage owner retired");}
     private android.os.Bundle provider(String method){return context.getContentResolver().call(ArchiveTransferProvider.uri("import"),method,null,null);}
     private static Object field(Object object,String name){try{final Field f=object.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(object);}catch(Exception failure){throw new AssertionError(failure);}}
@@ -113,7 +119,19 @@ public class PrivateLibraryDeviceTest {
                 assertTrue(read(screen,a->owner(a).source.isEmpty() && owner(a).author.isEmpty() && owner(a).date.isEmpty()));
                 range(screen,0,0,5);
                 tap(screen,4,R.id.library_add_image,1);range(screen,2,0,16);
-                tap(screen,3,R.id.library_move_up,2);tap(screen,1,R.id.library_remove,0);
+                tap(screen,3,R.id.library_move_up,2);
+                row(screen,1,R.id.library_remove,0);
+                final var oldRows=read(screen,a->((RecyclerView)a.findViewById(R.id.library_rows)).getAdapter());
+                final var oldRemove=read(screen,a->find(a.findViewById(R.id.library_rows),R.id.library_remove,0));
+                tap(screen,1,R.id.library_remove,0);
+                BoundedActivityAction.onActivity(screen,a->{
+                    final RecyclerView rows=a.findViewById(R.id.library_rows);
+                    assertNotSame(oldRows,rows.getAdapter());
+                    final var surviving=owner(a).draft.selections();assertEquals(2,surviving.size());
+                    oldRemove.performClick();assertEquals(surviving,owner(a).draft.selections());
+                    bindRetiredRows(oldRows,rows,3);
+                    assertEquals(surviving,owner(a).draft.selections());
+                });
                 row(screen,1,R.id.library_selected_text,0);
                 BoundedActivityAction.onActivity(screen,a->((EditText)find(a.findViewById(R.id.library_rows),R.id.library_selected_text,0)).setText("Edited Ω\ncomplete text"));
                 final var exactOwner=read(screen,PrivateLibraryDeviceTest::owner);screen.recreate();state(screen,PrivateLibrarySession.State.SELECT);
@@ -142,6 +160,12 @@ public class PrivateLibraryDeviceTest {
                 assertEquals(baseline,(int)read(screen,a->owner(a).items.size()));
             } finally {cleanOwnDecision(screen);}
         }
+    }
+    @SuppressWarnings({"rawtypes","unchecked"})
+    private static void bindRetiredRows(RecyclerView.Adapter old,RecyclerView rows,int position){
+        final var holder=old.onCreateViewHolder(rows,0);
+        old.onBindViewHolder(holder,position);
+        assertEquals("A retired binding contains no replacement private content",0,((ViewGroup)holder.itemView).getChildCount());
     }
     @Test public void asymmetricExifJpegsSelectDerivePreviewKeepAndReopenWithCorrectPixels() throws Exception {
         for(boolean progressive:new boolean[]{false,true})for(int orientation:new int[]{6,8}) {
@@ -225,6 +249,105 @@ public class PrivateLibraryDeviceTest {
                 for(final var item:client.list())if(item.id()==identity)client.delete(item);
             }}
         }
+    }
+    @Test public void rawSourceLabelsComeFromExactKeptBytesAcrossColdLocalesAndReload() throws Exception {
+        final var oldLanguage=crypto.crab.app.purl.utils.SharedPreferencesUtils.getAppLanguage(context);
+        final boolean oldTor=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseTor(context);
+        final boolean oldJs=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseJavascript(context);
+        final boolean torRunning=crypto.crab.app.purl.tor.TorActivity.isServiceRunning(context,org.torproject.jni.TorService.class);
+        final var own=new java.util.LinkedHashMap<Long,OwnedLibraryClient.Item>();
+        final var payloads=new java.util.LinkedHashMap<Long,byte[]>();
+        final var categories=new java.util.LinkedHashMap<Long,crypto.crab.app.purl.utils.ViewerDestination.Kind>();
+        try {
+            assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseTor(context,true));
+            assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseJavascript(context,true));
+            // Actual picker -> original Raw renderer -> explicit Keep exercises the seeded projection.
+            PrivateLibrarySession firstOwner;Object firstMemory;
+            try(final var first=launch();final var finish=BoundedActivityAction.finishBeforeClose(first)) {
+                importFixture(first,"import");state(first,PrivateLibrarySession.State.CHOICE);
+                tap(first,0,R.id.library_choose_raw);state(first,PrivateLibrarySession.State.RAW);
+                await(()->read(first,a->owner(a).rawReady),"Original Raw preview before explicit Keep");
+                final var exact=read(first,a->owner(a).item);
+                own.put(exact.id(),exact);payloads.put(exact.id(),ArchiveResearchProvider.bytes(true));
+                tap(first,0,R.id.library_keep);state(first,PrivateLibrarySession.State.RAW);
+                categories.put(exact.id(),crypto.crab.app.purl.utils.ViewerDestination.Kind.ORDINARY);
+                assertEquals(crypto.crab.app.purl.utils.ViewerDestination.Kind.ORDINARY,
+                        read(first,a->LibrarySourceProjection.source(owner(a).sourceRows,exact)));
+                firstOwner=read(first,PrivateLibraryDeviceTest::owner);firstMemory=field(firstOwner,"sourceMetadata");assertNotNull(firstMemory);
+                BoundedActivityAction.onActivity(first,a->owner(a).backToLibrary());state(first,PrivateLibrarySession.State.LIBRARY);
+                assertEquals(1,provider("status").getInt("opened"));
+            }
+            await(()->!hasOwner(),"Original seeded Library owner retired");
+            assertEquals(Boolean.TRUE,field(firstMemory,"released"));
+            assertTrue(((java.util.Map<?,?>)field(field(firstOwner,"client"),"memories")).isEmpty());
+            final String onion="pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion";
+            for(final String source:new String[]{"http://"+onion+"/","http://demo.i2p/",""}) {
+                final byte[] bytes=labelFixture(source);final OwnedLibraryClient.Item exact;
+                try(final var client=new OwnedLibraryClient(context)) {
+                    exact=client.store(OwnedLibraryClient.Kind.RAW_PAGE,bytes);boolean kept=false;
+                    own.put(exact.id(),exact);
+                    try {assertEquals(exact.id(),client.keep(client.review(exact,1)));kept=true;}
+                    finally{if(!kept)client.delete(exact);}
+                }
+                own.put(exact.id(),exact);payloads.put(exact.id(),bytes);
+                categories.put(exact.id(),source.isEmpty()?crypto.crab.app.purl.utils.ViewerDestination.Kind.INVALID:
+                        crypto.crab.app.purl.utils.ViewerDestination.classifyUrl(source).kind());
+            }
+            for(final String language:new String[]{"en","cs","es","ru"}) {
+                assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppLanguage(context,language));
+                PrivateLibrarySession originalOwner;Object originalMemory;
+                try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
+                    originalOwner=read(screen,PrivateLibraryDeviceTest::owner);originalMemory=field(originalOwner,"sourceMetadata");assertNotNull(originalMemory);
+                    assertEquals(language,read(screen,a->a.getResources().getConfiguration().getLocales().get(0).getLanguage()));
+                    final var originalLabels=read(screen,a->owner(a).sourceRows);
+                    for(final var exact:own.values()) {
+                        final int position=read(screen,a->{for(int i=0;i<owner(a).items.size();i++)if(owner(a).items.get(i).id()==exact.id())return i+1;return -1;});assertTrue(position>0);
+                        row(screen,position,R.id.library_item,exact.id());
+                        BoundedActivityAction.onActivity(screen,a->{
+                            final var displayed=owner(a).items.get(position-1);
+                            assertEquals(exact.length(),displayed.length());assertArrayEquals(exact.digest(),displayed.digest());
+                            final var kind=categories.get(exact.id());assertEquals(kind,LibrarySourceProjection.source(owner(a).sourceRows,displayed));
+                            final String label=((TextView)find(a.findViewById(R.id.library_rows),R.id.library_item,exact.id())).getText().toString();
+                            assertTrue(label.contains(a.getString(R.string.destination_offline_snapshot)));
+                            assertTrue(label.contains(crypto.crab.app.purl.utils.DestinationLabels.savedSource(a,kind)));
+                            assertFalse(label.contains(a.getString(R.string.destination_source_unavailable)));
+                        });
+                        // This helper posts its own bounded main-thread observation.
+                        assertNull(i2pPreparation());
+                    }
+                    screen.recreate();state(screen,PrivateLibrarySession.State.LIBRARY);
+                    assertSame(originalOwner,read(screen,PrivateLibraryDeviceTest::owner));assertSame(originalMemory,field(originalOwner,"sourceMetadata"));
+                    BoundedActivityAction.onActivity(screen,a->owner(a).reload());state(screen,PrivateLibrarySession.State.LIBRARY);
+                    for(final long id:own.keySet())assertSame(originalLabels.get(id),read(screen,a->owner(a).sourceRows.get(id)));
+                    assertEquals(1,provider("status").getInt("opened"));
+                    assertEquals(torRunning,crypto.crab.app.purl.tor.TorActivity.isServiceRunning(context,org.torproject.jni.TorService.class));
+                }
+                await(()->!hasOwner(),"Original cold Library owner retired");
+                assertEquals(Boolean.TRUE,field(originalMemory,"released"));
+                assertTrue(((java.util.Map<?,?>)field(field(originalOwner,"client"),"memories")).isEmpty());
+            }
+            try(final var client=new OwnedLibraryClient(context);final var memory=client.reserveMemory(65536)) {
+                for(final var exact:own.values())assertArrayEquals(payloads.get(exact.id()),client.read(exact,memory));
+            }
+        } finally {
+            try {
+                await(()->!hasOwner(),"Only original test owner may retire before fixture cleanup");
+                try(final var client=new OwnedLibraryClient(context)) {
+                    for(final var current:client.list())if(own.containsKey(current.id())) {
+                        final var exact=own.get(current.id());assertEquals(exact.length(),current.length());assertArrayEquals(exact.digest(),current.digest());client.delete(current);
+                    }
+                }
+            } finally {
+                assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppLanguage(context,oldLanguage));
+                assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseTor(context,oldTor));
+                assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseJavascript(context,oldJs));
+            }
+        }
+    }
+    private static byte[] labelFixture(String source) {
+        final String html="<!doctype html><html><a href='http://outgoing.i2p/'>Unrelated link</a><body>Exact local bytes</body></html>";
+        return (source.isEmpty()?html:"MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=owned\r\n\r\n--owned\r\nContent-Type: text/html; charset=utf-8\r\nContent-Location: "+source+"\r\n\r\n"+html+"\r\n--owned--\r\n")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
     }
     @Test public void shippedLocalesReachSelectionPreviewAndLocalizedWarnings() throws Exception {
         final var previous=crypto.crab.app.purl.utils.SharedPreferencesUtils.getAppLanguage(context);
@@ -325,6 +448,90 @@ public class PrivateLibraryDeviceTest {
                 assertEquals(1,provider("status").getInt("opened"));assertEquals(1,((java.util.concurrent.atomic.AtomicInteger)field(browser,"pageRequests")).get());
             } finally {if(child!=null){final var shown=child;mainAction(shown::finish);await(shown::isDestroyed,"Failed test child destroyed");child=null;}cleanOwnDecision(screen);}
         } finally {instrumentation.removeMonitor(monitor);browser.tearDown();}
+    }
+    @Test public void rawI2pLinkRetiresOriginalReaderAndRequiresExplicitLocalRecovery() throws Exception {
+        final var instrumentation=InstrumentationRegistry.getInstrumentation();
+        final boolean oldTor=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseTor(context);
+        final boolean oldJs=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseJavascript(context);
+        final boolean oldSafe=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseSafeBrowsing(context);
+        final boolean nativeTor=crypto.crab.app.purl.tor.TorActivity.isServiceRunning(context,org.torproject.jni.TorService.class);
+        final Object previous=i2pPreparation();final long torGeneration=crypto.crab.app.purl.tor.TorController.get(context).snapshot().generation;
+        assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseTor(context,true));
+        assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseJavascript(context,false));
+        assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseSafeBrowsing(context,false));
+        final var monitor=instrumentation.addMonitor(crypto.crab.app.purl.i2p.I2pVisitActivity.class.getName(),null,false);
+        crypto.crab.app.purl.i2p.I2pVisitActivity child=null;
+        try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
+            try {
+                importFixture(screen,"raw-i2p-links");state(screen,PrivateLibrarySession.State.CHOICE);
+                tap(screen,0,R.id.library_choose_raw);state(screen,PrivateLibrarySession.State.RAW);
+                await(()->read(screen,a->owner(a).rawReady),"Original Raw renderer ready");
+                final var page=read(screen,a->owner(a).raw);final var original=read(screen,a->(RawPageRenderer)field(a,"rawRenderer"));
+                final var review=read(screen,a->owner(a).review);final long identity=read(screen,a->owner(a).item.id());
+                final var blob=new java.io.File(context.getNoBackupFilesDir(),"owned-content-v1/p-"+String.format(java.util.Locale.ROOT,"%016x",identity));
+                final byte[] exact=new String(ArchiveResearchProvider.bytes(true),java.nio.charset.StandardCharsets.UTF_8)
+                        .replace("</body>","<a href='http://demo.i2p/a?q=1#saved'>I2P fixture</a></body>").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                assertArrayEquals(exact,java.nio.file.Files.readAllBytes(blob.toPath()));
+                assertEquals(crypto.crab.app.purl.utils.ViewerDestination.Kind.ORDINARY,page.document.sourceKind);
+                assertTrue(read(screen,a->containsText(a.findViewById(R.id.library_rows),a.getString(R.string.destination_offline_snapshot))));
+                assertTrue(read(screen,a->containsText(a.findViewById(R.id.library_rows),crypto.crab.app.purl.utils.DestinationLabels.savedSource(a,page.document.sourceKind))));
+                rawI2pConfirmation(screen,false);assertEquals(0,monitor.getHits());assertTrue(page.hasRenderer());assertSame(original,read(screen,a->field(a,"rawRenderer")));
+                assertSame(previous,i2pPreparation());assertEquals(torGeneration,crypto.crab.app.purl.tor.TorController.get(context).snapshot().generation);
+                rawI2pConfirmation(screen,true);
+                child=(crypto.crab.app.purl.i2p.I2pVisitActivity)instrumentation.waitForMonitorWithTimeout(monitor,10000);assertNotNull("Actual fixed I2P entry",child);
+                final var shown=child;
+                mainAction(()->{
+                    assertTrue((Boolean)field(original,"destroyed"));assertFalse(page.hasRenderer());
+                    assertFalse(shown.isFinishing());assertNotNull(field(shown,"archiveEntry"));assertNull(field(shown,"preparation"));
+                    assertEquals("0",((TextView)shown.findViewById(R.id.request_counter_value)).getText().toString());
+                    final android.webkit.WebView view=shown.findViewById(R.id.activity_web_view);
+                    assertFalse(view.getSettings().getJavaScriptEnabled());assertTrue(view.getSettings().getBlockNetworkLoads());
+                    assertFalse(shown.findViewById(R.id.i2p_visit_load).isEnabled());
+                    assertTrue(shown.findViewById(R.id.i2p_visit_start).performClick());
+                    final var dialog=(androidx.appcompat.app.AlertDialog)field(shown,"confirmation");assertNotNull(dialog);
+                    assertTrue(dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick());
+                    assertNull(field(shown,"preparation"));shown.finish();
+                });
+                await(shown::isDestroyed,"Original I2P entry destroyed");child=null;
+                await(()->read(screen,Activity::hasWindowFocus),"Original Raw parent foreground");
+                state(screen,PrivateLibrarySession.State.RAW);assertSame(page,read(screen,a->owner(a).raw));assertSame(review,read(screen,a->owner(a).review));
+                assertFalse(page.hasRenderer());assertNull(read(screen,a->field(a,"rawRenderer")));
+                screen.recreate();state(screen,PrivateLibrarySession.State.RAW);
+                assertSame(page,read(screen,a->owner(a).raw));assertSame(review,read(screen,a->owner(a).review));assertFalse(page.hasRenderer());
+                assertNull(read(screen,a->field(a,"rawRenderer")));assertArrayEquals(exact,java.nio.file.Files.readAllBytes(blob.toPath()));
+                tap(screen,0,R.id.library_display_raw);await(()->read(screen,a->owner(a).rawReady),"Explicit original Raw byte recovery");
+                final var reconstructed=read(screen,a->(RawPageRenderer)field(a,"rawRenderer"));assertNotSame(original,reconstructed);
+                assertSame(page,read(screen,a->owner(a).raw));assertEquals(1,provider("status").getInt("opened"));assertEquals(1,monitor.getHits());
+                assertSame(previous,i2pPreparation());assertEquals(torGeneration,crypto.crab.app.purl.tor.TorController.get(context).snapshot().generation);
+                assertEquals(nativeTor,crypto.crab.app.purl.tor.TorActivity.isServiceRunning(context,org.torproject.jni.TorService.class));
+                assertArrayEquals(exact,java.nio.file.Files.readAllBytes(blob.toPath()));
+            } finally {if(child!=null){final var shown=child;mainAction(shown::finish);await(shown::isDestroyed,"Failed test's exact I2P entry closed");}cleanOwnDecision(screen);}
+        } finally {
+            instrumentation.removeMonitor(monitor);
+            assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseTor(context,oldTor));
+            assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseJavascript(context,oldJs));
+            assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseSafeBrowsing(context,oldSafe));
+        }
+    }
+    private static Object i2pPreparation() throws Exception {
+        final var value=new AtomicReference<Object>();
+        mainAction(()->{
+            try {final var method=crypto.crab.app.purl.i2p.I2pController.class.getDeclaredMethod("get");method.setAccessible(true);
+                value.set(field(method.invoke(null),"active"));}
+            catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
+        });return value.get();
+    }
+    private static void rawI2pConfirmation(ActivityScenario<PrivateLibraryActivity> screen,boolean positive) throws Exception {
+        tap(screen,0,R.id.archive_links);
+        BoundedActivityAction.onActivity(screen,a->{
+            final var links=(ArchiveLinksController)field(a,"rawLinks");final var list=(androidx.appcompat.app.AlertDialog)field(links,"dialog");
+            assertEquals(1,list.getListView().getCount());assertTrue(list.getListView().getAdapter().getItem(0).toString().contains(a.getString(R.string.destination_eepsite)));
+            assertTrue(list.getListView().performItemClick(list.getListView().getChildAt(0),0,list.getListView().getAdapter().getItemId(0)));
+            final var dialog=(androidx.appcompat.app.AlertDialog)field(links,"dialog");
+            assertEquals(a.getString(R.string.archive_i2p_confirmation,"http://demo.i2p/a?q=1#saved",a.getString(R.string.i2p_visit_start),a.getString(R.string.load_page)),
+                    ((TextView)dialog.findViewById(android.R.id.message)).getText().toString());
+            assertTrue(dialog.getButton(positive?android.content.DialogInterface.BUTTON_POSITIVE:android.content.DialogInterface.BUTTON_NEGATIVE).performClick());
+        });
     }
     private static void mainAction(Runnable action) throws Exception {
         final var handler=new android.os.Handler(android.os.Looper.getMainLooper());final var task=new java.util.concurrent.FutureTask<Void>(action,null);

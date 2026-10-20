@@ -58,7 +58,25 @@ LEGACY_INPUT = """Input Dispatcher State:
 """
 
 
+# Exact owned API30 dispatcher excerpt; no responsiveness field is fabricated.
+WRAPPED_MODERN_INPUT = (Path(__file__).with_name("fixtures") / "input-api30-wrapped-modern.txt").read_text()
+
+
 class HealthTest(unittest.TestCase):
+    def test_event_log_detects_anr_even_when_lastanr_reports_none(self):
+        event = '--------- beginning of events\nI/am_anr  (  631): [0,898,com.android.systemui,550026765,executing service]\n'
+        self.assertEqual('ready', health.classify(NO_ANR, INPUT)[0])
+        self.assertEqual('failed', health.classify_anr_events(event)[0])
+
+    def test_empty_or_header_only_successful_event_snapshot_is_clear(self):
+        for text in ('', '\n', '--------- beginning of events\n'):
+            self.assertEqual('ready', health.classify_anr_events(text)[0])
+
+    def test_event_log_unavailable_or_unknown_output_cannot_pass(self):
+        for text in ('Permission denied', 'logcat: am_anr unavailable', '--------- beginning of unknown',
+                     'I/am_anr: missing original event structure', 'I/Other(631): [0,898]'):
+            self.assertEqual('waiting', health.classify_anr_events(text)[0])
+
     def test_healthy_application_window(self):
         self.assertEqual("ready", health.classify(NO_ANR, INPUT)[0])
 
@@ -75,6 +93,48 @@ class HealthTest(unittest.TestCase):
                             (NO_ANR, INPUT.replace("abc com.example.home/.Home", "Application Not Responding: com.android.systemui"))]:
             with self.subTest(anr=anr, inputs=inputs):
                 self.assertEqual("waiting", health.classify(anr, inputs)[0])
+
+    def test_actual_api30_wrapped_modern_requires_original_responsive_channel(self):
+        state, reason = health.classify(NO_ANR, WRAPPED_MODERN_INPUT)
+        self.assertEqual('ready', state)
+        self.assertIn('wrapped modern responsive/drained channel', reason)
+        self.assertEqual('failed', health.classify('ACTIVITY MANAGER LAST ANR\nProcess: systemui', WRAPPED_MODERN_INPUT)[0])
+
+    def test_api30_wrapped_modern_identity_flags_channel_and_queues_cannot_be_borrowed(self):
+        import re
+        raw = WRAPPED_MODERN_INPUT
+        focus = re.search(r"^    displayId=0, name='(Window\{[^']+\})'$", raw, re.M)[1]
+        window = next(line for line in raw.splitlines(True) if "name='" + focus + "', displayId=0" in line)
+        identity = re.fullmatch(r"Window\{([\da-f]+) u0 ([\w.]+/[\w.$]+)\}", focus)
+        name = identity[1] + ' ' + identity[2] + ' (server)'
+        channel = next(line for line in raw.splitlines(True) if "channelName='" + name + "'" in line)
+        mutations = [raw.replace('FocusedDisplayId: 0', 'FocusedDisplayId: 1'),
+                     raw.replace('PendingEvent: <none>', 'PendingEvent: key'),
+                     raw.replace('InboundQueue: <empty>', 'InboundQueue: key'),
+                     raw.replace('DispatchEnabled: true', 'DispatchEnabled: false'),
+                     raw.replace('DispatchFrozen: false', 'DispatchFrozen: true'),
+                     raw.replace('DispatchEnabled: true', 'DispatchEnabled: true\n  DispatchEnabled: false'),
+                     raw.replace("    displayId=0, name='" + focus + "'", "    displayId=1, name='" + focus + "'", 1),
+                     raw.replace("    displayId=0, name='" + focus + "'", ("    displayId=0, name='" + focus + "'\n") * 2, 1),
+                     raw.replace(window, window + window), raw.replace('  Display: 0\n', '  Display: 1\n', 1),
+                     raw.replace(channel, ''), raw.replace(channel, channel + channel),
+                     raw.replace(channel, channel.replace('responsive=true', 'responsive=false')),
+                     raw.replace(channel, channel.replace('responsive=true', 'responsive=true, responsive=false')),
+                     raw.replace(channel, channel.replace('status=NORMAL', 'status=BROKEN')),
+                     raw.replace(channel, channel.replace('monitor=false', 'monitor=true')),
+                     raw.replace(channel, channel.replace("windowName='" + name, "windowName='wrong "+name)),
+                     raw.replace(channel, channel.replace("channelName='" + name, "channelName='wrong "+name)),
+                     raw.replace(channel + '      OutboundQueue: <empty>', channel + '      OutboundQueue: pending'),
+                     raw.replace(channel + '      OutboundQueue: <empty>\n      WaitQueue: <empty>',
+                                 channel + '      OutboundQueue: <empty>\n      WaitQueue: pending')]
+        for before, after in [('paused=false','paused=true'), ('hasFocus=true','hasFocus=false'),
+                              ('visible=true','visible=false'), ('canReceiveKeys=true','canReceiveKeys=false'),
+                              ('displayId=0','displayId=1'), ('visible=true','visible=true, visible=false')]:
+            mutations.append(raw.replace(window, window.replace(before, after)))
+        for mutated in mutations:
+            with self.subTest(mutated=mutated):
+                self.assertNotEqual(raw, mutated)
+                self.assertEqual('waiting', health.classify(NO_ANR, mutated)[0])
 
     def test_actual_legacy_schema_has_positive_drained_acknowledgement(self):
         self.assertNotIn('responsive=', LEGACY_INPUT)

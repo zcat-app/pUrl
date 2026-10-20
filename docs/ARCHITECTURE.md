@@ -4,6 +4,109 @@ Detailed reference consolidated from the previous Claude guide and checked again
 source during agent setup on 2026-10-01. Shared working instructions live in
 [AGENTS.md](../AGENTS.md); read the relevant sections here for subsystem changes.
 Behavior descriptions reflect the current implementation, not device verification.
+On2026-10-19 the user selected P-053's DNS warning fallback: retain the stock
+viewer and user's existing VPN, make the measured Tor/I2P DNS-hint limitation clear,
+and keep B-13's passive VPN observation separate from DNS Not tested. No production
+VPN, engine/isolation migration or active leak-test endpoint is selected. Ordinary
+Direct DNS is expected network behavior; a hint outside the selected Tor/I2P route
+is a separate exposure. The warning wording now explicitly allows possible external
+VPN protection without claiming that this session was verified. Current four-locale
+ordinary status/notice checks and the large-font/landscape layout check pass in
+their recorded API30/36 cells; they establish presentation, not DNS/VPN protection.
+The VPN diagnostics below remain scoped historical investigation evidence.
+The subsequent user-authorized narrow DNS-prefetch investigation is excluded in
+`app/src/dnsPrefetch/` and adds no shipping response filter. Its bounded source-range
+HTML patch removed ordinary static-hint queries in scoped API36 observations,
+but DOM/write/innerHTML/srcdoc/Link-header hints still emitted outside DNS. Both
+Android trials failed final fixture health after rejecting the Google Autofill
+endpoint during controlled Tor form cases, including the unfiltered baseline.
+All finite page/security assertions reached passing receipts, but neither trial
+is an admitted privacy/compatibility pass. No endpoint forwarding or payload
+observation is claimed. Keep the warning; see
+[the negative investigation record](verification/P-053-dns-prefetch-suppression.md).
+The excluded P-053 `dnsVpn` overlay is an explicitly approved disposable-emulator
+feasibility trial, admitted only by `test-dns-vpn.init.gradle` and the `--dns-vpn`/
+`--dns-vpn-i2p-admission`/`--dns-vpn-i2p-bootstrap` runner modes.
+Its [scoped Direct/resolver evidence](verification/P-053-dns-vpn-feasibility.md)
+does not enable a production VPN or establish all-DNS protection.
+The separately approved excluded `dnsSeed`/`test-dns-seed.init.gradle` and
+`--dns-vpn-i2p-seed` mode source-pin original Controller/Service/counted TLS copies.
+One original authenticated worker/fetch capability resolves only the fixed seed on
+its captured pre-TUN Network. Scoped fresh bootstrap/real-page/Stop passed on API30
+and API36; the complete functional hint+bootstrap case passed only on API36/WebView133
+(API30/WebView83 lacked a positive hint receipt). Actual query ownership/cleanup,
+network loss/revoke/crash gaps and production VPN/B-13 approval remain open.
+The separate explicit `PURL_DNS_SEED_OBSERVATION=1` option uses a bounded launch-owned
+host tracer and independent outside controls. API30 captured original fresh seed
+questions inside its worker window; the missing WebView83 hint receipt remains a
+failed gate. API36 expanded-trace boot timed out before instrumentation. Original
+host forwarding identities/retirement are distinct from guest UID/netd ownership;
+component success or packet silence cannot complete production DNS acceptance.
+The separate `archiveCapture` androidTest-only overlay measures native MHT output
+ownership through `test-archive-capture.init.gradle`/`--archive-capture`; it does
+not enable production I2P archiving.
+It now exercises the production-source `ArchiveNativeCapture` pipe primitive.
+The approved minimum is now Android11/API30. The primitive configures its
+already-owned descriptors with public Os.fcntlInt; the temporary API26 JNI pipe
+adapter was removed. Descriptor lifetime stays with the original collector.
+The Activity now captures and parses bounded bytes before opening the save picker,
+retains only a sealed one-use receipt across recreation, and copies those bytes
+on its result. Import and export staging share the finite ownership registry;
+content exports publish the original immutable file only after transfer readers
+close. The ordinary Direct/scripts-off capture/rotation/provider/export/offline-reopen
+case and the full15-method ordinary archive-transfer/lifecycle class passed on
+API30/x86_64/4KiB/WebView83. Held-callback failures are controlled fixtures. The
+four-method actual native small/overflow/cancel/late-claim primitive trial also
+passed on that cell with original descriptor/writer retirement and normal cleanup.
+Shared capture now admits an I2P viewer only with its exact current renderer/native
+lease/route; these checks repeat at native dispatch. The opt-in ordinary
+`--i2p-archive` profile historically passed both real-network methods on that API30
+cell. Current-source revalidation now passes both methods: real-page capture of
+98362 bytes, recreation/background retirement, sealed export and exact offline
+reopening; and a separate144-byte local parent launching one real I2P child after
+original renderer/reader retirement, full Stop and explicit same-byte recovery.
+The captured MHT is not the child method's parent fixture. Earlier failed child
+attempts remain recorded in [scoped evidence](verification/P-053-i2p-archive.md).
+Full P-053 review and main integration remain open.
+Actual DocumentsUI/all-provider and additional runtime coverage are not established.
+The branch's archive-child handoff now distinguishes Direct/Tor/I2P explicitly
+through ArchiveChildRoute and the original bounded ArchiveOnlineActivity grant
+registry. I2P consumes an exact one-use component/destination entry ticket in the
+existing I2pVisitActivity; only its process-local object survives recreation, and
+Start/Load remain fresh explicit actions. Both ordinary snapshot and Raw parents
+reuse their renderer/native retirement and local recovery flow. This child extension
+has compiled and passed four JVM route cases and seven actual local grant/entry
+cases on the Android11 emulator, including one use, tampering, controlled expiry,
+shared capacity, recreation and cancelled/refused Start. See
+[scoped evidence](verification/P-053-archive-children.md). Actual ordinary parent
+WebView/reader retirement/native IDLE before the real child and exact offline
+recovery after Stop/recreation passed on API30. The later7-case local adverse class
+also passed pending Cancel/pause/recreate/close, controlled launch failure, actual
+proxy-clear completion ordering and four locales. Full13-case ordinary Library UI
+passed on that guest, including Raw->I2P local entry/cancelled Start, original Raw
+reader retirement/explicit same-byte recovery and existing Raw->Direct/raster/
+Keep/Delete checks, cold source labels and retired selection-row refusal. Current
+API36 Library13 passes; current API30 full13 was interrupted and remains partial,
+with both affected Raw label/child-reader singleton checks independently passing.
+Current API36 failed-clear quarantine/late-callback/local-recovery also passes.
+The independent current real capture/child cases also pass in their exact API30
+scope above. Full P-053 acceptance still requires review and integration.
+The selected P-053 debugger uses published OkHttp/shared pooling and both HTTP
+protocols under the approved running-clock B-12 contract. Actual API30 owned-I2P
+Stop, logical capacity, network loss, expiry warning/refusal, native form and
+subresource epoch/off-on cases pass with their recorded sources/artifacts and
+original retirement. Current paused-screen loss also passes, with a real
+noninteractive power event, original retirement, fresh-Start requirement and no
+replay. The current API36 real-I2P resource/epoch/Stop case also passes with
+original TLS/body, targeted stylesheet DROP, off/on without re-pause/replay,
+verified retirement and preserved identity/data. This is actual x86_64/4KiB with
+WebView133; it is not an all-provider/ABI or I2P HTTP2 claim. Current ordinary debugger13 passes on both API30/WebView83
+and API36/WebView133, with controlled adapters and actual WebViews. Those adjacent
+checks do not establish native Tor/I2P transport. The host fixture can explicitly
+reuse bounded public peer records through its existing initialized-netDb branch;
+this copies no Android identity/state and changes no Android bootstrap policy.
+See [debugger evidence](verification/P-053-debugger-resource-gate.md); full independent
+review and local integration remain gates.
 The [product specification](SPEC.md) defines intended behavior; [design notes](design/README.md)
 describe proposed changes. Existing defects described here do not override that contract.
 
@@ -229,9 +332,33 @@ establish DNS/Safe Browsing containment.
   process death loses the receipt and requires Import again, without automatic
   restoration of WebView history. A picker result before resume may wait for resume;
   active transfer pause/cancel/destroy suppresses stale navigation and feedback.
+  P-053 additionally supplies a distinct process-local sealed `Exported` receipt:
+  it consumes Ready without a renderer load, retaining the same immutable snapshot
+  and owner reservation. One transfer reader per export is prepared off main and
+  claimed separately from renderer attachment; retirement waits for that reader's
+  actual stream-finally release. Cancelled/untaken preparation is reclaimed by the
+  same cleanup owner. This ownership API is covered by JVM tests; capture/picker
+  integration and production I2P archive enablement remain unfinished.
+  The registry also supports an optional, separately locked export namespace
+  under private SavedWebArchives, sharing the same16 reservations and fixed
+  preparation/cleanup workers with cache imports. It can publish a sealed file
+  to that namespace's fixed parent only after original transfer leases clean up.
+  The session blocks new admissions during an atomic move of the same inode;
+  existing destination files are refused. Temporary abandonment cleanup never
+  scans the parent saved files. Application bootstrap and the Activity flow have
+  not yet selected this export namespace; current production export still follows
+  the older path below. Host filesystem regressions do not establish Android
+  external-filesystem or I2P/picker lifecycle support.
   Provider I/O cancellation remains best effort. Export retains the existing
   30-second WebView capture wait and private SavedWebArchives copy after successful
   content destination copy/close; file exports keep only the chosen destination.
+  P-053's label implementation adds only an immutable declared `sourceKind` to
+  `ArchiveDocument` from its already-parsed main-part Content-Location. HTML base
+  and outgoing anchors cannot supply the source; standalone HTML/missing origin
+  stays Unknown. Ordinary/Raw opening displays that declared category separately
+  from Offline snapshot. No payload, provider, parsing admission, route or journal
+  changes are needed for this projection. Actual capture/reopen and UI evidence
+  remain pending in the P-053 ticket.
 - **Archive document policy (P-035).** Imported pages always have scripts and DOM
   storage off, images enabled independently of browsing preferences, native network
   loads blocked, and file/content subresources refused. Interception permits only
@@ -457,6 +584,61 @@ Workload handles are not authenticated browser document identities: late callbac
 admitted after replacement and page-start/finish provenance remain outside this
 boundary. Local archive handling still follows its existing path.
 
+P-053's explicitly amended I2P debugger uses the published client with shared
+HTTP1/HTTP2 connections. Each original Handle captures the enabled epoch before
+its first checkpoint; later enablement cannot pause old admissions. A controller-
+owned sixteen-slot logical budget spans renderers and old-generation app cleanup.
+The original scope releases a charge only after producer exit, any later retained-
+response body binding exits and actual owned Call cancellation/body closure;
+uncertain or blocked disposal retains it. This
+is app-owned request accounting, not a bound on shared OkHttp internals or proof
+that a connection pool/task has retired.
+
+Read-only worker connection observations travel in the existing authenticated
+status receipt, bounded to sixteen rows and aged against elapsedRealtime. Actual
+published public Call/Connection/socket events select the original accepted local
+port and sticky worker incarnation. First binding requires a row strictly newer
+than actual acquisition, preventing a cached old-port row from selecting time.
+Shared traffic can refresh idle time; connection-active and existing session/
+generation clocks continue running. A UI-only callback displays these actual
+remaining intervals and the earliest observed limit, emphasizes the final15s and
+updates an open long-wait prompt. Missing/stale timing stays unavailable; valid
+applicable time is required before a response pause. A countdown never chooses a
+debugger action. Actual body-read failure reports unavailable/possible expiry
+without reconnecting or replaying; stale timing after STEP is not failure proof.
+Native forms retain consent and pre-send-only inspection, with no invented native
+connection/response observation. Direct/Tor behavior is unchanged.
+
+The provisional I2P Controller now separates route revocation from actual WebView
+destruction and client disposal. Successful destruction captures the original
+client in an `I2pClientDisposals.Task`. One dedicated bounded worker performs
+dispatcher cancellation and idle-pool eviction off main, separately from Stop
+commands and kernel/writer observations. The scheduler scans the existing owned
+renderer map, allowing one job/main completion at a time without an extra request
+queue. Exact successful main-thread completion releases only that renderer's
+member/session; worker failure/rejection, lost delivery or uncertain completion
+retains ownership and blocks native retirement. Pending/blocked disposal never
+claims proxy clear, native worker retirement or debugger-handle refund. This
+correction has focused host evidence and actual original-worker API30 Stop,
+network-loss, screen-off, expiry, capacity, form and resource/epoch checks. Exact
+ordinary debugger13 and native-form26 classes pass on both API30 and API36 in
+their recorded provider branches. The separately executed current API36 owned-I2P
+TLS/resource/epoch/Stop case now passes97.310s with original process retirement,
+retained stored identity/names and unchanged read-only base userdata. Its host uses
+the closed owned passing server's normal identity/config and bounded public cache;
+no Android data or transport clocks are substituted.
+
+P-053 is locally squash-integrated into main. The current ordinary build
+passes1240 JVM methods, lint and diagnostic exclusion. Actual API30/36 TLS
+metadata/shared-H2 component checks retain their separate source/artifact scope.
+Final independent round1 required corrected I2P Details capability text and
+redirect-timing composition checks. Those corrections now have scoped API30/36
+production-viewer TLS/debugger/retained-response and four-locale Details evidence;
+controlled socket-bound timing tables are separate from actual worker-clock proof.
+Production Java is unchanged since round1. Fresh-context Astra/high round2
+approved all five selected areas, and local integration is verified. No push or
+distribution admission is implied. See P-053 for the acceptance map and preserved failures.
+
 The response adapter preserves a nonblank ASCII reason phrase and substitutes
 `HTTP response` when it is absent, blank or non-ASCII. HTTP/2 supplies no reason
 phrase, while Android WebResourceResponse requires one. The fallback changes only
@@ -674,6 +856,15 @@ production Start/Visit and earlier intermittent data stress failures remain open
   targets the original identity. `BookmarkUrlValidator` checks HTTP(S), host syntax
   and port locally, including Unicode DNS and IPv4/IPv6, while stored/copied/opened
   strings retain their entered form. Last-save timestamps change on successful Save.
+  P-053 uses `DestinationLabels` over the existing `ViewerDestination.Kind` for
+  bookmark rows, live URL drafts and native archive Links. Draft labels change
+  locally with the actual parsed host and announce only a category change; they
+  save/start nothing. Web remains Web even with Tor selected. Bookmark schema1,
+  atomic edits and transfer fields remain unchanged. The ordinary viewer reuses
+  its onion entry confirmation before the controller's first start even with the
+  global Tor preference on; `TorController.hasStarted` is an existing-owner startup
+  observation, not readiness or permission to restart. Current native lease and
+  route checks still govern every request. Device verification is recorded in P-053.
   See [D-2](SPEC.md#d-2-bookmark-editing) and [P-037](plan/tickets/P-037-bookmark-editing.md).
   The address-book transfer button launches non-exported `BookmarkTransferActivity`.
   `BookmarkTransferCoordinator` owns one no-queue background worker, application
@@ -900,6 +1091,13 @@ text and unambiguous PNG/JPEG candidates. `SelectedPostDraft` starts empty and o
 explicit native ranges, text edits, image choices, metadata and record ordering.
 Every edit invalidates the prior generation. Optional metadata starts absent.
 There is no live DOM, platform/account visit or missing-resource fetch.
+Rows binds and selection-control callbacks require the Activity's exact current
+adapter, current UI mode and original draft/count/edit shape. Retired layout binds
+clear their holder without indexing a replacement draft; retained buttons cannot
+remove or reorder that replacement. Ordinary text edits keep their current rows.
+Non-selection controls match the existing operation generation and UI mode,
+allowing an original Cancel through progress redraws while rejecting a replacement
+operation; progress alone does not revoke that action.
 
 `OwnedLibraryClient` uses typed byte-only commands on the original serialized
 `OwnedContentService` owner. `OwnedLibrary` verifies complete immutable bytes before
@@ -911,6 +1109,25 @@ readers/actors retire. Source and intermediate stages retire as soon as their la
 owned user closes. The composer scrubs/closes its borrowed source copy after exact
 storage completion and before native derivation; keeping that copy through decode
 would exceed the common cap for the maximum image. Kept items are listed and reopened through fresh verified reads.
+
+P-053's provisional Library rows append Offline snapshot and a separately declared
+Web/Onion/I2P or Unknown source for Raw pages. `LibrarySourceProjection` retains
+only a bounded enum/status map bound to exact item id/kind/length/digest; it has
+no URL, durable index, historical settings or routing authority. The original
+Library worker reads verified bytes and uses the same `ArchiveDocument` parser
+as Raw preview, one item at a time. Exact Keep may seed its existing parsed enum.
+A128KiB original UI-memory reservation covers at most128 old/new metadata entries;
+each new parse keeps the existing conservative8MiB+5*length/64MiB admission.
+Known optional capacity refusal or parse failure displays Source unavailable,
+distinct from successfully parsed Unknown. Storage/integrity/cleanup failures
+remain refusals. Only explicit Reload retries unavailable entries; cancellation
+refreshes metadata without new payload reads. Original reservations close after
+actual resources retire, before the original client closes. Selected-post
+attribution stays inert. Cold-list/locale/recreation/Reload and the complete13-case
+Library class pass on API30/x86_64/4KiB/WebView83. Broader source-label adverse,
+other-provider and full adjacent acceptance remain open. The same13-method class
+also passes on API36/x86_64/4KiB/WebView133 with the same ordinary APKs; this is
+Library evidence, not an original-I2P TLS/debugger/DNS composition claim.
 
 `AndroidOwnedRasterWorker` and isolated `OwnedRasterService` exchange bounded copied
 frames with exact original job/generation/source/copy/output and Binder/PID/UID/
@@ -942,7 +1159,7 @@ absence, original unbind, cleared owned arenas and a synchronous original parent
 callback precede worker quota release. Unsupported identity/native admission refuses
 visibly; API26's observed unreadable boot identity is not a successful feature cell.
 The private Library additionally requires API28's complete-image decoder before
-irreversible main confinement; the application minimum remains26.
+irreversible main confinement; the application minimum is now30 under the approved P-053 change.
 
 Journal v9 adds explicit foreign-main UI holders over v8 product-publication and
 no-descendant provenance, preserving older format/recovery rules. Main installs the

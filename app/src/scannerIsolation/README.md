@@ -14,7 +14,7 @@ The single method is
 `crypto.crab.app.purl.scannerisolation.ScannerIsolationTest#descriptorsPathsScratchAndNumericNetworkAreMeasured`.
 Build through `scripts/test-scanner-isolation.init.gradle` with
 `-PpurlScannerIsolation=true`, then use instrumentation arguments
-`purlScannerIsolation=true` and `purlScannerIsolationExpectedSdk=26` (or `36` for the
+`purlScannerIsolation=true` and `purlScannerIsolationExpectedSdk=30` (or `36` for the
 second cell). The root resource-aware runner owns the actual Gradle/device invocation.
 Log tag: `PurlScannerIsolation`. It emits status/errno/class/identity facts only,
 never fixture bytes, pathname, network marker or URL. Host runner logs/XML retain

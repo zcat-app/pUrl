@@ -109,7 +109,7 @@ public class ViewerRouteOwnershipDeviceTest {
 
     @Test public void actualProviderCapabilityControlsOnlineAdmission() throws Exception {
         String selected=InstrumentationRegistry.getArguments().getString("purlExpectedSdk");
-        assertTrue("The provider admission measurement requires exact API26 or API36", "26".equals(selected) || "36".equals(selected));
+        assertTrue("The provider admission measurement requires exact API30 or API36", "30".equals(selected) || "36".equals(selected));
         assertEquals("Actual SDK must match selected provider cell",Integer.parseInt(selected),android.os.Build.VERSION.SDK_INT);
         assertNull("Actual provider measurement uses no controlled Tor fixture",tor);
         assertFalse(SharedPreferencesUtils.isAppUseTor(context));
@@ -160,14 +160,17 @@ public class ViewerRouteOwnershipDeviceTest {
     @Test public void actualOnionOverrideCancelFinishesWithoutFreshTorBootstrapOrDestinationRequest() throws Exception {
         for (String language:new String[]{"en","cs","es","ru"}) {
             assertTrue(SharedPreferencesUtils.setAppLanguage(context,language));
-            actualOnionOverrideCancelInCurrentLocale();
+            for (boolean preference : new boolean[]{false,true}) {
+                assertTrue(SharedPreferencesUtils.setAppUseTor(context,preference));
+                actualOnionOverrideCancelInCurrentLocale(preference);
+            }
         }
     }
-    private void actualOnionOverrideCancelInCurrentLocale() throws Exception {
+    private void actualOnionOverrideCancelInCurrentLocale(boolean preference) throws Exception {
         assertFalse("This acceptance cell requires actual native service absent in a fresh process",
                 crypto.crab.app.purl.tor.TorActivity.isServiceRunning(context, org.torproject.jni.TorService.class));
         assertNotNull("Actual service inventory must be available",context.getSystemService(Context.ACTIVITY_SERVICE));
-        assertFalse("Ordinary route starts Direct",SharedPreferencesUtils.isAppUseTor(context));
+        assertEquals("Requested ordinary route preference",preference,SharedPreferencesUtils.isAppUseTor(context));
         assertNull("No synthetic Tor controller is installed by this method",tor);
         final var controller=crypto.crab.app.purl.tor.TorController.get(context);
         final Field started=crypto.crab.app.purl.tor.TorController.class.getDeclaredField("started"); started.setAccessible(true);
@@ -233,7 +236,7 @@ public class ViewerRouteOwnershipDeviceTest {
             assertFalse("Cancel cannot start a delayed native Tor service",bootstrapped.getAsBoolean());
             assertFalse(crypto.crab.app.purl.tor.TorActivity.isServiceRunning(context,org.torproject.jni.TorService.class));
             assertSame(initial,controller.snapshot());
-            assertFalse("Cancel retains the global Direct preference",SharedPreferencesUtils.isAppUseTor(context));
+            assertEquals("Cancel retains the global route preference",preference,SharedPreferencesUtils.isAppUseTor(context));
             assertFalse(SharedPreferencesUtils.isAppUseJavascript(context));
             assertFalse(SharedPreferencesUtils.isAppUseSafeBrowsing(context));
             assertEquals(0,destinationRequests.get()); assertEquals(0,origin.connections.get());
@@ -568,6 +571,11 @@ public class ViewerRouteOwnershipDeviceTest {
     }
 
     @Test public void torPrivacyNoticeIsReachableWithScriptsOffAndChoicePendingAndHiddenInDirect() throws Exception {
+        assertEquals("The positive script-choice notice check requires explicit SDK36", "36",
+                InstrumentationRegistry.getArguments().getString("purlExpectedSdk"));
+        assertEquals("Actual SDK must match the selected notice cell",36,android.os.Build.VERSION.SDK_INT);
+        android.util.Log.i("P053PrivacyNotice","sdk="+android.os.Build.VERSION.SDK_INT+",abi="+android.os.Build.SUPPORTED_ABIS[0]
+                +",is64Bit="+android.os.Process.is64Bit()+",page="+android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE)+",hardware="+android.os.Build.HARDWARE);
         requireProvider(); controlledTor();
         for(String language:new String[]{"en","cs","es","ru"}) {
             assertTrue(SharedPreferencesUtils.setAppLanguage(context,language)); SharedPreferencesUtils.setAppUseJavascript(context,false);
@@ -600,6 +608,7 @@ public class ViewerRouteOwnershipDeviceTest {
         closeScenario(viewer); await(() -> onMainRead(() -> coordinator.availability()==NativeFormProxyCoordinator.Availability.IDLE),"Tor notice owner drains");
         SharedPreferencesUtils.setAppUseJavascript(context,false); final var direct=launch(false,"/two"); rendered(direct,"two");
         BoundedActivityAction.onActivity(direct,a -> assertPrivacyNotice(a,false));
+        android.util.Log.i("P053PrivacyNotice","completed=en,cs,es,ru;scripts=off,pending,on;direct=hidden");
     }
 
     private static boolean brokerStopped(NativeRouteBroker broker) {

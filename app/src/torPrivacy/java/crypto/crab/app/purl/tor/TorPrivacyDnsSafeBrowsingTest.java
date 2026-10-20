@@ -201,6 +201,217 @@ public class TorPrivacyDnsSafeBrowsingTest {
         }
     }
 
+    /** Hint-only suffix observation: radio positives are admitted offline, never inferred here. */
+    @Test public void investigateSpecialSuffixDnsHintsWithCalibratedControls() throws Exception {
+        optIn();
+        final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        final boolean oldTor = SharedPreferencesUtils.isAppUseTor(context), oldJs = SharedPreferencesUtils.isAppUseJavascript(context),
+                oldSafe = SharedPreferencesUtils.isAppUseSafeBrowsing(context);
+        final Field directField = TorUtils.class.getDeclaredField("httpClientNoTor"); directField.setAccessible(true);
+        final var oldDirect = directField.get(null);
+        final var receivedBodies = new java.util.concurrent.ConcurrentHashMap<String, String>();
+        final var receivedHeaders = new java.util.concurrent.ConcurrentHashMap<String, String>();
+        final var proxyDns = new AtomicInteger();
+        OkHttpClient direct = null, proxy = null;
+        try {
+            assertEquals("Selected actual SDK", 36, android.os.Build.VERSION.SDK_INT);
+            assertEquals("Selected actual ABI", "x86_64", android.os.Build.SUPPORTED_ABIS[0]);
+            assertTrue("Selected actual process", android.os.Process.is64Bit());
+            assertEquals("Selected actual page size", 4096L, android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE));
+            assertTrue("Optional fixture overlay required", context.getResources().getIdentifier(
+                    "p041_fixture_network_security", "xml", context.getPackageName()) != 0);
+            assertTrue("Owned fixture cleartext required", android.security.NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("localhost"));
+            assertFalse("Ordinary cleartext denial retained", android.security.NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("example.com"));
+            assertTrue("Required native route feature", androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.PROXY_OVERRIDE));
+            assertTrue("Required Tor script containment feature", androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT));
+            final var provider = WebView.getCurrentWebViewPackage(); assertNotNull("Actual provider required", provider);
+            emit(new JSONObject().put("event", "special_hint_identity").put("sdk", android.os.Build.VERSION.SDK_INT)
+                    .put("abi", android.os.Build.SUPPORTED_ABIS[0]).put("process_page_size", 4096)
+                    .put("provider", provider.packageName).put("provider_version", provider.versionName)
+                    .put("proxy_supported", 1).put("document_start_supported", 1).put("fixture_cleartext_overlay", 1)
+                    .put("native_circuit_verified", 0).put("expected_cells", 12));
+            try (final var fixture = new HttpPrivacyFixture()) {
+                final okhttp3.Interceptor guard = chain -> {
+                    final var url = chain.request().url();
+                    if (!url.scheme().equals("http") || url.port() != fixture.destinationPort() || !(url.host().equals("localhost")
+                            || url.host().equals("127.0.0.1") || url.host().equals("control.purl.invalid")))
+                        throw new java.io.IOException("Special hint probe forbids destination requests");
+                    return chain.proceed(chain.request());
+                };
+                final okhttp3.Interceptor receipt = chain -> {
+                    final var response = chain.proceed(chain.request());
+                    final String path = chain.request().url().encodedPath();
+                    if (path.startsWith("/hint-")) {
+                        assertEquals("Actual fixture response", 200, response.code());
+                        receivedBodies.put(path, response.peekBody(2048).string());
+                        final String policy = WebResponseUtils.responseHeaders(response.headers()).get("X-DNS-Prefetch-Control");
+                        receivedHeaders.put(path, policy == null ? "absent" : policy);
+                    }
+                    return response;
+                };
+                direct = boundedClient(TorUtils.getHttpClient(false)).addInterceptor(guard).addNetworkInterceptor(receipt).build();
+                proxy = boundedClient(TorUtils.createTorClient(fixture.endpoint())).addInterceptor(guard).addNetworkInterceptor(receipt)
+                        .dns(host -> { proxyDns.incrementAndGet(); throw new UnknownHostException("Controlled SOCKS forbids local DNS"); }).build();
+                directField.set(null, direct);
+                try (final var response = direct.newCall(new Request.Builder().url(fixture.url("/control")).build()).execute()) {
+                    assertEquals(200, response.code()); assertEquals("p041-ok", response.body().string());
+                }
+                try (final var response = proxy.newCall(new Request.Builder().url(fixture.domainUrl("control.purl.invalid", "/control")).build()).execute()) {
+                    assertEquals(200, response.code()); assertEquals("p041-ok", response.body().string());
+                }
+                assertTrue("Actual direct HTTP control", fixture.count("direct_control") > 0);
+                assertTrue("Actual SOCKS domain HTTP control", fixture.count("socks_reserved_domain") > 0 && fixture.count("proxied_control") > 0);
+                assertEquals("SOCKS control did not resolve locally", 0, proxyDns.get());
+                emit(new JSONObject().put("event", "special_hint_transport_controls").put("direct_http", 1).put("socks_domain_http", 1));
+                specialHintCalibration("calibrationbefore");
+                final var selectedProxy = proxy;
+                try (final var controller = new TorFixtureController(fixture.endpoint(), ignored -> selectedProxy)) {
+                    SharedPreferencesUtils.setAppUseSafeBrowsing(context, false);
+                    int completed = 0;
+                    for (final boolean tor : new boolean[]{false, true}) {
+                        for (final boolean staticHint : new boolean[]{true, false}) {
+                            for (final String suffix : new String[]{"ordinary", "onion", "i2p"}) {
+                                final String route = tor ? "tor" : "direct";
+                                final String cell = route + (staticHint ? "static" : "dynamic") + suffix;
+                                final String stem = "p041-" + cell + "-" + Long.toHexString(SystemClock.elapsedRealtimeNanos());
+                                final String host = stem + (suffix.equals("ordinary") ? ".example.com" : suffix.equals("onion")
+                                        ? ".aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaam2dqd.onion" : ".p049.i2p");
+                                final var kind = crypto.crab.app.purl.utils.ViewerDestination.classifyHost(host).kind();
+                                assertEquals("Local hint suffix classification", suffix.equals("ordinary")
+                                        ? crypto.crab.app.purl.utils.ViewerDestination.Kind.ORDINARY : suffix.equals("onion")
+                                        ? crypto.crab.app.purl.utils.ViewerDestination.Kind.ONION : crypto.crab.app.purl.utils.ViewerDestination.Kind.UNSUPPORTED_I2P, kind);
+                                final String path = "/hint-" + cell.replace("2", "two");
+                                fixture.approveHintHostname(host); fixture.registerHintDocument(path, host, staticHint, false);
+                                final String expectedBody = "<!doctype html><html><head><title>p041-page</title>"
+                                        + (staticHint ? "<link rel='dns-prefetch' href='//" + host + "'>" : "")
+                                        + "</head><body>Controlled hint fixture</body></html>";
+                                SharedPreferencesUtils.setAppUseTor(context, tor);
+                                SharedPreferencesUtils.setAppUseJavascript(context, !staticHint);
+                                final var before = fixture.snapshot(); final long started = SystemClock.elapsedRealtime();
+                                boundary(route, cell, "start", host);
+                                final var retiredLease = new AtomicReference<crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator.RouteLease>();
+                                try (final var viewer = new Viewer(ActivityScenario.launch(new Intent(context, WebActivity.class)
+                                        .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, fixture.url(path))))) {
+                                    if (tor && !staticHint) specialHintScriptChoice(viewer.scenario);
+                                    awaitPage(viewer.scenario);
+                                    assertEquals("Actual complete synthetic document received", expectedBody, receivedBodies.get(path));
+                                    assertEquals("Actual absent hint response policy", "absent", receivedHeaders.get(path));
+                                    final var pinned = new AtomicReference<WebView>(); final var client = new AtomicReference<WebViewClient>();
+                                    final var lease = new AtomicReference<crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator.RouteLease>();
+                                    BoundedActivityAction.onActivity(viewer.scenario, activity -> {
+                                        pinned.set(web(activity)); client.set(web(activity).getWebViewClient());
+                                        lease.set((crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator.RouteLease)
+                                                specialHintField(specialHintField(activity, "renderer"), "lease"));
+                                    });
+                                    assertNotNull("Actual production client", client.get()); assertNotNull("Actual renderer lease", lease.get());
+                                    retiredLease.set(lease.get());
+                                    specialHintViewerReceipt(viewer.scenario, controller.controller(), tor, !staticHint, pinned.get(), client.get(), lease.get());
+                                    if (!staticHint) {
+                                        final String state = evaluate(viewer.scenario, "var l=document.createElement('link');l.rel='dns-prefetch';l.href='//"
+                                                + host + "';document.head.appendChild(l);JSON.stringify({created:1,rel_supported:l.relList.supports('dns-prefetch')?1:0})");
+                                        final var invocation = new JSONObject((String)new JSONTokener(state).nextValue());
+                                        assertEquals("Actual hint insertion", 1, invocation.getInt("created"));
+                                        assertEquals("Advertised dynamic hint support", 1, invocation.getInt("rel_supported"));
+                                    }
+                                    SystemClock.sleep(2000);
+                                    final var actual = specialHintViewerReceipt(viewer.scenario, controller.controller(), tor, !staticHint, pinned.get(), client.get(), lease.get());
+                                    final String channel = tor ? "proxied" : "direct";
+                                    assertTrue("Exact fixture document reached selected channel", fixture.count(channel + "_" + path.substring(1).replace('-', '_'))
+                                            > before.getOrDefault(channel + "_" + path.substring(1).replace('-', '_'), 0));
+                                    if (tor) assertEquals("Tor document caused no direct HTTP", before.getOrDefault("direct_http", 0).intValue(), fixture.count("direct_http"));
+                                    assertEquals("Tor selected client caused no local DNS", 0, proxyDns.get());
+                                    emit(new JSONObject().put("event", "special_suffix_dns_hint").put("cell", cell).put("route", route)
+                                            .put("host", host).put("suffix", suffix).put("static_hint", staticHint ? 1 : 0)
+                                            .put("actual", actual).put("actual_adapter_response_policy", receivedHeaders.get(path))
+                                            .put("exact_document_received", 1).put("fixture_delta", delta(fixture, before))
+                                            .put("post_commit_observation_ms", 2000).put("elapsed_ms", SystemClock.elapsedRealtime() - started)
+                                            .put("invocation_not_resolution_proof", 1).put("radio_positive_admission_pending", 1));
+                                    boundary(route, cell, "end", host);
+                                }
+                                assertNotNull("Actual retired renderer lease receipt", retiredLease.get());
+                                assertFalse("Finished renderer released its lease", retiredLease.get().isCurrent());
+                                fixture.assertHealthy(); completed++;
+                            }
+                        }
+                    }
+                    assertEquals("Exact completed hint cells", 12, completed);
+                }
+                specialHintCalibration("calibrationafter"); fixture.assertHealthy();
+            }
+        } finally {
+            directField.set(null, oldDirect); closeClient(direct); closeClient(proxy);
+            SharedPreferencesUtils.setAppUseTor(context, oldTor); SharedPreferencesUtils.setAppUseJavascript(context, oldJs);
+            SharedPreferencesUtils.setAppUseSafeBrowsing(context, oldSafe);
+        }
+    }
+
+    private static void specialHintCalibration(final String label) throws Exception {
+        final String host = hostname(label); boundary("direct", label, "start", host);
+        final var task = new FutureTask<Boolean>(() -> { try { InetAddress.getAllByName(host); return true; } catch (UnknownHostException expected) { return false; } });
+        final var thread = new Thread(task, "purl-special-hint-calibration"); thread.setDaemon(true); thread.start();
+        try {
+            final boolean resolved = task.get(7, TimeUnit.SECONDS);
+            emit(new JSONObject().put("event", "special_hint_calibration").put("host", host).put("resolved", resolved ? 1 : 0)
+                    .put("lookup_return_not_capture_positive", 1));
+            boundary("direct", label, "end", host);
+        } finally {
+            task.cancel(true); thread.join(1000);
+            assertFalse("Calibration worker retired", thread.isAlive());
+        }
+    }
+
+    private static void specialHintScriptChoice(final ActivityScenario<WebActivity> scenario) {
+        final long deadline = SystemClock.elapsedRealtime() + 5000; final var chosen = new AtomicInteger();
+        while (chosen.get() == 0 && SystemClock.elapsedRealtime() < deadline) {
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final var dialog = (androidx.appcompat.app.AlertDialog) specialHintField(activity, "torJavaScriptDialog");
+                if (dialog != null && dialog.isShowing()) {
+                    final var button = dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
+                    assertNotNull("Explicit script choice button", button);
+                    assertEquals(activity.getString(R.string.tor_javascript_continue), button.getText().toString());
+                    assertTrue("Explicit script choice activated", button.performClick()); chosen.set(1);
+                }
+            });
+            if (chosen.get() == 0) SystemClock.sleep(50);
+        }
+        assertEquals("Bounded actual script choice", 1, chosen.get());
+    }
+
+    private static Object specialHintField(final Object owner, final String name) {
+        try { final var field = owner.getClass().getDeclaredField(name); field.setAccessible(true); return field.get(owner); }
+        catch (ReflectiveOperationException failure) { throw new AssertionError("Production hint probe field unavailable: " + name, failure); }
+    }
+
+    private static JSONObject specialHintViewerReceipt(final ActivityScenario<WebActivity> scenario, final TorController controller,
+                                                       final boolean tor, final boolean scripts, final WebView pinned,
+                                                       final WebViewClient client, final crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator.RouteLease lease) {
+        final var state = new AtomicReference<JSONObject>();
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            assertSame("Actual renderer unchanged", pinned, web(activity));
+            assertSame("Actual production client unchanged", client, pinned.getWebViewClient());
+            assertSame("Actual lease unchanged", lease, specialHintField(specialHintField(activity, "renderer"), "lease"));
+            assertTrue("Actual native route remains current", lease.isCurrent());
+            assertEquals("Actual fixed route", tor ? crypto.crab.app.purl.ui.web.NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION
+                    : crypto.crab.app.purl.ui.web.NativeRouteIdentity.Policy.DIRECT_HTTP, lease.identity().policy());
+            assertEquals("Actual script setting", scripts, pinned.getSettings().getJavaScriptEnabled());
+            assertFalse("Safe Browsing disabled for isolated hint scope", pinned.getSettings().getSafeBrowsingEnabled());
+            if (tor) {
+                final var transport = (TorController.ReadyRoute) specialHintField(specialHintField(activity, "renderer"), "transport");
+                assertNotNull("Actual renderer Tor transport", transport); assertTrue("Actual transport generation current", transport.isCurrent());
+                assertEquals("Lease/renderer generation match", lease.identity().generation(), transport.generation);
+                assertEquals("Lease/renderer upstream match", lease.identity().upstream(), transport.endpoint);
+                try { assertSame("Actual selected Tor client", controller.requireReadyClient(), transport.client()); }
+                catch (java.io.IOException failure) { throw new AssertionError("Actual Tor client unavailable", failure); }
+                assertEquals("Actual controlled readiness", TorController.State.READY, controller.snapshot().state);
+            }
+            try { state.set(new JSONObject().put("actual_js", scripts ? 1 : 0).put("actual_safe_browsing", 0)
+                    .put("fixed_policy", lease.identity().policy().name()).put("generation", lease.identity().generation())
+                    .put("lease_current", 1).put("renderer_and_client_stable", 1).put("native_circuit_verified", 0)); }
+            catch (org.json.JSONException failure) { throw new AssertionError(failure); }
+        });
+        return state.get();
+    }
+
     @Test public void investigateKnownThreatSafeBrowsingAndPlatformControls() throws Exception {
         optIn();
         final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();

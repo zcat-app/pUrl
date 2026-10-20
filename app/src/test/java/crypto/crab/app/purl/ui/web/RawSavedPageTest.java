@@ -8,6 +8,15 @@ import static org.junit.Assert.*;
 
 /** Source/stream policy only. These tests cannot attest WebView or a backup transport. */
 public class RawSavedPageTest {
+    @Test public void sourceCategoryStaysWithOriginalBytesRatherThanTheVirtualRendererHost() throws Exception {
+        final var bytes = ArchiveLinksCorpus.archive("<p>Saved source</p>", "https://site.i2p/page");
+        final var before = bytes.clone();
+        try (final var page = RawSavedPage.read(bytes, () -> false)) {
+            assertTrue(okhttp3.HttpUrl.get(page.base).host().endsWith(".purl-snapshot.invalid"));
+            assertEquals(crypto.crab.app.purl.utils.ViewerDestination.Kind.UNSUPPORTED_I2P, page.document.sourceKind);
+        }
+        assertArrayEquals("A display label cannot rewrite the retained archive", before, bytes);
+    }
     private static final byte[] HTML="<!doctype html><html><body><p hidden>whole raw content</p><script>inert()</script><img src='cid:pixel'><a href='next'>Next</a></body></html>".getBytes(StandardCharsets.UTF_8);
     private static String part(String mime,String id,String location,byte[] bytes){return "Content-Type: "+mime+"\r\nContent-ID: <"+id+">\r\nContent-Location: "+location+"\r\nContent-Transfer-Encoding: base64\r\n\r\n"+Base64.getMimeEncoder(76,new byte[]{13,10}).encodeToString(bytes)+"\r\n";}
     private static byte[] mime(String... parts){return ("MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=R\r\n\r\n--R\r\n"+String.join("--R\r\n",parts)+"--R--\r\n").getBytes(StandardCharsets.US_ASCII);}

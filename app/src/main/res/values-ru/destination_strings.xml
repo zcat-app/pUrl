@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="destination_web">Веб</string>
+    <string name="destination_onion">Onion-сервис</string>
+    <string name="destination_eepsite">I2P · Eepsite</string>
+    <string name="destination_unknown">Недопустимый или неподдерживаемый адрес</string>
+    <string name="destination_source_unavailable">Источник недоступен</string>
+    <string name="destination_source_unknown">Неизвестный источник</string>
+    <string name="destination_source_declared">Источник: %1$s (указан сохранённой страницей; не проверен)</string>
+    <string name="destination_offline_snapshot">Офлайн-снимок</string>
+    <string name="archive_i2p_confirmation">%1$s\n\nМаршрут: I2P\n\nОткрыть отдельное окно I2P? Подключение не начнётся, пока вы не подтвердите «%2$s». Затем выберите «%3$s» для нового запроса GET, который может отправить обычные cookie. Фрагмент адреса может быть доступен разрешённым скриптам. Подтверждение не гарантирует безопасность или анонимность.</string>
+</resources>

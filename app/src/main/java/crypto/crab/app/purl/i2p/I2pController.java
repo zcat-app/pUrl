@@ -42,8 +42,26 @@ public final class I2pController {
     private final Application app;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Executor observations = worker("purl-i2p-observation"), commands = worker("purl-i2p-command");
+    private final I2pClientDisposals clientDisposals = new I2pClientDisposals(I2pController::requireMain,
+            worker("purl-i2p-client-disposal"), action -> {
+                if (!main.post(action)) throw new java.util.concurrent.RejectedExecutionException("Parent main unavailable");
+            }, new I2pClientDisposals.Owner() {
+                @Override public I2pClientDisposals.Task next() {
+                    final var value = active;
+                    if (value != null) for (final var renderer : value.renderers.values()) {
+                        if (renderer.disposal != null && renderer.disposal.available()) return renderer.disposal;
+                    }
+                    return null;
+                }
+                @Override public void completed(I2pClientDisposals.Task task) { clientDisposed(task); }
+                @Override public void failed(I2pClientDisposals.Task task) { clientDisposalFailed(task); }
+                @Override public void changed(I2pClientDisposals.Task task) {
+                    progress(((RendererRoute) task.owner).preparation);
+                }
+            });
     private final AndroidI2pParentAdmission parentFacts;
     private volatile Preparation active;
+    private final crypto.crab.app.purl.ui.web.I2pDebuggerCapacity debuggerCapacity = new crypto.crab.app.purl.ui.web.I2pDebuggerCapacity();
     private I2pNamingCodec.Snapshot naming;
     private I2pNamingStore.Status namingStatus = I2pNamingStore.Status.UNAVAILABLE;
     private boolean namingRead;
@@ -178,6 +196,7 @@ public final class I2pController {
         final IdentityHashMap<WebView, RendererRoute> renderers = new IdentityHashMap<>();
         String runRefusal, observedStage;
         int brokerPort;
+        volatile I2pConnectionTimes connectionTimes;
         boolean explicitFirstIdentity;
         I2pRunFence runFence;
         boolean terminalPending, terminalObserved;
@@ -226,6 +245,8 @@ public final class I2pController {
         private final Object activity;
         private final RendererCallback callback;
         private volatile boolean retired;
+        private boolean destroyed;
+        private I2pClientDisposals.Task disposal;
         private volatile NativeFormProxyCoordinator.RouteLease lease;
         private volatile I2pGenerationOwner.Ready ready;
         private volatile okhttp3.OkHttpClient client;
@@ -253,6 +274,25 @@ public final class I2pController {
         public okhttp3.OkHttpClient client() throws IOException {
             if (!isCurrent() || client == null) throw new IOException("I2P renderer client retired");
             return client;
+        }
+        /** Shared across renderers and old-generation main-process cleanup; no route authority. */
+        public crypto.crab.app.purl.ui.web.I2pDebuggerCapacity.Claim reserveDebugger() throws IOException {
+            if (!isCurrent()) throw new IOException("I2P debugger route unavailable");
+            final var claim = instance.debuggerCapacity.tryAcquire();
+            if (!isCurrent()) { if (claim != null) claim.releaseIfUnattached(); throw new IOException("I2P debugger route retired"); }
+            return claim;
+        }
+
+        /** Create only after eligible-handle admission. Observation itself grants no request permission. */
+        public I2pRequestTiming newRequestTiming() throws IOException {
+            if (!isCurrent()) throw new IOException("I2P renderer timing unavailable");
+            return new I2pRequestTiming(this, new I2pRequestTiming.Source() {
+                @Override public boolean current() { return RendererRoute.this.isCurrent(); }
+                @Override public InetSocketAddress endpoint() throws IOException { return RendererRoute.this.endpoint(); }
+                @Override public I2pConnectionTimes times() { return preparation.connectionTimes; }
+                @Override public long nowMs() { return SystemClock.elapsedRealtime(); }
+                @Override public long sessionRemainingMs() { return preparation.owner.snapshot().deadlines.remainingMs; }
+            });
         }
         NativeFormProxyCoordinator.RouteLease nativeLease() { return lease; }
         boolean owns(WebView expected) { return view == expected; }
@@ -313,6 +353,10 @@ public final class I2pController {
                         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false)
                         .connectTimeout(30, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
                         .writeTimeout(30, TimeUnit.SECONDS)
+                        .eventListenerFactory(call -> {
+                            final var timing = call.request().tag(I2pRequestTiming.class);
+                            return timing == null ? okhttp3.EventListener.NONE : timing.listenerFor(renderer, call);
+                        })
                         .addInterceptor(chain -> {
                             if (!renderer.admits(chain.request().url().toString())) throw new IOException("I2P request refused");
                             return chain.proceed(chain.request());
@@ -336,7 +380,7 @@ public final class I2pController {
         requireMain();
         if (renderer == null) return true;
         final var value = renderer.preparation;
-        if (renderer.retired) return !value.nativeCleanupFailed;
+        if (renderer.retired) return renderer.destroyed && !value.nativeCleanupFailed;
         renderer.retired = true;
         value.registry.cancelPending(renderer.view);
         try {
@@ -351,20 +395,54 @@ public final class I2pController {
         return releaseRendererAfterDestroy(renderer);
     }
     /** Shared WebActivity calls only after its actual successful WebView.destroy and workload
-     * invalidation. No status/timeout/acknowledgement calls this release boundary.
+     * invalidation. Retain membership until the original off-main client disposal completes.
+     * The return value admits destruction/cleanup; it does not prove final native retirement.
      */
     boolean releaseRendererAfterDestroy(RendererRoute renderer) {
         requireMain();
         if (renderer == null) return true;
         final var value = renderer.preparation;
         renderer.retired = true;
-        if (value.nativeCleanupFailed) return false;
-        if (renderer.client != null) {
-            renderer.client.dispatcher().cancelAll(); renderer.client.connectionPool().evictAll();
+        renderer.destroyed = true;
+        if (renderer.disposal == null) {
+            if (value.renderers.get(renderer.view) != renderer) {
+                value.nativeCleanupFailed = true; value.owner.nativeClearFailed(value.cohort); return false;
+            }
+            final var originalClient = renderer.client;
+            renderer.disposal = new I2pClientDisposals.Task(renderer, () -> {
+                requireClientDisposalThread();
+                if (originalClient != null) originalClient.dispatcher().cancelAll();
+            }, () -> {
+                requireClientDisposalThread();
+                if (originalClient != null) originalClient.connectionPool().evictAll();
+            });
         }
+        clientDisposals.drain();
+        return !value.nativeCleanupFailed;
+    }
+
+    private void clientDisposed(I2pClientDisposals.Task task) {
+        requireMain();
+        final var renderer = (RendererRoute) task.owner;
+        final var value = renderer.preparation;
+        if (value != active || renderer.disposal != task || !renderer.retired || !renderer.destroyed
+                || value.renderers.get(renderer.view) != renderer)
+            throw new IllegalStateException("Original destroyed renderer disposal required");
         value.registry.releaseAfterDestroy(renderer.view);
         value.owner.closeSession(renderer.session); value.renderers.remove(renderer.view);
-        return true;
+    }
+
+    private void clientDisposalFailed(I2pClientDisposals.Task task) {
+        requireMain();
+        final var renderer = (RendererRoute) task.owner;
+        if (renderer.disposal != task) return;
+        final var value = renderer.preparation;
+        value.nativeCleanupFailed = true; value.owner.nativeClearFailed(value.cohort);
+    }
+
+    private static void requireClientDisposalThread() {
+        if (Looper.myLooper() == Looper.getMainLooper())
+            throw new IllegalStateException("I2P client disposal must leave the main thread");
     }
 
     /** A fresh explicit Load is a one-use owner receipt; status callbacks never call this method. */
@@ -751,6 +829,13 @@ public final class I2pController {
                     && value.runRequested && value.owner.snapshot().cause == null && value.admission.current()
                     && data.getLong("namingGeneration", -1) == value.owner.policy().namingGeneration()) {
                 try {
+                    final long at = data.getLong("timingAt", -1);
+                    if (at < value.confirmedStart) throw new IllegalArgumentException("Timing predates generation");
+                    value.connectionTimes = I2pConnectionTimes.decode(at, data.getIntArray("timingPorts"),
+                            data.getLongArray("timingIds"), data.getLongArray("timingIdle"),
+                            data.getLongArray("timingActive"), SystemClock.elapsedRealtime());
+                } catch (RuntimeException unavailableTiming) { value.connectionTimes = null; }
+                try {
                     final var observed = new I2pGenerationOwner.WireObservation(data.getLong("wireAt", -1),
                             data.getLong("wireReceived", -1), data.getLong("wireSent", -1),
                             data.getLong("wireTotal", -1), data.getInt("wirePeers", -1),
@@ -931,6 +1016,7 @@ public final class I2pController {
                 main.postDelayed(() -> { value.tickPosted = false; progress(value); }, 250);
             }
         }
+        clientDisposals.drain();
     }
 
     /** Filesystem observations stay off main; successful publication is exact-attempt and one-use.

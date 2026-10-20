@@ -30,6 +30,8 @@ final class I2pRouterRuntime {
         boolean destinationAllowed();
         void stage(String observed);
         void engineReady(int brokerPort);
+        /** Original broker reference for bounded read-only status; grants no route or pause. */
+        default void observeBroker(NativeRouteBroker broker) { }
         /** Must self-retire current private process and never return, on every caller/thread. */
         void retire();
         /** Fixed local-state refusal observation followed by nonreturning private retirement. */
@@ -125,6 +127,7 @@ final class I2pRouterRuntime {
                     }, () -> ready && generation.destinationAllowed(),
                     I2pRouteConnector.forOwnedSession(policy, client, () -> ready && generation.destinationAllowed()),
                     () -> { ready = false; generation.retire(); throw new AssertionError("Broker retirement returned"); });
+            generation.observeBroker(broker);
             generation.engineReady(broker.port()); // Engine-only; no native lease/full-viewer-green observation.
             while (true) {
                 generation.requireAlive();

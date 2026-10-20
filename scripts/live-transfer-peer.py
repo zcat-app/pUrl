@@ -16,6 +16,20 @@ def publish(name,body):
  # The only shell text is this fixed command plus a validated generated filename.
  data=json.dumps(body).encode()
  result=adb('dd','of=cache/'+name,'bs=1','count='+str(len(data)),data=data);assert result.returncode==0
+def await_code_consumption(name):
+ assert re.fullmatch(r'live-response-[a-f0-9]{32}',name)
+ deadline=min(end,time.monotonic()+30)
+ while time.monotonic()<deadline:
+  # Fixed command and validated nonce only. Failed/unknown observations cannot
+  # acknowledge the code; the app removes this file after reading its field.
+  query="if [ -e cache/"+name+" ]; then printf 'present\\n'; else printf 'absent\\n'; fi"
+  result=adb('sh','-c',query)
+  if time.monotonic()>=deadline:raise TimeoutError('Original code consumption observation arrived after its handoff deadline')
+  assert result.returncode==0,'Original code consumption observation failed'
+  if result.stdout==b'absent\n':return
+  assert result.stdout==b'present\n','Original code consumption observation unknown'
+  time.sleep(.1)
+ raise TimeoutError('Original code file was not consumed within its fixed handoff deadline')
 end=time.monotonic()+1500
 while time.monotonic()<end:
  row=adb('cat',request_name)
@@ -33,6 +47,9 @@ while time.monotonic()<end:
    result=json.loads(line)
    if 'code' in result:
     assert re.fullmatch(r'[1-9][0-9]*(?:-[a-z]+){6}',result['code']);publish('live-response-'+nonce,result)
+    # One original code event, no queue or overwrite by a fast terminal event.
+    # Cancellation/error still runs the original subprocess finally below.
+    await_code_consumption('live-response-'+nonce)
    else:
     # Only nonsecret synthetic byte/retirement observations are retained in host evidence.
     (out/(nonce+'.json')).write_text(json.dumps(result,indent=2)+'\n');publish('live-response-'+nonce,result)

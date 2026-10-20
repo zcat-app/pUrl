@@ -69,6 +69,60 @@ public final class I2pVisitActivityTest {
             }
         }
     }
+    @Test public void privacyNoticeIsReachableInAllLocalesWithBothTorPreferences() throws Exception {
+        final var target = context();
+        final String oldLanguage = SharedPreferencesUtils.getAppLanguage(target);
+        final var oldLocale = java.util.Locale.getDefault();
+        final boolean oldTor = SharedPreferencesUtils.isAppUseTor(target);
+        final var torController = crypto.crab.app.purl.tor.TorController.get(target);
+        final boolean originalTorStarted = I2pLifetimeDeviceTest.main(torController::hasStarted);
+        final Object originalOwner = I2pLifetimeDeviceTest.main(I2pVisitActivityTest::active);
+        assertNull("Local notice check starts without an I2P preparation", originalOwner);
+        android.util.Log.i("P053I2pNotice", "sdk=" + android.os.Build.VERSION.SDK_INT
+                + ",abi=" + android.os.Build.SUPPORTED_ABIS[0] + ",is64Bit=" + android.os.Process.is64Bit()
+                + ",page=" + android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE)
+                + ",hardware=" + android.os.Build.HARDWARE + ",torInitiallyStarted=" + originalTorStarted);
+        try {
+            for (final boolean tor : new boolean[]{false, true}) {
+                SharedPreferencesUtils.setAppUseTor(target, tor);
+                for (final String language : new String[]{"en", "cs", "es", "ru"}) {
+                    assertTrue(SharedPreferencesUtils.setAppLanguage(target, language));
+                    try (final var scenario = launch(); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+                        I2pBrowsingDeviceTest.await(scenario, activity -> {
+                            final TextView notice = activity.findViewById(R.id.tor_privacy_notice);
+                            assertNotNull(notice);
+                            assertEquals(language, activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
+                            assertEquals(activity.getString(R.string.i2p_visit_privacy_limits), notice.getText().toString());
+                            assertEquals(android.view.View.VISIBLE, notice.getVisibility());
+                            if (notice.getWidth() <= 0 || notice.getHeight() <= 0 || notice.getLayout() == null) return false;
+                            for (int line = 0; line < notice.getLayout().getLineCount(); line++)
+                                assertEquals("The native notice is not ellipsized", 0, notice.getLayout().getEllipsisCount(line));
+                            notice.requestRectangleOnScreen(new android.graphics.Rect(0, 0, notice.getWidth(), notice.getHeight()), true);
+                            final var visible = new android.graphics.Rect();
+                            return notice.isShown() && notice.getGlobalVisibleRect(visible) && visible.width() > 0 && visible.height() > 0;
+                        }, 10000, "Localized I2P limitation notice is laid out and reachable");
+                        BoundedActivityAction.onActivity(scenario, activity -> {
+                            assertSame(originalOwner, active()); assertNull(field(activity, "preparation"));
+                            assertEquals("Local entry cannot change Tor startup ownership", originalTorStarted, torController.hasStarted());
+                            final WebView view = activity.findViewById(R.id.activity_web_view); assertNotNull(view);
+                            assertNull(activity.i2pRendererRoute(view)); assertTrue(view.getSettings().getBlockNetworkLoads());
+                            assertFalse(view.getSettings().getJavaScriptEnabled());
+                            assertEquals("0", ((TextView) activity.findViewById(R.id.request_counter_value)).getText().toString());
+                            assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
+                            assertEquals(android.view.View.GONE, activity.findViewById(R.id.tor_connection_panel).getVisibility());
+                            assertEquals(tor, SharedPreferencesUtils.isAppUseTor(target));
+                        });
+                    }
+                    assertSame(originalOwner, I2pLifetimeDeviceTest.main(I2pVisitActivityTest::active));
+                }
+            }
+            android.util.Log.i("P053I2pNotice", "completed=en,cs,es,ru;torPreference=off,on;requests=0;preparation=none");
+        } finally {
+            SharedPreferencesUtils.setAppUseTor(target, oldTor);
+            assertTrue(SharedPreferencesUtils.setAppLanguage(target, oldLanguage));
+            java.util.Locale.setDefault(oldLocale);
+        }
+    }
     @Test public void progressResourcesResolveInAllShippedLocales() {
         final String[] languages = {"en", "cs", "es", "ru"};
         final String[] tunnels = {"Establishing tunnels", "Vytváření tunelů", "Estableciendo túneles", "Создание туннелей"};
@@ -120,7 +174,16 @@ public final class I2pVisitActivityTest {
                 assertTrue(view.getSettings().getBlockNetworkLoads());
                 assertNull(activity.i2pRendererRoute(view));
                 assertEquals("0", ((TextView) activity.findViewById(R.id.request_counter_value)).getText().toString());
-                assertFalse(((Boolean) invoke(activity, "permitsOnlineArchiveExport")));
+                assertFalse(((Boolean) invoke(activity, "canCaptureArchive")));
+                assertTrue(activity.findViewById(R.id.add_address).performClick());
+                final var save = (android.app.Dialog) I2pBrowsingDeviceTest.field(activity, "dialog");
+                assertNotNull(save);
+                assertTrue(save.findViewById(R.id.dialog_add_archive_mht).performClick());
+                assertNull("An unready route creates no capture job", I2pBrowsingDeviceTest.field(activity, "archiveJob"));
+                assertNull("An unready route cannot launch a picker", I2pBrowsingDeviceTest.field(activity, "pendingExport"));
+                assertNull(activity.i2pRendererRoute(view));
+                assertTrue(view.getSettings().getBlockNetworkLoads());
+                assertEquals("0", ((TextView) activity.findViewById(R.id.request_counter_value)).getText().toString());
             });
         }
     }
@@ -267,14 +330,15 @@ public final class I2pVisitActivityTest {
             assertFalse(crypto.crab.app.purl.tor.TorActivity.isServiceRunning(context, nativeService));
         } finally { SharedPreferencesUtils.setAppUseTor(context, previousTor); }
     }
-    @Test public void i2pDebuggerIsVisiblyUnavailableAndCannotBeEnabledOrRestored() {
+    @Test public void i2pDebuggerArmsFutureAdmissionsWithoutStartOrReplayAndIsNotRestored() {
         final var before = new AtomicReference<Object>();
         try (final var scenario = launch(); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
             BoundedActivityAction.onActivity(scenario, activity -> {
-                before.set(active()); assertDebuggerUnavailable(activity);
+                before.set(active()); assertDebuggerNotice(activity);
                 final androidx.appcompat.widget.SwitchCompat control = activity.findViewById(R.id.enable_debug_switch);
-                control.setChecked(true); // Programmatic activation must hit the same fail-closed listener.
-                assertDebuggerUnavailable(activity);
+                assertFalse(control.isChecked());
+                control.setChecked(true);
+                assertTrue(control.isChecked()); assertTrue(control.isEnabled());
                 assertSame(before.get(), active());
                 assertEquals("0", ((TextView) activity.findViewById(R.id.request_counter_value)).getText().toString());
                 assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
@@ -283,7 +347,9 @@ public final class I2pVisitActivityTest {
             });
             scenario.recreate();
             BoundedActivityAction.onActivity(scenario, activity -> {
-                assertDebuggerUnavailable(activity); assertSame(before.get(), active());
+                assertDebuggerNotice(activity);
+                assertFalse(((androidx.appcompat.widget.SwitchCompat) activity.findViewById(R.id.enable_debug_switch)).isChecked());
+                assertSame(before.get(), active());
                 assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
             });
         }
@@ -304,12 +370,12 @@ public final class I2pVisitActivityTest {
             });
         }
     }
-    private static void assertDebuggerUnavailable(I2pVisitActivity activity) {
+    private static void assertDebuggerNotice(I2pVisitActivity activity) {
         final androidx.appcompat.widget.SwitchCompat control = activity.findViewById(R.id.enable_debug_switch);
-        assertFalse(control.isChecked()); assertFalse(control.isEnabled());
+        assertFalse(control.isChecked()); assertTrue(control.isEnabled());
         final TextView notice = activity.findViewById(R.id.i2p_debugger_unavailable);
         assertEquals(android.view.View.VISIBLE, notice.getVisibility());
-        assertEquals(activity.getString(R.string.i2p_debugger_unavailable), notice.getText().toString());
+        assertEquals(activity.getString(R.string.i2p_debug_notice), notice.getText().toString());
     }
 
     private static Object invoke(Object owner, String name) {

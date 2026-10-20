@@ -119,6 +119,14 @@ final class NativePostProxyFixture implements Closeable {
         int status = 200;
         String extra = "", payload;
         switch (request[1]) {
+            case "/pause-a":
+            case "/inflight-a":
+                payload = html(request[1].substring(1), "A");
+                break;
+            case "/inflight-b":
+                payload = html(request[1].substring(1), "<button onclick=\"document.title='b-clicked'\" "
+                        + "style='display:block;width:100%;height:4000px'>B</button>");
+                break;
             case "/form":
             case "/form-cross":
             case "/form-frame":

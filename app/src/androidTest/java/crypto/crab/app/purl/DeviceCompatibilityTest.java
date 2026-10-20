@@ -41,7 +41,7 @@ public class DeviceCompatibilityTest {
         final int expectedSdk = Integer.parseInt(required(arguments, "purlExpectedSdk"));
         final String expectedAbi = required(arguments, "purlExpectedAbi");
         final long expectedPageSize = Long.parseLong(required(arguments, "purlExpectedPageSize"));
-        assertTrue("Expected SDK must support the app", expectedSdk >= 26);
+        assertTrue("Expected SDK must support the app", expectedSdk >= 30);
         assertTrue("Selected cells require a known 64-bit ABI",
                 "x86_64".equals(expectedAbi) || "arm64-v8a".equals(expectedAbi));
         assertTrue("Expected page size must identify a supported matrix cell",

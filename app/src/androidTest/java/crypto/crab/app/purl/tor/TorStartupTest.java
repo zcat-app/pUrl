@@ -1,10 +1,8 @@
 package crypto.crab.app.purl.tor;
 
-import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -40,6 +38,7 @@ import java.util.function.BooleanSupplier;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.ui.web.WebActivity;
+import crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
 import okhttp3.MediaType;
@@ -57,6 +56,8 @@ import okio.Buffer;
 @RunWith(AndroidJUnit4.class)
 public class TorStartupTest {
     private static final String FIXTURE_URL = "https://purl.invalid/tor-fixture";
+    private static final String ONION = "pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion";
+    private static final String ONION_URL = "http://" + ONION + "/tor-fixture?exact=one&second=two";
     private static final String POST_BODY = "fixture=tor-startup";
     private static final InetSocketAddress ENDPOINT = new InetSocketAddress("127.0.0.1", 19050);
     private static final String HTML = "<!doctype html><html><head><title>tor-fixture-%d</title>"
@@ -74,6 +75,9 @@ public class TorStartupTest {
     private TorController previousController;
     private TorController controller;
     private FakeBackend backend;
+    private NativeFormProxyCoordinator previousCoordinator, ownedCoordinator;
+    private boolean coordinatorReplaced;
+    private final java.util.List<ActivityScenario<WebActivity>> ownedScenarios = new java.util.ArrayList<>();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final AtomicInteger directRequests = new AtomicInteger();
     private final AtomicInteger pageRequests = new AtomicInteger();
@@ -83,9 +87,15 @@ public class TorStartupTest {
     @Before
     public void setUp() throws Exception {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        android.util.Log.i("P053TorStartupCell", "sdk=" + android.os.Build.VERSION.SDK_INT
+                + ",abi=" + android.os.Build.SUPPORTED_ABIS[0] + ",is64Bit=" + android.os.Process.is64Bit()
+                + ",page=" + android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE)
+                + ",hardware=" + android.os.Build.HARDWARE);
         previousTor = SharedPreferencesUtils.isAppUseTor(context);
         previousJavaScript = SharedPreferencesUtils.isAppUseJavascript(context);
         previousSafeBrowsing = SharedPreferencesUtils.isAppUseSafeBrowsing(context);
+        onMain(() -> previousCoordinator = coordinatorInstance());
+        awaitInactive(previousCoordinator, "Previous coordinator must retire before a controlled fixture");
         SharedPreferencesUtils.setAppUseTor(context, true);
         SharedPreferencesUtils.setAppUseJavascript(context, false);
         SharedPreferencesUtils.setAppUseSafeBrowsing(context, false);
@@ -107,19 +117,43 @@ public class TorStartupTest {
 
     @After
     public void tearDown() throws Exception {
-        if (controller != null) {
-            onMain(controller::closeForTests);
-            TorController.setInstanceForTests(previousController);
+        final var failures = new java.util.ArrayList<Throwable>();
+        for (final var scenario : ownedScenarios) try {
+            if (scenario.getState() != Lifecycle.State.DESTROYED) {
+                BoundedActivityAction.onActivity(scenario, WebActivity::finish);
+                scenario.close();
+            }
+            assertEquals(Lifecycle.State.DESTROYED, scenario.getState());
+        } catch (Throwable failure) { failures.add(failure); }
+        if (backend != null) backend.release.countDown();
+        try {
+            if (coordinatorReplaced) {
+                if (ownedCoordinator == null) onMain(() -> ownedCoordinator = coordinatorInstance());
+                awaitInactive(ownedCoordinator, "Original proxy and broker must retire before fixture restoration");
+                for (final var scenario : ownedScenarios) assertEquals(Lifecycle.State.DESTROYED, scenario.getState());
+                onMain(() -> {
+                    assertTrue(inactive(previousCoordinator)); assertTrue(inactive(ownedCoordinator));
+                    swapCoordinator(ownedCoordinator, previousCoordinator);
+                });
+            } else onMain(() -> assertSame(previousCoordinator, coordinatorInstance()));
+            if (controller != null) {
+                onMain(() -> {
+                    assertSame(controller, staticField(TorController.class, "instance"));
+                    assertEquals("No observer remains after original Activities/proxy/runtime retirement", 0, controller.listenerCountForTests());
+                    controller.closeForTests();
+                });
+                assertSame(controller, TorController.setInstanceForTests(previousController));
+            }
+            if (directClientField != null) directClientField.set(null, previousDirectClient);
+            SharedPreferencesUtils.setAppUseTor(context, previousTor);
+            SharedPreferencesUtils.setAppUseJavascript(context, previousJavaScript);
+            SharedPreferencesUtils.setAppUseSafeBrowsing(context, previousSafeBrowsing);
+        } catch (Throwable failure) { failures.add(failure); } // Never overwrite an unresolved owner.
+        if (!failures.isEmpty()) {
+            final var failure = new AssertionError("Controlled startup fixture cleanup failed closed");
+            for (final var cause : failures) failure.addSuppressed(cause);
+            throw failure;
         }
-        if (backend != null) {
-            backend.release.countDown();
-        }
-        if (directClientField != null) {
-            directClientField.set(null, previousDirectClient);
-        }
-        SharedPreferencesUtils.setAppUseTor(context, previousTor);
-        SharedPreferencesUtils.setAppUseJavascript(context, previousJavaScript);
-        SharedPreferencesUtils.setAppUseSafeBrowsing(context, previousSafeBrowsing);
     }
 
     @Test
@@ -184,16 +218,23 @@ public class TorStartupTest {
     }
 
     @Test
-    public void readyViewerDoesNotReplayPageOrInspectedPostAcrossResumeAndRecreation() {
+    public void viewerCapabilitiesAndLifecycleDoNotReplayPageOrPost() {
         installController(4000);
         backend.ready = true;
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         try (final var scenario = launchViewer();
              var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             awaitPage(scenario, 1);
-            BoundedActivityAction.onActivity(scenario, activity -> webView(activity).evaluateJavascript("sendFixture()", ignored -> { }));
-            await("Inspected POST did not reach the controlled client", () -> postRequests.get() == 1);
-            assertEquals(POST_BODY, receivedBody.get());
+            final boolean scripts = scriptsSupported(scenario, "lifecycle");
+            final int expectedPosts = scripts ? 1 : 0;
+            if (scripts) {
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    assertTrue(webView(activity).getSettings().getJavaScriptEnabled());
+                    webView(activity).evaluateJavascript("sendFixture()", ignored -> { });
+                });
+                await("Inspected POST did not reach the controlled client", () -> postRequests.get() == 1);
+                assertEquals(POST_BODY, receivedBody.get());
+            } else assertEquals(0, postRequests.get());
             scenario.moveToState(Lifecycle.State.CREATED);
             assertListenerCount(0);
             SharedPreferencesUtils.setAppUseJavascript(context, false);
@@ -210,13 +251,15 @@ public class TorStartupTest {
             assertEquals(TorController.State.READY, controller.snapshot().state);
             settle();
             assertEquals(1, pageRequests.get());
-            assertEquals(1, postRequests.get());
+            assertEquals(expectedPosts, postRequests.get());
+            final var previousView = new AtomicReference<WebView>();
+            BoundedActivityAction.onActivity(scenario, activity -> previousView.set(webView(activity)));
             scenario.recreate();
             assertListenerCount(1);
-            BoundedActivityAction.onActivity(scenario, activity -> assertFalse(webView(activity).getSettings().getJavaScriptEnabled()));
+            prepareEmptyAfterRecreation(scenario, previousView.get());
             settle();
             assertEquals("Recreation must not silently request the document again", 1, pageRequests.get());
-            assertEquals("Recreation must not resend an inspected POST", 1, postRequests.get());
+            assertEquals("Recreation must not send or resend a POST", expectedPosts, postRequests.get());
             assertEquals(0, directRequests.get());
         }
         assertListenerCount(0);
@@ -229,22 +272,35 @@ public class TorStartupTest {
         try (final var scenario = launchViewer();
              var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             awaitPage(scenario, 1);
+            final var previousView = new AtomicReference<WebView>();
+            BoundedActivityAction.onActivity(scenario, activity -> previousView.set(webView(activity)));
             onMain(() -> backend.events.unavailable(false));
             awaitState(TorController.State.FAILED);
             assertEquals(TorController.Failure.UNAVAILABLE, controller.snapshot().failure);
             assertUnavailable();
             final var previousIntercepted = new AtomicInteger();
+            awaitUi(scenario, "The stale renderer must actually retire", activity -> webView(activity) == null
+                    && previousView.get().getParent() == null);
+            assertFailurePanel(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 previousIntercepted.set(interceptedRequests(activity));
-                webView(activity).loadUrl("https://purl.invalid/blocked-after-loss");
+                showDebuggerControls(activity).setChecked(true);
+                final View reload = activity.findViewById(R.id.action_reload);
+                assertTrue("Reload is visible after Advanced", reload.isShown());
+                assertTrue("The completed document enables Reload", reload.isEnabled());
+                assertTrue("Visible Reload dispatches its actual action", reload.performClick());
             });
-            awaitUi(scenario, "The blocked request did not reach the real viewer adapter",
-                    activity -> interceptedRequests(activity) > previousIntercepted.get());
             settle();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertEquals("Unavailable Reload is refused before request admission", previousIntercepted.get(), interceptedRequests(activity));
+                assertEquals(0, activeViewerRequests(activity));
+                ((androidx.appcompat.widget.SwitchCompat) activity.findViewById(R.id.enable_debug_switch)).setChecked(false);
+            });
             assertEquals("An unavailable controller must not use its old Tor client", 1, pageRequests.get());
             assertEquals("An unavailable controller must not fall back directly", 0, directRequests.get());
             BoundedActivityAction.onActivity(scenario, activity -> activity.findViewById(R.id.tor_retry).performClick());
             awaitState(TorController.State.READY);
+            awaitFreshScriptsOffLease(scenario, previousView.get());
             settle();
             assertEquals("Checking connectivity must not replay the blocked navigation", 1, pageRequests.get());
             BoundedActivityAction.onActivity(scenario, activity -> activity.findViewById(R.id.tor_load_page).performClick());
@@ -264,12 +320,14 @@ public class TorStartupTest {
              var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             awaitPage(scenario, 1);
             settle();
+            final boolean scripts = scriptsSupported(scenario, "paused_request");
             BoundedActivityAction.onActivity(scenario, activity -> {
-                final androidx.appcompat.widget.SwitchCompat debug = activity.findViewById(R.id.enable_debug_switch);
+                final androidx.appcompat.widget.SwitchCompat debug = showDebuggerControls(activity);
                 debug.setChecked(true);
-                webView(activity).evaluateJavascript("sendFixture()", ignored -> { });
+                if (scripts) webView(activity).evaluateJavascript("sendFixture()", ignored -> { });
+                else assertTrue(activity.findViewById(R.id.tor_load_page).performClick());
             });
-            awaitUi(scenario, "POST did not pause at the first debugger checkpoint", activity ->
+            awaitUi(scenario, "The explicitly authorized request did not pause at its first checkpoint", activity ->
                     activity.findViewById(R.id.action_run).isEnabled());
             awaitUi(scenario, "Paused POST was not registered as owned work", activity -> activeViewerRequests(activity) > 0);
             assertEquals(0, postRequests.get());
@@ -331,11 +389,135 @@ public class TorStartupTest {
         assertEquals("Activity recreation and reopening must reuse the process binding", 1, backend.binds.get());
     }
 
-    private void installController(final long timeoutMs) {
+    @Test public void onionOpenWithOrdinaryTorOffStartsOnlyAfterCurrentConfirmation() {
+        assertFreshOnionOpen(false, false);
+    }
+
+    @Test public void onionOpenWithOrdinaryTorOnRejectsOldRecreatedConfirmation() {
+        assertFreshOnionOpen(true, true);
+    }
+
+    private void assertFreshOnionOpen(final boolean preference, final boolean recreate) {
+        SharedPreferencesUtils.setAppUseTor(context, preference);
+        installController(4000, ONION);
+        backend.ready = true;
+        try (final var scenario = launchOnion();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitOnionDialog(scenario);
+            assertEquals(0, backend.binds.get()); assertEquals(0, backend.probes.get());
+            onMain(() -> assertFalse(controller.hasStarted())); assertNoRequests();
+            if (recreate) {
+                final var previous = new AtomicReference<WebActivity>();
+                final var oldOpen = new AtomicReference<View>();
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    previous.set(activity);
+                    oldOpen.set(onionDialog(activity).getButton(android.content.DialogInterface.BUTTON_POSITIVE));
+                });
+                scenario.recreate();
+                awaitOnionDialog(scenario);
+                assertTrue("The old confirmation's Activity was actually destroyed", previous.get().isDestroyed());
+                onMain(() -> oldOpen.get().performClick());
+                settle();
+                assertEquals("An old dialog cannot authorize a new backend binding", 0, backend.binds.get());
+                assertEquals(0, backend.probes.get());
+                onMain(() -> assertFalse(controller.hasStarted())); assertNoRequests();
+                awaitOnionDialog(scenario);
+            }
+            BoundedActivityAction.onActivity(scenario, activity -> assertTrue(onionDialog(activity)
+                    .getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()));
+            awaitState(TorController.State.READY); awaitPage(scenario, 1); settle();
+            assertEquals("Only current Open starts the controlled backend once", 1, backend.binds.get());
+            assertEquals(1, pageRequests.get()); assertEquals(0, directRequests.get()); assertEquals(0, postRequests.get());
+            assertEquals(preference, SharedPreferencesUtils.isAppUseTor(context));
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertEquals(ONION_URL, webView(activity).getUrl());
+                assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
+                assertFalse(onionDialogShowing(activity));
+            });
+        }
+    }
+
+    @Test public void onionReusesReadyTorWithoutAnotherBindingOrDestinationReplay() throws Exception {
+        installController(4000, ONION); backend.ready = true;
+        onMain(controller::start); awaitState(TorController.State.READY);
+        final var route = controller.requireReadyRoute(); onMain(() -> assertTrue(controller.hasStarted()));
+        assertEquals(1, backend.binds.get()); assertNoRequests();
+        try (final var scenario = launchOnion();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitPage(scenario, 1); settle();
+            assertEquals(1, pageRequests.get()); assertEquals(0, directRequests.get()); assertEquals(0, postRequests.get());
+            assertEquals(1, backend.binds.get()); assertTrue(controller.isCurrent(route));
+            assertTrue(SharedPreferencesUtils.isAppUseTor(context));
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertEquals(ONION_URL, webView(activity).getUrl());
+                assertFalse(onionDialogShowing(activity));
+            });
+        }
+    }
+
+    @Test public void onionCancelWithOrdinaryTorOffPreservesReadyEngineAndSendsNothing() throws Exception {
+        SharedPreferencesUtils.setAppUseTor(context, false);
+        installController(4000, ONION); backend.ready = true;
+        onMain(controller::start); awaitState(TorController.State.READY);
+        final var route = controller.requireReadyRoute();
+        final var actual = new AtomicReference<WebActivity>();
+        try (final var scenario = launchOnion()) {
+            awaitOnionDialog(scenario); assertNoRequests();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                actual.set(activity);
+                assertTrue(onionDialog(activity).getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick());
+            });
+            await("Cancel must destroy the current viewer", () -> actual.get().isDestroyed()); settle();
+            assertNoRequests(); assertEquals(1, backend.binds.get());
+            assertEquals(TorController.State.READY, controller.snapshot().state);
+            assertTrue(controller.isCurrent(route));
+            assertFalse(SharedPreferencesUtils.isAppUseTor(context));
+        }
+    }
+
+    private ActivityScenario<WebActivity> launchOnion() {
+        final var scenario = ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)
+                .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, ONION_URL));
+        ownedScenarios.add(scenario);
+        return scenario;
+    }
+
+    private void awaitOnionDialog(final ActivityScenario<WebActivity> scenario) {
+        awaitUi(scenario, "Current onion Open/Cancel disclosure must be visible", activity -> {
+            final var dialog = onionDialog(activity);
+            if (dialog == null || !dialog.isShowing()) return false;
+            final TextView message = dialog.findViewById(android.R.id.message);
+            assertEquals(activity.getString(R.string.onion_route_confirmation_message, ONION_URL) + "\n\n"
+                    + activity.getString(R.string.tor_network_privacy_limits), message.getText().toString());
+            final var rectangle = new android.graphics.Rect();
+            if (!message.getGlobalVisibleRect(rectangle) || rectangle.width() <= 0 || rectangle.height() <= 0) return false;
+            for (int button : new int[]{android.content.DialogInterface.BUTTON_POSITIVE,
+                    android.content.DialogInterface.BUTTON_NEGATIVE}) {
+                final var view = dialog.getButton(button);
+                if (view == null || !view.isShown() || !view.isEnabled()) return false;
+            }
+            return true;
+        });
+    }
+
+    private static androidx.appcompat.app.AlertDialog onionDialog(final WebActivity activity) {
+        try {
+            final var field = WebActivity.class.getDeclaredField("onionOverrideDialog"); field.setAccessible(true);
+            return (androidx.appcompat.app.AlertDialog) field.get(activity);
+        } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+    }
+
+    private static boolean onionDialogShowing(final WebActivity activity) {
+        final var dialog = onionDialog(activity); return dialog != null && dialog.isShowing();
+    }
+
+    private void installController(final long timeoutMs) { installController(timeoutMs, "purl.invalid"); }
+
+    private void installController(final long timeoutMs, final String fixtureHost) {
         backend = new FakeBackend();
         final var fixtureClient = new OkHttpClient.Builder().addInterceptor(chain -> {
             final var request = chain.request();
-            if (!"purl.invalid".equals(request.url().host())) {
+            if (!fixtureHost.equals(request.url().host())) {
                 throw new IOException("Unexpected fixture destination");
             }
             if ("POST".equals(request.method())) {
@@ -358,6 +540,15 @@ public class TorStartupTest {
                     return fixtureClient.newBuilder().proxy(new java.net.Proxy(java.net.Proxy.Type.SOCKS, endpoint)).build();
                 });
         previousController = TorController.setInstanceForTests(controller);
+        onMain(() -> {
+            assertTrue("Replace only a fully inactive original coordinator", inactive(previousCoordinator));
+            swapCoordinator(previousCoordinator, null);
+            coordinatorReplaced = true;
+            ownedCoordinator = NativeFormProxyCoordinator.getInstance(context);
+            assertEquals("Production proxy backend is retained", "AndroidBackend", field(ownedCoordinator, "backend").getClass().getSimpleName());
+            assertSame("The fixture owns its exact captured controller", controller,
+                    field(field(ownedCoordinator, "source"), "controller"));
+        });
     }
 
     private void assertUnavailable() {
@@ -390,23 +581,141 @@ public class TorStartupTest {
     }
 
     private void assertListenerCount(final int expected) {
-        onMain(() -> assertEquals("Only active Activities may observe the controller", expected,
-                controller.listenerCountForTests()));
+        onMain(() -> {
+            final int transportObserver = ownedCoordinator != null && field(ownedCoordinator,"transportObservation") != null ? 1 : 0;
+            assertEquals("Exact active Activities plus the original owned transport observer", expected + transportObserver,
+                    controller.listenerCountForTests());
+        });
     }
 
     private ActivityScenario<WebActivity> launchViewer() {
         final var intent = new Intent(context, WebActivity.class);
         intent.putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, FIXTURE_URL);
         final ActivityScenario<WebActivity> scenario = ActivityScenario.launch(intent);
+        ownedScenarios.add(scenario); // Track before any dialog/assertion can fail.
         if (SharedPreferencesUtils.isAppUseJavascript(context)) {
-            // Exercise the production informed choice rather than bypassing it in the fixture.
-            onView(withId(android.R.id.button2)).perform(click());
+            awaitUi(scenario, "Current script choice or actual provider refusal", activity -> {
+                if (webView(activity) == null) return false;
+                if (!(boolean) field(activity, "torScriptsContainable")) {
+                    assertScriptsUnavailable(activity);
+                    return true;
+                }
+                final var dialog = (androidx.appcompat.app.AlertDialog) field(activity, "torJavaScriptDialog");
+                if (dialog == null || !dialog.isShowing()) return false;
+                assertTrue(dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick());
+                return true;
+            });
         }
         return scenario;
     }
 
+    private boolean scriptsSupported(ActivityScenario<WebActivity> scenario,String use) {
+        final var supported = new AtomicBoolean();
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            supported.set((boolean) field(activity, "torScriptsContainable"));
+            final boolean documentStart = androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT);
+            if (supported.get()) {
+                assertTrue(documentStart);
+                assertTrue(webView(activity).getSettings().getJavaScriptEnabled());
+            } else assertScriptsUnavailable(activity);
+            final String report = "script_case=" + use + ",containable=" + supported.get()
+                    + ",documentStart=" + documentStart + ",sdk=" + android.os.Build.VERSION.SDK_INT;
+            android.util.Log.i("P053TorStartup", report);
+            final var status = new android.os.Bundle(); status.putString("p053_tor_startup", report);
+            InstrumentationRegistry.getInstrumentation().sendStatus(2, status);
+        });
+        return supported.get();
+    }
+
+    private void prepareEmptyAfterRecreation(ActivityScenario<WebActivity> scenario,WebView previous) {
+        final var recovery = new AtomicBoolean();
+        awaitUi(scenario, "Recreation must expose a fresh owner or explicit recovery", activity -> {
+            assertTrue("The original view was removed during destruction", previous.getParent() == null);
+            final var retry = activity.findViewById(R.id.tor_retry);
+            if (retry.isShown() && retry.isEnabled()) { recovery.set(true); return true; }
+            final var view = webView(activity);
+            return view != null && (boolean) field(activity,"nativeFormsReady");
+        });
+        if (recovery.get()) BoundedActivityAction.onActivity(scenario, activity -> {
+            final var retry = activity.findViewById(R.id.tor_retry);
+            assertTrue(retry.isShown()); assertTrue(retry.isEnabled()); assertTrue(retry.performClick());
+        });
+        awaitFreshScriptsOffLease(scenario, previous);
+    }
+
+    private void awaitFreshScriptsOffLease(ActivityScenario<WebActivity> scenario,WebView previous) {
+        awaitUi(scenario, "Explicit recovery prepares a fresh scripts-off lease without visiting", activity -> {
+            final var view = webView(activity); final var owner = field(activity,"renderer");
+            if (view == null || owner == null) return false;
+            final var lease = (NativeFormProxyCoordinator.RouteLease) field(owner,"lease");
+            final var load = activity.findViewById(R.id.tor_load_page);
+            if (lease == null || !lease.isCurrent() || !ownedCoordinator.isRouteReady(view,lease)
+                    || !load.isShown() || !load.isEnabled()) return false;
+            assertTrue(view != previous);
+            assertFalse(view.getSettings().getJavaScriptEnabled());
+            return true;
+        });
+    }
+
+    private static void assertScriptsUnavailable(WebActivity activity) {
+        assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
+        final var notice = (TextView) activity.findViewById(R.id.tor_javascript_notice);
+        assertTrue(notice.isShown());
+        assertEquals(activity.getString(R.string.tor_javascript_unavailable), notice.getText().toString());
+        final var dialog = (androidx.appcompat.app.AlertDialog) field(activity, "torJavaScriptDialog");
+        assertTrue(dialog == null || !dialog.isShowing());
+    }
+
+    private static Object field(Object owner,String name) {
+        try { final var field = owner.getClass().getDeclaredField(name); field.setAccessible(true); return field.get(owner); }
+        catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+    }
+    private static Object staticField(Class<?> owner,String name) {
+        try { final var field = owner.getDeclaredField(name); field.setAccessible(true); return field.get(null); }
+        catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+    }
+    private static NativeFormProxyCoordinator coordinatorInstance() {
+        return (NativeFormProxyCoordinator) staticField(NativeFormProxyCoordinator.class,"instance");
+    }
+    private static void swapCoordinator(NativeFormProxyCoordinator expected,NativeFormProxyCoordinator replacement) {
+        assertSame(expected, coordinatorInstance());
+        try {
+            final var swap = NativeFormProxyCoordinator.class.getDeclaredMethod("setInstanceForTests",NativeFormProxyCoordinator.class);
+            swap.setAccessible(true); assertSame(expected, swap.invoke(null,replacement));
+        } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+    }
+    private static boolean inactive(NativeFormProxyCoordinator value) {
+        if (value == null) return true;
+        final var runtime = field(value,"runtime");
+        return value.availability() == NativeFormProxyCoordinator.Availability.IDLE
+                && "IDLE".equals(field(value,"state").toString())
+                && ((java.util.IdentityHashMap<?,?>) field(value,"members")).isEmpty()
+                && ((java.util.IdentityHashMap<?,?>) field(value,"observations")).isEmpty()
+                && Boolean.TRUE.equals(field(value,"proxyCleared")) && Boolean.FALSE.equals(field(value,"draining"))
+                && Boolean.FALSE.equals(field(value,"fixedMode")) && field(value,"transportObservation") == null
+                && field(value,"runtimeToken") == null && "EMPTY".equals(field(runtime,"state").toString())
+                && Boolean.FALSE.equals(field(runtime,"inFlight")) && field(runtime,"token") == null;
+    }
+    private static void awaitInactive(NativeFormProxyCoordinator value,String message) {
+        final var done = new AtomicBoolean();
+        await(message,() -> { onMain(() -> done.set(inactive(value))); return done.get(); });
+    }
+
     private static WebView webView(final WebActivity activity) {
         return activity.findViewById(R.id.activity_web_view);
+    }
+
+    private static androidx.appcompat.widget.SwitchCompat showDebuggerControls(WebActivity activity) {
+        final var advanced = activity.findViewById(R.id.advanced_layout);
+        if (advanced.getVisibility() != View.VISIBLE) {
+            final var toggle = activity.findViewById(R.id.advanced);
+            assertTrue("Advanced control is visible", toggle.isShown());
+            assertTrue(toggle.performClick());
+        }
+        assertEquals(View.VISIBLE, advanced.getVisibility());
+        final var debug = (androidx.appcompat.widget.SwitchCompat) activity.findViewById(R.id.enable_debug_switch);
+        assertTrue("Debugger switch is actually shown", debug.isShown());
+        return debug;
     }
 
     private static int interceptedRequests(final WebActivity activity) {
@@ -440,10 +749,26 @@ public class TorStartupTest {
     private static void awaitUi(final ActivityScenario<WebActivity> scenario, final String message,
                                 final java.util.function.Predicate<WebActivity> condition) {
         final var success = new AtomicBoolean();
-        await(message, () -> {
-            BoundedActivityAction.onActivity(scenario, activity -> success.set(condition.test(activity)));
-            return success.get();
-        });
+        try {
+            await(message, () -> {
+                BoundedActivityAction.onActivity(scenario, activity -> success.set(condition.test(activity)));
+                return success.get();
+            });
+        } catch (RuntimeException | Error failure) {
+            final var snapshot = new AtomicReference<>("state_unavailable");
+            try {
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    final var view = webView(activity); final var coordinator = coordinatorInstance();
+                    final var load = activity.findViewById(R.id.tor_load_page); final var retry = activity.findViewById(R.id.tor_retry);
+                    snapshot.set("renderer=" + (field(activity,"renderer") != null) + ",view=" + (view != null)
+                            + ",nativeReady=" + field(activity,"nativeFormsReady") + ",nativeFailure=" + field(activity,"nativeFormsFailure")
+                            + ",needsLoad=" + field(activity,"needsExplicitLoad") + ",initialPending=" + field(activity,"initialNavigationPending")
+                            + ",load=" + load.isShown() + "/" + load.isEnabled() + ",retry=" + retry.isShown() + "/" + retry.isEnabled()
+                            + ",proxy=" + (coordinator == null ? "none" : coordinator.availability()));
+                });
+            } catch (Throwable unavailable) { failure.addSuppressed(unavailable); }
+            throw new AssertionError(message + "; " + snapshot.get(),failure);
+        }
     }
 
     private static void await(final String message, final BooleanSupplier condition) {
@@ -456,7 +781,18 @@ public class TorStartupTest {
     }
 
     private static void onMain(final Runnable runnable) {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(runnable);
+        assertFalse(Looper.myLooper() == Looper.getMainLooper());
+        final var task = new java.util.concurrent.FutureTask<Void>(() -> { runnable.run(); return null; });
+        final var handler = new Handler(Looper.getMainLooper());
+        assertTrue(handler.post(task));
+        try { task.get(5,TimeUnit.SECONDS); }
+        catch (InterruptedException failure) { Thread.currentThread().interrupt(); throw new AssertionError(failure); }
+        catch (java.util.concurrent.ExecutionException failure) {
+            if (failure.getCause() instanceof Error error) throw error;
+            if (failure.getCause() instanceof RuntimeException error) throw error;
+            throw new AssertionError(failure.getCause());
+        } catch (java.util.concurrent.TimeoutException failure) { throw new AssertionError("Bounded fixture UI action timed out",failure); }
+        finally { task.cancel(false); handler.removeCallbacks(task); }
     }
 
     private static void settle() {

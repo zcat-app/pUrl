@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Opt-in measurement APK only. Ordinary debug/release source sets exclude this file. -->
-    <application android:networkSecurityConfig="@xml/p041_fixture_network_security">
+    <application android:networkSecurityConfig="@xml/p041_fixture_network_security"
+        tools:replace="android:networkSecurityConfig">
         <activity android:name="crypto.crab.app.purl.tor.PrivacyDiagnosticActivity"
             android:exported="false" />
     </application>

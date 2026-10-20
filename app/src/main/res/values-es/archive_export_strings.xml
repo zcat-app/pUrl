@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_export_again">Se ha interrumpido el guardado del archivo. Inicia una nueva exportación cuando la página esté disponible.</string>
+</resources>

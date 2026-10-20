@@ -31,6 +31,7 @@ public final class HttpPrivacyFixture implements Closeable {
     private final Set<Socket> sockets = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final Set<Socket> proxySockets = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final Set<WsSession> sessions = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    private final Set<String> approvedHintHosts = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final Set<String> approvedExampleHosts = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final Set<Thread> listeners = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final ThreadPoolExecutor httpWorkers = pool(12), proxyWorkers = pool(12), relays = pool(12);
@@ -86,12 +87,22 @@ public final class HttpPrivacyFixture implements Closeable {
             throw new IllegalArgumentException("Bounded generated example hostname required");
         approvedExampleHosts.add(host);
     }
+    /** Hint-only exact synthetic names. This set NEVER supplies SOCKS forwarding authority. */
+    public synchronized void approveHintHostname(final String host) {
+        final String cell = "p041-(direct|tor)(static|dynamic)";
+        final String nonce = "-[0-9a-f]{1,16}";
+        if (!(host.matches(cell + "ordinary" + nonce + "\\.example\\.com")
+                || host.matches(cell + "onion" + nonce + "\\.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaam2dqd\\.onion")
+                || host.matches(cell + "i2p" + nonce + "\\.p049\\.i2p")) || approvedHintHosts.size() >= 32)
+            throw new IllegalArgumentException("Bounded generated hint-only hostname required");
+        approvedHintHosts.add(host);
+    }
     public InetSocketAddress endpoint() { return new InetSocketAddress("127.0.0.1", socks.getLocalPort()); }
-    /** Six exact synthetic documents, configured before navigation; never arbitrary HTML/headers. */
+    /** Twelve exact synthetic documents, configured before navigation; never arbitrary HTML/headers. */
     public synchronized void registerHintDocument(final String path, final String host,
                                                   final boolean staticHint, final boolean headerOff) {
-        if (!path.matches("/hint-[a-z]{1,32}") || !approvedExampleHosts.contains(host)
-                || hintDocuments.containsKey(path) || hintDocuments.size() >= 6)
+        if (!path.matches("/hint-[a-z]{1,32}") || !(approvedExampleHosts.contains(host) || approvedHintHosts.contains(host))
+                || hintDocuments.containsKey(path) || hintDocuments.size() >= 12)
             throw new IllegalArgumentException("Bounded approved hint document required");
         final String link = staticHint ? "<link rel='dns-prefetch' href='//" + host + "'>" : "";
         hintDocuments.put(path, new String[]{"<!doctype html><html><head><title>p041-page</title>" + link

@@ -61,6 +61,8 @@ import java.util.function.Consumer;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.i2p.I2pController;
+import crypto.crab.app.purl.i2p.I2pRequestTiming;
+import crypto.crab.app.purl.utils.DestinationLabels;
 import crypto.crab.app.purl.i2p.I2pVisitDestination;
 import crypto.crab.app.purl.tor.TorController;
 import crypto.crab.app.purl.utils.RedirectCookieUtils;
@@ -82,7 +84,18 @@ public class WebActivity extends WebViewExportActivity {
     /** Fixed lifetime policy; I2P specialization cannot enter a Direct/Tor branch. */
     protected enum ViewerRoute { DIRECT, TOR, I2P }
     protected boolean isI2pViewer() { return false; }
-    @Override protected boolean permitsOnlineArchiveExport() { return !isI2pViewer(); }
+    @Override protected boolean canCaptureArchive() {
+        final var owner = renderer;
+        if (!resumed || !currentRenderer(owner) || webView != owner.view || webView.getUrl() == null) return false;
+        if (isImport) return archiveCommitted != null && !archiveSuspended && !owner.readers.isEmpty();
+        if (!entryAdmitted || !nativeFormsReady || owner.lease == null
+                || !nativeFormsProxy.isRouteReady(owner.view, owner.lease)
+                || !permitsViewerDestination(webView.getUrl())) return false;
+        if (isI2pViewer()) {
+            final var route = i2pRendererRoute(owner.view); return route != null && route.isCurrent();
+        }
+        return !isTorEnabled || owner.transport != null && owner.transport.isCurrent();
+    }
     protected final ViewerRoute viewerRoute() {
         return isI2pViewer() ? ViewerRoute.I2P : isTorEnabled ? ViewerRoute.TOR : ViewerRoute.DIRECT;
     }
@@ -143,6 +156,10 @@ public class WebActivity extends WebViewExportActivity {
     private final java.util.IdentityHashMap<RequestDebugger.Pause, Long> debugSnoozedUntil = new java.util.IdentityHashMap<>();
     private TextView debugPausedView;
     private Runnable debugPromptCheck;
+    private TextView i2pDebugTimeView;
+    private Runnable i2pDebugTick;
+    private RequestDebugger.Pause timedPause;
+    private boolean timeWarningAnnounced;
     /** Test seam: how long a request stays paused before the user is asked (60 s). */
     static volatile long debugPromptDelayMs = 60_000;
     //private String url; //-defined in parent
@@ -340,6 +357,7 @@ public class WebActivity extends WebViewExportActivity {
     private boolean retireRenderer(Renderer expected) {
         if (expected == null) return !rendererDestructionFailed;
         if (expected.retired) return !rendererDestructionFailed;
+        if (renderer == expected) invalidateArchiveCapture();
         expected.retired = true;
         if (localRead != null) { localRead.close(); localRead = null; }
         afterTorBlank = null; explicitRouteWait = false;
@@ -451,7 +469,8 @@ public class WebActivity extends WebViewExportActivity {
         if (!isImport) {
             final var destination = ViewerDestination.classifyUrl(url);
             entryAdmitted = (isI2pViewer() ? I2pVisitDestination.parse(url) != null : destination.permits(isTorEnabled)) && initialEntryAllowed();
-            onionOverridePending = initialEntryAllowed() && destination.kind() == ViewerDestination.Kind.ONION && !isTorEnabled;
+            onionOverridePending = initialEntryAllowed() && destination.kind() == ViewerDestination.Kind.ONION
+                    && (!isTorEnabled || !torController.hasStarted());
             if (onionOverridePending) entryAdmitted = false;
             if (!entryAdmitted) { initialNavigationPending = false; needsExplicitLoad = false; }
         } else entryAdmitted = true;
@@ -506,8 +525,7 @@ public class WebActivity extends WebViewExportActivity {
             else if (lostArchiveAuthority(savedInstanceState)) archiveRecovery(R.string.archive_import_again);
             if (archiveSuspended) retireRenderer(renderer);
         } else if (!entryAdmitted && !onionOverridePending) {
-            Toast.makeText(this, ViewerDestination.classifyUrl(url).kind() == ViewerDestination.Kind.UNSUPPORTED_I2P
-                    ? R.string.destination_i2p_unsupported : R.string.destination_invalid, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, initialEntryRefusalMessage(), Toast.LENGTH_LONG).show();
         }
 
         backButton.setOnClickListener(v -> {
@@ -551,11 +569,6 @@ public class WebActivity extends WebViewExportActivity {
 
         enableDebugSwitch = findViewById(R.id.enable_debug_switch);
         enableDebugSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (isI2pViewer() && isChecked) {
-                // Programmatic activation cannot bypass the visible unavailable control.
-                enableDebugSwitch.setChecked(false);
-                return;
-            }
             if (isChecked) {
                 adjustButtonMap();
                 processStatus("DEBUG: Debug turned on.");
@@ -571,9 +584,11 @@ public class WebActivity extends WebViewExportActivity {
         });
 
         if (isI2pViewer()) {
+            enableDebugSwitch.setSaveEnabled(false);
             enableDebugSwitch.setChecked(false);
-            enableDebugSwitch.setEnabled(false);
-            findViewById(R.id.i2p_debugger_unavailable).setVisibility(VISIBLE);
+            final TextView notice = findViewById(R.id.i2p_debugger_unavailable);
+            notice.setText(R.string.i2p_debug_notice);
+            notice.setVisibility(VISIBLE);
         }
 
         actionStep = findViewById(R.id.action_step);
@@ -593,6 +608,7 @@ public class WebActivity extends WebViewExportActivity {
             if (debugger.isPausing()) runAllAndStopPausing();
         });
         debugPausedView = findViewById(R.id.debug_paused);
+        i2pDebugTimeView = findViewById(R.id.i2p_debugger_time);
 
         actionReload = findViewById(R.id.action_reload);
         actionReload.setOnClickListener(v -> {
@@ -966,6 +982,7 @@ public class WebActivity extends WebViewExportActivity {
 
     private void cancelViewerLoad() {
         if (isImport) return;
+        invalidateArchiveCapture();
         initialNavigationPending = false; explicitRouteWait = false; afterTorBlank = null;
         cancelRouteRecovery();
         needsExplicitLoad = entryAdmitted;
@@ -1157,6 +1174,7 @@ public class WebActivity extends WebViewExportActivity {
                                 ? (redirectCookieNotices.isCurrent(cookieNoticeToken)
                                     ? requestScope.beginNavigation() : null)
                                 : requestScope.beginRequest();
+                        if (isI2pViewer() && work != null) work.recordDebuggerAdmission(debugger.admit(work));
                         if (!local && request.isForMainFrame() && work != null
                                 && redirectCookieNotices.isCurrent(cookieNoticeToken))
                             owner.page.request(cookieNoticeToken, request.getUrl());
@@ -1211,9 +1229,18 @@ public class WebActivity extends WebViewExportActivity {
                     boolean nativeForwarded = false;
                     try {
                         checkRequestActive(work);
+                        if (isI2pViewer() && work.debuggerAdmission().wasEligible()) {
+                            final var route = i2pRendererRoute(owner.view);
+                            if (route == null) throw new DebuggerFailure(R.string.i2p_debug_time_refused);
+                            final var claim = route.reserveDebugger();
+                            if (claim == null) throw new DebuggerFailure(R.string.i2p_debug_capacity);
+                            if (!work.ownDebugger(claim) || !work.ownTiming(route.newRequestTiming()))
+                                throw new IOException("Request retired");
+                        }
                         if (AppRequestMatcher.hasCaptureFailure(request)) {
                             if (!effectiveJavaScriptEnabled && nativeFormsConsent && !isImport
                                     && "POST".equals(method)) {
+                                if (isI2pViewer()) work.nativeTiming();
                                 final long generation = torController.snapshot().generation;
                                 final var selectedClient = rendererRequestClient(owner, withTor);
                                 requireNativeFormRoute(work);
@@ -1273,6 +1300,12 @@ public class WebActivity extends WebViewExportActivity {
                         requestStatus(work, "Finished parsing response for " + method + " from " + address);
                         runOrDebug(work, method + " " + address, true);
                         checkRequestTransport(work, withTor, requestGeneration, requestClient);
+                        if (isI2pViewer() && work.debuggerAdmission().responseWasInspected()) {
+                            work.onBodyFailure(() -> {
+                                recordMainPageFailure(owner, request, cookieNoticeToken, work, R.string.i2p_debug_response_expired);
+                                requestStatus(work, getString(R.string.i2p_debug_response_expired));
+                            });
+                        }
                         if (hasRedirected(request.getUrl(), response)) {
                             if (!request.isForMainFrame() || !"GET".equals(response.request().method())) {
                                 recordMainPageFailure(owner, request, cookieNoticeToken, work, R.string.web_redirect_unsupported);
@@ -1320,17 +1353,20 @@ public class WebActivity extends WebViewExportActivity {
                         recordMainPageFailure(owner, request, cookieNoticeToken, work, R.string.viewer_page_dropped);
                         requestStatus(work, method + " request for " + address + " was dropped!");
                     } catch (Exception error) {
-                        recordMainPageFailure(owner, request, cookieNoticeToken, work,
-                                error instanceof javax.net.ssl.SSLException ? R.string.viewer_page_tls_error : R.string.web_request_error);
-                        requestStatus(work, method + " request for " + address + " failed: " + error.getMessage());
-                        requestUi(work, () -> Toast.makeText(context, R.string.web_request_error, Toast.LENGTH_SHORT).show());
+                        final int reason = error instanceof DebuggerFailure failure ? failure.reason
+                                : error instanceof javax.net.ssl.SSLException ? R.string.viewer_page_tls_error : R.string.web_request_error;
+                        recordMainPageFailure(owner, request, cookieNoticeToken, work, reason);
+                        requestStatus(work, method + " request for " + address + " failed: "
+                                + (error instanceof DebuggerFailure ? getString(reason) : error.getMessage()));
+                        requestUi(work, () -> Toast.makeText(context, reason, Toast.LENGTH_SHORT).show());
                     } catch (Error error) {
                         recordMainPageFailure(owner, request, cookieNoticeToken, work, R.string.web_request_error);
                         requestStatus(work, method + " request for " + address + " failed.");
                         Log.e("WebActivity", "Request processing failed");
                     } finally {
                         if (nativeForwarded || (!delivered && !retained)) work.finish();
-                        debugger.forget(work);
+                        if (isI2pViewer()) work.producerFinished();
+                        debugger.forget(isI2pViewer() ? work.debuggerAdmission() : work);
                         final boolean browserForwarded = nativeForwarded;
                         requestUi(work, () -> {
                             if (!browserForwarded) ++responseCounter;
@@ -1343,6 +1379,7 @@ public class WebActivity extends WebViewExportActivity {
                 @Override
                 public void onPageStarted(final WebView view, final String url, final Bitmap favicon) {
                     if (!currentRenderer(owner)) return;
+                    invalidateArchiveCapture();
                     // Notice identity is reserved before app loads and adopted at
                     // main-frame interception. This callback may arrive after the
                     // intercepted redirect: resetting here would allow duplicates.
@@ -2086,13 +2123,26 @@ public class WebActivity extends WebViewExportActivity {
             throws InterruptedException, DropException, IOException {
         checkRequestActive(work);
         if (isI2pViewer()) {
-            // No supported finite HTTP/2 debugging resource policy is admitted yet.
-            // Ordinary HTTP/1.1 and HTTP/2 requests continue without debugger holds.
-            if (debugger.isPausing()) {
-                requestStatus(work, getString(R.string.i2p_debugger_unavailable));
-                throw new IOException("I2P debugger unavailable");
+            final var admission = work.debuggerAdmission();
+            if (admission == null) throw new DebuggerFailure(R.string.i2p_debug_time_refused);
+            boolean available = true;
+            if (sent && debugger.canPause(admission)) {
+                // The existing authenticated worker status arrives at most once per second.
+                // Wait only on this request thread, within a fixed observation window.
+                final long until = SystemClock.elapsedRealtime() + 2_000;
+                do {
+                    checkRequestActive(work);
+                    available = responseTimeAvailable(work);
+                    if (available || !debugger.canPause(admission)) break;
+                    Thread.sleep(25);
+                } while (SystemClock.elapsedRealtime() < until);
             }
+            final var decision = debugger.awaitAdmitted(admission, label, sent, SystemClock.uptimeMillis(),
+                    () -> work.isCurrent() && isSafeContext(context), available);
             checkRequestActive(work);
+            if (decision == RequestDebugger.Decision.DROP) throw new DropException();
+            if (decision == RequestDebugger.Decision.UNAVAILABLE)
+                throw new DebuggerFailure(R.string.i2p_debug_time_refused);
             return;
         }
         if (isSafeContext(context) && debugger.isPausing()) {
@@ -2102,6 +2152,19 @@ public class WebActivity extends WebViewExportActivity {
             if (decision == RequestDebugger.Decision.DROP) throw new DropException();
         }
         checkRequestActive(work);
+    }
+
+    private static boolean responseTimeAvailable(final ViewerRequestScope.Handle work) {
+        final var timing = work.requestTiming();
+        if (timing == null || work.isNativeTiming()) return false;
+        final var observed = timing.snapshot();
+        return observed.sessionMs > 0 && (observed.kind == I2pRequestTiming.Kind.RELEASED
+                || observed.kind == I2pRequestTiming.Kind.CONNECTION && observed.idleMs > 0 && observed.activeMs > 0);
+    }
+
+    private static final class DebuggerFailure extends IOException {
+        final int reason;
+        DebuggerFailure(int reason) { super("I2P inspection unavailable"); this.reason = reason; }
     }
 
     /** Debug console text for a DROP; after sending, only the response is discarded. */
@@ -2153,6 +2216,7 @@ public class WebActivity extends WebViewExportActivity {
         } else {
             debugPausedView.setVisibility(GONE);
         }
+        refreshI2pDebugTime(head);
         if (debugPrompt != null && !debugger.isPaused(promptedPause)) dismissDebugPrompt();
         debugSnoozedUntil.keySet().removeIf(pause -> !debugger.isPaused(pause));
         if (debugPrompt != null) return; // a visible prompt keeps its pause until it is answered or ends
@@ -2163,6 +2227,68 @@ public class WebActivity extends WebViewExportActivity {
             final Long snoozed = debugSnoozedUntil.get(head);
             scheduleDebugPrompt(head, Math.max(head.pausedAt + debugPromptDelayMs, snoozed == null ? 0 : snoozed));
         }
+    }
+
+    private String debugPromptMessage(final RequestDebugger.Pause pause) {
+        final var message = getString(pause.sent ? R.string.debug_prompt_message_sent : R.string.debug_prompt_message, pause.label);
+        return isI2pViewer() ? message + "\n\n" + i2pDebugTime(pause).text : message;
+    }
+
+    private record DebugTime(String text, boolean finalSeconds) { }
+
+    /** Presentation only: no countdown value changes a debugger, route or Call state. */
+    private DebugTime i2pDebugTime(final RequestDebugger.Pause pause) {
+        if (pause == null || pause.admission == null || !(pause.admission.context() instanceof ViewerRequestScope.Handle work))
+            return new DebugTime(getString(R.string.i2p_debug_time_unknown), false);
+        final var timing = work.requestTiming();
+        final var observed = timing == null ? null : timing.snapshot();
+        if (observed == null || observed.kind == I2pRequestTiming.Kind.UNAVAILABLE || observed.kind == I2pRequestTiming.Kind.FAILED)
+            return new DebugTime(getString(R.string.i2p_debug_time_unknown), false);
+        final var session = getString(R.string.i2p_debug_session_time, remainingTime(observed.sessionMs));
+        final String detail;
+        long earliest = observed.sessionMs;
+        int limit = R.string.i2p_debug_limit_session;
+        if (work.isNativeTiming()) detail = getString(R.string.i2p_debug_native_time);
+        else if (observed.kind == I2pRequestTiming.Kind.NOT_CONNECTED) detail = getString(R.string.i2p_debug_not_connected);
+        else if (observed.kind == I2pRequestTiming.Kind.RELEASED) detail = getString(R.string.i2p_debug_released);
+        else {
+            detail = getString(R.string.i2p_debug_connection_time, remainingTime(observed.idleMs), remainingTime(observed.activeMs));
+            if (observed.activeMs < earliest) { earliest = observed.activeMs; limit = R.string.i2p_debug_limit_active; }
+            if (observed.idleMs < earliest) { earliest = observed.idleMs; limit = R.string.i2p_debug_limit_idle; }
+        }
+        final boolean warning = earliest <= 15_000;
+        return new DebugTime((warning ? getString(R.string.i2p_debug_final_seconds) + "\n" : "")
+                + detail + "\n" + session + "\n"
+                + getString(R.string.i2p_debug_earliest, getString(limit), remainingTime(earliest))
+                + "\n" + getString(R.string.i2p_debug_shared_warning), warning);
+    }
+
+    private static String remainingTime(long ms) {
+        final long seconds = Math.max(0, ms + 999) / 1000;
+        return String.format(java.util.Locale.getDefault(), "%d:%02d", seconds / 60, seconds % 60);
+    }
+
+    private void refreshI2pDebugTime(final RequestDebugger.Pause head) {
+        if (i2pDebugTick != null) debugPromptHandler.removeCallbacks(i2pDebugTick);
+        i2pDebugTick = null;
+        if (i2pDebugTimeView == null) return;
+        if (!isI2pViewer() || !resumed || head == null) {
+            i2pDebugTimeView.setVisibility(GONE); timedPause = null; return;
+        }
+        if (timedPause != head) { timedPause = head; timeWarningAnnounced = false; }
+        final var display = i2pDebugTime(head);
+        i2pDebugTimeView.setText(display.text);
+        i2pDebugTimeView.setVisibility(VISIBLE);
+        i2pDebugTimeView.setTypeface(null, display.finalSeconds ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        if (display.finalSeconds && !timeWarningAnnounced) {
+            timeWarningAnnounced = true;
+            i2pDebugTimeView.announceForAccessibility(getString(R.string.i2p_debug_final_seconds));
+        }
+        if (debugPrompt != null && promptedPause == head) debugPrompt.setMessage(debugPromptMessage(head));
+        i2pDebugTick = () -> {
+            if (resumed && isSafeContext(context)) refreshI2pDebugTime(debugger.head());
+        };
+        debugPromptHandler.postDelayed(i2pDebugTick, 1000);
     }
 
     private void scheduleDebugPrompt(final RequestDebugger.Pause pause, final long at) {
@@ -2184,7 +2310,7 @@ public class WebActivity extends WebViewExportActivity {
         promptedPause = pause;
         debugPrompt = new AlertDialog.Builder(this)
                 .setTitle(R.string.debug_prompt_title)
-                .setMessage(getString(pause.sent ? R.string.debug_prompt_message_sent : R.string.debug_prompt_message, pause.label))
+                .setMessage(debugPromptMessage(pause))
                 .setPositiveButton(R.string.debug_prompt_keep, (dialog, which) -> keepWaiting(pause))
                 .setNegativeButton(R.string.debug_prompt_drop, (dialog, which) -> {
                     answeredDebugPrompt();
@@ -2221,6 +2347,8 @@ public class WebActivity extends WebViewExportActivity {
     /** Pause/destroy: paused requests are invalidated anyway; no prompt may outlive the visit. */
     private void cancelDebugPrompt() {
         dismissDebugPrompt();
+        if (i2pDebugTick != null) debugPromptHandler.removeCallbacks(i2pDebugTick);
+        i2pDebugTick = null; timedPause = null;
         if (debugPromptCheck != null) debugPromptHandler.removeCallbacks(debugPromptCheck);
         promptScheduledFor = null;
         debugSnoozedUntil.clear();
@@ -2245,6 +2373,7 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     private void prepareCookieNavigation(final String address) {
+        invalidateArchiveCapture();
         synchronized (navigationAdmission) {
             retireCaptures();
             redirectHandoffs.invalidate();
@@ -2307,8 +2436,11 @@ public class WebActivity extends WebViewExportActivity {
         if (isSafeContext(context)) {
             final var headers = Headers.of(request.getHeaders()).newBuilder()
                     .removeAll(RedirectHandoffRegistry.HEADER).build();
-            final var okHttpRequest = WebRequestUtils.build(request.getUrl(), request.getMethod(),
+            final var builtRequest = WebRequestUtils.build(request.getUrl(), request.getMethod(),
                     headers, request.getBody());
+            final var timing = work.requestTiming();
+            final var okHttpRequest = timing == null ? builtRequest : builtRequest.newBuilder()
+                    .tag(I2pRequestTiming.class, timing).build();
             final Renderer owner = renderer;
             final var lease = owner == null ? null : owner.lease;
             final var ready = withTor ? requireRendererTransport(owner) : null;
@@ -2473,6 +2605,10 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     protected boolean initialEntryAllowed() { return true; }
+    protected int initialEntryRefusalMessage() {
+        return ViewerDestination.classifyUrl(url).kind() == ViewerDestination.Kind.UNSUPPORTED_I2P
+                ? R.string.destination_i2p_unsupported : R.string.destination_invalid;
+    }
     protected boolean initialNavigationAllowed() { return true; }
     @Override protected boolean shouldStartTor() { return !isImport && entryAdmitted; }
     int archiveReadersForTests() { final var owners = snapshotOwners(); return owners == null ? 0 : owners.status().readers; }
@@ -2519,6 +2655,10 @@ public class WebActivity extends WebViewExportActivity {
     @Override protected void archiveCommittedChanged() {
         if (archiveLinks == null) return;
         archiveLinks.replace(archiveCommitted == null ? null : archiveCommitted.snapshot.document);
+        final TextView source = findViewById(R.id.archive_source_category);
+        source.setVisibility(archiveCommitted == null ? GONE : VISIBLE);
+        if (archiveCommitted != null) source.setText(getString(R.string.destination_offline_snapshot) + "\n"
+                + DestinationLabels.savedSource(this, archiveCommitted.snapshot.document.sourceKind));
         if (archiveCommitted != null) urlView.setText(archiveCommitted.snapshot.name == null
                 ? getString(R.string.archive_snapshot) : archiveCommitted.snapshot.name);
         archiveRecovery(archiveCommitted == null ? 0 : archiveSuspended ? R.string.archive_local_display : 0);
@@ -2577,12 +2717,12 @@ public class WebActivity extends WebViewExportActivity {
         final long epoch = ++childEpoch;
         final ArchiveSnapshotOwners.Committed committed = archiveCommitted;
         final String destination;
-        final boolean tor;
+        final NativeRouteIdentity.Policy policy;
         long generation;
         TorController.ReadyRoute ready;
         NativeFormProxyCoordinator.Observation observation;
         TorController.Listener listener;
-        PendingChild(String destination, boolean tor) { this.destination = destination; this.tor = tor; }
+        PendingChild(String destination, NativeRouteIdentity.Policy policy) { this.destination = destination; this.policy = policy; }
     }
     private boolean currentChild(PendingChild operation) {
         return operation != null && pendingChild == operation && operation.epoch == childEpoch && resumed
@@ -2599,20 +2739,18 @@ public class WebActivity extends WebViewExportActivity {
     }
     private void openArchiveLink(String destination) {
         if (!resumed || archiveCommitted == null || pendingChild != null) return;
-        final var classified = ViewerDestination.classifyUrl(destination);
-        final boolean tor = classified.kind() == ViewerDestination.Kind.ONION || isTorEnabled;
-        if (!classified.permits(tor)) {
-            Toast.makeText(this, classified.kind() == ViewerDestination.Kind.UNSUPPORTED_I2P
-                    ? R.string.i2p_archive_unavailable : R.string.destination_invalid, Toast.LENGTH_LONG).show(); return;
+        final var policy = ArchiveChildRoute.select(destination, isTorEnabled);
+        if (policy == null) {
+            Toast.makeText(this, R.string.destination_invalid, Toast.LENGTH_LONG).show(); return;
         }
-        if (tor != isTorEnabled) {
+        if (policy != (isTorEnabled ? NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION : NativeRouteIdentity.Policy.DIRECT_HTTP)) {
             archiveSuspended = true;
             if (!retireRenderer(renderer)) { archiveDisplayFailed(); return; }
         }
-        final var operation = new PendingChild(destination, tor); pendingChild = operation;
+        final var operation = new PendingChild(destination, policy); pendingChild = operation;
         archiveRecovery(R.string.archive_child_preparing);
         operation.observation = nativeFormsProxy.observeAvailability(() -> progressArchiveChild(operation));
-        if (tor) {
+        if (policy == NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION) {
             torController.start(); operation.generation = torController.snapshot().generation;
             operation.listener = snapshot -> {
                 if (!currentChild(operation)) return;
@@ -2627,7 +2765,7 @@ public class WebActivity extends WebViewExportActivity {
     }
     private void progressArchiveChild(PendingChild operation) {
         if (!currentChild(operation)) return;
-        if (operation.tor) {
+        if (operation.policy == NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION) {
             if (torController.snapshot().generation != operation.generation) { cancelArchiveChild(R.string.archive_child_cancelled); return; }
             if (torController.snapshot().state != TorController.State.READY) return;
             try {
@@ -2644,7 +2782,7 @@ public class WebActivity extends WebViewExportActivity {
         if (availability != NativeFormProxyCoordinator.Availability.IDLE && availability != NativeFormProxyCoordinator.Availability.READY) return;
         if (deferChildLaunchForTests) return;
         Intent intent;
-        try { intent = ArchiveOnlineActivity.intent(this, operation.destination, operation.tor, operation.ready); }
+        try { intent = ArchiveOnlineActivity.intent(this, operation.destination, operation.policy, operation.ready); }
         catch (IOException failure) { cancelArchiveChild(R.string.archive_child_cancelled); return; }
         cancelArchiveChild(0); // One current confirmation is consumed before entering another Activity.
         try {

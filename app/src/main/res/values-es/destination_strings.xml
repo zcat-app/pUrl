@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="destination_web">Web</string>
+    <string name="destination_onion">Servicio onion</string>
+    <string name="destination_eepsite">I2P · Eepsite</string>
+    <string name="destination_unknown">Destino no válido o no admitido</string>
+    <string name="destination_source_unavailable">Origen no disponible</string>
+    <string name="destination_source_unknown">Origen desconocido</string>
+    <string name="destination_source_declared">Origen: %1$s (declarado por la página guardada; sin verificar)</string>
+    <string name="destination_offline_snapshot">Copia sin conexión</string>
+    <string name="archive_i2p_confirmation">%1$s\n\nRuta: I2P\n\n¿Abrir el visor dedicado de I2P? No se conecta hasta que confirme «%2$s». Después elija «%3$s» para enviar una nueva solicitud GET, que puede enviar las cookies habituales. El fragmento puede estar disponible para los scripts habilitados allí. Esta confirmación no garantiza seguridad ni anonimato.</string>
+</resources>

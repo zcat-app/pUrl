@@ -1,0 +1,31 @@
+// User-approved excluded emulator-only original bootstrap resolver extension.
+apply from: new File(gradle.startParameter.currentDir, 'scripts/test-dns-vpn.init.gradle')
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        project.plugins.withId('com.android.application') {
+            def generated = new File(project.buildDir, 'generated/p053DnsSeed')
+            def trialService = new File(project.rootDir, 'app/src/dnsVpn/diagnostic/java/crypto/crab/app/purl/dnsvpn/DnsVpnTrialService.java')
+            def originals = ['I2pController.java', 'I2pPreparationService.java', 'I2pCountedTlsChannel.java']
+            def originalDir = new File(project.rootDir, 'app/src/main/java/crypto/crab/app/purl/i2p')
+            def generate = project.tasks.register('generateP053DnsSeedOverlay', Exec) {
+                inputs.file new File(project.rootDir, 'scripts/probes/p053-dns-seed-overlay.py')
+                inputs.file trialService
+                originals.each { inputs.file new File(originalDir, it) }
+                outputs.dir generated
+                commandLine 'python3', new File(project.rootDir, 'scripts/probes/p053-dns-seed-overlay.py'), project.rootDir, generated
+            }
+            project.android.sourceSets.debug.java.srcDir new File(project.rootDir, 'app/src/dnsSeed/java')
+            project.android.sourceSets.androidTest.java.srcDir new File(project.rootDir, 'app/src/dnsSeed/androidTest/java')
+            project.tasks.withType(JavaCompile).configureEach { task ->
+                if (task.name == 'compileDebugJavaWithJavac') {
+                    dependsOn generate
+                    doFirst {
+                        def excluded = originals.collect { new File(originalDir, it).canonicalFile }.toSet()
+                        excluded.add(trialService.canonicalFile)
+                        setSource(source.filter { !excluded.contains(it.canonicalFile) } + project.fileTree(generated) { include '*.java' })
+                    }
+                }
+            }
+        }
+    }
+}

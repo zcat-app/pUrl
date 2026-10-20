@@ -524,6 +524,11 @@
                     android:textColor="@color/cloud"
                     android:visibility="gone" />
 
+                <TextView android:id="@+id/i2p_debugger_time"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/general_4dp"
+                    android:textColor="@color/cloud" android:visibility="gone" />
+
                 <LinearLayout
                     android:id="@+id/console_layout"
                     android:layout_width="match_parent"
@@ -820,6 +825,13 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:visibility="gone">
+                <TextView
+                    android:id="@+id/archive_source_category"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/cloud"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

@@ -38,7 +38,7 @@ public final class I2pOwnedTlsDeviceTest {
         assertEquals("crypto.crab.app.purl", context.getPackageName());
         final var endpoints = new ArrayList<Endpoint>();
         try (final var input = instrumentation.getContext().getAssets().open("owned-i2p-destinations.tsv")) {
-            final var bytes = input.readNBytes(32769); assertTrue(bytes.length <= 32768);
+            final var bytes = crypto.crab.app.purl.DeviceTestInput.readBounded(input,32768); assertTrue(bytes.length <= 32768);
             for (final var line : new String(bytes, StandardCharsets.US_ASCII).split("\n")) {
                 final var fields = line.split("\t", -1); assertEquals(3, fields.length);
                 assertEquals(fields[1], crypto.crab.app.purl.ui.web.I2pRoutePolicy.validateMapping(fields[0], fields[2]));
@@ -231,7 +231,7 @@ public final class I2pOwnedTlsDeviceTest {
         assertEquals(0, adapterPosts.get());
         phase("intercepted_get_redirect_final_address_verified");
     }
-    private static void consent(ActivityScenario<I2pVisitActivity> scenario, boolean accept) {
+    static void consent(ActivityScenario<I2pVisitActivity> scenario, boolean accept) {
         androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(R.id.native_forms_enable))
                 .perform(androidx.test.espresso.action.ViewActions.scrollTo(), androidx.test.espresso.action.ViewActions.click());
         BoundedActivityAction.onActivity(scenario, activity -> {
@@ -242,7 +242,7 @@ public final class I2pOwnedTlsDeviceTest {
             assertTrue(dialog.getButton(accept ? -1 : -2).performClick());
         });
     }
-    private static void navigate(ActivityScenario<I2pVisitActivity> scenario, String url) { navigate(scenario, url, url); }
+    static void navigate(ActivityScenario<I2pVisitActivity> scenario, String url) { navigate(scenario, url, url); }
     private static void navigate(ActivityScenario<I2pVisitActivity> scenario, String url, String finalUrl) {
         final var previous = new AtomicReference<Object>();
         BoundedActivityAction.onActivity(scenario, activity -> {
@@ -255,6 +255,10 @@ public final class I2pOwnedTlsDeviceTest {
             final var page = I2pBrowsingDeviceTest.field(I2pBrowsingDeviceTest.field(activity, "renderer"), "page");
             synchronized (page) {
                 final var token = I2pBrowsingDeviceTest.field(page, "token");
+                if (token != null && token != previous.get() && finalUrl.equals(I2pBrowsingDeviceTest.field(page, "address"))
+                        && "FAILED".equals(I2pBrowsingDeviceTest.field(page, "outcome").toString()))
+                    fail("Explicit owned navigation failed: " + ((TextView) activity.findViewById(R.id.viewer_page_summary)).getText()
+                            + "; " + ((TextView) activity.findViewById(R.id.status)).getText());
                 if (token == null || token == previous.get() || !finalUrl.equals(I2pBrowsingDeviceTest.field(page, "address"))
                         || !Boolean.TRUE.equals(I2pBrowsingDeviceTest.field(page, "responseObserved"))
                         || !Boolean.TRUE.equals(I2pBrowsingDeviceTest.field(page, "finishObserved"))
@@ -265,7 +269,7 @@ public final class I2pOwnedTlsDeviceTest {
                             ((TextView) activity.findViewById(R.id.viewer_page_summary)).getText());
         }, 120000, "Explicit owned navigation completion");
     }
-    private static void tapNativeForm(ActivityScenario<I2pVisitActivity> scenario) throws Exception {
+    static void tapNativeForm(ActivityScenario<I2pVisitActivity> scenario) throws Exception {
         final var painted = new java.util.concurrent.CountDownLatch(1);
         final var point = new float[2];
         final var target = new AtomicReference<String>();

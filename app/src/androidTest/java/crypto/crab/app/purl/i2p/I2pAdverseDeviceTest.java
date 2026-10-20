@@ -130,7 +130,7 @@ public final class I2pAdverseDeviceTest {
         if (network) shell("svc wifi enable");
         else { shell("input keyevent 224"); shell("wm dismiss-keyguard"); }
     }
-    private static void retired(I2pController.Preparation p) throws Exception {
+    static void retired(I2pController.Preparation p) throws Exception {
         await(() -> main(() -> {
             final var state = p.owner.snapshot();
             assertNotEquals("Unproved retirement remains failure", I2pGenerationOwner.Retirement.BLOCKED, state.retirement);
@@ -148,7 +148,7 @@ public final class I2pAdverseDeviceTest {
     private static String shell(String command) throws Exception {
         try (final var fd = InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command);
              final var input = new android.os.ParcelFileDescriptor.AutoCloseInputStream(fd)) {
-            final var bytes = input.readNBytes(8193); assertTrue(bytes.length <= 8192);
+            final var bytes = crypto.crab.app.purl.DeviceTestInput.readBounded(input,8192); assertTrue(bytes.length <= 8192);
             return new String(bytes, StandardCharsets.UTF_8);
         }
     }

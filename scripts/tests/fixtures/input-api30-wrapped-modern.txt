@@ -1,0 +1,73 @@
+Input Dispatcher State:
+  DispatchEnabled: true
+  DispatchFrozen: false
+  InputFilterEnabled: false
+  FocusedDisplayId: 0
+  FocusedApplications:
+    displayId=0, name='ActivityRecord{1d231ad u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t8}', dispatchingTimeout=5000ms
+  FocusedWindows:
+    displayId=0, name='Window{117cd63 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}'
+  TouchStates: <no displays touched>
+  Display: 0
+    Windows:
+      0: name='Window{c6675e2 u0 NavigationBar0}', displayId=0, portalToDisplayId=-1, paused=false, hasFocus=false, hasWallpaper=false, visible=true, canReceiveKeys=false, flags=0x21840068, type=0x000007e3, frame=[0,1516][720,1600], globalScale=1.000000, windowScale=(1.000000,1.000000), touchableRegion=[0,1516][720,1600], inputFeatures=0x00000000, ownerPid=781, ownerUid=10157, dispatchingTimeout=5000ms
+      1: name='Window{b5c1b92 u0 StatusBar}', displayId=0, portalToDisplayId=-1, paused=false, hasFocus=false, hasWallpaper=false, visible=true, canReceiveKeys=false, flags=0x81800008, type=0x000007d0, frame=[0,0][720,42], globalScale=1.000000, windowScale=(1.000000,1.000000), touchableRegion=[0,0][720,42], inputFeatures=0x00000000, ownerPid=781, ownerUid=10157, dispatchingTimeout=5000ms
+      2: name='Window{5afd7e7 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}', displayId=0, portalToDisplayId=-1, paused=false, hasFocus=false, hasWallpaper=false, visible=true, canReceiveKeys=false, flags=0x81850118, type=0x00000004, frame=[0,0][720,1600], globalScale=1.000000, windowScale=(1.000000,1.000000), touchableRegion=[0,0][720,1600], inputFeatures=0x00000000, ownerPid=2071, ownerUid=10123, dispatchingTimeout=5000ms
+      3: name='Window{117cd63 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}', displayId=0, portalToDisplayId=-1, paused=false, hasFocus=true, hasWallpaper=true, visible=true, canReceiveKeys=true, flags=0x81910120, type=0x00000001, frame=[0,0][720,1600], globalScale=1.000000, windowScale=(1.000000,1.000000), touchableRegion=[0,0][720,1600], inputFeatures=0x00000000, ownerPid=997, ownerUid=10154, dispatchingTimeout=5000ms
+      4: name='Window{e330cc5 u0 com.android.systemui.ImageWallpaper}', displayId=0, portalToDisplayId=-1, paused=false, hasFocus=false, hasWallpaper=false, visible=true, canReceiveKeys=false, flags=0x00014318, type=0x000007dd, frame=[-36,-80][2100,1680], globalScale=1.000000, windowScale=(0.581874,0.581818), touchableRegion=[-36,-80][3301,2670], inputFeatures=0x00000000, ownerPid=781, ownerUid=10157, dispatchingTimeout=5000ms
+  Global monitors in display 0:
+    0: 'PointerEventDispatcher0 (server)',
+  RecentQueue: length=10
+    DeviceResetEvent(deviceId=14), policyFlags=0x00000000, age=83594ms
+    ConfigurationChangedEvent(), policyFlags=0x00000000, age=83594ms
+    DeviceResetEvent(deviceId=12), policyFlags=0x00000000, age=83391ms
+    FocusEvent(hasFocus=true), age=61079ms
+    FocusEvent(hasFocus=false), age=52389ms
+    FocusEvent(hasFocus=true), age=45609ms
+    KeyEvent(deviceId=-1, source=0x00000000, displayId=-1, action=DOWN, flags=0x00000000, keyCode=82, scanCode=0, metaState=0x00000000, repeatCount=0), policyFlags=0x6b000000, age=51075ms
+    KeyEvent(deviceId=-1, source=0x00000000, displayId=-1, action=UP, flags=0x00000000, keyCode=82, scanCode=0, metaState=0x00000000, repeatCount=0), policyFlags=0x6b000000, age=51075ms
+    FocusEvent(hasFocus=false), age=44139ms
+    FocusEvent(hasFocus=true), age=44083ms
+  PendingEvent: <none>
+  InboundQueue: <empty>
+  ReplacedKeys: <empty>
+  Connections:
+    334: channelName='5afd7e7 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity (server)', windowName='5afd7e7 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity (server)', status=NORMAL, monitor=false, responsive=true
+      OutboundQueue: <empty>
+      WaitQueue: <empty>
+    349: channelName='117cd63 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity (server)', windowName='117cd63 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity (server)', status=NORMAL, monitor=false, responsive=true
+      OutboundQueue: <empty>
+      WaitQueue: <empty>
+    318: channelName='e330cc5 com.android.systemui.ImageWallpaper (server)', windowName='e330cc5 com.android.systemui.ImageWallpaper (server)', status=NORMAL, monitor=false, responsive=true
+      OutboundQueue: <empty>
+      WaitQueue: <empty>
+    292: channelName='b5c1b92 StatusBar (server)', windowName='b5c1b92 StatusBar (server)', status=NORMAL, monitor=false, responsive=true
+      OutboundQueue: <empty>
+      WaitQueue: <empty>
+    353: channelName='d69cbac InputMethod (server)', windowName='d69cbac InputMethod (server)', status=NORMAL, monitor=false, responsive=true
+      OutboundQueue: <empty>
+      WaitQueue: <empty>
+    356: channelName='recents_animation_input_consumer (server)', windowName='recents_animation_input_consumer (server)', status=NORMAL, monitor=false, responsive=true
+      OutboundQueue: <empty>
+      WaitQueue: <empty>
+    287: channelName='bae93e1 NotificationShade (server)', windowName='bae93e1 NotificationShade (server)', status=NORMAL, monitor=false, responsive=true
+      OutboundQueue: <empty>
+      WaitQueue: <empty>
+    282: channelName='c6675e2 NavigationBar0 (server)', windowName='c6675e2 NavigationBar0 (server)', status=NORMAL, monitor=false, responsive=true
+      OutboundQueue: <empty>
+      WaitQueue: <empty>
+    345: channelName='f2b3257 pip-dismiss-overlay (server)', windowName='f2b3257 pip-dismiss-overlay (server)', status=NORMAL, monitor=false, responsive=true
+      OutboundQueue: <empty>
+      WaitQueue: <empty>
+    279: channelName='22b059 AssistPreviewPanel (server)', windowName='22b059 AssistPreviewPanel (server)', status=NORMAL, monitor=false, responsive=true
+      OutboundQueue: <empty>
+      WaitQueue: <empty>
+    143: channelName='PointerEventDispatcher0 (server)', windowName='PointerEventDispatcher0 (server)', status=NORMAL, monitor=true, responsive=true
+      OutboundQueue: <empty>
+      WaitQueue: <empty>
+  AppSwitch: not pending
+  Configuration:
+    KeyRepeatDelay: 50ms
+    KeyRepeatTimeout: 400ms
+
+

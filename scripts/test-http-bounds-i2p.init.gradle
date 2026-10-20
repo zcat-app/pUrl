@@ -1,0 +1,31 @@
+// Only the approved owned emulator composition can supply this fresh CA/profile.
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
+
+if (gradle.startParameter.projectProperties['purlHttpBoundsTrial'] != 'true')
+    throw new GradleException('Source-client diagnostic selection required')
+def root = gradle.startParameter.currentDir.canonicalFile
+def profile = new File(System.getenv('PURL_HTTP_I2P_PROFILE') ?: '').canonicalFile
+if (!profile.path.startsWith(new File(root, '.scratch').path + File.separator)
+        || !new File(profile, 'manifest.json').isFile())
+    throw new GradleException('Owned fresh diagnostic profile required')
+def manifest = new JsonSlurper().parse(new File(profile, 'manifest.json'))
+def expectedFiles = ['res/xml/viewer_network_security.xml', 'res/raw/p053_http_i2p_ca.pem',
+                     'assets/owned-i2p-destinations.tsv', 'assets/p053-http-i2p-profile.json'] as Set
+if (new File(profile, 'manifest.json').length() > 8192
+        || manifest.keySet() != (['kind', 'nonce', 'files'] as Set)
+        || manifest.files.keySet() != expectedFiles
+        || manifest.kind != 'p053-owned-http-i2p-profile' || !(manifest.nonce ==~ /[a-f0-9]{32}/))
+    throw new GradleException('Exact profile provenance required')
+manifest.files.each { name, expected ->
+    def file = new File(profile, name)
+    if (java.nio.file.Files.isSymbolicLink(file.toPath()) || !file.isFile() || file.length() > 32768
+            || MessageDigest.getInstance('SHA-256').digest(file.bytes).encodeHex().toString() != expected)
+        throw new GradleException('Owned profile bytes changed: ' + name)
+}
+gradle.beforeProject { project ->
+    if (project.path == ':app') project.plugins.withId('com.android.application') {
+        project.android.sourceSets.debug.res.srcDir new File(profile, 'res')
+        project.android.sourceSets.androidTest.assets.srcDir new File(profile, 'assets')
+    }
+}

@@ -31,6 +31,7 @@ import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.model.OwnedLibraryClient;
 import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
+import crypto.crab.app.purl.utils.DestinationLabels;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -65,12 +66,12 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
     private Child child;
     private final class Child {
         final RawSavedPage page=session.raw;
-        final String destination;final boolean tor;
+        final String destination;final NativeRouteIdentity.Policy policy;
         long generation;
         crypto.crab.app.purl.tor.TorController.ReadyRoute ready;
         crypto.crab.app.purl.tor.TorController.Listener listener;
         NativeFormProxyCoordinator.Observation observation;
-        Child(String destination,boolean tor){this.destination=destination;this.tor=tor;}
+        Child(String destination,NativeRouteIdentity.Policy policy){this.destination=destination;this.policy=policy;}
     }
     private final Runnable changed=this::render;
     @Override protected void attachBaseContext(Context base){super.attachBaseContext(updateBaseContextLocale(base));}
@@ -209,8 +210,26 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
     private final class Rows extends RecyclerView.Adapter<Rows.Holder> {
         final List<Holder> holders=new ArrayList<>();
         final PrivateLibrarySession.State mode=session.liveRunning?PrivateLibrarySession.State.LIVE:session.busy?PrivateLibrarySession.State.WORKING:session.state;
+        final long generation=session.actionGeneration();
+        final SelectedPostDraft draft=mode==PrivateLibrarySession.State.SELECT?session.draft:null;
         final int selected=mode==PrivateLibrarySession.State.SELECT?session.draft.count():0;
         final int candidates=mode==PrivateLibrarySession.State.SELECT?session.draft.candidates().size():0;
+        private boolean current(){
+            return adapter==this && sameOperation()
+                && (mode!=PrivateLibrarySession.State.SELECT || session.draft==draft
+                    && draft.count()==selected && session.textEdits.size()==selected);
+        }
+        private boolean sameOperation(){
+            return generation==session.actionGeneration()
+                && mode==(session.liveRunning?PrivateLibrarySession.State.LIVE:session.busy?PrivateLibrarySession.State.WORKING:session.state);
+        }
+        private boolean actionCurrent(){return mode==PrivateLibrarySession.State.SELECT?current():sameOperation();}
+        private Button button(int id,int label,Runnable click){
+            return PrivateLibraryActivity.this.button(id,label,()->{if(actionCurrent())click.run();});
+        }
+        private EditText edit(int id,int label,String value,int maximum,Consumer<String> changed){
+            return PrivateLibraryActivity.this.edit(id,label,value,maximum,v->{if(actionCurrent())changed.accept(v);});
+        }
         final class Holder extends RecyclerView.ViewHolder {
             final LinearLayout body;final List<TextView> texts=new ArrayList<>();final List<ImageView> images=new ArrayList<>();
             Holder(LinearLayout body){super(body);this.body=body;}
@@ -234,10 +253,19 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
         @Override public void onBindViewHolder(Holder h,int position){
             final boolean prior=rendering;rendering=true;
             try{h.clear();
+                // RecyclerView may still deliver a binding for a retired layout.
+                // Its captured counts grant no access to the replacement draft.
+                if(!current())return;
                 if(position==0){header(h);return;}
                 switch(mode){
                     case LIBRARY->{final var item=session.items.get(position-1);final var b=button(R.id.library_item,R.string.library_keep,()->session.open(item));
-                        b.setText(getString(R.string.library_item,kind(item),item.id(),item.length()));b.setTag(item.id());h.add(b);}
+                        String label=getString(R.string.library_item,kind(item),item.id(),item.length());
+                        if(item.kind()==OwnedLibraryClient.Kind.RAW_PAGE){
+                            final var source=LibrarySourceProjection.source(session.sourceRows,item);
+                            label+="\n"+getString(R.string.destination_offline_snapshot)+"\n"+(source==null?getString(R.string.destination_source_unavailable):
+                                    crypto.crab.app.purl.utils.DestinationLabels.savedSource(PrivateLibraryActivity.this,source));
+                        }
+                        b.setText(label);b.setTag(item.id());h.add(b);}
                     case SELECT->{if(position<=selected)selection(h,position-1);else if(position==selected+1)h.text(R.string.library_candidates);else candidate(h,position-selected-2);}
                     case POST->{if(position==1)record(h);else navigation(h);}
                     default->{}
@@ -383,6 +411,9 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
         dismissConfirmation();confirmation=dialog;dialog.setOnDismissListener(d->{if(d==confirmation)confirmation=null;});ScreenCapturePolicy.showDialog(dialog,this);
     }
     private void renderRaw(Rows.Holder h){
+        h.text(R.string.destination_offline_snapshot);
+        h.text(DestinationLabels.savedSource(this, session.raw == null
+                ? crypto.crab.app.purl.utils.ViewerDestination.Kind.INVALID : session.raw.document.sourceKind));
         h.text(R.string.library_raw_notice);
         rawKeep=button(R.id.library_keep,session.kept?R.string.library_kept:R.string.library_keep,session::keep);
         rawKeep.setEnabled(!session.kept && session.rawReady);h.add(rawKeep);
@@ -417,16 +448,15 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
         && !session.busy && session.state==PrivateLibrarySession.State.RAW && session.raw==operation.page;}
     private void openRawLink(String destination){
         if(!resumed || session.busy || session.raw==null || child!=null)return;
-        final var classification=crypto.crab.app.purl.utils.ViewerDestination.classifyUrl(destination);
-        final boolean tor=session.rawTor || classification.kind()==crypto.crab.app.purl.utils.ViewerDestination.Kind.ONION;
-        if(!classification.permits(tor))return;
+        final var policy=ArchiveChildRoute.select(destination,session.rawTor);
+        if(policy==null)return;
         // Consume display authority before preparing a different online renderer. Recovery is local and explicit.
         session.rawDisplayRequested=false;render();
         if(rawRenderer!=null || session.state!=PrivateLibrarySession.State.RAW)return;
-        final var operation=new Child(destination,tor);child=operation;
+        final var operation=new Child(destination,policy);child=operation;
         final var coordinator=NativeFormProxyCoordinator.getInstance(getApplicationContext());
         operation.observation=coordinator.observeAvailability(()->progressChild(operation));
-        if(tor){
+        if(policy==NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION){
             final var controller=crypto.crab.app.purl.tor.TorController.get(getApplicationContext());controller.start();
             operation.generation=controller.snapshot().generation;
             operation.listener=snapshot->{
@@ -440,7 +470,7 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
     private void childRefused(){android.widget.Toast.makeText(this,R.string.archive_child_cancelled,android.widget.Toast.LENGTH_LONG).show();}
     private void progressChild(Child operation){
         if(!currentChild(operation))return;
-        if(operation.tor){
+        if(operation.policy==NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION){
             final var controller=crypto.crab.app.purl.tor.TorController.get(getApplicationContext());
             if(controller.snapshot().generation!=operation.generation){cancelChild();childRefused();return;}
             if(controller.snapshot().state!=crypto.crab.app.purl.tor.TorController.State.READY)return;
@@ -452,7 +482,7 @@ public final class PrivateLibraryActivity extends AppCompatActivity {
                 || availability==NativeFormProxyCoordinator.Availability.QUARANTINED || availability==NativeFormProxyCoordinator.Availability.FAILED){cancelChild();childRefused();return;}
         if(availability!=NativeFormProxyCoordinator.Availability.IDLE && availability!=NativeFormProxyCoordinator.Availability.READY)return;
         final Intent intent;
-        try{intent=ArchiveOnlineActivity.intent(this,operation.destination,operation.tor,operation.ready);}
+        try{intent=ArchiveOnlineActivity.intent(this,operation.destination,operation.policy,operation.ready);}
         catch(java.io.IOException failure){cancelChild();childRefused();return;}
         cancelChild();
         try{startActivity(intent);}catch(RuntimeException failure){ArchiveOnlineActivity.revoke(intent);childRefused();}

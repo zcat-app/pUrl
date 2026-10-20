@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_debug_notice">Po zapnutí ladění I2P se pozastaví jen nové požadavky. Limity spojení a relace běží i při kontrole. KROK může po vypršení selhat; pURL nikdy neopakuje ani neodesílá požadavek kvůli uplynulému času.</string>
+    <string name="i2p_debug_time_unknown">Čas spojení není dostupný. Nejde o nový plný časový limit.</string>
+    <string name="i2p_debug_session_time">Zbývající čas relace / generace I2P: %1$s</string>
+    <string name="i2p_debug_native_time">Čas nativního spojení formuláře není dostupný; lze kontrolovat jen před odesláním.</string>
+    <string name="i2p_debug_not_connected">Nepřipojeno: limit spojení zatím neplatí.</string>
+    <string name="i2p_debug_released">Tento požadavek uvolnil spojení; platí jen čas relace / generace.</string>
+    <string name="i2p_debug_connection_time">Zbývající nečinnost spojení: %1$s · Zbývající doba spojení: %2$s</string>
+    <string name="i2p_debug_limit_session">Relace / generace</string>
+    <string name="i2p_debug_limit_active">Doba spojení</string>
+    <string name="i2p_debug_limit_idle">Nečinnost spojení</string>
+    <string name="i2p_debug_final_seconds">⚠ Do pozorovaného limitu pURL zbývá nejvýše patnáct sekund. KROK může po vypršení selhat.</string>
+    <string name="i2p_debug_earliest">Nejbližší pozorovaný limit pURL: %1$s · %2$s</string>
+    <string name="i2p_debug_shared_warning">Další provoz může obnovit limit nečinnosti sdíleného spojení. Server nebo síť mohou spojení ukončit dříve.</string>
+    <string name="i2p_debug_capacity">Kapacita ladění I2P je vyčerpána: šestnáct požadavků včetně nedokončeného úklidu. Požadavek nebyl zařazen do fronty ani opakován.</string>
+    <string name="i2p_debug_time_refused">Odpověď I2P nelze zkontrolovat: aktuální čas spojení není dostupný. Odpověď byla odmítnuta bez opakování.</string>
+    <string name="i2p_debug_response_expired">Kontrolovaná odpověď I2P již není dostupná; limit spojení mohl vypršet. Spojení nebylo obnoveno a požadavek nebyl znovu odeslán.</string>
+</resources>

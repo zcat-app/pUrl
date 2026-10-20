@@ -13,6 +13,10 @@ current scope includes manual and automatic parameter cleaning, a local address
 book, and an in-app viewer with optional Tor routing, JavaScript controls,
 request inspection, and MHT import/export.
 
+The minimum supported Android version is Android11 (API30). Android8–10 are
+outside the supported runtime range. This platform floor does not waive any
+feature's admission, routing, lifetime, resource or verification requirements.
+
 The viewer is a focused way to open a link, display its content, and see/count/control
 its requests; it is not intended to grow into a general-purpose browser. Architecture
 changes are judged by preservation of these features and their UX, privacy/control,
@@ -109,6 +113,13 @@ including supported ASCII subdomain labels; do not infer reachability from synta
 Invalid/v2/private-client-auth-only onion destinations fail visibly. Malformed or
 unsupported special-network hosts must not fall through to an external browser,
 ordinary destination DNS or a public gateway in these app-controlled entry paths.
+
+If an explicit onion visit requires starting Tor, require the destination/required
+network Open/Cancel confirmation before that start even when the ordinary Tor
+preference is already on. An already authorized ready engine may be reused through
+current route admission. Cancel never starts or restarts an engine for that action;
+it does not stop another authorized owner. An existing archive online confirmation
+may carry the same disclosure, but grants no stale route or replacement authority.
 
 Support self-contained I2P eepsite browsing through an embedded pURL-owned router,
 without requiring another installed router application, public gateway or Tor
@@ -304,6 +315,22 @@ archive capture/export also remains unavailable until its independent actual
 capture, immutable-byte/reader ownership and offline roundtrip checks pass.
 Other B-4 rules, ordinary Direct/Tor/onion capabilities and explicit online
 confirmation remain unchanged. Importing any local snapshot never starts I2P.
+
+Show an archive's source category as Web, Onion service or I2P · Eepsite separately
+from Offline snapshot. For app capture, derive it from the actual captured page's
+parsed destination hostname and retain/derive it for the exact saved item on reopen.
+It describes the source, not historical transport: a Web page captured through Tor
+is still Web. Imported/received source information remains declared/unverified;
+absent or ambiguous source information shows Unknown source. Do not infer source
+from a filename or an outgoing link. Category display never authorizes a connection.
+Preserve exact archive bytes and existing formats; save no historical browsing
+settings or consent for this feature and do not automatically Keep an export.
+
+Show destination categories on native Links entries using each resolved URL's
+actual parsed hostname. Web follows the frozen ordinary preference, Onion requires
+Tor and supported I2P requires its fixed viewer. Before starting a required engine,
+use B-1/B-12's confirmation and current admission, naming and consent flow.
+Listing, selection, cancellation and offline reopening start no router or request.
 
 Listing,
 selection and cancelling never request the listed destination or bootstrap a new
@@ -688,7 +715,7 @@ evidence and compatibility remain required. ClamAV/LibreAV are deferred optional
 work under B-10. A missing required non-scanner gate keeps the affected flow visibly
 unavailable; custom configuration supplies no validation bypass or safety guarantee.
 
-Enable this flow only after the remaining Android Java/native/API26/current-Android/ABI/page-size and lifecycle/resource evidence; owned immutable source/staging/local receipt and provider retirement; route/TLS/operator/native Tor/DNS and outstanding adverse-transfer evidence; and required validation/publication admission. Scanning is optional under B-10. Host approvals are insufficient. A missing prerequisite leaves the affected new flow visibly unavailable; it does not replace the requested Selected-post capability with a weaker opaque-download-only feature.
+Enable this flow only after the remaining Android Java/native/API30/current-Android/ABI/page-size and lifecycle/resource evidence; owned immutable source/staging/local receipt and provider retirement; route/TLS/operator/native Tor/DNS and outstanding adverse-transfer evidence; and required validation/publication admission. Scanning is optional under B-10. Host approvals are insufficient. A missing prerequisite leaves the affected new flow visibly unavailable; it does not replace the requested Selected-post capability with a weaker opaque-download-only feature.
 
 ### B-12 Embedded I2P lifetime, resource and naming
 
@@ -731,17 +758,17 @@ Display only observed stages, such as verifying bootstrap, connecting the client
 
 The initial usable-session ceiling is thirty minutes from the first full viewer-route readiness, with a separate absolute generation ceiling of forty minutes from confirmed Start. Neither timer resets on loads, additional owners, readiness loss, or reconnect attempts. The earlier byte/resource/lifetime refusal still applies. Show the earlier applicable remaining session time, a notice five minutes before expiry and a final one-minute notice. At expiry close admission and retire; never restart or replay automatically. Stop remains available throughout.
 
-Thirty-second lookup and connect limits, sixty seconds without stream progress, fifteen minutes of connection-active lifetime, sixteen occupied connection slots, 16 KiB relay buffers per direction, 64 KiB/s per router direction and a 256 MiB combined router/reseed traffic budget are provisional first-version resource policies. Connection-active lifetime is elapsed time since the broker accepted the connection, excluding only the acknowledged debugger-pause intervals defined below. Report the specific limiting condition on refusal or cancellation; never imply the destination is unsafe or the whole route failed solely because one request expired. Pending or blocked acquisitions and paused connections count against the same bounded physical connection capacity. Resource refusal has no unbounded queue, automatic resend or fallback.
+Thirty-second lookup and connect limits, sixty seconds without stream progress, fifteen minutes of connection-active lifetime, sixteen occupied connection slots, 16 KiB relay buffers per direction, 64 KiB/s per router direction and a 256 MiB combined router/reseed traffic budget are provisional first-version resource policies. Connection-active lifetime is elapsed time since the broker accepted the connection; debugger inspection does not stop this clock. Report the specific limiting condition on refusal or cancellation; never imply the destination is unsafe or the whole route failed solely because one request expired. Pending or blocked acquisitions and paused connections count against the same bounded physical connection capacity. Resource refusal has no unbounded queue, automatic resend or fallback.
 
 For I2P requests, debugger eligibility is fixed at request admission, before the first debugger checkpoint, for both main-frame navigations and subresources. Admission captures an immutable identity for the current enabled debugger epoch, or an ineligible state. Enabling debugging creates a new epoch and affects future admissions only: already-admitted ineligible requests continue without entering a later pre-send or response-side pause. Explain this behavior when enabling I2P debugging; enabling does not reload, open another viewer or replay a request. Debug-off and RUN revoke the current epoch and release its existing waits under the normal continuation rules, without replay. A later enable cannot revive an older request's eligibility. STEP continues the selected oldest pause while preserving that epoch's eligibility for later checkpoints; DROP cancels the selected paused work. Validate current epoch and work ownership atomically with pause admission. Redirects, body transfer and retained-response handoff retain the original request's identity; a response, destination change or callback cannot mint new eligibility. Direct and Tor debugger behavior is unchanged.
 
-Only debug-eligible intercepted I2P Calls use a private connection pool, selected before Call creation and execution. The pool belongs exclusively to that one Call for its entire lifetime, is never shared with another Call or clone, and retains zero idle connections. A later switch change does not move an active Call between pools. Preserve the selected client's HTTP/1.1 and HTTP/2 negotiation: neither protocol is disabled for debugging. Ineligible intercepted I2P Calls retain the ordinary shared pool and its reuse/multiplexing behavior. Explain that debugging can require extra connections and TLS handshakes and reach connection limits sooner; HTTP/2 support does not promise cross-request multiplexing for debug-eligible Calls. Direct/Tor clients and native WebView protocol selection are unchanged. Native form forwarding retains its explicit consent and route controls and its pre-send debugger checkpoints subject to I2P admission eligibility; it does not gain an invented intercepted response or response-side transport exemption. No failure silently substitutes another route, native forwarding, protocol restriction or replacement request.
+Debug-eligible intercepted I2P requests use the selected published OkHttp client with its ordinary shared connection pool and HTTP/1.1 and HTTP/2 negotiation. Eligibility and continuation follow the preceding admission-epoch rules. Debugging grants no route, readiness, additional consent or fallback authority. Native form forwarding retains its explicit consent and pre-send checkpoints; it gains no invented intercepted response. Direct/Tor behavior is unchanged.
 
-Admit at most sixteen debug-eligible I2P request handles across the entire generation, separately from the unchanged sixteen physical connection slots. Reserve this capacity before the first held checkpoint or private client/pool allocation. Include admitted, blocked, paused and still-cleaning-up owners; refuse visibly at capacity without an unbounded queue. Keep the necessary charge until the handle's owned bodies and Calls are disposed and its remaining owned transport resources have actually released or retired. A continuation, cancellation acknowledgement, callback, interception return or pool eviction request alone does not refund capacity. A handle that acquired no transport still requires actual disposal of its other owned resources. Before activating this debugger path, select, document and prove an enforceable finite per-Call and aggregate resource admission policy covering HTTP/2 receive-window/body buffering, connection attempts, client/pool objects and pending cleanup. The sixteen-handle ceiling and 16 KiB relay buffers do not establish that memory bound. If supported APIs and actual resource evidence cannot establish it, leave the dependent debugger path unavailable with a specific visible explanation; do not claim a solved heap bound, drain whole bodies as a substitute, or weaken existing limits. This is an additional preimplementation gate, not permission to activate with an unspecified memory allowance.
+Admit at most sixteen debug-eligible logical I2P request handles across the generation. Reserve before a held checkpoint or extra request-owned allocation. Include blocked and cleaning-up app-owned work; refuse at capacity without an unbounded queue. Retain each charge until its owned Calls, bodies, waits and required app-owned cleanup have actually disposed. Shared client/connection resources retain their original library ownership; releasing a logical handle does not claim their retirement. The unchanged sixteen physical connection slots, relay buffers, rate/byte and generation limits remain independent. This debugger uses ordinary published-client buffering and supplies no additional complete per-Call/aggregate internal-library or heap admission guarantee.
 
-A debugger-paused request remains governed by the existing never-by-time debugger rule. Before entering a response-side user-decision wait that still owns a transport stream, require the private worker's acknowledgement of an exclusive binding to the exact current generation, final-response socket incarnation, response exchange and pause instance. The worker mints the receipt from its current owned stream; a private pool, admission epoch, endpoint, URL, request label, callback or log marker alone grants no authority. Sequential connection reuse, redirects and successive pauses must not transfer a previous socket's, exchange's or pause's authority. Registration and acknowledgement have a finite bound and do not extend existing admission or generation deadlines. Unsupported or uncertain identity, an expired or retired stream, conflicting ownership, or failed registration/acknowledgement visibly refuses the affected response and disposes its owned work; it never automatically chooses SEND/RUN, continues a native request or resends. A response positively proven by actual exchange/connection-release ownership evidence to own no remaining transport stream needs no transport exemption and must not acquire a fabricated receipt or reclaim a pooled connection. Content length, status, URL or an assumption that bytes are buffered is not that proof. Unknown ownership is refusal, not proof of detachment.
+Inspection leaves the original connection inactivity/active clocks and all session/generation/lifetime limits running. It requires no private per-Call pool, exclusive stream/exchange pause receipt or pause-clock exemption. Show a warning and live remaining time from actual current worker connection deadlines and existing session/generation deadlines, including time elapsed before the pause. Label the earliest applicable pURL limit. Explain that other traffic can refresh shared connection inactivity, and the server/network can close earlier. Before connection acquisition show Not connected with session time. Never substitute a nominal full timeout for an unknown/stale/ambiguous remaining interval. Require valid applicable observations before an I2P response inspection pause; otherwise refuse that response with the specific unavailable-time explanation. Emphasize the final fifteen seconds with accessible localized feedback.
 
-Exclude only the attributable worker-acknowledged pause intervals from that connection's sixty-second inactivity accounting and fifteen-minute connection-active lifetime. Preserve actual I/O timestamps and all elapsed unpaused time; pause/resume does not count as stream progress, reset either budget, or exempt another connection or exchange. Release the exact pause claim on STEP, RUN or debug-off continuation, DROP, response disposal or cancellation, and revoke it on ownership loss or generation invalidation. Revocation racing registration must prevent a surviving hold. Stale, duplicate, delayed or retired claims cannot extend an interval, affect a replacement exchange, hold another socket or resurrect work. Paused streams retain their occupied slots and bounded buffers until actual release/retirement; rate and byte accounting continue unchanged. The thirty-minute usable-session and forty-minute generation wall clocks, startup limits, Stop, network/foreground/parent loss and full retirement barriers remain unchanged and take precedence. Explicit generation invalidation may cancel a paused request with its visible reason, including the applicable session/resource-limit reason; no pause or acknowledgement authorizes replacement, automatic restart or replay.
+The debugger never sends/continues work merely because time elapsed. Actual transport failure/expiry or existing ownership/generation invalidation may cancel inspected work, with its visible reason. STEP after transport expiry may fail; it never reconnects or resends. STEP, DROP, RUN and debug off retain their explicit meanings, including that response-side DROP cannot undo an already-sent request. Preserve all Stop/network/foreground/parent-loss and full worker/native/proxy retirement barriers, with no automatic restart, route fallback, navigation/form replay or extension of existing generation walls.
 
 Reading a displayed static page is not stream inactivity. These transport limits do not close a displayed page solely because the user is reading it. Admit at most sixteen simultaneous connections, with at most 16 KiB
 relay buffers per direction per connection; blocked operations retain their
@@ -807,7 +834,7 @@ explains the missing capability or mapping without rewriting/deleting the record
 readable names, HTTP and HTTPS, both adapter and native transport, refusal/no
 fallback, lifetime/Stop/retirement and persistent recovery, ordinary Tor/Direct
 preservation, localized UI/consent reachability and resource measurement. Prove
-API26/current Android and actual supported ABIs/page sizes before claiming them;
+API30/current Android and actual supported ABIs/page sizes before claiming them;
 diagnostic API36/x86_64/4KiB success is insufficient. Distribution separately
 requires source/artifact/notice/license admission. Archive I2P extensions have
 their own B-4 gates. Existing selected-post and live-delivery gates, plus any future explicitly requested
@@ -872,6 +899,15 @@ changing its saved identity. Saving/importing/copying bookmark URLs remains loca
 and does not start a router. Preserve schema, transfer version, exact fields,
 atomic edit/conflict semantics and unsupported saved URLs. Unsupported Visit fails
 visibly without deleting or rewriting the record.
+
+Show Web, Onion service or I2P · Eepsite from the bookmark's actual parsed URL
+hostname; invalid or unsupported destinations remain visibly unsupported. Recompute
+the label from the visible edited URL without network I/O. A hostname embedded in
+display text, credentials, path, query or fragment cannot determine its category.
+Web retains the ordinary selected Direct/Tor preference; Onion/I2P require their
+dedicated route and applicable explicit startup confirmation under B-1/B-12.
+Labels supply no consent, trusted naming mapping or route authority. This feature
+adds no remembered setup, bookmark schema fields or transfer-format changes.
 
 ### D-3 Local bookmark export and import
 
@@ -940,6 +976,13 @@ encryption at rest, secure erasure or protection from a compromised device. Exte
 copies made by explicit export are outside this guarantee. Existing SavedWebArchives
 exports and bookmarks are not silently migrated, deleted or relabeled as protected
 library items; explicit bounded import can create a separate new item.
+
+Raw saved pages retain B-4's separate Offline snapshot and source-category display,
+with destination labels and confirmations for their native online Links. The
+category adds no historical browsing configuration or automatic source visit.
+Selected-post source attribution remains inert under B-10; this change adds no
+linkification or online action to its native preview. Preserve current immutable
+items, bounded metadata/accounting and worker/renderer recovery when adding labels.
 
 Capture and receipt initially create a pending decision, not a library entry.
 Provide Keep and Delete on the exact admitted preview. Keep publishes one complete

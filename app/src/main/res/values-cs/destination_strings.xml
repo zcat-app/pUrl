@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="destination_web">Web</string>
+    <string name="destination_onion">Onion služba</string>
+    <string name="destination_eepsite">I2P · Eepsite</string>
+    <string name="destination_unknown">Neplatný nebo nepodporovaný cíl</string>
+    <string name="destination_source_unavailable">Zdroj není dostupný</string>
+    <string name="destination_source_unknown">Neznámý zdroj</string>
+    <string name="destination_source_declared">Zdroj: %1$s (uvedený uloženou stránkou; neověřený)</string>
+    <string name="destination_offline_snapshot">Offline snímek</string>
+    <string name="archive_i2p_confirmation">%1$s\n\nTrasa: I2P\n\nOtevřít samostatný prohlížeč I2P? Nepřipojí se, dokud nepotvrdíte „%2$s“. Potom volbou „%3$s“ odešlete nový požadavek GET, případně i běžné cookies. Fragment adresy může být dostupný povoleným skriptům. Toto potvrzení nezaručuje bezpečnost ani anonymitu.</string>
+</resources>

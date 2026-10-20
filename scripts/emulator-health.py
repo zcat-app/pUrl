@@ -94,6 +94,53 @@ def _legacy_ready(inputs, max_age_ms):
     return "ready", identity[2] + " (legacy acknowledged/drained MENU input)"
 
 
+def _wrapped_modern_ready(inputs, focus):
+    """API30's observed window wrapper still requires its native responsive fact."""
+    headers = list(re.finditer(r"^Input Dispatcher State:\n", inputs, re.M))
+    if len(headers) != 1:
+        return "waiting", "wrapped modern dispatcher unavailable or ambiguous"
+    dispatcher = inputs[headers[0].end():]
+    if not _single_field(dispatcher, "DispatchEnabled", "true") or not _single_field(
+            dispatcher, "DispatchFrozen", "false"):
+        return "waiting", "wrapped modern dispatch disabled, frozen or ambiguous"
+    if (not _single_field(dispatcher, "FocusedDisplayId", "0")
+            or not _single_field(dispatcher, "PendingEvent", "<none>")
+            or not _single_field(dispatcher, "InboundQueue", "<empty>")):
+        return "waiting", "wrapped modern focus or dispatcher queues unavailable or busy"
+    identity = re.fullmatch(r"Window\{([\da-f]+) u0 ([\w.]+/[\w.$]+)\}", focus)
+    focused = _section(dispatcher, "FocusedWindows")
+    if (identity is None or focused is None or re.findall(
+            r"^    displayId=0, name='([^']+)'$", focused, re.M) != [focus]):
+        return "waiting", "wrapped modern focused application unavailable or ambiguous"
+    displays = re.findall(r"^  Display: 0\n(.*?)(?=^  \S|\Z)", dispatcher, re.M | re.S)
+    if len(displays) != 1:
+        return "waiting", "wrapped modern display unavailable or ambiguous"
+    entries = re.findall(r"^      \d+: name='([^']+)', (.*)$", displays[0], re.M)
+    matching = [attributes for name, attributes in entries if name == focus]
+    focused_on_display = [name for name, attributes in entries
+                          if _attributes_match(attributes, {"displayId": "0", "hasFocus": "true"})]
+    if (focused_on_display != [focus] or len(matching) != 1
+            or not _attributes_match(matching[0], {
+                "displayId": "0", "paused": "false", "hasFocus": "true",
+                "visible": "true", "canReceiveKeys": "true"})):
+        return "waiting", "wrapped modern focused window is hidden, paused or cannot receive keys"
+    connections = _section(dispatcher, "Connections")
+    if connections is None:
+        return "waiting", "wrapped modern connections unavailable or ambiguous"
+    expected = identity[1] + " " + identity[2] + " (server)"
+    entries = re.findall(r"^    \d+: channelName='([^']+)', windowName='([^']+)', ([^\n]+)\n"
+                         r"((?:^      .*\n?)*)", connections, re.M)
+    matching = [(channel, window, attributes, queues) for channel, window, attributes, queues in entries
+                if channel == expected or window == expected]
+    if (len(matching) != 1 or matching[0][0] != expected or matching[0][1] != expected
+            or not _attributes_match(matching[0][2], {
+                "status": "NORMAL", "monitor": "false", "responsive": "true"})):
+        return "waiting", "wrapped modern exact input channel is missing or unresponsive"
+    if matching[0][3].splitlines() != ["      OutboundQueue: <empty>", "      WaitQueue: <empty>"]:
+        return "waiting", "wrapped modern exact channel has undrained or unknown queues"
+    return "ready", identity[2] + " (wrapped modern responsive/drained channel)"
+
+
 def classify(anr, inputs, *, legacy_max_age_ms=45_000):
     """Return ready, waiting, or failed; unknown dump formats cannot pass."""
     header = anr.splitlines()[0] if anr.splitlines() else ""
@@ -110,6 +157,8 @@ def classify(anr, inputs, *, legacy_max_age_ms=45_000):
                 r"^\s*DispatchFrozen: false$", inputs, re.M):
             return "waiting", "input dispatch unavailable, disabled or frozen"
         focus = re.search(r"^  FocusedWindows:\n    displayId=0, name='([^']+)'", inputs, re.M)
+        if focus and focus[1].startswith("Window{"):
+            return _wrapped_modern_ready(inputs, focus[1])
         if not focus or not re.fullmatch(r"[\da-f]+ [\w.]+/[\w.$]+", focus[1]):
             return "waiting", "no application window focused on display 0"
         channel = re.search(r"channelName='" + re.escape(focus[1]) +
@@ -136,6 +185,16 @@ def wait_ready(query, record, *, budget=45, clock=time.monotonic, sleep=time.sle
             sleep(min(1, remaining))
     record("failed", "emulator UI readiness deadline expired")
     return False
+
+
+def classify_anr_events(text):
+    """A second read-only source when lastanr misses an actual current-boot event."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if any(re.match(r"^[VDIWEF]/am_anr\s*\(\s*\d+\):\s*\[", line) for line in lines):
+        return "failed", "current-boot am_anr event recorded"
+    if any(line != "--------- beginning of events" for line in lines):
+        return "waiting", "unknown current-boot ANR event diagnostic"
+    return "ready", "no recorded current-boot am_anr event"
 
 
 def main():

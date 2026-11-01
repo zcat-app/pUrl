@@ -23,7 +23,8 @@ public final class CustomTabsUtils {
         if (resolveInfo != null) {
             final var packageName = resolveInfo.activityInfo.packageName;
 
-            if (packageName != null && !packageName.isEmpty()) {
+            if (packageName != null && !packageName.isEmpty()
+                    && !packageName.equals(context.getPackageName())) {
                 CustomTabsClient.connectAndInitialize(context, packageName);
             }
         }

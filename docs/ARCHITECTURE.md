@@ -172,11 +172,14 @@ acceptance, and do not resolve the separate long-URL native text-layout cost.
 | Text selection ("pURL - cut") | `ui.preprocess.ClipboardActivity` | silent clean, result straight to clipboard + toast, no UI |
 | Text selection ("pURL - edit") | `ui.preprocess.ContextActivity` | forwards to `PurlActivity` for manual editing |
 | Share sheet (`ACTION_SEND`) | `ui.ShareActivity` | forwards to `PurlActivity` |
-| `ACTION_VIEW` http/https | `ui.preprocess.OpenLinkActivity` | forwards to `PurlActivity` (the `isWhitelist` fast path is a stub returning false) |
+| `ACTION_VIEW` http/https | `ui.preprocess.OpenLinkActivity` | always forwards the exact input to `PurlActivity`; no automatic visit |
 
-Deep linking via `ACTION_VIEW` is knowingly incomplete: the manifest comment reports
-it working only on older Android versions. The browser-registration explanation and
-the proposed host-filter fix in the handoff require device verification.
+The hostless VIEW/DEFAULT/BROWSABLE HTTP(S) filter declares generic browser handling
+so pURL can be selected through Android's Default apps > Browser app settings.
+This role is local to Android and requires no Play listing. The P-056 implementation
+removes the previous wildcard host; offline API30/API36 Settings selection and
+implicit-link entry passed with excluded no-INTERNET fixtures. Incoming links remain
+editor-first regardless of the global Tor preference and grant no network action.
 
 The preprocess/share activities are UI-less routers: they read the intent, put the URL in an extra
 and `finish()`. Intent extra keys are public constants — `ViewUtils.URL_TO_PROCESS`,
@@ -720,9 +723,46 @@ inspection details remain available. This does not suppress page console output,
 platform logging, or malformed-input bridge diagnostics; see
 [the logging boundary](SPEC.md#b-5-routine-network-logging).
 
-`RequestUtils.websiteVisitRequest(context, url, enabledTor)` is the single decision point for
-opening a link: Tor on → in-app `WebActivity`; Tor off → Chrome Custom Tab, falling back to
-`WebActivity` if no browser resolves.
+`RequestUtils.websiteVisitRequest(context, url, enabledTor)` classifies the actual
+destination before opening it: invalid destinations are refused, I2P uses the fixed
+`I2pVisitActivity` entry, valid onion keeps its original `WebActivity` entry, and
+ordinary Tor uses the fixed-route `ExplicitVisitActivity`. Ordinary Direct visits
+use `ExternalBrowserUtils`. Narrow HTTP(S) manifest queries make external browser
+discovery available on Android11+. The helper excludes pURL's whole package and
+non-browser/disabled/private handlers, preserves an eligible external default, and
+otherwise opens the sole browser or an Android chooser of explicit browser components.
+All targets retain the exact URL and Custom Tab extras where supported; none is an
+implicit VIEW that can resolve back to pURL when pURL is default. The chooser uses
+alternate intents so more than three browsers remain selectable. If no external
+browser is available or launch fails, the existing explicit in-app viewer fallback
+is used; cancelling a chooser starts no fallback. No external browser preference is persisted here.
+See [P-056](plan/tickets/P-056-default-browser.md) for scoped validation and remaining gates.
+The cleaning editor has a separate **Browser** section in both Clear and Zorro,
+with a short Open action, current-route caption and localized explanation. Clear
+includes it in its shared compact/wide result card; Zorro includes it in both
+result panes. It uses the exact current edited output and effective routing choice.
+Compact Zorro uses the existing next-visit route sheet with a separate browser
+command target; cancellation dispatches nothing. Wide Zorro uses its inline
+selection, while Clear retains its existing global-route scope. Existing in-app
+Open/Preview controls still call their original viewer paths. Ordinary Tor and
+no-browser/launch-failure fallback intents pin the supplied Direct/Tor choice,
+including when it differs from the saved global preference. Special destinations
+keep their original entries and consent/admission owners. Entry, route selection,
+rendering and recreation grant no browser launch or request authority.
+
+P-056 is integrated into local main; see its
+[local integration record](verification/P-056-local-integration.md). Builds, test-source compilation,
+focused host tests and lint have passed within the
+[host validation scope](verification/P-056-host-validation.md). Actual Android
+browser-role/chooser/exact external handoff and cancellation checks passed on
+API30/API36 with owned offline receivers; see the
+[offline record](verification/P-056-offline-verification.md). Native compact/wide
+normal/200% keyboard/IME/node checks also passed, with the
+API30 disposable-guest font-cleanup qualification retained. The verified
+permission-eligibility correction passed29 host cases and both API30/API36 native
+protected-handler checks; fresh Astra/high review approved the bounded offline
+change. Recorded Tor/I2P/fallback Intents do not establish live routing, consent UI execution or network behavior.
+No SPEC or appearance preference contract changes are part of this composition.
 
 The staged I2P transport integration uses `NativeRouteUpstream` for stream ownership
 while retaining the existing Socket adapter for Direct/Tor. `I2pRouteConnector`

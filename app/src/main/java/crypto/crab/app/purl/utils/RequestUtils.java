@@ -32,9 +32,8 @@ public final class RequestUtils {
 
 
     /**
-     * Common logic to open URL. If Tor is enabled it opens WebActivity if not, it could open
-     * Chromes' custom tab if any Chrome based browser is available, if not WebActivity is used as
-     * fallback.
+     * Classify the destination before routing. Ordinary Tor-off visits use an explicit external
+     * browser (with Custom Tab extras where supported), with the in-app viewer as fallback.
      *
      * @param context
      * @param url
@@ -53,15 +52,20 @@ public final class RequestUtils {
             return;
         }
         if (enabledTor || destination.kind() == ViewerDestination.Kind.ONION) {
-            openWebView(context, url);
+            openWebView(context, url, enabledTor);
         }
         else {
             try{
-                CustomTabsUtils.createIntent().launchUrl(context, Uri.parse(url));
+                final var intent = ExternalBrowserUtils.createIntent(context, Uri.parse(url));
+                if (intent != null) {
+                    context.startActivity(intent);
+                    return;
+                }
             }
             catch(Exception e) {
-                openWebView(context, url);
+                // An external browser can disappear or refuse the launch after discovery.
             }
+            openWebView(context, url, enabledTor);
         }
     }
 
@@ -71,8 +75,9 @@ public final class RequestUtils {
      * @param context
      * @param url
      */
-    private static void openWebView(final Context context, final String url) {
-        Intent i = viewerIntent(context, url);
+    private static void openWebView(final Context context, final String url, final boolean ordinaryTor) {
+        // Preserve the caller's selected route even when it differs from the saved default.
+        Intent i = viewerIntent(context, url, ordinaryTor);
         i.setFlags(FLAG_ACTIVITY_NEW_TASK);
         i.putExtra(URL_TO_LOAD_IN_WEBVIEW, url);
         context.startActivity(i);

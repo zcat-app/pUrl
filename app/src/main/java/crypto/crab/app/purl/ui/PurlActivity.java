@@ -524,8 +524,14 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         if (kind == ViewerDestination.Kind.UNSUPPORTED_I2P) return getString(R.string.design_route_i2p);
         return getString(effectiveTor() ? R.string.archive_route_tor : R.string.archive_route_direct);
     }
+    private enum OpenTarget { NONE, VIEWER, BROWSER }
+
     /** Zorro's Open is a per-visit sheet on phones; Clear's Route control edits the global default. */
     private void showRouteChoice(final boolean openAfter) {
+        showRouteChoice(openAfter ? OpenTarget.VIEWER : OpenTarget.NONE);
+    }
+
+    private void showRouteChoice(final OpenTarget target) {
         session.closeField();
         final boolean perVisit = zorro();
         final boolean forced = forcedRoute();
@@ -546,10 +552,19 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         ((TextView) sheet.findViewById(R.id.route_sheet_scope)).setText(perVisit
                 ? getString(R.string.design_sheet_route_global, getString(globalTor ? R.string.archive_route_tor : R.string.archive_route_direct))
                 : getString(R.string.design_sheet_route_global_b, getString(globalTor ? R.string.archive_route_tor : R.string.archive_route_direct)));
+        if (target == OpenTarget.BROWSER) {
+            ((TextView) sheet.findViewById(R.id.route_sheet_title)).setText(R.string.cleaning_browser_title);
+            final TextView scope = sheet.findViewById(R.id.route_sheet_scope);
+            scope.append("\n\n" + getString(R.string.cleaning_open_link_description));
+        }
         tor.setText(globalTor ? getString(R.string.design_route_default_suffix, getString(R.string.archive_route_tor)) : getString(R.string.archive_route_tor));
         direct.setText(!globalTor ? getString(R.string.design_route_default_suffix, getString(R.string.archive_route_direct)) : getString(R.string.archive_route_direct));
         final boolean[] shownI2p = {false}, shownTor = {choice[0]};
-        final Runnable fitConfirm = () -> bindOpenConfirmation(sheet, confirm, shownI2p[0], shownTor[0]);
+        final Runnable fitConfirm = () -> {
+            bindOpenConfirmation(sheet, confirm, shownI2p[0], shownTor[0]);
+            if (target == OpenTarget.BROWSER) confirm.setContentDescription(getString(
+                    R.string.cleaning_browser_action_description, openLabel(shownI2p[0], shownTor[0])));
+        };
         final Runnable bind = () -> {
             tor.setChecked(choice[0]); direct.setChecked(!choice[0]);
             // Settle the check drawables so a checked option never draws as an empty ring.
@@ -593,7 +608,8 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             }
             dialog.dismiss();
             updateRoute();
-            if (openAfter) openViewer();
+            if (target == OpenTarget.VIEWER) openViewer();
+            else if (target == OpenTarget.BROWSER) dispatchBrowser();
         });
         trackSheet(dialog);
         ScreenCapturePolicy.showDialog(dialog, this);
@@ -612,6 +628,11 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             route.setContentDescription(getString(R.string.design_route_label, route.getText()));
         }
         final String open = openLabel(i2p, tor);
+        final TextView browserRoute = findViewById(R.id.cleaning_browser_route);
+        final String browserCaption = getString(R.string.design_route_label, routeName());
+        if (!browserCaption.contentEquals(browserRoute.getText())) browserRoute.setText(browserCaption);
+        findViewById(R.id.action_open_link).setContentDescription(getString(
+                R.string.cleaning_browser_action_description, open));
         final var preview = findViewById(R.id.action_preview);
         if (preview instanceof TextView label) setOpenLabel(label);
         final var dockLabel = (TextView) findViewById(R.id.action_preview_label);
@@ -1189,6 +1210,17 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             if (zorro() && !(findViewById(R.id.route_inline) instanceof View inline && inline.getVisibility() == VISIBLE)) showRouteChoice(true);
             else openViewer();
         });
+        findViewById(R.id.action_open_link).setOnClickListener(view -> {
+            session.closeField();
+            if (resultUrl == null || resultUrl.isEmpty()) {
+                showError(R.string.error_empty_url);
+                return;
+            }
+            // Keep the same per-visit route choice as in-app Open, but a distinct command target.
+            if (zorro() && !(findViewById(R.id.route_inline) instanceof View inline && inline.getVisibility() == VISIBLE))
+                showRouteChoice(OpenTarget.BROWSER);
+            else dispatchBrowser();
+        });
         bindCommand(R.id.action_share, R.id.action_share_round, v->{
             session.closeField();
             if (resultUrl == null || resultUrl.isEmpty()) {
@@ -1567,6 +1599,16 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
                     : crypto.crab.app.purl.utils.RequestUtils.viewerIntent(this, resultUrl, visitTor);
             startActivity(intent);
         }
+    }
+
+    /** Browser discovery is explicit and local; the shared dispatcher retains special-route gates. */
+    private void dispatchBrowser() {
+        if (resultUrl == null || resultUrl.isEmpty()) {
+            showError(R.string.error_empty_url);
+            return;
+        }
+        if (isSafeContext(context)) crypto.crab.app.purl.utils.RequestUtils.websiteVisitRequest(
+                this, resultUrl, effectiveTor());
     }
 
     // -------------------------------------Share---------------------------------------------

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cleaning_browser_title">Browser</string>
+    <string name="cleaning_open_link_description">Direct uses another browser when available. Tor, .onion and .i2p stay in pURL. Other browsers control their own privacy settings.</string>
+    <string name="cleaning_browser_action_description">Browser: %1$s</string>
+</resources>

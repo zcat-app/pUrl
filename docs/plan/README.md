@@ -37,7 +37,7 @@ None.
 | [P-047](tickets/P-047-local-archive-scanning-feasibility.md) | Establish a bounded local scanner and definition policy for private archives |
 | [P-055](tickets/P-055-additional-c-d-skins.md) | Add Route first and Comic Ninja as later selectable skins |
 
-### Completed (52)
+### Completed (53)
 
 | Topic | Scope |
 | --- | --- |
@@ -93,6 +93,7 @@ None.
 | [P-052](tickets/P-052-viewer-network-display.md) | Show truthful viewer route, passive network checks and page state |
 | [P-053](tickets/P-053-i2p-follow-ups.md) | Complete I2P debugger, archives, destination labels, DNS and compatibility |
 | [P-054](tickets/P-054-selectable-b-e-skins.md) | Ship Clear cards by default and a selectable Zorro skin with per-skin appearance |
+| [P-056](tickets/P-056-default-browser.md) | Allow pURL as the default browser with editor-first entry and external handoff |
 
 <!-- topic-board:end -->
 

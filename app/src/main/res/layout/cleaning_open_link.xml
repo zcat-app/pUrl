@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/cleaning_browser_section" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="12dp" android:background="@drawable/b_bg_round12" android:backgroundTint="@color/b_surface" android:padding="12dp">
+  <TextView style="@style/B.Text.TitleSmall" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cleaning_browser_title" android:accessibilityHeading="true" android:textIsSelectable="false" />
+  <TextView style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="@string/cleaning_open_link_description" android:textIsSelectable="false" />
+  <TextView style="@style/B.Text.Secondary" android:id="@+id/cleaning_browser_route" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:accessibilityLiveRegion="polite" android:textIsSelectable="false" />
+  <com.google.android.material.button.MaterialButton style="@style/B.Btn.Outlined" android:id="@+id/action_open_link" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/appearance_open" />
+</LinearLayout>

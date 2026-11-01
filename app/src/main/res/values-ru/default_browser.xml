@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cleaning_browser_title">Браузер</string>
+    <string name="cleaning_open_link_description">Прямое соединение открывает ссылку в другом доступном браузере. Tor, .onion и .i2p остаются в pURL. Другой браузер использует свои настройки приватности.</string>
+    <string name="cleaning_browser_action_description">Браузер: %1$s</string>
+</resources>

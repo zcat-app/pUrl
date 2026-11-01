@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cleaning_browser_title">Navegador</string>
+    <string name="cleaning_open_link_description">La conexión directa usa otro navegador si está disponible. Tor, .onion e .i2p permanecen en pURL. Cada navegador controla su propia privacidad.</string>
+    <string name="cleaning_browser_action_description">Navegador: %1$s</string>
+</resources>

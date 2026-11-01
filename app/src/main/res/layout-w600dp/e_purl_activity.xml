@@ -19,6 +19,7 @@
       <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:paddingTop="4dp" android:paddingBottom="24dp" android:layout_height="wrap_content">
         <include layout="@layout/e_clean_result_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" />
         <include layout="@layout/e_clean_notes" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <include layout="@layout/e_cleaning_open_link" />
         <LinearLayout android:id="@+id/cleaning_output_notice" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:padding="14dp" android:background="@drawable/e_bg_bubble_banner_limit" android:visibility="gone">
           <TextView style="@style/E.Purl.Text.Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:drawableStart="@drawable/e_ic_warning" android:drawableTint="@color/e_label_limit" android:textColor="@color/e_label_limit" android:drawablePadding="8dp" android:gravity="center_vertical" android:text="@string/design_notice_direct_title" />
           <TextView android:text="@string/cleaning_direct_output_warning" style="@style/E.Purl.Text.Body" android:layout_marginTop="4dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:accessibilityLiveRegion="polite" android:id="@+id/cleaning_output_explanation" android:hyphenationFrequency="normal" />

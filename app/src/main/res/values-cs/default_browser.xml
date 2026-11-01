@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cleaning_browser_title">Prohlížeč</string>
+    <string name="cleaning_open_link_description">Přímé spojení použije jiný dostupný prohlížeč. Tor, .onion a .i2p zůstávají v pURL. Jiný prohlížeč řídí své vlastní nastavení soukromí.</string>
+    <string name="cleaning_browser_action_description">Prohlížeč: %1$s</string>
+</resources>

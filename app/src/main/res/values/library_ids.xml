@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <item type="id" name="library_limits"/>
+    <item type="id" name="library_pinned_bar"/>
+    <item type="id" name="library_pinned_title"/>
+    <item type="id" name="library_pinned_flow"/>
     <item type="id" name="library_import"/>
     <item type="id" name="library_refresh"/>
+    <item type="id" name="library_send_kept"/>
+    <item type="id" name="live_direction_send"/>
+    <item type="id" name="live_direction_receive"/>
     <item type="id" name="library_choose_post"/>
     <item type="id" name="library_choose_raw"/>
     <item type="id" name="library_prepare"/>

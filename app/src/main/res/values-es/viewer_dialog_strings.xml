@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="save_sheet_title">Guardar esta página</string>
+  <string name="save_note_address_b">El enlace y el título de la página ya están rellenados. Puede cambiarlos antes de guardar.</string>
+  <string name="save_note_address_e">Nombre y enlace rellenados desde esta página.</string>
+  <string name="save_note_archive_b">Captura esta página y luego pregunta dónde guardarla.</string>
+  <string name="save_note_archive_e">Después elige dónde guardar el archivo.</string>
+  <string name="save_limit_b">Los archivos pueden contener información sensible. Al reabrirlos, los scripts siguen desactivados y no se descarga nada.</string>
+  <string name="save_limit_e">Los archivos pueden contener información sensible.</string>
+  <string name="save_limit_label">Límite</string>
+  <string name="save_archive_unavailable">Archivo no disponible</string>
+  <string name="save_file_name_description">Nombre de archivo sugerido: %1$s</string>
+  <string name="console_subtitle_tor">Visor Tor · lo más reciente al final</string>
+  <string name="console_subtitle_direct">Visor directo · lo más reciente al final</string>
+  <string name="console_subtitle_i2p">Visor I2P · lo más reciente al final</string>
+  <string name="console_empty">Aún no hay mensajes de la consola.</string>
+  <string name="console_copy_description">Copiar el registro de la consola</string>
+  <string name="console_copy_clip_label">Registro de la consola de pURL</string>
+  <string name="console_copied">Registro de la consola copiado.</string>
+  <string name="console_copy_too_long">El registro de la consola es demasiado largo para copiarlo (límite: 65 536 caracteres). No se copió nada.</string>
+  <string name="console_copy_unconfirmed">No se pudo confirmar la copia. El portapapeles puede haber cambiado o no. No se reintentó.</string>
+  <string name="console_copy_not_copied">No se copió nada.</string>
+    <string name="viewer_route_name_tor">Visor Tor</string>
+    <string name="viewer_route_name_direct">Visor directo</string>
+    <string name="viewer_route_name_i2p">Visor I2P</string>
+    <string name="onion_route_confirmation_body">¿Abrir esta dirección con Tor en este visor? La preferencia global de conexión no cambiará.</string>
+    <string name="onion_route_open_tor">Abrir con Tor</string>
+    <string name="onion_route_cancel_close">Cancelar y cerrar el visor</string>
+  <string name="debug_prompt_run_effect">Sigue reanuda todo lo pausado y desactiva la depuración.</string>
+  <string name="debug_prompt_drop_description">Anula esta solicitud o respuesta en pausa; no deshace lo enviado</string>
+</resources>

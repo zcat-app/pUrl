@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Navigation item: when checked, a solid primary pill sits behind the icon (plus the checked state
+     itself, primary label and medium weight). Focused: 2dp ring. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle"><stroke android:width="2dp" android:color="@color/b_primary" /><corners android:radius="12dp" /></shape>
+    </item>
+    <item><shape android:shape="rectangle"><solid android:color="@android:color/transparent" /></shape></item>
+</selector>

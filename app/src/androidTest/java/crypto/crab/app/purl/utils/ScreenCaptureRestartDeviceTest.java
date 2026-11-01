@@ -7,7 +7,7 @@ import android.content.Intent;
 import android.os.Process;
 import android.os.SystemClock;
 import android.view.WindowManager;
-import android.widget.Switch;
+import android.widget.CompoundButton;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -56,14 +56,14 @@ public class ScreenCaptureRestartDeviceTest {
         try (ActivityScenario<SettingsActivity> scenario = ActivityScenario.launch(new Intent(context, SettingsActivity.class));
              BoundedActivityAction.Cleanup finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             BoundedActivityAction.onActivity(scenario, activity -> {
-                assertEquals(old, ((Switch) activity.findViewById(R.id.screen_capture_switch)).isChecked());
+                assertEquals(old, ((CompoundButton) activity.findViewById(R.id.screen_capture_switch)).isChecked());
                 activity.findViewById(R.id.screen_capture_switch).performClick();
             });
             final long deadline = SystemClock.elapsedRealtime() + 5000;
             while (read(scenario, activity -> ScreenCapturePolicy.isPending()) && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(30);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertFalse(ScreenCapturePolicy.isPending()); assertTrue(ScreenCapturePolicy.didSaveFail());
-                assertEquals(old, ((Switch) activity.findViewById(R.id.screen_capture_switch)).isChecked());
+                assertEquals(old, ((CompoundButton) activity.findViewById(R.id.screen_capture_switch)).isChecked());
                 assertEquals(old, (activity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0);
                 assertEquals(activity.getString(R.string.screen_capture_save_failed), ((TextView) activity.findViewById(R.id.screen_capture_status)).getText().toString());
             });
@@ -95,7 +95,7 @@ public class ScreenCaptureRestartDeviceTest {
         try (ActivityScenario<SettingsActivity> scenario = ActivityScenario.launch(new Intent(context, SettingsActivity.class));
              BoundedActivityAction.Cleanup finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             BoundedActivityAction.onActivity(scenario, activity -> {
-                assertEquals(old, ((Switch) activity.findViewById(R.id.screen_capture_switch)).isChecked());
+                assertEquals(old, ((CompoundButton) activity.findViewById(R.id.screen_capture_switch)).isChecked());
                 assertEquals(old, (activity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0);
                 assertFalse(ScreenCapturePolicy.isPending());
             });

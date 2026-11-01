@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Switch thumb icon: a check ONLY when on; off has no icon (state = position + track fill + icon). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true" android:drawable="@drawable/e_switch_thumb_check" />
+    <item android:drawable="@drawable/e_ic_none" />
+</selector>

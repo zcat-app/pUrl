@@ -1,0 +1,15 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"><TextView style="@style/E.Purl.Text.Section" android:id="@+id/address_group_header" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:accessibilityHeading="true" /><LinearLayout android:id="@+id/address_card" style="@style/E.Purl.Panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="vertical" android:clickable="true" android:focusable="true">
+  <LinearLayout android:id="@+id/parameter_background" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="top">
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+      <TextView android:id="@+id/address_name" style="@style/E.Purl.Text.Body" android:textStyle="bold" android:textSize="17sp" android:hyphenationFrequency="normal" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/parameter_name" />
+      <TextView android:id="@+id/address_destination" style="@style/E.Purl.Text.Small" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/e_ink_soft" />
+    </LinearLayout>
+    <ImageButton style="@style/E.Purl.IconButton" android:id="@+id/address_more" android:src="@drawable/e_ic_more" android:contentDescription="@string/address_more_actions" android:layout_marginStart="8dp" />
+  </LinearLayout>
+  <TextView android:id="@+id/address_description" style="@style/E.Purl.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:maxLines="2" android:ellipsize="end" />
+  <TextView android:id="@+id/address_url" style="@style/E.Purl.Text.Mono" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="@color/e_primary_text" android:maxLines="3" android:ellipsize="end" />
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="4dp">
+    <TextView android:id="@+id/address_topic" style="@style/E.Purl.Text.Label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
+    <TextView android:id="@+id/address_timestamp" style="@style/E.Purl.Text.Small" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/e_ink_soft" />
+  </LinearLayout>
+</LinearLayout></LinearLayout>

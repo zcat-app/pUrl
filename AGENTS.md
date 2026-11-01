@@ -201,6 +201,16 @@ all-device/provider support are not established; I2P debugging/archiving extensi
 remain separately gated. See
 `docs/verification/P-046-production-i2p-review/acceptance-evidence.md` for current
 checks, remaining gates and the actual review verdict.
+P-054 adds default Clear and optional Zorro with independently
+remembered system/light/dark appearance. The final20-Activity offline review map
+and final UI follow-ups include API30/current-Android observations and selected
+installed-TalkBack checks. C01 long-text performance remains explicitly deferred;
+no network verification or universal AAA/all-device claim follows. See
+`docs/verification/P-054-final-ui-followups.md` and the P-054 ticket for exact
+qualifications, plus `docs/verification/P-054-local-integration.md` for the local
+main integration and separate unfinished P-056 checkpoint. Preserve original owners;
+appearance changes grant no route, consent, clipboard or storage authority.
+
 P-053 uses the later approved API30 minimum, published/shared OkHttp running-clock
 B-12 contract and DNS warning/external-VPN scope. Its current ordinary debugger13
 passes on API30/36; actual API30 owned-I2P Stop/capacity/network/expiry/forms/resource

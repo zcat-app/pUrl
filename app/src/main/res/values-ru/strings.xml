@@ -49,7 +49,7 @@
     </string>
 
     <string name="detail">
-        Деталь
+        Подробности
     </string>
 
 
@@ -65,9 +65,7 @@
         Значение:
     </string>
 
-    <string name="error_empty_url">
-        Ошибка: Отредактированный URL пуст. Пожалуйста, вставьте URL, который необходимо проверить.
-    </string>
+    <string name="error_empty_url">Введите ссылку.</string>
 
     <string name="error_not_http">
         Ошибка: URL-адрес должен быть адресом протокола http или https, чтобы можно было увидеть предварительный просмотр сайта.
@@ -101,9 +99,7 @@
         Выход
     </string>
 
-    <string name="no_parameters">
-        Параметры не найдены! URL выглядит чистым.
-    </string>
+    <string name="no_parameters">Параметров нет. Ссылка выглядит чистой.</string>
 
     <!-- USER GUIDE -->
     <string name="next">
@@ -417,18 +413,12 @@
     <string name="type">
         Тип:
     </string>
-    <string name="run">
-        Продолжить
-    </string>
+    <string name="run">Пуск</string>
     <string name="step">
         Шаг
     </string>
-    <string name="drop">
-        Отклонить
-    </string>
-    <string name="reload">
-        Перезагрузить
-        </string>
+    <string name="drop">Отказ</string>
+    <string name="reload">Загрузить</string>
     <string name="request">
         Запрос
     </string>
@@ -512,10 +502,11 @@ sear
     <string name="tor_retry">Проверить соединение</string>
     <string name="load_page">Загрузить страницу</string>
     <string name="tor_network_privacy_limits">Предупреждение о DNS: подсказки страницы могут использовать резолвер Android вне Tor даже при выключенном JavaScript. Внешний VPN может защитить DNS; pURL не проверял эту сессию. Маршрут запросов Безопасного просмотра не проверен.</string>
+    <string name="tor_network_privacy_lead">Предупреждение о DNS: подсказки страницы могут использовать резолвер Android вне Tor даже при выключенном JavaScript.</string>
     <string name="tor_javascript_warning_title">JavaScript с Tor</string>
     <string name="tor_javascript_warning">Когда JavaScript включён, некоторые соединения страницы могут обходить Tor и раскрывать ваш IP-адрес. Рекомендуем оставить JavaScript выключенным. Включение может улучшить работу сайтов, но снижает защиту. Выключение JavaScript не гарантирует анонимность. Выбор действует только в этом окне просмотра.</string>
-    <string name="tor_javascript_choose_off">Выключить (рекомендуется)</string>
-    <string name="tor_javascript_continue">Продолжить с JavaScript</string>
+    <string name="tor_javascript_choose_off">Выключить</string>
+    <string name="tor_javascript_continue">Включить</string>
     <string name="tor_javascript_reduced_protection">Защита снижена: JavaScript включён. Некоторые соединения страницы могут обходить Tor и раскрывать ваш IP-адрес.</string>
     <string name="tor_javascript_off_notice">JavaScript выключен в этом окне просмотра с Tor (рекомендуется). Это не гарантирует анонимность.</string>
     <string name="tor_javascript_review_choice">Изменить выбор JavaScript</string>
@@ -538,7 +529,7 @@ sear
     <string name="native_forms_warning_title">Разрешить формы с ограниченной проверкой?</string>
     <string name="native_forms_warning">Разрешите браузеру отправлять формы в этом окне при отключённых скриптах. Тела запросов и успешные ответы не проверяются, запросы переадресаций не учитываются. Cookies и переадресации следуют обычным правилам браузера вместо дополнительных ограничений pURL. Разрешаются только будущие отправки; заблокированные формы не отправляются повторно.</string>
     <string name="native_forms_confirm">Разрешить отправку</string>
-    <string name="native_forms_javascript_explanation">JavaScript позволяет сайтам выполнять код, а pURL — проверять поддерживаемые тела запросов через HTTP-адаптер. Это восстанавливает управление cookies, переадресациями и ответами для поддерживаемых запросов. Включайте его только для доверенных сайтов. Выбор действует в этом окне, а не во всём приложении. Включение скриптов не перезагружает страницу и не отправляет форму повторно.</string>
+    <string name="native_forms_javascript_explanation">JavaScript позволяет сайтам выполнять код, а pURL — проверять совместимые тела запросов через HTTP-адаптер. Это возвращает настройки cookies, переадресаций и ответов для совместимых запросов. Включайте его только для доверенных сайтов. Выбор действует в этом окне, а не во всём приложении. Включение скриптов не перезагружает страницу и не отправляет форму повторно.</string>
     <string name="native_forms_javascript_reload">JavaScript включён для этого окна. Перезагрузите страницу для скриптов и проверки тел; используется GET без повторной отправки формы.</string>
     <string name="native_forms_unsupported">Этот WebView не поддерживает настройку прокси для форм. Формы остаются заблокированными.</string>
     <string name="native_forms_busy">Другое открытое окно использует иное соединение для форм. Закройте его и повторите здесь.</string>
@@ -558,9 +549,9 @@ sear
     <string name="tor_javascript_next_document">JavaScript включится для следующей страницы или файла, которые вы откроете в этом просмотрщике, когда маршрут через Tor будет готов. Текущая страница остаётся без скриптов.</string>
     <string name="debug_prompt_title">Запрос всё ещё на паузе</string>
     <string name="debug_prompt_message">Этот запрос на паузе больше минуты:\n%1$s\nОн не будет отправлен, пока вы не решите.</string>
-    <string name="debug_prompt_keep">Ждать дальше</string>
-    <string name="debug_prompt_drop">Отбросить</string>
-    <string name="debug_prompt_run">Запустить все, выключить отладку</string>
+    <string name="debug_prompt_keep">Ждать</string>
+    <string name="debug_prompt_drop">Отказ</string>
+    <string name="debug_prompt_run">Пуск</string>
     <plurals name="debug_paused_head">
         <item quantity="one">%1$d на паузе · следующий: %2$s</item>
         <item quantity="few">%1$d на паузе · следующий: %2$s</item>
@@ -584,8 +575,8 @@ sear
     <string name="archive_links_limited">Ссылки недоступны: страница превышает ограничения обработки. Снимок можно просматривать.</string>
     <string name="archive_links_unavailable">Снимок можно просматривать, но его ссылки нельзя надёжно определить.</string>
     <string name="archive_links_failed">Не удалось подготовить список ссылок. Ни один сайт не был открыт.</string>
-    <string name="archive_online_question">Открыть онлайн?</string>
-    <string name="archive_open_online">Открыть онлайн</string>
+    <string name="archive_online_question">Онлайн?</string>
+    <string name="archive_open_online">Онлайн</string>
     <string name="archive_route_tor">Tor</string>
     <string name="archive_route_direct">Напрямую</string>
     <string name="archive_online_confirmation">%1$s\n\nМаршрут: %2$s\n\nТекущий сайт откроется в другом окне просмотра. Будет отправлен новый запрос GET и, возможно, обычные cookie. Фрагмент адреса может быть доступен разрешённым там скриптам. Подтверждение не гарантирует безопасность или анонимность.</string>
@@ -618,7 +609,7 @@ sear
     <string name="transfer_provider_failure">Ошибка переноса документа. Импорт не применён; неудачный экспорт может оставить неполный новый файл.</string>
     <string name="transfer_export_success">Все закладки экспортированы, документ успешно закрыт.</string>
     <string name="transfer_import_success">Импортировано новых закладок: %1$d.</string>
-    <string name="transfer_apply">Импортировать новых закладок: %1$d</string>
+    <string name="transfer_apply">Импорт новых закладок: %1$d</string>
     <string name="transfer_counts">Новые: %1$d · Сохранённые: %2$d · Конфликты: %3$d\nОдинаковые повторы: %4$d · Неоднозначные строки: %5$d · Неверные: %6$d\nИгнорируемые поля: %7$d · Выбранные добавления: %8$d</string>
     <string name="transfer_new">Новая — доступна для выбора</string>
     <string name="transfer_saved">Уже сохранена — исключена</string>
@@ -773,10 +764,11 @@ sear
     <string name="i2p_visit_five_minutes">Сеанс I2P завершится в течение пяти минут.</string>
     <string name="i2p_visit_one_minute">Сеанс I2P завершится в течение минуты.</string>
     <string name="i2p_visit_privacy_limits">I2P не гарантирует анонимность. Предупреждение о DNS: в контролируемых проверках подсказки страницы использовали резолвер Android вне I2P при выключенном и включённом JavaScript. Внешний VPN может защитить DNS; pURL не проверял эту сессию. UDP, запросы безопасного просмотра, отпечатки и общие cookie остаются отдельными ограничениями.</string>
+    <string name="i2p_visit_privacy_lead">I2P не гарантирует анонимность. Предупреждение о DNS: в контролируемых проверках подсказки страницы использовали резолвер Android вне I2P при выключенном и включённом JavaScript.</string>
     <string name="i2p_visit_details_text">Маршрут: фиксированный I2P, без перехода на обычный веб или onion. VPN: см. сведения о сети просмотра. Утечка DNS: не проверена. Утечка WebRTC: не проверена.\nЗапуск явный, только на переднем плане и в безлимитной сети. Предел запуска: 10 минут; рабочего сеанса: 30 минут с первой полной готовности просмотра; поколения: 40 минут с подтверждённого запуска. Предел по каждому направлению маршрутизатора: 64 КиБ/с; общий бюджет маршрутизатора и reseed: 256 МиБ; не более 16 занятых соединений. Это предварительные пределы, а не гарантии производительности или анонимности. Первый применимый предел завершает поколение.\nОнлайн-страницу I2P можно явно сохранить в архив. Открытие ссылки I2P из сохранённого снимка требует подтверждения и отдельного онлайн-просмотра; сам снимок остаётся офлайн. Трафик учитывается после ввода-вывода канала; выполняющиеся операции могут превысить предел байтов.</string>
     <string name="i2p_visit_ready">✓ Маршрут I2P готов</string>
     <string name="i2p_javascript_warning_title">JavaScript с I2P</string>
-    <string name="i2p_javascript_warning">JavaScript может открывать дополнительные сетевые пути браузера и системы, раскрывать идентифицирующие данные и отпечатки. Для I2P рекомендуем оставить его выключенным. Включение относится только к этому просмотру и ожидает проверенный маршрут I2P и удаление WebRTC в начале документа. Выключенные скрипты не гарантируют анонимности. Подсказки DNS, безопасный просмотр и другие непроверенные пути остаются отдельными ограничениями.</string>
+    <string name="i2p_javascript_warning">JavaScript может открывать другие сетевые пути браузера и системы, раскрывать данные о личности и отпечатки. Для I2P рекомендуем оставить JavaScript выключенным. Включение относится только к этому просмотру и ожидает проверенный маршрут I2P и удаление WebRTC в начале документа. Выключенные скрипты не гарантируют анонимности. Подсказки DNS, безопасный просмотр и другие непроверенные пути остаются отдельными ограничениями.</string>
     <string name="i2p_javascript_unavailable">JavaScript остаётся выключенным: этот браузер не может удалить WebRTC до запуска скриптов страницы.</string>
     <string name="i2p_javascript_reduced_protection">JavaScript включён для этого просмотра I2P. Идентифицирующие данные и непроверенные пути браузера и системы остаются возможными.</string>
     <string name="i2p_javascript_off_notice">JavaScript выключен для этого просмотра I2P (рекомендуется). Это не гарантирует анонимности.</string>
@@ -789,4 +781,99 @@ sear
     <string name="i2p_bootstrap_http_refused">Сервер начальной загрузки отклонил запрос. Позже снова выберите «Запустить».</string>
     <string name="i2p_visit_saved_state_unavailable">Не удалось безопасно подготовить сохранённое состояние маршрутизатора. pURL не сбрасывал его идентификатор или доверенные имена. Маршрут I2P недоступен; запросы не будут повторяться.</string>
     <string name="i2p_visit_identity_consent_required">Чтобы создать первый идентификатор маршрутизатора I2P, отметьте согласие на создание идентификатора в диалоге запуска. Маршрутизатор не запускался. Можно снова выбрать запуск.</string>
+    <string name="viewer_state_blocked_title">Страница заблокирована</string>
+    <string name="viewer_state_no_fallback">Прямого запасного соединения нет. Запрос страницы не отправлялся.</string>
+    <string name="viewer_saved_page">Сохранённая страница</string>
+    <string name="checklist_title">Проверки маршрута</string>
+    <string name="checklist_tor_service_ready">Служба Tor готова</string>
+    <string name="checklist_tor_service_starting">Служба Tor запускается</string>
+    <string name="checklist_tor_service_failed">Служба Tor не готова</string>
+    <string name="checklist_transport_ready">Проверенный транспорт Tor</string>
+    <string name="checklist_transport_waiting">Транспорт Tor ещё не проверен</string>
+    <string name="checklist_transport_skipped">Транспорт Tor не проверялся</string>
+    <string name="checklist_route_ready">Маршрут этого просмотра совпадает</string>
+    <string name="checklist_route_waiting">Маршрут этого просмотра не готов</string>
+    <string name="checklist_route_failed">Маршрут этого просмотра не удался</string>
+    <string name="checklist_route_skipped">Маршрут этого просмотра не проверялся</string>
+    <string name="checklist_state_done">готово</string>
+    <string name="checklist_state_pending">выполняется</string>
+    <string name="checklist_state_failed">не удалось</string>
+    <string name="checklist_state_none">не достигнуто</string>
+    <string name="checklist_i2p_worker">Приватный рабочий процесс I2P</string>
+    <string name="checklist_i2p_router">Состояние маршрутизатора</string>
+    <string name="checklist_i2p_names">Доверенные имена</string>
+    <string name="checklist_i2p_bootstrap">Начальная загрузка и узлы</string>
+    <string name="checklist_i2p_client">Клиент I2P</string>
+    <string name="checklist_i2p_tunnels">Туннели</string>
+    <string name="viewer_state_details_hint">Маршрут, VPN и запросы этого просмотра.</string>
+    <string name="viewer_debug_pause_title">Приостанавливать новые запросы</string>
+    <string name="viewer_debug_pause_hint">Запросы на паузе ждут вашего решения. Время никогда не отправляет и не отбрасывает их.</string>
+    <string name="inspector_requests">Запросы</string>
+    <string name="inspector_console">Консоль</string>
+    <string name="inspector_debugger">Отладчик</string>
+    <string name="native_forms_lead">Разрешите браузеру отправлять формы в этом окне при отключённых скриптах.</string>
+    <string name="native_forms_fact_inspection">Тела запросов и успешные ответы не проверяются, запросы переадресаций не учитываются.</string>
+    <string name="native_forms_fact_rules">Cookies и переадресации следуют обычным правилам браузера вместо дополнительных ограничений pURL.</string>
+    <string name="native_forms_fact_future">Разрешаются только будущие отправки; заблокированные формы не отправляются повторно.</string>
+    <string name="archive_recovery_not_shown">Сохранённая страница сейчас не показана. Можно показать локальный снимок. Ничего не будет перезагружено или отправлено повторно.</string>
+    <string name="archive_import_again_action">Импортировать снова</string>
+    <string name="debug_queue_next">Следующий</string>
+    <string name="archive_choose_file">Выбрать файл снимка</string>
+    <string name="archive_import_limits">MHT/MHTML не более 16 МиБ; отдельный HTML не более 2 МиБ. Сначала файл копируется в приватное хранилище.</string>
+    <string name="archive_import_tip">Совет</string>
+    <string name="archive_import_note">Архивы могут содержать конфиденциальные сведения. При повторном открытии скрипты остаются выключенными, ничего не загружается.</string>
+    <string name="archive_import_entry_description">Выбрать файл снимка. Откройте снимок MHT/MHTML или отдельный HTML-файл. Скрипты выключены, отсутствующие ресурсы не загружаются.</string>
+    <string name="native_forms_javascript_enable">Включить</string>
+    <string name="js_choice_disable_description">Выключить JavaScript</string>
+    <string name="js_recommend">Рекомендуем оставить JavaScript выключенным.</string>
+    <string name="js_recommend_i2p">Для I2P рекомендуем оставить JavaScript выключенным.</string>
+    <string name="archive_confirm_choice">Новый визит · ещё не открыт</string>
+    <string name="archive_confirm_destination">Назначение · %1$s</string>
+    <string name="step_oldest">Шаг</string>
+    <string name="drop_oldest">Отказ</string>
+    <string name="run_all">Пуск</string>
+    <string name="archive_import_title">Открыть сохранённый снимок</string>
+    <string name="archive_import_title_short">Открыть снимок</string>
+    <string name="archive_import_status">Офлайн · скрипты выключены · без сетевых ресурсов</string>
+    <string name="consent_choice_viewer">Ваш выбор · Только это окно просмотра</string>
+    <string name="consent_choice_forms">Ваш выбор · Только это окно просмотра · скрипты остаются выключенными</string>
+    <string name="consent_choice_onion">Ваш выбор · Только это окно просмотра · глобальная настройка не меняется</string>
+    <string name="consent_choice_script">Ваш выбор · Только это окно просмотра · общая настройка приложения не меняется</string>
+    <plurals name="viewer_requests_count">
+        <item quantity="one">%1$d запрос</item>
+        <item quantity="few">%1$d запроса</item>
+        <item quantity="many">%1$d запросов</item>
+        <item quantity="other">%1$d запроса</item>
+    </plurals>
+    <string name="debug_oldest_helper">Шаг и Отклонить действуют на самый старый запрос, тот, что в уведомлении. Ничего не отправляется и не отклоняется из-за времени.</string>
+    <string name="archive_result_title">Сохранить архив MHT</string>
+    <string name="archive_result_done">Заархивировано</string>
+    <string name="archive_result_failed">Не заархивировано</string>
+    <string name="archive_result_file">Сохранённый файл</string>
+    <string name="archive_confirm_choice_i2p">Визит I2P · ещё не открыт</string>
+    <string name="archive_links_why">Почему ссылки могут быть недоступны</string>
+    <string name="archive_result_saved_title">Архив сохранён</string>
+    <string name="archive_result_not_saved_title">Архив не сохранён</string>
+    <string name="archive_progress_explain">Страница записывается в файл на этом телефоне. Затем вы выберете, куда его сохранить.</string>
+    <string name="archive_progress_note">Страница записывается в файл на этом телефоне. Затем вы выберете, куда его сохранить. Архивы могут содержать конфиденциальные сведения.</string>
+    <string name="archive_progress_file">Файл</string>
+    <string name="archive_failed_no_retry">Ничего не повторяется само.</string>
+    <string name="archive_import_not_opened">Снимок не открыт</string>
+    <string name="archive_progress_a11y_export">Архивирование веб-сайта, время не оценивается</string>
+    <string name="archive_progress_a11y_import">Открытие сохранённого снимка, время не оценивается</string>
+    <string name="js_compact_recommend">Лучше без него.</string>
+    <string name="js_compact_risk_tor">IP может утечь.</string>
+    <string name="js_compact_risk_i2p">Вас могут узнать.</string>
+    <string name="js_compact_native_tor">IP может утечь.</string>
+    <string name="js_compact_native_i2p">Вас могут узнать.</string>
+    <string name="js_compact_native_direct">Запускает код сайта.</string>
+    <string name="js_details">Подробнее</string>
+    <string name="js_scope">Только здесь</string>
+    <string name="js_title">JavaScript</string>
+    <string name="viewer_load_description">Загрузить: отменить работу на паузе и снова загрузить страницу; без повторной отправки форм</string>
+    <string name="viewer_step_description">Шаг: отправить самый старый запрос на паузе или показать его ответ</string>
+    <string name="viewer_drop_description">Отказ: отбросить самый старый запрос или ответ на паузе; отправленное не вернуть</string>
+    <string name="viewer_run_description">Пуск: снять всё с паузы и выключить отладку</string>
+    <string name="js_scope_full">Только это окно</string>
+    <string name="archive_confirm_route">Маршрут: %1$s</string>
 </resources>

@@ -1,0 +1,28 @@
+<resources>
+  <string name="transfer_card_export_title">Exportar</string>
+  <string name="transfer_card_export_body">Crea un archivo JSON legible con todos los marcadores.</string>
+  <string name="transfer_card_import_title">Importar</string>
+  <string name="transfer_card_import_body">Muestra qué se añadiría antes de cambiar nada.</string>
+  <string name="transfer_preview_title">Vista previa de la importación</string>
+  <string name="transfer_tile_new">Nuevos</string>
+  <string name="transfer_tile_saved">Ya guardados</string>
+  <string name="transfer_tile_conflict">Conflictos</string>
+  <string name="transfer_tile_duplicate">Duplicados idénticos</string>
+  <string name="transfer_tile_ambiguous">Filas ambiguas</string>
+  <string name="transfer_tile_invalid">Inválidas</string>
+  <string name="transfer_tile_ignored">Campos ignorados</string>
+  <string name="transfer_tile_selected">Adiciones seleccionadas</string>
+  <string name="transfer_selected_line">Seleccionados: %1$d de %2$d marcadores nuevos</string>
+  <string name="transfer_default_name">Nombre predeterminado: %1$s</string>
+  <string name="transfer_done">Volver a enlaces guardados</string>
+  <string name="transfer_unavailable_now">No disponible hasta que termine o se cancele la transferencia actual.</string>
+  <string name="transfer_cancel_unavailable">No se puede cancelar mientras se aplica la importación.</string>
+  <string name="transfer_apply_unavailable">Seleccione primero al menos un marcador nuevo.</string>
+  <string name="transfer_label_done">Hecho</string>
+  <string name="transfer_label_working">En curso</string>
+  <string name="transfer_label_notice">Atención</string>
+  <string name="transfer_label_failed">No se pudo completar</string>
+  <string name="transfer_row_time">Hora: %1$s\n%2$d\u00A0ms</string>
+  <string name="transfer_provider_note">Se solicita almacenamiento local; los proveedores controlan su propio acceso a la red.</string>
+  <string name="transfer_label_ready">Listo para guardar</string>
+</resources>

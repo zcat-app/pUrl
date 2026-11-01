@@ -30,13 +30,14 @@ None.
 | --- | --- |
 | [P-050](tickets/P-050-screen-capture-protection.md) | Optional Android screen-capture protection across pURL windows |
 
-### Paused (1)
+### Paused (2)
 
 | Topic | Scope |
 | --- | --- |
 | [P-047](tickets/P-047-local-archive-scanning-feasibility.md) | Establish a bounded local scanner and definition policy for private archives |
+| [P-055](tickets/P-055-additional-c-d-skins.md) | Add Route first and Comic Ninja as later selectable skins |
 
-### Completed (51)
+### Completed (52)
 
 | Topic | Scope |
 | --- | --- |
@@ -91,6 +92,7 @@ None.
 | [P-051](tickets/P-051-live-transfer-feasibility.md) | Integrate bounded Magic Wormhole live Send/Receive |
 | [P-052](tickets/P-052-viewer-network-display.md) | Show truthful viewer route, passive network checks and page state |
 | [P-053](tickets/P-053-i2p-follow-ups.md) | Complete I2P debugger, archives, destination labels, DNS and compatibility |
+| [P-054](tickets/P-054-selectable-b-e-skins.md) | Ship Clear cards by default and a selectable Zorro skin with per-skin appearance |
 
 <!-- topic-board:end -->
 

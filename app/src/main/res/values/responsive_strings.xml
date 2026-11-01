@@ -1,0 +1,9 @@
+<resources>
+    <string name="forms_section_title">Forms</string>
+    <string name="forms_section_description">Submit forms without scripts.</string>
+    <string name="scripts_section_description">Run this site’s code.</string>
+    <string name="forms_choice_intro">Scripts are off.</string>
+    <string name="viewer_action_enable">Enable</string>
+    <string name="viewer_action_disable">Disable</string>
+    <string name="viewer_action_retry">Retry</string>
+</resources>

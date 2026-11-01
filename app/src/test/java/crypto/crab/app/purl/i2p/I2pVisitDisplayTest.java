@@ -24,6 +24,28 @@ public final class I2pVisitDisplayTest {
             assertEquals("A display reason proves no physical retirement", I2pGenerationOwner.Retirement.STOPPING, observed.retirement);
         }
     }
+    @Test public void stopRowsRestateOnlyTheJointRetirementTheOwnerObserves() {
+        // Falsification: the owner's observable Snapshot carries no per-barrier (worker / native / writer) field, so the screen cannot
+        // know either one alone; per-barrier flags stay private to the owner.
+        final var fields = new java.util.TreeSet<String>();
+        for (final var field : I2pGenerationOwner.Snapshot.class.getDeclaredFields()) fields.add(field.getName());
+        assertEquals(java.util.Set.of("cause", "wireTerminal", "wire", "retirement", "deadlines", "firstReady"), fields);
+        final var f = new Fixture(); f.owner.revoke(I2pGenerationOwner.Cause.STOP);
+        final var stopping = f.owner.snapshot();
+        assertEquals(I2pGenerationOwner.Retirement.STOPPING, stopping.retirement);
+        final var rows = I2pVisitDisplay.stopRows(stopping);
+        assertEquals("admission closed, then BOTH retirement and clearing as not yet confirmed (the joint proof is incomplete)", 3, rows.size());
+        assertEquals(crypto.crab.app.purl.ui.web.ViewerChecklist.Mark.DONE, rows.get(0).mark());
+        assertEquals(crypto.crab.app.purl.R.string.checklist_i2p_stop_worker, rows.get(1).label());
+        assertEquals(crypto.crab.app.purl.R.string.checklist_i2p_stop_native, rows.get(2).label());
+        assertEquals(crypto.crab.app.purl.ui.web.ViewerChecklist.Mark.PENDING, rows.get(1).mark());
+        assertEquals(crypto.crab.app.purl.ui.web.ViewerChecklist.Mark.PENDING, rows.get(2).mark());
+        final var blocked = I2pVisitDisplay.stopRows(true);
+        assertEquals("a blocked retirement is one joint failure, never a claim about one barrier", 2, blocked.size());
+        assertEquals(crypto.crab.app.purl.ui.web.ViewerChecklist.Mark.FAILED, blocked.get(1).mark());
+        assertNull("no stop, no list", I2pVisitDisplay.stopRows((I2pGenerationOwner.Snapshot) null));
+        assertNull("an active owner draws the engine steps instead", I2pVisitDisplay.stopRows(new Fixture().owner.snapshot()));
+    }
     @Test public void earlierLossAndExplicitStopDoNotBecomeClockExpiry() {
         final var early = new Fixture(); early.owner.revoke(I2pGenerationOwner.Cause.PROCESS_LOST);
         assertNull(I2pVisitDisplay.observedLimit(early.owner.snapshot()));
@@ -79,6 +101,15 @@ public final class I2pVisitDisplayTest {
         assertEquals(I2pVisitDisplay.Phase.CLIENT, I2pVisitDisplay.phase(f.owner.snapshot(), "connecting-client"));
         assertEquals(I2pVisitDisplay.Phase.TUNNELS, I2pVisitDisplay.phase(f.owner.snapshot(), "establishing-tunnels"));
         assertEquals(I2pVisitDisplay.Phase.VIEWER, I2pVisitDisplay.phase(f.owner.snapshot(), "engine-route-ready"));
+        // The check list's step index is a pure restatement of that observed phase; unknown/inactive draws nothing.
+        assertEquals(-1, I2pVisitDisplay.step(null, "connecting-client"));
+        assertEquals(-1, I2pVisitDisplay.step(f.owner.snapshot(), null));
+        assertEquals(0, I2pVisitDisplay.step(f.owner.snapshot(), "private-worker-prepared"));
+        assertEquals(2, I2pVisitDisplay.step(f.owner.snapshot(), "reading-local-naming"));
+        assertEquals(3, I2pVisitDisplay.step(f.owner.snapshot(), "peer-admission"));
+        assertEquals(4, I2pVisitDisplay.step(f.owner.snapshot(), "connecting-client"));
+        assertEquals(5, I2pVisitDisplay.step(f.owner.snapshot(), "establishing-tunnels"));
+        assertEquals(6, I2pVisitDisplay.step(f.owner.snapshot(), "engine-route-ready"));
         assertNull("A stage alone never supplies full readiness", f.owner.snapshot().firstReady);
         for (final var unknown : new String[]{null, "private-url-or-message", "connecting-client/old"})
             assertEquals(I2pVisitDisplay.Phase.UNKNOWN, I2pVisitDisplay.phase(f.owner.snapshot(), unknown));

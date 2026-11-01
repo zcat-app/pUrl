@@ -87,6 +87,13 @@ public final class RequestUtils {
                 .putExtra(URL_TO_LOAD_IN_WEBVIEW, url);
     }
 
+    public static Intent viewerIntent(final Context context, final String url, final boolean ordinaryTor) {
+        if (ViewerDestination.classifyUrl(url).kind() != ViewerDestination.Kind.ORDINARY) return viewerIntent(context, url);
+        return new Intent(context, crypto.crab.app.purl.ui.web.ExplicitVisitActivity.class)
+                .putExtra(URL_TO_LOAD_IN_WEBVIEW, url)
+                .putExtra(crypto.crab.app.purl.ui.web.ExplicitVisitActivity.WITH_TOR, ordinaryTor);
+    }
+
     private RequestUtils() {
         //private
     }

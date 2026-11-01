@@ -1,0 +1,21 @@
+<resources>
+  <string name="viewer_label_status">Estado:</string>
+  <string name="viewer_console_log">Registro de la consola</string>
+  <string name="viewer_label_url">URL:</string>
+  <string name="viewer_label_proxy">Proxy:</string>
+  <string name="viewer_label_user_agent">User-Agent:</string>
+  <string name="viewer_label_http">HTTP:</string>
+  <string name="viewer_label_date">Fecha:</string>
+  <string name="viewer_label_content_type">Tipo de contenido:</string>
+  <string name="viewer_label_content_length">Longitud del contenido:</string>
+  <string name="viewer_inspect">Inspeccionar</string>
+  <string name="viewer_details_short">Detalles</string>
+  <string name="viewer_scripts_off">Scripts desactivados</string>
+  <string name="viewer_scripts_on">Scripts activados</string>
+  <string name="viewer_details_close">Cerrar detalles</string>
+  <string name="viewer_url_show">Mostrar la dirección completa</string>
+  <string name="viewer_url_hide">Ocultar la dirección completa</string>
+  <string name="viewer_url_state">Dirección</string>
+  <string name="archive_links_short">Enlaces</string>
+  <string name="archive_snapshot_brief">Los scripts, formularios y recursos de red están bloqueados.</string>
+</resources>

@@ -7,11 +7,27 @@ import org.junit.Test;
 public final class ArchiveChildRouteTest {
     private static final String ONION = "https://pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion/";
 
-    @Test public void ordinaryWebUsesOnlyTheFrozenPreference() {
+    @Test public void ordinaryWebInitiallyUsesTheFrozenParentPreference() {
         for (final String url : new String[]{"https://example.com/a?q=.i2p#x.onion", "http://[::1]/", "https://example.com/redirect.i2p"}) {
             assertEquals(DIRECT_HTTP, ArchiveChildRoute.select(url, false));
             assertEquals(TOR_HTTP_AND_ONION, ArchiveChildRoute.select(url, true));
             assertFalse(ArchiveChildRoute.permits(url, I2P_ONLY));
+        }
+    }
+    @Test public void confirmedOrdinaryChoiceAdmitsOnlyDirectOrTorWithoutSpecialHostDowngrades() {
+        // The confirmation now passes a frozen policy instead of rereading the global preference.
+        for (String url : new String[]{"https://example.com/", "http://example.com/?next=demo.i2p"}) {
+            assertTrue(ArchiveChildRoute.permits(url, DIRECT_HTTP));
+            assertTrue(ArchiveChildRoute.permits(url, TOR_HTTP_AND_ONION));
+            assertFalse(ArchiveChildRoute.permits(url, I2P_ONLY));
+            assertFalse(ArchiveChildRoute.permits(url, null));
+        }
+        assertFalse(ArchiveChildRoute.permits(ONION, DIRECT_HTTP));
+        assertFalse(ArchiveChildRoute.permits("http://demo.i2p/", DIRECT_HTTP));
+        assertFalse(ArchiveChildRoute.permits("http://demo.i2p/", TOR_HTTP_AND_ONION));
+        for (var policy : crypto.crab.app.purl.ui.web.NativeRouteIdentity.Policy.values()) {
+            assertFalse(ArchiveChildRoute.permits("http://demo.i2p:81/", policy));
+            assertFalse(ArchiveChildRoute.permits("file:///example.com/", policy));
         }
     }
     @Test public void onionRequiresTorRegardlessOfPreference() {

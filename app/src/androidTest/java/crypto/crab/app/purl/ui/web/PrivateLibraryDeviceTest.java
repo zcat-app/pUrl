@@ -66,9 +66,9 @@ public class PrivateLibraryDeviceTest {
         if(view instanceof ViewGroup group)for(int i=0;i<group.getChildCount();i++){final var match=find(group.getChildAt(i),id,tag);if(match!=null)return match;}return null;
     }
     private static void row(ActivityScenario<PrivateLibraryActivity> scenario,int position,int id,Object tag) throws Exception {
-        BoundedActivityAction.onActivity(scenario,a->{final RecyclerView rows=a.findViewById(R.id.library_rows);rows.scrollToPosition(position);});
-        await(()->read(scenario,a->{final var view=find(a.findViewById(R.id.library_rows),id,tag);return view!=null && view.isShown();}),"Native row/control is reachable: "+id+" row "+position);
-        BoundedActivityAction.onActivity(scenario,a->{final var view=find(a.findViewById(R.id.library_rows),id,tag);assertNotNull(view);view.requestRectangleOnScreen(new android.graphics.Rect(0,0,view.getWidth(),view.getHeight()),true);});
+        BoundedActivityAction.onActivity(scenario,a->{if(!LibraryControlViews.pinned(id) || LibraryControlViews.inline(a,id)){final RecyclerView rows=a.findViewById(R.id.library_rows);rows.scrollToPosition(LibraryControlViews.inline(a,id)?rows.getAdapter().getItemCount()-1:position);}});
+        await(()->read(scenario,a->{final var view=find(LibraryControlViews.scope(a,id),id,tag);return view!=null && view.isShown();}),"Native row/pinned control is reachable: "+id+" row "+position);
+        BoundedActivityAction.onActivity(scenario,a->{final var view=find(LibraryControlViews.scope(a,id),id,tag);assertNotNull(view);view.requestRectangleOnScreen(new android.graphics.Rect(0,0,view.getWidth(),view.getHeight()),true);});
     }
     private static void tap(ActivityScenario<PrivateLibraryActivity> scenario,int position,int id) throws Exception {
         row(scenario,position,id,null);onView(withId(id)).perform(click());
@@ -90,6 +90,12 @@ public class PrivateLibraryDeviceTest {
         final int selected=read(scenario,a->owner(a).draft.count());final int position=selected+2+candidate;
         row(scenario,position,R.id.library_candidate,candidate);
         BoundedActivityAction.onActivity(scenario,a->{final var input=(EditText)find(a.findViewById(R.id.library_rows),R.id.library_candidate,candidate);assertNotNull(input);assertTrue(input.requestFocus());input.setSelection(from,to);});
+        row(scenario,position,R.id.library_add_range,candidate);
+        await(()->read(scenario,a->{final View button=find(a.findViewById(R.id.library_rows),R.id.library_add_range,candidate);if(button==null)return false;
+            button.requestRectangleOnScreen(new android.graphics.Rect(0,0,button.getWidth(),button.getHeight()),true);
+            final var visible=new android.graphics.Rect();return button.getGlobalVisibleRect(visible) && visible.width()==button.getWidth() && visible.height()==button.getHeight();}),"Add selected range is fully visible after scrolling");
+        BoundedActivityAction.onActivity(scenario,a->{final var button=(TextView)find(a.findViewById(R.id.library_rows),R.id.library_add_range,candidate);
+            assertEquals(a.getString(R.string.library_add_range_short),button.getText().toString());assertEquals(a.getString(R.string.library_add_range),button.getContentDescription().toString());});
         tap(scenario,position,R.id.library_add_range,candidate);
     }
     private static void cleanOwnDecision(ActivityScenario<PrivateLibraryActivity> scenario) throws Exception {
@@ -98,11 +104,25 @@ public class PrivateLibraryDeviceTest {
             BoundedActivityAction.onActivity(scenario,a->owner(a).delete());state(scenario,PrivateLibrarySession.State.LIBRARY);
         }
     }
+    /** The skin's own Home entry to the Library: Zorro's tool tile, or Clear's navigation destination (Clear is the default skin). The one that is actually shown. */
+    private static View libraryEntry(Activity home){
+        for(final int id:new int[]{R.id.private_library,R.id.nav_library}){
+            final View candidate=home.findViewById(id);
+            if(candidate!=null && candidate.isShown())return candidate;
+            // the wide Clear rail and the phone bar both exist; findViewById returns the first, so look for the shown one
+            if(candidate!=null){final var found=new java.util.ArrayList<View>();collect(home.findViewById(android.R.id.content),id,found);for(final View v:found)if(v.isShown())return v;}
+        }
+        return null;
+    }
+    private static void collect(View root,int id,java.util.List<View> found){
+        if(root.getId()==id)found.add(root);
+        if(root instanceof android.view.ViewGroup group)for(int i=0;i<group.getChildCount();i++)collect(group.getChildAt(i),id,found);
+    }
     @Test public void mainMenuReachesNativeLibraryWithoutAnImportOrRoute() throws Exception {
         final var instrumentation=InstrumentationRegistry.getInstrumentation();
         final var monitor=instrumentation.addMonitor(PrivateLibraryActivity.class.getName(),new android.app.Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null),true);
         try(final var main=ActivityScenario.launch(crypto.crab.app.purl.ui.MainActivity.class);final var finish=BoundedActivityAction.finishBeforeClose(main)){
-            BoundedActivityAction.onActivity(main,a->{final View button=a.findViewById(R.id.private_library);assertNotNull(button);assertTrue(button.isShown());assertTrue(button.performClick());});assertEquals(1,monitor.getHits());
+            BoundedActivityAction.onActivity(main,a->{final View button=libraryEntry(a);assertNotNull(button);assertTrue(button.isShown());assertTrue(button.performClick());});assertEquals(1,monitor.getHits());
         }finally{instrumentation.removeMonitor(monitor);}
         try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
             assertNull(read(screen,a->owner(a).original));assertEquals(0,provider("status").getInt("opened"));
@@ -357,13 +377,15 @@ public class PrivateLibraryDeviceTest {
                 try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
                     try {
                         assertEquals(locale,read(screen,a->a.getResources().getConfiguration().getLocales().get(0).getLanguage()));
-                        final String title=read(screen,a->a.getString(R.string.library_title));
+                        final String title=read(screen,a->a.getString(a.presentation().skin()==crypto.crab.app.purl.utils.Appearance.Skin.CLEAR?R.string.appearance_library:R.string.library_title));
                         assertEquals(title,read(screen,a->((TextView)a.findViewById(R.id.library_title)).getText().toString()));
                         importFixture(screen,"post");state(screen,PrivateLibrarySession.State.CHOICE);tap(screen,0,R.id.library_choose_post);state(screen,PrivateLibrarySession.State.SELECT);
                         assertEquals(0,(int)read(screen,a->owner(a).draft.count()));range(screen,0,0,5);tap(screen,0,R.id.library_prepare);state(screen,PrivateLibrarySession.State.POST);
                         assertEquals("Alpha",read(screen,a->owner(a).description.records().get(0).text()));
-                        final var warning=read(screen,a->a.getString(R.string.library_not_scanned));row(screen,0,R.id.library_keep,null);
-                        assertTrue(read(screen,a->containsText(a.findViewById(R.id.library_rows),warning)));
+                        final var warning=read(screen,a->a.getString(R.string.library_not_scanned));
+                        BoundedActivityAction.onActivity(screen,a->((RecyclerView)a.findViewById(R.id.library_rows)).scrollToPosition(0));
+                        await(()->read(screen,a->containsText(a.findViewById(R.id.library_rows),warning)),"Localized warning is present after returning to the preview header");
+                        row(screen,0,R.id.library_keep,null);
                     } finally {cleanOwnDecision(screen);}
                 }
                 await(()->!hasOwner(),"Locale screen owner retired");
@@ -557,7 +579,14 @@ public class PrivateLibraryDeviceTest {
                     assertEquals(android.webkit.WebSettings.LOAD_NO_CACHE,settings.getCacheMode());
                     assertNull(owner(a).description);assertEquals(OwnedLibraryClient.Kind.RAW_PAGE,owner(a).item.kind());
                 });
+                final var originalRenderer=read(screen,a->field(a,"rawRenderer"));
+                final var originalStatus=read(screen,a->field(a,"rawStatus"));
+                BoundedActivityAction.onActivity(screen,a->{final RecyclerView list=a.findViewById(R.id.library_rows);list.setItemAnimator(null);list.getAdapter().notifyItemChanged(0);});
+                await(()->read(screen,a->field(a,"rawStatus")!=originalStatus),"Raw row actually rebound");
+                BoundedActivityAction.onActivity(screen,a->{final var renderer=(RawPageRenderer)field(a,"rawRenderer");assertSame("Rebinding keeps the original renderer",originalRenderer,renderer);
+                    assertTrue("Renderer still owns the same local page",renderer.owns(owner(a).raw));assertNotNull("Renderer remains attached",renderer.view.getParent());assertTrue(owner(a).rawReady);});
                 // Actual displayed saved SVG pixels, independently of script settings. No screenshot is persisted.
+                row(screen,0,R.id.library_raw_view,null);
                 await(()->greenPixels(screen)>100,"Saved embedded image actually displayed");
                 final var originalPage=read(screen,a->owner(a).raw);final var originalReview=read(screen,a->owner(a).review.id());
                 final long identity=read(screen,a->owner(a).item.id());
@@ -584,5 +613,27 @@ public class PrivateLibraryDeviceTest {
         try {for(int y=Math.max(0,bounds.top);y<Math.min(bounds.bottom,image.getHeight());y+=4)for(int x=Math.max(0,bounds.left);x<Math.min(bounds.right,image.getWidth());x+=4){
             final int c=image.getPixel(x,y);if(Math.abs(android.graphics.Color.red(c)-17)<8 && Math.abs(android.graphics.Color.green(c)-203)<8 && Math.abs(android.graphics.Color.blue(c)-119)<8)count++;
         }}finally{image.recycle();}return count;
+    }
+    @Test public void rawFailureStatesSurviveHeaderRebind() throws Exception {
+        try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
+            try {
+                importFixture(screen,"raw-http");state(screen,PrivateLibrarySession.State.CHOICE);tap(screen,0,R.id.library_choose_raw);state(screen,PrivateLibrarySession.State.RAW);
+                await(()->read(screen,a->owner(a).rawReady),"Local Raw ready before controlled failure");
+                final Object renderer=read(screen,a->field(a,"rawRenderer"));final Object page=read(screen,a->owner(a).raw);
+                for(boolean limited:new boolean[]{false,true}){
+                    BoundedActivityAction.onActivity(screen,a->{try{var failed=RawPageRenderer.class.getDeclaredField("failed");failed.setAccessible(true);failed.setBoolean(renderer,true);var limit=RawPageRenderer.class.getDeclaredField("limited");limit.setAccessible(true);limit.setBoolean(renderer,limited);@SuppressWarnings("unchecked") var ready=(java.util.function.Consumer<Boolean>)field(renderer,"ready");ready.accept(false);}catch(ReflectiveOperationException e){throw new AssertionError(e);}});
+                    final int expected=limited?R.string.library_limit_error:R.string.library_raw_display_error;
+                    assertEquals((String)read(screen,a->a.getString(expected)),(String)read(screen,a->((TextView)field(a,"rawStatus")).getText().toString()));
+                    final Object before=read(screen,a->field(a,"rawStatus"));
+                    BoundedActivityAction.onActivity(screen,a->{RecyclerView list=a.findViewById(R.id.library_rows);list.setItemAnimator(null);list.scrollToPosition(0);list.getAdapter().notifyItemChanged(0);});
+                    await(()->read(screen,a->field(a,"rawStatus")!=before),"Raw failure header actually rebound");
+                    BoundedActivityAction.onActivity(screen,a->{assertSame(renderer,field(a,"rawRenderer"));assertSame(page,owner(a).raw);assertFalse(owner(a).rawReady);assertEquals(a.getString(expected),((TextView)field(a,"rawStatus")).getText().toString());assertFalse(((android.widget.Button)field(a,"rawSend")).isEnabled());});
+                    row(screen,0,R.id.library_keep,null);
+                    BoundedActivityAction.onActivity(screen,a->{View keep=find(LibraryControlViews.scope(a,R.id.library_keep),R.id.library_keep,null);assertNotNull("Keep is present",keep);assertFalse("Keep remains disabled",keep.isEnabled());});
+                    BoundedActivityAction.onActivity(screen,a->((RecyclerView)a.findViewById(R.id.library_rows)).scrollToPosition(0));
+                    android.util.Log.i("P054LibraryFailure","controlled "+(limited?"limit":"failure")+" preserved after actual rebind");
+                }
+            } finally {cleanOwnDecision(screen);}
+        }
     }
 }

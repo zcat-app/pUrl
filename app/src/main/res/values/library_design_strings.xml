@@ -1,0 +1,35 @@
+<resources>
+  <string name="library_limits">Limits</string>
+  <string name="library_decide">Decide: keep or delete</string>
+  <string name="library_kept_items">Kept items</string>
+  <string name="library_pinned_decide">Decide on the pending content</string>
+  <string name="live_offer_title">Accept this file?</string>
+  <string name="live_pinned_offer">Decide on the offered file</string>
+  <string name="library_item_title">%1$s #%2$d</string>
+  <string name="library_pending_item">Pending content</string>
+    <string name="library_choice_title">What should pURL keep?</string>
+    <string name="library_choose_post_desc">Pick text and images; pURL builds a clean post from your selection.</string>
+    <string name="library_choose_raw_desc">Keeps the entire archive, including hidden or sensitive data.</string>
+    <string name="library_title_imported">Imported file</string>
+    <string name="library_sub_pending">Pending · %1$s</string>
+    <string name="library_sub_choose">choose what to keep</string>
+    <string name="library_stamp_pending">Pending</string>
+    <string name="library_title_received">Received file</string>
+    <string name="library_storage_title">Storage</string>
+    <string name="live_title">Live transfer</string>
+    <string name="live_code_helper">No suggestions or autofill are used for this field.</string>
+    <string name="live_locked">Finish or cancel this session to switch.</string>
+    <string name="live_route_line">Route: %1$s</string>
+    <string name="library_kept_meter">Kept: %1$,d bytes of 256 MiB · %2$d of 128 items</string>
+    <string name="library_summary_text_only">Text only</string>
+    <string name="library_summary_text_images">Text · %1$s</string>
+    <plurals name="library_summary_images">
+    <item quantity="one">%d image</item>
+    <item quantity="other">%d images</item>
+  </plurals>
+    <string name="library_working_no_estimate">No time estimate. New work stays unavailable until this finishes or is cancelled.</string>
+    <string name="library_working_import_waits">Import turns on when the current work has finished or was cancelled.</string>
+    <string name="library_meter_bytes">Kept bytes: %1$,d of 256 MiB</string>
+    <string name="library_meter_items">Kept items: %1$d of 128</string>
+    <string name="library_pending_bytes">Pending: %1$,d bytes / 64 MiB</string>
+</resources>

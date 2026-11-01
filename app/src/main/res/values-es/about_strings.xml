@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_version_format">Versión %1$s</string>
+    <string name="about_version_unavailable">Versión no disponible</string>
+    <string name="about_summary_clear">pURL elimina los parámetros sobrantes de los enlaces antes de compartirlos o abrirlos. También guarda enlaces, abre páginas en un visor centrado en la privacidad y almacena páginas guardadas en una biblioteca privada. No existe ningún servidor de pURL.</string>
+    <string name="about_summary_zorro">pURL quita los parámetros de consulta de los enlaces antes de compartirlos o abrirlos. También mantiene una libreta de direcciones y abre páginas en un visor con una ruta fija Directa, Tor o I2P. La limpieza y la libreta se quedan en tu dispositivo.</string>
+    <string name="about_tagline">Recorta parámetros de enlaces</string>
+    <string name="about_what_it_does">Qué hace</string>
+    <string name="about_email">Correo electrónico</string>
+    <string name="about_website">Sitio web</string>
+    <string name="about_more_apps">Más apps del desarrollador</string>
+    <string name="about_other_apps">Nuestras otras apps</string>
+    <string name="about_other_apps_detail">zCat y más, en Google Play</string>
+    <string name="about_apps_dialog_title">Apps del desarrollador</string>
+    <string name="about_credits_title">Créditos y licencias</string>
+    <string name="about_credits_heading">Créditos</string>
+    <string name="about_credits_detail">Tor, I2P, Magic Wormhole y las demás partes de código abierto que usa pURL</string>
+    <string name="about_credits_body">Tor funciona mediante las bibliotecas tor-android y jtorctl de Guardian Project. El router I2P, la transferencia de archivos Magic Wormhole (un wormhole-william modificado), Realm, libjpeg-turbo, OkHttp, Bouncy Castle, jsoup y Apache James mime4j se usan bajo sus propias licencias.</string>
+    <string name="about_title">Acerca de</string>
+    <string name="about_user_guide">Guía del usuario</string>
+    <string name="about_notices_title">Avisos de licencia</string>
+    <string name="about_notices_detail">Textos seleccionados incluidos en esta app</string>
+    <string name="about_notices_intro">Estos son archivos de licencia y avisos seleccionados de algunos componentes incluidos en esta app. La lista no es exhaustiva: no abarca todos los archivos incluidos ni todos los componentes que usa pURL.</string>
+    <string name="about_notice_expanded">Expandido</string>
+    <string name="about_notice_collapsed">Contraído</string>
+    <string name="about_notice_action_expand">Expandir</string>
+    <string name="about_notice_action_collapse">Contraer</string>
+    <string name="about_notice_unavailable">No se pudo leer este aviso.</string>
+    <string name="about_notices_none">Ninguno de los archivos de avisos seleccionados está disponible en esta compilación.</string>
+    <string name="about_notices_action">Licencias</string>
+</resources>

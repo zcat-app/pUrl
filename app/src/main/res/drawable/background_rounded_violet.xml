@@ -1,9 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <padding android:left="@dimen/general_2dp"
-        android:top="@dimen/general_2dp"
-        android:right="@dimen/general_2dp"
-        android:bottom="@dimen/general_2dp" />
-    <corners android:radius="@dimen/general_10dp" />
-    <solid android:color="@color/violet" />
-</shape>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="?attr/purlSurface"/><stroke android:width="?attr/purlStroke" android:color="?attr/purlOutline"/><corners android:radius="?attr/purlRadius"/></shape>

@@ -1,0 +1,43 @@
+<resources>
+  <string name="settings_privacy_network">Конфиденциальность и сеть</string>
+  <string name="settings_tor_title">Использовать Tor в просмотре</string>
+  <string name="settings_sharing_summary">Серверы для живой отправки и приёма</string>
+  <string name="settings_names_summary">Локальные имена, сохранённые на этом телефоне</string>
+  <string name="appearance_skin_title">Стиль</string>
+  <string name="appearance_skin_help">%1$s или %2$s. Каждый стиль помнит свою светлую или тёмную тему.</string>
+  <string name="appearance_mode_title">Тема</string>
+  <string name="settings_help_title">Справка и сведения</string>
+  <string name="settings_tor_short">Страницы в просмотре идут через Tor. Медленнее, и некоторые сайты блокируют Tor. Другие приложения не затронуты.</string>
+  <string name="settings_js_short">Просмотр через Tor и I2P по-прежнему спрашивает перед запуском скриптов.</string>
+  <string name="settings_js_ask_first">Просмотр через Tor и I2P сначала спрашивает; рекомендуется оставить выключенным.</string>
+  <string name="settings_sb_short">Google Safe Browsing предупреждает о небезопасных сайтах. Маршрут его запросов не проверен.</string>
+  <string name="settings_details">Подробнее</string>
+  <string name="settings_hide_details">Скрыть</string>
+  <string name="settings_mode_system_named">Система, как в системе</string>
+  <string name="settings_mode_light_named">Светлая, всегда светлая</string>
+  <string name="settings_mode_dark_named">Тёмная, всегда тёмная</string>
+  <string name="settings_state_expanded">Развёрнуто</string>
+  <string name="settings_state_collapsed">Свёрнуто</string>
+  <string name="appearance_system_short">Система</string>
+  <string name="appearance_light_short">Светлая</string>
+  <string name="appearance_dark_short">Тёмная</string>
+  <string name="language_endonym_en">English</string>
+  <string name="language_endonym_cs">Čeština</string>
+  <string name="language_endonym_es">Español</string>
+  <string name="language_endonym_ru">Русский</string>
+  <plurals name="settings_names_count">
+    <item quantity="one">%d имя, сохранено на этом телефоне</item>
+    <item quantity="few">%d имени, сохранены на этом телефоне</item>
+    <item quantity="many">%d имён, сохранено на этом телефоне</item>
+    <item quantity="other">%d имени, сохранено на этом телефоне</item>
+  </plurals>
+  <string name="language_zorro_en">English (английский)</string>
+  <string name="language_zorro_cs">Čeština (чешский)</string>
+  <string name="language_zorro_es">Español (испанский)</string>
+  <string name="language_zorro_ru">Русский</string>
+  <string name="appearance_zorro_light_short">Бумага</string>
+  <string name="appearance_zorro_light">Бумага, всегда светлая</string>
+  <string name="appearance_zorro_dark_short">Ночь</string>
+  <string name="appearance_zorro_dark">Ночь, всегда тёмная</string>
+  <string name="settings_sb_route_unverified">Маршрут его запросов не проверен.</string>
+</resources>

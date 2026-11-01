@@ -4,6 +4,11 @@
     <string name="library_back">Zpět</string>
     <string name="library_import">Importovat uložené HTML/MHT</string>
     <string name="library_refresh">Obnovit / zopakovat úklid</string>
+    <string name="library_send_kept">Odeslat uloženou položku</string>
+    <string name="library_send_kept_hint">Vyberte uloženou položku a zkontrolujte ji. Odeslání se nabídne až po kontrole právě této položky; z tohoto seznamu se nic neodesílá.</string>
+    <string name="live_direction_receive_blocked">Příjem se spouští ze seznamu knihovny. Zavřete tuto obrazovku a vraťte se tam; zkontrolovaná položka zůstane beze změny.</string>
+    <string name="live_session_tor_title">Tato relace</string>
+    <string name="library_send_kept_none">Zatím nejsou žádné uložené položky k odeslání. Nejprve položku importujte nebo přijměte a uložte.</string>
     <string name="library_selected_post">Vybraný příspěvek</string>
     <string name="library_raw_page">Úplná uložená stránka</string>
     <string name="library_intro">Importujte uložený soubor pro výběr obsahu příspěvku nebo kontrolu celé stránky. Dosavadní exporty a záložky zůstávají na svém místě.</string>
@@ -21,7 +26,7 @@
     <string name="library_cleanup_error">Úklid není dokončen. Data se stále započítávají do limitu a nová práce nemusí být dostupná.</string>
     <string name="library_cancelled">Čekající akce byla zrušena. Úklid může ještě pokračovat.</string>
     <string name="library_lost">Rozhodnutí z předchozího procesu bylo ztraceno. Pro nový výběr soubor znovu importujte. Uchované položky se zobrazí po dokončení obnovy.</string>
-    <string name="library_quota">Čekající: %1$d bajtů / 64 MiB. Uchováno: %2$d bajtů / 256 MiB, %3$d / 128 položek.</string>
+    <string name="library_quota">Čekající: %1$,d bajtů / 64 MiB. Uchováno: %2$,d bajtů / 256 MiB, %3$d / 128 položek.</string>
     <string name="library_pending_cleanup">Skryté položky čekající na fyzický úklid: %1$d</string>
     <string name="library_empty">Žádné uchované položky.</string>
     <string name="library_choose_post">Vybrat obsah příspěvku</string>
@@ -62,4 +67,8 @@
     <string name="library_source_error">Uložený obsah je poškozený, nepodporovaný, nejednoznačný nebo překračuje limit formátu. Výběr nebyl zveřejněn.</string>
     <string name="library_provider_error">Vybraný dokument se nepodařilo přečíst nebo zavřít. Nic nebylo importováno.</string>
     <string name="library_no_candidates">Nebyl nalezen použitelný uložený text ani podporované obrázky.</string>
+    <string name="library_raw_waiting">Uchovat a Odeslat zůstanou nedostupné, dokud se uložená stránka na tomto zařízení úplně nezobrazí.</string>
+    <string name="library_add_range_short">Přidat</string>
+    <string name="library_prepare_short">Náhled</string>
+    <string name="library_delete_pending_short">Zahodit</string>
 </resources>

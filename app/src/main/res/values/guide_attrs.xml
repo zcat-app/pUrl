@@ -1,0 +1,5 @@
+<resources>
+    <declare-styleable name="ResponsiveIllustrationRow">
+        <attr name="stackedProseBackground" format="reference" />
+    </declare-styleable>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Calm spotlight: round (a moon). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:pathData="M8.00,62.00 a52.00,52.00 0 1,1 104.00,0 a52.00,52.00 0 1,1 -104.00,0 Z" android:fillColor="@color/e_mascot_burst" android:strokeColor="@color/e_mascot_line" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M13.50,62.00 a46.50,46.50 0 1,1 93.00,0 a46.50,46.50 0 1,1 -93.00,0 Z" android:strokeColor="@color/e_mascot_burst_ring" android:strokeWidth="1.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

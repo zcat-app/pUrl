@@ -1,0 +1,126 @@
+package crypto.crab.app.purl.ui.web;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.view.ContextThemeWrapper;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.i2p.I2pVisitPresentation;
+import crypto.crab.app.purl.ui.AppearanceActivity;
+import crypto.crab.app.purl.ui.VisitActivity;
+import crypto.crab.app.purl.utils.Appearance;
+import crypto.crab.app.purl.utils.SharedPreferencesUtils;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+/** Exercise the viewport boundary on the actual Android View implementation, without network access. */
+@RunWith(AndroidJUnit4.class)
+public final class ShareScrollViewDeviceTest {
+    @Test public void productionFormsAndI2pPresentersKeepTargetsAndTimeWarning() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        Appearance previous = SharedPreferencesUtils.getAppearance(context);
+        String language = SharedPreferencesUtils.getAppLanguage(context);
+        try {
+            for (String locale : new String[]{"en", "cs", "es", "ru"}) {
+                assertTrue(SharedPreferencesUtils.setAppLanguage(context, locale));
+                for (Appearance.Skin skin : Appearance.Skin.values()) {
+                    assertTrue(SharedPreferencesUtils.updateAppearance(context, a -> a.select(skin)));
+                    try (ActivityScenario<VisitActivity> scenario = ActivityScenario.launch(new Intent(context, VisitActivity.class))) {
+                        scenario.onActivity(activity -> {
+                            assertEquals("selected skin", skin, activity.presentation().skin());
+                            assertEquals("selected language", locale, activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
+                            Configuration configuration = new Configuration(activity.getResources().getConfiguration());
+                            configuration.fontScale = 2f;
+                            ContextThemeWrapper scaled = new ContextThemeWrapper(activity, AppearanceActivity.theme(activity.presentation()));
+                            scaled.applyOverrideConfiguration(configuration);
+                            LayoutInflater inflater = activity.getLayoutInflater().cloneInContext(scaled);
+                            View root = inflater.inflate(AppearanceActivity.skinLayout(activity, R.layout.webview_activity), null, false);
+                            assertEquals(2f, root.getResources().getConfiguration().fontScale, 0f);
+                            activity.setContentView(root);
+                            root.findViewById(R.id.native_forms_notice).setVisibility(View.VISIBLE);
+                            ViewerPresentation.arrangeFormsNotice(root);
+                            float density = activity.getResources().getDisplayMetrics().density;
+                            root.measure(View.MeasureSpec.makeMeasureSpec(Math.round(411 * density), View.MeasureSpec.EXACTLY),
+                                    View.MeasureSpec.makeMeasureSpec(Math.round(891 * density), View.MeasureSpec.EXACTLY));
+                            root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
+                            View help = root.findViewById(R.id.native_forms_help);
+                            int minimum = Math.round(48 * density);
+                            assertTrue(skin + " " + locale + " Help width", help.getWidth() >= minimum);
+                            assertTrue(skin + " " + locale + " Help height", help.getHeight() >= minimum);
+
+                            ViewGroup container = root.findViewById(R.id.i2p_controls_container);
+                            inflater.inflate(AppearanceActivity.skinLayout(activity, R.layout.i2p_visit_activity), container, true);
+                            container.setVisibility(View.VISIBLE);
+                            ViewerPresentation.pinI2pActions(root);
+                            String warning = activity.getString(R.string.i2p_visit_five_minutes);
+                            String elapsedText = activity.getString(R.string.i2p_visit_elapsed, 95, 205);
+                            I2pVisitPresentation.apply(root, new I2pVisitPresentation.Panel(activity.getString(R.string.i2p_visit_connecting),
+                                    activity.getString(R.string.i2p_visit_load_unavailable), elapsedText, warning,
+                                    false, false, true, false, true, false, true));
+                            View notice = root.findViewById(R.id.i2p_visit_notice), elapsed = root.findViewById(R.id.i2p_visit_elapsed);
+                            ViewGroup parent = (ViewGroup) elapsed.getParent();
+                            assertTrue(skin + " " + locale + " urgent notice precedes elapsed time",
+                                    parent.indexOfChild(root.findViewById(R.id.i2p_visit_limit_panel)) < parent.indexOfChild(elapsed));
+                            assertEquals(warning, ((TextView) notice).getText().toString());
+                            assertEquals(elapsedText, ((TextView) elapsed).getText().toString());
+                        });
+                    }
+                }
+            }
+        } finally {
+            SharedPreferencesUtils.updateAppearance(context, ignored -> previous);
+            SharedPreferencesUtils.setAppLanguage(context, language);
+        }
+    }
+
+    @Test public void minimumAndWholeRowBoundariesRemainUsable() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+            for (boolean nested : new boolean[]{false, true}) {
+                ShareScrollView scroll = new ShareScrollView(context);
+                LinearLayout content = column(context);
+                content.addView(row(context, 100));
+                if (nested) {
+                    LinearLayout card = column(context);
+                    card.setId(View.generateViewId());
+                    for (int n = 0; n < 3; n++) card.addView(row(context, 100));
+                    content.addView(card);
+                } else content.addView(row(context, 400));
+                scroll.addView(content);
+                scroll.setShare(.6f, 200);
+                scroll.setSnap(true);
+                scroll.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY));
+                assertEquals(nested ? "whole rows inside card" : "minimum viewport", nested ? 300 : 360, scroll.getMeasuredHeight());
+            }
+        });
+    }
+
+    private static LinearLayout column(Context context) {
+        LinearLayout layout = new LinearLayout(context);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        return layout;
+    }
+
+    private static View row(Context context, int height) {
+        View view = new View(context);
+        view.setId(View.generateViewId());
+        view.setLayoutParams(new LinearLayout.LayoutParams(-1, height));
+        return view;
+    }
+}

@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One existing topic the editor can fill in (B: checkable chip, check + primary container when it is the typed topic). -->
+<com.google.android.material.chip.Chip xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/B.Chip" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/b_editor_chip_text" app:checkedIconTint="@color/b_on_primary_container" android:ellipsize="end" />

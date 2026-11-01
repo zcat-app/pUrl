@@ -12,7 +12,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import crypto.crab.app.purl.ui.PurlActivity;
 
 
-public class ContextActivity extends AppCompatActivity {
+public class ContextActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {

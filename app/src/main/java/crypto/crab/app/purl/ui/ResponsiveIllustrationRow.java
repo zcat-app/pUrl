@@ -1,0 +1,56 @@
+package crypto.crab.app.purl.ui;
+
+import android.content.Context;
+import android.graphics.drawable.Drawable;
+import crypto.crab.app.purl.R;
+import android.util.AttributeSet;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/** Places the same illustration above prose when they cannot share a useful reading width. */
+public final class ResponsiveIllustrationRow extends LinearLayout {
+    private final int stackedProseBackground;
+    private Drawable sideBackground;
+    private boolean capturedBackground;
+    private Boolean backgroundStacked;
+    public ResponsiveIllustrationRow(Context context, AttributeSet attrs) {
+        super(context, attrs);
+        final var values=context.obtainStyledAttributes(attrs,R.styleable.ResponsiveIllustrationRow);
+        try {stackedProseBackground=values.getResourceId(R.styleable.ResponsiveIllustrationRow_stackedProseBackground,0);}
+        finally {values.recycle();}
+    }
+    /** Opt-in speech panels use the compact, tail-free asset when the mascot is above the text. Other rows are unchanged. */
+    private void proseBackground(TextView text,boolean stacked) {
+        if(stackedProseBackground==0)return;
+        if(!capturedBackground){sideBackground=text.getBackground();capturedBackground=true;}
+        if(backgroundStacked!=null&&backgroundStacked==stacked)return;
+        int start=text.getPaddingStart(),top=text.getPaddingTop(),end=text.getPaddingEnd(),bottom=text.getPaddingBottom();
+        text.setBackground(stacked?getContext().getDrawable(stackedProseBackground):sideBackground);
+        text.setPaddingRelative(start,top,end,bottom);
+        backgroundStacked=stacked;
+    }
+    @Override protected void onMeasure(int widthSpec, int heightSpec) {
+        if(getChildCount()==2 && getChildAt(1) instanceof TextView text) {
+            View picture=getChildAt(0);
+            int gap=Math.round(12*getResources().getDisplayMetrics().density);
+            float word=0;
+            for(String value:text.getText().toString().split("\\s+")) word=Math.max(word,android.text.Layout.getDesiredWidth(value,text.getPaint()));
+            int imageWidth=Math.max(picture.getLayoutParams().width,picture.getMeasuredWidth());
+            boolean stack=MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight()-imageWidth-gap<Math.max(word,12*text.getTextSize());
+            proseBackground(text,stack);
+            setOrientation(stack?VERTICAL:HORIZONTAL);
+            setGravity(stack?Gravity.CENTER_HORIZONTAL:Gravity.CENTER_VERTICAL);
+            text.setTextAlignment(stack?TEXT_ALIGNMENT_CENTER:TEXT_ALIGNMENT_VIEW_START);
+            LayoutParams params=(LayoutParams)text.getLayoutParams();
+            params.width=stack?-1:0;params.weight=stack?0:1;
+            params.setMarginStart(stack?0:gap);params.topMargin=stack?gap:0;
+            // The child may already have resolved its XML start margin during an earlier
+            // horizontal measure. Re-resolve after changing it so a full-width stacked
+            // panel does not keep that old absolute margin and clip its outer border.
+            params.resolveLayoutDirection(getLayoutDirection());
+        }
+        super.onMeasure(widthSpec,heightSpec);
+    }
+}

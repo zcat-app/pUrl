@@ -101,6 +101,18 @@ open the in-app Tor viewer. With Tor off, the existing external-browser/Custom T
 path may be used, with an in-app direct fallback. The external browser controls
 its own settings and networking.
 
+An explicit app opening control may select Direct or Tor for the next ordinary
+HTTP(S) visit without changing the saved global preference. Label whether a control
+changes the global default or only the next visit. B's global route control retains
+its stated scope; E's Open route sheet is a next-visit choice. A next-visit choice
+creates a separate fixed-route viewer and cannot change an existing viewer's route.
+It starts no route or request until the user completes the existing explicit Open
+and applicable route/consent gates. Cancellation does not remember an unauthorized
+opening, start a route or replay work. Public onion destinations still require Tor;
+supported I2P destinations still require I2P and retain all original applicability,
+naming, resource and Start/Load gates. Unsupported route/destination combinations
+are visibly unavailable and never substitute Direct or an external browser.
+
 Classify the actual parsed host locally before choosing an external launch or
 connection. Public v3 onion HTTP(S) destinations always require the existing
 embedded Tor and an in-app viewer, even if the global Tor preference is off.
@@ -305,8 +317,15 @@ no supported links from unavailable, failed or limited extraction.
 Every Links-list action means opening the live website online, not the saved copy.
 Label that and show Open online? with the resolved exact URL, confirmed route,
 Open online and Cancel. Freeze the archive's ordinary Direct/Tor preference from
-its viewer session, independently of source metadata or any child route. Ordinary
-destinations use that preference; supported onion destinations require Tor.
+its viewer session, independently of source metadata or any child route. An explicit
+Open online? confirmation may select Direct or Tor for an ordinary HTTP(S)
+destination, initially showing the parent's frozen preference. The choice authorizes
+only a fresh separate online child with that fixed route. It changes neither the
+saved global preference, the offline parent's policy nor an existing child's route.
+Required parent/renderer/reader retirement barriers complete before the selected
+child launches. Opening or cancelling the chooser starts no router or request.
+Preserve finite grants, consent, cancellation, retirement and exact-byte local
+recovery. Supported onion destinations require Tor.
 Supported I2P destinations require the separate fixed I2P viewer and B-12's
 applicability gates. Until I2P archive-child route/renderer-retirement and local
 snapshot recovery checks pass, I2P Links opening remains visibly unavailable,
@@ -406,6 +425,44 @@ This covers normal supported browsing and application request-failure paths. It 
 not a guarantee of browser-wide log silence: page console output, WebView/OS
 logging, and dependency diagnostics for malformed JavaScript bridge input remain
 outside the verified boundary. See the [viewer design](design/browsing.md).
+
+### B-5a Console copy
+
+*Approved amendment (user, 2026-10-23: "Approve Copy in both skins — shared app capability").*
+The viewer's full console view offers one explicit **Copy console log** command in
+both skins. When the user taps it, pURL builds one plain-text string from exactly the
+rows listed in that console at that moment, in list order, and places it on the
+system clipboard as a single clip. A row is `<timestamp> <message>` using the
+displayed strings unchanged (message line breaks are kept; no header, no escaping,
+nothing added or removed); rows are joined by one `\n` with no trailing newline. The
+text is an Android `String`; pURL makes no claim about the byte encoding a receiving
+application or the system applies.
+
+The command never runs by itself, never reads the clipboard, writes nothing to the
+console or any log, and does not change the log, debugger queue, request handling,
+route, consent or viewer lifecycle. It does no network access.
+
+- **Bound.** The text may be at most **65,536 UTF-16 code units** (`String.length()`,
+  separators included). A larger log is refused: nothing is copied, a localized
+  message says so, and nothing is truncated, sampled or summarised. The console
+  history is neither shortened nor otherwise changed.
+- **Eligibility.** The command is enabled only while the console view is open, the
+  viewer context is valid, and at least one row exists; with no rows it is disabled
+  and the console states that there are no messages.
+- **Outcomes.** *Not attempted* (empty, over the bound, invalid context, or the clip
+  could not be built before it was handed to the system): pURL made no clipboard
+  call and says nothing was copied. *Handed to the system* (`setPrimaryClip`
+  returned): pURL reports the log as copied and does not verify it. *Uncertain*
+  (`setPrimaryClip` threw): pURL says it could not confirm the copy, that the
+  clipboard may or may not have changed, and that it did not retry. pURL never
+  retries automatically, never reads the clipboard back, and never reports a success
+  it did not observe or a clipboard state it cannot know.
+- **Privacy.** Console rows can contain full URLs and request outcomes, including from
+  Tor and I2P viewers. Once copied, the text is outside pURL's control (other
+  applications, keyboards and clipboard managers may read it). Where the platform
+  supports it (Android 13+), the clip carries the sensitive-content hint, which only
+  asks the system UI to obscure its preview and is not a privacy guarantee. B-5 is
+  unchanged: the copied text is never written to system logs.
 
 ### B-6 Conservative redirect cookies and feedback
 
@@ -891,8 +948,19 @@ action. Draft fields and original edit identity survive Activity recreation.
 
 URL validation requires an HTTP(S) destination with a host; entered URL identity
 is preserved without automatic cleaning or normalization. Save still requires
-a bookmark name; Copy/Visit validate only the URL. Existing action availability
-is retained. Save updates the existing last-save timestamp only on success.
+a bookmark name; Copy/Visit validate only the URL. Existing mode and storage
+action availability is retained, with one presentation exception: while the URL
+is non-empty and rejected by the existing URL validation, Clear (B) disables
+Save, Visit and Copy, and Zorro (E) disables Save while Visit and Copy remain
+actionable and report the validation refusal. These disabled commands could only
+refuse. Field errors and the reason for a disabled command stay readable and
+accessible; Clear's Add-mode reason names only Save. An empty URL keeps the
+press-time required-field errors, and a missing name alone never disables Copy or
+Visit for a valid URL. While a non-empty invalid URL disables Save, name-required
+feedback from a new Save activation may be deferred until the URL is valid and
+Save is activated. Validation, URL identity, atomic storage, draft retention and
+route ownership are unchanged. Save updates the existing last-save timestamp only
+on success.
 
 Derive hidden-network Visit routing from the visible validated URL host without
 changing its saved identity. Saving/importing/copying bookmark URLs remains local
@@ -1082,6 +1150,43 @@ New screens participate in the existing locale handling.
    explain that turning protection off may be necessary for such tools. Do not
    disable accessibility services, add capture-detection permissions, or claim
    DRM, secure erasure, networking, storage or malware protection from this setting.
+
+### U-3 Skins and appearance
+
+1. **Clear cards (B)** is the default for fresh installations and upgrades without
+   a valid skin selection. **Zorro (E)** is available in Settings → Appearance.
+2. Each skin independently remembers **Follow system**, **Fixed light**, or
+   **Fixed dark**. B initially follows the system; E initially uses fixed-dark
+   **Midnight**, with **Parchment** as its light appearance. Switching skins
+   restores the selected skin's remembered mode.
+3. Missing preferences use those defaults. Invalid appearance selections fall
+   back deterministically to B with system appearance. Failed preference writes
+   retain the previous selection and display localized failure feedback without
+   changing unrelated preferences.
+4. B opens on its Clean landing screen; the explicit Clean action enters the
+   editor. It provides **Clean / Saved / Visit / Library** navigation. E opens on
+   its task home. Both expose the same existing capabilities,
+   preserve drafts, external entry points and Back behavior, and retain Settings
+   access. Visit enters the existing explicit opening flow; entering a destination
+   does not itself authorize clipboard access, router startup or a network request.
+5. All app-owned screens, dialogs, rows, menus and window chrome follow the selected
+   appearance. Page-authored content, archive bytes and final native preview pixels
+   retain their existing presentation policies.
+6. Appearance changes preserve drafts, pending decisions, consent and active resource
+   ownership without replaying work or simulating background loss. Where immediate
+   application cannot preserve these, activation is visibly deferred to a safe boundary.
+7. Both skins preserve complete localized warnings, accessible controls, route/status
+   distinctions and screen protection. Appearance settings confer no network,
+   storage or content-processing authority. C/D remain deferred to P-055.
+   *Approved clarification (user, 2026-10-23):* the standing Tor/I2P DNS-hint warning
+   may be presented in both skins at every text size as one complete, accurate
+   localized lead sentence with a visible disclosure into the existing Network
+   details view. That view also draws the complete unchanged localized warning, which
+   is the notice's full accessibility description, so the VPN and Safe Browsing
+   statements require one tap. The notice keeps its existing visibility conditions.
+   This changes presentation only: it adds no protection claim, network, consent or
+   routing policy and does not alter the scripts-off forms notice or the adjacent
+   Enable JavaScript option.
 
 ## Privacy boundaries and verification
 

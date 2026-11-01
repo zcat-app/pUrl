@@ -28,7 +28,6 @@ import android.webkit.WebResourceError;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.widget.Button;
-import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -100,6 +99,10 @@ public class WebActivity extends WebViewExportActivity {
         return isI2pViewer() ? ViewerRoute.I2P : isTorEnabled ? ViewerRoute.TOR : ViewerRoute.DIRECT;
     }
     private boolean privateViewer() { return viewerRoute() != ViewerRoute.DIRECT; }
+    /** The viewer's actual route word for the Inspector subtitle (never a fixed Tor claim). */
+    private int routeName() {
+        return viewerRoute() == ViewerRoute.TOR ? R.string.viewer_route_name_tor : viewerRoute() == ViewerRoute.I2P ? R.string.viewer_route_name_i2p : R.string.viewer_route_name_direct;
+    }
     protected NativeRouteIdentity i2pReadyIdentity() throws IOException { throw new IOException("I2P owner unavailable"); }
     protected I2pController.RendererRoute i2pRendererRoute(WebView view) { return null; }
     protected void acquireI2pRenderer(WebView view, NativeFormProxyCoordinator.RouteCallback callback) {
@@ -134,6 +137,7 @@ public class WebActivity extends WebViewExportActivity {
     }
     private static final String DEFAULT_URL = "https://check.torproject.org";
     private View addAddress;
+    private AlertDialog archiveDetailsDialog;
     private TextView urlView;
     private TextView loadingView;
     private WebView webView;
@@ -151,6 +155,8 @@ public class WebActivity extends WebViewExportActivity {
     private RequestDebugger.Pause promptedPause;
     private RequestDebugger.Pause promptScheduledFor;
     private AlertDialog debugPrompt;
+    /** The pending prompt is drawn in the Debugger section instead of a dialog. */
+    private boolean debugPromptInline;
     private final Handler debugPromptHandler = new Handler(Looper.getMainLooper());
     /** Keep waiting: when each pause may be asked about again (UI thread only). */
     private final java.util.IdentityHashMap<RequestDebugger.Pause, Long> debugSnoozedUntil = new java.util.IdentityHashMap<>();
@@ -179,7 +185,7 @@ public class WebActivity extends WebViewExportActivity {
     private Button actionStep;
     private Button actionDrop;
     private Button actionRun;
-    private Button actionReload;
+    private View actionReload;
 
     private View consoleLayout;
     private Dialog consoleDialog;
@@ -219,7 +225,7 @@ public class WebActivity extends WebViewExportActivity {
     // END selected returned-main observation
     private boolean pageLoaded;
 
-    private Map<Button, Boolean> buttonMap;
+    private Map<View, Boolean> buttonMap;
 
     // Keep the last 20 DROP confirmations through page-start/error callbacks in this Activity.
     private final List<WebConsoleItem> debugDropFeedback = new ArrayList<>();
@@ -309,6 +315,7 @@ public class WebActivity extends WebViewExportActivity {
     private AlertDialog onionOverrideDialog;
     private boolean archiveSuspended;
     private ArchiveSnapshotOwners.ReadRequest localRead;
+    private ArchiveSnapshotOwners.Committed interruptedLocalRead;
     private PendingChild pendingChild;
     private long childEpoch;
     private final Handler childHandler = new Handler(Looper.getMainLooper());
@@ -428,18 +435,39 @@ public class WebActivity extends WebViewExportActivity {
             final var details = findViewById(R.id.viewer_network_details);
             final boolean expanded = details.getVisibility() != VISIBLE;
             details.setVisibility(expanded ? VISIBLE : GONE);
-            ((Button) v).setText(expanded ? R.string.viewer_network_details_hide : R.string.viewer_network_details);
+            ((TextView) findViewById(R.id.viewer_network_details_toggle_label)).setText(expanded
+                    ? R.string.viewer_network_details_hide : R.string.viewer_details_short);
+            syncDetailsSheet();
             updateNetworkDisplay();
         });
         findViewById(R.id.viewer_cancel_loading).setOnClickListener(v -> cancelViewerLoad());
         findViewById(R.id.viewer_close).setOnClickListener(v -> finish());
         requestCounterView = findViewById(R.id.request_counter_value);
+        ViewerPresentation.showRequestCount(findViewById(R.id.main), 0, routeName());
 
         addAddress.setOnClickListener(v -> {
-            if (webView != null && currentRenderer(renderer)) createSaveDialog(url, webView.getTitle());
+            if (isImport) {
+                if (archiveCommitted != null && webView != null && webView.getVisibility() == VISIBLE)
+                    onImportArchive();
+            } else if (webView != null && currentRenderer(renderer)) createSaveDialog(url, webView.getTitle());
         });
 
         setAdvancedLayout();
+        ViewerPresentation.arrangeTaskBar(findViewById(R.id.main), getResources().getConfiguration().fontScale);
+        ViewerPresentation.bindInspectorSections(findViewById(R.id.main));
+        ViewerPresentation.bindHeader(findViewById(R.id.main));
+        findViewById(R.id.viewer_stage).addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> syncScene());
+        // The free-form status row duplicates the route/page pills until a request or debugger message exists.
+        final TextView statusText = findViewById(R.id.status);
+        final View statusRow = (View) statusText.getParent();
+        statusRow.setVisibility(statusText.length() == 0 ? GONE : VISIBLE);
+        statusText.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(android.text.Editable s) {
+                statusRow.setVisibility(s.length() == 0 ? GONE : VISIBLE);
+            }
+        });
 
         Intent i = getIntent();
         if (i != null && i.getStringExtra(URL_TO_LOAD_IN_WEBVIEW) != null) {
@@ -459,8 +487,7 @@ public class WebActivity extends WebViewExportActivity {
             loadingView.setVisibility(GONE);
             webView.setVisibility(GONE);
 
-            addAddress.setVisibility(GONE);
-            findViewById(R.id.open_archive).setVisibility(VISIBLE);
+            ViewerPresentation.showImportMode(findViewById(R.id.main)); // no Save, the import entry and snapshot panel (one shared owner)
             findViewById(R.id.open_archive).setOnClickListener(v -> {
                 onImportArchive();
             });
@@ -501,6 +528,8 @@ public class WebActivity extends WebViewExportActivity {
             } else showNativeFormsConfirmation();
         });
         findViewById(R.id.native_forms_javascript).setOnClickListener(v -> showNativeScriptExplanation(true));
+        // The status pill is a second entry to this same command (SPEC B-3), shown actionable only with the adjacent button.
+        findViewById(R.id.viewer_scripts_pill).setOnClickListener(v -> findViewById(R.id.native_forms_javascript).performClick());
         findViewById(R.id.native_forms_help).setOnClickListener(v -> showNativeScriptExplanation(false));
         findViewById(R.id.tor_retry).setOnClickListener(v -> retryRouteExplicitly());
         findViewById(R.id.tor_load_page).setOnClickListener(v -> loadPageExplicitly());
@@ -514,6 +543,15 @@ public class WebActivity extends WebViewExportActivity {
         });
         archiveLinks = new ArchiveLinksController(this, isTorEnabled,
                 () -> resumed && isSafeContext(context), this::openArchiveLink);
+        findViewById(R.id.archive_snapshot_details).setOnClickListener(v -> showArchiveDetails());
+        final TextView archiveLinkStatus = findViewById(R.id.archive_links_status);
+        archiveLinkStatus.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                ViewCompat.setStateDescription(findViewById(R.id.archive_links), s);
+            }
+            @Override public void afterTextChanged(android.text.Editable s) { }
+        });
         findViewById(R.id.archive_panel).setVisibility(isImport ? VISIBLE : GONE);
         archiveLinks.replace(null);
         findViewById(R.id.archive_display_snapshot).setOnClickListener(v -> displayCommittedArchive());
@@ -533,27 +571,54 @@ public class WebActivity extends WebViewExportActivity {
         });
     }
 
+    /** Presentation only: the sheet/side pane is visible exactly while Network details or Inspect is expanded. */
+    private void syncDetailsSheet() {
+        final boolean details = findViewById(R.id.viewer_network_details).getVisibility() == VISIBLE;
+        final boolean inspect = findViewById(R.id.advanced_layout).getVisibility() == VISIBLE;
+        final View sheet = findViewById(R.id.viewer_details_sheet);
+        final boolean show = !isImport && (details || inspect);
+        sheet.setVisibility(show ? VISIBLE : GONE);
+        ((TextView) findViewById(R.id.viewer_details_title)).setText(inspect && !details ? R.string.viewer_inspect : R.string.viewer_network_details);
+        findViewById(R.id.advanced).setSelected(inspect);
+        findViewById(R.id.viewer_network_details_toggle).setSelected(details);
+        if (consoleLogPreviewAdapter != null) ViewerPresentation.syncConsoleEmpty(findViewById(R.id.main), consoleLogPreviewAdapter.getItemCount());
+        syncScene();
+        rehomeDebugPrompt();
+    }
+
+    /** Presentation only: allocates the stage between header and task bar from the visible state. WebView untouched. */
+    private void syncScene() {
+        final View root = findViewById(R.id.main);
+        if (root == null || findViewById(R.id.viewer_notices) == null) return;
+        ViewerPresentation.apply(root, ViewerPresentation.observe(root, webView != null && webView.getVisibility() == VISIBLE));
+    }
+
+    private void closeDetailsSheet() {
+        if (findViewById(R.id.viewer_network_details).getVisibility() == VISIBLE)
+            findViewById(R.id.viewer_network_details_toggle).performClick();
+        if (findViewById(R.id.advanced_layout).getVisibility() == VISIBLE) findViewById(R.id.advanced).performClick();
+    }
+
     private void setAdvancedLayout() {
         final View advancedLayout = findViewById(R.id.advanced_layout);
         advancedLayout.setVisibility(GONE);
         TextView advancedLabel = findViewById(R.id.advanced_label);
-        ImageView advancedIcon = findViewById(R.id.advanced_icon);
 
         final View advancedButton = findViewById(R.id.advanced);
         advancedButton.setOnClickListener(v-> {
             if (showDebug) {
                 advancedLayout.setVisibility(GONE);
-                advancedLabel.setText(R.string.advanced);
-                advancedIcon.setImageResource(android.R.drawable.arrow_down_float);
+                advancedLabel.setText(R.string.viewer_inspect);
                 showDebug = false;
             }
             else {
                 advancedLayout.setVisibility(VISIBLE);
                 advancedLabel.setText(R.string.hide);
-                advancedIcon.setImageResource(android.R.drawable.arrow_up_float);
                 showDebug = true;
             }
+            syncDetailsSheet();
         });
+        findViewById(R.id.viewer_details_close).setOnClickListener(v -> closeDetailsSheet());
 
         requestLayout = findViewById(R.id.request_layout);
         requestType = findViewById(R.id.request_type);
@@ -610,6 +675,20 @@ public class WebActivity extends WebViewExportActivity {
         debugPausedView = findViewById(R.id.debug_paused);
         i2pDebugTimeView = findViewById(R.id.i2p_debugger_time);
 
+        // The inline "Request still paused" prompt: the same three answers (Keep waiting / Drop / Run all, debug off) as the dialog, plus
+        // Step where the pinned bar is hidden behind it. They never act unless pressed; no timer is involved.
+        findViewById(R.id.debug_prompt_keep).setOnClickListener(v -> {
+            final var pause = promptedPause;
+            if (debugPromptInline && pause != null) keepWaiting(pause);
+        });
+        final View promptStep = findViewById(R.id.debug_prompt_step), promptDrop = findViewById(R.id.debug_prompt_drop), promptRun = findViewById(R.id.debug_prompt_run);
+        if (promptStep != null) promptStep.setOnClickListener(v -> { if (debugPromptInline && actionStep.isEnabled()) actionStep.performClick(); });
+        if (promptDrop != null) promptDrop.setOnClickListener(v -> {
+            final var pause = promptedPause;
+            if (debugPromptInline && pause != null) dropPrompted(pause);
+        });
+        if (promptRun != null) promptRun.setOnClickListener(v -> { if (debugPromptInline && promptedPause != null) runAllPrompted(); });
+
         actionReload = findViewById(R.id.action_reload);
         actionReload.setOnClickListener(v -> {
             // Cancel here as well: archive/choice/readiness paths can return before restCalls.
@@ -629,6 +708,10 @@ public class WebActivity extends WebViewExportActivity {
             loadPageExplicitly();
         });
 
+        // Clear's pinned bar carries its own Reload entry to the dock command above (same listener, same owner).
+        final View reloadCommand = findViewById(R.id.action_reload_command);
+        if (reloadCommand != null) reloadCommand.setOnClickListener(v -> { if (actionReload.isEnabled()) actionReload.performClick(); });
+
         initButtons();
 
         findViewById(R.id.console_log_label).setOnClickListener(v -> {
@@ -647,6 +730,12 @@ public class WebActivity extends WebViewExportActivity {
         consoleLogPreview.setLayoutManager(layoutManager);
         consoleLogPreviewAdapter = new WebConsoleRecycleAdapter(consoleLogPreviewItems);
         consoleLogPreview.setAdapter(consoleLogPreviewAdapter);
+        final View previewRoot = findViewById(R.id.main);
+        consoleLogPreviewAdapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
+            @Override public void onChanged() { ViewerPresentation.syncConsoleEmpty(previewRoot, consoleLogPreviewAdapter.getItemCount()); }
+            @Override public void onItemRangeInserted(int start, int count) { onChanged(); }
+            @Override public void onItemRangeRemoved(int start, int count) { onChanged(); }
+        });
         consoleLogPreviewAdapter.notifyDataSetChanged();
     }
 
@@ -667,6 +756,7 @@ public class WebActivity extends WebViewExportActivity {
             }
             if (consoleDialog != null && consoleLogDialogAdapter != null) {
                 consoleLogDialogAdapter.notifyDataSetChanged();
+                syncConsoleDialogState();
             }
         });
         return consoleItem;
@@ -709,6 +799,10 @@ public class WebActivity extends WebViewExportActivity {
         updateTorPanel();
         showTorJavaScriptChoice();
         loadInitialPageIfReady();
+        final var interrupted = interruptedLocalRead;
+        interruptedLocalRead = null;
+        if (isImport && interrupted != null && interrupted == archiveCommitted && pendingChild == null)
+            displayCommittedArchive();
     }
 
     @Override
@@ -720,8 +814,12 @@ public class WebActivity extends WebViewExportActivity {
         if (!isImport && initialNavigationPending && !navigationAttempted) {
             initialNavigationPending = false; needsExplicitLoad = entryAdmitted;
         }
-        if (localRead != null) { localRead.close(); localRead = null; }
+        if (localRead != null) {
+            interruptedLocalRead = isImport ? archiveCommitted : null;
+            localRead.close(); localRead = null;
+        }
         if (onionOverrideDialog != null) { onionOverrideDialog.dismiss(); onionOverrideDialog = null; }
+        dismissArchiveDetails();
         if (archiveLinks != null) archiveLinks.dismiss();
         if (afterTorBlank != null || explicitRouteWait) {
             // An interrupted scripted or explicit load is not resumed automatically (B-2).
@@ -734,7 +832,7 @@ public class WebActivity extends WebViewExportActivity {
         suspendNativeForms();
         dismissNativeDialogs();
         cancelDebugPrompt();
-        if (webView != null && privateViewer() && webView.getUrl() != null && webView.getProgress() < 100) {
+        if (!isImport && webView != null && privateViewer() && webView.getUrl() != null && webView.getProgress() < 100) {
             // P-028: a navigation in flight at pause may leave a document whose containment is
             // uncertain, so scripts wait for a new document and loading is an explicit action.
             // (A WebView that has never loaded anything has no document and may report progress 0.)
@@ -742,8 +840,8 @@ public class WebActivity extends WebViewExportActivity {
             initialNavigationPending = false;
             needsExplicitLoad = !isImport;
         }
-        // Tor: no navigation may commit while scripts are paused off (it would miss the WebRTC removal).
-        if (webView != null && (nativeFormsConsent || privateViewer())) webView.stopLoading();
+        // Online Tor/form navigation must stop; an imported snapshot is scriptless and network-blocked.
+        if (!isImport && webView != null && (nativeFormsConsent || privateViewer())) webView.stopLoading();
         retireCaptures();
         redirectHandoffs.pause();
         requestScope.pause();
@@ -780,6 +878,7 @@ public class WebActivity extends WebViewExportActivity {
         // END selected returned-main observation
         cancelArchiveChild(0);
         cancelRouteRecovery();
+        dismissArchiveDetails();
         if (archiveLinks != null) archiveLinks.dismiss();
         retireRenderer(renderer);
         super.onDestroy();
@@ -836,13 +935,15 @@ public class WebActivity extends WebViewExportActivity {
     private void updateTorPanel() {
         if (isI2pViewer()) {
             final TextView privacy = findViewById(R.id.tor_privacy_notice);
-            privacy.setText(R.string.i2p_visit_privacy_limits); privacy.setVisibility(VISIBLE);
+            ViewerPresentation.showPrivacy(findViewById(R.id.main), R.string.i2p_visit_privacy_lead, R.string.i2p_visit_privacy_limits); privacy.setVisibility(VISIBLE);
+            ViewerPresentation.syncPrivacyDetails(findViewById(R.id.main));
             findViewById(R.id.tor_connection_panel).setVisibility(GONE);
             updateNetworkDisplay(); return;
         }
         final TextView privacyNotice = findViewById(R.id.tor_privacy_notice);
-        privacyNotice.setText(R.string.tor_network_privacy_limits);
+        ViewerPresentation.showPrivacy(findViewById(R.id.main), R.string.tor_network_privacy_lead, R.string.tor_network_privacy_limits);
         privacyNotice.setVisibility(isTorEnabled && !isImport && entryAdmitted ? VISIBLE : GONE);
+        ViewerPresentation.syncPrivacyDetails(findViewById(R.id.main));
         final var snapshot = torController.snapshot();
         isTorReady = isTorEnabled && snapshot.state == TorController.State.READY;
         updateNetworkDisplay();
@@ -892,8 +993,15 @@ public class WebActivity extends WebViewExportActivity {
     private void updateNetworkDisplay() {
         final var panel = findViewById(R.id.viewer_network_panel);
         if (panel == null) return;
-        panel.setVisibility(isImport ? GONE : VISIBLE);
-        findViewById(R.id.viewer_online_actions).setVisibility(isImport ? GONE : VISIBLE);
+        // Task-bar entries that only describe an online viewer stay hidden for local snapshots, as their panels were.
+        if (isImport) ViewerPresentation.showImportMode(findViewById(R.id.main));
+        else {
+            panel.setVisibility(VISIBLE);
+            findViewById(R.id.viewer_online_actions).setVisibility(VISIBLE);
+            findViewById(R.id.advanced).setVisibility(VISIBLE);
+            findViewById(R.id.viewer_network_details_toggle).setVisibility(VISIBLE);
+        }
+        syncDetailsSheet();
         if (isImport) return;
         final var snapshot = torController.snapshot();
         final var active = renderer;
@@ -912,9 +1020,14 @@ public class WebActivity extends WebViewExportActivity {
         final boolean staleLease = currentRenderer(active) && active.lease != null
                 && (!active.lease.isCurrent() || !nativeFormsProxy.isRouteReady(active.view, active.lease)
                     || (isTorEnabled && (active.transport == null || !active.transport.isCurrent())));
+        final boolean routeFailed = (isTorEnabled && snapshot.state == TorController.State.STARTING
+                ? displayedRouteFailure != null : nativeFormsFailure != 0) || !entryAdmitted || staleLease;
         final var stage = isI2pViewer() ? i2pNetworkStage() : ViewerNetworkDisplay.stage(isTorEnabled, snapshot.state, matchingLease, verifiedTransport,
-                (isTorEnabled && snapshot.state == TorController.State.STARTING
-                        ? displayedRouteFailure != null : nativeFormsFailure != 0) || !entryAdmitted || staleLease, availability);
+                routeFailed, availability);
+        // Read-only restatement of the same observations for the Route checks list (Tor viewers only).
+        checklistEngine = isTorEnabled && !isI2pViewer() ? snapshot.state : null;
+        checklistTransport = verifiedTransport; checklistMatching = matchingLease; checklistFailed = routeFailed;
+        redrawChecklist();
         final int summary = stage == ViewerNetworkDisplay.Stage.DIRECT ? R.string.viewer_route_direct
                 : stage == ViewerNetworkDisplay.Stage.CONNECTING ? R.string.viewer_tor_connecting
                 : stage == ViewerNetworkDisplay.Stage.PREPARING ? R.string.viewer_tor_preparing
@@ -929,7 +1042,8 @@ public class WebActivity extends WebViewExportActivity {
                     ? R.string.viewer_route_stale : displayedBlockingReason(snapshot, availability);
             routeText += "\n" + getString(reason);
         }
-        setNetworkText(R.id.viewer_route_summary, routeText);
+        ViewerPresentation.showStatus(findViewById(R.id.main), isZorro(this), routeText, stage,
+                getString(effectiveJavaScriptEnabled ? R.string.viewer_scripts_on : R.string.viewer_scripts_off), effectiveJavaScriptEnabled);
         final int vpn = vpnResult == VpnObservation.Result.VPN_REPORTED ? R.string.viewer_vpn_reported
                 : vpnResult == VpnObservation.Result.NO_VPN_REPORTED ? R.string.viewer_vpn_none
                 : vpnResult == VpnObservation.Result.NO_DEFAULT_NETWORK ? R.string.viewer_vpn_no_default : R.string.viewer_vpn_unknown;
@@ -959,10 +1073,23 @@ public class WebActivity extends WebViewExportActivity {
         return routeBlockedMessage(snapshot);
     }
 
+    private TorController.State checklistEngine;
+    private boolean checklistTransport, checklistMatching, checklistFailed;
+
+    /** Presentation only: re-states the observations updateNetworkDisplay already read. */
+    private void redrawChecklist() {
+        final View root = findViewById(R.id.main);
+        if (root == null) return;
+        ViewerPresentation.showChecklist(root, R.id.viewer_checklist, checklistEngine == null ? null
+                : ViewerChecklist.tor(checklistEngine, checklistTransport, checklistMatching, checklistFailed,
+                        displayedPage == null ? null : displayedPage.outcome()));
+    }
+
     private void setNetworkText(int id, String text) {
         final TextView view = findViewById(id);
         // Polite live regions announce only an actual changed summary, without moving focus.
         if (!text.contentEquals(view.getText())) view.setText(text);
+        if (id == R.id.viewer_vpn_compact) ViewerPresentation.hangingIndent(view);
     }
 
     private void updatePageDisplay() {
@@ -975,7 +1102,9 @@ public class WebActivity extends WebViewExportActivity {
             if (displayedPage.failureMessage() != 0) text += "\n" + getString(displayedPage.failureMessage());
             if (displayedPage.httpStatus() != 0) text += "\n" + getString(R.string.viewer_page_http_error, displayedPage.httpStatus());
         }
-        setNetworkText(R.id.viewer_page_summary, text);
+        ViewerPresentation.showPage(findViewById(R.id.main), isZorro(this), text, state);
+        redrawChecklist();
+        syncScene();
         findViewById(R.id.viewer_cancel_loading).setVisibility(state == ViewerPageState.Outcome.LOADING
                 || explicitRouteWait || initialNavigationPending || routeRecovery != null ? VISIBLE : GONE);
     }
@@ -1396,6 +1525,10 @@ public class WebActivity extends WebViewExportActivity {
                                 consoleLogPreviewItems.clear();
                                 consoleLogItems.addAll(debugDropFeedback);
                                 consoleLogPreviewItems.addAll(debugDropFeedback);
+                                if (consoleDialog != null && consoleLogDialogAdapter != null) { // an open console shows (and Copy copies) the replaced list
+                                    consoleLogDialogAdapter.notifyDataSetChanged();
+                                    syncConsoleDialogState();
+                                }
 
                                 putDebugControls();
                                 buttonMap.put(actionReload, debugger.pendingCount() > 0);
@@ -1423,7 +1556,7 @@ public class WebActivity extends WebViewExportActivity {
                                 }
                                 if (loadingView.getVisibility() != GONE) {
                                     loadingView.setVisibility(GONE);
-                                    webView.setVisibility(VISIBLE);
+                                    webView.setVisibility(VISIBLE); syncScene();
                                 }
                                 if (!isImport && !"about:blank".equals(url)) {
                                     owner.page.finished(url); updatePageDisplay();
@@ -1904,6 +2037,7 @@ public class WebActivity extends WebViewExportActivity {
         final View notice = findViewById(R.id.native_forms_notice);
         if (notice == null) return;
         notice.setVisibility(!isImport && !effectiveJavaScriptEnabled ? VISIBLE : GONE);
+        ViewerPresentation.scriptsAction(findViewById(R.id.main), !isImport && !effectiveJavaScriptEnabled);
         final TextView message = findViewById(R.id.native_forms_status);
         final boolean formsActive = nativeFormsConsent && nativeFormsReady;
         message.setText(formsActive ? R.string.native_forms_enabled : nativeFormsConsent && nativeFormsFailure != 0
@@ -1912,13 +2046,14 @@ public class WebActivity extends WebViewExportActivity {
         enable.setText(formsActive ? R.string.native_forms_disable : nativeFormsConsent
                 ? R.string.native_forms_retry : R.string.native_forms_enable);
         enable.setEnabled(!nativeFormsPreparing);
+        ViewerPresentation.arrangeFormsNotice(findViewById(R.id.main));
     }
 
     private void showNativeFormsConfirmation() {
         if (!resumed || effectiveJavaScriptEnabled || isImport || !isSafeContext(context)
                 || nativeFormsDialog != null) return;
         nativeFormsDialog = new AlertDialog.Builder(this).setTitle(R.string.native_forms_warning_title)
-                .setMessage(R.string.native_forms_warning)
+                .setView(ViewerPresentation.nativeFormsConsentView(this, isZorro(this)))
                 .setPositiveButton(R.string.native_forms_confirm, (dialog, which) -> {
                     if (dialog != nativeFormsDialog || !resumed) return;
                     nativeFormsConsent = true;
@@ -1927,34 +2062,36 @@ public class WebActivity extends WebViewExportActivity {
                 }).setNegativeButton(android.R.string.cancel, null).create();
         final var shown = nativeFormsDialog;
         shown.setOnDismissListener(dialog -> { if (nativeFormsDialog == shown) nativeFormsDialog = null; });
+        ViewerPresentation.consentIcon(shown, this, isZorro(this), ViewerPresentation.Consent.FORMS);
         ScreenCapturePolicy.showDialog(shown, this);
+        ViewerPresentation.consentBody(shown, this, isZorro(this), ViewerPresentation.Consent.FORMS);
     }
 
     private void showNativeScriptExplanation(final boolean enableChoice) {
         if (!resumed || !isSafeContext(context) || nativeScriptDialog != null) return;
-        final String explanation = getString(R.string.native_forms_javascript_explanation)
-                + (privateViewer() ? "\n\n" + getString(privateScriptText(R.string.tor_javascript_warning, R.string.i2p_javascript_warning)) : "");
-        final var builder = new AlertDialog.Builder(this).setTitle(R.string.native_forms_javascript)
-                .setMessage(explanation);
-        if (enableChoice) {
-            builder.setPositiveButton(R.string.native_forms_javascript, (dialog, which) -> {
-                if (dialog != nativeScriptDialog || !resumed) return;
-                dismissNativeDialogs();
-                suspendNativeForms();
-                if (webView != null) webView.stopLoading();
-                requestScope.replaceWork();
-                wakeRequestWaiters();
-                sessionJavaScriptEnabled = true;
-                if (privateViewer()) torJavaScriptChoice = JS_ON;
-                markInFlightDocumentScriptless();
-                configureViewer();
-                Toast.makeText(context, R.string.native_forms_javascript_reload, Toast.LENGTH_LONG).show();
-            }).setNegativeButton(android.R.string.cancel, null);
-        } else builder.setPositiveButton(android.R.string.ok, null);
-        nativeScriptDialog = builder.create();
+        // The existing explanation is the lead; a Tor/I2P viewer adds its existing warning as one icon fact (ViewerPresentation.nativeScriptDialog).
+        final boolean zorro = isZorro(this);
+        nativeScriptDialog = ViewerPresentation.nativeScriptDialog(this, zorro,
+                privateViewer() ? privateScriptText(R.string.tor_javascript_warning, R.string.i2p_javascript_warning) : 0, enableChoice,
+                (dialog, which) -> {
+                    if (dialog != nativeScriptDialog || !resumed) return;
+                    dismissNativeDialogs();
+                    suspendNativeForms();
+                    if (webView != null) webView.stopLoading();
+                    requestScope.replaceWork();
+                    wakeRequestWaiters();
+                    sessionJavaScriptEnabled = true;
+                    if (privateViewer()) torJavaScriptChoice = JS_ON;
+                    markInFlightDocumentScriptless();
+                    configureViewer();
+                    Toast.makeText(context, R.string.native_forms_javascript_reload, Toast.LENGTH_LONG).show();
+                });
         final var shown = nativeScriptDialog;
         shown.setOnDismissListener(dialog -> { if (nativeScriptDialog == shown) nativeScriptDialog = null; });
+        // The same consent hierarchy as the forms/JavaScript/onion dialogs: warning icon, then large-text adaptation after show.
+        ViewerPresentation.consentIcon(shown, this, zorro, ViewerPresentation.Consent.SCRIPT_EXPLANATION);
         ScreenCapturePolicy.showDialog(shown, this);
+        ViewerPresentation.consentBody(shown, this, zorro, ViewerPresentation.Consent.SCRIPT_EXPLANATION);
     }
 
     private void dismissNativeDialogs() {
@@ -2072,19 +2209,18 @@ public class WebActivity extends WebViewExportActivity {
                 || torJavaScriptDialog != null) return;
         retireCaptures();
         webView.getSettings().setJavaScriptEnabled(false);
-        torJavaScriptDialog = new AlertDialog.Builder(this)
-                .setTitle(privateScriptText(R.string.tor_javascript_warning_title, R.string.i2p_javascript_warning_title))
-                .setMessage(privateScriptText(R.string.tor_javascript_warning, R.string.i2p_javascript_warning))
-                .setPositiveButton(R.string.tor_javascript_choose_off, (dialog, which) -> resolveTorJavaScript(dialog, false, true))
-                .setNegativeButton(R.string.tor_javascript_continue, (dialog, which) -> resolveTorJavaScript(dialog, true, true))
-                .setNeutralButton(android.R.string.cancel, (dialog, which) -> resolveTorJavaScript(dialog, false, false))
-                .setOnCancelListener(dialog -> resolveTorJavaScript(dialog, false, false))
-                .create();
+        torJavaScriptDialog = ViewerPresentation.jsChoiceDialog(this, isI2pViewer(),
+                (dialog, which) -> resolveTorJavaScript(dialog, false, true),
+                (dialog, which) -> resolveTorJavaScript(dialog, true, true),
+                (dialog, which) -> resolveTorJavaScript(dialog, false, false),
+                dialog -> resolveTorJavaScript(dialog, false, false));
         final AlertDialog shownDialog = torJavaScriptDialog;
         shownDialog.setOnDismissListener(dialog -> {
             if (torJavaScriptDialog == shownDialog) torJavaScriptDialog = null;
         });
+        ViewerPresentation.consentIcon(torJavaScriptDialog, this, isZorro(this), ViewerPresentation.Consent.JS_CHOICE);
         ScreenCapturePolicy.showDialog(torJavaScriptDialog, this);
+        ViewerPresentation.consentBody(torJavaScriptDialog, this, isZorro(this), ViewerPresentation.Consent.JS_CHOICE);
     }
 
     private void resolveTorJavaScript(final android.content.DialogInterface source,
@@ -2204,22 +2340,28 @@ public class WebActivity extends WebViewExportActivity {
     private void refreshDebugControls() {
         if (!isSafeContext(context)) return;
         putDebugControls();
+        // One snapshot of the live paused checkpoints feeds the head, the count and the queue rows, so they cannot disagree.
+        final var queue = debugger.queue();
+        final var head = queue.isEmpty() ? null : queue.get(0);
         // Reload (which cancels paused work) stays reachable while a load is held by the debugger.
-        if (debugger.pendingCount() > 0) buttonMap.put(actionReload, true);
+        if (!queue.isEmpty()) buttonMap.put(actionReload, true);
         adjustButtonMap();
-        final var head = debugger.head();
         if (head != null) {
-            final int count = debugger.pendingCount();
+            final int count = queue.size();
             final String next = head.sent ? getString(R.string.debug_paused_response, head.label) : head.label;
-            debugPausedView.setText(getResources().getQuantityString(R.plurals.debug_paused_head, count, count, next));
+            ViewerUrlBreaks.show(debugPausedView, getResources().getQuantityString(R.plurals.debug_paused_head, count, count, next), ViewerUrlBreaks.Kind.URL, true);
             debugPausedView.setVisibility(VISIBLE);
         } else {
             debugPausedView.setVisibility(GONE);
         }
+        final var rows = new java.util.ArrayList<String>();
+        for (final var pause : queue)
+            rows.add(pause.sent ? getString(R.string.debug_paused_response, pause.label) : pause.label);
+        ViewerPresentation.showQueue(findViewById(R.id.main), rows);
         refreshI2pDebugTime(head);
-        if (debugPrompt != null && !debugger.isPaused(promptedPause)) dismissDebugPrompt();
+        if (debugPromptActive() && !debugger.isPaused(promptedPause)) dismissDebugPrompt();
         debugSnoozedUntil.keySet().removeIf(pause -> !debugger.isPaused(pause));
-        if (debugPrompt != null) return; // a visible prompt keeps its pause until it is answered or ends
+        if (debugPromptActive()) return; // a visible prompt keeps its pause until it is answered or ends
         if (head == null) {
             promptScheduledFor = null;
             if (debugPromptCheck != null) debugPromptHandler.removeCallbacks(debugPromptCheck);
@@ -2230,7 +2372,8 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     private String debugPromptMessage(final RequestDebugger.Pause pause) {
-        final var message = getString(pause.sent ? R.string.debug_prompt_message_sent : R.string.debug_prompt_message, pause.label);
+        final var message = getString(pause.sent ? R.string.debug_prompt_message_sent : R.string.debug_prompt_message, pause.label)
+                + "\n\n" + getString(R.string.debug_prompt_run_effect);
         return isI2pViewer() ? message + "\n\n" + i2pDebugTime(pause).text : message;
     }
 
@@ -2284,7 +2427,10 @@ public class WebActivity extends WebViewExportActivity {
             timeWarningAnnounced = true;
             i2pDebugTimeView.announceForAccessibility(getString(R.string.i2p_debug_final_seconds));
         }
-        if (debugPrompt != null && promptedPause == head) debugPrompt.setMessage(debugPromptMessage(head));
+        if (promptedPause == head) {
+            if (debugPrompt != null) { debugPrompt.setMessage(debugPromptMessage(head)); ViewerPresentation.markDialogMessage(debugPrompt, debugPromptMessage(head)); }
+            else if (debugPromptInline) ViewerPresentation.showInlinePrompt(findViewById(R.id.main), debugPromptMessage(head));
+        }
         i2pDebugTick = () -> {
             if (resumed && isSafeContext(context)) refreshI2pDebugTime(debugger.head());
         };
@@ -2300,31 +2446,72 @@ public class WebActivity extends WebViewExportActivity {
 
     /** Names the oldest paused request; nothing is sent or dropped unless the user chooses. */
     private void showDebugPrompt(final RequestDebugger.Pause pause) {
-        if (!resumed || !isSafeContext(context) || debugPrompt != null
+        if (!resumed || !isSafeContext(context) || debugPromptActive()
                 || !debugger.isPaused(pause) || debugger.head() != pause) {
             // Re-evaluate for whatever is oldest now; nothing is lost by skipping this one.
             promptScheduledFor = null;
-            if (resumed && isSafeContext(context) && debugPrompt == null) refreshDebugControls();
+            if (resumed && isSafeContext(context) && !debugPromptActive()) refreshDebugControls();
             return;
         }
         promptedPause = pause;
+        presentDebugPrompt(pause);
+    }
+
+    /** The prompt is drawn inline at the top of the open Debugger section (the templates), or as the dialog when that place is not in view. */
+    private void presentDebugPrompt(final RequestDebugger.Pause pause) {
+        final View root = findViewById(R.id.main);
+        if (ViewerPresentation.inlinePromptVisible(root)) {
+            debugPromptInline = true;
+            ViewerPresentation.showInlinePrompt(root, debugPromptMessage(pause));
+            return;
+        }
         debugPrompt = new AlertDialog.Builder(this)
                 .setTitle(R.string.debug_prompt_title)
                 .setMessage(debugPromptMessage(pause))
                 .setPositiveButton(R.string.debug_prompt_keep, (dialog, which) -> keepWaiting(pause))
-                .setNegativeButton(R.string.debug_prompt_drop, (dialog, which) -> {
-                    answeredDebugPrompt();
-                    if (debugger.drop(pause)) processDebugDrop(pause);
-                    refreshDebugControls();
-                })
-                .setNeutralButton(R.string.debug_prompt_run, (dialog, which) -> {
-                    answeredDebugPrompt();
-                    runAllAndStopPausing();
-                    refreshDebugControls();
-                })
+                .setNegativeButton(R.string.debug_prompt_drop, (dialog, which) -> dropPrompted(pause))
+                .setNeutralButton(R.string.debug_prompt_run, (dialog, which) -> runAllPrompted())
                 .setOnCancelListener(dialog -> keepWaiting(pause))
                 .create();
         ScreenCapturePolicy.showDialog(debugPrompt, this);
+        ViewerPresentation.adaptDialog(debugPrompt, this); // presentation only: large-text breaks; the three answers are unchanged
+        final var run = debugPrompt.getButton(AlertDialog.BUTTON_NEUTRAL);
+        run.setContentDescription(getString(R.string.viewer_run_description));
+        androidx.core.view.ViewCompat.setTooltipText(run, getString(R.string.viewer_run_description));
+        final var drop = debugPrompt.getButton(AlertDialog.BUTTON_NEGATIVE);
+        drop.setContentDescription(getString(R.string.debug_prompt_drop_description));
+        androidx.core.view.ViewCompat.setTooltipText(drop, getString(R.string.debug_prompt_drop_description));
+        ViewerPresentation.markDialogMessage(debugPrompt, debugPromptMessage(pause));
+        ViewerPresentation.pinActions(debugPrompt, null); // the prompt scrolls; its three answers stay in view
+    }
+
+    /** The same answers whether asked inline or in the dialog. */
+    private void dropPrompted(final RequestDebugger.Pause pause) {
+        answeredDebugPrompt();
+        if (debugger.drop(pause)) processDebugDrop(pause);
+        refreshDebugControls();
+    }
+
+    private void runAllPrompted() {
+        answeredDebugPrompt();
+        runAllAndStopPausing();
+        refreshDebugControls();
+    }
+
+    private boolean debugPromptActive() { return debugPrompt != null || debugPromptInline; }
+
+    /**
+     * Closing the Inspect pane (or opening it while a dialog is not up) moves the one pending question to where it can be seen: an inline
+     * prompt whose place left the screen becomes the dialog. Same pause, same message, same answers; no timer is touched.
+     */
+    private void rehomeDebugPrompt() {
+        final var pause = promptedPause;
+        if (!debugPromptInline || pause == null) return;
+        final View root = findViewById(R.id.main);
+        if (ViewerPresentation.inlinePromptVisible(root)) return;
+        debugPromptInline = false;
+        ViewerPresentation.hideInlinePrompt(root);
+        presentDebugPrompt(pause);
     }
 
     /** Keep waiting (or dismissing the prompt): this pause is asked about again after another interval. */
@@ -2342,6 +2529,11 @@ public class WebActivity extends WebViewExportActivity {
     private void clearDebugPrompt() {
         debugPrompt = null;
         promptedPause = null;
+        if (debugPromptInline) {
+            debugPromptInline = false;
+            final View root = findViewById(R.id.main);
+            if (root != null) ViewerPresentation.hideInlinePrompt(root);
+        }
     }
 
     /** Pause/destroy: paused requests are invalidated anyway; no prompt may outlive the visit. */
@@ -2502,9 +2694,6 @@ public class WebActivity extends WebViewExportActivity {
         }
     }
 
-    private final static float DISABLED_ALPHA = 0.6f;
-    private final static float ENABLED_ALPHA = 1f;
-
     private void initButtons() {
         if (isSafeContext(context)) {
             //init map
@@ -2521,18 +2710,16 @@ public class WebActivity extends WebViewExportActivity {
     }
     private void adjustButtonMap() {
         if (enableDebugSwitch.isChecked()) {
-            for (Map.Entry<Button, Boolean> entry : buttonMap.entrySet()) {
+            for (Map.Entry<View, Boolean> entry : buttonMap.entrySet()) {
                 adjustButton(entry.getKey(), entry.getValue());
             }
         }
     }
 
-    private void adjustButton(Button button, boolean enabled) {
-        float alpha = enabled? ENABLED_ALPHA : DISABLED_ALPHA;
+    private void adjustButton(View button, boolean enabled) {
         if (isSafeContext(context)) {
-            button.setAlpha(alpha);
-            button.setEnabled(enabled);
-            button.setClickable(enabled);
+            ViewerPresentation.commandState(button, enabled); // the shared enabled look (alpha .6, not clickable)
+            if (button == actionReload) ViewerPresentation.syncInspectorBar(findViewById(R.id.main));
         }
     }
 
@@ -2546,14 +2733,22 @@ public class WebActivity extends WebViewExportActivity {
                 new ByteArrayInputStream(getString(message).getBytes(StandardCharsets.UTF_8)));
     }
 
+    /** The open console's empty text and its Copy command follow the row list (appended rows, replaced list). */
+    private void syncConsoleDialogState() {
+        if (consoleDialog == null) return;
+        final View empty = consoleDialog.findViewById(R.id.console_empty);
+        if (empty != null) empty.setVisibility(consoleLogItems.isEmpty() ? VISIBLE : GONE);
+        ConsoleCopy.refresh(consoleDialog.findViewById(R.id.console_copy), consoleLogItems);
+    }
+
     private void showConsoleDialog() {
         if (consoleDialog != null) {
             consoleDialog.dismiss();
         }
 
         consoleDialog = new Dialog(context);
-        consoleDialog.setTitle("Console Log");
-        consoleDialog.setContentView(R.layout.webview_console_dialog);
+        consoleDialog.setTitle(R.string.viewer_console_log);
+        consoleDialog.setContentView(skinLayout(this, R.layout.webview_console_dialog));
         consoleDialog.setCanceledOnTouchOutside(true);
 
         consoleDialog.findViewById(R.id.close).setOnClickListener(v1 -> {
@@ -2570,10 +2765,22 @@ public class WebActivity extends WebViewExportActivity {
         consoleLogDialogAdapter = new WebConsoleRecycleAdapter(consoleLogItems);
         consoleLogRecyclerView.setAdapter(consoleLogDialogAdapter);
         consoleLogDialogAdapter.notifyDataSetChanged();
+        // The full console states which route's log it is and the order of its rows; an empty log says so instead of drawing a blank card.
+        ((TextView) consoleDialog.findViewById(R.id.console_subtitle)).setText(viewerRoute() == ViewerRoute.TOR ? R.string.console_subtitle_tor
+                : viewerRoute() == ViewerRoute.I2P ? R.string.console_subtitle_i2p : R.string.console_subtitle_direct);
+        consoleDialog.findViewById(R.id.console_empty).setVisibility(consoleLogItems.isEmpty() ? VISIBLE : GONE);
+        // SPEC B-5a: the explicit Copy console log command, both skins. The row list is the one the dialog shows; the guard is the viewer's own safe context.
+        final var clipboard = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        final var consoleDialogNow = consoleDialog;
+        ConsoleCopy.bind(consoleDialog.findViewById(R.id.console_copy), consoleLogItems,
+                () -> consoleDialog == consoleDialogNow && consoleDialogNow.isShowing() && isSafeContext(context),
+                clipboard == null ? null : clipboard::setPrimaryClip);
+        final View consoleBack = consoleDialog.findViewById(R.id.console_back);
+        if (consoleBack != null) consoleBack.setOnClickListener(v1 -> resetConsoleDialog());
 
         WindowManager.LayoutParams params = consoleDialog.getWindow().getAttributes();
         params.width = ViewGroup.LayoutParams.MATCH_PARENT;
-        params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        params.height = ViewGroup.LayoutParams.MATCH_PARENT; // a full-screen console, as both skins draw it
         consoleDialog.getWindow().setAttributes(params);
         ScreenCapturePolicy.showDialog(consoleDialog, this);
     }
@@ -2588,7 +2795,8 @@ public class WebActivity extends WebViewExportActivity {
     private void printRequestCounter() {
         if (isSafeContext(context)) {
             WebActivity.this.runOnUiThread(() -> {
-                requestCounterView.setText(String.valueOf(requestCounter));
+                // The count, its spoken name ("Inspect, N requests") and the skins' request displays are one presentation write.
+                ViewerPresentation.showRequestCount(findViewById(R.id.main), requestCounter, routeName());
             });
         }
     }
@@ -2600,8 +2808,30 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     protected void onArchiveSelected(android.net.Uri uri) {
         // A new selection invalidates every old dialog, even if the replacement later fails.
-        archiveLinks.dismiss(); cancelArchiveChild(0); closeLocalRead();
+        dismissArchiveDetails(); archiveLinks.dismiss(); cancelArchiveChild(0); closeLocalRead();
         super.onArchiveSelected(uri);
+    }
+
+    private void showArchiveDetails() {
+        if (!resumed || !isImport || archiveCommitted == null || webView == null
+                || webView.getVisibility() != VISIBLE || !isSafeContext(this)) return;
+        dismissArchiveDetails();
+        final CharSequence status = ((TextView) findViewById(R.id.archive_links_status)).getText();
+        final String message = getString(R.string.archive_snapshot_notice)
+                + (android.text.TextUtils.isEmpty(status) ? "" : "\n\n" + status);
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.viewer_details_short).setMessage(message)
+                .setPositiveButton(R.string.close, (d, which) -> d.dismiss()).create();
+        archiveDetailsDialog = dialog;
+        dialog.setOnDismissListener(d -> { if (archiveDetailsDialog == d) archiveDetailsDialog = null; });
+        ScreenCapturePolicy.showDialog(dialog, this);
+        ViewerPresentation.pinActions(dialog, null);
+    }
+
+    private void dismissArchiveDetails() {
+        final AlertDialog dialog = archiveDetailsDialog;
+        archiveDetailsDialog = null;
+        if (dialog != null) dialog.dismiss();
     }
 
     protected boolean initialEntryAllowed() { return true; }
@@ -2617,21 +2847,20 @@ public class WebActivity extends WebViewExportActivity {
     private void showOnionOverride() {
         if (!resumed || !isSafeContext(this) || !onionOverridePending || onionOverrideDialog != null) return;
         final String destination = url;
-        onionOverrideDialog = new AlertDialog.Builder(this).setTitle(R.string.onion_route_confirmation_title)
-                .setMessage(getString(R.string.onion_route_confirmation_message, destination)
-                        + "\n\n" + getString(R.string.tor_network_privacy_limits))
-                .setPositiveButton(R.string.onion_route_open, (dialog, which) -> {
+        // The design's composition (destination well, question, the complete warning; B pins its first sentence above Open): the same decision and listeners.
+        onionOverrideDialog = ViewerPresentation.onionDialog(this, destination, (dialog, which) -> {
                     if (!resumed || dialog != onionOverrideDialog || !onionOverridePending || !destination.equals(url)) return;
                     onionOverridePending = false; onionOverrideDialog = null;
                     isTorEnabled = true; entryAdmitted = true; initialNavigationPending = true;
                     retireRenderer(renderer);
                     if (!ensureRenderer()) return;
                     configureViewer(); beginTorObservation(); loadInitialPageIfReady();
-                }).setNegativeButton(android.R.string.cancel, (dialog, which) -> {
+                }, (dialog, which) -> {
                     onionOverridePending = false; onionOverrideDialog = null; finish();
-                }).setOnCancelListener(dialog -> { onionOverridePending = false; onionOverrideDialog = null; finish(); })
-                .create();
+                }, dialog -> { onionOverridePending = false; onionOverrideDialog = null; finish(); });
+        ViewerPresentation.consentIcon(onionOverrideDialog, this, isZorro(this), ViewerPresentation.Consent.ONION);
         ScreenCapturePolicy.showDialog(onionOverrideDialog, this);
+        ViewerPresentation.consentBody(onionOverrideDialog, this, isZorro(this), ViewerPresentation.Consent.ONION);
     }
 
     @Override protected ArchiveSnapshotOwners.Committed acceptArchiveSnapshot(ArchiveSnapshotOwners.Ready ready) throws IOException {
@@ -2655,22 +2884,23 @@ public class WebActivity extends WebViewExportActivity {
     @Override protected void archiveCommittedChanged() {
         if (archiveLinks == null) return;
         archiveLinks.replace(archiveCommitted == null ? null : archiveCommitted.snapshot.document);
-        final TextView source = findViewById(R.id.archive_source_category);
-        source.setVisibility(archiveCommitted == null ? GONE : VISIBLE);
-        if (archiveCommitted != null) source.setText(getString(R.string.destination_offline_snapshot) + "\n"
-                + DestinationLabels.savedSource(this, archiveCommitted.snapshot.document.sourceKind));
-        if (archiveCommitted != null) urlView.setText(archiveCommitted.snapshot.name == null
-                ? getString(R.string.archive_snapshot) : archiveCommitted.snapshot.name);
-        archiveRecovery(archiveCommitted == null ? 0 : archiveSuspended ? R.string.archive_local_display : 0);
+        ViewerPresentation.restoreSnapshotLinkFace(findViewById(R.id.main));
+        // One shared owner of the import header (the host fixtures call the same method): nothing committed claims no source or file name.
+        ViewerPresentation.showArchiveHeader(findViewById(R.id.main), archiveCommitted == null ? null
+                : getString(R.string.destination_offline_snapshot) + "\n"
+                + DestinationLabels.savedSource(this, archiveCommitted.snapshot.document.sourceKind),
+                archiveCommitted == null ? null : archiveCommitted.snapshot.name);
+        archiveRecovery(archiveCommitted == null ? 0 : archiveSuspended ? R.string.archive_recovery_not_shown : 0);
     }
     @Override protected void archiveDisplayFailed() { archiveRecovery(R.string.archive_display_failed); }
     private void archiveRecovery(int message) {
-        final View row = findViewById(R.id.archive_recovery_panel);
-        row.setVisibility(isImport && (message != 0 || archiveCommitted != null && renderer == null) ? VISIBLE : GONE);
         final TextView text = findViewById(R.id.archive_recovery_status);
         if (message != 0) text.setText(message);
-        findViewById(R.id.archive_display_snapshot).setVisibility(archiveCommitted == null ? GONE : VISIBLE);
-        findViewById(R.id.archive_pending_cancel).setVisibility(pendingChild == null ? GONE : VISIBLE);
+        // One shared owner of the recovery panel's visibility rules (the host fixtures call the same method).
+        ViewerPresentation.showArchiveRecovery(findViewById(R.id.main), isImport && (message != 0 || archiveCommitted != null && renderer == null),
+                archiveCommitted != null, pendingChild != null);
+        // Presentation of the existing Import command (the same click as the page pane's), reachable from the recovery panel.
+        findViewById(R.id.archive_import_again).setOnClickListener(v -> onImportArchive());
     }
     private void closeLocalRead() {
         if (localRead != null) { localRead.close(); localRead = null; }
@@ -2707,7 +2937,7 @@ public class WebActivity extends WebViewExportActivity {
             owner.readers.add(reader);
             target.archivePath = Uri.fromFile(committed.snapshot.file).toString();
             try {
-                target.configureViewer(); owner.view.setVisibility(VISIBLE);
+                target.configureViewer(); owner.view.setVisibility(VISIBLE); target.syncScene();
                 owner.view.loadUrl(Uri.fromFile(committed.snapshot.file).toString());
                 target.archiveSuspended = false; target.archiveRecovery(0);
             } catch (RuntimeException failure) { target.retireRenderer(owner); target.archiveDisplayFailed(); }
@@ -2735,12 +2965,11 @@ public class WebActivity extends WebViewExportActivity {
             if (operation.listener != null) torController.removeListener(operation.listener);
         }
         if (isImport && archiveLinks != null && (message != 0 || operation != null))
-            archiveRecovery(message == 0 ? R.string.archive_local_display : message);
+            archiveRecovery(message == 0 ? R.string.archive_recovery_not_shown : message);
     }
-    private void openArchiveLink(String destination) {
+    private void openArchiveLink(String destination, NativeRouteIdentity.Policy policy) {
         if (!resumed || archiveCommitted == null || pendingChild != null) return;
-        final var policy = ArchiveChildRoute.select(destination, isTorEnabled);
-        if (policy == null) {
+        if (!ArchiveChildRoute.permits(destination, policy)) {
             Toast.makeText(this, R.string.destination_invalid, Toast.LENGTH_LONG).show(); return;
         }
         if (policy != (isTorEnabled ? NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION : NativeRouteIdentity.Policy.DIRECT_HTTP)) {

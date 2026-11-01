@@ -2,6 +2,7 @@ package crypto.crab.app.purl.tor;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -486,16 +487,10 @@ public class TorStartupTest {
         awaitUi(scenario, "Current onion Open/Cancel disclosure must be visible", activity -> {
             final var dialog = onionDialog(activity);
             if (dialog == null || !dialog.isShowing()) return false;
-            final TextView message = dialog.findViewById(android.R.id.message);
-            assertEquals(activity.getString(R.string.onion_route_confirmation_message, ONION_URL) + "\n\n"
-                    + activity.getString(R.string.tor_network_privacy_limits), message.getText().toString());
-            final var rectangle = new android.graphics.Rect();
-            if (!message.getGlobalVisibleRect(rectangle) || rectangle.width() <= 0 || rectangle.height() <= 0) return false;
-            for (int button : new int[]{android.content.DialogInterface.BUTTON_POSITIVE,
-                    android.content.DialogInterface.BUTTON_NEGATIVE}) {
-                final var view = dialog.getButton(button);
-                if (view == null || !view.isShown() || !view.isEnabled()) return false;
-            }
+            // the exact destination, the required Tor route, the complete warning and both answers (P-054 cycle 8 composition)
+            final String missing = crypto.crab.app.purl.OnionDisclosure.problem(activity, dialog, ONION_URL, true);
+            if ("destination not visible".equals(missing) || "answers not shown".equals(missing)) return false;
+            assertNull("onion disclosure: " + missing, missing);
             return true;
         });
     }

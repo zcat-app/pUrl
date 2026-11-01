@@ -1,0 +1,5 @@
+<resources>
+  <dimen name="b_gutter">24dp</dimen>
+  <dimen name="b_dialog_w">560dp</dimen>
+  <dimen name="b_sheet_w">640dp</dimen>
+</resources>

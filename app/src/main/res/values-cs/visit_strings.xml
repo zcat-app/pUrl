@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="visit_link_to_open">Odkaz k otevření</string>
+  <string name="visit_i2p_summary">Zadejte nahoře odkaz .i2p a otevřete jej. Spustit, Načíst i Zastavit volíte vy.</string>
+  <string name="visit_i2p_row_description">Návštěva I2P: přejde do pole odkazu. Nic se nespustí, dokud odkaz neotevřete.</string>
+  <string name="visit_snapshot_summary">Soubor MHT nebo HTML. Skripty zůstanou vypnuté a nic se nestahuje.</string>
+  <string name="visit_link_hint">Odkaz</string>
+  <string name="visit_notice">Zadejte URL a otevřete ji v prohlížeči. Platí dosavadní pravidla trasy a souhlasu.</string>
+  <string name="visit_route_note">Prohlížeč si tuto trasu ponechá; nikdy nepřepíná ani nepřechází na jinou. Odkaz .onion vždy používá Tor: pokud Tor ještě není zapnutý a spuštěný, nejprve se zeptáme na potvrzení. Odkaz .i2p se vždy otevře v návštěvě I2P. Trasa zvolená výše se na ně nevztahuje.</string>
+</resources>

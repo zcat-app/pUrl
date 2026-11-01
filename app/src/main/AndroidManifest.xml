@@ -30,11 +30,14 @@
         <!--   No analytics from the web view should be shared     -->
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
 
+        <activity android:name=".ui.web.ExplicitVisitActivity" android:exported="false" android:configChanges="uiMode" />
+        <activity android:name=".ui.VisitActivity" android:exported="false" android:configChanges="uiMode" />
+
         <!--    Homescreen with menu    -->
-        <activity
+        <activity android:configChanges="uiMode"
             android:name=".ui.web.ArchiveOnlineActivity"
             android:exported="false" />
-        <activity
+        <activity android:configChanges="uiMode"
             android:name="crypto.crab.app.purl.ui.MainActivity"
             android:exported="true">
             <intent-filter>
@@ -44,57 +47,57 @@
         </activity>
 
         <!--    'Main' activity (screen) for URL edit    -->
-        <activity
+        <activity android:configChanges="uiMode"
             android:name="crypto.crab.app.purl.ui.PurlActivity"
             android:exported="true">
         </activity>
 
         <!--    URL manager like screen to maintain the list of saved URLs   -->
-        <activity
+        <activity android:configChanges="uiMode"
             android:name="crypto.crab.app.purl.ui.addressbook.AddressBookActivity"
             android:exported="true">
         </activity>
 
         <!--    Address book screen (Bookmark-like) to manage saved links or view them    -->
-        <activity
+        <activity android:configChanges="uiMode"
             android:name="crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity"
             android:exported="true">
         </activity>
 
-        <activity android:name=".ui.SharingServersActivity" android:exported="false" />
-        <activity android:name=".ui.web.PrivateLibraryActivity" android:exported="false"
+        <activity android:configChanges="uiMode" android:name=".ui.SharingServersActivity" android:exported="false" />
+        <activity android:configChanges="uiMode" android:name=".ui.web.PrivateLibraryActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".i2p.I2pVisitActivity" android:exported="false" />
-        <activity android:name=".ui.I2pNamesActivity" android:exported="false" />
+        <activity android:configChanges="uiMode" android:name=".i2p.I2pVisitActivity" android:exported="false" />
+        <activity android:configChanges="uiMode" android:name=".ui.I2pNamesActivity" android:exported="false" />
 
         <!--    Setting screen to set preferences of the pURL app    -->
-        <activity android:name=".ui.addressbook.BookmarkTransferActivity" android:exported="false" />
+        <activity android:configChanges="uiMode" android:name=".ui.addressbook.BookmarkTransferActivity" android:exported="false" />
 
-        <activity
+        <activity android:configChanges="uiMode"
             android:name="crypto.crab.app.purl.ui.SettingsActivity"
             android:exported="true">
         </activity>
 
 
-        <activity
+        <activity android:configChanges="uiMode"
             android:name="crypto.crab.app.purl.ui.AboutActivity"
             android:exported="true">
         </activity>
 
-        <activity
+        <activity android:configChanges="uiMode"
             android:name="crypto.crab.app.purl.ui.UserGuideActivity"
             android:exported="true">
         </activity>
 
         <!--    'Browser' screen with webview    -->
-        <activity
+        <activity android:configChanges="uiMode"
             android:name="crypto.crab.app.purl.ui.web.WebActivity"
             android:exported="true">
         </activity>
 
         <!--    Hidden activity to cut off query parameter if called from contextual menu on selected
                 text from other app/browser -->
-        <activity
+        <activity android:configChanges="uiMode"
             android:label="pURL - cut"
             android:name="crypto.crab.app.purl.ui.preprocess.ClipboardActivity"
             android:exported="true">
@@ -107,7 +110,7 @@
 
         <!--    Hidden activity to prepare the URL for the 'Main' screen for further edits if called
                 from contextual menu on selected text from other app/browser -->
-        <activity
+        <activity android:configChanges="uiMode"
             android:label="pURL - edit"
             android:name="crypto.crab.app.purl.ui.preprocess.ContextActivity"
             android:exported="true">
@@ -120,7 +123,7 @@
 
         <!--    Works only for older Android versions (i think Android 11 was OK), but the newer
                 versions add some security 'feature' to demand to be registered as browser or something   -->
-        <activity
+        <activity android:configChanges="uiMode"
             android:name="crypto.crab.app.purl.ui.preprocess.OpenLinkActivity"
             android:exported="true">
             <intent-filter>
@@ -134,7 +137,7 @@
         </activity>
 
         <!--    Hidden activity to process URL obtained from 'share buttons' like from Youtube, etc.    -->
-        <activity
+        <activity android:configChanges="uiMode"
             android:name="crypto.crab.app.purl.ui.ShareActivity"
             android:exported="true">
             <intent-filter>

@@ -598,18 +598,10 @@ public class PublicOnionNativeTest {
                     require(title != null && title.getText().toString().equals(
                             activity.getString(R.string.onion_route_confirmation_title)));
                     phase = "viewer-confirmation-message";
-                    final TextView message = confirmation.findViewById(android.R.id.message);
-                    require(message != null && message.getText().toString().equals(
-                            activity.getString(R.string.onion_route_confirmation_message, destination)
-                                    + "\n\n" + activity.getString(R.string.tor_network_privacy_limits)));
-                    // Require the exact localized destination/route choice and its full privacy limitations.
-                    phase = "viewer-confirmation-buttons";
-                    require(confirmation.getButton(DialogInterface.BUTTON_POSITIVE) != null
-                            && confirmation.getButton(DialogInterface.BUTTON_POSITIVE).getText().toString()
-                            .equals(activity.getString(R.string.onion_route_open)));
-                    require(confirmation.getButton(DialogInterface.BUTTON_NEGATIVE) != null
-                            && confirmation.getButton(DialogInterface.BUTTON_NEGATIVE).getText().toString()
-                            .equals(activity.getString(android.R.string.cancel)));
+                    // Require the exact localized destination/route choice, its full privacy limitations and both answers (P-054 cycle 8 composition).
+                    final String missing = crypto.crab.app.purl.OnionDisclosure.problem(activity, confirmation, destination, true);
+                    phase = "viewer-confirmation-" + (missing == null ? "buttons" : missing);
+                    require(missing == null || "destination not visible".equals(missing) || "answers not shown".equals(missing));
                     phase = "viewer-confirmation-preconsent-web-settings";
                     final WebView web = activity.findViewById(R.id.activity_web_view);
                     require(web != null && !web.getSettings().getJavaScriptEnabled()

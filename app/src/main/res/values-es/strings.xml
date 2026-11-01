@@ -65,9 +65,7 @@
         Valor:
     </string>
 
-    <string name="error_empty_url">
-        Error: La URL editada está vacía. Por favor, introduzca la URL que debe ser comprobada.
-    </string>
+    <string name="error_empty_url">Introduce una URL.</string>
 
     <string name="error_not_http">
         Error: La URL debe ser dirección de protocolo http o https para poder ver la vista previa del sitio web.
@@ -101,9 +99,7 @@
         Salir
     </string>
 
-    <string name="no_parameters">
-        ¡No se han encontrado parámetros! La URL parece limpia.
-    </string>
+    <string name="no_parameters">No hay parámetros. La URL parece limpia.</string>
 
     <!-- USER GUIDE -->
     <string name="next">
@@ -418,18 +414,12 @@
     <string name="type">
         Tipo:
     </string>
-    <string name="run">
-        Ejecutar
-    </string>
+    <string name="run">Sigue</string>
     <string name="step">
         Paso
     </string>
-    <string name="drop">
-        Descargar
-    </string>
-    <string name="reload">
-        Recargar
-    </string>
+    <string name="drop">Anula</string>
+    <string name="reload">Carga</string>
     <string name="request">
         Solicitud
     </string>
@@ -513,10 +503,11 @@
     <string name="tor_retry">Reintentar conexión</string>
     <string name="load_page">Cargar página</string>
     <string name="tor_network_privacy_limits">Advertencia de DNS: las sugerencias de la página pueden usar el resolvedor de Android fuera de Tor, incluso con JavaScript desactivado. Una VPN externa puede proteger el DNS; pURL no ha verificado esta sesión. No se ha verificado la ruta de las consultas de Navegación segura.</string>
+    <string name="tor_network_privacy_lead">Advertencia de DNS: las sugerencias de la página pueden usar el resolvedor de Android fuera de Tor, incluso con JavaScript desactivado.</string>
     <string name="tor_javascript_warning_title">JavaScript con Tor</string>
-    <string name="tor_javascript_warning">Con JavaScript activado, algunas conexiones de la página pueden eludir Tor y revelar tu dirección IP. Recomendamos mantener JavaScript desactivado. Continuar puede ayudar a que los sitios funcionen, pero reduce la protección. Desactivar JavaScript no garantiza el anonimato. Esta elección solo se aplica a este visor.</string>
-    <string name="tor_javascript_choose_off">Desactivar (recomendado)</string>
-    <string name="tor_javascript_continue">Continuar con JavaScript</string>
+    <string name="tor_javascript_warning">Con JavaScript activado, algunas conexiones de la página pueden eludir Tor y revelar tu dirección IP. Recomendamos mantener JavaScript desactivado. Activarlo puede ayudar a que los sitios funcionen, pero reduce la protección. Desactivar JavaScript no garantiza el anonimato. Esta elección solo se aplica a este visor.</string>
+    <string name="tor_javascript_choose_off">Desactivar</string>
+    <string name="tor_javascript_continue">Activar</string>
     <string name="tor_javascript_reduced_protection">Protección reducida: JavaScript está activado. Algunas conexiones de la página pueden eludir Tor y revelar tu dirección IP.</string>
     <string name="tor_javascript_off_notice">JavaScript está desactivado en este visor con Tor (recomendado). Esto no garantiza el anonimato.</string>
     <string name="tor_javascript_review_choice">Revisar la elección de JavaScript</string>
@@ -559,9 +550,9 @@
     <string name="tor_javascript_next_document">JavaScript se activará con la siguiente página o archivo que abras en este visor, cuando la ruta de Tor esté lista. La página actual sigue sin scripts.</string>
     <string name="debug_prompt_title">Solicitud todavía en pausa</string>
     <string name="debug_prompt_message">Esta solicitud lleva más de un minuto en pausa:\n%1$s\nNo se envía hasta que decidas.</string>
-    <string name="debug_prompt_keep">Seguir esperando</string>
-    <string name="debug_prompt_drop">Descartar</string>
-    <string name="debug_prompt_run">Ejecutar todo, desactivar depuración</string>
+    <string name="debug_prompt_keep">Espera</string>
+    <string name="debug_prompt_drop">Anula</string>
+    <string name="debug_prompt_run">Sigue</string>
     <plurals name="debug_paused_head">
         <item quantity="one">%1$d en pausa · siguiente: %2$s</item>
         <item quantity="many">%1$d en pausa · siguiente: %2$s</item>
@@ -584,8 +575,8 @@
     <string name="archive_links_limited">Los enlaces no están disponibles porque la página supera los límites de análisis. La copia se puede seguir viendo.</string>
     <string name="archive_links_unavailable">Esta copia se puede ver, pero sus enlaces no se pueden interpretar de forma fiable.</string>
     <string name="archive_links_failed">No se pudo preparar la lista de enlaces. No se abrió ningún sitio web.</string>
-    <string name="archive_online_question">¿Abrir en línea?</string>
-    <string name="archive_open_online">Abrir en línea</string>
+    <string name="archive_online_question">¿En línea?</string>
+    <string name="archive_open_online">En línea</string>
     <string name="archive_route_tor">Tor</string>
     <string name="archive_route_direct">Directa</string>
     <string name="archive_online_confirmation">%1$s\n\nRuta: %2$s\n\nSe abrirá el sitio web en vivo en otro visor. Se enviará una nueva solicitud GET y posiblemente las cookies habituales. El fragmento puede estar disponible para los scripts habilitados allí. Esta confirmación no garantiza seguridad ni anonimato.</string>
@@ -773,10 +764,11 @@
     <string name="i2p_visit_five_minutes">La sesión I2P caduca en menos de cinco minutos.</string>
     <string name="i2p_visit_one_minute">La sesión I2P caduca en menos de un minuto.</string>
     <string name="i2p_visit_privacy_limits">I2P no garantiza el anonimato. Advertencia de DNS: las pruebas controladas detectaron sugerencias de página que usaron el resolvedor de Android fuera de I2P con JavaScript desactivado y activado. Una VPN externa puede proteger el DNS; pURL no ha verificado esta sesión. UDP, las consultas de navegación segura, las huellas y las cookies compartidas siguen siendo limitaciones separadas.</string>
+    <string name="i2p_visit_privacy_lead">I2P no garantiza el anonimato. Advertencia de DNS: las pruebas controladas detectaron sugerencias de página que usaron el resolvedor de Android fuera de I2P con JavaScript desactivado y activado.</string>
     <string name="i2p_visit_details_text">Ruta: I2P fija, sin alternativa de web abierta ni onion. VPN: consulte los detalles de red del visor. Fuga DNS: sin probar. Fuga WebRTC: sin probar.\nInicio explícito, solo en primer plano y en red no medida. Límite de inicio: 10 minutos; sesión utilizable: 30 minutos desde la primera disponibilidad completa del visor; generación: 40 minutos desde el inicio confirmado. Límites por dirección del router: 64 KiB/s; presupuesto conjunto de router y reseed: 256 MiB; máximo 16 conexiones ocupadas. Son límites provisionales, no garantías de rendimiento o anonimato. El primer límite aplicable termina la generación.\nPuede guardar explícitamente una página I2P en línea como archivo. Abrir un enlace I2P desde una instantánea guardada requiere confirmación y un visor en línea separado; la instantánea permanece sin conexión. El tráfico se cuenta tras la E/S del canal; las operaciones en curso pueden superar el límite de bytes.</string>
     <string name="i2p_visit_ready">✓ Ruta I2P lista</string>
     <string name="i2p_javascript_warning_title">JavaScript con I2P</string>
-    <string name="i2p_javascript_warning">JavaScript puede exponer más rutas de red del navegador y del sistema, datos identificativos y huellas. Recomendamos mantenerlo desactivado en I2P. Activarlo es una elección solo para este visor y espera su ruta I2P verificada y la eliminación de WebRTC al inicio del documento. Desactivar scripts no garantiza anonimato. Las sugerencias DNS, navegación segura y otras rutas no verificadas siguen siendo limitaciones separadas.</string>
+    <string name="i2p_javascript_warning">JavaScript puede exponer más rutas de red del navegador y del sistema, datos identificativos y huellas. Recomendamos mantener JavaScript desactivado en I2P. Activarlo es una elección solo para este visor y espera su ruta I2P verificada y la eliminación de WebRTC al inicio del documento. Desactivar scripts no garantiza anonimato. Las sugerencias DNS, navegación segura y otras rutas no verificadas siguen siendo limitaciones separadas.</string>
     <string name="i2p_javascript_unavailable">JavaScript permanece desactivado: este navegador no puede eliminar WebRTC antes de ejecutar scripts.</string>
     <string name="i2p_javascript_reduced_protection">JavaScript está activado en este visor I2P. Siguen siendo posibles datos identificativos y rutas no verificadas del navegador o sistema.</string>
     <string name="i2p_javascript_off_notice">JavaScript está desactivado en este visor I2P (recomendado). Esto no garantiza anonimato.</string>
@@ -789,4 +781,98 @@
     <string name="i2p_bootstrap_http_refused">El servidor de arranque ha rechazado la solicitud. Elige Iniciar más tarde.</string>
     <string name="i2p_visit_saved_state_unavailable">No se pudo preparar de forma segura el estado guardado del router. pURL no ha restablecido su identidad ni los nombres de confianza. La ruta I2P no está disponible; no se repetirá ninguna solicitud.</string>
     <string name="i2p_visit_identity_consent_required">Para crear la primera identidad del router I2P, marque la casilla de consentimiento de identidad en Iniciar. No se ha iniciado ningún router. Puede elegir Iniciar de nuevo.</string>
+    <string name="viewer_state_blocked_title">Página bloqueada</string>
+    <string name="viewer_state_no_fallback">No hay conexión directa de reserva. No se envió ninguna solicitud de página.</string>
+    <string name="viewer_saved_page">Página guardada</string>
+    <string name="checklist_title">Comprobaciones de ruta</string>
+    <string name="checklist_tor_service_ready">Servicio Tor listo</string>
+    <string name="checklist_tor_service_starting">Servicio Tor iniciándose</string>
+    <string name="checklist_tor_service_failed">Servicio Tor no listo</string>
+    <string name="checklist_transport_ready">Transporte Tor verificado</string>
+    <string name="checklist_transport_waiting">Transporte Tor aún sin verificar</string>
+    <string name="checklist_transport_skipped">Transporte Tor sin comprobar</string>
+    <string name="checklist_route_ready">La ruta de este visor coincide</string>
+    <string name="checklist_route_waiting">La ruta de este visor no está lista</string>
+    <string name="checklist_route_failed">La ruta de este visor falló</string>
+    <string name="checklist_route_skipped">Ruta de este visor sin comprobar</string>
+    <string name="checklist_state_done">hecho</string>
+    <string name="checklist_state_pending">en curso</string>
+    <string name="checklist_state_failed">falló</string>
+    <string name="checklist_state_none">no alcanzado</string>
+    <string name="checklist_i2p_worker">Trabajador privado de I2P</string>
+    <string name="checklist_i2p_router">Estado del enrutador</string>
+    <string name="checklist_i2p_names">Nombres de confianza</string>
+    <string name="checklist_i2p_bootstrap">Arranque y pares</string>
+    <string name="checklist_i2p_client">Cliente I2P</string>
+    <string name="checklist_i2p_tunnels">Túneles</string>
+    <string name="viewer_state_details_hint">Detalles de ruta, VPN y solicitudes de este visor.</string>
+    <string name="viewer_debug_pause_title">Pausar solicitudes nuevas</string>
+    <string name="viewer_debug_pause_hint">Las solicitudes en pausa esperan hasta que decidas. El paso del tiempo nunca las envía ni las descarta.</string>
+    <string name="inspector_requests">Solicitudes</string>
+    <string name="inspector_console">Consola</string>
+    <string name="inspector_debugger">Depurador</string>
+    <string name="native_forms_lead">Permita que el navegador envíe formularios en este visor con los scripts desactivados.</string>
+    <string name="native_forms_fact_inspection">No se inspeccionan los cuerpos ni las respuestas correctas, y no se cuentan las solicitudes redirigidas.</string>
+    <string name="native_forms_fact_rules">Las cookies y redirecciones siguen las reglas normales del navegador en lugar de las restricciones adicionales de pURL.</string>
+    <string name="native_forms_fact_future">Solo se permiten envíos futuros; ningún formulario bloqueado se reenviará.</string>
+    <string name="archive_recovery_not_shown">La página guardada no se muestra ahora. Puedes mostrar la copia local. No se recargará ni se reenviará nada.</string>
+    <string name="archive_import_again_action">Importar de nuevo</string>
+    <string name="debug_queue_next">Siguiente</string>
+    <string name="archive_choose_file">Elegir archivo de copia</string>
+    <string name="archive_import_limits">MHT/MHTML hasta 16 MiB; HTML independiente hasta 2 MiB. El archivo se copia primero a un almacenamiento privado.</string>
+    <string name="archive_import_tip">Consejo</string>
+    <string name="archive_import_note">Los archivos pueden contener información sensible. Al reabrirlos, los scripts siguen desactivados y no se descarga nada.</string>
+    <string name="archive_import_entry_description">Elegir archivo de copia. Abre una copia MHT/MHTML o un archivo HTML independiente. Los scripts siguen desactivados y no se descargan recursos ausentes.</string>
+    <string name="native_forms_javascript_enable">Activar</string>
+    <string name="js_choice_disable_description">Desactivar JavaScript</string>
+    <string name="js_recommend">Recomendamos mantener JavaScript desactivado.</string>
+    <string name="js_recommend_i2p">Recomendamos mantener JavaScript desactivado en I2P.</string>
+    <string name="archive_confirm_choice">Nueva visita · sin abrir</string>
+    <string name="archive_confirm_destination">Destino · %1$s</string>
+    <string name="step_oldest">Paso</string>
+    <string name="drop_oldest">Anula</string>
+    <string name="run_all">Sigue</string>
+    <string name="archive_import_title">Abrir una copia guardada</string>
+    <string name="archive_import_title_short">Abrir copia</string>
+    <string name="archive_import_status">Sin conexión · scripts desactivados · sin recursos de red</string>
+    <string name="consent_choice_viewer">Tu elección · Solo este visor</string>
+    <string name="consent_choice_forms">Tu elección · Solo este visor · los scripts siguen desactivados</string>
+    <string name="consent_choice_onion">Tu elección · Solo este visor · el ajuste global no cambia</string>
+    <string name="consent_choice_script">Tu elección · Solo este visor · el ajuste de toda la app no cambia</string>
+    <plurals name="viewer_requests_count">
+        <item quantity="one">%1$d solicitud</item>
+        <item quantity="many">%1$d de solicitudes</item>
+        <item quantity="other">%1$d solicitudes</item>
+    </plurals>
+    <string name="debug_oldest_helper">Paso y Descartar actúan sobre la solicitud más antigua, la del aviso. Nada se envía ni se descarta por el paso del tiempo.</string>
+    <string name="archive_result_title">Guardar archivo MHT</string>
+    <string name="archive_result_done">Archivado</string>
+    <string name="archive_result_failed">No archivado</string>
+    <string name="archive_result_file">Archivo guardado</string>
+    <string name="archive_confirm_choice_i2p">Visita I2P · sin abrir</string>
+    <string name="archive_links_why">Por qué los enlaces pueden no estar disponibles</string>
+    <string name="archive_result_saved_title">Archivo MHT guardado</string>
+    <string name="archive_result_not_saved_title">Archivo MHT no guardado</string>
+    <string name="archive_progress_explain">La página se captura en un archivo de este teléfono. Después se elige dónde guardarlo.</string>
+    <string name="archive_progress_note">La página se captura en un archivo de este teléfono. Después se elige dónde guardarlo. Los archivos pueden contener información sensible.</string>
+    <string name="archive_progress_file">Archivo</string>
+    <string name="archive_failed_no_retry">Nada se reintenta por sí solo.</string>
+    <string name="archive_import_not_opened">No se abrió la copia</string>
+    <string name="archive_progress_a11y_export">Archivando el sitio web, sin tiempo estimado</string>
+    <string name="archive_progress_a11y_import">Abriendo copia guardada, sin tiempo estimado</string>
+    <string name="js_compact_recommend">Mejor sin él.</string>
+    <string name="js_compact_risk_tor">Puede revelar tu IP.</string>
+    <string name="js_compact_risk_i2p">Puede identificarte.</string>
+    <string name="js_compact_native_tor">Puede revelar tu IP.</string>
+    <string name="js_compact_native_i2p">Puede identificarte.</string>
+    <string name="js_compact_native_direct">Ejecuta código web.</string>
+    <string name="js_details">Detalles</string>
+    <string name="js_scope">Solo aquí</string>
+    <string name="js_title">JavaScript</string>
+    <string name="viewer_load_description">Carga: cancela lo pausado y vuelve a cargar esta página; no reenvía formularios</string>
+    <string name="viewer_step_description">Paso: envía la solicitud en pausa más antigua o libera su respuesta</string>
+    <string name="viewer_drop_description">Anula la solicitud o respuesta en pausa más antigua; no deshace lo enviado</string>
+    <string name="viewer_run_description">Sigue: reanuda todo lo pausado y apaga la depuración</string>
+    <string name="js_scope_full">Solo este visor</string>
+    <string name="archive_confirm_route">Ruta: %1$s</string>
 </resources>

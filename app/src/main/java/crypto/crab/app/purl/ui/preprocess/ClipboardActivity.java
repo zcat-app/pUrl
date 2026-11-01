@@ -19,7 +19,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import crypto.crab.app.purl.R;
 
 
-public class ClipboardActivity extends AppCompatActivity {
+public class ClipboardActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     @Override
     protected void attachBaseContext(final Context context) {

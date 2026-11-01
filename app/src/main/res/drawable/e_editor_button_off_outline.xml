@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zorro "waiting" button outline (E Button.Off), drawn as the Save button's foreground while it waits: DASHED 2dp disabled stroke
+     only, so the one Save button keeps its id, label and listener and returns to its enabled look without restyling. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <stroke android:width="2dp" android:color="@color/e_disabled_stroke" android:dashWidth="7dp" android:dashGap="5dp" />
+    <corners android:radius="@dimen/e_radius_button" />
+</shape>

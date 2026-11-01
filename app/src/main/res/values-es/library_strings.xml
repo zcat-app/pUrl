@@ -4,6 +4,11 @@
     <string name="library_back">Atrás</string>
     <string name="library_import">Importar HTML/MHT guardado</string>
     <string name="library_refresh">Actualizar / reintentar limpieza</string>
+    <string name="library_send_kept">Enviar un elemento guardado</string>
+    <string name="library_send_kept_hint">Elija un elemento guardado para revisarlo. El envío solo se ofrece tras revisar ese elemento exacto; desde esta lista no se envía nada.</string>
+    <string name="live_direction_receive_blocked">Recibir se inicia desde la lista de la biblioteca. Cierre esta pantalla para volver; el elemento revisado no cambia.</string>
+    <string name="live_session_tor_title">Esta sesión</string>
+    <string name="library_send_kept_none">Aún no hay elementos guardados para enviar. Primero importe o reciba un elemento y guárdelo.</string>
     <string name="library_selected_post">Publicación seleccionada</string>
     <string name="library_raw_page">Página guardada sin depurar</string>
     <string name="library_intro">Importa un archivo guardado para seleccionar contenido o revisar la página completa. Las exportaciones y los marcadores existentes conservan su ubicación.</string>
@@ -21,7 +26,7 @@
     <string name="library_cleanup_error">La limpieza está incompleta. Los datos siguen contando para el límite y las nuevas operaciones pueden estar bloqueadas.</string>
     <string name="library_cancelled">La operación pendiente se canceló. La limpieza puede seguir pendiente.</string>
     <string name="library_lost">La decisión del proceso anterior se perdió. Importa de nuevo para crear otra selección. Los elementos conservados aparecerán cuando termine la recuperación.</string>
-    <string name="library_quota">Pendiente: %1$d bytes / 64 MiB. Conservado: %2$d bytes / 256 MiB, %3$d / 128 elementos.</string>
+    <string name="library_quota">Pendiente: %1$,d bytes / 64 MiB. Conservado: %2$,d bytes / 256 MiB, %3$d / 128 elementos.</string>
     <string name="library_pending_cleanup">Elementos ocultos pendientes de limpieza física: %1$d</string>
     <string name="library_empty">No hay elementos conservados.</string>
     <string name="library_choose_post">Seleccionar contenido</string>
@@ -62,4 +67,8 @@
     <string name="library_source_error">El contenido guardado está mal formado, no se admite, es ambiguo o supera un límite de formato. No se publicó ninguna selección.</string>
     <string name="library_provider_error">No se pudo leer o cerrar el documento seleccionado. No se importó nada.</string>
     <string name="library_no_candidates">No se encontró texto guardado utilizable ni imágenes compatibles.</string>
+    <string name="library_raw_waiting">Conservar y Enviar siguen sin estar disponibles hasta que la página guardada se muestre por completo en este dispositivo.</string>
+    <string name="library_add_range_short">Añadir</string>
+    <string name="library_prepare_short">Previsualizar</string>
+    <string name="library_delete_pending_short">Descartar</string>
 </resources>

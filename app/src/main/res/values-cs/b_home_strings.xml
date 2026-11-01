@@ -1,0 +1,32 @@
+<resources>
+  <string name="home_title">Čistěte odkazy, než je sdílíte</string>
+  <string name="home_sub">pURL odstraní z odkazů nadbytečné parametry. Čištění probíhá v tomto telefonu; nic se nikam neodesílá.</string>
+  <string name="manual_field">Odkaz</string>
+  <string name="paste_clip">Vložit ze schránky</string>
+  <string name="clip_note">pURL čte schránku, jen když klepnete na Vložit.</string>
+  <string name="home_ways">Čištění odkazů z jiných aplikací</string>
+  <string name="action_hide">Skrýt</string>
+  <string name="cd_hide_tips">Skrýt tyto tipy</string>
+  <string name="way_share_t">Sdílet do pURL</string>
+  <string name="way_share_d">V libovolné aplikaci klepněte na Sdílet a vyberte pURL. Odkaz se zde otevře ke kontrole.</string>
+  <string name="way_cut_t">Vyberte text a zvolte „pURL - cut“</string>
+  <string name="way_cut_d">Zkopíruje vyčištěný odkaz přímo do schránky bez otevření pURL.</string>
+  <string name="way_edit_t">Vyberte text a zvolte „pURL - edit“</string>
+  <string name="way_edit_d">Otevře vybraný odkaz zde, abyste mohli zkontrolovat každý parametr.</string>
+  <string name="way_receive_t">Přijmout živě od přítele</string>
+  <string name="way_receive_d">Oba telefony otevřou pURL; zadáte kód, který vám přečtou. Otevře se v Knihovně.</string>
+  <string name="action_show">Zobrazit</string>
+  <string name="b_check_parameters">Zkontrolovat parametry</string>
+  <string name="home_how">Jak čištění funguje</string>
+  <string name="step1_t">Přidejte odkaz</string>
+  <string name="step1_d">pURL vypíše všechny parametry za ? (a za # u webů, kde na tom záleží) v původním pořadí.</string>
+  <string name="step2_t">Zkontrolujte, co zůstane</string>
+  <string name="step2_d">Parametry jsou nejdřív odstraněné, kromě těch několika, které web potřebuje, třeba ID videa na YouTube nebo hledaný výraz. Kterýkoli můžete zapnout nebo vypnout.</string>
+  <string name="step3_t">Použijte vyčištěný odkaz</string>
+  <string name="step3_d">Sdílejte ho, zkopírujte, uložte nebo otevřete v prohlížeči. Zpět lze vrátit až 20 kroků.</string>
+  <string name="home_clean_link">Vyčistit odkaz</string>
+  <string name="home_zorro_title">Čištění odkazu</string>
+  <string name="home_too_long">Text je delší než %1$s znaků, proto nebyl přidán. Váš stávající text zůstal beze změny.</string>
+  <string name="home_clip_empty">Ve schránce není žádný text k vložení. Váš stávající text zůstal beze změny.</string>
+  <string name="home_about">O aplikaci</string>
+</resources>

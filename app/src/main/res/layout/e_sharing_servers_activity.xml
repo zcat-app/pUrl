@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sharing servers, Zorro: ink masthead, official/custom panel, labelled mono fields with Error rows, effective addresses, Limit bubble, Save with a visible reason, Restore. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:orientation="vertical" android:layout_height="match_parent" android:background="@color/e_paper" android:layout_width="match_parent" android:id="@+id/sharing_main" >
+  <LinearLayout android:orientation="horizontal" android:background="@drawable/e_bg_header" android:gravity="top" android:minHeight="60dp" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="4dp" android:paddingBottom="9dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+    <ImageButton style="@style/E.Purl.IconButton.Bar" android:id="@+id/sharing_back" android:src="@drawable/e_ic_arrow_back" android:contentDescription="@string/back" />
+    <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_marginEnd="8dp" android:minHeight="48dp" android:gravity="center_vertical" android:layout_height="wrap_content">
+      <TextView style="@style/E.Purl.Text.BarTitle" android:id="@+id/sharing_title_text" android:text="@string/sharing_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" />
+    </LinearLayout>
+  </LinearLayout>
+  <ScrollView android:fillViewport="true" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:id="@+id/sharing_scroll">
+    <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+      <LinearLayout android:id="@+id/sharing_content" android:orientation="vertical" android:layout_width="0dp" android:paddingStart="@dimen/e_gutter" android:paddingEnd="@dimen/e_gutter" android:paddingTop="4dp" android:paddingBottom="32dp" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" app:layout_constraintWidth_max="640dp" android:layout_height="wrap_content">
+<LinearLayout android:id="@+id/sharing_saved_slot" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" />
+<LinearLayout android:id="@+id/sharing_saved_group" android:orientation="vertical" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content">
+<LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical" android:layout_marginTop="14dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Label" android:text="@string/sharing_saved_effective_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" />
+<TextView style="@style/E.Purl.Text.Label" android:id="@+id/sharing_saved_mailbox_label" android:text="@string/sharing_label_mailbox" android:textColor="@color/e_ink_soft" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" />
+<crypto.crab.app.purl.utils.AddressTextView style="@style/E.Purl.Text.Mono" android:id="@+id/sharing_saved_mailbox" android:textIsSelectable="true" android:hyphenationFrequency="none" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" />
+<TextView style="@style/E.Purl.Text.Label" android:id="@+id/sharing_saved_mailbox_host_label" android:text="@string/sharing_label_mailbox_host" android:textColor="@color/e_ink_soft" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" />
+<crypto.crab.app.purl.utils.AddressTextView style="@style/E.Purl.Text.Mono" android:id="@+id/sharing_saved_mailbox_host" android:textIsSelectable="true" android:hyphenationFrequency="none" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" />
+<TextView style="@style/E.Purl.Text.Label" android:id="@+id/sharing_saved_relay_label" android:text="@string/sharing_label_relay" android:textColor="@color/e_ink_soft" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" />
+<crypto.crab.app.purl.utils.AddressTextView style="@style/E.Purl.Text.Mono" android:id="@+id/sharing_saved_relay" android:textIsSelectable="true" android:hyphenationFrequency="none" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" />
+</LinearLayout>
+<com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button" android:id="@+id/sharing_edit" android:text="@string/sharing_edit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" app:icon="@drawable/e_ic_edit" />
+</LinearLayout>
+<LinearLayout android:id="@+id/sharing_form_group" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/sharing_official_help" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" />
+<TextView style="@style/E.Purl.Text.Small" android:text="@string/sharing_local_notice" android:textColor="@color/e_ink_soft" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" />
+<LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical" android:layout_marginTop="14dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<RadioGroup android:id="@+id/sharing_mode" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"><RadioButton style="@style/E.Widget.Purl.Radio" android:id="@+id/sharing_official" android:text="@string/sharing_official" android:layout_width="match_parent" android:layout_height="wrap_content" /><crypto.crab.app.purl.utils.AddressTextView style="@style/E.Purl.Text.Mono" android:id="@+id/sharing_official_addresses" android:textIsSelectable="true" android:hyphenationFrequency="none" android:textSize="@dimen/e_type_small" android:textColor="@color/e_ink_soft" android:layout_marginStart="40dp" android:layout_marginBottom="6dp" android:layout_width="match_parent" android:layout_height="wrap_content" /><RadioButton style="@style/E.Widget.Purl.Radio" android:id="@+id/sharing_custom" android:text="@string/sharing_custom" android:layout_width="match_parent" android:layout_height="wrap_content" /></RadioGroup>
+<LinearLayout android:orientation="vertical" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Label" android:id="@+id/sharing_mailbox_label" android:text="@string/sharing_mailbox_label" android:labelFor="@id/sharing_mailbox" android:textColor="@color/e_ink" android:layout_marginBottom="6dp" android:layout_width="match_parent" android:layout_height="wrap_content" />
+<EditText style="@style/E.Purl.Text.Mono" android:id="@+id/sharing_mailbox" android:inputType="textUri|textMultiLine" android:maxLines="4" android:imeOptions="flagNoExtractUi" android:saveEnabled="false" android:maxLength="2050" android:breakStrategy="simple" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:padding="12dp" android:background="@drawable/e_bg_field" android:textDirection="ltr" />
+<LinearLayout android:id="@+id/sharing_mailbox_error_row" android:orientation="horizontal" android:layout_marginTop="6dp" android:accessibilityLiveRegion="polite" android:visibility="gone" android:baselineAligned="false" android:layout_width="match_parent" android:layout_height="wrap_content">
+<ImageView android:src="@drawable/e_ic_warning" android:layout_marginTop="2dp" android:layout_width="@dimen/e_icon_inline" android:layout_height="@dimen/e_icon_inline" android:importantForAccessibility="no" app:tint="@color/e_cut_text" />
+<TextView style="@style/E.Purl.Text.Small" android:id="@+id/sharing_mailbox_error" android:textColor="@color/e_cut_text" android:textStyle="bold" android:layout_marginStart="8dp" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:orientation="vertical" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Label" android:id="@+id/sharing_host_label" android:text="@string/sharing_host_label" android:labelFor="@id/sharing_host" android:textColor="@color/e_ink" android:layout_marginBottom="6dp" android:layout_width="match_parent" android:layout_height="wrap_content" />
+<EditText style="@style/E.Purl.Text.Mono" android:id="@+id/sharing_host" android:inputType="textUri|textMultiLine" android:maxLines="4" android:imeOptions="flagNoExtractUi" android:saveEnabled="false" android:maxLength="257" android:breakStrategy="simple" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:padding="12dp" android:background="@drawable/e_bg_field" android:textDirection="ltr" />
+<LinearLayout android:id="@+id/sharing_host_error_row" android:orientation="horizontal" android:layout_marginTop="6dp" android:accessibilityLiveRegion="polite" android:visibility="gone" android:baselineAligned="false" android:layout_width="match_parent" android:layout_height="wrap_content">
+<ImageView android:src="@drawable/e_ic_warning" android:layout_marginTop="2dp" android:layout_width="@dimen/e_icon_inline" android:layout_height="@dimen/e_icon_inline" android:importantForAccessibility="no" app:tint="@color/e_cut_text" />
+<TextView style="@style/E.Purl.Text.Small" android:id="@+id/sharing_host_error" android:textColor="@color/e_cut_text" android:textStyle="bold" android:layout_marginStart="8dp" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:orientation="vertical" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Label" android:id="@+id/sharing_port_label" android:text="@string/sharing_port_label" android:labelFor="@id/sharing_port" android:textColor="@color/e_ink" android:layout_marginBottom="6dp" android:layout_width="match_parent" android:layout_height="wrap_content" />
+<EditText style="@style/E.Purl.Text.Mono" android:id="@+id/sharing_port" android:inputType="textNoSuggestions" android:imeOptions="flagNoExtractUi" android:saveEnabled="false" android:maxLength="2050" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:padding="12dp" android:background="@drawable/e_bg_field" android:textDirection="ltr" />
+<LinearLayout android:id="@+id/sharing_port_error_row" android:orientation="horizontal" android:layout_marginTop="6dp" android:accessibilityLiveRegion="polite" android:visibility="gone" android:baselineAligned="false" android:layout_width="match_parent" android:layout_height="wrap_content">
+<ImageView android:src="@drawable/e_ic_warning" android:layout_marginTop="2dp" android:layout_width="@dimen/e_icon_inline" android:layout_height="@dimen/e_icon_inline" android:importantForAccessibility="no" app:tint="@color/e_cut_text" />
+<TextView style="@style/E.Purl.Text.Small" android:id="@+id/sharing_port_error" android:textColor="@color/e_cut_text" android:textStyle="bold" android:layout_marginStart="8dp" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical" android:layout_marginTop="14dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Label" android:text="@string/sharing_effective_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" />
+<crypto.crab.app.purl.utils.AddressTextView style="@style/E.Purl.Text.Mono" android:id="@+id/sharing_effective" android:textIsSelectable="true" android:accessibilityLiveRegion="polite" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:orientation="vertical" android:background="@drawable/e_bg_bubble_banner_limit" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="10dp" android:paddingBottom="10dp" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+<ImageView android:src="@drawable/e_ic_warning" android:layout_width="@dimen/e_icon_inline" android:layout_height="@dimen/e_icon_inline" android:importantForAccessibility="no" app:tint="@color/e_label_limit" />
+<TextView style="@style/E.Purl.Text.BubbleLabel" android:text="@string/sharing_limit_label" android:textColor="@color/e_label_limit" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:accessibilityHeading="true" />
+</LinearLayout>
+<TextView style="@style/E.Purl.Text.Bubble" android:text="@string/sharing_privacy_help" android:layout_width="match_parent" android:layout_height="wrap_content" />
+</LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel" android:background="@drawable/e_bg_panel_alt" android:orientation="vertical" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Label" android:text="@string/sharing_how_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" />
+<TextView style="@style/E.Purl.Text.Small" android:text="@string/sharing_matching_help" android:textColor="@color/e_ink_soft" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+<TextView style="@style/E.Purl.Text.Small" android:text="@string/sharing_roles_help" android:textColor="@color/e_ink_soft" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" />
+</LinearLayout>
+<LinearLayout android:id="@+id/sharing_form_status_slot" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+<LinearLayout android:id="@+id/sharing_status_panel" android:orientation="vertical" android:paddingStart="2dp" android:paddingEnd="2dp" android:layout_marginTop="14dp" android:accessibilityLiveRegion="polite" android:layout_width="match_parent" android:layout_height="wrap_content">
+<LinearLayout android:id="@+id/sharing_status_head" android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone" android:baselineAligned="false" android:layout_width="match_parent" android:layout_height="wrap_content">
+<ImageView android:id="@+id/sharing_status_icon" android:src="@drawable/e_ic_info" android:layout_marginEnd="8dp" android:layout_width="@dimen/e_icon_inline" android:layout_height="@dimen/e_icon_inline" android:importantForAccessibility="no" app:tint="@color/e_ink_soft" />
+<TextView style="@style/E.Purl.Text.Label" android:id="@+id/sharing_status_kicker" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:visibility="gone" />
+</LinearLayout>
+<TextView style="@style/E.Purl.Text.Small" android:id="@+id/sharing_status" android:textColor="@color/e_ink_soft" android:layout_width="match_parent" android:layout_height="wrap_content" />
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/sharing_form_actions" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+<LinearLayout android:id="@+id/sharing_bar" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+<com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button" android:id="@+id/sharing_save" android:text="@string/sharing_save" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" app:icon="@drawable/e_ic_save" />
+<LinearLayout android:id="@+id/sharing_save_reason_row" android:orientation="horizontal" android:layout_marginTop="6dp" android:visibility="gone" android:baselineAligned="false" android:layout_width="match_parent" android:layout_height="wrap_content">
+<ImageView android:src="@drawable/e_ic_wait" android:layout_marginTop="2dp" android:layout_width="@dimen/e_icon_small" android:layout_height="@dimen/e_icon_small" android:importantForAccessibility="no" app:tint="@color/e_ink_soft" />
+<TextView style="@style/E.Purl.Text.Small" android:id="@+id/sharing_save_reason" android:textColor="@color/e_ink_soft" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="6dp" android:layout_height="wrap_content" />
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/sharing_restore_home" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+<com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Outlined" android:id="@+id/sharing_restore" android:text="@string/sharing_restore" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" />
+</LinearLayout>
+      </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+  </ScrollView>
+</LinearLayout>

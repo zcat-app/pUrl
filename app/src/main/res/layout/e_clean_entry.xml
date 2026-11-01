@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zorro clean_empty: calm mascot, Tip, the link-entry panel and Other ways in. The existing original_url field is hosted in entry_field_host while the draft is empty. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/clean_entry_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+  <ImageView style="@style/E.Purl.Mascot" android:layout_width="@dimen/e_mascot" android:layout_height="@dimen/e_mascot" android:src="@drawable/e_mascot_calm" android:background="@drawable/e_deco_spot_calm" android:layout_gravity="center_horizontal" android:layout_marginTop="8dp" />
+  <LinearLayout style="@style/E.Purl.Bubble" android:background="@drawable/e_bg_bubble_banner_tip" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="12dp" android:paddingBottom="14dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+      <ImageView style="@style/E.Purl.BubbleIcon" android:src="@drawable/e_ic_tip" app:tint="@color/e_label_tip" />
+      <TextView style="@style/E.Purl.Text.BubbleLabel" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/design_tip_title" android:textColor="@color/e_label_tip" android:accessibilityHeading="true" />
+    </LinearLayout>
+    <TextView style="@style/E.Purl.Text.Bubble" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/design_tip_empty" />
+  </LinearLayout>
+  <LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical" android:layout_marginTop="16dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <TextView style="@style/E.Purl.Text.Title" android:text="@string/manual_field" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" />
+    <TextView android:id="@+id/entry_legend" style="@style/E.Purl.Text.Label" android:text="@string/design_paste_type" android:textColor="@color/e_ink" android:layout_marginTop="10dp" android:layout_marginBottom="6dp" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <FrameLayout android:id="@+id/entry_field_host" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <TextView android:id="@+id/entry_helper" style="@style/E.Purl.Text.Small" android:text="@string/design_entry_e_helper" android:textColor="@color/e_ink_soft" android:layout_marginTop="6dp" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/entry_check" android:text="@string/design_entry_clean_action" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content" app:icon="@drawable/e_ic_cut" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/entry_paste" style="@style/E.Widget.Purl.Button.Outlined" android:text="@string/design_check_clipboard" android:layout_marginTop="10dp" android:layout_width="match_parent" android:layout_height="wrap_content" app:icon="@drawable/e_ic_paste" android:contentDescription="@string/design_check_clipboard" />
+    <TextView style="@style/E.Purl.Text.Small" android:text="@string/design_clipboard_notice" android:textColor="@color/e_ink_soft" android:layout_marginTop="6dp" android:layout_width="match_parent" android:layout_height="wrap_content" />
+  </LinearLayout>
+  <LinearLayout android:id="@+id/entry_error_group" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="vertical" android:visibility="gone">
+    <ImageView style="@style/E.Purl.Mascot" android:layout_width="@dimen/e_mascot" android:layout_height="@dimen/e_mascot" android:src="@drawable/e_mascot_stop" android:background="@drawable/e_deco_spot_stop" android:layout_gravity="center_horizontal" />
+    <LinearLayout style="@style/E.Purl.Bubble" android:background="@drawable/e_bg_bubble_banner_stop" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="12dp" android:paddingBottom="14dp">
+      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+        <ImageView style="@style/E.Purl.BubbleIcon" android:src="@drawable/e_ic_block" app:tint="@color/e_label_stop" />
+        <TextView style="@style/E.Purl.Text.BubbleLabel" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/design_error_title" android:textColor="@color/e_label_stop" android:accessibilityHeading="true" />
+      </LinearLayout>
+      <TextView android:id="@+id/entry_error_text" style="@style/E.Purl.Text.Bubble" android:hyphenationFrequency="normal" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" />
+    </LinearLayout>
+  </LinearLayout>
+  <TextView style="@style/E.Purl.Text.Section" android:text="@string/design_ways_in" android:layout_marginTop="22dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" />
+  <LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical" android:layout_marginTop="10dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:minHeight="48dp" android:paddingTop="6dp" android:paddingBottom="6dp">
+      <ImageView android:layout_width="@dimen/e_icon_inline" android:layout_height="@dimen/e_icon_inline" android:layout_marginTop="2dp" android:src="@drawable/e_ic_share" app:tint="@color/e_ink" android:importantForAccessibility="no" />
+      <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="14dp" android:orientation="vertical">
+        <TextView style="@style/E.Purl.Text.Body" android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/way_share_t" />
+        <TextView style="@style/E.Purl.Text.BodySoft" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/way_share_d" />
+      </LinearLayout>
+    </LinearLayout>
+    <View android:layout_width="match_parent" android:layout_height="2dp" android:background="@color/e_outline_soft" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:minHeight="48dp" android:paddingTop="6dp" android:paddingBottom="6dp">
+      <ImageView android:layout_width="@dimen/e_icon_inline" android:layout_height="@dimen/e_icon_inline" android:layout_marginTop="2dp" android:src="@drawable/e_ic_cut" app:tint="@color/e_ink" android:importantForAccessibility="no" />
+      <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="14dp" android:orientation="vertical">
+        <TextView style="@style/E.Purl.Text.Body" android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/way_cut_t" />
+        <TextView style="@style/E.Purl.Text.BodySoft" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/way_cut_d" />
+      </LinearLayout>
+    </LinearLayout>
+    <View android:layout_width="match_parent" android:layout_height="2dp" android:background="@color/e_outline_soft" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:minHeight="48dp" android:paddingTop="6dp" android:paddingBottom="6dp">
+      <ImageView android:layout_width="@dimen/e_icon_inline" android:layout_height="@dimen/e_icon_inline" android:layout_marginTop="2dp" android:src="@drawable/e_ic_edit" app:tint="@color/e_ink" android:importantForAccessibility="no" />
+      <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="14dp" android:orientation="vertical">
+        <TextView style="@style/E.Purl.Text.Body" android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/way_edit_t" />
+        <TextView style="@style/E.Purl.Text.BodySoft" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/way_edit_d" />
+      </LinearLayout>
+    </LinearLayout>
+  </LinearLayout>
+</LinearLayout>

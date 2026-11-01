@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Editor Delete confirmation (E screen_addressbook_delete): "Your choice · Cannot be undone" kicker, question, saved name + URL well,
+     consequence, rule, Delete and Cancel. A short screen at large text scrolls it. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/e_bg_panel" android:paddingStart="20dp" android:paddingTop="18dp" android:paddingEnd="@dimen/e_panel_pad_end" android:paddingBottom="@dimen/e_panel_pad_bottom">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false">
+<ImageView android:layout_width="@dimen/e_icon_inline" android:layout_height="@dimen/e_icon_inline" android:layout_marginTop="1dp" android:src="@drawable/e_ic_info" app:tint="@color/e_label_tip" android:importantForAccessibility="no" />
+<TextView style="@style/E.Purl.Text.Label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/editor_delete_kicker_zorro" android:textColor="@color/e_ink_soft" />
+</LinearLayout>
+<TextView style="@style/E.Purl.Text.Section" android:id="@+id/editor_delete_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textSize="21sp" android:text="@string/editor_delete_title_zorro" android:accessibilityHeading="true" android:hyphenationFrequency="normal" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/e_bg_well" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="10dp" android:paddingBottom="10dp" android:layout_marginTop="12dp">
+<TextView style="@style/E.Purl.Text.Body" android:id="@+id/editor_delete_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:textStyle="bold" />
+<TextView style="@style/E.Purl.Text.Mono" android:id="@+id/editor_delete_url" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:textDirection="ltr" android:textAlignment="viewStart" />
+</LinearLayout>
+<TextView style="@style/E.Purl.Text.Body" android:id="@+id/editor_delete_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="@string/editor_delete_body_zorro" />
+<View android:layout_width="match_parent" android:layout_height="2dp" android:layout_marginTop="12dp" android:background="@color/e_outline_soft" android:importantForAccessibility="no" />
+<com.google.android.material.chip.ChipGroup android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" app:chipSpacingHorizontal="10dp" app:chipSpacingVertical="10dp">
+<com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Danger" android:id="@+id/address_remove_yes" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="148dp" android:text="@string/editor_delete_confirm" />
+<com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Outlined" android:id="@+id/address_remove_no" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="148dp" android:text="@string/editor_delete_cancel" />
+</com.google.android.material.chip.ChipGroup>
+</LinearLayout>
+</ScrollView>

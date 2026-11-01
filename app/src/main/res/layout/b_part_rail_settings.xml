@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Navigation rail for w600dp and wider (gone on phones). Selected: settings. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:visibility="@integer/b_vis_wide">
+    <LinearLayout
+        android:layout_width="96dp"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:background="@color/b_surface_low"
+        android:paddingTop="16dp"
+        android:paddingBottom="16dp">
+        <ImageView
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="16dp"
+            android:contentDescription="@string/app_name"
+            android:src="@drawable/b_logo_mark" />
+        <!-- At 200% text the five destinations can exceed a short landscape window: the rail scrolls instead of cutting Settings off. -->
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:fillViewport="true"
+            android:scrollbars="none">
+        <RadioGroup
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:contentDescription="@string/design_main_nav">
+        <RadioButton style="@style/B.NavItem" android:id="@+id/nav_clean" android:layout_width="match_parent" android:layout_weight="0" android:text="@string/appearance_clean" android:drawableTop="@drawable/b_ic_clean_n" android:checked="false" android:drawableTint="@color/b_on_surface_variant" />
+        <RadioButton style="@style/B.NavItem" android:id="@+id/nav_saved" android:layout_width="match_parent" android:layout_weight="0" android:text="@string/appearance_saved" android:drawableTop="@drawable/b_ic_bookmark_n" android:checked="false" android:drawableTint="@color/b_on_surface_variant" />
+        <RadioButton style="@style/B.NavItem" android:id="@+id/nav_browse" android:layout_width="match_parent" android:layout_weight="0" android:text="@string/appearance_visit" android:drawableTop="@drawable/b_ic_explore_n" android:checked="false" android:drawableTint="@color/b_on_surface_variant" />
+        <RadioButton style="@style/B.NavItem" android:id="@+id/nav_library" android:layout_width="match_parent" android:layout_weight="0" android:text="@string/appearance_library" android:drawableTop="@drawable/b_ic_library_n" android:checked="false" android:drawableTint="@color/b_on_surface_variant" />
+            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+        <RadioButton style="@style/B.NavItem" android:id="@+id/nav_settings" android:layout_width="match_parent" android:layout_weight="0" android:text="@string/purl_settings" android:drawableTop="@drawable/b_ic_settings_n_on" android:checked="true" android:fontFamily="sans-serif-medium" />
+        </RadioGroup>
+        </ScrollView>
+    </LinearLayout>
+    <View android:layout_width="1dp" android:layout_height="match_parent" android:background="@color/b_outline_variant" android:importantForAccessibility="no" />
+</LinearLayout>

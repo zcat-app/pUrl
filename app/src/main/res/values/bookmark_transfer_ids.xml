@@ -2,4 +2,39 @@
 <resources>
     <item name="transfer_row_choice" type="id" />
     <item name="transfer_row_detail" type="id" />
+    <item name="transfer_row_divider" type="id" />
+    <item name="transfer_status" type="id" />
+    <item name="transfer_status_icon" type="id" />
+    <item name="transfer_status_label" type="id" />
+    <item name="transfer_progress" type="id" />
+    <item name="transfer_destination_panel" type="id" />
+    <item name="transfer_destination_hint" type="id" />
+    <item name="transfer_preview_head" type="id" />
+    <item name="transfer_tiles" type="id" />
+    <item name="transfer_tile_row_0" type="id" />
+    <item name="transfer_tile_row_1" type="id" />
+    <item name="transfer_tile_row_2" type="id" />
+    <item name="transfer_tile_row_3" type="id" />
+    <item name="transfer_tile_0" type="id" />
+    <item name="transfer_tile_1" type="id" />
+    <item name="transfer_tile_2" type="id" />
+    <item name="transfer_tile_3" type="id" />
+    <item name="transfer_tile_4" type="id" />
+    <item name="transfer_tile_5" type="id" />
+    <item name="transfer_tile_6" type="id" />
+    <item name="transfer_tile_7" type="id" />
+    <item name="transfer_count_0" type="id" />
+    <item name="transfer_count_1" type="id" />
+    <item name="transfer_count_2" type="id" />
+    <item name="transfer_count_3" type="id" />
+    <item name="transfer_count_4" type="id" />
+    <item name="transfer_count_5" type="id" />
+    <item name="transfer_count_6" type="id" />
+    <item name="transfer_count_7" type="id" />
+    <item name="transfer_ignored" type="id" />
+    <item name="transfer_rows_frame" type="id" />
+    <item name="transfer_bar" type="id" />
+    <item name="transfer_selected" type="id" />
+    <item name="transfer_done" type="id" />
+    <item name="transfer_preview_empty" type="id" />
 </resources>

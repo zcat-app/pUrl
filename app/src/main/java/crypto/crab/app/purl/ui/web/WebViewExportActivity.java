@@ -23,6 +23,7 @@ import android.provider.OpenableColumns;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.WebView;
+import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -179,7 +180,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
                 if (job.exporting && job.destination != null && !job.submitted) submitSealedCopy(job);
                 if (job.completed) new ExportCopyCompletion(job).run();
             } else if (exportAgain && !archiveDestroyed && pendingExport == null && archiveJob == null) {
-                exportAgain = false; createInfoDialog(getString(R.string.archive_export_again), true);
+                exportAgain = false; createFailureDialog(getString(R.string.archive_export_again), true);
             }
         });
     }
@@ -244,6 +245,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
     private void showArchiveProgress(ArchiveJob job) {
         if (!current(job)) return;
         createInfoDialog(getString(job.exporting ? R.string.processing_mht : R.string.archive_import_progress), false);
+        if (dialog != null) ViewerPresentation.showArchiveProgress(dialog.findViewById(R.id.main), job.exporting, job.exporting ? job.name : null);
         TextView cancel = dialog.findViewById(R.id.info_close);
         cancel.setText(R.string.archive_cancel);
         cancel.setVisibility(VISIBLE);
@@ -255,17 +257,18 @@ public abstract class WebViewExportActivity  extends TorActivity {
         if (current(job)) {
             cancelArchiveJob(job);
             if (archiveForeground && isSafeContext(context))
-                createInfoDialog(getString(job.exporting ? R.string.archive_export_fail : R.string.archive_import_failed), true);
+                createFailureDialog(getString(job.exporting ? R.string.archive_export_fail : R.string.archive_import_failed), job.exporting);
         } else job.discardStage();
     }
 
-    private ArchiveJob startArchiveJob(boolean exporting) {
+    private ArchiveJob startArchiveJob(boolean exporting, String name) {
         if (archiveDestroyed) return null;
         if (archiveJob != null || pendingExport != null) {
             Toast.makeText(context, R.string.archive_busy, Toast.LENGTH_LONG).show();
             return null;
         }
         ArchiveJob job = new ArchiveJob(exporting, this);
+        job.name = name;
         archiveJob = job;
         if (archiveForeground) showArchiveProgress(job);
         return job;
@@ -281,8 +284,26 @@ public abstract class WebViewExportActivity  extends TorActivity {
 
         dialog = new Dialog(context);
         dialog.setTitle("Save dialog");
-        dialog.setContentView(R.layout.webview_save_dialog);
+        dialog.setContentView(skinLayout(this, R.layout.webview_save_dialog));
         dialog.setCanceledOnTouchOutside(true);
+
+        // The sheet states what the commands below really do: the page URL, and (when archiving is offered) the suggested file name that
+        // captureArchiveForExport then uses unchanged. A route that refuses archiving shows the shipped refusal instead of the archive command.
+        final boolean archiveOffered = permitsOnlineArchiveExport();
+        // Clear's large-text rule (as in Settings): the decorative icon tiles and chevrons go, so each card's title and note use the row.
+        ViewerPresentation.saveSheetLargeText(dialog.findViewById(R.id.main));
+        ViewerUrlBreaks.show(dialog.findViewById(R.id.save_sheet_url), url, ViewerUrlBreaks.Kind.URL, false);
+        savePreviewName = archiveOffered ? getExportFileName(getWebView() != null && getWebView().getUrl() != null ? getWebView().getUrl() : url, "mht") : null;
+        final TextView nameView = dialog.findViewById(R.id.save_sheet_file_name);
+        if (savePreviewName != null) { ViewerUrlBreaks.show(nameView, savePreviewName, ViewerUrlBreaks.Kind.FILE, false); nameView.setContentDescription(getString(R.string.save_file_name_description, savePreviewName)); }
+        else nameView.setText(null);
+        if (!archiveOffered) {
+            for (final int id : new int[] {R.id.dialog_add_archive_mht, R.id.save_sheet_limit, R.id.save_sheet_divider}) {
+                final View hidden = dialog.findViewById(id);
+                if (hidden != null) hidden.setVisibility(View.GONE);
+            }
+            dialog.findViewById(R.id.dialog_archive_unavailable).setVisibility(View.VISIBLE);
+        }
 
         dialog.findViewById(R.id.dialog_add_address_book).setOnClickListener(v -> {
             resetDialog();
@@ -307,10 +328,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
             resetDialog();
         });
 
-        WindowManager.LayoutParams params = dialog.getWindow().getAttributes();
-        params.width = ViewGroup.LayoutParams.MATCH_PARENT;
-        params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-        dialog.getWindow().setAttributes(params);
+        ViewerPresentation.placeDialog(dialog, true); // a bottom sheet, as the Save templates draw it
         ScreenCapturePolicy.showDialog(dialog, this);
     }
 
@@ -319,7 +337,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
 
         dialog = new Dialog(context);
         dialog.setTitle("Processing dialog");
-        dialog.setContentView(R.layout.webview_info_dialog);
+        dialog.setContentView(skinLayout(this, R.layout.webview_info_dialog));
         dialog.setCanceledOnTouchOutside(cancelable);
 
         if (cancelable) {
@@ -337,14 +355,35 @@ public abstract class WebViewExportActivity  extends TorActivity {
         TextView info = dialog.findViewById(R.id.info_label);
         info.setText(message);
 
-        WindowManager.LayoutParams params = dialog.getWindow().getAttributes();
-        params.width = ViewGroup.LayoutParams.MATCH_PARENT;
-        params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-        dialog.getWindow().setAttributes(params);
+        ViewerPresentation.placeDialog(dialog, crypto.crab.app.purl.ui.AppearanceActivity.isZorro(this)); // E draws archiving, its result and failure as a sheet, B as a centred card
         ScreenCapturePolicy.showDialog(dialog, this);
     }
 
+    /** A failed capture, export or import: the same dialog and Close, drawn as the designs' failure variant (no retry is offered). */
+    protected void createFailureDialog(final String message, final boolean exporting) {
+        createInfoDialog(message, true);
+        if (dialog != null) ViewerPresentation.showArchiveFailure(dialog.findViewById(R.id.main), message, exporting);
+    }
+
+    /**
+     * The archive export result: the same dialog and Close as {@link #createInfoDialog}, drawn as the designs' success/failure sheet. E's
+     * Open snapshot is an entry into the existing explicit "Open a saved snapshot" command (the same Activity entry Browse uses): it carries
+     * no file, URI or provider grant, and the person still chooses the file in the picker there.
+     */
+    protected void createResultDialog(final String message, final String path, final boolean success) {
+        createInfoDialog(message, true);
+        if (dialog == null) return;
+        ViewerPresentation.showResult(dialog.findViewById(R.id.main), message, path, success);
+        final View open = dialog.findViewById(R.id.info_open);
+        if (open != null) open.setOnClickListener(v -> {
+            resetDialog();
+            startActivity(new Intent(context, WebActivity.class));
+        });
+    }
+
+    private String savePreviewName;
     protected void resetDialog() {
+        savePreviewName = null;
         if (dialog != null) {
             dialog.dismiss();
             dialog = null;
@@ -366,7 +405,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
         if (destination == null || archiveDestroyed) {
             snapshotOwners.retire(pending.receipt); return;
         }
-        final var job = startArchiveJob(true);
+        final var job = startArchiveJob(true, pending.name);
         if (job == null) { snapshotOwners.retire(pending.receipt); return; }
         job.owners = snapshotOwners; job.exported = pending.receipt; job.name = pending.name; job.destination = destination;
         // Result delivery can precede resume. It grants no background provider open.
@@ -375,6 +414,8 @@ public abstract class WebViewExportActivity  extends TorActivity {
 
     /** Capture is the user's Save action. Only its sealed result can launch SAF. */
     protected final void captureArchiveForExport() {
+        final String suggestedName = savePreviewName; // the name the Save sheet showed; startArchiveJob may reset the dialog
+        savePreviewName = null;
         if (!permitsOnlineArchiveExport()) {
             Toast.makeText(context, R.string.i2p_archive_unavailable, Toast.LENGTH_LONG).show(); return;
         }
@@ -383,8 +424,9 @@ public abstract class WebViewExportActivity  extends TorActivity {
         }
         final var owners = snapshotOwners;
         if (owners == null) { Toast.makeText(context, R.string.archive_busy, Toast.LENGTH_LONG).show(); return; }
-        final var job = startArchiveJob(true); if (job == null) return;
-        exportAgain = false; job.owners = owners; job.name = getExportFileName(getWebView().getUrl(), "mht");
+        final String name = suggestedName != null ? suggestedName : getExportFileName(getWebView().getUrl(), "mht");
+        final var job = startArchiveJob(true, name); if (job == null) return;
+        exportAgain = false; job.owners = owners;
         try {
             job.owner = owners.reserveExport();
             if (!owners.prepareStage(job.owner)) throw new IOException("Archive preparation busy");
@@ -477,7 +519,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
                 ready.close(); activity.retirePendingExport(); job.discardStage();
                 if (activity.current(job)) activity.cancelArchiveJob(job);
                 if (!activity.archiveDestroyed && activity.archiveForeground && isSafeContext(activity.context))
-                    activity.createInfoDialog(activity.getString(R.string.archive_export_fail), true);
+                    activity.createFailureDialog(activity.getString(R.string.archive_export_fail), true);
             }
         }
     }
@@ -524,8 +566,8 @@ public abstract class WebViewExportActivity  extends TorActivity {
             if (!activity.archiveForeground) return; // Resume observes completion; never repeats the copy.
             if (!isSafeContext(activity.context)) { activity.cancelArchiveJob(job); return; }
             activity.archiveJob = null;
-            activity.createInfoDialog(activity.getString(job.importFailed ? R.string.archive_export_fail : R.string.processing_mht_ok,
-                    job.savedPath), true);
+            activity.createResultDialog(activity.getString(job.importFailed ? R.string.archive_export_fail : R.string.processing_mht_ok,
+                    job.savedPath), job.importFailed ? null : job.savedPath, !job.importFailed);
         }
     }
 
@@ -582,7 +624,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
                     Toast.LENGTH_LONG).show();
             return;
         }
-        final ArchiveJob job = startArchiveJob(false);
+        final ArchiveJob job = startArchiveJob(false, null);
         if (job == null) return;
         job.owners = owners;
         try {
@@ -638,7 +680,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
             if (job.importFailed || job.owners.failure(job.owner) != null) {
                 activity.archiveJob = null; activity.resetDialog();
                 if (activity.archiveForeground && isSafeContext(activity.context))
-                    activity.createInfoDialog(activity.getString(R.string.archive_import_failed), true);
+                    activity.createFailureDialog(activity.getString(R.string.archive_import_failed), false);
                 return;
             }
             final var ready = job.owners.ready(job.owner);

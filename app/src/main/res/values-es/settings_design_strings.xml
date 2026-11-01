@@ -1,0 +1,42 @@
+<resources>
+  <string name="settings_privacy_network">Privacidad y red</string>
+  <string name="settings_tor_title">Usar Tor en los visores</string>
+  <string name="settings_sharing_summary">Servidores para enviar y recibir en vivo</string>
+  <string name="settings_names_summary">Nombres locales guardados en este teléfono</string>
+  <string name="appearance_skin_title">Diseño</string>
+  <string name="appearance_skin_help">%1$s o %2$s. Cada diseño recuerda su propio modo claro u oscuro.</string>
+  <string name="appearance_mode_title">Tema</string>
+  <string name="settings_help_title">Ayuda e información</string>
+  <string name="settings_tor_short">Las páginas del visor pasan por Tor. Es más lento y algunos sitios bloquean Tor. No afecta a otras apps.</string>
+  <string name="settings_js_short">Los visores Tor e I2P siguen preguntando antes de ejecutar scripts.</string>
+  <string name="settings_js_ask_first">Los visores Tor e I2P preguntan primero; se recomienda dejarlo desactivado.</string>
+  <string name="settings_sb_short">Google Safe Browsing avisa de sitios inseguros. Su ruta de consulta no está verificada.</string>
+  <string name="settings_details">Detalles</string>
+  <string name="settings_hide_details">Ocultar</string>
+  <string name="settings_mode_system_named">Sistema, seguir el sistema</string>
+  <string name="settings_mode_light_named">Claro, siempre claro</string>
+  <string name="settings_mode_dark_named">Oscuro, siempre oscuro</string>
+  <string name="settings_state_expanded">Expandido</string>
+  <string name="settings_state_collapsed">Contraído</string>
+  <string name="appearance_system_short">Sistema</string>
+  <string name="appearance_light_short">Claro</string>
+  <string name="appearance_dark_short">Oscuro</string>
+  <string name="language_endonym_en">English</string>
+  <string name="language_endonym_cs">Čeština</string>
+  <string name="language_endonym_es">Español</string>
+  <string name="language_endonym_ru">Русский</string>
+  <plurals name="settings_names_count">
+    <item quantity="one">%d nombre, guardado en este teléfono</item>
+    <item quantity="many">%d de nombres, guardados en este teléfono</item>
+    <item quantity="other">%d nombres, guardados en este teléfono</item>
+  </plurals>
+  <string name="language_zorro_en">English (inglés)</string>
+  <string name="language_zorro_cs">Čeština (checo)</string>
+  <string name="language_zorro_es">Español</string>
+  <string name="language_zorro_ru">Русский (ruso)</string>
+  <string name="appearance_zorro_light_short">Papel</string>
+  <string name="appearance_zorro_light">Papel, claro fijo</string>
+  <string name="appearance_zorro_dark_short">Noche</string>
+  <string name="appearance_zorro_dark">Noche, oscuro fijo</string>
+  <string name="settings_sb_route_unverified">Su ruta de consulta no está verificada.</string>
+</resources>

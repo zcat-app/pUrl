@@ -1,0 +1,22 @@
+<resources>
+  <color name="zorro_mascot_line">#120D0E</color>
+  <color name="zorro_mascot_suit">#2B2530</color>
+  <color name="zorro_mascot_suit_shade">#1B171F</color>
+  <color name="zorro_mascot_sheen">#655A70</color>
+  <color name="zorro_mascot_glove">#3A333F</color>
+  <color name="zorro_mascot_skin">#EDBB8F</color>
+  <color name="zorro_mascot_skin_shade">#C98E63</color>
+  <color name="zorro_mascot_accent">#B5132F</color>
+  <color name="zorro_mascot_accent_dark">#7C0C20</color>
+  <color name="zorro_mascot_metal">#DCE1EA</color>
+  <color name="zorro_mascot_metal_shade">#9AA3B3</color>
+  <color name="zorro_mascot_gold">#E2A82E</color>
+  <color name="zorro_mascot_white">#FFFFFF</color>
+  <color name="zorro_mascot_parchment">#F6E6BE</color>
+  <color name="zorro_mascot_parchment_shade">#DCC48E</color>
+  <color name="zorro_mascot_burst">#F3CD5A</color>
+  <color name="zorro_mascot_burst_ring">#E2B13F</color>
+  <color name="zorro_mascot_burst_alert">#EDB65A</color>
+  <color name="zorro_mascot_burst_stop">#F59A7E</color>
+  <color name="zorro_mascot_burst_serious">#E6D3A8</color>
+</resources>

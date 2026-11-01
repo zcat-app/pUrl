@@ -25,7 +25,7 @@ public class WebConsoleRecycleAdapter extends RecyclerView.Adapter<WebConsoleRec
     public ConsoleLogViewHolder onCreateViewHolder(final ViewGroup parent, final int viewType) {
         // create a new view
         final var view = LayoutInflater.from(parent.getContext())
-                .inflate(layout.webview_console_item, parent, false);
+                .inflate(crypto.crab.app.purl.ui.AppearanceActivity.skinLayout(parent.getContext(), layout.webview_console_item), parent, false);
         return new ConsoleLogViewHolder(view);
     }
 
@@ -37,6 +37,8 @@ public class WebConsoleRecycleAdapter extends RecyclerView.Adapter<WebConsoleRec
 
         holder.timestamp.setText(consoleItem.timestamp);
         holder.message.setText(consoleItem.message);
+        // The template draws dividers between rows only; the last row has none (presentation only, rebound on every list change).
+        if (holder.divider != null) holder.divider.setVisibility(adapterPosition == items.size() - 1 ? android.view.View.GONE : android.view.View.VISIBLE);
     }
 
     @Override
@@ -48,11 +50,13 @@ public class WebConsoleRecycleAdapter extends RecyclerView.Adapter<WebConsoleRec
 
         public final TextView timestamp;
         public final TextView message;
+        public final android.view.View divider;
 
         public ConsoleLogViewHolder(@NonNull final View itemView) {
             super(itemView);
             this.timestamp = itemView.findViewById(id.timestamp);
             this.message = itemView.findViewById(id.message);
+            this.divider = itemView.findViewById(id.console_divider);
 
         }
     }

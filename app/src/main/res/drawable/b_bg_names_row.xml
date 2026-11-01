@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accepted-mapping row: the ListView's single-choice state arrives as "activated" (tonal fill + 2dp outline), otherwise a normal row. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_activated="true" android:drawable="@drawable/b_bg_selected_row" />
+    <item android:drawable="@drawable/b_bg_row" />
+</selector>

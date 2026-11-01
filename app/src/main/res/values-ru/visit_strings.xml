@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="visit_link_to_open">Ссылка для открытия</string>
+  <string name="visit_i2p_summary">Введите выше ссылку .i2p и откройте её. Запуск, загрузку и остановку выбираете вы.</string>
+  <string name="visit_i2p_row_description">Просмотр I2P: переводит к полю ссылки. Ничего не запускается, пока вы не откроете ссылку.</string>
+  <string name="visit_snapshot_summary">Файл MHT или HTML. Скрипты остаются выключены, ничего не загружается.</string>
+  <string name="visit_link_hint">Ссылка</string>
+  <string name="visit_notice">Введите URL и откройте его в просмотре. Действуют прежние правила маршрута и согласия.</string>
+  <string name="visit_route_note">Просмотр сохраняет этот маршрут; он не переключается и не меняет его. Ссылка .onion всегда идёт через Tor: если Tor ещё не включён и не запущен, сначала запрашивается подтверждение. Ссылка .i2p всегда открывается в просмотре I2P. Маршрут, выбранный выше, к ним не относится.</string>
+</resources>

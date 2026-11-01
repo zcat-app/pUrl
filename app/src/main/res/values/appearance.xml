@@ -1,0 +1,82 @@
+<resources>
+    <attr name="purlBackground" format="color"/>
+    <attr name="purlSurface" format="color"/>
+    <attr name="purlTonal" format="color"/>
+    <attr name="purlText" format="color"/>
+    <attr name="purlMuted" format="color"/>
+    <attr name="purlPrimary" format="color"/>
+    <attr name="purlOnPrimary" format="color"/>
+    <attr name="purlLink" format="color"/>
+    <attr name="purlOutline" format="color"/>
+    <attr name="purlDanger" format="color"/>
+    <attr name="purlSuccess" format="color"/>
+    <attr name="purlWarning" format="color"/>
+    <attr name="purlBrand" format="color"/>
+    <attr name="purlRadius" format="dimension"/>
+    <attr name="purlStroke" format="dimension"/>
+    <attr name="purlHeading" format="reference"/>
+    <style name="Purl.Heading" parent="TextAppearance.MaterialComponents.Headline6">
+        <item name="android:textColor">?attr/purlText</item><item name="android:textSize">22sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="Purl.Heading.Zorro" parent="Purl.Heading">
+        <item name="android:fontFamily">serif</item><item name="android:textStyle">bold|italic</item>
+    </style>
+    <style name="Purl.Button" parent="Widget.MaterialComponents.Button">
+        <item name="android:minHeight">48dp</item><item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item><item name="android:singleLine">false</item>
+        <item name="android:textColor">@color/appearance_button_text</item>
+        <item name="backgroundTint">@color/appearance_button_fill</item>
+        <item name="cornerRadius">?attr/purlRadius</item>
+    </style>
+    <style name="Purl.Dialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="colorSurface">?attr/purlSurface</item>
+        <item name="android:textColorPrimary">?attr/purlText</item>
+        <item name="android:textColorSecondary">?attr/purlMuted</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Purl.DialogAction</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Purl.DialogAction</item>
+    </style>
+    <!-- Plain Dialog windows are transparent; the B/E dialog layouts draw their own panel or sheet. -->
+    <style name="Purl.PlainDialog" parent="Theme.Material3.DayNight.Dialog">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+    </style>
+    <!-- Skin-composed decision dialogs: real AlertDialog buttons (primary filled, others outlined), skin title/panel. -->
+    <style name="B.Dialog" parent="Purl.Dialog">
+        <item name="android:windowBackground">@drawable/b_bg_dialog</item>
+        <item name="alertDialogStyle">@style/B.AlertStyle</item>
+        <item name="buttonBarPositiveButtonStyle">@style/B.DialogPrimary</item>
+        <item name="buttonBarNegativeButtonStyle">@style/B.DialogSecondary</item>
+        <item name="buttonBarNeutralButtonStyle">@style/B.DialogSecondary</item>
+    </style>
+    <style name="B.AlertStyle" parent="AlertDialog.AppCompat"><item name="android:layout">@layout/b_alert_dialog</item></style>
+    <style name="B.DialogPrimary" parent="B.Btn.Filled" />
+    <style name="B.DialogSecondary" parent="B.Btn.Outlined" />
+    <style name="E.Dialog" parent="Purl.Dialog">
+        
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="android:windowBackground">@drawable/e_bg_panel</item>
+        <item name="alertDialogStyle">@style/E.AlertStyle</item>
+        <item name="buttonBarPositiveButtonStyle">@style/E.DialogPrimary</item>
+        <item name="buttonBarNegativeButtonStyle">@style/E.DialogSecondary</item>
+        <item name="buttonBarNeutralButtonStyle">@style/E.DialogSecondary</item>
+    </style>
+    <style name="E.AlertStyle" parent="AlertDialog.AppCompat"><item name="android:layout">@layout/e_alert_dialog</item></style>
+    <style name="E.DialogPrimary" parent="E.Widget.Purl.Button" />
+    <style name="E.DialogSecondary" parent="E.Widget.Purl.Button.Outlined" />
+    <style name="Purl.DialogAction" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:minHeight">48dp</item><item name="android:textAllCaps">false</item>
+        <item name="android:textColor">?attr/purlLink</item>
+    </style>
+<style name="Purl.Task" parent="Purl.Button">
+<item name="backgroundTint">?attr/purlSurface</item><item name="android:textColor">?attr/purlText</item>
+<item name="strokeColor">?attr/purlOutline</item><item name="strokeWidth">2dp</item>
+<item name="android:gravity">start|center_vertical</item><item name="android:textSize">18sp</item>
+</style>    <style name="B.Dialog.Pinned" parent="B.Dialog"><item name="alertDialogStyle">@style/B.AlertStylePinned</item></style>
+    <style name="B.AlertStylePinned" parent="AlertDialog.AppCompat"><item name="android:layout">@layout/b_alert_dialog_pinned</item></style>
+    <style name="LibraryPinnedDialogsB"><item name="alertDialogTheme">@style/B.Dialog.Pinned</item><item name="materialAlertDialogTheme">@style/B.Dialog.Pinned</item></style>
+    <style name="LibraryPinnedDialogsE"><item name="alertDialogTheme">@style/E.Dialog.Pinned</item><item name="materialAlertDialogTheme">@style/E.Dialog.Pinned</item></style>
+    <style name="E.Dialog.Pinned" parent="E.Dialog"><item name="alertDialogStyle">@style/E.AlertStylePinned</item></style>
+    <style name="E.AlertStylePinned" parent="AlertDialog.AppCompat"><item name="android:layout">@layout/e_alert_dialog_pinned</item></style>
+</resources>

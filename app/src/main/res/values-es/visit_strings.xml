@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="visit_link_to_open">Enlace que abrir</string>
+  <string name="visit_i2p_summary">Introduce arriba un enlace .i2p y ábrelo. Tú eliges Iniciar, Cargar y Detener.</string>
+  <string name="visit_i2p_row_description">Visita I2P: pasa al campo del enlace. No se inicia nada hasta que abras el enlace.</string>
+  <string name="visit_snapshot_summary">Archivo MHT o HTML. Los scripts siguen desactivados y no se descarga nada.</string>
+  <string name="visit_link_hint">Enlace</string>
+  <string name="visit_notice">Introduce una URL y ábrela en el visor. Se mantienen las reglas de ruta y consentimiento.</string>
+  <string name="visit_route_note">El visor mantiene esta ruta; nunca cambia ni recurre a otra. Un enlace .onion siempre usa Tor: si Tor aún no está activado e iniciado, se te pide confirmar antes. Un enlace .i2p siempre se abre en la visita I2P. La ruta elegida arriba no se aplica a ninguno de los dos.</string>
+</resources>

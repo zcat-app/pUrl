@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zorro link-entry field: error (activated) uses the 3dp vermilion field box, focus a 3dp ring, otherwise a 2dp ink-soft outline. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_activated="true" android:drawable="@drawable/e_bg_field_error" />
+    <item android:state_focused="true">
+        <shape android:shape="rectangle"><solid android:color="@color/e_surface" /><stroke android:width="3dp" android:color="@color/e_focus_ring" /><corners android:radius="@dimen/e_radius_field" /></shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle"><solid android:color="@color/e_surface" /><stroke android:width="2dp" android:color="@color/e_outline" /><corners android:radius="@dimen/e_radius_field" /></shape>
+    </item>
+</selector>

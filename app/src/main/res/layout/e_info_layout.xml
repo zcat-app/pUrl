@@ -1,0 +1,3 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:padding="14dp" android:layout_marginTop="8dp">
+<TextView android:id="@+id/info_view" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="?attr/purlText" android:accessibilityLiveRegion="polite" android:text="@string/loading" />
+</LinearLayout>

@@ -65,9 +65,7 @@
         Hodnota:
     </string>
 
-    <string name="error_empty_url">
-        Chyba: Upravená adresa URL je prázdná. Vložte prosím adresu URL, která má být zkontrolována.
-    </string>
+    <string name="error_empty_url">Zadejte URL.</string>
 
     <string name="error_not_http">
         Chyba: URL musí být adresa protokolu http nebo https, aby bylo možné zobrazit náhled webové stránky.
@@ -98,12 +96,10 @@
     </string>
 
     <string name="purl_exit">
-        Exit
+        Ukončit
     </string>
 
-    <string name="no_parameters">
-        Nebyly nalezeny žádné parametry! Adresa URL vypadá čistě.
-    </string>
+    <string name="no_parameters">Žádné parametry. URL vypadá čistě.</string>
 
     <!-- USER GUIDE -->
     <string name="next">
@@ -415,18 +411,14 @@
     <string name="type">
         Typ:
     </string>
-    <string name="run">
-        Běh
-    </string>
+    <string name="run">Spustit</string>
     <string name="step">
         Krok
     </string>
     <string name="drop">
         Zahodit
     </string>
-    <string name="reload">
-        Obnovit
-    </string>
+    <string name="reload">Načíst</string>
     <string name="request">
         Žádost
     </string>
@@ -512,10 +504,11 @@
     <string name="tor_retry">Znovu ověřit připojení</string>
     <string name="load_page">Načíst stránku</string>
     <string name="tor_network_privacy_limits">Upozornění na DNS: pokyny stránky mohou použít resolver Androidu mimo Tor i při vypnutém JavaScriptu. Externí VPN může DNS chránit; pURL tuto relaci neověřilo. Směrování dotazů Bezpečného prohlížení nebylo ověřeno.</string>
+    <string name="tor_network_privacy_lead">Upozornění na DNS: pokyny stránky mohou použít resolver Androidu mimo Tor i při vypnutém JavaScriptu.</string>
     <string name="tor_javascript_warning_title">JavaScript s Torem</string>
     <string name="tor_javascript_warning">Pokud je JavaScript zapnutý, některá připojení stránky mohou obejít Tor a odhalit vaši IP adresu. Doporučujeme nechat JavaScript vypnutý. Zapnutí může pomoci funkčnosti stránek, ale snižuje ochranu. Vypnutý JavaScript nezaručuje anonymitu. Volba platí pouze pro tento prohlížeč.</string>
-    <string name="tor_javascript_choose_off">Nechat vypnutý (doporučeno)</string>
-    <string name="tor_javascript_continue">Pokračovat s JavaScriptem</string>
+    <string name="tor_javascript_choose_off">Zakázat</string>
+    <string name="tor_javascript_continue">Povolit</string>
     <string name="tor_javascript_reduced_protection">Snížená ochrana: JavaScript je zapnutý. Některá připojení stránky mohou obejít Tor a odhalit vaši IP adresu.</string>
     <string name="tor_javascript_off_notice">JavaScript je v tomto prohlížeči s Torem vypnutý (doporučeno). To nezaručuje anonymitu.</string>
     <string name="tor_javascript_review_choice">Změnit volbu JavaScriptu</string>
@@ -558,9 +551,9 @@
     <string name="tor_javascript_next_document">JavaScript se spustí s další stránkou nebo souborem, které v tomto prohlížeči otevřete, jakmile bude směrování přes Tor připravené. Aktuální stránka zůstává bez skriptů.</string>
     <string name="debug_prompt_title">Požadavek je stále pozastaven</string>
     <string name="debug_prompt_message">Tento požadavek je pozastaven déle než minutu:\n%1$s\nNeodešle se, dokud nerozhodnete.</string>
-    <string name="debug_prompt_keep">Čekat dál</string>
+    <string name="debug_prompt_keep">Čekat</string>
     <string name="debug_prompt_drop">Zahodit</string>
-    <string name="debug_prompt_run">Spustit vše, vypnout ladění</string>
+    <string name="debug_prompt_run">Spustit</string>
     <plurals name="debug_paused_head">
         <item quantity="one">%1$d pozastavený · další: %2$s</item>
         <item quantity="few">%1$d pozastavené · další: %2$s</item>
@@ -584,8 +577,8 @@
     <string name="archive_links_limited">Odkazy nejsou dostupné, protože stránka překračuje limity zpracování. Snímek lze nadále prohlížet.</string>
     <string name="archive_links_unavailable">Snímek lze prohlížet, ale jeho odkazy nelze spolehlivě určit.</string>
     <string name="archive_links_failed">Seznam odkazů se nepodařilo připravit. Žádný web nebyl otevřen.</string>
-    <string name="archive_online_question">Otevřít online?</string>
-    <string name="archive_open_online">Otevřít online</string>
+    <string name="archive_online_question">Online?</string>
+    <string name="archive_open_online">Online</string>
     <string name="archive_route_tor">Tor</string>
     <string name="archive_route_direct">Přímé spojení</string>
     <string name="archive_online_confirmation">%1$s\n\nTrasa: %2$s\n\nOtevře se živý web v jiném prohlížeči aplikace. Odešle se nový požadavek GET, případně i běžné cookies. Fragment adresy může být dostupný povoleným skriptům. Toto potvrzení nezaručuje bezpečnost ani anonymitu.</string>
@@ -773,10 +766,11 @@
     <string name="i2p_visit_five_minutes">Relace I2P vyprší nejpozději za pět minut.</string>
     <string name="i2p_visit_one_minute">Relace I2P vyprší nejpozději za minutu.</string>
     <string name="i2p_visit_privacy_limits">I2P nezaručuje anonymitu. Upozornění na DNS: při řízených testech použily pokyny stránky resolver Androidu mimo I2P s vypnutým i zapnutým JavaScriptem. Externí VPN může DNS chránit; pURL tuto relaci neověřilo. UDP, dotazy Bezpečného prohlížení, otisky a sdílené cookies zůstávají samostatnými omezeními.</string>
+    <string name="i2p_visit_privacy_lead">I2P nezaručuje anonymitu. Upozornění na DNS: při řízených testech použily pokyny stránky resolver Androidu mimo I2P s vypnutým i zapnutým JavaScriptem.</string>
     <string name="i2p_visit_details_text">Trasa: pevná I2P, bez náhrady přes běžný web nebo onion. VPN: viz síťové podrobnosti prohlížeče. Únik DNS: netestováno. Únik WebRTC: netestováno.\nSpuštění je výslovné, jen v popředí a na neměřené síti. Limit spuštění: 10 minut; použitelná relace: 30 minut od první úplné připravenosti prohlížeče; generace: 40 minut od potvrzeného spuštění. Směrové limity routeru: 64 KiB/s; společný rozpočet routeru a reseedu: 256 MiB; nejvýše 16 obsazených připojení. Jde o předběžné limity, nikoli záruky výkonu či anonymity. Generaci ukončí první platný limit.\nOnline stránku I2P můžete výslovně uložit do archivu. Otevření odkazu I2P z uloženého snímku vyžaduje potvrzení a samostatný online prohlížeč; samotný snímek zůstává offline. Přenesené bajty se započítávají po vstupu a výstupu kanálu; probíhající operace mohou bajtový limit překročit.</string>
     <string name="i2p_visit_ready">✓ Trasa I2P připravena</string>
     <string name="i2p_javascript_warning_title">JavaScript s I2P</string>
-    <string name="i2p_javascript_warning">JavaScript může zpřístupnit další síťové cesty prohlížeče a systému, identifikační údaje a otisky. Pro I2P doporučujeme ponechat jej vypnutý. Zapnutí platí jen pro tento prohlížeč a čeká na ověřenou trasu I2P a odstranění WebRTC při zahájení dokumentu. Vypnuté skripty nezaručují anonymitu. DNS podněty, Bezpečné prohlížení a další neověřené cesty zůstávají samostatnými omezeními.</string>
+    <string name="i2p_javascript_warning">JavaScript může zpřístupnit další síťové cesty prohlížeče a systému, identifikační údaje a otisky. Pro I2P doporučujeme ponechat JavaScript vypnutý. Zapnutí platí jen pro tento prohlížeč a čeká na ověřenou trasu I2P a odstranění WebRTC při zahájení dokumentu. Vypnuté skripty nezaručují anonymitu. DNS podněty, Bezpečné prohlížení a další neověřené cesty zůstávají samostatnými omezeními.</string>
     <string name="i2p_javascript_unavailable">JavaScript zůstává vypnutý: tento prohlížeč neumí odstranit WebRTC před spuštěním skriptů stránky.</string>
     <string name="i2p_javascript_reduced_protection">JavaScript je v tomto prohlížeči I2P zapnutý. Identifikační údaje a neověřené cesty prohlížeče či systému zůstávají možné.</string>
     <string name="i2p_javascript_off_notice">JavaScript je pro tento prohlížeč I2P vypnutý (doporučeno). To nezaručuje anonymitu.</string>
@@ -789,4 +783,99 @@
     <string name="i2p_bootstrap_http_refused">Bootstrap server požadavek odmítl. Později znovu zvolte Spustit.</string>
     <string name="i2p_visit_saved_state_unavailable">Uložený stav směrovače se nepodařilo bezpečně připravit. pURL neresetovalo identitu směrovače ani důvěryhodná jména. Trasa I2P není dostupná; žádný požadavek se neodešle znovu.</string>
     <string name="i2p_visit_identity_consent_required">Pro vytvoření první identity směrovače I2P zaškrtněte souhlas s identitou v dialogu Spustit. Směrovač nebyl spuštěn. Můžete znovu zvolit Spustit.</string>
+    <string name="viewer_state_blocked_title">Stránka je zablokována</string>
+    <string name="viewer_state_no_fallback">Žádný přímý záložní přenos neexistuje. Nebyl odeslán žádný požadavek na stránku.</string>
+    <string name="viewer_saved_page">Uložená stránka</string>
+    <string name="checklist_title">Kontroly trasy</string>
+    <string name="checklist_tor_service_ready">Služba Tor je připravena</string>
+    <string name="checklist_tor_service_starting">Služba Tor se spouští</string>
+    <string name="checklist_tor_service_failed">Služba Tor není připravena</string>
+    <string name="checklist_transport_ready">Ověřený přenos Tor</string>
+    <string name="checklist_transport_waiting">Přenos Tor ještě není ověřen</string>
+    <string name="checklist_transport_skipped">Přenos Tor nebyl zkontrolován</string>
+    <string name="checklist_route_ready">Trasa tohoto prohlížeče odpovídá</string>
+    <string name="checklist_route_waiting">Trasa tohoto prohlížeče není připravena</string>
+    <string name="checklist_route_failed">Trasa tohoto prohlížeče selhala</string>
+    <string name="checklist_route_skipped">Trasa tohoto prohlížeče nebyla zkontrolována</string>
+    <string name="checklist_state_done">hotovo</string>
+    <string name="checklist_state_pending">probíhá</string>
+    <string name="checklist_state_failed">selhalo</string>
+    <string name="checklist_state_none">nedosaženo</string>
+    <string name="checklist_i2p_worker">Soukromý pracovník I2P</string>
+    <string name="checklist_i2p_router">Stav směrovače</string>
+    <string name="checklist_i2p_names">Důvěryhodná jména</string>
+    <string name="checklist_i2p_bootstrap">Bootstrap a uzly</string>
+    <string name="checklist_i2p_client">Klient I2P</string>
+    <string name="checklist_i2p_tunnels">Tunely</string>
+    <string name="viewer_state_details_hint">Podrobnosti o trase, VPN a požadavcích tohoto prohlížeče.</string>
+    <string name="viewer_debug_pause_title">Pozastavit nové požadavky</string>
+    <string name="viewer_debug_pause_hint">Pozastavené požadavky čekají, dokud nerozhodnete. Uplynutí času je nikdy neodešle ani nezahodí.</string>
+    <string name="inspector_requests">Požadavky</string>
+    <string name="inspector_console">Konzole</string>
+    <string name="inspector_debugger">Ladění</string>
+    <string name="native_forms_lead">V tomto okně povolte prohlížeči odesílat formuláře při vypnutých skriptech.</string>
+    <string name="native_forms_fact_inspection">Těla požadavků a úspěšné odpovědi nelze kontrolovat a přesměrované požadavky se nepočítají.</string>
+    <string name="native_forms_fact_rules">Cookies a přesměrování používají běžná pravidla prohlížeče místo dodatečných omezení pURL.</string>
+    <string name="native_forms_fact_future">Povolí se pouze budoucí odeslání; žádný zablokovaný formulář se znovu neodešle.</string>
+    <string name="archive_recovery_not_shown">Uložená stránka se teď nezobrazuje. Můžete zobrazit místní snímek. Nic se znovu nenačte ani neodešle.</string>
+    <string name="archive_import_again_action">Importovat znovu</string>
+    <string name="debug_queue_next">Další</string>
+    <string name="archive_choose_file">Vybrat soubor snímku</string>
+    <string name="archive_import_limits">MHT/MHTML nejvýše 16 MiB; samostatné HTML nejvýše 2 MiB. Soubor se nejprve zkopíruje do soukromého úložiště.</string>
+    <string name="archive_import_tip">Tip</string>
+    <string name="archive_import_note">Archivy mohou obsahovat citlivé informace. Po znovuotevření zůstanou skripty vypnuté a nic se nestahuje.</string>
+    <string name="archive_import_entry_description">Vybrat soubor snímku. Otevřete snímek MHT/MHTML nebo samostatný HTML soubor. Skripty zůstanou vypnuté a chybějící zdroje se nestahují.</string>
+    <string name="native_forms_javascript_enable">Povolit</string>
+    <string name="js_choice_disable_description">Zakázat JavaScript</string>
+    <string name="js_recommend">Doporučujeme nechat JavaScript vypnutý.</string>
+    <string name="js_recommend_i2p">Pro I2P doporučujeme ponechat JavaScript vypnutý.</string>
+    <string name="archive_confirm_choice">Nová návštěva · zatím neotevřeno</string>
+    <string name="archive_confirm_destination">Cíl · %1$s</string>
+    <string name="step_oldest">Krok</string>
+    <string name="drop_oldest">Zahodit</string>
+    <string name="run_all">Spustit</string>
+    <string name="archive_import_title">Otevřít uložený snímek</string>
+    <string name="archive_import_title_short">Otevřít snímek</string>
+    <string name="archive_import_status">Offline · skripty vypnuty · žádné síťové zdroje</string>
+    <string name="consent_choice_viewer">Vaše volba · Jen tento prohlížeč</string>
+    <string name="consent_choice_forms">Vaše volba · Jen tento prohlížeč · skripty zůstanou vypnuté</string>
+    <string name="consent_choice_onion">Vaše volba · Jen tento prohlížeč · globální nastavení se nemění</string>
+    <string name="consent_choice_script">Vaše volba · Jen tento prohlížeč · nastavení celé aplikace se nemění</string>
+    <plurals name="viewer_requests_count">
+        <item quantity="one">%1$d požadavek</item>
+        <item quantity="few">%1$d požadavky</item>
+        <item quantity="many">%1$d požadavku</item>
+        <item quantity="other">%1$d požadavků</item>
+    </plurals>
+    <string name="debug_oldest_helper">Krok a Zahodit působí na nejstarší požadavek, ten z upozornění. Nic se neodešle ani nezahodí kvůli uplynulému času.</string>
+    <string name="archive_result_title">Uložit archiv MHT</string>
+    <string name="archive_result_done">Archivováno</string>
+    <string name="archive_result_failed">Nearchivováno</string>
+    <string name="archive_result_file">Uložený soubor</string>
+    <string name="archive_confirm_choice_i2p">I2P · zatím neotevřeno</string>
+    <string name="archive_links_why">Proč mohou být odkazy nedostupné</string>
+    <string name="archive_result_saved_title">Archiv uložen</string>
+    <string name="archive_result_not_saved_title">Archiv neuložen</string>
+    <string name="archive_progress_explain">Stránka se zachytí do souboru v tomto telefonu. Poté vyberete, kam ho uložit.</string>
+    <string name="archive_progress_note">Stránka se zachytí do souboru v tomto telefonu. Poté vyberete, kam ho uložit. Archivy mohou obsahovat citlivé informace.</string>
+    <string name="archive_progress_file">Soubor</string>
+    <string name="archive_failed_no_retry">Nic se neopakuje samo.</string>
+    <string name="archive_import_not_opened">Snímek nebyl otevřen</string>
+    <string name="archive_progress_a11y_export">Archivuji web, bez odhadu času</string>
+    <string name="archive_progress_a11y_import">Otevírání uloženého snímku, bez odhadu času</string>
+    <string name="js_compact_recommend">Raději vypnout.</string>
+    <string name="js_compact_risk_tor">Může odhalit IP.</string>
+    <string name="js_compact_risk_i2p">Může vás odhalit.</string>
+    <string name="js_compact_native_tor">Může odhalit IP.</string>
+    <string name="js_compact_native_i2p">Může vás odhalit.</string>
+    <string name="js_compact_native_direct">Spouští kód webu.</string>
+    <string name="js_details">Více</string>
+    <string name="js_scope">Jen zde</string>
+    <string name="js_title">JavaScript</string>
+    <string name="viewer_load_description">Načíst: zrušit čekající práci a znovu načíst stránku; formulář se neodešle</string>
+    <string name="viewer_step_description">Krok: odeslat nejstarší čekající požadavek nebo uvolnit odpověď</string>
+    <string name="viewer_drop_description">Zahodit nejstarší čekající požadavek nebo odpověď; odeslané nelze vzít zpět</string>
+    <string name="viewer_run_description">Spustit vše čekající a vypnout ladění</string>
+    <string name="js_scope_full">Jen toto okno</string>
+    <string name="archive_confirm_route">Trasa: %1$s</string>
 </resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/e_guide_page_routes" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<crypto.crab.app.purl.ui.ResponsiveIllustrationRow app:stackedProseBackground="@drawable/e_bg_bubble_banner_tip" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+<ImageView style="@style/E.Purl.Mascot" android:layout_width="@dimen/e_mascot" android:layout_height="@dimen/e_mascot" android:src="@drawable/e_mascot_calm" android:background="@drawable/e_deco_spot_calm" android:importantForAccessibility="no" />
+<TextView style="@style/E.Purl.Text.Bubble" android:background="@drawable/e_bg_bubble_tip" android:paddingStart="@dimen/e_bubble_pad_start" android:paddingEnd="@dimen/e_bubble_pad_end" android:paddingTop="12dp" android:paddingBottom="@dimen/e_bubble_pad_bottom" android:text="@string/guide_e2_intro" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_height="wrap_content" /></crypto.crab.app.purl.ui.ResponsiveIllustrationRow>
+<LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical" android:layout_marginTop="14dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+<TextView style="@style/E.Purl.Text.Caption" android:text="@string/guide_n1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
+<TextView style="@style/E.Purl.Text.Section" android:tag="guide_step" android:text="@string/guide_e2_s1_t" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_height="wrap_content" android:accessibilityHeading="true" /></LinearLayout>
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/guide_e2_s1_d" android:layout_marginTop="8dp" android:layout_width="match_parent" android:layout_height="wrap_content" /></LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical" android:layout_marginTop="14dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+<TextView style="@style/E.Purl.Text.Caption" android:text="@string/guide_n2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
+<TextView style="@style/E.Purl.Text.Section" android:tag="guide_step" android:text="@string/guide_e2_s2_t" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_height="wrap_content" android:accessibilityHeading="true" /></LinearLayout>
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/guide_e2_s2_d" android:layout_marginTop="8dp" android:layout_width="match_parent" android:layout_height="wrap_content" /></LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical" android:layout_marginTop="14dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+<TextView style="@style/E.Purl.Text.Caption" android:text="@string/guide_n3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
+<TextView style="@style/E.Purl.Text.Section" android:tag="guide_step" android:text="@string/guide_e2_s3_t" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_height="wrap_content" android:accessibilityHeading="true" /></LinearLayout>
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/guide_e2_s3_d" android:layout_marginTop="8dp" android:layout_width="match_parent" android:layout_height="wrap_content" /></LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical" android:layout_marginTop="14dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+<TextView style="@style/E.Purl.Text.Caption" android:text="@string/guide_n4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
+<TextView style="@style/E.Purl.Text.Section" android:tag="guide_step" android:text="@string/guide_e2_s4_t" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_height="wrap_content" android:accessibilityHeading="true" /></LinearLayout>
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/guide_e2_s4_d" android:layout_marginTop="8dp" android:layout_width="match_parent" android:layout_height="wrap_content" /></LinearLayout>
+<include layout="@layout/e_guide_dots" />
+<TextView style="@style/E.Purl.Text.Title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="26dp" android:text="@string/guide_more_detail" android:accessibilityHeading="true" />
+<include layout="@layout/e_guide_route_tasks" />
+<include layout="@layout/e_guide_dictionary" />
+</LinearLayout>

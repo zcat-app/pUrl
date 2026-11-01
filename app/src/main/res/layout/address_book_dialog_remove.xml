@@ -1,80 +1,11 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:padding="@dimen/general_10dp"
-    android:background="#9C602694">
-
-        <TextView
-            android:layout_marginTop="@dimen/general_4dp"
-            android:layout_marginBottom="@dimen/general_12dp"
-            android:id="@+id/address_remove_label"
-            android:text="@string/address_remove_label"
-            android:textSize="@dimen/general_18"
-            android:textAlignment="center"
-            android:textColor="@color/white"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <TextView
-            android:id="@+id/address_remove_error"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:padding="@dimen/general_10dp"
-            android:textColor="@color/white"
-            android:accessibilityLiveRegion="polite"
-            android:visibility="gone" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:weightSum="1">
-
-            <TextView
-                android:layout_weight="0.5"
-                android:layout_marginEnd="@dimen/general_4dp"
-                android:layout_marginBottom="@dimen/general_4dp"
-                android:layout_marginTop="@dimen/general_4dp"
-                android:paddingTop="@dimen/general_6dp"
-                android:paddingBottom="@dimen/general_6dp"
-                android:paddingStart="@dimen/general_10dp"
-                android:paddingEnd="@dimen/general_10dp"
-                android:layout_gravity="center_horizontal"
-                android:id="@+id/address_remove_yes"
-                android:textSize="@dimen/general_16"
-                android:text="@string/yes"
-                android:textStyle="bold"
-                android:textAlignment="center"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="@color/white"
-                android:background="@drawable/background_rounded_violet"
-                />
-
-            <TextView
-                android:layout_weight="0.5"
-                android:layout_marginStart="@dimen/general_4dp"
-                android:layout_marginBottom="@dimen/general_4dp"
-                android:layout_marginTop="@dimen/general_4dp"
-                android:paddingTop="@dimen/general_6dp"
-                android:paddingBottom="@dimen/general_6dp"
-                android:paddingStart="@dimen/general_10dp"
-                android:paddingEnd="@dimen/general_10dp"
-                android:layout_gravity="center_horizontal"
-                android:id="@+id/address_remove_no"
-                android:textSize="@dimen/general_16"
-                android:text="@string/no"
-                android:textStyle="bold"
-                android:textAlignment="center"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="@color/white"
-                android:background="@drawable/background_rounded_violet"
-                />
-
-        </LinearLayout>
-
-</LinearLayout>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none">
+<!-- A short screen at large text scrolls this dialog instead of squeezing its actions. -->
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/b_bg_dialog" android:padding="24dp">
+<TextView style="@style/B.Text.Headline" android:id="@+id/address_remove_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/address_dialog_remove" />
+<TextView style="@style/B.Text.Body" android:id="@+id/address_remove_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/address_remove_label" />
+<TextView style="@style/B.Text.Body" android:id="@+id/address_remove_error" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="@color/b_error" android:visibility="gone" android:accessibilityLiveRegion="polite" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:orientation="horizontal" android:gravity="end">
+<com.google.android.material.button.MaterialButton style="@style/B.Btn.Text" android:id="@+id/address_remove_no" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/no" />
+<com.google.android.material.button.MaterialButton style="@style/B.Btn.Danger" android:id="@+id/address_remove_yes" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/address_dialog_remove" />
+</LinearLayout></LinearLayout>
+</ScrollView>

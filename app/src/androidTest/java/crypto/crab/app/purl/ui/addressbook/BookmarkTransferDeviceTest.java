@@ -218,7 +218,7 @@ public class BookmarkTransferDeviceTest {
             }
             logApplyGeometry(scenario,"before-disabled-scroll");
             try{
-                onView(withId(R.id.transfer_apply)).perform(scrollTo()).check(matches(isDisplayed())).check(matches(not(isEnabled())));
+                onView(withId(R.id.transfer_apply)).perform(scrollWhenScrollable()).check(matches(isDisplayed())).check(matches(not(isEnabled())));
                 logApplyGeometry(scenario,"after-disabled-scroll");
             }catch(RuntimeException|Error failure){
                 try{logApplyGeometry(scenario,"failed-disabled-scroll");}
@@ -233,11 +233,22 @@ public class BookmarkTransferDeviceTest {
                 ((androidx.recyclerview.widget.LinearLayoutManager)list.getLayoutManager()).scrollToPositionWithOffset(0,0);
             });
             onView(allOf(withId(R.id.transfer_row_choice),withTagValue(equalTo(0)))).perform(scrollTo()).check(matches(isDisplayed())).perform(click());
-            onView(withId(R.id.transfer_apply)).perform(scrollTo()).check(matches(isDisplayed())).check(matches(isEnabled())).perform(click());
+            onView(withId(R.id.transfer_apply)).perform(scrollWhenScrollable()).check(matches(isDisplayed())).check(matches(isEnabled())).perform(click());
             awaitState(BookmarkTransferCoordinator.State.COMPLETE);
             assertEquals(1,owner.snapshot(token).added);assertEquals(a.name,UrlRecordDao.findByUrl(a.url).name);
             assertEquals(1,UrlRecordDao.findByUrl(a.url).timestamp);assertNull(UrlRecordDao.findByUrl(b.url));
         }finally{instrumentation.removeMonitor(monitor);SharedPreferencesUtils.setAppLanguage(context,oldLanguage);}
+    }
+    /** Clear pins Apply in a bar outside the ScrollView (always reachable); Zorro keeps it inside, where scrollTo applies. */
+    private static androidx.test.espresso.ViewAction scrollWhenScrollable(){
+        return new androidx.test.espresso.ViewAction(){
+            @Override public org.hamcrest.Matcher<android.view.View> getConstraints(){return org.hamcrest.Matchers.<android.view.View>any(android.view.View.class);}
+            @Override public String getDescription(){return "scroll to the view only when it is inside a ScrollView";}
+            @Override public void perform(androidx.test.espresso.UiController controller,android.view.View view){
+                for(android.view.ViewParent parent=view.getParent();parent!=null;parent=parent.getParent())
+                    if(parent instanceof android.widget.ScrollView){androidx.test.espresso.action.ViewActions.scrollTo().perform(controller,view);return;}
+            }
+        };
     }
     private void logApplyGeometry(ActivityScenario<BookmarkTransferActivity> scenario,String phase){
         BoundedActivityAction.onActivity(scenario,activity->{

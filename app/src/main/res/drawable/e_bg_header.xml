@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zorro title band: plain black band, crimson under-rule (brand) with a thin gold line. The tile
+     texture was removed from the bar after the round-2 review (it made the app bar heavy). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><solid android:color="@color/e_rule_gold" /></shape></item>
+    <item android:bottom="1.5dp"><shape><solid android:color="@color/e_header_rule" /></shape></item>
+    <item android:bottom="5dp"><shape><solid android:color="@color/e_header_band" /></shape></item>
+</layer-list>

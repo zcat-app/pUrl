@@ -1,0 +1,41 @@
+<resources>
+  <string name="settings_privacy_network">Privacy and network</string>
+  <string name="settings_tor_title">Use Tor for viewers</string>
+  <string name="settings_sharing_summary">Servers used for live Send and Receive</string>
+  <string name="settings_names_summary">Local names stored on this phone</string>
+  <string name="appearance_skin_title">Design</string>
+  <string name="appearance_skin_help">%1$s or %2$s. Each design remembers its own light or dark choice.</string>
+  <string name="appearance_mode_title">Theme</string>
+  <string name="settings_help_title">Help and info</string>
+  <string name="settings_tor_short">Viewer pages go through Tor. Slower, and some sites block Tor. Other apps are not affected.</string>
+  <string name="settings_js_short">Tor and I2P viewers still ask before scripts run.</string>
+  <string name="settings_js_ask_first">Tor and I2P viewers ask first, with off recommended.</string>
+  <string name="settings_sb_short">Google Safe Browsing warns about unsafe sites. Its lookup route is not verified.</string>
+  <string name="settings_details">Details</string>
+  <string name="settings_hide_details">Hide details</string>
+  <string name="settings_mode_system_named">System, follow system</string>
+  <string name="settings_mode_light_named">Light, fixed light</string>
+  <string name="settings_mode_dark_named">Dark, fixed dark</string>
+  <string name="settings_state_expanded">Expanded</string>
+  <string name="settings_state_collapsed">Collapsed</string>
+  <string name="appearance_system_short">System</string>
+  <string name="appearance_light_short">Light</string>
+  <string name="appearance_dark_short">Dark</string>
+  <string name="language_endonym_en">English</string>
+  <string name="language_endonym_cs">Čeština</string>
+  <string name="language_endonym_es">Español</string>
+  <string name="language_endonym_ru">Русский</string>
+  <plurals name="settings_names_count">
+    <item quantity="one">%d name, stored on this phone</item>
+    <item quantity="other">%d names, stored on this phone</item>
+  </plurals>
+  <string name="language_zorro_en">English</string>
+  <string name="language_zorro_cs">Čeština (Czech)</string>
+  <string name="language_zorro_es">Español (Spanish)</string>
+  <string name="language_zorro_ru">Русский (Russian)</string>
+  <string name="appearance_zorro_light_short">Paper</string>
+  <string name="appearance_zorro_light">Paper, fixed light</string>
+  <string name="appearance_zorro_dark_short">Night</string>
+  <string name="appearance_zorro_dark">Night, fixed dark</string>
+  <string name="settings_sb_route_unverified">Its lookup route is not verified.</string>
+</resources>

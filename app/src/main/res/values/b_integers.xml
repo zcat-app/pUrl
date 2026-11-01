@@ -1,0 +1,4 @@
+<resources>
+  <integer name="b_vis_phone">0</integer>
+  <integer name="b_vis_wide">2</integer>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <string name="forms_section_title">Формы</string>
+    <string name="forms_section_description">Отправляйте формы без скриптов.</string>
+    <string name="scripts_section_description">Запускает код этого сайта.</string>
+    <string name="forms_choice_intro">Скрипты выключены.</string>
+    <string name="viewer_action_enable">Включить</string>
+    <string name="viewer_action_disable">Выключить</string>
+    <string name="viewer_action_retry">Повторить</string>
+</resources>

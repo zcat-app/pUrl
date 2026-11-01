@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Visit route segment: the Tor mark, with its check badge only on the checked segment. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true" android:drawable="@drawable/b_ic_tor_on_s" />
+    <item android:drawable="@drawable/b_ic_tor_s" />
+</selector>

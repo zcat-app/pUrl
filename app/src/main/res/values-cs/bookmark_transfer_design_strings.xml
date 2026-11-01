@@ -1,0 +1,28 @@
+<resources>
+  <string name="transfer_card_export_title">Export</string>
+  <string name="transfer_card_export_body">Vytvoří jeden čitelný soubor JSON se všemi záložkami.</string>
+  <string name="transfer_card_import_title">Import</string>
+  <string name="transfer_card_import_body">Před jakoukoli změnou ukáže náhled, co by se přidalo.</string>
+  <string name="transfer_preview_title">Náhled importu</string>
+  <string name="transfer_tile_new">Nové</string>
+  <string name="transfer_tile_saved">Již uložené</string>
+  <string name="transfer_tile_conflict">Konflikty</string>
+  <string name="transfer_tile_duplicate">Shodné duplicity</string>
+  <string name="transfer_tile_ambiguous">Nejednoznačné řádky</string>
+  <string name="transfer_tile_invalid">Neplatné</string>
+  <string name="transfer_tile_ignored">Ignorovaná pole</string>
+  <string name="transfer_tile_selected">Vybraná přidání</string>
+  <string name="transfer_selected_line">Vybráno: %1$d z %2$d nových záložek</string>
+  <string name="transfer_default_name">Výchozí název: %1$s</string>
+  <string name="transfer_done">Zpět na uložené odkazy</string>
+  <string name="transfer_unavailable_now">Nedostupné, dokud se přenos nedokončí nebo nezruší.</string>
+  <string name="transfer_cancel_unavailable">Při použití importu už nelze zrušit.</string>
+  <string name="transfer_apply_unavailable">Nejdřív vyberte alespoň jednu novou záložku.</string>
+  <string name="transfer_label_done">Hotovo</string>
+  <string name="transfer_label_working">Probíhá</string>
+  <string name="transfer_label_notice">Pozor</string>
+  <string name="transfer_label_failed">Nelze dokončit</string>
+  <string name="transfer_row_time">Čas: %1$s\n%2$d\u00A0ms</string>
+  <string name="transfer_provider_note">Požadujeme místní úložiště; poskytovatelé dokumentů řídí svůj přístup k síti.</string>
+  <string name="transfer_label_ready">Připraveno k uložení</string>
+</resources>

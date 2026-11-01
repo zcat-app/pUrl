@@ -1,0 +1,60 @@
+package crypto.crab.app.purl.ui;
+
+import android.content.res.ColorStateList;
+import android.graphics.drawable.Drawable;
+import android.view.View;
+
+import com.google.android.material.button.MaterialButton;
+
+import crypto.crab.app.purl.R;
+
+/**
+ * The skins' disabled-action look for a control that already shows its own reason (B {@code Btn.Disabled}: own tokens, a 2dp
+ * boundary and a state icon; E: dashed outline and a state glyph). Appearance only: the enabled flag, id and click listener stay
+ * with the owner, which calls {@link #apply} after every {@code setEnabled}. Enabled restores the exact original look, so a state
+ * that turns on later (Raw page ready, Links index ready) never keeps a stale disabled paint.
+ */
+public final class DisabledActionStyle {
+    /** The one glyph per meaning of the E design: hourglass turns on later, lock is not available here, check is already done. */
+    public enum Kind { LATER, UNAVAILABLE, DONE }
+
+    private DisabledActionStyle() { }
+
+    public static void apply(View view, boolean zorro, Kind kind) {
+        if (!(view instanceof MaterialButton button)) return;
+        if (button.getTag(R.id.disabled_action_original) == null) button.setTag(R.id.disabled_action_original, new Object[] {
+                button.getBackground(), button.getStrokeWidth(), button.getIcon(), button.getBackgroundTintList(),
+                button.getTextColors(), button.getStrokeColor(), button.getIconTint()});
+        final Object[] original = (Object[]) button.getTag(R.id.disabled_action_original);
+        final var context = button.getContext();
+        if (button.isEnabled()) {
+            button.setBackground((Drawable) original[0]);
+            button.setBackgroundTintList((ColorStateList) original[3]);
+            button.setStrokeWidth((int) original[1]);
+            button.setStrokeColor((ColorStateList) original[5]);
+            button.setIcon((Drawable) original[2]);
+            button.setIconTint((ColorStateList) original[6]);
+            button.setTextColor((ColorStateList) original[4]);
+            return;
+        }
+        final int icon = zorro
+                ? (kind == Kind.LATER ? R.drawable.e_ic_wait : kind == Kind.DONE ? R.drawable.e_ic_check : R.drawable.e_ic_lock)
+                : (kind == Kind.LATER ? R.drawable.b_ic_hourglass : kind == Kind.DONE ? R.drawable.b_ic_check : R.drawable.b_ic_lock);
+        if (zorro) {
+            final int text = context.getColor(R.color.e_disabled_text);
+            button.setBackgroundTintList(null);
+            button.setBackgroundResource(R.drawable.e_bg_button_disabled);
+            button.setStrokeWidth(0);
+            button.setTextColor(text);
+            button.setIconTint(ColorStateList.valueOf(text));
+        } else {
+            final int text = context.getColor(R.color.b_on_disabled);
+            button.setBackgroundTintList(ColorStateList.valueOf(context.getColor(R.color.b_disabled_container)));
+            button.setStrokeColor(ColorStateList.valueOf(context.getColor(R.color.b_disabled_outline)));
+            button.setStrokeWidth(Math.round(2 * context.getResources().getDisplayMetrics().density));
+            button.setTextColor(text);
+            button.setIconTint(ColorStateList.valueOf(text));
+        }
+        button.setIcon(context.getDrawable(icon));
+    }
+}

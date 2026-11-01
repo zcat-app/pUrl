@@ -96,6 +96,17 @@ public final class I2pController {
         parentFacts = observed;
     }
 
+    /**
+     * Number of trusted names in the already-accepted local snapshot, or -1 (unknown) whenever that snapshot is not present, a read is
+     * in progress, the session has no revision to compare, or the naming revision changed since the read. Pure presentation value:
+     * no lookup, I/O, session open, preparation, mapping acceptance, route or native authority, and never a guess.
+     */
+    int cachedTrustedNameCount() {
+        requireMain();
+        return naming != null && namingStatus == I2pNamingStore.Status.PRESENT && !namingRead && namingSession != null
+                && namingSession.revision() == namingRevision ? naming.entries.size() : -1;
+    }
+
     record StartAuthority(I2pWriterOwnership.IdentityAdmission identity, I2pNamingStore.Status naming) { }
 
     /** One synchronously claimed local read spans both asynchronous observations. It is not a

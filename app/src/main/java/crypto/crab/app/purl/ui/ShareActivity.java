@@ -13,7 +13,7 @@ import androidx.appcompat.app.AppCompatActivity;
  * Activity to process URL obtained through 'share buttons' from social medias, websites, etc. and
  * pass it to {@link PurlActivity} for further interaction.
  */
-public class ShareActivity extends AppCompatActivity {
+public class ShareActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {

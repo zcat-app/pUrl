@@ -1308,7 +1308,7 @@ public class NativeFormForwardingTest {
             assertNotNull("The actual button must open its confirmation", dialog);
             assertTrue(dialog.isShowing());
         });
-        onView(withText(text("native_forms_warning"))).inRoot(isDialog()).check(matches(isDisplayed()));
+        onView(androidx.test.espresso.matcher.ViewMatchers.withContentDescription(text("native_forms_warning"))).inRoot(isDialog()).check(matches(isDisplayed()));
         onView(withId(android.R.id.button1)).inRoot(isDialog()).check(matches(isDisplayed()));
         onView(withId(android.R.id.button2)).inRoot(isDialog()).check(matches(isDisplayed()));
     }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Visit route segments (original browse screen): the chosen segment is a plain surface with a 2dp primary outline, not a tonal fill. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:state_checked="true" android:color="@color/b_surface" />
+  <item android:color="@android:color/transparent" />
+</selector>

@@ -187,6 +187,13 @@ and focused existing warning/presentation checks after zCat releases its exclusi
 build/emulator window. Do not start new VPN trials. Preserve the unbuilt pending
 extension in an ignored capsule and restore only its own unselected deltas.
 
+**Presentation-contract clarification (user-approved 2026-10-23, P-054; presentation only).** The viewer
+may show the Tor/I2P DNS-hint notice as one complete localized lead sentence with a direct disclosure
+into the existing Network details view, where the complete unchanged warning (DNS hints outside the
+route, scripts-off exposure, unverified external-VPN protection, Safe Browsing routing) is drawn and is
+the notice's full accessibility description. It keeps the notice's visibility rule, adds no protection
+claim, and changes no network, consent or routing behavior. See SPEC U-3 item 7.
+
 ## Complete selected scope
 
 1. **I2P debugger:** real STEP/DROP/RUN and debug off/on controls; admission-time

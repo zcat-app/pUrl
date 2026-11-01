@@ -8,7 +8,7 @@
     <string name="live_tor">Tor</string>
     <string name="live_direct">Přímo</string>
     <string name="live_tor_unavailable">Potvrzená trasa Tor není dostupná. Počkejte na připravenost a znovu potvrďte; přímé spojení ji nenahradí.</string>
-    <string name="live_bytes">%1$d bajtů</string>
+    <string name="live_bytes">%1$,d bajtů</string>
     <string name="live_code">Kód Wormhole</string>
     <string name="live_private">Tento nový kód soukromě sdělím zamýšlenému příteli.</string>
     <string name="live_origin">Tento kód jsem soukromě obdržel od zamýšleného odesílatele.</string>
@@ -34,4 +34,5 @@
     <string name="live_refused">Přijato místně, ale ověření obsahu selhalo. Náhled ani Ponechat nebyly povoleny.</string>
     <string name="live_tor_ready">Tor je připraven. Novou živou relaci spusťte potvrzením.</string>
     <string name="live_tor_wait">Tor se připravuje. Živá relace začne až po vašem potvrzení.</string>
+    <string name="live_subtitle">Magic Wormhole · oba účastníci aktivní</string>
 </resources>

@@ -1,0 +1,34 @@
+<resources>
+  <string name="design_home_subtitle">Limpiador de enlaces y visor privado</string>
+  <string name="design_paste_type">Pega o escribe un enlace</string>
+  <string name="design_https">https://</string>
+  <string name="design_check_clipboard">Revisar portapapeles</string>
+  <string name="design_clipboard_notice">pURL lee el portapapeles solo al pulsar Revisar portapapeles.</string>
+  <string name="design_offline_page">Página guardada, sin conexión</string>
+  <string name="design_posts_pages">Publicaciones y páginas</string>
+  <string name="design_send_receive">Enviar o recibir</string>
+  <string name="design_live_code">En directo, con un código</string>
+  <string name="design_privacy_settings">Tor, JavaScript, privacidad</string>
+  <string name="design_how_works">Cómo funciona pURL</string>
+  <string name="design_about_details">Versión, contacto, créditos</string>
+  <string name="design_main_nav">Navegación principal</string>
+  <string name="design_cleaned_link">Enlace limpio</string>
+  <string name="design_kept_initial">0 conservados</string>
+  <string name="design_dropped_initial">0 eliminados</string>
+  <string name="design_counts_initial">0 eliminados, 0 conservados</string>
+  <string name="design_copy">Copiar</string>
+  <string name="design_save">Guardar</string>
+  <string name="design_route">Ruta</string>
+  <string name="design_route_label">Ruta: %1$s</string>
+  <string name="design_route_scope_global">La ruta se aplica a futuras aperturas. Los visores actuales conservan su ruta fija.</string>
+  <string name="design_route_scope_visit">Elige la ruta para esta apertura. La preferencia global no cambia.</string>
+  <string name="design_original_toggle">Enlace original · mostrar cambios</string>
+  <string name="design_parameters">Parámetros</string>
+  <string name="design_parameter_hint">Activa para conservar un parámetro. Cada aparición se elige por separado.</string>
+  <string name="design_why_parameter">Explicar esta elección</string>
+  <string name="design_edit_result">Editar enlace limpio</string>
+  <string name="design_keep">Conservar</string>
+  <string name="design_drop">Eliminar</string>
+  <string name="design_position">%1$s · %2$d de %3$d</string>
+    <string name="design_position_e">%1$s %2$d de %3$d</string>
+</resources>

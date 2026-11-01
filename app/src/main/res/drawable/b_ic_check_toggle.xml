@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Clear segmented control: a check icon only on the checked segment (selection is never colour alone). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true" android:drawable="@drawable/b_ic_check_s" />
+    <item><shape><size android:width="18dp" android:height="18dp" /><solid android:color="#00000000" /></shape></item>
+</selector>

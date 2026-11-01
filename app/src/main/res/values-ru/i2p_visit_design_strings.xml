@@ -1,0 +1,23 @@
+<resources>
+    <string name="i2p_visit_start_title">Запустить I2P для этого посещения?</string>
+    <string name="i2p_visit_start_confirm">Запустить I2P</string>
+    <string name="i2p_visit_stop_title">Остановить I2P?</string>
+    <string name="i2p_visit_stop_confirm">Остановить I2P</string>
+    <string name="i2p_visit_start_kicker">Ваш выбор · Расходует трафик и заряд · пока ничего не загружается</string>
+    <string name="i2p_visit_stop_kicker">Ваш выбор · Затрагивает все окна этого поколения</string>
+    <string name="i2p_visit_names_hint">Локальный список имён; никогда не запускает I2P.</string>
+    <string name="i2p_visit_details_hint">Только I2P; без возврата к clearnet или onion. Лимиты, этап и трафик.</string>
+    <string name="checklist_i2p_stop_admission">Приём новых запросов закрыт</string>
+    <string name="checklist_i2p_stop_blocked">Завершение процесса или очистку нативного маршрута не удалось подтвердить</string>
+    <string name="checklist_i2p_stop_worker">Завершение процесса: пока не подтверждено</string>
+    <string name="checklist_i2p_stop_native">Очистка нативного маршрута: пока не подтверждена</string>
+    <string name="i2p_visit_stop_note">Оба шага подтверждаются вместе; отдельного отчёта о процессе или нативном маршруте нет. Загрузка остаётся заблокированной, пока не подтверждены оба. «Повторно проверить завершение» появляется, только если подтверждение заблокировано.</string>
+    <string name="i2p_visit_start_after_retirement">Запуск станет доступен после подтверждения завершения и очистки нативного маршрута.</string>
+    <string name="i2p_visit_blocked_title">Заблокировано</string>
+    <string name="i2p_visit_blocked_body">Восстановление заблокировано, пока остановка не подтверждена. Ничего не перезагружается и не повторяется.</string>
+    <string name="i2p_visit_traffic_inline">Последнее наблюдение: получено %1$s байт · отправлено %2$s · слотов пиров %3$d из %4$d</string>
+    <string name="i2p_visit_details_expanded">Развёрнуто</string>
+    <string name="i2p_visit_details_collapsed">Свёрнуто</string>
+    <string name="i2p_visit_destination_label">Назначение · %1$s</string>
+    <string name="i2p_visit_names_count">Доверенных имён: %1$d · локальный список; никогда не запускает I2P.</string>
+</resources>

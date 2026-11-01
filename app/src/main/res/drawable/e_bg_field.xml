@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sharing servers field box (the E text-input box): surface fill, 2dp ink stroke. Error uses e_bg_field_error. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/e_surface" />
+    <stroke android:width="2dp" android:color="@color/e_field_stroke" />
+    <corners android:radius="@dimen/e_radius_field" />
+</shape>

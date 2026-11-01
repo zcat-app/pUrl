@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sword-slash backdrop (decorative). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp" android:height="200dp"
+    android:viewportWidth="240" android:viewportHeight="200">
+    <path android:pathData="M40.00,190.00 Q89.95,109.68 120.00,20.00 Q77.29,103.72 40.00,190.00 Z" android:fillColor="@color/e_deco_speed" />
+    <path android:pathData="M86.00,190.00 Q135.95,109.68 166.00,20.00 Q123.29,103.72 86.00,190.00 Z" android:fillColor="@color/e_deco_speed" />
+    <path android:pathData="M132.00,190.00 Q181.95,109.68 212.00,20.00 Q169.29,103.72 132.00,190.00 Z" android:fillColor="@color/e_deco_speed" />
+</vector>

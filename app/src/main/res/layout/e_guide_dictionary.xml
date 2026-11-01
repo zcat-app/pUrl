@@ -1,0 +1,22 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/guide_trigger" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<LinearLayout style="@style/E.Purl.Panel"  android:orientation="vertical" android:layout_marginTop="4dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Section"  android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:text="@string/dictionary" android:accessibilityHeading="true" />
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/dictionary_description" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+</LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel"  android:orientation="vertical" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Section"  android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:text="1. Tor" android:accessibilityHeading="true" />
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/guide_dict_tor_intro" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/guide_dict_tor_scope" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/guide_dict_tor_note" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+</LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel"  android:orientation="vertical" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Section"  android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:text="2. URL" android:accessibilityHeading="true" />
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/url" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/url_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+</LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel"  android:orientation="vertical" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Section"  android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:text="@string/guide_dict_params" android:accessibilityHeading="true" />
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/url_parameters" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/url_parameters_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+</LinearLayout>
+</LinearLayout>

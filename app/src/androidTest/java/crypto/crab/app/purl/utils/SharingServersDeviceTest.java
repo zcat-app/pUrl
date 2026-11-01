@@ -20,7 +20,7 @@ import android.system.Os;
 import android.system.OsConstants;
 import android.view.View;
 import android.widget.EditText;
-import android.widget.RadioGroup;
+import android.widget.CompoundButton;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -52,6 +52,22 @@ import crypto.crab.app.purl.ui.SharingServersActivity;
 @RunWith(AndroidJUnit4.class)
 @IsolatedTorProbe
 public class SharingServersDeviceTest {
+    /** The checked mode radio in either skin (Zorro's group or Clear's two radios in their cards); 0 when none. */
+    private static int checkedMode(Activity activity) {
+        return ((CompoundButton) activity.findViewById(R.id.sharing_official)).isChecked() ? R.id.sharing_official
+                : ((CompoundButton) activity.findViewById(R.id.sharing_custom)).isChecked() ? R.id.sharing_custom : 0;
+    }
+
+    /** The visible error of a field in either skin: Clear's TextInputLayout error, or Zorro's Error row. Null when none is shown. */
+    private static CharSequence fieldError(Activity activity, int field) {
+        final int box = field == R.id.sharing_mailbox ? R.id.sharing_mailbox_layout : field == R.id.sharing_host ? R.id.sharing_host_layout : R.id.sharing_port_layout;
+        final View layout = activity.findViewById(box);
+        if (layout instanceof com.google.android.material.textfield.TextInputLayout til) return til.getError();
+        final int row = field == R.id.sharing_mailbox ? R.id.sharing_mailbox_error_row : field == R.id.sharing_host ? R.id.sharing_host_error_row : R.id.sharing_port_error_row;
+        final int text = field == R.id.sharing_mailbox ? R.id.sharing_mailbox_error : field == R.id.sharing_host ? R.id.sharing_host_error : R.id.sharing_port_error;
+        return activity.findViewById(row).getVisibility() == View.VISIBLE ? ((TextView) activity.findViewById(text)).getText() : null;
+    }
+
     private Context context; private File authority; private byte[] previous; private String language; private boolean tor, prepared;
     private final ArrayList<ActivityScenario<Activity>> scenarios = new ArrayList<>();
     private ActivityScenario<Activity> retiredSettingsParent;
@@ -116,7 +132,7 @@ public class SharingServersDeviceTest {
         draft(scenario, "WSS://MAIL.Example.:08443/session", "TRANSIT.Example.", "04001");
         assertTrue(read(scenario, activity -> ((TextView) activity.findViewById(R.id.sharing_effective)).getText().toString()).contains("wss://mail.example:8443/session"));
         assertFalse(authority.exists()); observeCanonicalSave(scenario, "before-physical-scroll-click");
-        try { onView(withId(R.id.sharing_save)).perform(scrollTo(), click()); }
+        try { onView(withId(R.id.sharing_save)).perform(revealSave(), click()); }
         catch (RuntimeException | Error failure) { observeCanonicalSave(scenario, "physical-scroll-click-failed"); throw failure; }
         finally { observeCanonicalSave(scenario, "after-physical-scroll-click"); }
         saved(scenario);
@@ -129,7 +145,7 @@ public class SharingServersDeviceTest {
         assertTrue(SharedPreferencesUtils.setSharingServerConfig(context, SharingServerConfig.official()));
         final var before = Files.readAllBytes(authority.toPath()); final var scenario = launch(SharingServersActivity.class); ready(scenario);
         draft(scenario, "wss://custom.example/v1", "transit.example", "0");
-        assertNotNull(read(scenario, activity -> ((EditText) activity.findViewById(R.id.sharing_port)).getError()));
+        assertNotNull(read(scenario, activity -> fieldError(activity, R.id.sharing_port)));
         assertFalse(read(scenario, activity -> activity.findViewById(R.id.sharing_save).isEnabled()));
         assertArrayEquals(before, Files.readAllBytes(authority.toPath()));
     }
@@ -146,18 +162,18 @@ public class SharingServersDeviceTest {
         final var scenario = launch(SharingServersActivity.class);
         await(() -> read(scenario, activity -> ((TextView) activity.findViewById(R.id.sharing_status)).getText().toString()).equals(context.getString(R.string.sharing_load_failed)), "Visible load refusal");
         assertArrayEquals(corrupt, Files.readAllBytes(authority.toPath()));
-        assertEquals(R.id.sharing_custom, (int) read(scenario, activity -> ((RadioGroup) activity.findViewById(R.id.sharing_mode)).getCheckedRadioButtonId()));
+        assertEquals(R.id.sharing_custom, (int) read(scenario, activity -> checkedMode(activity)));
     }
     @Test public void saveIoFailureIsVisibleAndKeepsThePreviousCompletePair() throws Exception {
         assertTrue(SharedPreferencesUtils.setSharingServerConfig(context, SharingServerConfig.official())); final var before = Files.readAllBytes(authority.toPath());
         final var pending = SharingServerStore.pending(authority); assertTrue(pending.mkdir()); Files.write(new File(pending, "blocker").toPath(), new byte[]{1});
         final var scenario = launch(SharingServersActivity.class); ready(scenario); draft(scenario, "wss://custom.example/v1", "file.example", "5001");
-        onView(withId(R.id.sharing_save)).perform(scrollTo(), click());
+        onView(withId(R.id.sharing_save)).perform(revealSave(), click());
         await(() -> read(scenario, activity -> ((TextView) activity.findViewById(R.id.sharing_status)).getText().toString()).equals(context.getString(R.string.sharing_save_failed)), "Visible failed save");
         assertArrayEquals(before, Files.readAllBytes(authority.toPath()));
         await(() -> !SharingServerSaveGate.isBusy(), "Actual failed IO worker retirement");
         Files.delete(new File(pending, "blocker").toPath()); Files.delete(pending.toPath());
-        onView(withId(R.id.sharing_save)).perform(scrollTo(), click()); saved(scenario);
+        onView(withId(R.id.sharing_save)).perform(revealSave(), click()); saved(scenario);
         assertEquals("file.example:5001", SharedPreferencesUtils.getSharingServerConfig(context).fileRelay().authority());
     }
     @Test public void recreationPreservesOnlyAnUnsavedDraftAndDoesNotReplaySave() throws Exception {
@@ -181,11 +197,19 @@ public class SharingServersDeviceTest {
                 assertEquals(profile.equals("large-landscape") ? android.content.res.Configuration.ORIENTATION_LANDSCAPE
                         : android.content.res.Configuration.ORIENTATION_PORTRAIT, activity.getResources().getConfiguration().orientation);
                 for (final int id : new int[]{R.id.sharing_mailbox_label, R.id.sharing_host_label, R.id.sharing_port_label,
-                        R.id.sharing_matching_help, R.id.sharing_roles_help, R.id.sharing_save, R.id.sharing_restore}) {
-                    final TextView text = activity.findViewById(id); assertTrue(text.getText().length() > 0);
+                        R.id.sharing_save, R.id.sharing_restore}) {
+                    final TextView text = activity.findViewById(id);
+                    if (text == null) continue; // Clear names its fields with TextInputLayout hints instead of label rows
+                    assertTrue(text.getText().length() > 0);
                     assertNull("Wrapping full labels", text.getEllipsize()); assertTrue(text.getMaxLines() > 1);
                 }
-                assertEquals(R.id.sharing_mailbox, ((TextView) activity.findViewById(R.id.sharing_mailbox_label)).getLabelFor());
+                for (int warning : new int[]{R.string.sharing_matching_help, R.string.sharing_roles_help}) {
+                    final TextView text = AppearanceTestViews.exactVisibleText(activity, warning);
+                    assertNull("Wrapping full warning", text.getEllipsize()); assertTrue(text.getMaxLines() > 1);
+                }
+                final TextView mailboxLabel = activity.findViewById(R.id.sharing_mailbox_label);
+                if (mailboxLabel != null) assertEquals(R.id.sharing_mailbox, mailboxLabel.getLabelFor());
+                else assertTrue(((com.google.android.material.textfield.TextInputLayout) activity.findViewById(R.id.sharing_mailbox_layout)).getHint().length() > 0);
             });
             try (final var evidence = new SaveEvidence(scenario, receipt, locale, authority)) {
             try {
@@ -201,7 +225,7 @@ public class SharingServersDeviceTest {
                 return insets != null && insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
             }), "Actual keyboard opens");
             evidence.capture("input-ready"); evidence.files("before-save");
-                onView(withId(R.id.sharing_save)).perform(scrollTo(), evidence.physicalClick());
+                onView(withId(R.id.sharing_save)).perform(revealSave(), evidence.physicalClick());
                 evidence.savedByDeadline();
             } catch (Exception | AssertionError failure) {
                 try { evidence.capture("failed-before-cleanup"); evidence.files("failed-before-cleanup"); }
@@ -313,11 +337,11 @@ public class SharingServersDeviceTest {
             put(item, "lifecycle", androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getLifecycleStageOf(activity).name());
             put(item, "finishing", activity.isFinishing()); put(item, "destroyed", activity.isDestroyed());
             put(item, "orientation", activity.getResources().getConfiguration().orientation); put(item, "font", activity.getResources().getConfiguration().fontScale);
-            put(item, "mode", ((RadioGroup) activity.findViewById(R.id.sharing_mode)).getCheckedRadioButtonId());
+            put(item, "mode", checkedMode(activity));
             for (final int id : new int[]{R.id.sharing_mailbox, R.id.sharing_host, R.id.sharing_port}) {
                 final EditText field = activity.findViewById(id); final var value = new org.json.JSONObject();
                 put(value, "text", field.getText().toString()); put(value, "enabled", field.isEnabled());
-                put(value, "error", field.getError() == null ? org.json.JSONObject.NULL : field.getError().toString()); put(item, Integer.toString(id), value);
+                put(value, "error", fieldError(activity, id) == null ? org.json.JSONObject.NULL : fieldError(activity, id).toString()); put(item, Integer.toString(id), value);
             }
             final View button = activity.findViewById(R.id.sharing_save); final var bounds = new android.graphics.Rect();
             final int[] location = new int[2]; button.getLocationOnScreen(location);
@@ -485,7 +509,7 @@ public class SharingServersDeviceTest {
         final var executor = (java.util.concurrent.ExecutorService) executorField.get(screen);
         final var deadline = new java.util.concurrent.atomic.AtomicLong();
         final var physical = click();
-        onView(withId(R.id.sharing_save)).perform(closeSoftKeyboard(), scrollTo(), new androidx.test.espresso.ViewAction() {
+        onView(withId(R.id.sharing_save)).perform(closeSoftKeyboard(), revealSave(), new androidx.test.espresso.ViewAction() {
             @Override public org.hamcrest.Matcher<View> getConstraints() { return physical.getConstraints(); }
             @Override public String getDescription() { return "Same physical Save; hold own gate release until real UI completion"; }
             @Override public void perform(androidx.test.espresso.UiController controller, View view) {
@@ -534,7 +558,7 @@ public class SharingServersDeviceTest {
             paste(scenario, R.id.sharing_mailbox, value);
             assertTrue(read(scenario, activity -> ((EditText) activity.findViewById(R.id.sharing_mailbox)).length()) > SharingServerConfig.MAILBOX_LIMIT);
             assertTrue(read(scenario, activity -> ((EditText) activity.findViewById(R.id.sharing_mailbox)).length()) <= SharingServerConfig.MAILBOX_LIMIT + 2);
-            assertNotNull(read(scenario, activity -> ((EditText) activity.findViewById(R.id.sharing_mailbox)).getError()));
+            assertNotNull(read(scenario, activity -> fieldError(activity, R.id.sharing_mailbox)));
             assertFalse(read(scenario, activity -> activity.findViewById(R.id.sharing_save).isEnabled()));
             assertArrayEquals(before, Files.readAllBytes(authority.toPath()));
         }
@@ -543,7 +567,7 @@ public class SharingServersDeviceTest {
             paste(scenario, R.id.sharing_host, value);
             assertTrue(read(scenario, activity -> ((EditText) activity.findViewById(R.id.sharing_host)).length()) > SharingServerConfig.FILE_HOST_LIMIT);
             assertTrue(read(scenario, activity -> ((EditText) activity.findViewById(R.id.sharing_host)).length()) <= SharingServerConfig.FILE_HOST_LIMIT + 2);
-            assertNotNull(read(scenario, activity -> ((EditText) activity.findViewById(R.id.sharing_host)).getError()));
+            assertNotNull(read(scenario, activity -> fieldError(activity, R.id.sharing_host)));
             assertFalse(read(scenario, activity -> activity.findViewById(R.id.sharing_save).isEnabled()));
             assertArrayEquals(before, Files.readAllBytes(authority.toPath()));
         }
@@ -555,13 +579,13 @@ public class SharingServersDeviceTest {
         for (final var value : new String[]{"4x001", "+4001", "4.001", "4001 ", "４００１"}) {
             paste(scenario, R.id.sharing_port, value);
             assertEquals(value, read(scenario, activity -> ((EditText) activity.findViewById(R.id.sharing_port)).getText().toString()));
-            assertNotNull(read(scenario, activity -> ((EditText) activity.findViewById(R.id.sharing_port)).getError()));
+            assertNotNull(read(scenario, activity -> fieldError(activity, R.id.sharing_port)));
             assertFalse(read(scenario, activity -> activity.findViewById(R.id.sharing_save).isEnabled()));
             assertArrayEquals(before, Files.readAllBytes(authority.toPath()));
         }
         paste(scenario, R.id.sharing_port, "0".repeat(10000) + "1");
         assertTrue(read(scenario, activity -> ((EditText) activity.findViewById(R.id.sharing_port)).length()) > SharingServerConfig.MAILBOX_LIMIT);
-        assertNotNull(read(scenario, activity -> ((EditText) activity.findViewById(R.id.sharing_port)).getError()));
+        assertNotNull(read(scenario, activity -> fieldError(activity, R.id.sharing_port)));
         assertFalse(read(scenario, activity -> activity.findViewById(R.id.sharing_save).isEnabled()));
         assertArrayEquals(before, Files.readAllBytes(authority.toPath()));
     }
@@ -588,7 +612,7 @@ public class SharingServersDeviceTest {
     private void paste(ActivityScenario<Activity> scenario, int id, String value) {
         BoundedActivityAction.onActivity(scenario, activity -> {
             final EditText field = activity.findViewById(id);
-            ((RadioGroup) activity.findViewById(R.id.sharing_mode)).check(R.id.sharing_custom);
+            ((CompoundButton) activity.findViewById(R.id.sharing_custom)).setChecked(true);
             field.requestFocus(); field.selectAll();
             final var clipboard = (android.content.ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
             if (!pasted) { previousClip = clipboard.getPrimaryClip(); pasted = true; }
@@ -617,7 +641,7 @@ public class SharingServersDeviceTest {
     }
     private static void draft(ActivityScenario<Activity> scenario, String url, String host, String port) {
         BoundedActivityAction.onActivity(scenario, activity -> {
-            ((RadioGroup) activity.findViewById(R.id.sharing_mode)).check(R.id.sharing_custom);
+            ((CompoundButton) activity.findViewById(R.id.sharing_custom)).setChecked(true);
             ((EditText) activity.findViewById(R.id.sharing_mailbox)).setText(url);
             ((EditText) activity.findViewById(R.id.sharing_host)).setText(host);
             ((EditText) activity.findViewById(R.id.sharing_port)).setText(port);
@@ -698,4 +722,16 @@ public class SharingServersDeviceTest {
         final var main = new Handler(Looper.getMainLooper()); final var task = new FutureTask<Void>(() -> { action.run(); return null; });
         assertTrue(main.post(task)); try { task.get(5, TimeUnit.SECONDS); } finally { task.cancel(false); main.removeCallbacks(task); }
     }
+    /** Clear pins Save unless a short window reparents it into the page; Zorro scrolls it. */
+    private static androidx.test.espresso.ViewAction revealSave() {
+        return new androidx.test.espresso.ViewAction() {
+            @Override public org.hamcrest.Matcher<View> getConstraints() { return org.hamcrest.Matchers.isA(View.class); }
+            @Override public String getDescription() { return "Reveal Save if it is outside the visible viewport"; }
+            @Override public void perform(androidx.test.espresso.UiController controller, View view) {
+                if (!androidx.test.espresso.matcher.ViewMatchers.isDisplayingAtLeast(90).matches(view))
+                    scrollTo().perform(controller, view);
+            }
+        };
+    }
+
 }

@@ -1,86 +1,16 @@
-<?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/main"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    app:layout_behavior="@string/appbar_scrolling_view_behavior"
-    android:background="@drawable/background">
-    <!--    android:theme="@style/AppTheme" -->
-
-
-        <LinearLayout
-            android:layout_above="@+id/close"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/background_violet"
-            android:padding="@dimen/general_4dp"
-            android:layout_margin="@dimen/general_10dp">
-
-            <RelativeLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="#954A1B4E">
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/dialog_console_log"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"/>
-
-<!--                <ScrollView-->
-<!--                    android:layout_width="match_parent"-->
-<!--                    android:layout_height="match_parent"-->
-<!--                    android:nestedScrollingEnabled="true">-->
-
-<!--                    <TextView-->
-<!--                        android:id="@+id/dialog_console_log"-->
-<!--                        android:layout_width="match_parent"-->
-<!--                        android:layout_height="wrap_content"-->
-<!--                        android:text=""-->
-<!--                        android:textColor="@color/cloud"-->
-<!--                        />-->
-
-<!--                </ScrollView>-->
-
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Console Log"
-                    android:layout_alignParentEnd="true"
-                    android:textColor="@color/cloud"
-                    android:textStyle="bold"
-                    android:layout_marginStart="@dimen/general_4dp"
-                    />
-
-            </RelativeLayout>
-
-
-        </LinearLayout>
-
-        <Button
-
-            android:id="@+id/close"
-            android:padding="@dimen/general_10dp"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:textSize="@dimen/general_14"
-            android:text="@string/close"
-            android:elevation="@dimen/general_16dp"
-            android:layout_gravity="center"
-            android:backgroundTint="@color/violet"
-            android:textColor="@color/sand"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:layout_marginStart="@dimen/general_10dp"
-            android:layout_marginEnd="@dimen/general_10dp"
-            android:layout_marginBottom="@dimen/general_10dp"
-            android:layout_alignParentBottom="true"
-            />
-
-
-</RelativeLayout>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/main" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="?attr/purlBackground">
+<!-- Clear's full console (viewer_console_full): back + title, the log in one card, Copy and Close (SPEC B-5a: the same Copy console log command both skins offer). -->
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="16dp">
+<ImageButton style="@style/B.IconBtn" android:id="@+id/console_back" android:src="@drawable/b_ic_arrow_back" app:tint="@color/b_on_surface_variant" android:contentDescription="@string/close" />
+<LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:orientation="vertical"><TextView style="@style/B.Text.AppTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/viewer_console_log" android:accessibilityHeading="true" /><TextView style="@style/B.Text.Secondary" android:id="@+id/console_subtitle" android:layout_width="match_parent" android:layout_height="wrap_content" /></LinearLayout>
+<ImageButton style="@style/B.IconBtn" android:id="@+id/console_copy" android:src="@drawable/b_ic_copy" app:tint="@color/b_on_surface_variant" android:contentDescription="@string/console_copy_description" android:tooltipText="@string/console_copy_description" />
+</LinearLayout>
+<FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+<com.google.android.material.card.MaterialCardView style="@style/B.Card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" app:contentPadding="0dp">
+<FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="16dp" android:paddingEnd="16dp">
+<androidx.recyclerview.widget.RecyclerView android:id="@+id/dialog_console_log" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="8dp" android:paddingBottom="8dp" android:clipToPadding="false" />
+<TextView style="@style/B.Text.Secondary" android:id="@+id/console_empty" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:padding="16dp" android:text="@string/console_empty" />
+</FrameLayout></com.google.android.material.card.MaterialCardView></FrameLayout>
+<View style="@style/B.Divider" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/b_surface_low" android:padding="16dp"><com.google.android.material.button.MaterialButton style="@style/B.Btn.Outlined" android:id="@+id/close" android:text="@string/close" android:layout_width="match_parent" android:layout_height="wrap_content" /></LinearLayout>
+</LinearLayout>

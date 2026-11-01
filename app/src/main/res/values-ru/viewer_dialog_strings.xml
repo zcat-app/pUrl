@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="save_sheet_title">Сохранить эту страницу</string>
+  <string name="save_note_address_b">Ссылка и заголовок страницы уже заполнены. Их можно изменить перед сохранением.</string>
+  <string name="save_note_address_e">Название и ссылка заполнены из этой страницы.</string>
+  <string name="save_note_archive_b">Сохраняет эту страницу, затем спрашивает, куда записать файл.</string>
+  <string name="save_note_archive_e">Затем выберите, куда сохранить файл.</string>
+  <string name="save_limit_b">Архивы могут содержать конфиденциальные данные. При повторном открытии скрипты остаются выключенными, ничего не загружается.</string>
+  <string name="save_limit_e">Архивы могут содержать конфиденциальные данные.</string>
+  <string name="save_limit_label">Ограничение</string>
+  <string name="save_archive_unavailable">Архив недоступен</string>
+  <string name="save_file_name_description">Предлагаемое имя файла: %1$s</string>
+  <string name="console_subtitle_tor">Просмотр через Tor · новые внизу</string>
+  <string name="console_subtitle_direct">Прямой просмотр · новые внизу</string>
+  <string name="console_subtitle_i2p">Просмотр через I2P · новые внизу</string>
+  <string name="console_empty">Сообщений консоли пока нет.</string>
+  <string name="console_copy_description">Копировать журнал консоли</string>
+  <string name="console_copy_clip_label">Журнал консоли pURL</string>
+  <string name="console_copied">Журнал консоли скопирован.</string>
+  <string name="console_copy_too_long">Журнал консоли слишком длинный для копирования (лимит 65 536 символов). Ничего не скопировано.</string>
+  <string name="console_copy_unconfirmed">Не удалось подтвердить копирование. Буфер обмена мог измениться или нет. Повторная попытка не выполнялась.</string>
+  <string name="console_copy_not_copied">Ничего не скопировано.</string>
+    <string name="viewer_route_name_tor">Просмотр через Tor</string>
+    <string name="viewer_route_name_direct">Прямой просмотр</string>
+    <string name="viewer_route_name_i2p">Просмотр через I2P</string>
+    <string name="onion_route_confirmation_body">Открыть этот адрес через Tor в этом просмотрщике? Общая настройка маршрута не изменится.</string>
+    <string name="onion_route_open_tor">Открыть через Tor</string>
+    <string name="onion_route_cancel_close">Отменить и закрыть просмотрщик</string>
+  <string name="debug_prompt_run_effect">Пуск снимает всё с паузы и выключает отладку.</string>
+  <string name="debug_prompt_drop_description">Отказ: отбросить этот запрос или ответ на паузе; отправленное не вернуть</string>
+</resources>

@@ -1,83 +1,33 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/main"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    app:layout_behavior="@string/appbar_scrolling_view_behavior"
-    android:background="#9C602694"
-    android:paddingStart="@dimen/general_5dp"
-    android:paddingEnd="@dimen/general_5dp">
-    <!--    android:theme="@style/AppTheme" -->
-
-    <TextView
-        android:layout_marginTop="@dimen/general_12dp"
-        android:layout_marginBottom="@dimen/general_12dp"
-        android:text="@string/dialog_add_info"
-        android:textSize="@dimen/general_18"
-        android:textAlignment="center"
-        android:textColor="@color/white"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
-
-
-    <Button
-        android:id="@+id/dialog_add_address_book"
-        android:padding="@dimen/general_10dp"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:textSize="@dimen/general_14"
-        android:text="@string/add_to_address_book"
-        android:elevation="@dimen/general_16dp"
-        android:backgroundTint="@color/violet"
-        android:textColor="@color/sand"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:layout_marginStart="@dimen/general_10dp"
-        android:layout_marginEnd="@dimen/general_10dp"
-        android:layout_marginTop="@dimen/general_10dp"
-        android:layout_marginBottom="@dimen/general_10dp"
-        />
-
-    <Button
-        android:id="@+id/dialog_add_archive_mht"
-        android:padding="@dimen/general_10dp"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:textSize="@dimen/general_14"
-        android:text="@string/add_to_mht_archive"
-        android:elevation="@dimen/general_16dp"
-        android:backgroundTint="@color/violet"
-        android:textColor="@color/sand"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:layout_marginStart="@dimen/general_10dp"
-        android:layout_marginEnd="@dimen/general_10dp"
-        android:layout_marginBottom="@dimen/general_10dp"
-        />
-
-
-    <Button
-        android:id="@+id/dialog_add_close"
-        android:padding="@dimen/general_10dp"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:textSize="@dimen/general_14"
-        android:text="@string/close"
-        android:elevation="@dimen/general_16dp"
-        android:backgroundTint="@color/violet"
-        android:textColor="@color/sand"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:layout_marginStart="@dimen/general_10dp"
-        android:layout_marginEnd="@dimen/general_10dp"
-        android:layout_marginBottom="@dimen/general_10dp"
-        />
-
-
+<!-- Clear's Save sheet (viewer_save): two action cards (icon tile, title, subtitle, chevron), the suggested file name, the archive note, and Close pinned under a divider. Large text or a 320x480 screen scrolls the body; Close stays in view (viewer_save font200). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/main" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/b_bg_sheet" android:paddingTop="12dp" android:paddingBottom="8dp">
+<View android:layout_width="40dp" android:layout_height="4dp" android:layout_gravity="center_horizontal" android:background="@drawable/b_bg_handle" android:importantForAccessibility="no" />
+<ScrollView android:id="@+id/save_sheet_scroll" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_weight="1" android:scrollbars="vertical" android:fadeScrollbars="false" android:requiresFadingEdge="vertical" android:fadingEdgeLength="24dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<TextView style="@style/B.Text.Headline" android:id="@+id/save_sheet_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="24dp" android:layout_marginEnd="24dp" android:layout_marginTop="12dp" android:text="@string/save_sheet_title" android:accessibilityHeading="true" />
+<crypto.crab.app.purl.ui.web.ViewerUrlTextView style="@style/B.Text.MonoSmall" android:id="@+id/save_sheet_url" android:scrollbars="vertical" android:fadeScrollbars="false" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="24dp" android:layout_marginEnd="24dp" android:layout_marginTop="4dp" android:textDirection="ltr"  />
+<com.google.android.material.card.MaterialCardView style="@style/B.Card" android:id="@+id/dialog_add_address_book" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="12dp" android:clickable="true" android:focusable="true" app:contentPadding="0dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="72dp" android:orientation="horizontal" android:gravity="center_vertical" android:padding="16dp">
+<FrameLayout android:tag="b_row_icon" android:layout_width="40dp" android:layout_height="40dp" android:layout_marginEnd="16dp" android:background="@drawable/b_bg_icon_tonal" android:backgroundTint="@color/b_primary_container"><ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:src="@drawable/b_ic_bookmark" app:tint="@color/b_on_primary_container" android:importantForAccessibility="no" /></FrameLayout>
+<LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"><TextView style="@style/B.Text.TitleSmall" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/add_to_address_book" android:hyphenationFrequency="normal" android:breakStrategy="high_quality" /><TextView style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/save_note_address_b" /></LinearLayout>
+<ImageView android:tag="b_row_icon" android:layout_width="24sp" android:layout_height="24sp" android:layout_marginStart="8dp" android:scaleType="fitCenter" android:src="@drawable/b_ic_chevron_right" app:tint="@color/b_on_surface_variant" android:importantForAccessibility="no" />
+</LinearLayout></com.google.android.material.card.MaterialCardView>
+<com.google.android.material.card.MaterialCardView style="@style/B.Card" android:id="@+id/dialog_add_archive_mht" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="12dp" android:clickable="true" android:focusable="true" app:contentPadding="0dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:orientation="horizontal" android:gravity="center_vertical">
+<FrameLayout android:tag="b_row_icon" android:layout_width="40dp" android:layout_height="40dp" android:layout_marginEnd="16dp" android:background="@drawable/b_bg_icon_tonal" android:backgroundTint="@color/b_primary_container"><ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:src="@drawable/b_ic_download" app:tint="@color/b_on_primary_container" android:importantForAccessibility="no" /></FrameLayout>
+<LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"><TextView style="@style/B.Text.TitleSmall" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/add_to_mht_archive" android:hyphenationFrequency="normal" android:breakStrategy="high_quality" /><TextView style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/save_note_archive_b" /></LinearLayout>
+<ImageView android:tag="b_row_icon" android:layout_width="24sp" android:layout_height="24sp" android:layout_marginStart="8dp" android:scaleType="fitCenter" android:src="@drawable/b_ic_chevron_right" app:tint="@color/b_on_surface_variant" android:importantForAccessibility="no" />
+</LinearLayout>
+<crypto.crab.app.purl.ui.web.ViewerUrlTextView style="@style/B.Text.MonoSmall" android:id="@+id/save_sheet_file_name" android:maxHeight="4000dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:padding="12dp" android:background="@drawable/b_bg_round12" android:backgroundTint="@color/b_surface_container" android:textDirection="ltr" />
+</LinearLayout></com.google.android.material.card.MaterialCardView>
+<LinearLayout android:id="@+id/save_sheet_limit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="12dp" android:padding="16dp" android:orientation="horizontal" android:gravity="top" android:background="@drawable/b_bg_round12" android:backgroundTint="@color/b_surface_container">
+<ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="12dp" android:src="@drawable/b_ic_info" app:tint="@color/b_on_surface_variant" android:importantForAccessibility="no" />
+<TextView style="@style/B.Text.Secondary" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/save_limit_b" /></LinearLayout>
+<LinearLayout android:id="@+id/dialog_archive_unavailable" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="12dp" android:padding="16dp" android:orientation="vertical" android:background="@drawable/b_bg_round12" android:backgroundTint="@color/b_error_container">
+<TextView style="@style/B.Text.TitleSmall" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/b_on_error_container" android:text="@string/save_archive_unavailable" />
+<TextView style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="@color/b_on_error_container" android:text="@string/i2p_archive_unavailable" /></LinearLayout>
+</LinearLayout>
+</ScrollView>
+<View style="@style/B.Divider" android:layout_marginTop="12dp" />
+<com.google.android.material.button.MaterialButton style="@style/B.Btn.Text" android:id="@+id/dialog_add_close" android:text="@string/close" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" />
 </LinearLayout>

@@ -1,0 +1,37 @@
+<resources>
+  <string name="library_limits">Ограничения</string>
+  <string name="library_decide">Решите: сохранить или удалить</string>
+  <string name="library_kept_items">Сохранённые элементы</string>
+  <string name="library_pinned_decide">Решите, что делать с ожидающим содержимым</string>
+  <string name="live_offer_title">Принять этот файл?</string>
+  <string name="live_pinned_offer">Решите по предложенному файлу</string>
+  <string name="library_item_title">%1$s № %2$d</string>
+  <string name="library_pending_item">Ожидающее содержимое</string>
+    <string name="library_choice_title">Что сохранить в pURL?</string>
+    <string name="library_choose_post_desc">Выберите текст и изображения для чистой публикации.</string>
+    <string name="library_choose_raw_desc">Сохраняет весь архив, включая скрытые или чувствительные данные.</string>
+    <string name="library_title_imported">Импортированный файл</string>
+    <string name="library_sub_pending">Ожидает · %1$s</string>
+    <string name="library_sub_choose">выберите, что сохранить</string>
+    <string name="library_stamp_pending">Ожидает</string>
+    <string name="library_title_received">Полученный файл</string>
+    <string name="library_storage_title">Хранилище</string>
+    <string name="live_title">Живая передача</string>
+    <string name="live_code_helper">Для этого поля не используются подсказки и автозаполнение.</string>
+    <string name="live_locked">Чтобы переключиться, завершите или отмените этот сеанс.</string>
+    <string name="live_route_line">Маршрут: %1$s</string>
+    <string name="library_kept_meter">Сохранено: %1$,d байт из 256 МиБ · %2$d из 128 элементов</string>
+    <string name="library_summary_text_only">Только текст</string>
+    <string name="library_summary_text_images">Текст · %1$s</string>
+    <plurals name="library_summary_images">
+    <item quantity="one">%d изображение</item>
+    <item quantity="few">%d изображения</item>
+    <item quantity="many">%d изображений</item>
+    <item quantity="other">%d изображения</item>
+  </plurals>
+    <string name="library_working_no_estimate">Время не оценивается. Новые операции недоступны, пока эта не завершится или не будет отменена.</string>
+    <string name="library_working_import_waits">Импорт включится, когда текущая работа завершится или будет отменена.</string>
+    <string name="library_meter_bytes">Сохранено байт: %1$,d из 256 МиБ</string>
+    <string name="library_meter_items">Сохранено элементов: %1$d из 128</string>
+    <string name="library_pending_bytes">Ожидает: %1$,d байт / 64 МиБ</string>
+</resources>

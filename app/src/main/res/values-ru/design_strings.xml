@@ -1,0 +1,34 @@
+<resources>
+  <string name="design_home_subtitle">Очистка ссылок и приватный просмотр</string>
+  <string name="design_paste_type">Вставьте или введите ссылку</string>
+  <string name="design_https">https://</string>
+  <string name="design_check_clipboard">Вставить из буфера</string>
+  <string name="design_clipboard_notice">pURL читает буфер только после нажатия «Вставить из буфера».</string>
+  <string name="design_offline_page">Сохранённая страница, офлайн</string>
+  <string name="design_posts_pages">Публикации и страницы</string>
+  <string name="design_send_receive">Отправить или получить</string>
+  <string name="design_live_code">В реальном времени, по коду</string>
+  <string name="design_privacy_settings">Tor, JavaScript, приватность</string>
+  <string name="design_how_works">Как работает pURL</string>
+  <string name="design_about_details">Версия, контакты, авторы</string>
+  <string name="design_main_nav">Основная навигация</string>
+  <string name="design_cleaned_link">Очищенная ссылка</string>
+  <string name="design_kept_initial">Оставлено: 0</string>
+  <string name="design_dropped_initial">Убрано: 0</string>
+  <string name="design_counts_initial">Убрано: 0, оставлено: 0</string>
+  <string name="design_copy">Копировать</string>
+  <string name="design_save">Сохранить</string>
+  <string name="design_route">Маршрут</string>
+  <string name="design_route_label">Маршрут: %1$s</string>
+  <string name="design_route_scope_global">Маршрут применяется к новым открытиям. Текущие окна сохраняют свой маршрут.</string>
+  <string name="design_route_scope_visit">Выберите маршрут для этого открытия. Общая настройка не изменится.</string>
+  <string name="design_original_toggle">Исходная ссылка · показать изменения</string>
+  <string name="design_parameters">Параметры</string>
+  <string name="design_parameter_hint">Включите, чтобы оставить параметр. Каждое вхождение выбирается отдельно.</string>
+  <string name="design_why_parameter">Объяснить выбор параметра</string>
+  <string name="design_edit_result">Изменить очищенную ссылку</string>
+  <string name="design_keep">Оставить</string>
+  <string name="design_drop">Убрать</string>
+  <string name="design_position">%1$s · %2$d из %3$d</string>
+    <string name="design_position_e">%1$s %2$d из %3$d</string>
+</resources>

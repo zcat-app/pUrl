@@ -1,0 +1,35 @@
+<resources>
+    <string name="rule_name_youtube" translatable="false">YouTube</string>
+    <string name="rule_name_youtu_be" translatable="false">youtu.be</string>
+    <string name="rule_name_all_internet" translatable="false">AllTheInternet</string>
+    <string name="rule_name_aol" translatable="false">AOL</string>
+    <string name="rule_name_archive" translatable="false">Internet Archive</string>
+    <string name="rule_name_ask" translatable="false">Ask.com</string>
+    <string name="rule_name_baidu" translatable="false">Baidu</string>
+    <string name="rule_name_base" translatable="false">BASE</string>
+    <string name="rule_name_bing" translatable="false">Bing</string>
+    <string name="rule_name_brave" translatable="false">Brave Search</string>
+    <string name="rule_name_centrum" translatable="false">Centrum</string>
+    <string name="rule_name_dogpile" translatable="false">Dogpile</string>
+    <string name="rule_name_duckduck" translatable="false">DuckDuckGo</string>
+    <string name="rule_name_ecosia" translatable="false">Ecosia</string>
+    <string name="rule_name_egerin" translatable="false">Egerin</string>
+    <string name="rule_name_fireball" translatable="false">Fireball</string>
+    <string name="rule_name_goo" translatable="false">goo</string>
+    <string name="rule_name_google" translatable="false">Google</string>
+    <string name="rule_name_lycos" translatable="false">Lycos</string>
+    <string name="rule_name_mojeek" translatable="false">Mojeek</string>
+    <string name="rule_name_naver" translatable="false">Naver</string>
+    <string name="rule_name_nate" translatable="false">Daum</string>
+    <string name="rule_name_quant" translatable="false">Qwant</string>
+    <string name="rule_name_rambler" translatable="false">Rambler</string>
+    <string name="rule_name_seznam" translatable="false">Seznam</string>
+    <string name="rule_name_sogou" translatable="false">Sogou</string>
+    <string name="rule_name_swisscows" translatable="false">Swisscows</string>
+    <string name="rule_name_yandex" translatable="false">Yandex</string>
+    <string name="rule_name_yahoo" translatable="false">Yahoo</string>
+    <string name="rule_name_youdao" translatable="false">Youdao</string>
+    <string name="rule_name_yep" translatable="false">Yep</string>
+    <string name="rule_name_webcrawler" translatable="false">WebCrawler</string>
+    <string name="rule_name_wolfram" translatable="false">Wolfram Alpha</string>
+</resources>

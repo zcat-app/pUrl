@@ -1,0 +1,32 @@
+<resources>
+  <string name="home_title">Limpia los enlaces antes de compartirlos</string>
+  <string name="home_sub">pURL quita los parámetros sobrantes de los enlaces. La limpieza ocurre en este teléfono; no se envía nada.</string>
+  <string name="manual_field">Enlace</string>
+  <string name="paste_clip">Pegar del portapapeles</string>
+  <string name="clip_note">pURL lee el portapapeles solo cuando tocas Pegar.</string>
+  <string name="home_ways">Limpiar enlaces de otras apps</string>
+  <string name="action_hide">Ocultar</string>
+  <string name="cd_hide_tips">Ocultar estos consejos</string>
+  <string name="way_share_t">Compartir con pURL</string>
+  <string name="way_share_d">En cualquier app, toca Compartir y elige pURL. El enlace se abre aquí para revisarlo.</string>
+  <string name="way_cut_t">Selecciona texto y elige «pURL - cut»</string>
+  <string name="way_cut_d">Copia un enlace limpio al portapapeles sin abrir pURL.</string>
+  <string name="way_edit_t">Selecciona texto y elige «pURL - edit»</string>
+  <string name="way_edit_d">Abre aquí el enlace seleccionado para revisar cada parámetro.</string>
+  <string name="way_receive_t">Recibir en vivo de un amigo</string>
+  <string name="way_receive_d">Ambos teléfonos abren pURL; escribes el código que te dicen. Se abre en Biblioteca.</string>
+  <string name="action_show">Mostrar</string>
+  <string name="b_check_parameters">Revisar parámetros</string>
+  <string name="home_how">Cómo funciona la limpieza</string>
+  <string name="step1_t">Añade un enlace</string>
+  <string name="step1_d">pURL enumera todos los parámetros después de ? (y después de # en los sitios donde importa), en orden.</string>
+  <string name="step2_t">Revisa lo que se conserva</string>
+  <string name="step2_d">Los parámetros empiezan eliminados, salvo los pocos que un sitio necesita, como el ID de un vídeo de YouTube o un término de búsqueda. Activa o desactiva cualquiera.</string>
+  <string name="step3_t">Usa el enlace limpio</string>
+  <string name="step3_d">Compártelo, cópialo, guárdalo o ábrelo en el visor. Deshacer retrocede hasta 20 pasos.</string>
+  <string name="home_clean_link">Limpiar enlace</string>
+  <string name="home_zorro_title">Limpiar un enlace</string>
+  <string name="home_too_long">Ese texto supera los %1$s caracteres, así que no se añadió. Tu texto actual no ha cambiado.</string>
+  <string name="home_clip_empty">El portapapeles no contiene texto que pegar. Tu texto actual no ha cambiado.</string>
+  <string name="home_about">Acerca de</string>
+</resources>

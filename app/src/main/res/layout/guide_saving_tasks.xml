@@ -1,0 +1,14 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<com.google.android.material.card.MaterialCardView style="@style/B.Card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:contentPadding="16dp"><LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<TextView style="@style/B.Text.TitleSmall" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_archive_t" android:accessibilityHeading="true" />
+<TextView style="@style/B.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/guide_archive_d" />
+</LinearLayout></com.google.android.material.card.MaterialCardView>
+<com.google.android.material.card.MaterialCardView style="@style/B.Card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:contentPadding="16dp"><LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<TextView style="@style/B.Text.TitleSmall" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_library_t" android:accessibilityHeading="true" />
+<TextView style="@style/B.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/guide_library_d" />
+</LinearLayout></com.google.android.material.card.MaterialCardView>
+<com.google.android.material.card.MaterialCardView style="@style/B.Card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:contentPadding="16dp"><LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<TextView style="@style/B.Text.TitleSmall" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_saved_t" android:accessibilityHeading="true" />
+<TextView style="@style/B.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/guide_saved_d" />
+</LinearLayout></com.google.android.material.card.MaterialCardView>
+</LinearLayout>

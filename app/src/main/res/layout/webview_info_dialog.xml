@@ -1,46 +1,11 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/main"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    app:layout_behavior="@string/appbar_scrolling_view_behavior"
-    android:background="#9C602694"
-    android:paddingStart="@dimen/general_5dp"
-    android:paddingEnd="@dimen/general_5dp">
-    <!--    android:theme="@style/AppTheme" -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/main" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/b_bg_dialog" android:padding="20dp">
+<ScrollView android:id="@+id/info_scroll" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_weight="1" android:scrollbars="vertical" android:fadeScrollbars="false" android:requiresFadingEdge="vertical" android:fadingEdgeLength="24dp">
+<!-- A short screen at large text scrolls this body; the actions below stay in view. -->
+<LinearLayout android:id="@+id/info_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
 
-    <TextView
-        android:layout_marginTop="@dimen/general_12dp"
-        android:layout_marginBottom="@dimen/general_12dp"
-        android:id="@+id/info_label"
-        android:text="@string/address_remove_label"
-        android:textSize="@dimen/general_18"
-        android:textAlignment="center"
-        android:textColor="@color/white"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
-
-    <Button
-        android:id="@+id/info_close"
-        android:padding="@dimen/general_10dp"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:textSize="@dimen/general_14"
-        android:text="@string/close"
-        android:elevation="@dimen/general_16dp"
-        android:backgroundTint="@color/violet"
-        android:textColor="@color/sand"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:layout_marginStart="@dimen/general_10dp"
-        android:layout_marginEnd="@dimen/general_10dp"
-        android:layout_marginBottom="@dimen/general_10dp"
-        android:visibility="gone"
-        />
-
-
+<ImageView android:id="@+id/info_head_icon" android:visibility="gone" android:layout_width="28dp" android:layout_height="28dp" android:layout_gravity="center_horizontal" android:layout_marginBottom="12dp" android:importantForAccessibility="no" /><TextView style="@style/B.Text.Headline" android:id="@+id/info_headline" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:hyphenationFrequency="full" android:breakStrategy="high_quality" android:accessibilityHeading="true" android:layout_marginBottom="8dp" /><TextView style="@style/B.Text.TitleSmall" android:id="@+id/info_title" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" android:accessibilityHeading="true" /><crypto.crab.app.purl.ui.web.ViewerWordRow android:id="@+id/info_status_band" android:visibility="gone" android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:minHeight="40dp" android:padding="10dp" android:background="@drawable/b_bg_round12" android:importantForAccessibility="no"><ImageView android:id="@+id/info_status_icon" android:layout_width="24dp" android:layout_height="24dp" android:importantForAccessibility="no" /><TextView style="@style/B.Text.Label" android:id="@+id/info_status_label" android:hyphenationFrequency="full" android:breakStrategy="high_quality" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="10dp" /></crypto.crab.app.purl.ui.web.ViewerWordRow><com.google.android.material.progressindicator.LinearProgressIndicator style="@style/B.Progress" android:id="@+id/info_progress" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:layout_marginBottom="12dp" android:indeterminate="true" app:trackStopIndicatorSize="0dp" app:indicatorTrackGapSize="0dp" /><TextView style="@style/B.Text.Body" android:id="@+id/info_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/address_remove_label" android:accessibilityLiveRegion="polite" /><TextView style="@style/B.Text.Label" android:id="@+id/info_path_label" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/archive_result_file"/><crypto.crab.app.purl.ui.web.ViewerUrlTextView android:maxHeight="4000dp" style="@style/B.Text.MonoSmall" android:id="@+id/info_path" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:padding="12dp" android:background="@drawable/b_bg_round12" android:backgroundTint="@color/b_surface_container" android:textIsSelectable="true" android:textDirection="ltr" android:importantForAccessibility="no" />
+<TextView style="@style/B.Text.Body" android:id="@+id/info_note" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" />
+</LinearLayout>
+</ScrollView>
+<crypto.crab.app.purl.ui.web.ViewerWordButton style="@style/B.Btn.Outlined" android:id="@+id/info_close" android:text="@string/close" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp"  />
 </LinearLayout>

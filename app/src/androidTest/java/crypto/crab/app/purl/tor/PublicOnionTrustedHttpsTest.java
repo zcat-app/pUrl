@@ -653,14 +653,9 @@ public class PublicOnionTrustedHttpsTest {
                 final boolean shown = viewerRead(activity -> {
                     final var confirmation = dialog(activity);
                     if (confirmation == null || !confirmation.isShowing()) return false;
-                    final TextView message = confirmation.findViewById(android.R.id.message);
-                    require(message != null && message.getText().toString().equals(
-                            activity.getString(R.string.onion_route_confirmation_message, destination)));
-                    final TextView title = confirmation.findViewById(androidx.appcompat.R.id.alertTitle);
-                    require(title != null && title.getText().toString().equals(
-                            activity.getString(R.string.onion_route_confirmation_title)));
-                    require(confirmation.getButton(DialogInterface.BUTTON_POSITIVE).getText().toString()
-                            .equals(activity.getString(R.string.onion_route_open)));
+                    // the exact destination, the required Tor route and both answers (P-054 cycle 8 composition; title included)
+                    final String missing = crypto.crab.app.purl.OnionDisclosure.problem(activity, confirmation, destination, false);
+                    require(missing == null || "destination not visible".equals(missing) || "answers not shown".equals(missing));
                     final WebView web = activity.findViewById(R.id.activity_web_view);
                     require(web != null && !web.getSettings().getJavaScriptEnabled() && web.getSettings().getBlockNetworkLoads());
                     require(!((TorActivity) activity).isTorEnabled && !SharedPreferencesUtils.isAppUseTor(app));

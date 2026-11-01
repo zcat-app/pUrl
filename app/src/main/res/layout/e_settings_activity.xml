@@ -1,0 +1,118 @@
+<?xml version='1.0' encoding='utf-8'?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:orientation="vertical" android:layout_height="match_parent" android:background="@color/e_paper" android:layout_width="match_parent" android:id="@+id/settings_root">
+  <LinearLayout android:orientation="horizontal" android:background="@drawable/e_bg_header" android:gravity="top" android:minHeight="60dp" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="4dp" android:paddingBottom="9dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+    <ImageButton style="@style/E.Purl.IconButton.Bar" android:id="@+id/back_arrow" android:src="@drawable/e_ic_arrow_back" android:contentDescription="@string/transfer_back" />
+    <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_marginEnd="8dp" android:minHeight="48dp" android:gravity="center_vertical" android:layout_height="wrap_content">
+      <TextView style="@style/E.Purl.Text.BarTitle" android:id="@+id/label" android:text="@string/purl_settings" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" />
+    </LinearLayout>
+  </LinearLayout>
+  <ScrollView android:fillViewport="true" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+    <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+      <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:paddingStart="@dimen/e_gutter" android:paddingEnd="@dimen/e_gutter" android:paddingTop="4dp" android:paddingBottom="32dp" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" app:layout_constraintWidth_max="@dimen/e_column_max" android:layout_height="wrap_content">
+        <LinearLayout android:orientation="vertical" style="@style/E.Purl.Panel" android:layout_marginTop="14dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+          <TextView style="@style/E.Purl.Text.Section" android:text="@string/settings_privacy_network" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" />
+          <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <LinearLayout android:orientation="horizontal" android:gravity="top" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+              <ImageView android:src="@drawable/e_ic_tor" android:layout_marginTop="12dp" android:layout_width="@dimen/e_icon_row" android:layout_height="@dimen/e_icon_row" android:importantForAccessibility="no" app:tint="@color/e_ink" />
+              <com.google.android.material.materialswitch.MaterialSwitch style="@style/E.Widget.Purl.Switch" android:id="@+id/tor_switch" android:text="@string/settings_tor_title" android:textSize="@dimen/e_type_body" android:textColor="@color/e_ink" android:fontFamily="sans-serif-medium" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="14dp" android:textStyle="bold" android:layout_height="wrap_content" />
+            </LinearLayout>
+            <TextView style="@style/E.Purl.Text.Small" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/e_ink_soft" android:paddingStart="38dp" android:layout_marginBottom="8dp" android:id="@+id/tor_switch_full" android:text="@string/enable_tor_description" />
+          </LinearLayout>
+          <View android:layout_width="match_parent" android:layout_height="1.5dp" android:background="@drawable/e_bg_divider" android:importantForAccessibility="no" android:layout_marginTop="4dp" android:layout_marginBottom="4dp" />
+          <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <LinearLayout android:orientation="horizontal" android:gravity="top" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+              <ImageView android:src="@drawable/e_ic_code" android:layout_marginTop="12dp" android:layout_width="@dimen/e_icon_row" android:layout_height="@dimen/e_icon_row" android:importantForAccessibility="no" app:tint="@color/e_ink" />
+              <com.google.android.material.materialswitch.MaterialSwitch style="@style/E.Widget.Purl.Switch" android:id="@+id/js_switch" android:text="@string/enable_javascript" android:textSize="@dimen/e_type_body" android:textColor="@color/e_ink" android:fontFamily="sans-serif-medium" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="14dp" android:textStyle="bold" android:layout_height="wrap_content" />
+            </LinearLayout>
+            <TextView style="@style/E.Purl.Text.Small" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/e_ink_soft" android:paddingStart="38dp" android:layout_marginBottom="8dp" android:id="@+id/js_switch_full" android:text="@string/enable_javascript_description" />
+          </LinearLayout>
+          <View android:layout_width="match_parent" android:layout_height="1.5dp" android:background="@drawable/e_bg_divider" android:importantForAccessibility="no" android:layout_marginTop="4dp" android:layout_marginBottom="4dp" />
+          <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <LinearLayout android:orientation="horizontal" android:gravity="top" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+              <ImageView android:src="@drawable/e_ic_globe" android:layout_marginTop="12dp" android:layout_width="@dimen/e_icon_row" android:layout_height="@dimen/e_icon_row" android:importantForAccessibility="no" app:tint="@color/e_ink" />
+              <com.google.android.material.materialswitch.MaterialSwitch style="@style/E.Widget.Purl.Switch" android:id="@+id/safe_browsing_switch" android:text="@string/enable_safe_browsing" android:textSize="@dimen/e_type_body" android:textColor="@color/e_ink" android:fontFamily="sans-serif-medium" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="14dp" android:textStyle="bold" android:layout_height="wrap_content" />
+            </LinearLayout>
+            <TextView style="@style/E.Purl.Text.Small" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/e_ink_soft" android:paddingStart="38dp" android:layout_marginBottom="8dp" android:id="@+id/safe_browsing_switch_full" android:text="@string/safe_browsing_description" />
+          </LinearLayout>
+          <View android:layout_width="match_parent" android:layout_height="1.5dp" android:background="@drawable/e_bg_divider" android:importantForAccessibility="no" android:layout_marginTop="4dp" android:layout_marginBottom="4dp" />
+          <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <LinearLayout android:orientation="horizontal" android:gravity="top" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+              <ImageView android:src="@drawable/e_ic_eye_off" android:layout_marginTop="12dp" android:layout_width="@dimen/e_icon_row" android:layout_height="@dimen/e_icon_row" android:importantForAccessibility="no" app:tint="@color/e_ink" />
+              <com.google.android.material.materialswitch.MaterialSwitch style="@style/E.Widget.Purl.Switch" android:id="@+id/screen_capture_switch" android:text="@string/screen_capture_title" android:textSize="@dimen/e_type_body" android:textColor="@color/e_ink" android:fontFamily="sans-serif-medium" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="14dp" android:textStyle="bold" android:layout_height="wrap_content" />
+            </LinearLayout>
+            <TextView style="@style/E.Purl.Text.Small" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/e_ink_soft" android:paddingStart="38dp" android:layout_marginBottom="8dp" android:id="@+id/screen_capture_description" android:text="@string/screen_capture_description" />
+            <TextView style="@style/E.Purl.Text.Small" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/e_ink_soft" android:paddingStart="38dp" android:layout_marginBottom="8dp" android:id="@+id/screen_capture_status" android:text="@string/screen_capture_saving" android:visibility="gone" android:accessibilityLiveRegion="polite" />
+          </LinearLayout>
+          <View android:layout_width="match_parent" android:layout_height="1.5dp" android:background="@drawable/e_bg_divider" android:importantForAccessibility="no" android:layout_marginTop="4dp" android:layout_marginBottom="4dp" />
+          <LinearLayout android:id="@+id/sharing_servers_open" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp" android:paddingBottom="10dp" android:clickable="true" android:focusable="true" android:minHeight="56dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+            <ImageView android:src="@drawable/e_ic_server" android:layout_marginTop="2dp" android:layout_width="@dimen/e_icon_row" android:layout_height="@dimen/e_icon_row" android:importantForAccessibility="no" app:tint="@color/e_ink" />
+            <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="14dp" android:layout_marginEnd="8dp" android:layout_height="wrap_content">
+              <TextView style="@style/E.Purl.Text.Body" android:text="@string/sharing_title" android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content" />
+              <TextView style="@style/E.Purl.Text.BodySoft" android:id="@+id/sharing_servers_summary" android:text="@string/settings_sharing_summary" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            </LinearLayout>
+            <ImageView android:src="@drawable/e_ic_chevron_right" android:layout_marginTop="2dp" android:layout_width="@dimen/e_icon_row" android:layout_height="@dimen/e_icon_row" android:importantForAccessibility="no" app:tint="@color/e_ink" />
+          </LinearLayout>
+          <LinearLayout android:id="@+id/i2p_names_open" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp" android:paddingBottom="10dp" android:clickable="true" android:focusable="true" android:minHeight="56dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+            <ImageView android:src="@drawable/e_ic_key" android:layout_marginTop="2dp" android:layout_width="@dimen/e_icon_row" android:layout_height="@dimen/e_icon_row" android:importantForAccessibility="no" app:tint="@color/e_ink" />
+            <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="14dp" android:layout_marginEnd="8dp" android:layout_height="wrap_content">
+              <TextView style="@style/E.Purl.Text.Body" android:text="@string/i2p_names_title" android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content" />
+              <TextView style="@style/E.Purl.Text.BodySoft" android:id="@+id/i2p_names_summary" android:text="@string/settings_names_summary" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            </LinearLayout>
+            <ImageView android:src="@drawable/e_ic_chevron_right" android:layout_marginTop="2dp" android:layout_width="@dimen/e_icon_row" android:layout_height="@dimen/e_icon_row" android:importantForAccessibility="no" app:tint="@color/e_ink" />
+          </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:orientation="vertical" style="@style/E.Purl.Panel" android:layout_marginTop="14dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+          <TextView style="@style/E.Purl.Text.Section" android:text="@string/appearance_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" />
+          <TextView style="@style/E.Purl.Text.Label" android:text="@string/language" android:layout_marginTop="10dp" android:layout_width="match_parent" android:layout_height="wrap_content" />
+          <TextView style="@style/E.Purl.Text.Small" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/e_ink_soft" android:paddingStart="0dp" android:layout_marginBottom="8dp" android:text="@string/language_description" />
+          <LinearLayout android:id="@+id/english" android:orientation="horizontal" android:gravity="center_vertical" android:clickable="true" android:focusable="true" android:minHeight="48dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <RadioButton style="@style/E.Widget.Purl.Radio" android:tag="language_radio" android:id="@+id/english_radio" android:text="@string/language_zorro_en" android:clickable="false" android:focusable="false" android:layout_width="match_parent" android:layout_height="wrap_content" />
+          </LinearLayout>
+          <LinearLayout android:id="@+id/czech" android:orientation="horizontal" android:gravity="center_vertical" android:clickable="true" android:focusable="true" android:minHeight="48dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <RadioButton style="@style/E.Widget.Purl.Radio" android:tag="language_radio" android:id="@+id/czech_radio" android:text="@string/language_zorro_cs" android:clickable="false" android:focusable="false" android:layout_width="match_parent" android:layout_height="wrap_content" />
+          </LinearLayout>
+          <LinearLayout android:id="@+id/spanish" android:orientation="horizontal" android:gravity="center_vertical" android:clickable="true" android:focusable="true" android:minHeight="48dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <RadioButton style="@style/E.Widget.Purl.Radio" android:tag="language_radio" android:id="@+id/spanish_radio" android:text="@string/language_zorro_es" android:clickable="false" android:focusable="false" android:layout_width="match_parent" android:layout_height="wrap_content" />
+          </LinearLayout>
+          <LinearLayout android:id="@+id/russian" android:orientation="horizontal" android:gravity="center_vertical" android:clickable="true" android:focusable="true" android:minHeight="48dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <RadioButton style="@style/E.Widget.Purl.Radio" android:tag="language_radio" android:id="@+id/russian_radio" android:text="@string/language_zorro_ru" android:clickable="false" android:focusable="false" android:layout_width="match_parent" android:layout_height="wrap_content" />
+          </LinearLayout>
+          <TextView style="@style/E.Purl.Text.Label" android:text="@string/appearance_skin_title" android:layout_marginTop="16dp" android:layout_width="match_parent" android:layout_height="wrap_content" />
+          <TextView style="@style/E.Purl.Text.Small" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/e_ink_soft" android:paddingStart="0dp" android:layout_marginBottom="8dp" android:id="@+id/appearance_skin_help_text" />
+          <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/appearance_skin" app:singleSelection="true" app:selectionRequired="true" android:contentDescription="@string/appearance_skin_title" android:layout_marginTop="8dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Toggle" android:id="@+id/skin_clear" android:text="@string/appearance_clear" android:contentDescription="@string/appearance_clear" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" app:icon="@drawable/e_ic_check_toggle" app:iconPadding="2dp" android:paddingStart="6dp" android:paddingEnd="6dp" />
+            <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Toggle" android:id="@+id/skin_zorro" android:text="@string/appearance_zorro" android:contentDescription="@string/appearance_zorro" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" app:icon="@drawable/e_ic_check_toggle" app:iconPadding="2dp" android:paddingStart="6dp" android:paddingEnd="6dp" />
+          </com.google.android.material.button.MaterialButtonToggleGroup>
+          <TextView style="@style/E.Purl.Text.Label" android:text="@string/appearance_mode_title" android:layout_marginTop="10dp" android:layout_width="match_parent" android:layout_height="wrap_content" />
+          <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/appearance_mode" app:singleSelection="true" app:selectionRequired="true" android:contentDescription="@string/appearance_mode_title" android:layout_marginTop="8dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Toggle" android:id="@+id/mode_system" android:text="@string/appearance_system_short" android:contentDescription="@string/settings_mode_system_named" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" app:icon="@drawable/e_ic_check_toggle" app:iconPadding="2dp" android:paddingStart="6dp" android:paddingEnd="6dp" />
+            <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Toggle" android:id="@+id/mode_light" android:text="@string/appearance_zorro_light_short" android:contentDescription="@string/appearance_zorro_light" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" app:icon="@drawable/e_ic_check_toggle" app:iconPadding="2dp" android:paddingStart="6dp" android:paddingEnd="6dp" />
+            <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Toggle" android:id="@+id/mode_dark" android:text="@string/appearance_zorro_dark_short" android:contentDescription="@string/appearance_zorro_dark" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" app:icon="@drawable/e_ic_check_toggle" app:iconPadding="2dp" android:paddingStart="6dp" android:paddingEnd="6dp" />
+          </com.google.android.material.button.MaterialButtonToggleGroup>
+          <TextView style="@style/E.Purl.Text.Small" android:id="@+id/appearance_status" android:textColor="@color/e_ink_soft" android:layout_marginTop="6dp" android:accessibilityLiveRegion="polite" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <LinearLayout android:orientation="vertical" style="@style/E.Purl.Panel" android:layout_marginTop="14dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+          <TextView style="@style/E.Purl.Text.Section" android:text="@string/settings_help_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" />
+          <LinearLayout android:id="@+id/guide" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp" android:paddingBottom="10dp" android:clickable="true" android:focusable="true" android:minHeight="56dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+            <ImageView android:src="@drawable/e_ic_book" android:layout_marginTop="2dp" android:layout_width="@dimen/e_icon_row" android:layout_height="@dimen/e_icon_row" android:importantForAccessibility="no" app:tint="@color/e_ink" />
+            <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="14dp" android:layout_marginEnd="8dp" android:layout_height="wrap_content">
+              <TextView style="@style/E.Purl.Text.Body" android:text="@string/purl_guide" android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content" />
+              <TextView style="@style/E.Purl.Text.BodySoft" android:text="@string/design_how_works" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            </LinearLayout>
+            <ImageView android:src="@drawable/e_ic_chevron_right" android:layout_marginTop="2dp" android:layout_width="@dimen/e_icon_row" android:layout_height="@dimen/e_icon_row" android:importantForAccessibility="no" app:tint="@color/e_ink" />
+          </LinearLayout>
+          <View android:layout_width="match_parent" android:layout_height="1.5dp" android:background="@drawable/e_bg_divider" android:importantForAccessibility="no" android:layout_marginTop="2dp" android:layout_marginBottom="2dp" />
+          <LinearLayout android:id="@+id/about" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp" android:paddingBottom="10dp" android:clickable="true" android:focusable="true" android:minHeight="56dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+            <ImageView android:src="@drawable/e_ic_info" android:layout_marginTop="2dp" android:layout_width="@dimen/e_icon_row" android:layout_height="@dimen/e_icon_row" android:importantForAccessibility="no" app:tint="@color/e_ink" />
+            <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="14dp" android:layout_marginEnd="8dp" android:layout_height="wrap_content">
+              <TextView style="@style/E.Purl.Text.Body" android:text="@string/purl_about" android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content" />
+              <TextView style="@style/E.Purl.Text.BodySoft" android:text="@string/design_about_details" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            </LinearLayout>
+            <ImageView android:src="@drawable/e_ic_chevron_right" android:layout_marginTop="2dp" android:layout_width="@dimen/e_icon_row" android:layout_height="@dimen/e_icon_row" android:importantForAccessibility="no" app:tint="@color/e_ink" />
+          </LinearLayout>
+          <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Text" android:id="@+id/exit" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/purl_exit" />
+        </LinearLayout>
+      </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+  </ScrollView>
+</LinearLayout>

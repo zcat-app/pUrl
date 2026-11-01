@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_version_format">Version %1$s</string>
+    <string name="about_version_unavailable">Version unavailable</string>
+    <string name="about_summary_clear">pURL removes extra parameters from links before you share or open them. It also keeps saved links, opens pages in a privacy-focused viewer and stores saved pages in a private library. There is no pURL server.</string>
+    <string name="about_summary_zorro">pURL removes query parameters from links before you share or open them. It also keeps an address book and opens pages in a viewer with a fixed Direct, Tor or I2P route. Cleaning and the address book stay on your device.</string>
+    <string name="about_tagline">Cuts link parameters</string>
+    <string name="about_what_it_does">What it does</string>
+    <string name="about_email">E-mail</string>
+    <string name="about_website">Website</string>
+    <string name="about_more_apps">More apps from the developer</string>
+    <string name="about_other_apps">Our other apps</string>
+    <string name="about_other_apps_detail">zCat and more, on Google Play</string>
+    <string name="about_apps_dialog_title">Apps from the developer</string>
+    <string name="about_credits_title">Credits and licences</string>
+    <string name="about_credits_heading">Credits</string>
+    <string name="about_credits_detail">Tor, I2P, Magic Wormhole and the other open-source parts pURL uses</string>
+    <string name="about_credits_body">Tor runs through the Guardian Project’s tor-android and jtorctl libraries. The I2P router, Magic Wormhole file transfer (a modified wormhole-william), Realm, libjpeg-turbo, OkHttp, Bouncy Castle, jsoup and Apache James mime4j are used under their own licences.</string>
+    <string name="about_twitter_name" translatable="false">Twitter</string>
+    <string name="about_app_zcat" translatable="false">zCat</string>
+    <string name="about_app_defi" translatable="false">DeFi Overview</string>
+    <string name="about_app_btc_maxi" translatable="false">BTC Maxi</string>
+    <string name="about_app_taprot" translatable="false">Taprot</string>
+    <string name="about_app_witcher" translatable="false">Witcher Fan</string>
+    <string name="about_app_symbol" translatable="false">Symbol Swap</string>
+    <string name="about_more_apps_detail" translatable="false">zCat, DeFi Overview, BTC Maxi, Taprot, Witcher Fan, Symbol Swap</string>
+    <string name="about_title">About</string>
+    <string name="about_user_guide">User guide</string>
+    <string name="about_notices_title">Licence notices</string>
+    <string name="about_notices_detail">Selected texts shipped inside this app</string>
+    <string name="about_notices_intro">These are selected licence and notice files for some components bundled in this app. The list is not exhaustive: it does not cover every bundled file or every component pURL uses.</string>
+    <string name="about_notice_expanded">Expanded</string>
+    <string name="about_notice_collapsed">Collapsed</string>
+    <string name="about_notice_action_expand">Expand</string>
+    <string name="about_notice_action_collapse">Collapse</string>
+    <string name="about_notice_unavailable">This notice could not be read.</string>
+    <string name="about_notices_none">None of the selected notice files is available in this build.</string>
+    <string name="about_notices_action">Licences</string>
+</resources>

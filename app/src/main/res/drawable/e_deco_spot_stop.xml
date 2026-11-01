@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stop spotlight: octagon (stop-sign shape), error-role tint. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:pathData="M81.43,10.26 L111.74,40.57 L111.74,83.43 L81.43,113.74 L38.57,113.74 L8.26,83.43 L8.26,40.57 L38.57,10.26 Z" android:fillColor="@color/e_mascot_burst_stop" android:strokeColor="@color/e_mascot_line" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M79.33,15.34 L106.66,42.67 L106.66,81.33 L79.33,108.66 L40.67,108.66 L13.34,81.33 L13.34,42.67 L40.67,15.34 Z" android:strokeColor="@color/e_mascot_line" android:strokeWidth="1.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

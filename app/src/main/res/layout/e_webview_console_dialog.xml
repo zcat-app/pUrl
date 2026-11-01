@@ -1,0 +1,13 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/main" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="?attr/purlBackground">
+<!-- Zorro's full console (viewer_console): masthead band with back, title and the route/order line, the log in one panel. The template's header Copy icon is drawn (SPEC B-5a, approved for both skins). -->
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/e_bg_header" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="4dp" android:paddingBottom="9dp">
+<ImageButton style="@style/E.Purl.IconButton.Bar" android:id="@+id/close" android:src="@drawable/e_ic_arrow_back" android:contentDescription="@string/close" />
+<LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:layout_marginEnd="8dp" android:minHeight="48dp" android:gravity="center_vertical" android:orientation="vertical"><TextView style="@style/E.Purl.Text.BarTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/viewer_console_log" android:accessibilityHeading="true" /><TextView style="@style/E.Purl.Text.Small" android:id="@+id/console_subtitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/e_on_header_band_soft" /></LinearLayout>
+<ImageButton style="@style/E.Purl.IconButton.Bar" android:id="@+id/console_copy" android:src="@drawable/e_ic_copy" android:contentDescription="@string/console_copy_description" android:tooltipText="@string/console_copy_description" android:layout_marginStart="8dp" />
+</LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_margin="16dp" android:orientation="vertical">
+<FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+<androidx.recyclerview.widget.RecyclerView android:id="@+id/dialog_console_log" android:layout_width="match_parent" android:layout_height="wrap_content" />
+<TextView style="@style/E.Purl.Text.Body" android:id="@+id/console_empty" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:padding="8dp" android:text="@string/console_empty" />
+</FrameLayout></LinearLayout>
+</LinearLayout>

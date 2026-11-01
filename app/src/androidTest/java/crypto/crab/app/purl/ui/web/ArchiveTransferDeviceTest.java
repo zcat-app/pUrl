@@ -188,8 +188,10 @@ public class ArchiveTransferDeviceTest {
                 beginExport(scenario);
                 deliver(scenario, true, Activity.RESULT_OK, Uri.fromFile(destination));
                 await(() -> read(scenario, this::currentJob) == null, "File export completed");
-                assertEquals(context.getString(R.string.processing_mht_ok, destination.getAbsolutePath()), read(scenario,
-                        a -> ((TextView) dialog(a).findViewById(R.id.info_label)).getText().toString()));
+                // The result presenter shows the saved path in its own well (info_path) below the message's lead-in (info_label); together they are the canonical message.
+                assertEquals(context.getString(R.string.processing_mht_ok, destination.getAbsolutePath()).trim().replaceAll("\\s+", " "), read(scenario,
+                        a -> (((TextView) dialog(a).findViewById(R.id.info_label)).getText() + " " + ((TextView) dialog(a).findViewById(R.id.info_path)).getText()).trim().replaceAll("\\s+", " ")));
+                assertEquals(destination.getAbsolutePath(), read(scenario, a -> ((TextView) dialog(a).findViewById(R.id.info_path)).getText().toString()));
                 assertTrue(new String(Files.readAllBytes(destination.toPath()), StandardCharsets.UTF_8).contains("multipart/related"));
                 File[] files = archiveDirectory().listFiles();
                 if (files != null) for (File file : files) if (file.isFile()) assertTrue("File export retains no private copy", originalExports.contains(file.getName()));
@@ -218,8 +220,11 @@ public class ArchiveTransferDeviceTest {
             deliver(scenario, true, Activity.RESULT_OK, ArchiveTransferProvider.uri("export"));
             await(() -> read(scenario, this::currentJob) == null, "Export completed");
             await(() -> call("status").getInt("closed") > closedBefore, "Destination closed");
-            String message = read(scenario, a -> ((TextView) dialog(a).findViewById(R.id.info_label)).getText().toString());
+            // The result presenter splits the canonical message: the lead-in in info_label, the saved path in its own well (info_path). A path the
+            // provider chose could appear in either view, so the privacy and identity assertions read BOTH (the whole message the person sees).
+            String message = read(scenario, a -> resultMessage(dialog(a)));
             assertFalse(message.contains("outside.mht"));
+            assertFalse("no provider-chosen path in the path well either", read(scenario, a -> ((TextView) dialog(a).findViewById(R.id.info_path)).getText().toString()).contains("outside.mht"));
             assertFalse(message.contains(context.getString(R.string.archive_export_fail)));
             File[] copies = archiveDirectory().listFiles();
             assertNotNull(copies);
@@ -384,6 +389,12 @@ public class ArchiveTransferDeviceTest {
             catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
         });
     }
+    /** Everything the result dialog shows about the outcome: the message view plus the saved-path well when it is visible. */
+    private static String resultMessage(android.app.Dialog dialog) {
+        final TextView label = dialog.findViewById(R.id.info_label), path = dialog.findViewById(R.id.info_path);
+        return (label.getText() + (path != null && path.getVisibility() == android.view.View.VISIBLE ? " " + path.getText() : "")).trim();
+    }
+
     private static String dialogText(ActivityScenario<WebActivity> scenario) {
         return read(scenario, a -> dialog(a) == null ? "" : ((TextView) dialog(a).findViewById(R.id.info_label)).getText().toString());
     }

@@ -1,0 +1,33 @@
+<resources>
+  <dimen name="e_type_display">30sp</dimen>
+  <dimen name="e_type_title">22sp</dimen>
+  <dimen name="e_type_section">19sp</dimen>
+  <dimen name="e_type_bar">22sp</dimen>
+  <dimen name="e_type_body">16sp</dimen>
+  <dimen name="e_type_small">14sp</dimen>
+  <dimen name="e_type_label">14sp</dimen>
+  <dimen name="e_type_mono">15sp</dimen>
+  <dimen name="e_type_button">16sp</dimen>
+  <dimen name="e_stroke_ink">2dp</dimen>
+  <dimen name="e_stroke_panel">2dp</dimen>
+  <dimen name="e_radius_panel">6dp</dimen>
+  <dimen name="e_radius_button">6dp</dimen>
+  <dimen name="e_radius_field">5dp</dimen>
+  <dimen name="e_panel_shadow">3dp</dimen>
+  <dimen name="e_stroke_selected">4dp</dimen>
+  <dimen name="e_panel_pad_end">20dp</dimen>
+  <dimen name="e_panel_pad_bottom">18dp</dimen>
+  <dimen name="e_bubble_pad_start">28dp</dimen>
+  <dimen name="e_bubble_pad_end">18dp</dimen>
+  <dimen name="e_bubble_pad_bottom">16dp</dimen>
+  <dimen name="e_mascot">64dp</dimen>
+  <dimen name="e_mascot_large">96dp</dimen>
+  <dimen name="e_mascot_small">48dp</dimen>
+  <dimen name="e_icon_inline">20sp</dimen>
+  <dimen name="e_icon_row">24sp</dimen>
+  <dimen name="e_icon_small">18sp</dimen>
+  <dimen name="e_icon_button">20sp</dimen>
+  <dimen name="e_gutter">16dp</dimen>
+  <dimen name="e_column_max">2000dp</dimen>
+  <dimen name="e_reading_max">640dp</dimen>
+</resources>

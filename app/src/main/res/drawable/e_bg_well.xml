@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Inset well for URLs / code: no shadow, soft fill, thin line. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/e_surface_alt" />
+    <stroke android:width="1.5dp" android:color="@color/e_outline_soft" />
+    <corners android:radius="5dp" />
+</shape>

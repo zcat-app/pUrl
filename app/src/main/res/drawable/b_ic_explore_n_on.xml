@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Selected navigation icon: primary pill + on-primary glyph in one drawable, so both scale together with text size. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="56sp" android:height="32sp">
+        <shape android:shape="rectangle"><solid android:color="@color/b_primary" /><corners android:radius="16sp" /></shape>
+    </item>
+    <item android:width="24sp" android:height="24sp" android:gravity="center">
+        <vector android:width="24sp" android:height="24sp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:fillColor="@color/b_on_primary" android:fillType="evenOdd" android:pathData="M12,10.9c-0.61,0 -1.1,0.49 -1.1,1.1s0.49,1.1 1.1,1.1c0.61,0 1.1,-0.49 1.1,-1.1s-0.49,-1.1 -1.1,-1.1zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM14.19,14.19L6,18l3.81,-8.19L18,6l-3.81,8.19z" />
+        </vector>
+    </item>
+</layer-list>

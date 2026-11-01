@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Activity-scoped Zorro disabled outline for the I2P names screen: the dashed boundary of e_bg_button_disabled WITHOUT its page fill,
+     drawn as the button's foreground so the MaterialButton keeps managing its own background (and its enabled colours) untouched. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android">
+    <shape>
+        <stroke android:width="2dp" android:color="@color/e_disabled_stroke" android:dashWidth="7dp" android:dashGap="5dp" />
+        <corners android:radius="@dimen/e_radius_button" />
+    </shape>
+</inset>

@@ -1,0 +1,36 @@
+<resources>
+  <string name="library_limits">Límites</string>
+  <string name="library_decide">Decida: conservar o eliminar</string>
+  <string name="library_kept_items">Elementos guardados</string>
+  <string name="library_pinned_decide">Decida sobre el contenido pendiente</string>
+  <string name="live_offer_title">¿Aceptar este archivo?</string>
+  <string name="live_pinned_offer">Decida sobre el archivo ofrecido</string>
+  <string name="library_item_title">%1$s n.º %2$d</string>
+  <string name="library_pending_item">Contenido pendiente</string>
+    <string name="library_choice_title">¿Qué debe conservar pURL?</string>
+    <string name="library_choose_post_desc">Elija texto e imágenes; pURL crea una publicación limpia con su selección.</string>
+    <string name="library_choose_raw_desc">Conserva todo el archivo, incluidos datos ocultos o sensibles.</string>
+    <string name="library_title_imported">Archivo importado</string>
+    <string name="library_sub_pending">Pendiente · %1$s</string>
+    <string name="library_sub_choose">elija qué conservar</string>
+    <string name="library_stamp_pending">Pendiente</string>
+    <string name="library_title_received">Archivo recibido</string>
+    <string name="library_storage_title">Almacenamiento</string>
+    <string name="live_title">Transferencia en vivo</string>
+    <string name="live_code_helper">No se usan sugerencias ni autocompletado en este campo.</string>
+    <string name="live_locked">Termine o cancele esta sesión para cambiar.</string>
+    <string name="live_route_line">Ruta: %1$s</string>
+    <string name="library_kept_meter">Conservado: %1$,d bytes de 256 MiB · %2$d de 128 elementos</string>
+    <string name="library_summary_text_only">Solo texto</string>
+    <string name="library_summary_text_images">Texto · %1$s</string>
+    <plurals name="library_summary_images">
+    <item quantity="one">%d imagen</item>
+    <item quantity="many">%d imágenes</item>
+    <item quantity="other">%d imágenes</item>
+  </plurals>
+    <string name="library_working_no_estimate">Sin estimación de tiempo. Las nuevas operaciones siguen bloqueadas hasta que esta termine o se cancele.</string>
+    <string name="library_working_import_waits">Importar se activa cuando el trabajo actual termine o se cancele.</string>
+    <string name="library_meter_bytes">Bytes conservados: %1$,d de 256 MiB</string>
+    <string name="library_meter_items">Elementos conservados: %1$d de 128</string>
+    <string name="library_pending_bytes">Pendiente: %1$,d bytes / 64 MiB</string>
+</resources>

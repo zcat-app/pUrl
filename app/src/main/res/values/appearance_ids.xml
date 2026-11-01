@@ -1,0 +1,13 @@
+<resources><item type="id" name="appearance_pending_notice"/><item type="id" name="appearance_status_inset"/><item type="id" name="appearance_skin"/><item type="id" name="appearance_mode"/><item type="id" name="appearance_status"/><item type="id" name="archive_child_direct"/><item type="id" name="archive_child_tor"/><item type="id" name="consent_body"/><item type="id" name="disabled_action_original"/>    <item type="id" name="archive_confirm_choice" />
+    <item type="id" name="archive_confirm_destination" />
+    <item type="id" name="archive_confirm_route" />
+    <item type="id" name="consent_choice_label" />
+    <item type="id" name="consent_details" />
+    <item type="id" name="consent_actions_divider" />
+    <item type="id" name="dialog_actions" />
+    <item type="id" name="consent_warning" />
+    <item type="id" name="onion_destination" />
+    <item type="id" name="onion_destination_url" />
+    <item type="id" name="onion_note" />
+    <item type="id" name="whole_words" />
+</resources>

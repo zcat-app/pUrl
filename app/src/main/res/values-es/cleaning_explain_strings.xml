@@ -1,0 +1,18 @@
+<resources>
+    <string name="design_explain_why_dropped">Por qué se elimina</string>
+    <string name="design_explain_why_kept">Por qué se conserva</string>
+    <string name="design_explain_title_dropped">¿Por qué se eliminó «%1$s»?</string>
+    <string name="design_explain_title_kept">¿Por qué se conservó «%1$s»?</string>
+    <string name="design_explain_fragment_title">Parámetros tras #</string>
+    <string name="design_explain_fragment_body">En %1$s, pURL también lee los parámetros después del signo #. En otros sitios, todo lo que sigue a # se conserva tal cual.</string>
+    <string name="design_explain_rules_title">Otras reglas integradas</string>
+    <string name="design_explain_rules_body">YouTube conserva v (el vídeo). Los buscadores como Google, Bing y DuckDuckGo conservan el término de búsqueda, por ejemplo q. Solo se conserva la primera aparición que coincide.</string>
+    <string name="design_explain_choice_title">Tu elección</string>
+    <string name="design_explain_choice_note">Tu elección solo afecta a este enlace. Deshacer recupera el estado anterior.</string>
+    <string name="design_explain_done">Hecho</string>
+    <string name="design_notice_nonhttp_title">No es un enlace web</string>
+    <string name="design_notice_direct_title">Cambiado directamente</string>
+    <string name="design_notice_history_title">Historial de deshacer</string>
+    <string name="design_edited_directly">Editado directamente</string>
+    <string name="design_explain_choice_keep">Conservar este parámetro</string>
+</resources>

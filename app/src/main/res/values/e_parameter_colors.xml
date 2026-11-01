@@ -1,0 +1,6 @@
+<resources>
+  <color name="e_parameter_kept_background">#E6F1E6</color>
+  <color name="e_parameter_dropped_background">#FAECE8</color>
+  <color name="e_parameter_kept_status">#14502E</color>
+  <color name="e_parameter_dropped_status">#761329</color>
+</resources>

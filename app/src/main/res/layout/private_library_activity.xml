@@ -1,14 +1,20 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/library_main" android:layout_width="match_parent"
-    android:layout_height="match_parent" android:orientation="vertical"
-    android:background="@drawable/background" android:importantForAutofill="noExcludeDescendants">
-    <TextView android:id="@+id/library_title" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:padding="12dp" android:textSize="22sp"
-        android:textStyle="bold" android:textColor="@color/cloud" android:text="@string/library_title"/>
-    <androidx.recyclerview.widget.RecyclerView android:id="@+id/library_rows"
-        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:clipToPadding="false" android:padding="12dp"/>
-    <Button android:id="@+id/library_back" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/library_back"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:id="@+id/library_main">
+  <include layout="@layout/b_part_rail_library" />
+  <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="@dimen/b_gutter" android:paddingEnd="4dp">
+      <ImageButton style="@style/B.IconBtn" android:id="@+id/library_back" android:src="@drawable/b_ic_arrow_back" app:tint="@color/b_on_surface_variant" android:contentDescription="@string/library_back" />
+      <TextView style="@style/B.Text.AppTitle" android:id="@+id/library_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/appearance_library" android:accessibilityHeading="true" />
+      <ImageButton style="@style/B.IconBtn" android:id="@+id/design_settings" android:src="@drawable/b_ic_settings" app:tint="@color/b_on_surface_variant" android:contentDescription="@string/purl_settings" android:visibility="@integer/b_vis_phone" />
+    </LinearLayout>
+    <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+      <LinearLayout android:id="@+id/library_column" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" app:layout_constraintWidth_max="@dimen/b_column_max" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" android:paddingStart="@dimen/b_gutter" android:paddingEnd="@dimen/b_gutter">
+<androidx.recyclerview.widget.RecyclerView android:id="@+id/library_rows" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:clipToPadding="false" android:paddingBottom="24dp" />
+      </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+    <androidx.constraintlayout.widget.ConstraintLayout android:id="@+id/library_pinned_bar" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/b_surface_low" android:paddingStart="@dimen/b_gutter" android:paddingEnd="@dimen/b_gutter" android:paddingTop="8dp" android:paddingBottom="8dp">
+      <TextView style="@style/B.Text.Secondary" android:id="@+id/library_pinned_title" android:layout_width="0dp" android:layout_height="wrap_content" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" android:accessibilityLiveRegion="polite" />
+      <androidx.constraintlayout.helper.widget.Flow android:id="@+id/library_pinned_flow" android:layout_width="0dp" android:layout_height="wrap_content" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toBottomOf="@id/library_pinned_title" app:flow_wrapMode="chain" app:flow_horizontalStyle="packed" app:flow_horizontalBias="0" app:flow_firstHorizontalStyle="packed" app:flow_firstHorizontalBias="0" app:flow_lastHorizontalStyle="packed" app:flow_lastHorizontalBias="0" app:flow_horizontalGap="8dp" app:flow_verticalGap="4dp" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+    <include layout="@layout/b_part_bar_library" />
+  </LinearLayout>
 </LinearLayout>

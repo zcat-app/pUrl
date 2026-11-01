@@ -91,6 +91,11 @@ public final class I2pNamingStore implements Closeable {
         } catch (IOException failure) { uncertain = true; return state(Status.UNAVAILABLE, null, null); }
     }
 
+    /** A valid candidate with byte-identical contents is refused without a new trust decision. */
+    static final class UnchangedCandidate extends IOException {
+        UnchangedCandidate() { super("Unchanged naming candidate"); }
+    }
+
     /** Pure candidate validation; duplicate names are rejected before a Map could hide them.
      * Caller must show the exact old/new entries and obtain the applicable Add/Replace/Delete consent.
      */
@@ -104,7 +109,7 @@ public final class I2pNamingStore implements Closeable {
         final var proposed = I2pNamingCodec.snapshot(generation + 1, entries);
         if (previous.snapshot != null && Arrays.equals(previous.disk.current,
                 I2pNamingCodec.encode(I2pNamingCodec.snapshot(generation, proposed.entries))))
-            throw new IOException("Unchanged naming candidate");
+            throw new UnchangedCandidate();
         return new Candidate(previous, proposed, I2pNamingCodec.encode(proposed));
     }
 

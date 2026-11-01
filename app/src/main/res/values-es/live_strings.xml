@@ -8,7 +8,7 @@
     <string name="live_tor">Tor</string>
     <string name="live_direct">Directo</string>
     <string name="live_tor_unavailable">La ruta Tor confirmada no está disponible. Espere y confirme de nuevo; no se usará una conexión directa.</string>
-    <string name="live_bytes">%1$d bytes</string>
+    <string name="live_bytes">%1$,d bytes</string>
     <string name="live_code">Código Wormhole</string>
     <string name="live_private">Compartiré este código nuevo en privado con la persona prevista.</string>
     <string name="live_origin">Recibí este código en privado del remitente previsto.</string>
@@ -34,4 +34,5 @@
     <string name="live_refused">Recibido localmente, pero se rechazó la admisión del contenido. No se permitió vista previa ni conservación.</string>
     <string name="live_tor_ready">Tor está listo. Confirma para iniciar una nueva sesión en directo.</string>
     <string name="live_tor_wait">Tor se está preparando. La sesión en directo no comienza hasta que confirmes.</string>
+    <string name="live_subtitle">Magic Wormhole · ambos participantes activos</string>
 </resources>

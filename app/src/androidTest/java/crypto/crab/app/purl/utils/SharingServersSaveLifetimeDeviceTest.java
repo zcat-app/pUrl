@@ -14,7 +14,7 @@ import android.system.OsConstants;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.widget.EditText;
-import android.widget.RadioGroup;
+import android.widget.CompoundButton;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -84,7 +84,7 @@ public class SharingServersSaveLifetimeDeviceTest {
             try (ActivityScenario<Activity> next = profiledLaunch()) {
                 await(() -> read(next, activity -> activity.findViewById(R.id.sharing_restore).isEnabled()), "New screen after refused submission");
                 BoundedActivityAction.onActivity(next, activity -> {
-                    ((RadioGroup) activity.findViewById(R.id.sharing_mode)).check(R.id.sharing_custom);
+                    ((CompoundButton) activity.findViewById(R.id.sharing_custom)).setChecked(true);
                     ((EditText) activity.findViewById(R.id.sharing_mailbox)).setText("wss://after-refusal.example/v1");
                     ((EditText) activity.findViewById(R.id.sharing_host)).setText("after-refusal.example");
                     ((EditText) activity.findViewById(R.id.sharing_port)).setText("5001");
@@ -128,7 +128,7 @@ public class SharingServersSaveLifetimeDeviceTest {
             await(() -> read(activeScenario, activity -> activity.findViewById(R.id.sharing_restore).isEnabled()), "Initial actual load");
             BoundedActivityAction.onActivity(scenario, activity -> {
                 final var screen = (SharingServersActivity) activity; old.set(screen);
-                ((RadioGroup) screen.findViewById(R.id.sharing_mode)).check(R.id.sharing_custom);
+                ((CompoundButton) screen.findViewById(R.id.sharing_custom)).setChecked(true);
                 ((EditText) screen.findViewById(R.id.sharing_mailbox)).setText("WSS://QUEUED.Example.:08443/session");
                 ((EditText) screen.findViewById(R.id.sharing_host)).setText("FILES.Example.");
                 ((EditText) screen.findViewById(R.id.sharing_port)).setText("05001");
@@ -174,7 +174,7 @@ public class SharingServersSaveLifetimeDeviceTest {
             BoundedActivityAction.onActivity(successor, activity -> {
                 assertFalse(activity.findViewById(R.id.sharing_save).isEnabled());
                 assertFalse(activity.findViewById(R.id.sharing_restore).isEnabled());
-                ((RadioGroup) activity.findViewById(R.id.sharing_mode)).check(R.id.sharing_custom);
+                ((CompoundButton) activity.findViewById(R.id.sharing_custom)).setChecked(true);
                 final EditText mailbox = activity.findViewById(R.id.sharing_mailbox);
                 assertTrue("Unsaved successor editing allowed", mailbox.isEnabled());
                 mailbox.setText("wss://newer.example/v1");

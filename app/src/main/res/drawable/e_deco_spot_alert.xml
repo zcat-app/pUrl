@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Alert spotlight: spiky burst. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:pathData="M60.00,7.00 L78.37,17.65 L98.89,23.11 L104.35,43.63 L115.00,62.00 L104.35,80.37 L98.89,100.89 L78.37,106.35 L60.00,117.00 L41.63,106.35 L21.11,100.89 L15.65,80.37 L5.00,62.00 L15.65,43.63 L21.11,23.11 L41.63,17.65 Z" android:fillColor="@color/e_mascot_burst_alert" android:strokeColor="@color/e_mascot_line" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

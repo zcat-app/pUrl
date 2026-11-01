@@ -54,6 +54,32 @@ public final class SharedPreferencesUtils {
     }
 
     private static final String APP_LANGUAGE = "APP_LANGUAGE";
+
+    // Atomic durable authority, as for screen protection: a failed SharedPreferences
+    // commit may already change its memory cache. Never publish a rejected choice.
+    private static final Object APPEARANCE_LOCK = new Object();
+    private static Appearance appearance;
+    public static Appearance getAppearance(final Context context) {
+        synchronized (APPEARANCE_LOCK) {
+            if (appearance == null) {
+                try { appearance = AppearanceStore.read(appearanceFile(context)); }
+                catch (IOException | RuntimeException failed) { appearance = Appearance.defaults(); }
+            }
+            return appearance;
+        }
+    }
+    public static boolean updateAppearance(final Context context,
+                                           final java.util.function.UnaryOperator<Appearance> change) {
+        synchronized (APPEARANCE_LOCK) {
+            final var selected = change.apply(getAppearance(context));
+            if (!AppearanceStore.write(appearanceFile(context), selected)) return false;
+            appearance = selected;
+            return true;
+        }
+    }
+    private static File appearanceFile(Context context) {
+        return new File(context.getApplicationContext().getFilesDir(), "appearance-v1");
+    }
     public static boolean setAppLanguage(final Context context, final String language) {
         SharedPreferences.Editor editor = getSharedPreferences(context).edit();
         editor.putString(APP_LANGUAGE, language);

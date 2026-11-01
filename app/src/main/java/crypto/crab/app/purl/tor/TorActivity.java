@@ -14,7 +14,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
 /** Activities observe Tor; the application controller owns the native service. */
-public abstract class TorActivity extends AppCompatActivity {
+public abstract class TorActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     protected static final boolean WITH_TOR = true;
     protected static final boolean WITHOUT_TOR = false;
     protected Context context;

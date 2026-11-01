@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One existing topic the editor can fill in (E filter chip: tinted fill, strong outline and check when it is the typed topic). -->
+<com.google.android.material.chip.Chip xmlns:android="http://schemas.android.com/apk/res/android" style="@style/E.Widget.Purl.Chip" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" />

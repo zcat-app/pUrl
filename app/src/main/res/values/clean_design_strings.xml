@@ -1,0 +1,48 @@
+<resources>
+  <string name="design_undo_short">Undo</string>
+  <string name="design_restore_defaults">Restore defaults</string>
+  <string name="design_reset_short">Reset</string>
+  <string name="design_original_short">Original</string>
+  <plurals name="design_parameters_count">
+    <item quantity="one">%1$d parameter</item>
+    <item quantity="other">%1$d parameters</item>
+  </plurals>
+  <string name="design_open_via_direct">Open directly</string>
+  <string name="design_open_via_tor">Open via Tor</string>
+  <string name="design_open_via_i2p">Open via I2P</string>
+  <string name="design_original_readonly">Original · read-only</string>
+  <string name="design_original_editing">Original · editing</string>
+  <string name="design_original_edit">Edit original</string>
+  <string name="design_original_done">Done</string>
+  <string name="design_original_removed_note">Struck-through parts were removed from the cleaned link.</string>
+  <string name="design_sheet_route_title">Open in viewer</string>
+  <string name="design_sheet_route_global">Your default from Settings is %1$s. Changing it here applies to this visit only.</string>
+  <string name="design_sheet_route_global_b">Your default from Settings is %1$s. Changing it here changes that default for future openings.</string>
+  <string name="design_route_default_suffix">%1$s (default)</string>
+  <string name="design_route_tor_desc">Waits until Tor is ready; never falls back to a direct connection. Tor does not guarantee anonymity.</string>
+  <string name="design_route_direct_desc">pURL does not use Tor or I2P; an external system VPN may still apply.</string>
+  <string name="design_route_sheet_note">The viewer keeps this route; it never switches or falls back. .i2p links always open in the I2P visit; .onion links always use Tor.</string>
+  <string name="design_route_forced_onion">This is an onion address, so it opens only through Tor.</string>
+  <string name="design_route_forced_i2p">This is an I2P address, so it opens in the I2P visit.</string>
+  <string name="design_open_in_viewer_with">Open in viewer with</string>
+  <string name="design_route_i2p" translatable="false">I2P</string>
+  <string name="cd_show_tips">Show these tips</string>
+  <string name="design_disclosure_expanded">Expanded</string>
+  <string name="design_disclosure_collapsed">Collapsed</string>
+  <string name="design_more_ways">More ways to visit</string>
+    <plurals name="design_kept_count">
+    <item quantity="one">%1$d kept</item>
+    <item quantity="other">%1$d kept</item>
+  </plurals>
+    <plurals name="design_dropped_count">
+    <item quantity="one">%1$d dropped</item>
+    <item quantity="other">%1$d dropped</item>
+  </plurals>
+    <plurals name="design_kept_inline">
+    <item quantity="one">%1$d kept</item>
+    <item quantity="other">%1$d kept</item>
+  </plurals>
+    <string name="design_open_route_caption">Route: %1$s</string>
+  <string name="design_open_section_title">Open link</string>
+  <string name="design_route_direct_short">Direct</string>
+</resources>

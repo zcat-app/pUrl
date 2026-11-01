@@ -1,0 +1,20 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:clipToPadding="false" android:background="@drawable/b_bg_sheet" android:paddingStart="24dp" android:paddingEnd="24dp" android:paddingBottom="24dp">
+  <View android:layout_width="32dp" android:layout_height="4dp" android:layout_gravity="center_horizontal" android:layout_marginTop="12dp" android:layout_marginBottom="12dp" android:background="@drawable/b_bg_handle" android:importantForAccessibility="no" />
+  <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginEnd="-12dp" android:fillViewport="false" android:scrollbars="vertical" android:scrollbarStyle="outsideOverlay" android:fadeScrollbars="false" android:scrollbarSize="4dp" android:scrollbarThumbVertical="@drawable/b_bg_scroll_thumb" android:requiresFadingEdge="vertical" android:fadingEdgeLength="24dp" android:paddingEnd="12dp" android:clipToPadding="false">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+      <TextView android:id="@+id/route_sheet_title" style="@style/B.Text.Headline" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/design_sheet_route_title" android:accessibilityHeading="true" />
+      <TextView android:id="@+id/route_sheet_scope" style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" />
+      <RadioGroup android:id="@+id/route_sheet_group" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="vertical">
+        <RadioButton android:id="@+id/route_choice_tor" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:textSize="17sp" android:textColor="@color/b_radio_text" android:buttonTint="@color/b_radio_tint" android:text="@string/archive_route_tor" />
+        <TextView android:id="@+id/route_tor_desc" style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="36dp" android:text="@string/design_route_tor_desc" />
+        <RadioButton android:id="@+id/route_choice_direct" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="8dp" android:textSize="17sp" android:textColor="@color/b_radio_text" android:buttonTint="@color/b_radio_tint" android:text="@string/archive_route_direct" />
+        <TextView android:id="@+id/route_direct_desc" style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="36dp" android:text="@string/design_route_direct_desc" />
+      </RadioGroup>
+      <TextView android:id="@+id/route_sheet_note" style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/design_route_sheet_note" />
+    </LinearLayout>
+  </androidx.core.widget.NestedScrollView>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:orientation="horizontal" android:gravity="end">
+    <com.google.android.material.button.MaterialButton android:id="@+id/route_sheet_cancel" style="@style/B.Btn.Text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@android:string/cancel" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/route_sheet_confirm" style="@style/B.Btn.Filled" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@android:string/ok" />
+  </LinearLayout>
+</LinearLayout>

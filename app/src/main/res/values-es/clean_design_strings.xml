@@ -1,0 +1,51 @@
+<resources>
+  <string name="design_undo_short">Deshacer</string>
+  <string name="design_restore_defaults">Restaurar valores</string>
+  <string name="design_reset_short">Restablecer</string>
+  <string name="design_original_short">Original</string>
+  <plurals name="design_parameters_count">
+    <item quantity="one">%1$d parámetro</item>
+    <item quantity="many">%1$d de parámetros</item>
+    <item quantity="other">%1$d parámetros</item>
+  </plurals>
+  <string name="design_open_via_direct">Abrir directo</string>
+  <string name="design_open_via_tor">Abrir con Tor</string>
+  <string name="design_open_via_i2p">Abrir con I2P</string>
+  <string name="design_original_readonly">Original · solo lectura</string>
+  <string name="design_original_editing">Original · edición</string>
+  <string name="design_original_edit">Editar original</string>
+  <string name="design_original_done">Hecho</string>
+  <string name="design_original_removed_note">Las partes tachadas se quitaron del enlace limpio.</string>
+  <string name="design_sheet_route_title">Abrir en el visor</string>
+  <string name="design_sheet_route_global">Tu ruta predeterminada en Ajustes es %1$s. Cambiarla aquí solo vale para esta apertura.</string>
+  <string name="design_sheet_route_global_b">Tu ruta predeterminada en Ajustes es %1$s. Cambiarla aquí cambia ese valor para las próximas aperturas.</string>
+  <string name="design_route_default_suffix">%1$s (predeterminada)</string>
+  <string name="design_route_tor_desc">Espera a que Tor esté listo; nunca pasa a una conexión directa. Tor no garantiza el anonimato.</string>
+  <string name="design_route_direct_desc">pURL no usa Tor ni I2P; puede seguir aplicándose una VPN externa del sistema.</string>
+  <string name="design_route_sheet_note">El visor mantiene esta ruta; nunca cambia ni recurre a otra. Los enlaces .i2p se abren siempre en la visita I2P y los .onion siempre por Tor.</string>
+  <string name="design_route_forced_onion">Es una dirección onion, así que solo se abre por Tor.</string>
+  <string name="design_route_forced_i2p">Es una dirección I2P, así que se abre en la visita I2P.</string>
+  <string name="design_open_in_viewer_with">Abrir en el visor con</string>
+  <string name="cd_show_tips">Mostrar estos consejos</string>
+  <string name="design_disclosure_expanded">Expandido</string>
+  <string name="design_disclosure_collapsed">Contraído</string>
+  <string name="design_more_ways">Más formas de visitar</string>
+    <plurals name="design_kept_count">
+    <item quantity="one">%1$d conservado</item>
+    <item quantity="many">%1$d conservados</item>
+    <item quantity="other">%1$d conservados</item>
+  </plurals>
+    <plurals name="design_dropped_count">
+    <item quantity="one">%1$d eliminado</item>
+    <item quantity="many">%1$d eliminados</item>
+    <item quantity="other">%1$d eliminados</item>
+  </plurals>
+    <plurals name="design_kept_inline">
+    <item quantity="one">%1$d conservado</item>
+    <item quantity="many">%1$d conservados</item>
+    <item quantity="other">%1$d conservados</item>
+  </plurals>
+    <string name="design_open_route_caption">Ruta: %1$s</string>
+  <string name="design_open_section_title">Abrir enlace</string>
+  <string name="design_route_direct_short">Directa</string>
+</resources>

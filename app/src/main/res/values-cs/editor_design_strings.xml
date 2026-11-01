@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Add/Edit saved link (AddressBookDetailActivity) presentation text owned by the editor. -->
+<resources>
+  <string name="editor_title_add">Přidat odkaz</string>
+  <string name="editor_title_edit">Upravit odkaz</string>
+  <string name="editor_back">Zpět</string>
+  <string name="editor_name">Název</string>
+  <string name="editor_topic">Téma</string>
+  <string name="editor_topic_help_clear">Vyberte existující téma, nebo napište nové.</string>
+  <string name="editor_topic_existing_zorro">Existující témata</string>
+  <string name="editor_link_clear">Odkaz</string>
+  <string name="editor_description">Popis (nepovinný)</string>
+  <string name="editor_description_clear">Popis</string>
+  <string name="editor_optional_clear">Nepovinný</string>
+  <string name="editor_field_error">Chyba v tomto poli</string>
+  <string name="editor_saved_at">Uloženo %1$s</string>
+  <string name="editor_destination_prefix">Cíl:</string>
+  <string name="editor_destination_description">Cíl: %1$s</string>
+  <string name="editor_save_new_clear">Uložit odkaz</string>
+  <string name="editor_save_changes_clear">Uložit změny</string>
+  <string name="editor_save_zorro">Uložit</string>
+  <string name="editor_save_reason_clear">Opravte odkaz výše, abyste ho mohli uložit, navštívit nebo zkopírovat.</string>
+  <string name="editor_save_reason_add_clear">Opravte odkaz výše, abyste ho mohli uložit.</string>
+  <string name="editor_save_reason_zorro">Opravte URL, abyste mohli uložit. Úpravy zůstávají zde.</string>
+  <string name="editor_save_unavailable">Ukládání není dostupné, protože adresář nelze otevřít.</string>
+  <string name="editor_visit">Navštívit</string>
+  <string name="editor_visit_description">Navštívit tento odkaz v prohlížeči</string>
+  <string name="editor_copy_clear">Kopírovat odkaz</string>
+  <string name="editor_copy_zorro">Kopírovat URL</string>
+  <string name="editor_copy_description_zorro">Kopírovat URL do schránky</string>
+  <string name="editor_delete_clear">Smazat tento uložený odkaz</string>
+  <string name="editor_delete_zorro">Smazat uložený odkaz</string>
+  <string name="editor_not_saved">Neuloženo</string>
+  <string name="editor_not_deleted">Nesmazáno</string>
+  <string name="editor_unavailable_title">Adresář není dostupný</string>
+  <string name="editor_open_existing">Otevřít existující uložený odkaz</string>
+  <string name="editor_delete_title_clear">Smazat „%1$s“?</string>
+  <string name="editor_delete_body_clear">Odkaz bude odebrán z Uložených v tomto zařízení. Tuto akci nelze vrátit.</string>
+  <string name="editor_delete_kicker_zorro">Vaše volba · Nelze vrátit</string>
+  <string name="editor_delete_title_zorro">Smazat tento uložený odkaz?</string>
+  <string name="editor_delete_body_zorro">Opravdu chcete tento záznam smazat? Uložený odkaz bude z tohoto zařízení odebrán.</string>
+  <string name="editor_delete_confirm">Smazat</string>
+  <string name="editor_delete_cancel">Zrušit</string>
+</resources>

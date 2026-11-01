@@ -16,9 +16,7 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.test.core.app.ActivityScenario;
@@ -51,8 +49,9 @@ public class CleaningUndoTest {
                 try (final var scenario = launch("https://youtube.com/watch?v=%2f&v=%2f&flag&empty=");
                      final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
                     BoundedActivityAction.onActivity(scenario, activity -> {
-                        assertReason(activity, 0, R.string.cleaning_reason_rule_keep, "YOUTUBE");
-                        assertReason(activity, 1, R.string.cleaning_reason_rule_later, "YOUTUBE");
+                        CleaningTestRows.prepare(activity, 2); // explicit setup for the following reason observations
+                        assertReason(activity, 0, R.string.cleaning_reason_rule_keep, activity.getString(R.string.rule_name_youtube));
+                        assertReason(activity, 1, R.string.cleaning_reason_rule_later, activity.getString(R.string.rule_name_youtube));
                         assertReason(activity, 2, R.string.cleaning_reason_default_drop, null);
                         assertEquals(activity.getString(R.string.cleaning_undo), ((TextView) activity.findViewById(R.id.action_undo)).getText());
                         toggle(activity, 0); assertReason(activity, 0, R.string.cleaning_reason_manual_drop, null);
@@ -72,7 +71,7 @@ public class CleaningUndoTest {
                     });
                     touchUndo();
                     BoundedActivityAction.onActivity(scenario, activity -> {
-                        assertReason(activity, 0, R.string.cleaning_reason_rule_keep, "YOUTUBE");
+                        assertReason(activity, 0, R.string.cleaning_reason_rule_keep, activity.getString(R.string.rule_name_youtube));
                         assertEquals("https://youtube.com/watch?v=%2f", output(activity));
                         assertFalse(activity.findViewById(R.id.action_undo).isEnabled());
                     });
@@ -134,7 +133,7 @@ public class CleaningUndoTest {
              final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 final EditText source = activity.findViewById(R.id.original_url);
-                assertTrue(source.isEnabled()); assertFalse(activity.findViewById(R.id.base_url).isEnabled());
+                assertTrue(source.isEnabled()); assertTrue("both fields are editable in every entry mode (P-054 compatibility decision 2)", activity.findViewById(R.id.base_url).isEnabled());
                 source.requestFocus(); source.setText("h"); source.setText("https://example.org/?a=1");
                 source.setText("https://example.org/?a=paste");
                 assertEquals(1, owner(activity).historySize());
@@ -150,6 +149,9 @@ public class CleaningUndoTest {
                 assertEquals("https://example.org/?a=after_saved_draft", ((EditText) activity.findViewById(R.id.original_url)).getText().toString());
                 ((EditText) activity.findViewById(R.id.original_url)).setText("https://youtube.com/watch?v=new");
                 assertEquals(2, owner(activity).historySize());
+                // The empty manual draft is the designed entry state: Check/Clean (the explicit step) reveals the result and its Undo.
+                activity.findViewById(R.id.entry_check).performClick();
+                assertEquals("Check/Clean closes the field step without adding history", 2, owner(activity).historySize());
             });
             touchUndo();
             BoundedActivityAction.onActivity(scenario, activity -> {
@@ -231,6 +233,8 @@ public class CleaningUndoTest {
                 activity.findViewById(R.id.action_detail).performClick();
                 ((EditText) activity.findViewById(R.id.original_url)).setText("recordable");
                 assertEquals(1, owner(activity).historySize());
+                activity.findViewById(R.id.entry_check).performClick();   // reveals the result commands; no history change
+                assertEquals(1, owner(activity).historySize());
             });
             touchUndo();
             BoundedActivityAction.onActivity(scenario, activity -> {
@@ -289,31 +293,20 @@ public class CleaningUndoTest {
         assertEquals(activity.getString(R.string.warning_not_http), ((TextView) notice.findViewById(R.id.info_view)).getText().toString());
     }
     private static void assertReason(PurlActivity activity, int index, int reason, String rule) {
-        final var rows = (LinearLayout) activity.findViewById(R.id.dynamicLayout);
-        View row = null; int found = 0;
-        for (int i = 0; i < rows.getChildCount(); i++) {
-            final var candidate = rows.getChildAt(i);
-            if (candidate.findViewById(R.id.cleaning_parameter_explanation) != null && found++ == index) { row = candidate; break; }
-        }
-        assertNotNull(row);
+        final View row = CleaningTestRows.existing(activity, index);
+        assertNotNull("Prepared reason row", row);
         final var expected = rule == null ? activity.getString(reason) : activity.getString(reason, rule);
         final var location = activity.getString(owner(activity).state().occurrences.get(index).inFragment
                 ? R.string.cleaning_fragment : R.string.cleaning_query);
+        final var explanation = (TextView) row.findViewById(R.id.cleaning_parameter_explanation);
+        // The reason is shown once beside the occurrence label; the full occurrence sentence is the node's spoken description.
+        assertEquals(expected, explanation.getText().toString());
         assertEquals(activity.getString(R.string.cleaning_occurrence_reason, index + 1, location, expected),
-                ((TextView) row.findViewById(R.id.cleaning_parameter_explanation)).getText().toString());
+                explanation.getContentDescription().toString());
     }
     private static void toggle(PurlActivity activity, int index) {
-        final var rows = (LinearLayout) activity.findViewById(R.id.dynamicLayout);
-        int found = 0;
-        for (int i = 0; i < rows.getChildCount(); i++) {
-            final var row = rows.getChildAt(i);
-            if (row.findViewById(R.id.cleaning_parameter_explanation) == null) continue;
-            if (found++ != index) continue;
-            final var heading = (ViewGroup) ((ViewGroup) row).getChildAt(0);
-            for (int j = 0; j < heading.getChildCount(); j++) if (heading.getChildAt(j) instanceof ImageView) {
-                assertTrue(heading.getChildAt(j).performClick()); return;
-            }
-        }
-        fail("Missing occurrence action " + index);
+        final View action = CleaningTestRows.reveal(activity, index).findViewById(R.id.parameter_name_add);
+        assertNotNull("Occurrence action " + index, action);
+        assertTrue(action.performClick());
     }
 }

@@ -1,0 +1,5 @@
+<resources>
+    <declare-styleable name="ColumnLayout_Layout">
+        <attr name="layout_columnMaxWidth" format="dimension" />
+    </declare-styleable>
+</resources>

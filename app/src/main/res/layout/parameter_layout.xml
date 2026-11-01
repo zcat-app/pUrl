@@ -1,85 +1,17 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:layout_marginTop="@dimen/general_5dp"
-    android:background="@drawable/background_green">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+  <View android:id="@+id/cleaning_row_rule" style="@style/B.Divider" android:layout_marginStart="16dp" />
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="8dp" android:paddingTop="12dp" android:paddingBottom="12dp">
 
-    <RelativeLayout
-        android:id="@+id/parameter_background"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-
-        <TextView
-            android:id="@+id/cleaning_parameter_label"
-            android:layout_width="match_parent"
-            android:layout_toStartOf="@id/parameter_name_add"
-            android:labelFor="@id/parameter_name"
-            android:layout_height="wrap_content"
-            android:textSize="@dimen/general_15"
-            android:textStyle="bold"
-            android:text="@string/parameter_name"
-            android:padding="@dimen/general_4dp"
-            android:textColor="@color/white"
-            />
-
-        <ImageView
-            android:id="@+id/parameter_name_add"
-            android:layout_width="@dimen/cleaning_touch_target"
-            android:layout_height="@dimen/cleaning_touch_target"
-            android:padding="@dimen/cleaning_parameter_icon_padding"
-            android:focusable="true"
-            android:importantForAccessibility="yes"
-            android:src="@android:drawable/ic_menu_add"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true"
-            android:layout_marginEnd="@dimen/general_5dp"
-            app:tint="@color/white"
-            />
-
-    </RelativeLayout>
-
-    <TextView
-        android:id="@+id/parameter_name"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textSize="@dimen/general_14"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:padding="@dimen/general_4dp"
-        android:textColor="@color/white"
-        />
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:textSize="@dimen/general_15"
-        android:textStyle="bold"
-        android:text="@string/parameter_value"
-        android:padding="@dimen/general_4dp"
-        android:textColor="@color/white"
-        />
-
-    <TextView
-        android:id="@+id/parameter_value"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:textSize="@dimen/general_14"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:padding="@dimen/general_4dp"
-        android:textColor="@color/white"
-        />
-
-    <TextView
-        android:id="@+id/cleaning_parameter_explanation"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textSize="@dimen/general_14"
-        android:padding="@dimen/general_4dp"
-        android:textColor="@color/white" />
-
+  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1">
+    <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+      <TextView android:id="@+id/cleaning_parameter_state" style="@style/B.Pill" android:text="@string/cleaning_dropped" android:backgroundTint="@color/b_surface_container" android:textColor="@color/b_on_bg" android:drawableTint="@color/b_on_bg" android:drawableStart="@drawable/b_ic_remove_circle_s" android:minHeight="28dp" android:textSize="13sp" />
+      <TextView android:id="@+id/cleaning_parameter_label" style="@style/B.Text.Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" />
+      <androidx.constraintlayout.helper.widget.Flow android:layout_width="0dp" android:layout_height="wrap_content" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" app:constraint_referenced_ids="cleaning_parameter_state,cleaning_parameter_label" app:flow_wrapMode="chain" app:flow_horizontalStyle="packed" app:flow_horizontalBias="0" app:flow_firstHorizontalStyle="packed" app:flow_firstHorizontalBias="0" app:flow_lastHorizontalStyle="packed" app:flow_lastHorizontalBias="0" app:flow_verticalAlign="center" app:flow_horizontalGap="8dp" app:flow_verticalGap="8dp" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+    <crypto.crab.app.purl.ui.UrlTextView style="@style/B.Text.Mono" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:layout_marginTop="6dp" android:textStyle="bold" android:textColor="@color/b_on_surface_variant" android:id="@+id/parameter_name" />
+    <TextView style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:id="@+id/cleaning_parameter_explanation" />
+  </LinearLayout>
+  <ImageButton style="@style/B.IconBtn" android:src="@drawable/b_ic_info" app:tint="@color/b_on_surface_variant" android:contentDescription="@string/design_why_parameter" android:id="@+id/parameter_why" />
+  <com.google.android.material.materialswitch.MaterialSwitch style="@style/B.Switch" android:layout_width="wrap_content" android:layout_height="wrap_content" android:checked="false" android:id="@+id/parameter_name_add" />
+  </LinearLayout>
 </LinearLayout>

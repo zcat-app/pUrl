@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bar icon button: soft ring; focus = the focus_ring colour (never the badge gold). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="oval"><stroke android:width="3dp" android:color="@color/e_focus_ring_band" /></shape>
+    </item>
+    <item>
+        <shape android:shape="oval"><stroke android:width="@dimen/e_stroke_ink" android:color="@color/e_on_header_band_soft" /></shape>
+    </item>
+</selector>

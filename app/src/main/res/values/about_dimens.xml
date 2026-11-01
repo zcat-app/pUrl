@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Clear rows: icon-to-text gap and text-to-chevron gap, tighter below 330dp so a long translated title keeps its words whole. -->
+    <dimen name="about_row_gap">8dp</dimen>
+    <dimen name="about_row_end_gap">4dp</dimen>
+    <dimen name="about_divider_inset">48dp</dimen>
+</resources>

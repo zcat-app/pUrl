@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="sharing_custom_caption">Ambas personas deben configurar los mismos servidores.</string>
+  <string name="sharing_mailbox_hint">Buzón WSS</string>
+  <string name="sharing_mailbox_helper">URL WSS del buzón, puerto opcional y ruta absoluta</string>
+  <string name="sharing_host_hint">Host archivos</string>
+  <string name="sharing_host_helper">Host del repetidor de archivos: nombre DNS, IPv4 o IPv6</string>
+  <string name="sharing_port_hint">Puerto archivos</string>
+  <string name="sharing_port_helper">Puerto del repetidor de archivos, 1–65535</string>
+  <string name="sharing_save_reason_invalid">Guardar se activa cuando todos los campos son válidos. Guardar no conecta nada.</string>
+  <string name="sharing_save_reason_wait">Guardar se activa al terminar el paso actual.</string>
+  <string name="sharing_state_saved">Guardado</string>
+  <string name="sharing_state_problem">Problema</string>
+  <string name="sharing_field_error">Error: %1$s</string>
+  <string name="sharing_privacy_title">Qué pueden ver los operadores</string>
+  <string name="sharing_how_title">Cómo se usan estos servidores</string>
+  <string name="sharing_limit_label">Límite</string>
+  <string name="sharing_edit">Editar servidores</string>
+  <string name="sharing_saved_effective_title">Direcciones efectivas</string>
+  <string name="sharing_label_mailbox">Buzón</string>
+  <string name="sharing_label_mailbox_host">Host y puerto del buzón</string>
+  <string name="sharing_label_relay">Repetidor de archivos</string>
+</resources>

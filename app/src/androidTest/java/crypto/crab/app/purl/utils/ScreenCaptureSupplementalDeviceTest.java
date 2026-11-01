@@ -29,7 +29,7 @@ import android.webkit.WebView;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
+import android.widget.CompoundButton;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -203,11 +203,14 @@ public class ScreenCaptureSupplementalDeviceTest {
                 else if ("landscape2".equals(profile)) assertTrue(cfg.screenWidthDp > cfg.screenHeightDp && cfg.screenHeightDp <= 420);
                 else assertTrue(cfg.screenWidthDp >= 320 && cfg.screenWidthDp <= 420 && cfg.screenHeightDp > cfg.screenWidthDp);
                 android.util.Log.i("PurlCaptureSupplement", "profile="+profile+" language="+language+" dp="+cfg.screenWidthDp+"x"+cfg.screenHeightDp+" font="+cfg.fontScale);
-                final Switch control = activity.findViewById(R.id.screen_capture_switch);
-                assertEquals(activity.getString(R.string.screen_capture_title), control.getText().toString());
+                final CompoundButton control = activity.findViewById(R.id.screen_capture_switch);
+                final TextView title = AppearanceTestViews.exactVisibleText(activity, R.string.screen_capture_title);
+                assertEquals(activity.getString(R.string.screen_capture_title), control.getText().length() == 0
+                        ? String.valueOf(control.getContentDescription()) : control.getText().toString());
                 assertFalse(control.isChecked()); assertTrue(control.isEnabled());
                 assertTrue(control.getHeight() >= 48*activity.getResources().getDisplayMetrics().density);
                 assertFullLayout(control);
+                assertFullLayout(title);
                 assertFullLayout((TextView) activity.findViewById(R.id.screen_capture_description)); return true;
             });
             final Rect control = reachableCaptureControl(settings);
@@ -219,7 +222,7 @@ public class ScreenCaptureSupplementalDeviceTest {
             }), "Actual laid-out failed-save status");
             read(settings, activity -> {
                 assertTrue(ScreenCapturePolicy.didSaveFail());
-                assertFalse(((Switch) activity.findViewById(R.id.screen_capture_switch)).isChecked());
+                assertFalse(((CompoundButton) activity.findViewById(R.id.screen_capture_switch)).isChecked());
                 final TextView status = activity.findViewById(R.id.screen_capture_status);
                 assertEquals(View.VISIBLE, status.getVisibility());
                 assertEquals(activity.getString(R.string.screen_capture_save_failed), status.getText().toString());
@@ -233,10 +236,11 @@ public class ScreenCaptureSupplementalDeviceTest {
                 complete = read(settings, activity -> {
                     final ScrollView scroll = scroll((View) activity.findViewById(R.id.screen_capture_description));
                     final Rect viewport = bounds(scroll);
-                    recordVisibleLines((TextView) activity.findViewById(R.id.screen_capture_switch), viewport, title);
+                    final TextView actualTitle = AppearanceTestViews.exactVisibleText(activity, R.string.screen_capture_title);
+                    recordVisibleLines(actualTitle, viewport, title);
                     recordVisibleLines((TextView) activity.findViewById(R.id.screen_capture_description), viewport, description);
                     recordVisibleLines((TextView) activity.findViewById(R.id.screen_capture_status), viewport, status);
-                    return title.cardinality()==((TextView)activity.findViewById(R.id.screen_capture_switch)).getLineCount()
+                    return title.cardinality()==actualTitle.getLineCount()
                             && description.cardinality()==((TextView)activity.findViewById(R.id.screen_capture_description)).getLineCount()
                             && status.cardinality()==((TextView)activity.findViewById(R.id.screen_capture_status)).getLineCount();
                 });
@@ -418,19 +422,26 @@ public class ScreenCaptureSupplementalDeviceTest {
     }
     private static ScrollView scroll(View view) { for(int depth=0;view!=null && depth<12;depth++) { if(view instanceof ScrollView)return(ScrollView)view;view=view.getParent() instanceof View?(View)view.getParent():null; } throw new AssertionError("Actual Settings ScrollView missing"); }
     private Rect reachableCaptureControl(ActivityScenario<Activity> settings) {
-        // The capture group is the FIRST child of Settings' ScrollView. Its switch may
-        // initially be clipped by saved/focus scroll or the selected large-font viewport.
-        // Return to the native scroll start before tapping; do not confuse clipping with
-        // an unavailable control. Later glyph tracking still starts at the title.
-        for (int step = 0; step < 12; step++) {
-            final boolean atStart = read(settings, activity -> scroll(activity.findViewById(R.id.screen_capture_switch)).getScrollY() == 0);
-            if (atStart) break;
-            swipeSmall(read(settings, activity -> bounds(scroll(activity.findViewById(R.id.screen_capture_switch)))), false);
+        // The skins place this group among their real Settings sections. Reach the
+        // actual title and toggle with native scrolling, without assuming it is first.
+        boolean reached = false;
+        for (int step = 0; step < 60; step++) {
+            final int direction = read(settings, activity -> {
+                final View control = activity.findViewById(R.id.screen_capture_switch);
+                final Rect viewport = bounds(scroll(control));
+                final int[] position = new int[2]; control.getLocationOnScreen(position);
+                final Rect full = new Rect(position[0], position[1], position[0] + control.getWidth(), position[1] + control.getHeight());
+                AppearanceTestViews.exactVisibleText(activity, R.string.screen_capture_title).getLocationOnScreen(position);
+                if (viewport.contains(full) && position[1] >= viewport.top && position[1] < viewport.bottom) return 0;
+                return position[1] < viewport.top ? -1 : 1;
+            });
+            if (direction == 0) { reached = true; break; }
+            swipeSmall(read(settings, activity -> bounds(scroll(activity.findViewById(R.id.screen_capture_switch)))), direction > 0);
             SystemClock.sleep(80);
         }
+        assertTrue("Bounded native scrolling reaches the actual title and complete toggle", reached);
         return read(settings, activity -> {
-            final Switch control = activity.findViewById(R.id.screen_capture_switch);
-            assertEquals("Bounded native scrolling reaches the first Settings group", 0, scroll(control).getScrollY());
+            final CompoundButton control = activity.findViewById(R.id.screen_capture_switch);
             final Rect visible = bounds(control);
             assertTrue(visible.intersect(bounds(scroll(control))));
             final int target = (int)Math.ceil(48 * activity.getResources().getDisplayMetrics().density);

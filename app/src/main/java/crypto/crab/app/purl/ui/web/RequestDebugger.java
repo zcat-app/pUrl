@@ -166,6 +166,18 @@ final class RequestDebugger {
         }
     }
 
+    /**
+     * Read-only copy of the live paused checkpoints, oldest first, for display. Same lock and liveness rule as head() and
+     * pendingCount(); it grants no decision, ownership or lifetime (the queue is already bounded by the logical request charges).
+     */
+    List<Pause> queue() {
+        synchronized (lock) {
+            final var copy = new ArrayList<Pause>(paused.size());
+            for (final var pause : paused) if (pause.live()) copy.add(pause);
+            return java.util.Collections.unmodifiableList(copy);
+        }
+    }
+
     int pendingCount() {
         synchronized (lock) {
             int count = 0;

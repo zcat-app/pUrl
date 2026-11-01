@@ -91,7 +91,7 @@ public class BookmarkEditingActivityTest {
                     final RecyclerView rows = activity.findViewById(R.id.address_list);
                     final var holder = rows.findViewHolderForAdapterPosition(0);
                     assertNotNull("Original bookmark row must be laid out", holder);
-                    assertTrue("Use the real list-row edit action", holder.itemView.performClick());
+                    assertTrue("Use the real card edit action", holder.itemView.findViewById(R.id.address_card).performClick());
                 });
                 final var editor = (AddressBookDetailActivity) instrumentation.waitForMonitorWithTimeout(monitor, 10000);
                 assertNotNull("List row did not open the bookmark editor", editor);

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings Design/Theme segments: the checked segment reads on its primary container (with a check glyph, medium text and a primary outline). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:state_checked="true" android:color="@color/b_on_primary_container" />
+  <item android:color="@color/b_on_bg" />
+</selector>

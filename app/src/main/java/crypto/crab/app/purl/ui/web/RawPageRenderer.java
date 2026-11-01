@@ -68,6 +68,8 @@ final class RawPageRenderer {
         return new WebResourceResponse("text/plain","UTF-8",403,"Local resource unavailable",Map.of("Cache-Control","no-store"),new ByteArrayInputStream(new byte[0]));
     }
     boolean limited(){return limited;}
+    boolean failed(){return failed;}
+    boolean owns(RawSavedPage candidate){return page==candidate && !destroyed;}
     void destroy() throws IOException {
         if(destroyed)return;ready.accept(false);view.getSettings().setBlockNetworkLoads(true);
         view.stopLoading();view.setDownloadListener(null);

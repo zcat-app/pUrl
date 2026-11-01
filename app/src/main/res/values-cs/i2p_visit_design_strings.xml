@@ -1,0 +1,23 @@
+<resources>
+    <string name="i2p_visit_start_title">Spustit I2P pro tuto návštěvu?</string>
+    <string name="i2p_visit_start_confirm">Spustit I2P</string>
+    <string name="i2p_visit_stop_title">Zastavit I2P?</string>
+    <string name="i2p_visit_stop_confirm">Zastavit I2P</string>
+    <string name="i2p_visit_start_kicker">Vaše volba · Spotřebuje data a baterii · zatím se nic nenačítá</string>
+    <string name="i2p_visit_stop_kicker">Vaše volba · Týká se všech prohlížečů této generace</string>
+    <string name="i2p_visit_names_hint">Místní seznam názvů; nikdy nespouští I2P.</string>
+    <string name="i2p_visit_details_hint">Pouze I2P; bez návratu na clearnet či onion. Limity, fáze a provoz.</string>
+    <string name="checklist_i2p_stop_admission">Přijímání nových požadavků uzavřeno</string>
+    <string name="checklist_i2p_stop_blocked">Ukončení pracovníka nebo vyčištění nativní trasy nelze potvrdit</string>
+    <string name="checklist_i2p_stop_worker">Ukončení pracovníka: zatím nepotvrzeno</string>
+    <string name="checklist_i2p_stop_native">Vyčištění nativní trasy: zatím nepotvrzeno</string>
+    <string name="i2p_visit_stop_note">Obojí se potvrzuje společně; samostatné hlášení pracovníka ani nativní trasy neexistuje. Načítání zůstává zablokováno, dokud není potvrzeno obojí. „Znovu ověřit ukončení“ se zobrazí, jen když je potvrzení zablokováno.</string>
+    <string name="i2p_visit_start_after_retirement">Spuštění bude dostupné po potvrzení ukončení a vyčištění nativní trasy.</string>
+    <string name="i2p_visit_blocked_title">Zablokováno</string>
+    <string name="i2p_visit_blocked_body">Obnovení je zablokováno, dokud není zastavení potvrzeno. Nic se znovu nenačítá ani nepřehrává.</string>
+    <string name="i2p_visit_traffic_inline">Naposledy zjištěno: přijato %1$s B · odesláno %2$s · sloty protějšků %3$d z %4$d</string>
+    <string name="i2p_visit_details_expanded">Rozbaleno</string>
+    <string name="i2p_visit_details_collapsed">Sbaleno</string>
+    <string name="i2p_visit_destination_label">Cíl · %1$s</string>
+    <string name="i2p_visit_names_count">Důvěryhodné názvy: %1$d · místní seznam; nikdy nespouští I2P.</string>
+</resources>

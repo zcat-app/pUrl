@@ -1,0 +1,9 @@
+<resources>
+    <string name="forms_section_title">Formularios</string>
+    <string name="forms_section_description">Envía formularios sin scripts.</string>
+    <string name="scripts_section_description">Ejecuta el código de este sitio.</string>
+    <string name="forms_choice_intro">Los scripts están desactivados.</string>
+    <string name="viewer_action_enable">Activar</string>
+    <string name="viewer_action_disable">Desactivar</string>
+    <string name="viewer_action_retry">Reintentar</string>
+</resources>

@@ -1,5 +1,10 @@
 package crypto.crab.app.purl.i2p;
 
+import java.util.List;
+
+import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ui.web.ViewerChecklist;
+
 /** Pure engine/retirement projection. Full viewer Ready is derived separately from its exact renderer lease. */
 public final class I2pVisitDisplay {
     public enum State { UNSTARTED, CONNECTING, PREPARING_VIEWER, STOPPING, BLOCKED, OFF }
@@ -24,6 +29,38 @@ public final class I2pVisitDisplay {
             case "engine-route-ready" -> Phase.VIEWER;
             default -> Phase.UNKNOWN;
         };
+    }
+    /** Observed progress for the check list: index of the current step, 6 when the engine route is ready, -1 when unknown/inactive. */
+    static int step(I2pGenerationOwner.Snapshot observed, String stage) {
+        return switch (phase(observed, stage)) {
+            case PRIVATE_WORKER -> 0;
+            case ROUTER_STATE -> 1;
+            case NAMING -> 2;
+            case BOOTSTRAP, CACHED_PEERS, PEERS -> 3;
+            case CLIENT -> 4;
+            case TUNNELS -> 5;
+            case VIEWER -> 6;
+            default -> -1;
+        };
+    }
+    /**
+     * Read-only restatement of an observed stop for the check list: the owner has withdrawn admission (a first-winner cause is
+     * recorded). The worker and the native route are the two things the design lists separately, but the owner's snapshot carries
+     * one joint retirement observation (its per-barrier flags are private and not observed here), so no row claims either one alone:
+     * while retirement is incomplete BOTH are "not yet confirmed" (true of the joint proof), and once it is blocked a single failed
+     * row states that the joint confirmation could not be obtained. Null when no stop is in progress.
+     */
+    static List<ViewerChecklist.Row> stopRows(I2pGenerationOwner.Snapshot observed) {
+        if (observed == null || observed.cause == null || observed.retirement == I2pGenerationOwner.Retirement.COMPLETE) return null;
+        return stopRows(observed.retirement == I2pGenerationOwner.Retirement.BLOCKED);
+    }
+    /** The rows for one observation, shared with host fixtures: no state of its own and no authority. */
+    public static List<ViewerChecklist.Row> stopRows(boolean blocked) {
+        final var admission = new ViewerChecklist.Row(ViewerChecklist.Mark.DONE, R.string.checklist_i2p_stop_admission);
+        return blocked
+                ? List.of(admission, new ViewerChecklist.Row(ViewerChecklist.Mark.FAILED, R.string.checklist_i2p_stop_blocked))
+                : List.of(admission, new ViewerChecklist.Row(ViewerChecklist.Mark.PENDING, R.string.checklist_i2p_stop_worker),
+                        new ViewerChecklist.Row(ViewerChecklist.Mark.PENDING, R.string.checklist_i2p_stop_native));
     }
     enum BootstrapRefusal { NONE, RATE_LIMITED, HTTP_REFUSED }
     private I2pVisitDisplay() { }

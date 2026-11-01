@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Current page dot (filled ink); other pages use bg_handle. Position is also spoken ("Page 2 of 4"). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval"><solid android:color="@color/e_ink" /></shape>

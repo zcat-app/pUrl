@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="visit_link_to_open">Link to open</string>
+  <string name="visit_i2p_summary">Enter a .i2p link above, then open it. You choose Start, Load and Stop.</string>
+  <string name="visit_i2p_row_description">I2P visit: moves to the link field. Nothing starts until you open the link.</string>
+  <string name="visit_snapshot_summary">MHT or HTML file. Scripts stay off and nothing is fetched.</string>
+  <string name="visit_link_hint">Link to open</string>
+  <string name="visit_notice">Enter a URL, then open it in the viewer. Opening uses the existing route and consent rules.</string>
+  <string name="visit_route_note">The viewer keeps this route; it never switches or falls back. A .onion link always uses Tor: unless Tor is already on and started, you are asked to confirm first. A .i2p link always opens in the I2P visit. The route chosen above does not apply to either.</string>
+</resources>

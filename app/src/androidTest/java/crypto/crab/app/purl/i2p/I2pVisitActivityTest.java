@@ -88,20 +88,36 @@ public final class I2pVisitActivityTest {
                 for (final String language : new String[]{"en", "cs", "es", "ru"}) {
                     assertTrue(SharedPreferencesUtils.setAppLanguage(target, language));
                     try (final var scenario = launch(); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+                        final var revealTrace = new AtomicReference<String>("Notice not measured yet");
+                        try {
                         I2pBrowsingDeviceTest.await(scenario, activity -> {
                             final TextView notice = activity.findViewById(R.id.tor_privacy_notice);
                             assertNotNull(notice);
                             assertEquals(language, activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
-                            assertEquals(activity.getString(R.string.i2p_visit_privacy_limits), notice.getText().toString());
+                            assertEquals(activity.getString(R.string.i2p_visit_privacy_lead), notice.getText().toString());
+                            assertEquals(activity.getString(R.string.i2p_visit_privacy_limits), notice.getContentDescription().toString());
                             assertEquals(android.view.View.VISIBLE, notice.getVisibility());
                             if (notice.getWidth() <= 0 || notice.getHeight() <= 0 || notice.getLayout() == null) return false;
                             for (int line = 0; line < notice.getLayout().getLineCount(); line++)
                                 assertEquals("The native notice is not ellipsized", 0, notice.getLayout().getEllipsisCount(line));
-                            notice.requestRectangleOnScreen(new android.graphics.Rect(0, 0, notice.getWidth(), notice.getHeight()), true);
-                            final var visible = new android.graphics.Rect();
-                            return notice.isShown() && notice.getGlobalVisibleRect(visible) && visible.width() > 0 && visible.height() > 0;
+                            final var before = new android.graphics.Rect(); final boolean beforeVisible = notice.getGlobalVisibleRect(before);
+                            final boolean requested = notice.requestRectangleOnScreen(new android.graphics.Rect(0, 0, notice.getWidth(), notice.getHeight()), true);
+                            final var visible = new android.graphics.Rect(); final boolean afterVisible = notice.getGlobalVisibleRect(visible);
+                            revealTrace.set("before=" + beforeVisible + ":" + before + " requested=" + requested + " after=" + afterVisible + ":" + visible);
+                            return notice.isShown() && afterVisible && visible.width() > 0 && visible.height() > 0;
                         }, 10000, "Localized I2P limitation notice is laid out and reachable");
+                        } catch (AssertionError failure) {
+                            final var diagnostic = new AtomicReference<String>("Unavailable");
+                            try { BoundedActivityAction.onActivity(scenario, a -> diagnostic.set(noticeGeometry(a))); }
+                            catch (RuntimeException unavailable) { diagnostic.set(unavailable.toString()); }
+                            throw new AssertionError("I2P notice language=" + language + " tor=" + tor + " " + revealTrace.get() + "\n" + diagnostic.get(), failure);
+                        }
                         BoundedActivityAction.onActivity(scenario, activity -> {
+                            activity.findViewById(R.id.tor_privacy_notice).performClick();
+                            final TextView full = activity.findViewById(R.id.viewer_privacy_full);
+                            assertEquals(activity.getString(R.string.i2p_visit_privacy_limits), full.getText().toString());
+                            assertTrue("Full warning is reachable through Details", full.isShown());
+                            activity.findViewById(R.id.viewer_network_details_toggle).performClick();
                             assertSame(originalOwner, active()); assertNull(field(activity, "preparation"));
                             assertEquals("Local entry cannot change Tor startup ownership", originalTorStarted, torController.hasStarted());
                             final WebView view = activity.findViewById(R.id.activity_web_view); assertNotNull(view);
@@ -157,7 +173,12 @@ public final class I2pVisitActivityTest {
                 assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
                 assertFalse(activity.findViewById(R.id.i2p_visit_cancel).isEnabled());
                 assertFalse(activity.findViewById(R.id.i2p_visit_stop).isEnabled());
-                assertEquals(activity.getString(R.string.i2p_visit_not_started), ((TextView) activity.findViewById(R.id.viewer_route_summary)).getText().toString());
+                // Status omits its decorative glyph; at large text Clear combines route and page facts.
+                String expectedStatus = activity.getString(R.string.i2p_visit_not_started).substring(2);
+                if (activity.presentation().skin() == crypto.crab.app.purl.utils.Appearance.Skin.CLEAR
+                        && activity.getResources().getConfiguration().fontScale >= 1.5f)
+                    expectedStatus += " · " + activity.getString(R.string.viewer_page_not_loaded).substring(2);
+                assertEquals(expectedStatus, ((TextView) activity.findViewById(R.id.viewer_route_summary)).getText().toString());
             });
             scenario.recreate();
             BoundedActivityAction.onActivity(scenario, activity -> {
@@ -197,9 +218,15 @@ public final class I2pVisitActivityTest {
                 activity.findViewById(R.id.i2p_visit_start).performClick();
                 final var dialog = (AlertDialog) field(activity, "confirmation"); assertNotNull(dialog);
                 canceled.set(dialog);
-                final TextView message = dialog.findViewById(android.R.id.message);
-                assertTrue(message.getText().toString().contains(URL));
-                assertTrue(message.getText().toString().contains(activity.getString(R.string.i2p_visit_resource_notice)));
+                // The complete disclosure is three real views, each with its own full text: the exact destination, the full resource
+                // notice, and the real unchecked consent (checked below). Visible content is read from the views the user sees.
+                final TextView destination = dialog.findViewById(R.id.i2p_visit_dialog_destination);
+                final TextView notice = dialog.findViewById(R.id.i2p_visit_dialog_notice);
+                assertNotNull(destination); assertNotNull(notice);
+                assertEquals(URL, destination.getText().toString());
+                assertEquals(activity.getString(R.string.i2p_visit_resource_notice), notice.getText().toString());
+                assertEquals("No second, hidden copy of the disclosure", android.view.View.GONE,
+                        dialog.findViewById(android.R.id.message) == null ? android.view.View.GONE : dialog.findViewById(android.R.id.message).getVisibility());
                 final CheckBox identity = dialog.findViewById(R.id.i2p_first_identity_consent);
                 assertNotNull(identity); assertFalse(identity.isChecked()); identity.setChecked(true);
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
@@ -386,5 +413,21 @@ public final class I2pVisitActivityTest {
     private static Object field(Object owner, String name) {
         try { final Field field = owner.getClass().getDeclaredField(name); field.setAccessible(true); return field.get(owner); }
         catch (ReflectiveOperationException failed) { throw new AssertionError(failed); }
+    }
+
+    private static String noticeGeometry(android.app.Activity activity) {
+        final var config=activity.getResources().getConfiguration();
+        final var out=new StringBuilder("skin="+crypto.crab.app.purl.ui.AppearanceActivity.isZorro(activity)+" size="+config.screenWidthDp+"x"+config.screenHeightDp+" font="+config.fontScale+"\n");
+        for(android.view.View v=activity.findViewById(R.id.tor_privacy_notice);v!=null;v=v.getParent() instanceof android.view.View parent?parent:null) appendBox(out,v);
+        if(activity.findViewById(R.id.main) instanceof android.view.ViewGroup group)for(int i=0;i<group.getChildCount();i++) {
+            var child=group.getChildAt(i);appendBox(out,child);
+            if(child instanceof android.view.ViewGroup inner)for(int j=0;j<inner.getChildCount();j++)appendBox(out,inner.getChildAt(j));
+        }
+        return out.toString();
+    }
+    private static void appendBox(StringBuilder out,android.view.View view) {
+        String name;try{name=view.getResources().getResourceEntryName(view.getId());}catch(RuntimeException absent){name=view.getClass().getSimpleName();}
+        final var rect=new android.graphics.Rect();boolean visible=view.getGlobalVisibleRect(rect);
+        out.append(name).append(" v=").append(view.getVisibility()).append(" size=").append(view.getWidth()).append('x').append(view.getHeight()).append(" measured=").append(view.getMeasuredHeight()).append(" scroll=").append(view.getScrollY()).append(" y=").append(view.getY()).append(" rect=").append(visible).append(':').append(rect).append('\n');
     }
 }

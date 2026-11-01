@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Error field box: 3dp danger-vermilion outline in EVERY state (not only when focused). The label above and
+     the ErrorLine below carry the word "Error:" and an icon, so colour is never the only cue. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/e_surface" />
+    <stroke android:width="3dp" android:color="@color/e_cut_text" />
+    <corners android:radius="@dimen/e_radius_field" />
+</shape>

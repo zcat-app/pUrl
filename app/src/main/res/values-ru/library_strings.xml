@@ -4,6 +4,11 @@
     <string name="library_back">Назад</string>
     <string name="library_import">Импортировать сохранённый HTML/MHT</string>
     <string name="library_refresh">Обновить / повторить очистку</string>
+    <string name="library_send_kept">Отправить сохранённый элемент</string>
+    <string name="library_send_kept_hint">Выберите сохранённый элемент для просмотра. Отправка предлагается только после просмотра именно этого элемента; из этого списка ничего не отправляется.</string>
+    <string name="live_direction_receive_blocked">Получение запускается из списка библиотеки. Закройте этот экран, чтобы вернуться; просмотренный элемент не изменится.</string>
+    <string name="live_session_tor_title">Этот сеанс</string>
+    <string name="library_send_kept_none">Пока нет сохранённых элементов для отправки. Сначала импортируйте или получите элемент и сохраните его.</string>
     <string name="library_selected_post">Выбранная публикация</string>
     <string name="library_raw_page">Полная сохранённая страница</string>
     <string name="library_intro">Импортируйте сохранённый файл, чтобы выбрать содержимое публикации или просмотреть полную страницу. Существующие экспорты и закладки остаются на месте.</string>
@@ -21,10 +26,10 @@
     <string name="library_cleanup_error">Очистка не завершена. Данные по-прежнему учитываются в лимите; новые операции могут быть недоступны.</string>
     <string name="library_cancelled">Ожидающая операция отменена. Очистка может ещё продолжаться.</string>
     <string name="library_lost">Решение из предыдущего процесса утрачено. Повторите импорт для нового выбора. Сохранённые элементы появятся после завершения восстановления.</string>
-    <string name="library_quota">Ожидает: %1$d байт / 64 МиБ. Сохранено: %2$d байт / 256 МиБ, %3$d / 128 элементов.</string>
+    <string name="library_quota">Ожидает: %1$,d байт / 64 МиБ. Сохранено: %2$,d байт / 256 МиБ, %3$d / 128 элементов.</string>
     <string name="library_pending_cleanup">Скрытые элементы, ожидающие физической очистки: %1$d</string>
     <string name="library_empty">Нет сохранённых элементов.</string>
-    <string name="library_choose_post">Выбрать содержимое публикации</string>
+    <string name="library_choose_post">Выбрать содержимое</string>
     <string name="library_choose_raw">Просмотреть полную сохранённую страницу</string>
     <string name="library_prepare">Подготовить полный итоговый предпросмотр</string>
     <string name="library_keep">Сохранить</string>
@@ -62,4 +67,8 @@
     <string name="library_source_error">Сохранённое содержимое повреждено, не поддерживается, неоднозначно или превышает ограничения формата. Выбор не опубликован.</string>
     <string name="library_provider_error">Не удалось прочитать или закрыть выбранный документ. Ничего не импортировано.</string>
     <string name="library_no_candidates">Подходящий сохранённый текст и поддерживаемые изображения не найдены.</string>
+    <string name="library_raw_waiting">Сохранение и отправка недоступны, пока сохранённая страница не будет полностью показана на этом устройстве.</string>
+    <string name="library_add_range_short">Добавить</string>
+    <string name="library_prepare_short">Просмотр</string>
+    <string name="library_delete_pending_short">Удалить</string>
 </resources>

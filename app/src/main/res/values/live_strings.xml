@@ -8,7 +8,7 @@
     <string name="live_tor">Tor</string>
     <string name="live_direct">Direct</string>
     <string name="live_tor_unavailable">The confirmed Tor route is unavailable. Wait for readiness and confirm again; there is no Direct fallback.</string>
-    <string name="live_bytes">%1$d bytes</string>
+    <string name="live_bytes">%1$,d bytes</string>
     <string name="live_code">Wormhole code</string>
     <string name="live_private">I will share this fresh code privately with the intended friend.</string>
     <string name="live_origin">I received this code privately from the intended sender.</string>
@@ -34,4 +34,5 @@
     <string name="live_refused">Received locally, but content admission was refused. No preview or Keep was allowed.</string>
     <string name="live_tor_ready">Tor is ready. Confirm to start a fresh live session.</string>
     <string name="live_tor_wait">Tor is preparing. No live session starts until you confirm.</string>
+    <string name="live_subtitle">Magic Wormhole · both peers active</string>
 </resources>

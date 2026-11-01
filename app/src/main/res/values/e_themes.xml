@@ -1,0 +1,40 @@
+<resources>
+  <style name="E.Theme.PurlDesign" parent="Theme.Material3.DayNight.NoActionBar">
+    <item name="android:colorBackground">@color/e_paper</item>
+    <item name="android:windowBackground">@color/e_paper</item>
+    <item name="android:statusBarColor">@color/e_header_band</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="colorPrimary">@color/e_primary</item>
+    <item name="colorOnPrimary">@color/e_on_primary</item>
+    <item name="colorPrimaryContainer">@color/e_surface_selected</item>
+    <item name="colorOnPrimaryContainer">@color/e_ink</item>
+    <item name="colorSecondary">@color/e_primary</item>
+    <item name="colorOnSecondary">@color/e_on_primary</item>
+    <item name="colorSecondaryContainer">@color/e_surface_selected</item>
+    <item name="colorOnSecondaryContainer">@color/e_ink</item>
+    <item name="colorTertiary">@color/e_kept</item>
+    <item name="colorSurface">@color/e_surface</item>
+    <item name="colorOnSurface">@color/e_ink</item>
+    <item name="colorOnBackground">@color/e_ink</item>
+    <item name="colorSurfaceVariant">@color/e_surface_alt</item>
+    <item name="colorOnSurfaceVariant">@color/e_ink_soft</item>
+    <item name="colorSurfaceContainerLowest">@color/e_surface</item>
+    <item name="colorSurfaceContainerLow">@color/e_surface</item>
+    <item name="colorSurfaceContainer">@color/e_surface</item>
+    <item name="colorSurfaceContainerHigh">@color/e_surface</item>
+    <item name="colorSurfaceContainerHighest">@color/e_surface_alt</item>
+    <item name="colorOutline">@color/e_outline</item>
+    <item name="colorOutlineVariant">@color/e_outline_soft</item>
+    <item name="colorError">@color/e_cut_text</item>
+    <item name="colorControlNormal">@color/e_ink</item>
+    <item name="colorControlActivated">@color/e_primary</item>
+    <item name="android:textColorPrimary">@color/e_ink</item>
+    <item name="android:textColorSecondary">@color/e_ink_soft</item>
+    <item name="materialButtonStyle">@style/E.Widget.Purl.Button</item>
+    <item name="materialSwitchStyle">@style/E.Widget.Purl.Switch</item>
+    <item name="radioButtonStyle">@style/E.Widget.Purl.Radio</item>
+    <item name="checkboxStyle">@style/E.Widget.Purl.Checkbox</item>
+    <item name="textInputStyle">@style/E.Widget.Purl.TextInput</item>
+    <item name="chipStyle">@style/E.Widget.Purl.Chip</item>
+  </style>
+</resources>

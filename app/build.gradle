@@ -89,6 +89,7 @@ dependencies {
 
     implementation libs.appcompat
     implementation libs.material
+    implementation libs.constraintlayout
 
     implementation libs.okhttp
     implementation libs.bouncycastle
@@ -114,3 +115,17 @@ dependencies {
 
 apply from: rootProject.file('gradle/android-java-platform.gradle')
 apply from: rootProject.file('gradle/i2p-vendor.gradle')
+
+// Opt-in real presentation-context host tests; never an app/runtime source overlay.
+if (providers.gradleProperty('purlAppearanceHost').orNull == 'true') {
+    android.sourceSets.test.java.srcDir 'src/appearanceHostTest/java'
+    android.testOptions.unitTests.includeAndroidResources = true
+    android.testOptions.unitTests.all {
+        maxHeapSize = '2g'
+        jvmArgs '--add-exports=java.base/jdk.internal.access=ALL-UNNAMED', '--add-opens=java.base/java.io=ALL-UNNAMED', '--add-opens=java.base/jdk.internal.access=ALL-UNNAMED', '--enable-native-access=ALL-UNNAMED'
+    }
+    dependencies {
+        testImplementation 'org.robolectric:robolectric:4.17'
+        testImplementation 'androidx.test:core:1.7.0'
+    }
+}

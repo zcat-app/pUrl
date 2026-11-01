@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zorro clean_error: stop mascot + Error bubble. Inflated on the first real error so ordinary screens do not carry the mascot. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/cleaning_error_group" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="vertical">
+  <ImageView style="@style/E.Purl.Mascot" android:layout_width="@dimen/e_mascot" android:layout_height="@dimen/e_mascot" android:src="@drawable/e_mascot_stop" android:background="@drawable/e_deco_spot_stop" android:layout_gravity="center_horizontal" />
+  <LinearLayout style="@style/E.Purl.Bubble" android:background="@drawable/e_bg_bubble_banner_stop" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="12dp" android:paddingBottom="14dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+      <ImageView style="@style/E.Purl.BubbleIcon" android:src="@drawable/e_ic_block" app:tint="@color/e_label_stop" />
+      <TextView style="@style/E.Purl.Text.BubbleLabel" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/design_error_title" android:textColor="@color/e_label_stop" android:accessibilityHeading="true" />
+    </LinearLayout>
+    <TextView android:id="@+id/cleaning_error_text" style="@style/E.Purl.Text.Bubble" android:hyphenationFrequency="normal" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" />
+  </LinearLayout>
+</LinearLayout>

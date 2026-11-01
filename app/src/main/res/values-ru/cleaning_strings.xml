@@ -1,7 +1,7 @@
 <resources>
     <string name="cleaning_reset_defaults">Восстановить автоматический выбор параметров</string>
     <string name="cleaning_use_tor">Использовать Tor</string>
-    <string name="cleaning_output_hint">Редактировать очищенный URL</string>
+    <string name="cleaning_output_hint">Править очищенный URL</string>
     <string name="cleaning_parameters_available">Найдены параметры URL</string>
     <string name="cleaning_keep_parameter">Сохранить параметр %1$d из %2$d, %3$s, %4$s</string>
     <string name="cleaning_drop_parameter">Удалить параметр %1$d из %2$d, %3$s, %4$s</string>

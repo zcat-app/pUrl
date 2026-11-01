@@ -1,0 +1,6 @@
+<resources>
+  <dimen name="e_gutter">32dp</dimen>
+  <dimen name="e_column_max">640dp</dimen>
+  <dimen name="e_mascot">72dp</dimen>
+  <dimen name="e_type_display">34sp</dimen>
+</resources>

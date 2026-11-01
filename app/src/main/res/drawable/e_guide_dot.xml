@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zorro page dot: the current page is the filled ink dot (e_bg_dot_active), the others the soft handle chip (e_bg_handle). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_activated="true" android:drawable="@drawable/e_bg_dot_active" />
+    <item android:drawable="@drawable/e_bg_handle" />
+</selector>

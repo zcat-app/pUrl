@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zorro skin: switch on = neutral filled track (ivory on Midnight, ink on Parchment), off = outlined -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true" android:color="@color/e_switch_on" />
+    <item android:color="@color/e_surface" />
+</selector>

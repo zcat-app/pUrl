@@ -147,6 +147,23 @@ UTF-16/scalar snapshot payload is limited to 20 predecessors/256 KiB, including
 active groups; whole-step eviction and visible oversized interruption retain the
 current input without truncation. See [P-040](plan/tickets/P-040-cleaning-explanations-undo.md).
 
+`CleaningRowsLayout` keeps the existing editor ScrollView, header and skin-specific
+row layouts while constructing parameter rows near the viewport or as keyboard and
+accessibility navigation reaches them. The complete session remains authoritative;
+unvisited rows use estimated heights rather than placeholder Views. Each constructed
+row stays attached until its source generation changes, preserving its native text
+selection, focus and explanation controls. This bounds initial row construction, not
+resident Views after visiting every occurrence: full traversal can still retain O(N)
+rows. Exact generation/row ownership rejects retired actions and explanations.
+Measured heights preserve a logical reading anchor through one coalesced scroll
+adjustment owner; a newer scroll, source or detach invalidates pending work. Saved
+view state records a logical row/offset and the outer pixel position, not the height
+table or Views. The test-only `CleaningTestRows` navigator reaches logical occurrences
+through the production focus path; attached-child ordinals are not a parameter index.
+These ownership checks do not establish device gesture, TalkBack or frame-timing
+acceptance, and do not resolve the separate long-URL native text-layout cost.
+
+
 ## Entry points (all declared in AndroidManifest.xml)
 
 | Trigger | Activity | Behaviour |
@@ -1256,7 +1273,11 @@ form from actively navigating over a newer admitted page.
 
 ## Live sharing (P-051)
 
-`MainActivity` exposes Receive live. `PrivateLibraryActivity` also exposes it from
+`MainActivity` exposes Receive live as one direct entry that sends only
+`RECEIVE_LIVE`; Home adds no choice dialog. Home text is bounded to 65,536 UTF-16
+units: a longer paste or edit is refused whole with feedback, never truncated.
+Clear Home has a header overflow with About and Exit (`finish()`) whose dialog rows
+share the dialog layout's single scroll container. `PrivateLibraryActivity` also exposes Receive live from
 Library, and Send live from an exact P-048 Selected-post/Raw review. The retained
 `PrivateLibrarySession` owns one operation and the existing private storage client.
 Opening the screen does not start a transfer. Explicit consent plus confirmation
@@ -1336,3 +1357,68 @@ for code-allocation, inactivity and offer limits, with fail-closed clock errors.
 Both existing watches recheck within50ms of active CPU scheduling.
 Native Cancel arbitrates with actual retired success under the original owner lock;
 expiry cannot invalidate its already-retired local receipt.
+
+## Selectable skins (P-054) presentation notes
+
+P-054 uses one shared feature implementation with explicit
+Clear resources and Zorro `e_<name>` layout variants selected by `skinLayout`.
+`AppearanceSession` pins one effective skin/mode across the existing UI stack;
+`AppearanceActivity` retains that context and displays deferred selection changes.
+Normal final closure permits the next UI session to activate the stored choice;
+configuration handoff does not create a false activation boundary. The base draws
+a status-inset band (Zorro ink, Clear background) behind transparent system bars.
+Appearance actions do not recreate Activities or acquire route/content authority.
+
+The viewer header, body stage and task dock are separate layout regions. The
+stage holds `ShareScrollView` notices and the existing weighted page/details body.
+`ViewerPresentation` binds host/full-address disclosure, status severity, compact
+dock arrangement and a page/state allocation plan. A state scene with no displayed
+page gives the notices/recovery content the stage instead of reserving a blank
+page; a displayed page retains body space and scrollable notices. Allocation is
+relative to the stage between header and dock. The original WebView/renderer is
+not moved or recreated. Network details and Inspect share a bottom sheet (side
+pane at >=600dp), controlled by the existing Activity actions. Consent dialogs
+retain real AlertDialog decisions with skin layouts and warning presentation.
+
+`I2pVisitActivity` derives its existing readiness, enabled-action, observed time
+and limit decisions from the original controller/owner. `I2pVisitPresentation`
+only binds those values to views. It cannot Start, Load, Stop, grant readiness or
+retire/refund work. `LibraryViews` builds Library/live components; Keep/Delete and
+offer decisions stay pinned outside the RecyclerView. The kept-item Send entry
+uses an explicit chooser and the original exact-item review; Send remains a later
+explicit action on reviewed content. E's pre-start direction control navigates
+existing flows or explains an unavailable choice, without changing a running
+transfer or discarding its pending decision. B keeps its designed Tor checkbox.
+
+Core navigation/docks use ConstraintLayout Flow where appropriate; the viewer
+uses its production presenter to regroup existing dock views at large text.
+
+Core presentation variants include Saved, the saved-link editor, Import/Export,
+Settings, I2P trusted names, About, Guide, Sharing servers, Home and Visit. Clear
+navigation at large text keeps every label that fits with readable gaps; otherwise only
+the selected destination keeps its whole label beside named 48dp icon cells, and the
+wide rail's item column scrolls in a short window. The Activity, not the last tap,
+owns which Clear destination is checked: radio items follow their SELECTED state, and
+a screen without a selected destination keeps none. On Home, `MainActivity` judges the
+real laid-out text: when a word of a shown pane text is wider than its text box the
+second pane moves under the first, and when a word of the Clear tip card is too wide
+the tip rows stack their icon above the text. Views, ids, copy and click owners are
+unchanged; fitting windows keep the original arrangement. On Visit, the three
+destination rows share one `RowFlow` arrangement: all rows stack the text under the
+icon (chevron kept at the end) as soon as a word would split in any row, otherwise all
+sit beside. It depends only on row width and text paint and never changes a row's
+command or target. These are presentation arrangements over existing owners.
+Excluded host fixtures call these same presentation bindings with synthetic
+inputs. They establish no native readiness, network, storage, WebView or Android
+runtime behavior on their own. The final20-Activity offline coverage map combines
+source-matched host checks with scoped API30/current-Android lifecycle, keyboard,
+local-content and selected installed-TalkBack observations. The three final UI
+follow-ups have independent bounded Astra/high APPROVE verdicts; their earlier
+failed tests and review history remain recorded. No network testing or universal
+AAA/all-device claim follows; C01 remains explicitly deferred.
+
+The [local integration record](verification/P-054-local-integration.md) identifies
+the reviewed source and canonical verification. Unfinished P-056 browser changes
+are preserved byte-for-byte in a separate checkpoint/worktree; they are not part
+of this P-054 production tree. Later P-056 integration must retain both skins and
+their existing explicit in-app opening controls while composing its browser action.

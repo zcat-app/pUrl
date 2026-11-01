@@ -1,218 +1,30 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/guide_adjust"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
-
-    <!-- HowToUse -->
-    <RelativeLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingStart="@dimen/general_6dp"
-        android:paddingEnd="@dimen/general_6dp">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="@dimen/general_8dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:padding="@dimen/general_7dp"
-            android:text="@string/how_to_use"
-            android:textAlignment="textStart"
-            android:textColor="@color/cloud"
-            android:textSize="@dimen/general_17"
-            android:textStyle="bold" />
-
-    </RelativeLayout>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/general_2dp"
-        android:background="@color/cloud"
-        android:layout_marginStart="@dimen/general_4dp"
-        android:layout_marginEnd="@dimen/general_4dp"/>
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/how_to_use_description"
-        android:textAlignment="center"
-        android:padding="@dimen/general_7dp"
-        android:textSize="@dimen/general_13"
-        android:textColor="@color/cloud"/>
-
-    <!-- context menu -->
-    <RelativeLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingStart="@dimen/general_6dp"
-        android:paddingEnd="@dimen/general_6dp">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="@dimen/general_8dp"
-            android:alpha="0.8"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:padding="@dimen/general_7dp"
-            android:text="@string/context_menu"
-            android:textAlignment="textStart"
-            android:textColor="@color/cloud"
-            android:textSize="@dimen/general_16"
-            android:textStyle="bold" />
-
-    </RelativeLayout>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/general_2dp"
-        android:background="@color/cloud"
-        android:layout_marginStart="@dimen/general_4dp"
-        android:layout_marginEnd="@dimen/general_4dp"/>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:padding="@dimen/general_7dp"
-            android:text="@string/context_menu_description"
-            android:textAlignment="center"
-            android:textColor="@color/cloud"
-            android:textSize="@dimen/general_13"/>
-
-        <ImageView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:src="@mipmap/guide_context1"
-            android:layout_margin="@dimen/general_10dp"
-            android:layout_gravity="center"/>
-
-        <ImageView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:src="@mipmap/guide_context2"
-            android:layout_margin="@dimen/general_10dp"
-            android:layout_gravity="center"/>
-
-    </LinearLayout>
-
-    <!-- shared button -->
-    <RelativeLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingStart="@dimen/general_6dp"
-        android:paddingEnd="@dimen/general_6dp">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="@dimen/general_8dp"
-            android:alpha="0.8"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:padding="@dimen/general_7dp"
-            android:text="@string/share_button"
-            android:textAlignment="textStart"
-            android:textColor="@color/cloud"
-            android:textSize="@dimen/general_16"
-            android:textStyle="bold" />
-
-
-    </RelativeLayout>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/general_2dp"
-        android:background="@color/cloud"
-        android:layout_marginStart="@dimen/general_4dp"
-        android:layout_marginEnd="@dimen/general_4dp"/>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:padding="@dimen/general_7dp"
-            android:text="@string/share_button_description"
-            android:textAlignment="center"
-            android:textColor="@color/cloud"
-            android:textSize="@dimen/general_13"/>
-
-        <ImageView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:src="@mipmap/guide_share1"
-            android:layout_margin="@dimen/general_10dp"
-            android:layout_gravity="center"/>
-
-        <ImageView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:src="@mipmap/guide_share2"
-            android:layout_margin="@dimen/general_10dp"
-            android:layout_gravity="center"/>
-
-    </LinearLayout>
-
-    <!-- manual entry -->
-    <RelativeLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingStart="@dimen/general_6dp"
-        android:paddingEnd="@dimen/general_6dp">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="@dimen/general_8dp"
-            android:alpha="0.8"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:padding="@dimen/general_7dp"
-            android:text="@string/manual_entry"
-            android:textAlignment="textStart"
-            android:textColor="@color/cloud"
-            android:textSize="@dimen/general_16"
-            android:textStyle="bold" />
-
-
-    </RelativeLayout>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/general_2dp"
-        android:background="@color/cloud"
-        android:layout_marginStart="@dimen/general_4dp"
-        android:layout_marginEnd="@dimen/general_4dp"/>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="@dimen/general_8dp"
-            android:alpha="0.8"
-            android:padding="@dimen/general_7dp"
-            android:text="@string/manual_entry_description"
-            android:textAlignment="center"
-            android:textColor="@color/cloud"
-            android:textSize="@dimen/general_13"
-            android:textStyle="bold" />
-
-    </LinearLayout>
-
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/guide_adjust" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<com.google.android.material.card.MaterialCardView style="@style/B.Card"  android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" app:contentPadding="0dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="8dp" android:paddingBottom="8dp">
+<TextView style="@style/B.Text.Title" android:text="@string/how_to_use" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:accessibilityHeading="true" />
+<TextView style="@style/B.Text.Body" android:text="@string/how_to_use_description" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+</LinearLayout>
+</com.google.android.material.card.MaterialCardView>
+<com.google.android.material.card.MaterialCardView style="@style/B.Card"  android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:contentPadding="0dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="8dp" android:paddingBottom="8dp">
+<TextView style="@style/B.Text.Title" android:text="@string/context_menu" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:accessibilityHeading="true" />
+<TextView style="@style/B.Text.Body" android:text="@string/context_menu_description" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp"><ImageView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:maxHeight="360dp" android:adjustViewBounds="true" android:layout_margin="4dp" android:src="@mipmap/guide_context1" android:contentDescription="@null" android:importantForAccessibility="no" /><ImageView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:maxHeight="360dp" android:adjustViewBounds="true" android:layout_margin="4dp" android:src="@mipmap/guide_context2" android:contentDescription="@null" android:importantForAccessibility="no" /></LinearLayout>
+<TextView style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="@string/guide_android_example_caption" />
+</LinearLayout>
+</com.google.android.material.card.MaterialCardView>
+<com.google.android.material.card.MaterialCardView style="@style/B.Card"  android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:contentPadding="0dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="8dp" android:paddingBottom="8dp">
+<TextView style="@style/B.Text.Title" android:text="@string/share_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:accessibilityHeading="true" />
+<TextView style="@style/B.Text.Body" android:text="@string/share_button_description" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp"><ImageView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:maxHeight="360dp" android:adjustViewBounds="true" android:layout_margin="4dp" android:src="@mipmap/guide_share1" android:contentDescription="@null" android:importantForAccessibility="no" /><ImageView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:maxHeight="360dp" android:adjustViewBounds="true" android:layout_margin="4dp" android:src="@mipmap/guide_share2" android:contentDescription="@null" android:importantForAccessibility="no" /></LinearLayout>
+<TextView style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="@string/guide_android_example_caption" />
+</LinearLayout>
+</com.google.android.material.card.MaterialCardView>
+<com.google.android.material.card.MaterialCardView style="@style/B.Card"  android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:contentPadding="0dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="8dp" android:paddingBottom="8dp">
+<TextView style="@style/B.Text.Title" android:text="@string/manual_entry" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:accessibilityHeading="true" />
+<TextView style="@style/B.Text.Body" android:text="@string/manual_entry_description" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+</LinearLayout>
+</com.google.android.material.card.MaterialCardView>
 </LinearLayout>

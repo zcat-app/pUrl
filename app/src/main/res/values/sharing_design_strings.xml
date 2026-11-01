@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="sharing_custom_caption">Both people must set the same servers.</string>
+  <string name="sharing_mailbox_hint">Mailbox WSS URL</string>
+  <string name="sharing_mailbox_helper">Optional port and absolute path</string>
+  <string name="sharing_host_hint">File relay host</string>
+  <string name="sharing_host_helper">DNS name, IPv4 or IPv6</string>
+  <string name="sharing_port_hint">File relay port</string>
+  <string name="sharing_port_helper">1–65535</string>
+  <string name="sharing_save_reason_invalid">Save turns on when every field is valid. Saving connects nothing.</string>
+  <string name="sharing_save_reason_wait">Save turns on when the current step finishes.</string>
+  <string name="sharing_state_saved">Saved</string>
+  <string name="sharing_state_problem">Problem</string>
+  <string name="sharing_field_error">Error: %1$s</string>
+  <string name="sharing_privacy_title">What server operators can see</string>
+  <string name="sharing_how_title">How these servers are used</string>
+  <string name="sharing_limit_label">Limit</string>
+  <string name="sharing_edit">Edit servers</string>
+  <string name="sharing_saved_effective_title">Effective addresses</string>
+  <string name="sharing_label_mailbox">Mailbox</string>
+  <string name="sharing_label_mailbox_host">Mailbox host and port</string>
+  <string name="sharing_label_relay">File relay</string>
+</resources>

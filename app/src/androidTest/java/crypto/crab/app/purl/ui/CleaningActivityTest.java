@@ -13,9 +13,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.SystemClock;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -129,8 +127,9 @@ public class CleaningActivityTest {
                 toggle(activity, 0);
                 source.setText("https://example.org/?new=second");
                 final LinearLayout rows = activity.findViewById(R.id.dynamicLayout);
-                final TextView value = rows.getChildAt(0).findViewById(R.id.parameter_value);
-                assertEquals("second", value.getText().toString());
+                CleaningTestRows.prepare(activity, 0); // explicit preparation after source replacement
+                final TextView value = CleaningTestRows.existing(activity, 0).findViewById(R.id.parameter_name);
+                assertEquals("new = second", value.getText().toString());
                 assertOutput(activity, "https://example.org/");
                 toggle(activity, 0);
                 assertOutput(activity, "https://example.org/?new=second");
@@ -249,14 +248,9 @@ public class CleaningActivityTest {
 
     private static void toggle(PurlActivity activity, int index) {
         final LinearLayout rows = activity.findViewById(R.id.dynamicLayout);
-        final ViewGroup buttons = (ViewGroup) ((ViewGroup) rows.getChildAt(index)).getChildAt(0);
-        for (int i = 0; i < buttons.getChildCount(); i++) {
-            final View child = buttons.getChildAt(i);
-            if (child instanceof ImageView && child.getVisibility() == View.VISIBLE) {
-                assertTrue(child.performClick());
-                return;
-            }
-        }
-        fail("No visible parameter toggle at row " + index);
+        final View action = CleaningTestRows.reveal(activity, index).findViewById(R.id.parameter_name_add);
+        assertNotNull("Parameter action at row " + index, action);
+        assertEquals(View.VISIBLE, action.getVisibility());
+        assertTrue(action.performClick());
     }
 }

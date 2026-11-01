@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Add/Edit saved link (AddressBookDetailActivity) presentation text owned by the editor. -->
+<resources>
+  <string name="editor_title_add">Add saved link</string>
+  <string name="editor_title_edit">Edit saved link</string>
+  <string name="editor_back">Back</string>
+  <string name="editor_name">Name</string>
+  <string name="editor_topic">Topic</string>
+  <string name="editor_topic_help_clear">Pick an existing topic or type a new one.</string>
+  <string name="editor_topic_existing_zorro">Existing topics</string>
+  <string name="editor_link_clear">Link</string>
+  <string name="editor_url_zorro" translatable="false">URL</string>
+  <string name="editor_description">Description (optional)</string>
+  <string name="editor_description_clear">Description</string>
+  <string name="editor_optional_clear">Optional</string>
+  <string name="editor_field_error">Error in this field</string>
+  <string name="editor_saved_at">Saved %1$s</string>
+  <string name="editor_destination_prefix">Destination:</string>
+  <string name="editor_destination_description">Destination: %1$s</string>
+  <string name="editor_save_new_clear">Save link</string>
+  <string name="editor_save_changes_clear">Save changes</string>
+  <string name="editor_save_zorro">Save</string>
+  <string name="editor_save_reason_clear">Fix the link above to save, visit or copy it.</string>
+  <string name="editor_save_reason_add_clear">Fix the link above to save it.</string>
+  <string name="editor_save_reason_zorro">Fix the URL to save. Your edits stay here.</string>
+  <string name="editor_save_unavailable">Saving is unavailable because the address book could not be opened.</string>
+  <string name="editor_visit">Visit</string>
+  <string name="editor_visit_description">Visit this link in the viewer</string>
+  <string name="editor_copy_clear">Copy link</string>
+  <string name="editor_copy_zorro">Copy URL</string>
+  <string name="editor_copy_description_zorro">Copy URL to the clipboard</string>
+  <string name="editor_delete_clear">Delete this saved link</string>
+  <string name="editor_delete_zorro">Delete saved link</string>
+  <string name="editor_not_saved">Not saved</string>
+  <string name="editor_not_deleted">Not deleted</string>
+  <string name="editor_unavailable_title">Address book unavailable</string>
+  <string name="editor_open_existing">Open the existing saved link</string>
+  <string name="editor_delete_title_clear">Delete “%1$s”?</string>
+  <string name="editor_delete_body_clear">It is removed from Saved on this device. This can’t be undone.</string>
+  <string name="editor_delete_kicker_zorro">Your choice · Cannot be undone</string>
+  <string name="editor_delete_title_zorro">Delete this saved link?</string>
+  <string name="editor_delete_body_zorro">Do you really want to delete this record? The saved link is removed from this device.</string>
+  <string name="editor_delete_confirm">Delete</string>
+  <string name="editor_delete_cancel">Cancel</string>
+</resources>

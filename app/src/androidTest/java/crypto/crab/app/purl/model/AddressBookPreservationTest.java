@@ -3,6 +3,7 @@ package crypto.crab.app.purl.model;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static org.junit.Assert.*;
@@ -209,7 +210,8 @@ public class AddressBookPreservationTest {
         try (final var scenario = ActivityScenario.launch(AddressBookActivity.class)) {
             // The real Realm transaction rejects UI-thread writes; reads still succeed.
             Realm.setDefaultConfiguration(matching(1, true));
-            onView(withId(R.id.address_remove)).perform(click());
+            onView(withId(R.id.address_more)).perform(click());
+            onView(withText(R.string.address_menu_delete)).inRoot(androidx.test.espresso.matcher.RootMatchers.isPlatformPopup()).perform(click());
             onView(withId(R.id.address_remove_yes)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
             onView(withId(R.id.address_remove_error)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).check((view, error) -> {
                 if (error != null) throw error;

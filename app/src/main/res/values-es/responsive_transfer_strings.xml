@@ -1,0 +1,4 @@
+<resources>
+    <string name="transfer_import_short">Importar</string>
+    <string name="transfer_export_short">Exportar</string>
+</resources>

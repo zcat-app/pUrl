@@ -1,0 +1,35 @@
+<resources>
+    <string name="design_entry_helper">Paste or type a full link that starts with http:// or https://</string>
+    <string name="design_entry_reason">Add a link first. Only http and https links can be checked.</string>
+    <string name="design_entry_e_helper">Paste or type a link, then tap Clean link. The cleaned link and its parameters appear next.</string>
+    <string name="design_entry_clean_action">Clean link</string>
+    <string name="design_how_title">How cleaning works</string>
+    <string name="design_how_1_t">Add a link</string>
+    <string name="design_how_1_d">pURL lists every parameter after ? (and after # on sites where that matters), in order.</string>
+    <string name="design_how_2_t">Review what is kept</string>
+    <string name="design_how_2_d">Parameters start dropped, except the few a site needs, like a YouTube video ID or a search term. Switch any of them on or off.</string>
+    <string name="design_how_3_t">Use the cleaned link</string>
+    <string name="design_how_3_d">Share, copy, save or open it in the viewer. Undo goes back up to 20 steps.</string>
+    <string name="design_tip_title">Tip</string>
+    <string name="design_tip_empty">Paste a link and I’ll cut its parameters. Site rules keep the essentials, like a YouTube video ID.</string>
+    <string name="design_ways_in">Other ways in</string>
+    <string name="design_cleaned_link_editable">Cleaned link (editable)</string>
+    <string name="design_nothing_to_cut">Nothing to cut</string>
+    <string name="design_nothing_to_remove">Nothing to remove</string>
+    <string name="design_error_title">Error</string>
+    <string name="design_original_from_app">Original · from another app · read-only</string>
+    <string name="design_original_entered">Original · entered here · read-only</string>
+    <string name="cleaning_explain_parameter">Explain parameter %1$d of %2$d, %3$s, %4$s</string>
+    <string name="design_explain_keeps_title">What this site keeps</string>
+    <string name="design_explain_this_link">this link</string>
+    <string name="design_explain_keeps_none">Nothing by rule: no built-in rule for %1$s keeps a parameter.</string>
+    <string name="design_explain_keeps_rule">On %1$s the built-in %2$s rule keeps “%3$s”. Only the first matching occurrence is kept.</string>
+    <string name="design_explain_keeps_chosen">You chose to keep: %1$s.</string>
+    <string name="design_save_address_book">Save to address book</string>
+    <string name="design_entry_clip_empty">The clipboard has no text to paste.</string>
+    <string name="design_entry_clip_long">The clipboard text is too long to check here.</string>
+    <string name="design_entry_error_empty">Error: No link has been entered yet. Please enter or paste the URL that should be checked.</string>
+    <string name="cleaning_reason_rule_keep_general">Kept by a bundled site rule: first matching occurrence.</string>
+    <string name="cleaning_reason_rule_later_general">Dropped by default: a bundled site rule keeps only the first matching occurrence.</string>
+    <string name="design_save_address_book_description">Save to address book</string>
+</resources>

@@ -1,0 +1,19 @@
+<resources>
+  <dimen name="b_gutter">16dp</dimen>
+  <dimen name="b_gap">12dp</dimen>
+  <dimen name="b_gap_small">8dp</dimen>
+  <dimen name="b_section">24dp</dimen>
+  <dimen name="b_card_pad">16dp</dimen>
+  <dimen name="b_radius_card">20dp</dimen>
+  <dimen name="b_radius_sheet">28dp</dimen>
+  <dimen name="b_touch">48dp</dimen>
+  <dimen name="b_column_max">640dp</dimen>
+  <dimen name="b_dialog_max">560dp</dimen>
+  <dimen name="b_pane_list">380dp</dimen>
+  <dimen name="b_wide_max">1120dp</dimen>
+  <dimen name="b_dialog_w">-1px</dimen>
+  <dimen name="b_sheet_w">-1px</dimen>
+  <dimen name="b_icon_btn">18sp</dimen>
+  <dimen name="b_icon_chip">16sp</dimen>
+  <dimen name="b_icon_route">20sp</dimen>
+</resources>

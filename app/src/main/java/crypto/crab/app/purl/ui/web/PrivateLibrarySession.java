@@ -52,6 +52,10 @@ final class PrivateLibrarySession {
     Map<Long,LibrarySourceProjection.Entry> sourceRows=Map.of();
     private OwnedLibraryClient.Memory sourceMetadata;
     private boolean sourceMetadataAttempted;
+    /** Kept Selected-post list labels (text / image occurrences) from the owner's own preview description; unknown items are absent. */
+    Map<Long,LibrarySummary.Entry> summaryRows=Map.of();
+    private final Map<Long,LibrarySummary.Entry> observedSummaries=new java.util.LinkedHashMap<>();
+    private boolean summariesLoaded;
     OwnedLibraryClient.Status status;
     OwnedLibraryClient.Item original,item;
     OwnedLibraryClient.Review review;
@@ -172,7 +176,25 @@ final class PrivateLibrarySession {
             sourceRows=LibrarySourceProjection.refresh(currentItems,sourceRows,seed,seedKind,scan,retryUnavailable,
                     value->readSourceCategory(value,token));
         } else sourceRows=Map.of();
+        reconcileSummaries(currentItems);
         items=currentItems;
+    }
+    /** Admitted observation: the exact reviewed item's complete owner preview. No payload is read and no RPC is made for a label. */
+    private void observeSummary(OwnedLibraryClient.Item exact,SelectedPostCodec.Description described) {
+        final var summary=exact==null || exact.kind()!=OwnedLibraryClient.Kind.SELECTED_POST?null:LibrarySummary.of(described);
+        if(summary!=null)observedSummaries.put(exact.id(),new LibrarySummary.Entry(exact,summary));
+    }
+    private java.io.File summaryFile(){return new java.io.File(context.getNoBackupFilesDir(),"library-summary-v1");}
+    private void reconcileSummaries(List<OwnedLibraryClient.Item> listed) throws IOException {
+        if(!summariesLoaded){summaryRows=LibrarySummary.load(summaryFile());summariesLoaded=true;}
+        final var next=LibrarySummary.reconcile(listed,summaryRows,observedSummaries);
+        final var ids=new java.util.HashSet<Long>();for(final var value:listed)ids.add(value.id());
+        observedSummaries.keySet().retainAll(ids);
+        if(!LibrarySummary.sameLabels(next,summaryRows)){
+            // A failed label save only costs persistence: the label stays valid for this process and never affects the item.
+            try{LibrarySummary.save(summaryFile(),next);}catch(IOException|RuntimeException ignored){}
+        }
+        summaryRows=next;
     }
     private crypto.crab.app.purl.utils.ViewerDestination.Kind readSourceCategory(OwnedLibraryClient.Item exact,long token) throws IOException {
         check(token);
@@ -381,6 +403,7 @@ final class PrivateLibrarySession {
             review=client.review(selected,token);
             if(selected.kind()==OwnedLibraryClient.Kind.SELECTED_POST) {
                 descriptionMemory=client.reserveMemory(2*MIB);description=client.description(review,descriptionMemory);page=0;
+                observeSummary(review.item(),description);reconcileSummaries(items);
                 if(!description.records().get(0).isText())picture=picture(description.records().get(0),0,token);
                 state=State.POST;
             } else {prepareRaw(token);state=State.RAW;}
@@ -426,7 +449,7 @@ final class PrivateLibrarySession {
         if(!(state==State.POST || state==State.RAW) || review==null || kept || busy || closing
                 || state==State.RAW && !rawReady)return;
         commit=true;
-        start(state,false,token->{final long id=client.keep(review);pending.remove(id);kept=true;refresh();state=item.kind()==OwnedLibraryClient.Kind.SELECTED_POST?State.POST:State.RAW;});
+        start(state,false,token->{final long id=client.keep(review);pending.remove(id);kept=true;observeSummary(review.item(),description);refresh();state=item.kind()==OwnedLibraryClient.Kind.SELECTED_POST?State.POST:State.RAW;});
     }
     void delete() {
         if(!(state==State.POST || state==State.RAW || state==State.CHOICE || state==State.SELECT || state==State.OPAQUE))return;

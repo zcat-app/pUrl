@@ -65,9 +65,7 @@
         Value:
     </string>
 
-    <string name="error_empty_url">
-        Error: Edited URL is empty. Please insert the URL that should be checked.
-    </string>
+    <string name="error_empty_url">Enter a URL.</string>
 
     <string name="error_not_http">
         Error: The URL must be an address of http or https protocol to be able to see the preview of the website.
@@ -101,9 +99,7 @@
         Exit
     </string>
 
-    <string name="no_parameters">
-        No Parameters were found! The URL looks clean.
-    </string>
+    <string name="no_parameters">No parameters found. The URL looks clean.</string>
 
     <!-- USER GUIDE -->
     <string name="next">
@@ -423,9 +419,7 @@
     <string name="drop">
         Drop
     </string>
-    <string name="reload">
-        Reload
-    </string>
+    <string name="reload">Load</string>
     <string name="request">
         Request
     </string>
@@ -509,10 +503,11 @@
     <string name="tor_retry">Retry connection</string>
     <string name="load_page">Load page</string>
     <string name="tor_network_privacy_limits">DNS warning: page hints can use Android’s resolver outside Tor, even with JavaScript off. An external VPN may protect DNS; pURL has not verified this session. Safe Browsing lookup routing is unverified.</string>
+    <string name="tor_network_privacy_lead">DNS warning: page hints can use Android’s resolver outside Tor, even with JavaScript off.</string>
     <string name="tor_javascript_warning_title">JavaScript with Tor</string>
-    <string name="tor_javascript_warning">Some page connections can bypass Tor and reveal your IP address when JavaScript is enabled. We recommend keeping JavaScript off. Continuing may help sites work, but reduces protection. JavaScript off does not guarantee anonymity. This choice applies only to this viewer.</string>
-    <string name="tor_javascript_choose_off">Keep off (recommended)</string>
-    <string name="tor_javascript_continue">Continue with JavaScript</string>
+    <string name="tor_javascript_warning">Some page connections can bypass Tor and reveal your IP address when JavaScript is enabled. We recommend leaving JavaScript disabled. Enabling it may help sites work, but reduces protection. JavaScript off does not guarantee anonymity. This choice applies only to this viewer.</string>
+    <string name="tor_javascript_choose_off">Disable</string>
+    <string name="tor_javascript_continue">Enable</string>
     <string name="tor_javascript_reduced_protection">Reduced protection: JavaScript is on. Some page connections can bypass Tor and reveal your IP address.</string>
     <string name="tor_javascript_off_notice">JavaScript is off for this Tor viewer (recommended). This does not guarantee anonymity.</string>
     <string name="tor_javascript_review_choice">Review JavaScript choice</string>
@@ -555,9 +550,9 @@
     <string name="tor_javascript_next_document">JavaScript starts with the next page or file you open in this viewer, once the Tor route is ready. The current page keeps scripts off.</string>
     <string name="debug_prompt_title">Request still paused</string>
     <string name="debug_prompt_message">This request has been paused for over a minute:\n%1$s\nIt is not sent until you decide.</string>
-    <string name="debug_prompt_keep">Keep waiting</string>
+    <string name="debug_prompt_keep">Wait</string>
     <string name="debug_prompt_drop">Drop</string>
-    <string name="debug_prompt_run">Run all, debug off</string>
+    <string name="debug_prompt_run">Run</string>
     <plurals name="debug_paused_head">
         <item quantity="one">%1$d paused · next: %2$s</item>
         <item quantity="other">%1$d paused · next: %2$s</item>
@@ -579,8 +574,8 @@
     <string name="archive_links_limited">Links are unavailable because this page exceeds the indexing limits. The snapshot can still be viewed.</string>
     <string name="archive_links_unavailable">This snapshot can be viewed, but its links cannot be interpreted reliably.</string>
     <string name="archive_links_failed">The link list could not be prepared. No website was opened.</string>
-    <string name="archive_online_question">Open online?</string>
-    <string name="archive_open_online">Open online</string>
+    <string name="archive_online_question">Online?</string>
+    <string name="archive_open_online">Online</string>
     <string name="archive_route_tor">Tor</string>
     <string name="archive_route_direct">Direct</string>
     <string name="archive_online_confirmation">%1$s\n\nRoute: %2$s\n\nThis opens the live website in another viewer. It sends a fresh GET and may send ordinary browsing cookies. The fragment may be available to scripts enabled there. This confirmation does not promise safety or anonymity.</string>
@@ -768,10 +763,11 @@
     <string name="i2p_visit_five_minutes">I2P session expires within five minutes.</string>
     <string name="i2p_visit_one_minute">I2P session expires within one minute.</string>
     <string name="i2p_visit_privacy_limits">I2P does not guarantee anonymity. DNS warning: controlled tests found page hints using Android’s resolver outside I2P with JavaScript off and on. An external VPN may protect DNS; pURL has not verified this session. UDP, Safe Browsing lookups, fingerprinting and shared cookies remain separate limitations.</string>
+    <string name="i2p_visit_privacy_lead">I2P does not guarantee anonymity. DNS warning: controlled tests found page hints using Android’s resolver outside I2P with JavaScript off and on.</string>
     <string name="i2p_visit_details_text">Route: fixed I2P; no clearnet or onion fallback. VPN: see the viewer network details. DNS leak: not tested. WebRTC leak: not tested.\nStart is explicit, foreground-only and unmetered-only. Startup ceiling: 10 minutes; usable-session ceiling: 30 minutes from first full viewer readiness; generation ceiling: 40 minutes from confirmed Start. Router direction limits: 64 KiB/s; combined router/reseed budget: 256 MiB; maximum 16 occupied connection slots. These are provisional bounds, not performance or anonymity guarantees. The earlier applicable limit ends the generation.\nYou can explicitly save an online I2P page as an archive. Opening an I2P link from a saved snapshot requires confirmation and a separate online viewer; the snapshot itself stays offline. Traffic is counted after channel I/O; in-flight operations can exceed the byte ceiling.</string>
     <string name="i2p_visit_ready">✓ I2P route ready</string>
     <string name="i2p_javascript_warning_title">JavaScript with I2P</string>
-    <string name="i2p_javascript_warning">JavaScript can expose additional browser and system network paths, identifying data and fingerprinting. We recommend keeping it off for I2P. Enabling it is a choice for this viewer only and waits for its verified I2P route and document-start WebRTC removal. Scripts off does not guarantee anonymity. DNS hints, Safe Browsing and other unverified paths remain separate limitations.</string>
+    <string name="i2p_javascript_warning">JavaScript can expose additional browser and system network paths, identifying data and fingerprinting. We recommend leaving JavaScript disabled for I2P. Enabling it is a choice for this viewer only and waits for its verified I2P route and document-start WebRTC removal. Scripts off does not guarantee anonymity. DNS hints, Safe Browsing and other unverified paths remain separate limitations.</string>
     <string name="i2p_javascript_unavailable">JavaScript stays off: this browser engine cannot remove WebRTC before page scripts run.</string>
     <string name="i2p_javascript_reduced_protection">JavaScript is on for this I2P viewer. Identifying data and unverified browser/system paths remain possible.</string>
     <string name="i2p_javascript_off_notice">JavaScript is off for this I2P viewer (recommended). This does not guarantee anonymity.</string>
@@ -784,4 +780,97 @@
     <string name="i2p_bootstrap_http_refused">The bootstrap server refused the request. Choose Start again later.</string>
     <string name="i2p_visit_saved_state_unavailable">Saved router state could not be prepared safely. pURL has not reset the router identity or trusted names. The I2P route is unavailable; no request will be replayed.</string>
     <string name="i2p_visit_identity_consent_required">To create the first I2P router identity, select the identity consent checkbox in Start. No router was started. You can choose Start again.</string>
+    <string name="viewer_state_blocked_title">Page blocked</string>
+    <string name="viewer_state_no_fallback">There is no direct fallback. No page request was sent.</string>
+    <string name="viewer_saved_page">Saved page</string>
+    <string name="checklist_title">Route checks</string>
+    <string name="checklist_tor_service_ready">Tor service ready</string>
+    <string name="checklist_tor_service_starting">Tor service starting</string>
+    <string name="checklist_tor_service_failed">Tor service not ready</string>
+    <string name="checklist_transport_ready">Verified Tor transport</string>
+    <string name="checklist_transport_waiting">Tor transport not verified yet</string>
+    <string name="checklist_transport_skipped">Tor transport not checked</string>
+    <string name="checklist_route_ready">This viewer’s route matches</string>
+    <string name="checklist_route_waiting">This viewer’s route not ready</string>
+    <string name="checklist_route_failed">This viewer’s route failed</string>
+    <string name="checklist_route_skipped">This viewer’s route not checked</string>
+    <string name="checklist_state_done">done</string>
+    <string name="checklist_state_pending">in progress</string>
+    <string name="checklist_state_failed">failed</string>
+    <string name="checklist_state_none">not reached</string>
+    <string name="checklist_i2p_worker">Private I2P worker</string>
+    <string name="checklist_i2p_router">Router state</string>
+    <string name="checklist_i2p_names">Trusted names</string>
+    <string name="checklist_i2p_bootstrap">Bootstrap and peers</string>
+    <string name="checklist_i2p_client">I2P client</string>
+    <string name="checklist_i2p_tunnels">Tunnels</string>
+    <string name="viewer_state_details_hint">Route, VPN and request details for this viewer.</string>
+    <string name="viewer_debug_pause_title">Pause new requests</string>
+    <string name="viewer_debug_pause_hint">Paused requests wait until you decide. Time passing never sends or drops them.</string>
+    <string name="inspector_requests">Requests</string>
+    <string name="inspector_console">Console</string>
+    <string name="inspector_debugger">Debugger</string>
+    <string name="native_forms_lead">For this viewer, allow the browser engine to submit forms while scripts stay off.</string>
+    <string name="native_forms_fact_inspection">Bodies and successful responses cannot be inspected, and redirect requests are not counted.</string>
+    <string name="native_forms_fact_rules">Cookies and redirects use normal browser rules instead of pURL’s extra restrictions.</string>
+    <string name="native_forms_fact_future">This enables future submissions only; no blocked form will be resent.</string>
+    <string name="archive_recovery_not_shown">The saved page is not displayed right now. You can display the local snapshot. Nothing will be reloaded or resent.</string>
+    <string name="archive_import_again_action">Import again</string>
+    <string name="debug_queue_next">Next</string>
+    <string name="archive_choose_file">Choose snapshot file</string>
+    <string name="archive_import_limits">MHT/MHTML at most 16 MiB; standalone HTML at most 2 MiB. The file is copied into private staging first.</string>
+    <string name="archive_import_tip">Tip</string>
+    <string name="archive_import_note">Archives can contain sensitive information. When reopened, scripts stay off and nothing is fetched.</string>
+    <string name="archive_import_entry_description">Choose snapshot file. Open an MHT/MHTML or standalone HTML snapshot. Scripts stay off and missing resources are not fetched.</string>
+    <string name="native_forms_javascript_enable">Enable</string>
+    <string name="js_choice_disable_description">Disable JavaScript</string>
+    <string name="js_recommend">We recommend leaving JavaScript disabled.</string>
+    <string name="js_recommend_i2p">We recommend leaving JavaScript disabled for I2P.</string>
+    <string name="archive_confirm_choice">New visit · not opened yet</string>
+    <string name="archive_confirm_destination">Destination · %1$s</string>
+    <string name="step_oldest">Step</string>
+    <string name="drop_oldest">Drop</string>
+    <string name="run_all">Run</string>
+    <string name="archive_import_title">Open a saved snapshot</string>
+    <string name="archive_import_title_short">Open snapshot</string>
+    <string name="archive_import_status">Offline · scripts off · no network resources</string>
+    <string name="consent_choice_viewer">Your choice · This viewer only</string>
+    <string name="consent_choice_forms">Your choice · This viewer only · scripts stay off</string>
+    <string name="consent_choice_onion">Your choice · This viewer only · global setting unchanged</string>
+    <string name="consent_choice_script">Your choice · This viewer only · app-wide setting unchanged</string>
+    <plurals name="viewer_requests_count">
+        <item quantity="one">%1$d request</item>
+        <item quantity="other">%1$d requests</item>
+    </plurals>
+    <string name="debug_oldest_helper">Step and Drop act on the oldest request, the one in the notice. Nothing is sent or dropped because time passed.</string>
+    <string name="archive_result_title">Save MHT archive</string>
+    <string name="archive_result_done">Archived</string>
+    <string name="archive_result_failed">Not archived</string>
+    <string name="archive_result_file">Saved file</string>
+    <string name="archive_confirm_choice_i2p">I2P visit · not opened yet</string>
+    <string name="archive_links_why">Why links can be unavailable</string>
+    <string name="archive_result_saved_title">Archive saved</string>
+    <string name="archive_result_not_saved_title">Archive not saved</string>
+    <string name="archive_progress_explain">Capturing this page into a file on this phone. You will then choose where to save it.</string>
+    <string name="archive_progress_note">Capturing this page into a file on this phone. You will then choose where to save it. Archives may contain sensitive information.</string>
+    <string name="archive_progress_file">File</string>
+    <string name="archive_failed_no_retry">Nothing is retried by itself.</string>
+    <string name="archive_import_not_opened">Snapshot not opened</string>
+    <string name="archive_progress_a11y_export">Archiving the website, no time estimate</string>
+    <string name="archive_progress_a11y_import">Opening saved snapshot, no time estimate</string>
+    <string name="js_compact_recommend">Best disabled.</string>
+    <string name="js_compact_risk_tor">May reveal your IP.</string>
+    <string name="js_compact_risk_i2p">May identify you.</string>
+    <string name="js_compact_native_tor">May reveal your IP.</string>
+    <string name="js_compact_native_i2p">May identify you.</string>
+    <string name="js_compact_native_direct">Runs website code.</string>
+    <string name="js_details">Details</string>
+    <string name="js_scope">Only here</string>
+    <string name="js_title">JavaScript</string>
+    <string name="viewer_load_description">Load: cancel paused work and fetch this page again; no form is resent</string>
+    <string name="viewer_step_description">Step: send the oldest paused request or release its response</string>
+    <string name="viewer_drop_description">Drop the oldest paused request or response; already sent work cannot be undone</string>
+    <string name="viewer_run_description">Run all paused work and turn debugging off</string>
+    <string name="js_scope_full">This viewer only</string>
+    <string name="archive_confirm_route">Route: %1$s</string>
 </resources>

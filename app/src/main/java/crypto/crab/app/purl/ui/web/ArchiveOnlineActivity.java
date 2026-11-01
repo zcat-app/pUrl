@@ -7,12 +7,16 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.View;
+import android.widget.TextView;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 import crypto.crab.app.purl.tor.TorController;
+import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.utils.DestinationLabels;
 import crypto.crab.app.purl.utils.ViewerDestination;
 import crypto.crab.app.purl.i2p.I2pVisitActivity;
 
@@ -99,6 +103,23 @@ public final class ArchiveOnlineActivity extends WebActivity {
         catch (IOException failure) { throw new IllegalStateException("Child route unavailable", failure); }
     }
     static void revoke(Intent intent) { mainThread(); grants.remove(intent.getStringExtra(RECEIPT)); expire(); }
+    /** Presentation only: the header caption names the already-classified destination, as the confirmation did. Grants nothing. */
+    static void captionDestination(View caption, Context context, String destination) {
+        if (caption instanceof TextView overline && ViewerDestination.classifyUrl(destination).kind() != ViewerDestination.Kind.INVALID)
+            overline.setText(DestinationLabels.destination(context, destination));
+    }
+    static void bindDestinationCaption(View root, Context context, String currentUrl) {
+        final View caption = root.findViewById(R.id.label);
+        captionDestination(caption, context, currentUrl);
+        final TextView address = root.findViewById(R.id.web_url);
+        address.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) { }
+            @Override public void afterTextChanged(android.text.Editable text) {
+                captionDestination(caption, context, ViewerUrlBreaks.canonicalOf(address));
+            }
+        });
+    }
     @Override protected boolean initialTorSelection() { return getIntent().getBooleanExtra(ROUTE, true); }
     @Override protected boolean initialEntryAllowed() { return recreation || grant != null && grant.current(); }
     @Override protected boolean initialNavigationAllowed() {
@@ -113,6 +134,7 @@ public final class ArchiveOnlineActivity extends WebActivity {
                     || !grant.destination.equals(getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW)))) grant = null;
         }
         super.onCreate(state);
+        bindDestinationCaption(findViewById(R.id.main), this, url);
         if (!getIntent().hasExtra(ROUTE) || getIntent().hasExtra(I2P_ENTRY) || !ViewerDestination.classifyUrl(getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW))
                 .permits(getIntent().getBooleanExtra(ROUTE, true)) || !recreation && grant == null) finish();
     }

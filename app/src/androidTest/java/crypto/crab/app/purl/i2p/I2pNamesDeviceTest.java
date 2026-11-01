@@ -4,6 +4,7 @@ import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.action.ViewActions.swipeUp;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.*;
 import android.app.Activity;
@@ -21,7 +22,12 @@ import android.system.OsConstants;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.TextView;
+import android.widget.ScrollView;
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.UiController;
+import androidx.test.espresso.ViewAction;
+import org.hamcrest.Matcher;
+import static org.hamcrest.CoreMatchers.any;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import net.i2p.data.Base64;
@@ -60,7 +66,7 @@ public final class I2pNamesDeviceTest {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue("Disposable naming package only", context.getPackageName().endsWith(".i2pnames"));
         final var sdk = InstrumentationRegistry.getArguments().getString("purlNamingSdk", "");
-        assertTrue(sdk.equals("26") || sdk.equals("36")); assertEquals(Integer.parseInt(sdk), Build.VERSION.SDK_INT);
+        assertTrue(sdk.equals("30") || sdk.equals("36")); assertEquals(Integer.parseInt(sdk), Build.VERSION.SDK_INT);
         assertEquals("x86_64", Build.SUPPORTED_64_BIT_ABIS[0]); assertEquals(4096, Os.sysconf(OsConstants._SC_PAGESIZE));
         root = new File(context.getNoBackupFilesDir(), "i2p-naming-v1"); current = new File(root, "current");
         assertFalse("Fresh disposable namespace, never delete an unknown baseline", root.exists());
@@ -142,10 +148,10 @@ public final class I2pNamesDeviceTest {
                 keyboard.await(screen, inputDeadline, R.id.i2p_names_add);
                 onView(withId(R.id.i2p_names_add)).perform(evidence.physicalClick()); review(screen);
                 evidence.capture("confirmation-ready");
-                assertTrue(text(screen, R.id.i2p_names_confirmation).contains(target(1)));
-                assertTrue(text(screen, R.id.i2p_names_confirmation).contains(new Destination(target(1)).toBase32()));
+                assertTrue(wells(screen).contains(target(1)));
+                assertTrue(wells(screen).contains(new Destination(target(1)).toBase32()));
                 assertFalse("Local preview did not add this entry", current.exists() && stored().entries.stream().anyMatch(e -> e.name.equals("locale-" + locale + ".i2p")));
-                keyboard.await(screen); onView(withId(R.id.i2p_names_confirm)).perform(scrollTo(), click()); committed(screen);
+                keyboard.await(screen); onView(withId(R.id.i2p_names_confirm)).perform(scrollWhenScrollable(), click()); committed(screen);
                 assertTrue(stored().entries.stream().anyMatch(e -> e.name.equals("locale-" + locale + ".i2p")));
               } catch (Exception | AssertionError failure) {
                 try { evidence.capture("failed-before-cleanup"); }
@@ -164,14 +170,77 @@ public final class I2pNamesDeviceTest {
         assertEquals(1, stored().generation); assertEquals("first source", stored().entries.get(0).provenance);
         physical(R.id.i2p_names_refresh); ready(screen);
         draft(screen, "a.i2p", target(2), "replacement"); physical(R.id.i2p_names_replace); review(screen);
-        final var shown = text(screen, R.id.i2p_names_confirmation); assertTrue(shown.contains(target(1))); assertTrue(shown.contains(target(2)));
+        final var shown = wells(screen); assertTrue(shown.contains(target(1))); assertTrue(shown.contains(target(2)));
         physical(R.id.i2p_names_cancel); assertEquals(1, stored().generation);
         physical(R.id.i2p_names_replace); review(screen); physical(R.id.i2p_names_confirm); committed(screen);
         assertEquals(2, stored().generation); assertEquals(target(2), stored().entries.get(0).destination);
         physical(R.id.i2p_names_refresh); ready(screen); physical(R.id.i2p_names_delete); review(screen);
-        assertTrue(text(screen, R.id.i2p_names_confirmation).contains(target(2)));
+        assertTrue(wells(screen).contains(target(2)));
         physical(R.id.i2p_names_confirm); committed(screen); assertEquals(3, stored().generation); assertTrue(stored().entries.isEmpty());
         screen.recreate(); assertEquals(3, stored().generation); assertFalse(read(screen, a -> a.findViewById(R.id.i2p_names_confirm).isShown()));
+    }
+    @Test public void populatedLongIdentitiesAndReviewStayExactWithoutAcceptance() throws Exception {
+        final String name = "alpha-beta-gamma-delta-epsilon-zeta-synthetic.i2p";
+        final var values = java.util.List.of(
+                new I2pNamingCodec.Entry("aaa.i2p", target(1), "Synthetic first"),
+                new I2pNamingCodec.Entry(name, target(2), "Synthetic selected source"),
+                new I2pNamingCodec.Entry("zzz.i2p", target(3), "Synthetic last"));
+        final byte[] accepted = I2pNamingCodec.encode(I2pNamingCodec.snapshot(1, values));
+        // Seed through the real local store so its enrollment marker and inventory
+        // match accepted mappings; no route or router is created by this fixture.
+        try (final var store = AndroidI2pNamingFiles.open(context)) {
+            final var empty = store.refresh();
+            assertEquals(I2pNamingStore.Status.NEVER_INITIALIZED, empty.status);
+            assertEquals(I2pNamingStore.CommitStatus.COMMITTED,
+                    store.commitAccepted(store.prepare(empty, values)).status);
+        }
+        assertArrayEquals(accepted, Files.readAllBytes(current.toPath()));
+        final var screen = launch(I2pNamesActivity.class); ready(screen);
+        onView(org.hamcrest.Matchers.allOf(withId(R.id.i2p_names_row_name),
+                androidx.test.espresso.matcher.ViewMatchers.withText(name))).perform(scrollTo(), click());
+        assertTrue(text(screen, R.id.i2p_names_selected).contains(name));
+        assertTrue(text(screen, R.id.i2p_names_selected).contains(target(2)));
+        try (final var admission = new ClipboardOverlayAdmission()) {
+            BoundedActivityAction.onActivity(screen, activity -> {
+                final TextView identity = activity.findViewById(R.id.i2p_names_selected);
+                final String exact = identity.getText().toString();
+                final int start = exact.indexOf(name) + 2, end = exact.indexOf(name) + name.indexOf('-') + 3;
+                final var clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (!clipboardChanged) { previousClip = clipboard.getPrimaryClip(); clipboardChanged = true; }
+                identity.requestFocus();
+                android.text.Selection.setSelection((android.text.Spannable) identity.getText(), start, end);
+                assertTrue(identity.onTextContextMenuItem(android.R.id.copy));
+                assertEquals(exact.substring(start, end), clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+            });
+            admission.dismissAndAdmit(screen);
+        }
+        draft(screen, name, target(4), "Synthetic replacement source");
+        try { physical(R.id.i2p_names_replace); review(screen); }
+        catch (AssertionError | RuntimeException failure) {
+            read(screen, a -> {
+                View action=a.findViewById(R.id.i2p_names_replace), page=a.findViewById(R.id.i2p_names_root);
+                int[] xy=new int[2];action.getLocationOnScreen(xy);android.graphics.Rect visible=new android.graphics.Rect();action.getGlobalVisibleRect(visible);
+                var insets=androidx.core.view.ViewCompat.getRootWindowInsets(page);
+                android.util.Log.i("P054NamesInput","FAILED replace xy="+xy[0]+","+xy[1]+" visible="+visible+" root="+page.getWidth()+"x"+page.getHeight()+" padding="+page.getPaddingTop()+","+page.getPaddingBottom()+" insets="+(insets==null?"unknown":insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()|androidx.core.view.WindowInsetsCompat.Type.ime()))+" status="+((TextView)a.findViewById(R.id.i2p_names_status)).getText());
+                return true;
+            });
+            if (Build.HARDWARE.equals("ranchu")) {
+                try(var descriptor=InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("dumpsys input");var stream=new java.io.FileInputStream(descriptor.getFileDescriptor())) {
+                    byte[] raw=stream.readNBytes(131072);String dump=new String(raw,java.nio.charset.StandardCharsets.UTF_8);
+                    for(int offset=0;offset<dump.length();offset+=2500)android.util.Log.i("P054NamesWindows",dump.substring(offset,Math.min(offset+2500,dump.length())));
+                }catch(Exception unavailable){android.util.Log.i("P054NamesWindows","unavailable "+unavailable);}
+            }
+            throw failure;
+        }
+        assertTrue(wells(screen).contains(target(2))); assertTrue(wells(screen).contains(target(4)));
+        physical(R.id.i2p_names_cancel); assertArrayEquals(accepted, Files.readAllBytes(current.toPath()));
+        physical(R.id.i2p_names_replace);
+        await(() -> read(screen, a -> a.findViewById(R.id.i2p_names_confirm).isShown()), "Review shown before recreation");
+        screen.recreate();
+        await(() -> read(screen, a -> a.findViewById(R.id.i2p_names_cancel).isShown()), "Review Cancel restored");
+        assertTrue(read(screen, a -> a.findViewById(R.id.i2p_names_cancel).isEnabled()));
+        assertTrue(wells(screen).contains(target(2))); assertTrue(wells(screen).contains(target(4)));
+        physical(R.id.i2p_names_cancel); assertArrayEquals(accepted, Files.readAllBytes(current.toPath()));
     }
     @Test public void actualPasteCannotTurnAnOversizeOrInvalidPrefixIntoTrust() throws Exception {
         final var screen = launch(I2pNamesActivity.class); ready(screen);
@@ -321,8 +390,26 @@ public final class I2pNamesDeviceTest {
         if (cls == I2pNamesActivity.class) requestProfileOrientation(scenario, intent, receipt);
         return scenario;
     }
+    /** Complete visible text of the separate Old/New mapping wells (their real TextViews; no combined confirmation view exists). */
+    private static String wells(ActivityScenario<Activity> screen) {
+        return read(screen, a -> {
+            final var out = new StringBuilder();
+            for (int id : new int[]{R.id.i2p_names_old_container, R.id.i2p_names_new_container}) collectText(a.findViewById(id), out);
+            return out.toString();
+        });
+    }
+    private static void collectText(View view, StringBuilder out) {
+        if (view instanceof TextView text) out.append(text.getText()).append('\n');
+        if (view instanceof android.view.ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) collectText(group.getChildAt(i), out);
+    }
     private void ready(ActivityScenario<Activity> screen) throws Exception { await(() -> read(screen, a -> a.findViewById(R.id.i2p_names_add).isEnabled()), "Actual local read settled"); }
-    private void review(ActivityScenario<Activity> screen) throws Exception { await(() -> read(screen, a -> a.findViewById(R.id.i2p_names_confirm).isShown() && a.findViewById(R.id.i2p_names_confirm).isEnabled()), "Exact full confirmation ready"); }
+    private void review(ActivityScenario<Activity> screen) throws Exception {
+        await(() -> read(screen, a -> a.findViewById(R.id.i2p_names_confirm).isShown()), "Exact full confirmation shown");
+        // Zorro offers Accept only after the review was scrolled through: read it with real swipes on the real page (the gate is never bypassed). Clear has no gate and no hint.
+        for (int swipes = 0; swipes < 12 && read(screen, a -> !a.findViewById(R.id.i2p_names_confirm).isEnabled() && a.findViewById(R.id.i2p_names_dock_hint) != null
+                && a.findViewById(R.id.i2p_names_dock_hint).isShown()); swipes++) onView(withId(R.id.i2p_names_scroll)).perform(swipeUp());
+        await(() -> read(screen, a -> a.findViewById(R.id.i2p_names_confirm).isShown() && a.findViewById(R.id.i2p_names_confirm).isEnabled()), "Exact full confirmation ready");
+    }
     private void committed(ActivityScenario<Activity> screen) throws Exception {
         await(() -> !session.isBusy() && read(screen, a -> ((TextView) a.findViewById(R.id.i2p_names_status))
                 .getText().toString().startsWith(a.getString(R.string.i2p_names_saved))), "Actual commit and file-owner finally");
@@ -350,7 +437,47 @@ public final class I2pNamesDeviceTest {
             onView(withId(R.id.i2p_names_scroll)).perform(androidx.test.espresso.action.ViewActions.swipeUp());
         }
     }
-    private static void physical(int id) { onView(withId(id)).perform(closeSoftKeyboard(), scrollTo(), click()); }
+    private static void physical(int id) { onView(withId(id)).perform(closeKeyboardAndSettle(), scrollWhenScrollable(), observePhysicalTarget(), click()); }
+    private static ViewAction closeKeyboardAndSettle() {
+        return new ViewAction() {
+            @Override public Matcher<View> getConstraints() { return any(View.class); }
+            @Override public String getDescription() { return "Hide the IME and observe settled window insets before revealing the action"; }
+            @Override public void perform(UiController controller, View view) {
+                final var ime = androidx.core.view.ViewCompat.getWindowInsetsController(view);
+                if (ime == null) { closeSoftKeyboard().perform(controller, view); return; }
+                // Avoid the legacy result callback, which can time out for an already
+                // hidden API36 IME. An unconditional hide also cancels a pending show.
+                ime.hide(androidx.core.view.WindowInsetsCompat.Type.ime());
+                final long end = SystemClock.elapsedRealtime()+3000; int stable=0;
+                while(SystemClock.elapsedRealtime()<end && stable<3) {
+                    controller.loopMainThreadForAtLeast(60);
+                    final var insets=androidx.core.view.ViewCompat.getRootWindowInsets(view);
+                    stable=insets!=null&&!insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())&&!view.getRootView().isLayoutRequested()?stable+1:0;
+                }
+                assertTrue("IME hidden and window settled before physical input",stable>=3);
+            }
+        };
+    }
+    private static ViewAction observePhysicalTarget() {
+        return new ViewAction() {
+            @Override public Matcher<View> getConstraints(){return any(View.class);}
+            @Override public String getDescription(){return "Record actual touch delivery without changing the click owner";}
+            @Override public void perform(UiController controller,View view){
+                view.setOnTouchListener((target,event)->{android.util.Log.i("P054NamesInput","target="+target.getId()+" action="+event.getActionMasked()+" raw="+event.getRawX()+","+event.getRawY());return false;});
+                int[] at=new int[2];view.getLocationOnScreen(at);android.util.Log.i("P054NamesInput","before target="+view.getId()+" xy="+at[0]+","+at[1]+" size="+view.getWidth()+"x"+view.getHeight()+" enabled="+view.isEnabled());
+            }
+        };
+    }
+    /** Scrolls a control inside the page into view; Zorro's sticky dock sits outside the ScrollView and is already on screen. */
+    private static ViewAction scrollWhenScrollable() {
+        return new ViewAction() {
+            @Override public Matcher<View> getConstraints() { return any(View.class); }
+            @Override public String getDescription() { return "scroll into view when inside the page's ScrollView; a docked control is acted on in place"; }
+            @Override public void perform(UiController controller, View view) {
+                for (var parent = view.getParent(); parent != null; parent = parent.getParent()) if (parent instanceof ScrollView) { scrollTo().perform(controller, view); return; }
+            }
+        };
+    }
     private void paste(ActivityScenario<Activity> screen, int id, String text) throws Exception {
       try (final var admission = new ClipboardOverlayAdmission()) {
         onMain(() -> {
@@ -516,10 +643,11 @@ public final class I2pNamesDeviceTest {
     static void requestProfileOrientation(ActivityScenario<Activity> scenario,
             android.content.Intent intent, String receipt) throws Exception {
         final var profile = InstrumentationRegistry.getArguments().getString("purlNamingProfile", "");
-        assertTrue(profile.equals("baseline") || profile.equals("large-portrait") || profile.equals("large-landscape"));
-        final int requested = profile.equals("large-landscape") ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        assertTrue(profile.equals("baseline") || profile.equals("large-portrait") || profile.equals("large-landscape")
+                || profile.equals("font200-portrait") || profile.equals("font200-landscape"));
+        final int requested = profile.endsWith("-landscape") ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
-        final int orientation = profile.equals("large-landscape") ? android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        final int orientation = profile.endsWith("-landscape") ? android.content.res.Configuration.ORIENTATION_LANDSCAPE
                 : android.content.res.Configuration.ORIENTATION_PORTRAIT;
         final var resumed = new CountDownLatch(1);
         final var observed = new AtomicReference<Activity>();
@@ -553,7 +681,7 @@ public final class I2pNamesDeviceTest {
                 assertEquals(androidx.test.runner.lifecycle.Stage.RESUMED, monitor.getLifecycleStageOf(activity));
                 assertEquals(requested, activity.getRequestedOrientation());
                 assertEquals(orientation, activity.getResources().getConfiguration().orientation);
-                assertEquals(profile.equals("baseline") ? 1.0f : 1.5f, activity.getResources().getConfiguration().fontScale, 0.02f);
+                assertEquals(profile.startsWith("font200-") ? 2.0f : profile.equals("baseline") ? 1.0f : 1.5f, activity.getResources().getConfiguration().fontScale, 0.02f);
             });
         } finally { onMain(() -> monitor.removeLifecycleCallback(observer)); }
     }

@@ -199,21 +199,11 @@ public class ViewerRouteOwnershipDeviceTest {
                     Field field=WebActivity.class.getDeclaredField("onionOverrideDialog"); field.setAccessible(true);
                     var dialog=(androidx.appcompat.app.AlertDialog)field.get(activity);
                     if(dialog==null || !dialog.isShowing()) return false;
-                    TextView message=dialog.findViewById(android.R.id.message);
-                    assertNotNull(message);
                     assertEquals(SharedPreferencesUtils.getAppLanguage(context),activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
-                    final var rectangle=new android.graphics.Rect();
-                    if(!message.getGlobalVisibleRect(rectangle) || rectangle.width()<=0 || rectangle.height()<=0) return false;
-                    assertEquals("Exact destination and required Tor route must be disclosed",
-                            activity.getString(R.string.onion_route_confirmation_message,destination)+"\n\n"
-                                    +activity.getString(R.string.tor_network_privacy_limits),message.getText().toString());
-                    var open=dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);
-                    var cancel=dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
-                    assertNotNull(open); assertNotNull(cancel);
-                    assertEquals(activity.getString(R.string.onion_route_open),open.getText().toString());
-                    assertEquals(activity.getString(android.R.string.cancel),cancel.getText().toString());
-                    assertTrue(open.isShown()); assertTrue(open.isEnabled());
-                    assertTrue(cancel.isShown()); assertTrue(cancel.isEnabled());
+                    // Exact destination and required Tor route must be disclosed, with the complete warning and both answers (P-054 cycle 8 composition)
+                    final String missing=crypto.crab.app.purl.OnionDisclosure.problem(activity,dialog,destination,true);
+                    if("destination not visible".equals(missing)) return false;
+                    assertNull("Exact destination and required Tor route must be disclosed: "+missing,missing);
                     return true;
                 } catch(ReflectiveOperationException failure) { throw new AssertionError(failure); }
             }),"Actual onion Open/Cancel dialog before authorization");

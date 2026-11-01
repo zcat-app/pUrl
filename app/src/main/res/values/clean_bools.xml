@@ -1,0 +1,4 @@
+<resources>
+  <!-- Phone folds the original-link disclosure; wide panes show it expanded. -->
+  <bool name="clean_original_expanded">false</bool>
+</resources>

@@ -1,0 +1,31 @@
+<resources>
+  <string name="address_search_hint">Search saved links</string>
+  <string name="saved_links_title">Saved links</string>
+  <string name="address_empty_title">No saved links yet</string>
+  <string name="address_empty_body_clear">Save a cleaned link from the Clean tab, or use Save in the viewer. Saved links stay on this phone.</string>
+  <string name="address_empty_body_zorro">Save a page from the viewer’s Save menu, or tap Add. Topics group your links.</string>
+  <string name="address_empty_clean">Go to Clean</string>
+  <string name="address_empty_import_file">Import from a file</string>
+  <string name="address_no_match">No saved links match the search or the selected topics.</string>
+  <string name="address_error_title">Cannot open</string>
+  <string name="address_retry">Try again</string>
+  <string name="address_retry_cd">Try to open the address book again</string>
+  <string name="address_add_link">Add a saved link</string>
+  <string name="address_add_unavailable">Adding links is unavailable until the address book opens.</string>
+  <string name="address_menu_copy">Copy link</string>
+  <string name="address_menu_edit">Edit</string>
+  <string name="address_menu_delete">Delete…</string>
+  <string name="address_delete_title_clear">Delete “%1$s”?</string>
+  <string name="address_delete_body_clear">It is removed from Saved on this phone. This can’t be undone.</string>
+  <string name="address_delete_kicker">Cannot be undone</string>
+  <string name="address_delete_title_zorro">Delete this saved link?</string>
+  <string name="address_delete_body_zorro">The saved link is removed from this device.</string>
+  <string name="address_delete_confirm">Delete</string>
+  <string name="address_delete_cancel">Cancel</string>
+  <string name="address_menu_title">Actions for %1$s</string>
+  <string name="address_pane_empty">Select a link to see its details here.</string>
+  <string name="address_pane_saved">Saved %1$s · Destination: %2$s</string>
+  <string name="address_transfer_card_body">Import or export readable JSON</string>
+  <string name="address_error_transfer">Import or export bookmarks</string>
+  <string name="address_transfer_recheck">Import and export recheck the address book and report if it is still unavailable.</string>
+</resources>

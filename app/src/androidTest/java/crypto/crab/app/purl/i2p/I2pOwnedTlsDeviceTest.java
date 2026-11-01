@@ -237,7 +237,7 @@ public final class I2pOwnedTlsDeviceTest {
         BoundedActivityAction.onActivity(scenario, activity -> {
             final var dialog = (androidx.appcompat.app.AlertDialog) I2pBrowsingDeviceTest.field(activity, "nativeFormsDialog");
             assertNotNull(dialog); assertEquals(activity.getString(R.string.native_forms_warning),
-                    ((TextView) dialog.findViewById(android.R.id.message)).getText().toString());
+                    dialog.findViewById(R.id.consent_body).getContentDescription().toString());
             assertTrue(dialog.getButton(-1).isShown()); assertTrue(dialog.getButton(-2).isShown());
             assertTrue(dialog.getButton(accept ? -1 : -2).performClick());
         });

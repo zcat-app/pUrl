@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<LinearLayout android:id="@+id/about_notice_header" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="8dp" android:paddingBottom="8dp" android:clickable="true" android:focusable="true" android:background="@drawable/b_bg_row">
+<ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_marginEnd="12dp" android:src="@drawable/b_ic_file" app:tint="@color/b_on_surface_variant" android:importantForAccessibility="no" />
+<TextView style="@style/B.Text.TitleSmall" android:id="@+id/about_notice_title" android:breakStrategy="simple" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
+<ImageView android:id="@+id/about_notice_chevron" android:layout_width="24dp" android:layout_height="24dp" android:layout_marginStart="8dp" android:src="@drawable/b_ic_expand_more" app:tint="@color/b_on_surface_variant" android:importantForAccessibility="no" />
+</LinearLayout>
+<TextView style="@style/B.Text.Secondary" android:id="@+id/about_notice_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:fontFamily="monospace" android:textSize="12sp" android:visibility="gone" />
+</LinearLayout>

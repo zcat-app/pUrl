@@ -1,0 +1,28 @@
+<resources>
+  <string name="transfer_card_export_title">Export</string>
+  <string name="transfer_card_export_body">Creates one readable JSON file with every bookmark.</string>
+  <string name="transfer_card_import_title">Import</string>
+  <string name="transfer_card_import_body">Preview what would be added before anything changes.</string>
+  <string name="transfer_preview_title">Import preview</string>
+  <string name="transfer_tile_new">New</string>
+  <string name="transfer_tile_saved">Already saved</string>
+  <string name="transfer_tile_conflict">Conflicts</string>
+  <string name="transfer_tile_duplicate">Identical duplicates</string>
+  <string name="transfer_tile_ambiguous">Ambiguous rows</string>
+  <string name="transfer_tile_invalid">Invalid</string>
+  <string name="transfer_tile_ignored">Ignored fields</string>
+  <string name="transfer_tile_selected">Selected additions</string>
+  <string name="transfer_selected_line">Selected: %1$d of %2$d new bookmarks</string>
+  <string name="transfer_default_name">Default name: %1$s</string>
+  <string name="transfer_done">Back to saved links</string>
+  <string name="transfer_unavailable_now">Unavailable until the current transfer finishes or is cancelled.</string>
+  <string name="transfer_cancel_unavailable">Cannot be cancelled once the import is being applied.</string>
+  <string name="transfer_apply_unavailable">Select at least one new bookmark first.</string>
+  <string name="transfer_label_done">Done</string>
+  <string name="transfer_label_working">Working</string>
+  <string name="transfer_label_notice">Please note</string>
+  <string name="transfer_label_failed">Cannot finish</string>
+  <string name="transfer_row_time">Time: %1$s\n%2$d\u00A0ms</string>
+  <string name="transfer_provider_note">Local storage is requested; document providers control their own network access.</string>
+  <string name="transfer_label_ready">Ready to save</string>
+</resources>

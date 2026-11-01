@@ -1,0 +1,12 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@color/b_surface_low" android:visibility="@integer/b_vis_phone">
+  <View style="@style/B.Divider" />
+  <!-- Destinations share the width. Where four whole labels do not fit one row, AppearanceActivity.adaptDestinations keeps the selected label (the others become named icons with a state description) and, as a last step, lets the Flow wrap to extra rows; every item keeps a full target. -->
+  <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="8dp" android:paddingEnd="8dp" android:contentDescription="@string/design_main_nav">
+      <RadioButton style="@style/B.NavItem" android:id="@+id/nav_clean" android:text="@string/appearance_clean" android:drawableTop="@drawable/b_ic_clean_n" android:checked="false" android:drawableTint="@color/b_on_surface_variant" />
+      <RadioButton style="@style/B.NavItem" android:id="@+id/nav_saved" android:text="@string/appearance_saved" android:drawableTop="@drawable/b_ic_bookmark_filled_n_on" android:checked="true" android:fontFamily="sans-serif-medium" />
+      <RadioButton style="@style/B.NavItem" android:id="@+id/nav_browse" android:text="@string/appearance_visit" android:drawableTop="@drawable/b_ic_explore_n" android:checked="false" android:drawableTint="@color/b_on_surface_variant" />
+      <RadioButton style="@style/B.NavItem" android:id="@+id/nav_library" android:text="@string/appearance_library" android:drawableTop="@drawable/b_ic_library_n" android:checked="false" android:drawableTint="@color/b_on_surface_variant" />
+
+    <androidx.constraintlayout.helper.widget.Flow android:layout_width="0dp" android:layout_height="wrap_content" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" app:constraint_referenced_ids="nav_clean,nav_saved,nav_browse,nav_library" app:flow_wrapMode="chain" app:flow_horizontalStyle="spread_inside" app:flow_horizontalGap="0dp" app:flow_verticalGap="0dp" app:flow_verticalAlign="top" />
+  </androidx.constraintlayout.widget.ConstraintLayout>
+</LinearLayout>

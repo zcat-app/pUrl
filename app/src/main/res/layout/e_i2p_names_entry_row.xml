@@ -1,0 +1,7 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="top" android:minHeight="56dp" android:paddingStart="6dp" android:paddingEnd="10dp" android:paddingTop="6dp" android:paddingBottom="6dp" android:background="@drawable/e_bg_names_row">
+  <RadioButton style="@style/E.Widget.Purl.Radio" android:id="@+id/i2p_names_row_radio" android:layout_width="wrap_content" android:layout_height="wrap_content" android:clickable="false" android:focusable="false" android:importantForAccessibility="no" />
+  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="4dp" android:paddingTop="10dp">
+    <TextView style="@style/E.Purl.Text.Body" android:id="@+id/i2p_names_row_name" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <TextView style="@style/E.Purl.Text.BodySoft" android:id="@+id/i2p_names_row_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="2" android:ellipsize="end" />
+  </LinearLayout>
+</LinearLayout>

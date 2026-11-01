@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Indeterminate progress (no estimate exists): dashed track. ViewerDashedProgress draws and animates this track in the app (the vector is the static mock frame, kept as the design reference). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp" android:height="8dp"
+    android:viewportWidth="240" android:viewportHeight="8">
+    <path android:pathData="M4,0 h232 a4,4 0 0 1 4,4 a4,4 0 0 1 -4,4 h-232 a4,4 0 0 1 -4,-4 a4,4 0 0 1 4,-4 Z" android:fillColor="@color/e_surface_alt" />
+    <path android:pathData="M4,1.5 h14 v5 h-14 Z M28,1.5 h14 v5 h-14 Z M52,1.5 h14 v5 h-14 Z M76,1.5 h14 v5 h-14 Z M100,1.5 h14 v5 h-14 Z M124,1.5 h14 v5 h-14 Z M148,1.5 h14 v5 h-14 Z M172,1.5 h14 v5 h-14 Z M196,1.5 h14 v5 h-14 Z M220,1.5 h14 v5 h-14 Z" android:fillColor="@color/e_progress" />
+</vector>

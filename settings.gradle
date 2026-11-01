@@ -49,3 +49,6 @@ if (providers.gradleProperty('purlI2pVendorMaintenance').orNull == 'true') {
     include ':i2pRelocation'
     project(':i2pRelocation').projectDir = file('tools/i2p-relocation')
 }
+
+// Explicit host resource/layout checks; never part of ordinary builds or APKs.
+if (providers.gradleProperty('purlAppearanceHost').orNull == 'true') { include ':appearanceHost' }

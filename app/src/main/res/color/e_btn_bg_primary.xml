@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Disabled: page fill (no panel fill), soft outline, soft label, plus an hourglass icon and an adjacent reason in layouts. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false" android:color="@color/e_paper" />
+    <item android:color="@color/e_primary" />
+</selector>

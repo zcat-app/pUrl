@@ -1,0 +1,55 @@
+<resources>
+  <string name="design_undo_short">Отменить</string>
+  <string name="design_restore_defaults">Сбросить</string>
+  <string name="design_reset_short">Сброс</string>
+  <string name="design_original_short">Исходная</string>
+  <plurals name="design_parameters_count">
+    <item quantity="one">%1$d параметр</item>
+    <item quantity="few">%1$d параметра</item>
+    <item quantity="many">%1$d параметров</item>
+    <item quantity="other">%1$d параметра</item>
+  </plurals>
+  <string name="design_open_via_direct">Открыть напрямую</string>
+  <string name="design_open_via_tor">Открыть через Tor</string>
+  <string name="design_open_via_i2p">Открыть через I2P</string>
+  <string name="design_original_readonly">Исходная · только чтение</string>
+  <string name="design_original_editing">Исходная · правка</string>
+  <string name="design_original_edit">Править исходную</string>
+  <string name="design_original_done">Готово</string>
+  <string name="design_original_removed_note">Зачёркнутые части удалены из очищенной ссылки.</string>
+  <string name="design_sheet_route_title">Открыть в просмотре</string>
+  <string name="design_sheet_route_global">Маршрут по умолчанию в настройках: %1$s. Изменение здесь действует только для этого открытия.</string>
+  <string name="design_sheet_route_global_b">Маршрут по умолчанию в настройках: %1$s. Изменение здесь меняет его для следующих открытий.</string>
+  <string name="design_route_default_suffix">%1$s (по умолчанию)</string>
+  <string name="design_route_tor_desc">Ждёт готовности Tor; никогда не переключается на прямое соединение. Tor не гарантирует анонимность.</string>
+  <string name="design_route_direct_desc">pURL не использует Tor или I2P; внешний системный VPN всё же может действовать.</string>
+  <string name="design_route_sheet_note">Просмотр сохраняет этот маршрут; он не переключается и не меняет его. Ссылки .i2p всегда открываются в просмотре I2P, а .onion — всегда через Tor.</string>
+  <string name="design_route_forced_onion">Это адрес onion, поэтому он открывается только через Tor.</string>
+  <string name="design_route_forced_i2p">Это адрес I2P, поэтому он открывается в просмотре I2P.</string>
+  <string name="design_open_in_viewer_with">Открыть в просмотре через</string>
+  <string name="cd_show_tips">Показать эти подсказки</string>
+  <string name="design_disclosure_expanded">Развёрнуто</string>
+  <string name="design_disclosure_collapsed">Свёрнуто</string>
+  <string name="design_more_ways">Другие способы открыть</string>
+    <plurals name="design_kept_count">
+    <item quantity="one">Оставлено: %1$d</item>
+    <item quantity="few">Оставлено: %1$d</item>
+    <item quantity="many">Оставлено: %1$d</item>
+    <item quantity="other">Оставлено: %1$d</item>
+  </plurals>
+    <plurals name="design_dropped_count">
+    <item quantity="one">Убрано: %1$d</item>
+    <item quantity="few">Убрано: %1$d</item>
+    <item quantity="many">Убрано: %1$d</item>
+    <item quantity="other">Убрано: %1$d</item>
+  </plurals>
+    <plurals name="design_kept_inline">
+    <item quantity="one">оставлено: %1$d</item>
+    <item quantity="few">оставлено: %1$d</item>
+    <item quantity="many">оставлено: %1$d</item>
+    <item quantity="other">оставлено: %1$d</item>
+  </plurals>
+    <string name="design_open_route_caption">Маршрут: %1$s</string>
+  <string name="design_open_section_title">Открытие ссылки</string>
+  <string name="design_route_direct_short">Напрямую</string>
+</resources>

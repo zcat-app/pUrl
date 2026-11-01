@@ -1,0 +1,34 @@
+<resources>
+  <string name="design_home_subtitle">Čistič odkazů a soukromý prohlížeč</string>
+  <string name="design_paste_type">Vložte nebo napište odkaz</string>
+  <string name="design_https">https://</string>
+  <string name="design_check_clipboard">Vložit ze schránky</string>
+  <string name="design_clipboard_notice">pURL čte schránku jen po klepnutí na Vložit ze schránky.</string>
+  <string name="design_offline_page">Uložená stránka, offline</string>
+  <string name="design_posts_pages">Příspěvky a stránky</string>
+  <string name="design_send_receive">Odeslat nebo přijmout</string>
+  <string name="design_live_code">Živě, pomocí kódu</string>
+  <string name="design_privacy_settings">Tor, JavaScript, soukromí</string>
+  <string name="design_how_works">Jak pURL funguje</string>
+  <string name="design_about_details">Verze, kontakt, autoři</string>
+  <string name="design_main_nav">Hlavní navigace</string>
+  <string name="design_cleaned_link">Vyčištěný odkaz</string>
+  <string name="design_kept_initial">0 ponecháno</string>
+  <string name="design_dropped_initial">0 vynecháno</string>
+  <string name="design_counts_initial">0 vynecháno, 0 ponecháno</string>
+  <string name="design_copy">Kopírovat</string>
+  <string name="design_save">Uložit</string>
+  <string name="design_route">Trasa</string>
+  <string name="design_route_label">Trasa: %1$s</string>
+  <string name="design_route_scope_global">Trasa platí pro příští otevření. Stávající prohlížeče si ponechají svou trasu.</string>
+  <string name="design_route_scope_visit">Zvolte trasu pro toto otevření. Globální předvolba se nezmění.</string>
+  <string name="design_original_toggle">Původní odkaz · zobrazit změny</string>
+  <string name="design_parameters">Parametry</string>
+  <string name="design_parameter_hint">Zapnutím parametr ponecháte. Každý výskyt se volí samostatně.</string>
+  <string name="design_why_parameter">Vysvětlit volbu parametru</string>
+  <string name="design_edit_result">Upravit vyčištěný odkaz</string>
+  <string name="design_keep">Ponechat</string>
+  <string name="design_drop">Vynechat</string>
+  <string name="design_position">%1$s · %2$d z %3$d</string>
+    <string name="design_position_e">%1$s %2$d z %3$d</string>
+</resources>

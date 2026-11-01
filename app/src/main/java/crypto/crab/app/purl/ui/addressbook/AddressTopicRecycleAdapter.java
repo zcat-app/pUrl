@@ -39,7 +39,7 @@ public class AddressTopicRecycleAdapter extends RecyclerView.Adapter<AddressTopi
     public AddressViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
         // create a new view
         View v = LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.address_book_topic_item, parent, false);
+                .inflate(crypto.crab.app.purl.ui.AppearanceActivity.skinLayout(parent.getContext(), R.layout.address_book_topic_item), parent, false);
         return new AddressViewHolder(context, v);
     }
 
@@ -50,17 +50,20 @@ public class AddressTopicRecycleAdapter extends RecyclerView.Adapter<AddressTopi
         final String topic = items.get(adapterPosition);
 
         holder.topic.setText(getTopic(context, topic));
-        holder.itemView.setOnClickListener(v -> {
+        // The Chip owns touch, keyboard and accessibility activation. Its wrapper is spacing only.
+        holder.itemView.setOnClickListener(null);
+        holder.itemView.setClickable(false);
+        holder.itemView.setFocusable(false);
+        holder.itemView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        holder.topic.setOnClickListener(v -> {
             if (topic == null) { // process click on all
                 if (selected.contains(null)) {
                     selected.clear();
-                    holder.itemView.setBackground(AppCompatResources.getDrawable(context, R.drawable.background_rounded_violet));
-                    holder.topic.setTextColor(getColor(context, color.cloud));
+                    style(holder, false);
                 }
                 else {
                     selected.addAll(items);
-                    holder.itemView.setBackground(AppCompatResources.getDrawable(context, R.drawable.background_rounded_violet_pushed));
-                    holder.topic.setTextColor(getColor(context, color.cloud));
+                    style(holder, true);
                 }
                 notifyDataSetChanged();
                 selectConsumer.accept(topic);
@@ -71,12 +74,10 @@ public class AddressTopicRecycleAdapter extends RecyclerView.Adapter<AddressTopi
         });
 
         if (selected.isEmpty() || !selected.contains(topic)) {
-            holder.itemView.setBackground(AppCompatResources.getDrawable(context, R.drawable.background_rounded_violet));
-            holder.topic.setTextColor(getColor(context, color.cloud));
+            style(holder, false);
         }
         else if (selected.contains(null) || selected.contains(topic)) {
-            holder.itemView.setBackground(AppCompatResources.getDrawable(context, R.drawable.background_rounded_violet_pushed));
-            holder.topic.setTextColor(getColor(context, color.cloud));
+            style(holder, true);
         }
 
     }
@@ -84,8 +85,7 @@ public class AddressTopicRecycleAdapter extends RecyclerView.Adapter<AddressTopi
     private void processTopic(final AddressViewHolder holder, final String topic) {
         if (selected.contains(topic)) {
             selected.remove(topic);
-            holder.itemView.setBackground(AppCompatResources.getDrawable(context, R.drawable.background_rounded_violet));
-            holder.topic.setTextColor(getColor(context, color.cloud));
+            style(holder, false);
             if (selected.contains(null)) {
                 selected.remove(null);
                 notifyItemRangeChanged(0,1);
@@ -93,14 +93,22 @@ public class AddressTopicRecycleAdapter extends RecyclerView.Adapter<AddressTopi
         }
         else {
             selected.add(topic);
-            holder.itemView.setBackground(AppCompatResources.getDrawable(context, R.drawable.background_rounded_violet_pushed));
-            holder.topic.setTextColor(getColor(context, color.cloud));
+            style(holder, true);
             if (!selected.contains(null) && selected.size() == items.size()-1) {
                 selected.add(null);
                 notifyItemRangeChanged(0,1);
             }
         }
 
+    }
+
+    /** The topic is a checkable chip: selection is carried by the checked state (check mark + fill), not colour alone. */
+    private static void style(final AddressViewHolder holder, final boolean selected) {
+        if (holder.topic instanceof com.google.android.material.chip.Chip chip) {
+            chip.setChecked(selected);
+            androidx.core.view.ViewCompat.setStateDescription(chip, selected
+                    ? chip.getContext().getString(R.string.appearance_selected) : null);
+        }
     }
 
     @Override

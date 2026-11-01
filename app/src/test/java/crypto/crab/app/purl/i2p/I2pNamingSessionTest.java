@@ -60,6 +60,28 @@ public final class I2pNamingSessionTest {
         assertTrue(e.accept(c)); f.jobs.run(); assertEquals(2, f.stored().entries.size());
         assertEquals(destination(1), f.stored().entries.get(0).destination); assertEquals(destination(2), f.stored().entries.get(1).destination);
     }
+    @Test public void unchangedMappingHasSpecificFeedbackWithoutGrantingAConfirmation() throws Exception {
+        final var f = initialized(); final var e = f.open();
+        final var original = f.disk.current.clone();
+        final var old = e.view().snapshot.entries.get(0);
+        assertTrue(e.preview(I2pNamingSession.Action.REPLACE, old.name, old.name, old.destination, old.provenance));
+        f.jobs.run();
+        assertEquals(I2pNamingSession.Phase.INVALID, e.view().phase);
+        assertEquals(I2pNamingSession.InvalidReason.UNCHANGED, e.view().invalidReason);
+        assertNull(e.view().confirmation); assertArrayEquals(original, f.disk.current);
+        assertTrue(e.preview(I2pNamingSession.Action.ADD, null, old.name, destination(2), "changed"));
+        f.jobs.run();
+        assertEquals(I2pNamingSession.InvalidReason.MAPPING, e.view().invalidReason);
+        assertNull(e.view().confirmation); assertArrayEquals(original, f.disk.current);
+        assertTrue(e.preview(I2pNamingSession.Action.REPLACE, old.name, old.name, destination(2), "changed"));
+        f.jobs.run();
+        assertEquals(I2pNamingSession.Phase.CONFIRMING, e.view().phase);
+        assertEquals(I2pNamingSession.InvalidReason.NONE, e.view().invalidReason);
+        assertNotNull(e.view().confirmation);
+        e.cancelPreview(); assertArrayEquals(original, f.disk.current);
+        e.close(); f.jobs.run();
+    }
+
     @Test public void duplicateAliasesOversizeUtf8AndMissingOriginalLeaveExactRecordUnchanged() throws Exception {
         final var f = initialized(); final var e = f.open(); final var original = f.disk.current.clone();
         for (final var name : new String[]{"a.i2p", "A.i2p", "a.i2p.", "a.b32.i2p", "é.i2p", "a".repeat(254)}) {
@@ -313,6 +335,57 @@ public final class I2pNamingSessionTest {
     private static I2pNamingSession.Confirmation emptyPreview(Fixture f, I2pNamingSession.Editor e) {
         assertTrue(e.preview(I2pNamingSession.Action.INITIALIZE_EMPTY, null, "", "", "")); f.jobs.run();
         assertEquals(I2pNamingSession.Phase.CONFIRMING, e.view().phase); return e.view().confirmation;
+    }
+    @Test public void observedAcceptedCountIsDisplayOnlyAndUnknownUnlessTheOwnerHoldsAFreshAcceptedList() throws Exception {
+        final var f = initialized(); final var session = f.session;
+        // Cold process: nothing observed yet. Unknown is -1, never 0, and the question itself changes nothing.
+        final long revision = session.revision();
+        for (int i = 0; i < 3; i++) assertEquals(-1, session.observedAcceptedCount());
+        assertEquals(revision, session.revision()); assertEquals(0, f.disk.writes); assertFalse(session.isBusy()); assertTrue(f.jobs.queue.isEmpty());
+        // An Editor in flight (reading, ready) withholds the number; the accessor never takes or blocks the Editor.
+        final var read = f.open(); assertEquals(-1, session.observedAcceptedCount()); assertNull(session.tryOpen());
+        read.close(); f.jobs.run();
+        assertEquals(1, session.observedAcceptedCount());
+        assertEquals(revision, session.revision()); assertEquals(0, f.disk.writes);
+        final var use = session.tryJoin(revision, 1); assertNotNull(use); use.releaseAfterRetirement(); // observation granted nothing and removed nothing
+        // Accept: unknown at once (before the write), then the committed list, and never the cached old count.
+        final var edit = f.open(); assertEquals(-1, session.observedAcceptedCount());
+        final var add = f.preview(edit, I2pNamingSession.Action.ADD, null, "b.i2p", 2, "second");
+        assertEquals(-1, session.observedAcceptedCount());
+        assertTrue(edit.accept(add)); assertEquals(-1, session.observedAcceptedCount());
+        f.jobs.run(); assertEquals(I2pNamingSession.Phase.COMMITTED, edit.view().phase);
+        assertEquals(2, session.observedAcceptedCount()); assertEquals(2, f.stored().entries.size());
+        // Deleting everything is an observed empty accepted list: a true zero, distinct from unknown.
+        final var first = f.open(); final var dropA = f.preview(first, I2pNamingSession.Action.DELETE, "a.i2p", "a.i2p", 1, "");
+        assertTrue(first.accept(dropA)); assertEquals(-1, session.observedAcceptedCount()); f.jobs.run(); assertEquals(1, session.observedAcceptedCount());
+        final var second = f.open(); final var dropB = f.preview(second, I2pNamingSession.Action.DELETE, "b.i2p", "b.i2p", 2, "");
+        assertTrue(second.accept(dropB)); f.jobs.run(); assertEquals(0, session.observedAcceptedCount()); assertTrue(f.stored().entries.isEmpty());
+    }
+    @Test public void observedAcceptedCountStaysUnknownAfterStaleUncertainCloseFailureAndNeverInitialized() throws Exception {
+        // STALE: the accepted write did not happen and authority stays revoked until a fresh explicit read.
+        final var stale = initialized(); final var a = stale.open();
+        final var c = stale.preview(a, I2pNamingSession.Action.DELETE, "a.i2p", "a.i2p", 1, "");
+        stale.disk.inode++; assertTrue(a.accept(c)); stale.jobs.run();
+        assertEquals(I2pNamingSession.Phase.STALE, a.view().phase); assertEquals(-1, stale.session.observedAcceptedCount());
+        final var fresh = stale.open(); fresh.close(); stale.jobs.run(); assertEquals(1, stale.session.observedAcceptedCount());
+        // UNCERTAIN after a sync failure: no count until an explicit later read observes the disk.
+        final var uncertain = initialized(); final var u = uncertain.open();
+        final var replace = uncertain.preview(u, I2pNamingSession.Action.REPLACE, "a.i2p", "a.i2p", 2, "new");
+        uncertain.disk.failSync = true; assertTrue(u.accept(replace)); uncertain.jobs.run();
+        assertEquals(I2pNamingSession.Phase.UNCERTAIN, u.view().phase); assertEquals(-1, uncertain.session.observedAcceptedCount());
+        uncertain.disk.failSync = false; final var again = uncertain.open(); again.close(); uncertain.jobs.run();
+        assertEquals(1, uncertain.session.observedAcceptedCount());
+        // Close failure blocks the writer: unknown, not the last count.
+        final var failing = initialized(); final var seen = failing.open(); seen.close(); failing.jobs.run();
+        assertEquals(1, failing.session.observedAcceptedCount());
+        final var closing = failing.open(); failing.disk.failClose = true; closing.close(); failing.jobs.run();
+        assertTrue(failing.session.isWriterBlocked()); assertEquals(-1, failing.session.observedAcceptedCount());
+        // NEVER_INITIALIZED (nothing accepted) and a read failure are unknown, never "0 names".
+        final var empty = new Fixture(); final var e = empty.open();
+        assertEquals(I2pNamingStore.Status.NEVER_INITIALIZED, e.view().status); e.close(); empty.jobs.run();
+        assertEquals(-1, empty.session.observedAcceptedCount()); assertNull(empty.disk.current); assertEquals(0, empty.disk.writes); assertFalse(empty.disk.enrolled);
+        final var broken = initialized(); broken.disk.failRead = true; final var b = broken.session.tryOpen(); broken.jobs.run();
+        assertEquals(-1, broken.session.observedAcceptedCount()); assertNotNull(b);
     }
     private static Fixture initialized() throws Exception {
         final var f = new Fixture(); f.disk.enrolled = true;

@@ -22,7 +22,7 @@ import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.Switch;
+import android.widget.CompoundButton;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -218,9 +218,9 @@ public class ScreenCapturePolicyDeviceTest {
         pendingBlocker = ScreenCaptureStore.pending(authority);
         assertTrue(pendingBlocker.mkdir()); Files.write(new File(pendingBlocker, "blocker").toPath(), new byte[]{1});
         final byte[] before = Files.readAllBytes(authority.toPath());
-        BoundedActivityAction.onActivity(settings, activity -> ((Switch) activity.findViewById(R.id.screen_capture_switch)).performClick());
+        BoundedActivityAction.onActivity(settings, activity -> ((CompoundButton) activity.findViewById(R.id.screen_capture_switch)).performClick());
         await(() -> read(settings, activity -> !ScreenCapturePolicy.isPending()), "Failed setting write settles");
-        assertTrue(read(settings, activity -> ((Switch) activity.findViewById(R.id.screen_capture_switch)).isChecked()));
+        assertTrue(read(settings, activity -> ((CompoundButton) activity.findViewById(R.id.screen_capture_switch)).isChecked()));
         assertEquals(context.getString(R.string.screen_capture_save_failed), read(settings,
                 activity -> ((TextView) activity.findViewById(R.id.screen_capture_status)).getText().toString()));
         assertArrayEquals(before, Files.readAllBytes(authority.toPath()));
@@ -233,7 +233,7 @@ public class ScreenCapturePolicyDeviceTest {
         BoundedActivityAction.onActivity(settings, activity -> {
             assertFalse(activity.isDestroyed()); assertFalse(activity.isFinishing());
             assertTrue(registered(activity.getWindow())); assertTrue(secure(activity.getWindow()));
-            assertTrue(((Switch) activity.findViewById(R.id.screen_capture_switch)).isChecked());
+            assertTrue(((CompoundButton) activity.findViewById(R.id.screen_capture_switch)).isChecked());
         });
         BoundedActivityAction.onActivity(viewer, activity -> {
             assertFalse(activity.isDestroyed()); assertFalse(activity.isFinishing());
@@ -251,7 +251,7 @@ public class ScreenCapturePolicyDeviceTest {
             assertTrue(owner.isDestroyed()); assertEquals(originalTask, activity.getTaskId());
         });
         assertTrue(read(settings, activity -> secure(activity.getWindow())));
-        assertTrue(read(settings, activity -> ((Switch) activity.findViewById(R.id.screen_capture_switch)).isChecked()));
+        assertTrue(read(settings, activity -> ((CompoundButton) activity.findViewById(R.id.screen_capture_switch)).isChecked()));
         assertArrayEquals(before, Files.readAllBytes(authority.toPath()));
         assertTrue(SharedPreferencesUtils.isAppProtectScreenContent(context));
     }
@@ -286,7 +286,7 @@ public class ScreenCapturePolicyDeviceTest {
                 final var clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
                 previousClipboard = clipboard.getPrimaryClip(); clipboardTouched = true;
                 clipboard.setPrimaryClip(ClipData.newPlainText("P050", "P050_PRIVATE_PASTE_HJQ482"));
-                final EditText field = activity.findViewById(R.id.original_url);
+                final EditText field = AppearanceTestViews.originalEditor(activity);
                 field.setText("https://example.invalid/P050_PRIVATE_SELECTION");
                 assertTrue(field.requestFocus());
                 field.requestRectangleOnScreen(new android.graphics.Rect(0, 0, field.getWidth(), field.getHeight()), true);
@@ -353,8 +353,10 @@ public class ScreenCapturePolicyDeviceTest {
             final File file = new File(context.getFilesDir(), SharedPreferencesUtils.APP_PROTECT_SCREEN_CONTENT);
             final long modified = file.lastModified();
             BoundedActivityAction.onActivity(scenario, activity -> {
-                final Switch control = activity.findViewById(R.id.screen_capture_switch);
-                assertEquals(activity.getString(R.string.screen_capture_title), control.getText().toString());
+                final CompoundButton control = activity.findViewById(R.id.screen_capture_switch);
+                assertNotNull(AppearanceTestViews.exactVisibleText(activity, R.string.screen_capture_title));
+                assertEquals(activity.getString(R.string.screen_capture_title), control.getText().length() == 0
+                        ? String.valueOf(control.getContentDescription()) : control.getText().toString());
                 assertTrue(control.isChecked()); assertTrue(control.isEnabled());
                 assertTrue(control.getHeight() >= 48 * activity.getResources().getDisplayMetrics().density);
                 ((SettingsActivity) activity).renderScreenCaptureSetting();
@@ -367,14 +369,14 @@ public class ScreenCapturePolicyDeviceTest {
             await(() -> read(scenario, activity -> !activity.findViewById(R.id.screen_capture_switch).isInTouchMode()),
                     "Hardware keyboard leaves touch mode");
             BoundedActivityAction.onActivity(scenario, activity -> {
-                final Switch control = activity.findViewById(R.id.screen_capture_switch);
+                final CompoundButton control = activity.findViewById(R.id.screen_capture_switch);
                 assertTrue("Keyboard control accepts focus", control.requestFocus());
                 assertTrue("Keyboard targets the actual capture control", control.isFocused());
             });
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
             final var automation = instrumentation.getUiAutomation();
             await(() -> read(scenario, activity -> !ScreenCapturePolicy.isPending()
-                    && !((Switch) activity.findViewById(R.id.screen_capture_switch)).isChecked()), "Real keyboard toggles off");
+                    && !((CompoundButton) activity.findViewById(R.id.screen_capture_switch)).isChecked()), "Real keyboard toggles off");
             final var root = automation.getRootInActiveWindow(); assertNotNull(root);
             final var nodes = root.findAccessibilityNodeInfosByViewId(context.getResources().getResourceName(R.id.screen_capture_switch));
             assertEquals(1, nodes.size()); final AccessibilityNodeInfo node = nodes.get(0);
@@ -383,7 +385,7 @@ public class ScreenCapturePolicyDeviceTest {
                 assertTrue(node.performAction(AccessibilityNodeInfo.ACTION_CLICK));
             } finally { node.recycle(); root.recycle(); }
             await(() -> read(scenario, activity -> !ScreenCapturePolicy.isPending()
-                    && ((Switch) activity.findViewById(R.id.screen_capture_switch)).isChecked()), "Accessible node toggles on");
+                    && ((CompoundButton) activity.findViewById(R.id.screen_capture_switch)).isChecked()), "Accessible node toggles on");
             assertTrue(read(scenario, activity -> secure(activity.getWindow())));
             BoundedActivityAction.finishBeforeClose(scenario).close(); scenario.close(); scenarios.remove(scenario);
         }

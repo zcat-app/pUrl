@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_version_format">Verze %1$s</string>
+    <string name="about_version_unavailable">Verze není k dispozici</string>
+    <string name="about_summary_clear">pURL odstraňuje z odkazů nadbytečné parametry, než je sdílíte nebo otevřete. Uchovává také uložené odkazy, otevírá stránky v prohlížeči zaměřeném na soukromí a ukládá uložené stránky do soukromé knihovny. Žádný server pURL neexistuje.</string>
+    <string name="about_summary_zorro">pURL odstraňuje z odkazů parametry dotazu, než je sdílíte nebo otevřete. Vede také adresář odkazů a otevírá stránky v prohlížeči s pevnou trasou Přímo, Tor nebo I2P. Čištění i adresář zůstávají ve vašem zařízení.</string>
+    <string name="about_tagline">Ořezává parametry odkazů</string>
+    <string name="about_what_it_does">Co dělá</string>
+    <string name="about_email">E-mail</string>
+    <string name="about_website">Web</string>
+    <string name="about_more_apps">Další aplikace od vývojáře</string>
+    <string name="about_other_apps">Naše další aplikace</string>
+    <string name="about_other_apps_detail">zCat a další na Google Play</string>
+    <string name="about_apps_dialog_title">Aplikace od vývojáře</string>
+    <string name="about_credits_title">Poděkování a licence</string>
+    <string name="about_credits_heading">Poděkování</string>
+    <string name="about_credits_detail">Tor, I2P, Magic Wormhole a další open-source součásti, které pURL používá</string>
+    <string name="about_credits_body">Tor běží přes knihovny tor-android a jtorctl od Guardian Project. Směrovač I2P, přenos souborů Magic Wormhole (upravený wormhole-william), Realm, libjpeg-turbo, OkHttp, Bouncy Castle, jsoup a Apache James mime4j se používají podle svých vlastních licencí.</string>
+    <string name="about_title">O aplikaci</string>
+    <string name="about_user_guide">Uživatelská příručka</string>
+    <string name="about_notices_title">Licenční upozornění</string>
+    <string name="about_notices_detail">Vybrané texty přibalené v této aplikaci</string>
+    <string name="about_notices_intro">Toto jsou vybrané soubory s licencemi a upozorněními některých součástí přibalených v této aplikaci. Seznam není úplný: nezahrnuje všechny přibalené soubory ani všechny součásti, které pURL používá.</string>
+    <string name="about_notice_expanded">Rozbaleno</string>
+    <string name="about_notice_collapsed">Sbaleno</string>
+    <string name="about_notice_action_expand">Rozbalit</string>
+    <string name="about_notice_action_collapse">Sbalit</string>
+    <string name="about_notice_unavailable">Toto upozornění se nepodařilo přečíst.</string>
+    <string name="about_notices_none">V tomto sestavení není dostupný žádný z vybraných souborů s upozorněními.</string>
+    <string name="about_notices_action">Licence</string>
+</resources>

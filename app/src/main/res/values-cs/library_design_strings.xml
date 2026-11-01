@@ -1,0 +1,37 @@
+<resources>
+  <string name="library_limits">Omezení</string>
+  <string name="library_decide">Rozhodněte: ponechat, nebo smazat</string>
+  <string name="library_kept_items">Uložené položky</string>
+  <string name="library_pinned_decide">Rozhodněte o čekajícím obsahu</string>
+  <string name="live_offer_title">Přijmout tento soubor?</string>
+  <string name="live_pinned_offer">Rozhodněte o nabízeném souboru</string>
+  <string name="library_item_title">%1$s č. %2$d</string>
+  <string name="library_pending_item">Čekající obsah</string>
+    <string name="library_choice_title">Co má pURL ponechat?</string>
+    <string name="library_choose_post_desc">Vyberte text a obrázky; pURL z výběru sestaví čistý příspěvek.</string>
+    <string name="library_choose_raw_desc">Uchová celý archiv včetně skrytých nebo citlivých dat.</string>
+    <string name="library_title_imported">Importovaný soubor</string>
+    <string name="library_sub_pending">Čeká · %1$s</string>
+    <string name="library_sub_choose">vyberte, co ponechat</string>
+    <string name="library_stamp_pending">Čeká</string>
+    <string name="library_title_received">Přijatý soubor</string>
+    <string name="library_storage_title">Úložiště</string>
+    <string name="live_title">Živý přenos</string>
+    <string name="live_code_helper">Pro toto pole se nepoužívají návrhy ani automatické vyplňování.</string>
+    <string name="live_locked">Pro přepnutí dokončete nebo zrušte tuto relaci.</string>
+    <string name="live_route_line">Trasa: %1$s</string>
+    <string name="library_kept_meter">Ponecháno: %1$,d bajtů z 256 MiB · %2$d z 128 položek</string>
+    <string name="library_summary_text_only">Jen text</string>
+    <string name="library_summary_text_images">Text · %1$s</string>
+    <plurals name="library_summary_images">
+    <item quantity="one">%d obrázek</item>
+    <item quantity="few">%d obrázky</item>
+    <item quantity="many">%d obrázku</item>
+    <item quantity="other">%d obrázků</item>
+  </plurals>
+    <string name="library_working_no_estimate">Bez odhadu času. Nová práce je nedostupná, dokud tato práce neskončí nebo se nezruší.</string>
+    <string name="library_working_import_waits">Import se zapne, až aktuální práce skončí nebo bude zrušena.</string>
+    <string name="library_meter_bytes">Uchováno bajtů: %1$,d z 256 MiB</string>
+    <string name="library_meter_items">Uchováno položek: %1$d z 128</string>
+    <string name="library_pending_bytes">Čekající: %1$,d bajtů / 64 MiB</string>
+</resources>

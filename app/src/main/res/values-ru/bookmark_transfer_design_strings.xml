@@ -1,0 +1,28 @@
+<resources>
+  <string name="transfer_card_export_title">Экспорт</string>
+  <string name="transfer_card_export_body">Создаёт один читаемый файл JSON со всеми закладками.</string>
+  <string name="transfer_card_import_title">Импорт</string>
+  <string name="transfer_card_import_body">Покажет, что будет добавлено, до любых изменений.</string>
+  <string name="transfer_preview_title">Предпросмотр импорта</string>
+  <string name="transfer_tile_new">Новые</string>
+  <string name="transfer_tile_saved">Уже сохранены</string>
+  <string name="transfer_tile_conflict">Конфликты</string>
+  <string name="transfer_tile_duplicate">Одинаковые повторы</string>
+  <string name="transfer_tile_ambiguous">Неоднозначные строки</string>
+  <string name="transfer_tile_invalid">Неверные</string>
+  <string name="transfer_tile_ignored">Игнорируемые поля</string>
+  <string name="transfer_tile_selected">Выбранные добавления</string>
+  <string name="transfer_selected_line">Выбрано: %1$d из %2$d новых закладок</string>
+  <string name="transfer_default_name">Имя по умолчанию: %1$s</string>
+  <string name="transfer_done">Назад к сохранённым ссылкам</string>
+  <string name="transfer_unavailable_now">Недоступно, пока текущий перенос не завершится или не будет отменён.</string>
+  <string name="transfer_cancel_unavailable">Во время применения импорта отменить нельзя.</string>
+  <string name="transfer_apply_unavailable">Сначала выберите хотя бы одну новую закладку.</string>
+  <string name="transfer_label_done">Готово</string>
+  <string name="transfer_label_working">Выполняется</string>
+  <string name="transfer_label_notice">Внимание</string>
+  <string name="transfer_label_failed">Не удалось завершить</string>
+  <string name="transfer_row_time">Время: %1$s\n%2$d\u00A0мс</string>
+  <string name="transfer_provider_note">Запрашивается локальное хранилище; поставщики документов управляют своим доступом к сети.</string>
+  <string name="transfer_label_ready">Готово к сохранению</string>
+</resources>

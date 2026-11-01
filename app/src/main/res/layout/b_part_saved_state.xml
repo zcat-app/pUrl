@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Saved list states for Clear: storage error (banner, Try again, locked actions with reasons) and empty. The no-match message lives in the screen layout, beside the search and topics. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/address_state_scroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="false" android:visibility="gone">
+<LinearLayout android:id="@+id/address_state" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+  <LinearLayout android:id="@+id/address_error_card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="horizontal" android:background="@drawable/b_bg_round12" android:backgroundTint="@color/b_error_container" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="12dp" android:paddingBottom="12dp" android:visibility="gone">
+    <ImageView android:layout_width="20sp" android:layout_height="20sp" android:scaleType="fitCenter" android:src="@drawable/b_ic_error" app:tint="@color/b_on_error_container" android:importantForAccessibility="no" android:layout_marginEnd="12dp" android:layout_marginTop="2dp" />
+    <TextView style="@style/B.Text.Body" android:id="@+id/address_list_info" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/address_book_unavailable" android:textColor="@color/b_on_error_container" android:textSize="14sp" android:accessibilityLiveRegion="polite" />
+  </LinearLayout>
+  <LinearLayout android:id="@+id/address_error_actions" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+    <com.google.android.material.button.MaterialButton style="@style/B.Btn.Filled" android:id="@+id/address_retry" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/address_retry" app:icon="@drawable/b_ic_refresh" />
+    <com.google.android.material.button.MaterialButton style="@style/B.Btn.Disabled" android:id="@+id/address_locked_add" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/address_add_link" app:icon="@drawable/b_ic_lock" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="6dp">
+      <ImageView android:layout_width="16sp" android:layout_height="16sp" android:scaleType="fitCenter" android:src="@drawable/b_ic_info" app:tint="@color/b_on_surface_variant" android:importantForAccessibility="no" android:layout_marginEnd="6dp" android:layout_marginTop="2dp" />
+      <TextView style="@style/B.Text.Secondary" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/address_add_unavailable" android:textSize="13sp" />
+    </LinearLayout>
+  </LinearLayout>
+  <LinearLayout android:id="@+id/address_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal" android:paddingTop="32dp" android:visibility="gone">
+    <ImageView android:layout_width="96dp" android:layout_height="96dp" android:padding="28dp" android:src="@drawable/b_ic_bookmark" app:tint="@color/b_on_primary_container" android:background="@drawable/b_bg_icon_tonal" android:importantForAccessibility="no" />
+    <TextView style="@style/B.Text.Headline" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:gravity="center" android:text="@string/address_empty_title" android:accessibilityHeading="true" android:hyphenationFrequency="normal" />
+    <TextView style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:gravity="center" android:text="@string/address_empty_body_clear" />
+    <com.google.android.material.button.MaterialButton style="@style/B.Btn.Filled" android:id="@+id/address_empty_clean" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/address_empty_clean" app:icon="@drawable/b_ic_clean" />
+    <com.google.android.material.button.MaterialButton style="@style/B.Btn.Text" android:id="@+id/address_empty_import" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/address_empty_import_file" app:icon="@drawable/b_ic_import_export" />
+  </LinearLayout>
+</LinearLayout>
+</ScrollView>

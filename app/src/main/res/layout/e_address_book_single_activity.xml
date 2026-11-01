@@ -1,0 +1,24 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:orientation="vertical" android:layout_height="match_parent" android:background="@color/e_paper" android:layout_width="match_parent" android:id="@+id/main">
+  <LinearLayout android:orientation="horizontal" android:background="@drawable/e_bg_header" android:gravity="top" android:minHeight="60dp" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="4dp" android:paddingBottom="9dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+    <ImageButton style="@style/E.Purl.IconButton.Bar" android:id="@+id/back_arrow" android:src="@drawable/e_ic_arrow_back" android:contentDescription="@string/back" />
+    <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_marginEnd="8dp" android:minHeight="48dp" android:gravity="center_vertical" android:layout_height="wrap_content">
+      <TextView style="@style/E.Purl.Text.BarTitle" android:id="@+id/label" android:text="@string/saved_links_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" android:hyphenationFrequency="normal" android:breakStrategy="balanced" />
+    </LinearLayout>
+    <ImageButton style="@style/E.Purl.IconButton.Bar" android:id="@+id/address_refresh" android:src="@drawable/e_ic_refresh" android:contentDescription="@string/address_retry_cd" android:layout_marginStart="8dp" android:visibility="gone" /><ImageButton style="@style/E.Purl.IconButton.Bar" android:id="@+id/bookmark_transfer" android:src="@drawable/e_ic_swap" android:contentDescription="@string/transfer_title" android:layout_marginStart="8dp" /><ImageButton style="@style/E.Purl.IconButton.Bar" android:id="@+id/add_address" android:src="@drawable/e_ic_add" android:contentDescription="@string/add_address_record" android:layout_marginStart="8dp" />
+  </LinearLayout>
+  <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+    <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" app:layout_constraintWidth_max="@dimen/e_column_max" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent">
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingStart="@dimen/e_gutter" android:paddingEnd="@dimen/e_gutter">
+<EditText style="@style/E.Purl.Text.Body" android:id="@+id/address_search" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:layout_marginTop="12dp" android:padding="14dp" android:inputType="text" android:imeOptions="actionSearch" android:maxLines="1" android:ellipsize="end" android:hint="@string/address_search_hint" android:background="@drawable/e_bg_panel_flat" android:drawableStart="@drawable/e_ic_search" android:drawablePadding="12dp" android:drawableTint="@color/e_ink_soft" />
+<LinearLayout android:id="@+id/topic_layout" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<TextView style="@style/E.Purl.Text.Label" android:id="@+id/address_topic_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/topics" android:layout_marginTop="12dp" />
+<androidx.recyclerview.widget.RecyclerView android:id="@+id/topic_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:clipToPadding="false" android:orientation="horizontal" />
+<TextView style="@style/E.Purl.Text.Small" android:id="@+id/topic_list_info" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/no_record" android:visibility="gone" />
+</LinearLayout>
+<TextView style="@style/E.Purl.Text.Body" android:id="@+id/address_no_match" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/address_no_match" android:visibility="gone" android:accessibilityLiveRegion="polite" />
+<include layout="@layout/e_part_saved_state" />
+<androidx.recyclerview.widget.RecyclerView android:id="@+id/address_list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="8dp" android:clipToPadding="false" android:paddingBottom="16dp" />
+</LinearLayout>
+    </LinearLayout>
+  </androidx.constraintlayout.widget.ConstraintLayout>
+</LinearLayout>

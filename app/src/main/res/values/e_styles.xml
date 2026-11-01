@@ -1,0 +1,291 @@
+<resources>
+  <style name="E.Purl.Text.Display" parent="">
+    <item name="android:fontFamily">serif</item>
+    <item name="android:textStyle">bold|italic</item>
+    <item name="android:textSize">@dimen/e_type_display</item>
+    <item name="android:textColor">@color/e_ink</item>
+    <item name="android:shadowColor">@color/e_heading_shadow</item>
+    <item name="android:shadowDx">3</item>
+    <item name="android:shadowDy">3</item>
+    <item name="android:shadowRadius">0.01</item>
+    <item name="android:lineSpacingMultiplier">1.08</item>
+    <item name="android:accessibilityHeading">true</item>
+    <item name="android:breakStrategy">high_quality</item>
+    <item name="android:hyphenationFrequency">none</item>
+  </style>
+  <style name="E.Purl.Text.Title" parent="E.Purl.Text.Display">
+    <item name="android:textSize">@dimen/e_type_title</item>
+    <item name="android:shadowColor">@android:color/transparent</item>
+    <item name="android:hyphenationFrequency">normal</item>
+  </style>
+  <style name="E.Purl.Text.Section" parent="E.Purl.Text.Display">
+    <item name="android:textSize">@dimen/e_type_section</item>
+    <item name="android:shadowColor">@android:color/transparent</item>
+    <item name="android:hyphenationFrequency">normal</item>
+  </style>
+  <style name="E.Purl.Text.BarTitle" parent="E.Purl.Text.Display">
+    <item name="android:textSize">@dimen/e_type_bar</item>
+    <item name="android:textColor">@color/e_on_header_band</item>
+    <item name="android:textStyle">bold</item>
+    <item name="android:shadowColor">@android:color/transparent</item>
+    <item name="android:fontFamily">sans-serif-condensed</item>
+  </style>
+  <style name="E.Purl.Text.Body" parent="">
+    <item name="android:fontFamily">sans-serif</item>
+    <item name="android:textSize">@dimen/e_type_body</item>
+    <item name="android:textColor">@color/e_ink</item>
+    <item name="android:lineSpacingMultiplier">1.3</item>
+    <item name="android:breakStrategy">high_quality</item>
+    <item name="android:hyphenationFrequency">none</item>
+  </style>
+  <style name="E.Purl.Text.BodySoft" parent="E.Purl.Text.Body">
+    <item name="android:textColor">@color/e_ink_soft</item>
+    <item name="android:textSize">@dimen/e_type_small</item>
+  </style>
+  <style name="E.Purl.Text.Small" parent="E.Purl.Text.Body">
+    <item name="android:textSize">@dimen/e_type_small</item>
+    <item name="android:lineSpacingMultiplier">1.25</item>
+  </style>
+  <style name="E.Purl.Text.Label" parent="">
+    <item name="android:fontFamily">sans-serif-medium</item>
+    <item name="android:textStyle">bold</item>
+    <item name="android:textSize">@dimen/e_type_label</item>
+    <item name="android:textColor">@color/e_ink</item>
+    <item name="android:lineSpacingMultiplier">1.15</item>
+  </style>
+  <style name="E.Purl.Text.Mono" parent="">
+    <item name="android:fontFamily">monospace</item>
+    <item name="android:textSize">@dimen/e_type_mono</item>
+    <item name="android:textColor">@color/e_ink</item>
+    <item name="android:lineSpacingMultiplier">1.25</item>
+    <item name="android:breakStrategy">simple</item>
+    <item name="android:textIsSelectable">true</item>
+    <item name="android:textDirection">ltr</item>
+  </style>
+  <style name="E.Purl.Text.MonoStrong" parent="E.Purl.Text.Mono">
+    <item name="android:textStyle">bold</item>
+  </style>
+  <style name="E.Purl.Text.Caption" parent="E.Purl.Text.Label">
+    <item name="android:background">@drawable/e_deco_caption</item>
+    <item name="android:textColor">@color/e_ink</item>
+    <item name="android:paddingStart">10dp</item>
+    <item name="android:paddingEnd">14dp</item>
+    <item name="android:paddingTop">5dp</item>
+    <item name="android:paddingBottom">8dp</item>
+  </style>
+  <style name="E.Purl.Text.BubbleLabel" parent="E.Purl.Text.Label">
+    <item name="android:textSize">@dimen/e_type_label</item>
+    <item name="android:layout_marginStart">6dp</item>
+  </style>
+  <style name="E.Purl.Text.Bubble" parent="E.Purl.Text.Body">
+    <item name="android:textColor">@color/e_on_bubble</item>
+    <item name="android:layout_marginTop">4dp</item>
+  </style>
+  <style name="E.Purl.Panel" parent="">
+    <item name="android:background">@drawable/e_bg_panel</item>
+    <item name="android:paddingStart">16dp</item>
+    <item name="android:paddingTop">14dp</item>
+    <item name="android:paddingEnd">@dimen/e_panel_pad_end</item>
+    <item name="android:paddingBottom">@dimen/e_panel_pad_bottom</item>
+    <item name="android:orientation">vertical</item>
+  </style>
+  <style name="E.Purl.Bubble" parent="">
+    <item name="android:orientation">vertical</item>
+    <item name="android:paddingStart">@dimen/e_bubble_pad_start</item>
+    <item name="android:paddingTop">12dp</item>
+    <item name="android:paddingEnd">@dimen/e_bubble_pad_end</item>
+    <item name="android:paddingBottom">@dimen/e_bubble_pad_bottom</item>
+  </style>
+  <style name="E.Purl.Mascot" parent="">
+    <item name="android:layout_width">@dimen/e_mascot</item>
+    <item name="android:layout_height">@dimen/e_mascot</item>
+    <item name="android:padding">4dp</item>
+    <item name="android:importantForAccessibility">no</item>
+    <item name="android:scaleType">fitCenter</item>
+  </style>
+  <style name="E.Purl.BubbleIcon" parent="">
+    <item name="android:layout_width">@dimen/e_icon_inline</item>
+    <item name="android:layout_height">@dimen/e_icon_inline</item>
+    <item name="android:importantForAccessibility">no</item>
+  </style>
+  <style name="E.Purl.IconButton" parent="">
+    <item name="android:layout_width">48dp</item>
+    <item name="android:layout_height">48dp</item>
+    <item name="android:padding">12dp</item>
+    <item name="android:scaleType">fitCenter</item>
+    <item name="android:background">@drawable/e_bg_icon_button</item>
+    <item name="android:tint">@color/e_ink</item>
+  </style>
+  <style name="E.Purl.IconButton.Bar" parent="E.Purl.IconButton">
+    <item name="android:background">@drawable/e_bg_icon_button_bar</item>
+    <item name="android:tint">@color/e_on_header_band</item>
+  </style>
+  <style name="E.Widget.Purl.Button" parent="Widget.Material3.Button">
+    <item name="android:textAllCaps">false</item>
+    <item name="android:textSize">@dimen/e_type_button</item>
+    <item name="android:fontFamily">sans-serif-medium</item>
+    <item name="android:textStyle">bold</item>
+    <item name="android:minHeight">52dp</item>
+    <item name="android:insetTop">0dp</item>
+    <item name="android:insetBottom">0dp</item>
+    <item name="android:paddingStart">18dp</item>
+    <item name="android:paddingEnd">18dp</item>
+    <item name="android:paddingTop">10dp</item>
+    <item name="android:paddingBottom">10dp</item>
+    <item name="android:maxLines">4</item>
+    <item name="android:breakStrategy">balanced</item>
+    <item name="android:hyphenationFrequency">none</item>
+    <item name="cornerRadius">@dimen/e_radius_button</item>
+    <item name="strokeWidth">@dimen/e_stroke_ink</item>
+    <item name="strokeColor">@color/e_btn_stroke</item>
+    <item name="backgroundTint">@color/e_btn_bg_primary</item>
+    <item name="android:textColor">@color/e_btn_text_primary</item>
+    <item name="iconTint">@color/e_btn_text_primary</item>
+    <item name="iconSize">@dimen/e_icon_button</item>
+    <item name="iconPadding">8dp</item>
+    <item name="iconGravity">textStart</item>
+  </style>
+  <style name="E.Widget.Purl.Button.Signal">
+    <item name="backgroundTint">@color/e_signal</item>
+    <item name="android:textColor">@color/e_on_signal</item>
+    <item name="iconTint">@color/e_on_signal</item>
+    <item name="strokeColor">@color/e_btn_stroke_signal</item>
+  </style>
+  <style name="E.Widget.Purl.Button.Outlined">
+    <item name="backgroundTint">@color/e_btn_bg_surface</item>
+    <item name="android:textColor">@color/e_btn_text_ink</item>
+    <item name="iconTint">@color/e_btn_text_ink</item>
+  </style>
+  <style name="E.Widget.Purl.Button.Danger">
+    <item name="backgroundTint">@color/e_surface</item>
+    <item name="android:textColor">@color/e_danger_text</item>
+    <item name="iconTint">@color/e_danger_text</item>
+    <item name="strokeColor">@color/e_btn_stroke_danger</item>
+  </style>
+  <style name="E.Widget.Purl.Button.Text" parent="Widget.Material3.Button.TextButton">
+    <!-- Zorro's text button is a link-coloured label (E DESIGN, colour roles: "links, text buttons"): the theme's materialButtonStyle
+         is the DEFAULT style under this one, so its 2dp ink stroke and tint must be cleared here or every text button draws as an outlined pill. -->
+    <item name="strokeWidth">0dp</item>
+    <item name="backgroundTint">@android:color/transparent</item>
+    <item name="android:textAllCaps">false</item>
+    <item name="android:textSize">@dimen/e_type_button</item>
+    <item name="android:fontFamily">sans-serif-medium</item>
+    <item name="android:textStyle">bold</item>
+    <item name="android:minHeight">48dp</item>
+    <item name="android:textColor">@color/e_primary_text</item>
+    <item name="iconTint">@color/e_primary_text</item>
+    <item name="iconSize">@dimen/e_icon_button</item>
+    <item name="android:maxLines">3</item>
+    <item name="iconGravity">textStart</item>
+  </style>
+  <style name="E.Widget.Purl.Button.Toggle" parent="Widget.Material3.Button.OutlinedButton">
+    <item name="android:textAllCaps">false</item>
+    <item name="android:textSize">@dimen/e_type_button</item>
+    <item name="android:fontFamily">sans-serif-medium</item>
+    <item name="android:textStyle">bold</item>
+    <item name="android:minHeight">52dp</item>
+    <item name="android:insetTop">0dp</item>
+    <item name="android:insetBottom">0dp</item>
+    <item name="android:maxLines">2</item>
+    <item name="cornerRadius">@dimen/e_radius_button</item>
+    <item name="strokeWidth">@dimen/e_stroke_ink</item>
+    <item name="strokeColor">@color/e_toggle_stroke</item>
+    <item name="backgroundTint">@color/e_toggle_bg</item>
+    <item name="android:textColor">@color/e_toggle_text</item>
+    <item name="iconTint">@color/e_toggle_text</item>
+    <item name="iconSize">18dp</item>
+    <item name="iconPadding">4dp</item>
+    <item name="iconGravity">textStart</item>
+    <item name="android:paddingStart">8dp</item>
+    <item name="android:paddingEnd">8dp</item>
+  </style>
+  <style name="E.Widget.Purl.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+    <item name="thumbTint">@color/e_switch_thumb</item>
+    <item name="trackTint">@color/e_switch_track</item>
+    <item name="trackDecorationTint">@color/e_outline</item>
+    <item name="thumbIconTint">@color/e_switch_check</item>
+    <item name="thumbIcon">@drawable/e_switch_thumb_icon</item>
+    <item name="android:minHeight">48dp</item>
+  </style>
+  <style name="E.Widget.Purl.Radio" parent="Widget.Material3.CompoundButton.RadioButton">
+    <item name="buttonTint">@color/e_control_tint</item>
+    <item name="android:textSize">@dimen/e_type_body</item>
+    <item name="android:textColor">@color/e_radio_text</item>
+    <item name="android:minHeight">48dp</item>
+    <item name="android:paddingStart">8dp</item>
+  </style>
+  <style name="E.Widget.Purl.Checkbox" parent="Widget.Material3.CompoundButton.CheckBox">
+    <item name="buttonTint">@color/e_control_tint</item>
+    <item name="android:textSize">@dimen/e_type_body</item>
+    <item name="android:textColor">@color/e_ink</item>
+    <item name="android:minHeight">48dp</item>
+    <item name="android:paddingStart">8dp</item>
+    <item name="android:lineSpacingMultiplier">1.25</item>
+  </style>
+  <style name="E.Widget.Purl.TextInput" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+    <item name="boxStrokeColor">@color/e_field_stroke</item>
+    <item name="boxStrokeWidth">2dp</item>
+    <item name="boxStrokeWidthFocused">3dp</item>
+    <item name="boxBackgroundColor">@color/e_surface</item>
+    <item name="boxCornerRadiusTopStart">@dimen/e_radius_field</item>
+    <item name="boxCornerRadiusTopEnd">@dimen/e_radius_field</item>
+    <item name="boxCornerRadiusBottomStart">@dimen/e_radius_field</item>
+    <item name="boxCornerRadiusBottomEnd">@dimen/e_radius_field</item>
+    <item name="hintTextColor">@color/e_primary_text</item>
+    <item name="android:textColorHint">@color/e_ink_soft</item>
+    <item name="helperTextTextColor">@color/e_ink_soft</item>
+  </style>
+  <style name="E.Widget.Purl.TextInput.Error">
+    <item name="boxStrokeColor">@color/e_field_stroke_error</item>
+    <item name="boxStrokeWidth">3dp</item>
+    <item name="hintTextColor">@color/e_cut_text</item>
+    <item name="android:textColorHint">@color/e_cut_text</item>
+  </style>
+  <style name="E.Widget.Purl.Chip" parent="Widget.Material3.Chip.Filter">
+    <item name="chipBackgroundColor">@color/e_chip_bg</item>
+    <item name="chipStrokeColor">@color/e_chip_stroke</item>
+    <item name="chipStrokeWidth">2dp</item>
+    <item name="android:textColor">@color/e_chip_text</item>
+    <item name="android:textSize">@dimen/e_type_small</item>
+    <item name="chipMinHeight">40dp</item>
+    <item name="chipCornerRadius">20dp</item>
+    <item name="checkedIconTint">@color/e_chip_text</item>
+    <item name="checkedIconVisible">true</item>
+    <item name="android:checkable">true</item>
+    <item name="ensureMinTouchTargetSize">true</item>
+  </style>
+  <style name="E.ThemeOverlay.Purl.FieldError" parent="">
+    <item name="colorOutline">@color/e_cut_text</item>
+    <item name="colorPrimary">@color/e_cut_text</item>
+    <item name="colorOnSurface">@color/e_cut_text</item>
+  </style>
+  <style name="E.Widget.Purl.Button.Bar" parent="Widget.Material3.Button.TextButton">
+    <item name="android:textAllCaps">false</item>
+    <item name="android:textSize">@dimen/e_type_button</item>
+    <item name="android:fontFamily">sans-serif-medium</item>
+    <item name="android:textStyle">bold</item>
+    <item name="android:minHeight">48dp</item>
+    <item name="android:textColor">@color/e_on_header_band</item>
+    <item name="iconTint">@color/e_on_header_band</item>
+    <item name="iconSize">@dimen/e_icon_button</item>
+    <item name="iconPadding">6dp</item>
+    <item name="strokeColor">@color/e_on_header_band_soft</item>
+    <item name="strokeWidth">@dimen/e_stroke_ink</item>
+    <item name="cornerRadius">24dp</item>
+    <item name="android:paddingStart">12dp</item>
+    <item name="android:paddingEnd">14dp</item>
+    <item name="android:maxLines">1</item>
+  </style>
+  <style name="E.Widget.Purl.Button.Off" parent="E.Widget.Purl.Button">
+    <item name="backgroundTint">@null</item>
+    <item name="android:background">@drawable/e_bg_button_disabled</item>
+    <item name="strokeWidth">0dp</item>
+    <item name="android:textColor">@color/e_disabled_text</item>
+    <item name="iconTint">@color/e_disabled_text</item>
+  </style>
+  <style name="E.ThemeOverlay.Btn.Primary" parent=""><item name="materialButtonStyle">@style/E.Widget.Purl.Button</item></style>
+  <style name="E.ThemeOverlay.Btn.Outlined" parent=""><item name="materialButtonStyle">@style/E.Widget.Purl.Button.Outlined</item></style>
+  <style name="E.ThemeOverlay.Btn.Danger" parent=""><item name="materialButtonStyle">@style/E.Widget.Purl.Button.Danger</item></style>
+  <style name="E.ThemeOverlay.Btn.Text" parent=""><item name="materialButtonStyle">@style/E.Widget.Purl.Button.Text</item></style>
+    <style name="E.ThemeOverlay.Purl.NoElevationOverlay" parent=""><item name="elevationOverlayEnabled">false</item></style>
+</resources>

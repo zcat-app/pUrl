@@ -1,0 +1,21 @@
+<resources>
+  <string name="viewer_label_status">Stav:</string>
+  <string name="viewer_console_log">Konzole</string>
+  <string name="viewer_label_url">URL:</string>
+  <string name="viewer_label_proxy">Proxy:</string>
+  <string name="viewer_label_user_agent">User-Agent:</string>
+  <string name="viewer_label_http">HTTP:</string>
+  <string name="viewer_label_date">Datum:</string>
+  <string name="viewer_label_content_type">Typ obsahu:</string>
+  <string name="viewer_label_content_length">Délka obsahu:</string>
+  <string name="viewer_inspect">Prozkoumat</string>
+  <string name="viewer_details_short">Podrobnosti</string>
+  <string name="viewer_scripts_off">Skripty vypnuty</string>
+  <string name="viewer_scripts_on">Skripty zapnuty</string>
+  <string name="viewer_details_close">Zavřít podrobnosti</string>
+  <string name="viewer_url_show">Zobrazit celou adresu</string>
+  <string name="viewer_url_hide">Skrýt celou adresu</string>
+  <string name="viewer_url_state">Adresa</string>
+  <string name="archive_links_short">Odkazy</string>
+  <string name="archive_snapshot_brief">Skripty, formuláře a síťové zdroje jsou blokovány.</string>
+</resources>

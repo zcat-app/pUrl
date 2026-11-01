@@ -16,7 +16,6 @@ import crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator;
 import crypto.crab.app.purl.ui.web.ArchiveOnlineActivity;
 import android.webkit.WebView;
 import android.widget.LinearLayout;
-import android.widget.CheckBox;
 import android.content.Intent;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -77,12 +76,14 @@ public final class I2pVisitActivity extends WebActivity {
         }
         super.onCreate(savedInstanceState);
         final LinearLayout controls = findViewById(R.id.i2p_controls_container);
-        getLayoutInflater().inflate(R.layout.i2p_visit_activity, controls, true);
+        getLayoutInflater().inflate(crypto.crab.app.purl.ui.AppearanceActivity.skinLayout(this, R.layout.i2p_visit_activity), controls, true);
         controls.setVisibility(View.VISIBLE);
+        crypto.crab.app.purl.ui.web.ViewerPresentation.pinI2pActions(findViewById(R.id.main));
         status = findViewById(R.id.viewer_route_summary); reason = findViewById(R.id.viewer_route_reason);
         notice = findViewById(R.id.i2p_visit_notice); elapsed = findViewById(R.id.i2p_visit_elapsed);
-        reason.setVisibility(View.VISIBLE); elapsed.setVisibility(View.VISIBLE);
-        applyNetworkSurface((android.view.ViewGroup) findViewById(R.id.viewer_network_panel));
+        // The viewer's overline names what this destination is, instead of the ordinary viewer's "Preview".
+        if (findViewById(R.id.label) instanceof TextView overline) overline.setText(R.string.destination_eepsite);
+        reason.setVisibility(View.GONE); elapsed.setVisibility(View.VISIBLE); // the Load reason line carries this text visibly
         final var exactUrl = getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW);
         ((TextView) findViewById(R.id.i2p_visit_destination)).setText(exactUrl == null ? "" : exactUrl);
         destination = I2pVisitDestination.parse(exactUrl);
@@ -108,6 +109,10 @@ public final class I2pVisitActivity extends WebActivity {
         findViewById(R.id.i2p_visit_names).setOnClickListener(view ->
                 startActivity(new Intent(this, crypto.crab.app.purl.ui.I2pNamesActivity.class)));
         findViewById(R.id.i2p_visit_load).setOnClickListener(view -> loadPageExplicitly());
+        findViewById(R.id.i2p_visit_route_details).setOnClickListener(view -> {
+            findViewById(R.id.viewer_network_details_toggle).performClick();
+            I2pVisitPresentation.syncDetails(findViewById(R.id.main)); // the chevron and spoken state follow the toggled details
+        });
         findViewById(R.id.i2p_visit_load).setEnabled(false);
         render(null);
         if (archiveEntryRequired && archiveEntry == null) finish();
@@ -162,16 +167,10 @@ public final class I2pVisitActivity extends WebActivity {
         if (!visible || !isSafeContext(this) || !initialEntryAllowed() || destination == null || readingNaming || confirmation != null) return;
         final var observed = controller.preparationSnapshot(preparation);
         if (observed != null && observed.retirement != I2pGenerationOwner.Retirement.COMPLETE) return;
-        final var firstIdentity = new CheckBox(this);
-        firstIdentity.setId(R.id.i2p_first_identity_consent);
-        firstIdentity.setText(R.string.i2p_first_identity_consent); firstIdentity.setChecked(false);
-        confirmation = new AlertDialog.Builder(this).setTitle(R.string.i2p_visit_title)
-                .setView(firstIdentity)
-                .setMessage(destination.exactUrl + "\n\n" + getString(R.string.i2p_visit_resource_notice))
-                .setNegativeButton(android.R.string.cancel, (dialog, which) -> { })
-                .setPositiveButton(R.string.onion_route_open, (dialog, which) -> startConfirmed(firstIdentity.isChecked()))
-                .create();
+        final var start = I2pVisitDialogs.start(this, destination.exactUrl, this::startConfirmed);
+        confirmation = start.dialog();
         confirmation.setOnDismissListener(dialog -> confirmation = null); ScreenCapturePolicy.showDialog(confirmation, this);
+        I2pVisitDialogs.decorate(confirmation, this, false);
     }
 
     private void startConfirmed(boolean explicitFirstIdentity) {
@@ -237,11 +236,9 @@ public final class I2pVisitActivity extends WebActivity {
 
     private void confirmStop() {
         if (!visible || !isSafeContext(this) || preparation == null || confirmation != null) return;
-        confirmation = new AlertDialog.Builder(this).setTitle(R.string.i2p_visit_stop)
-                .setMessage(R.string.i2p_visit_stop_shared)
-                .setNegativeButton(android.R.string.cancel, (dialog, which) -> { })
-                .setPositiveButton(R.string.i2p_visit_stop, (dialog, which) -> controller.stop(preparation, ownership, this)).create();
+        confirmation = I2pVisitDialogs.stop(this, () -> controller.stop(preparation, ownership, this));
         confirmation.setOnDismissListener(dialog -> confirmation = null); ScreenCapturePolicy.showDialog(confirmation, this);
+        I2pVisitDialogs.decorate(confirmation, this, true);
     }
 
     private void render(I2pGenerationOwner.Snapshot snapshot) {
@@ -250,27 +247,27 @@ public final class I2pVisitActivity extends WebActivity {
         final boolean fullReady = !withdrawn && i2pRenderer != null && i2pRenderer.isCurrent();
         final var networkStage = ViewerNetworkDisplay.i2pStage(stage, fullReady,
                 withdrawn || localRefusal != 0);
-        setChanged(status, statusText(snapshot, stage, networkStage));
-        status.setTextColor(getColor(networkStage == ViewerNetworkDisplay.Stage.READY ? R.color.i2p_visit_ready
-                : stage == I2pVisitDisplay.State.OFF ? R.color.i2p_visit_off : R.color.i2p_visit_pending));
-        findViewById(R.id.i2p_visit_load).setEnabled(networkStage == ViewerNetworkDisplay.Stage.READY && visible);
+        final String stageText = statusText(snapshot, stage, networkStage);
+        setChanged(status, stageText);
         final boolean active = snapshot != null && snapshot.retirement == I2pGenerationOwner.Retirement.ACTIVE
                 && snapshot.cause == null;
         final boolean retired = snapshot == null || snapshot.retirement == I2pGenerationOwner.Retirement.COMPLETE;
-        findViewById(R.id.i2p_visit_start).setEnabled(destination != null && I2pBrowsingCapabilities.supportsPort(destination.port) && retired && !readingNaming);
-        findViewById(R.id.i2p_visit_cancel).setEnabled(readingNaming || (!withdrawn && active && !fullReady));
-        findViewById(R.id.i2p_visit_stop).setEnabled(active && !withdrawn);
-        findViewById(R.id.i2p_visit_check_stop).setEnabled(snapshot != null
-                && snapshot.retirement == I2pGenerationOwner.Retirement.BLOCKED);
-        findViewById(R.id.i2p_visit_progress).setVisibility(active && !withdrawn && !fullReady ? View.VISIBLE : View.GONE);
         final int explanation = localRefusal != 0 ? localRefusal : fullReady ? R.string.i2p_visit_ready_load : snapshot == null || snapshot.cause == null
                 ? R.string.i2p_visit_load_unavailable : causeReason(snapshot);
         setChanged(reason, getString(explanation));
-        if (snapshot == null) { elapsed.setText(""); notice.setText(""); }
-        else {
+        String elapsedText = "", limitText = "", trafficText = "";
+        if (snapshot != null) {
+            // The design's inline "Limits and traffic" line restates only the owner's last real wire observation (no clock of its
+            // own, so no "seconds ago" that could go stale between renders); without one the static details hint stands alone.
+            final var wire = snapshot.wire;
+            if (wire != null) {
+                final var number = java.text.NumberFormat.getIntegerInstance(getResources().getConfiguration().getLocales().get(0));
+                trafficText = getString(R.string.i2p_visit_traffic_inline, number.format(wire.received), number.format(wire.sent),
+                        wire.peers, wire.peerLimit);
+            }
             // Counter is not a live region. Stage/reason changes alone are announced.
-            elapsed.setText(getString(R.string.i2p_visit_elapsed, snapshot.deadlines.elapsedSinceStartMs / 1000,
-                    Math.max(0, snapshot.deadlines.remainingMs / 1000)));
+            elapsedText = getString(R.string.i2p_visit_elapsed, snapshot.deadlines.elapsedSinceStartMs / 1000,
+                    Math.max(0, snapshot.deadlines.remainingMs / 1000));
             final int warning = switch (snapshot.deadlines.notice) {
                 case STILL_CONNECTING -> R.string.i2p_visit_still_connecting;
                 case LOAD_REQUIRED -> R.string.i2p_visit_load_required;
@@ -278,8 +275,33 @@ public final class I2pVisitActivity extends WebActivity {
                 case ONE_MINUTE -> R.string.i2p_visit_one_minute;
                 default -> 0;
             };
-            setChanged(notice, warning == 0 ? "" : getString(warning));
+            limitText = warning == 0 ? "" : getString(warning);
         }
+        // Read-only restatement of the observed engine step; unknown/inactive observations draw no list.
+        crypto.crab.app.purl.ui.web.ViewerPresentation.showChecklist(findViewById(R.id.main), R.id.i2p_visit_checklist,
+                snapshot != null && snapshot.cause == null ? crypto.crab.app.purl.ui.web.ViewerChecklist.i2p(
+                        I2pVisitDisplay.step(snapshot, preparation == null ? null : preparation.observedStage))
+                        : I2pVisitDisplay.stopRows(snapshot));
+        // The same decisions as before choose each flag; the shared presenter only draws them.
+        I2pVisitPresentation.apply(findViewById(R.id.main), new I2pVisitPresentation.Panel(stageText, getString(explanation),
+                elapsedText, limitText, !(active && !withdrawn),
+                destination != null && I2pBrowsingCapabilities.supportsPort(destination.port) && retired && !readingNaming,
+                readingNaming || (!withdrawn && active && !fullReady),
+                networkStage == ViewerNetworkDisplay.Stage.READY && visible,
+                active && !withdrawn,
+                snapshot != null && snapshot.retirement == I2pGenerationOwner.Retirement.BLOCKED,
+                active && !withdrawn && !fullReady, trafficText,
+                // Start is disabled for the pending retirement exactly when a stop (a recorded cause) is not yet COMPLETE.
+                snapshot != null && snapshot.cause != null && !retired ? getString(R.string.i2p_visit_start_after_retirement) : "",
+                snapshot != null && snapshot.retirement == I2pGenerationOwner.Retirement.BLOCKED,
+                snapshot != null && snapshot.cause != null && snapshot.retirement != I2pGenerationOwner.Retirement.COMPLETE,
+                switch (networkStage) {
+                    case READY -> I2pVisitPresentation.Tone.READY;
+                    case OFF -> I2pVisitPresentation.Tone.OFF;
+                    case NOT_STARTED -> I2pVisitPresentation.Tone.NEUTRAL;
+                    default -> I2pVisitPresentation.Tone.PENDING; // connecting, preparing, stopping and every blocked/recovery warning are amber (B-12)
+                }));
+        I2pVisitPresentation.namesCount(findViewById(R.id.main), controller == null ? -1 : controller.cachedTrustedNameCount());
         final var route = displayOnly || preparation == null ? null : controller.readyRoute(preparation, ownership, this);
         if (visible && route != null && route != preparedRoute) {
             preparedRoute = route; refreshI2pRoute(); // Prepare this empty viewer; never Load.
@@ -388,23 +410,6 @@ public final class I2pVisitActivity extends WebActivity {
             default -> observed == I2pVisitDisplay.State.BLOCKED
                     ? R.string.i2p_visit_recovery_blocked : R.string.i2p_visit_blocked;
         };
-    }
-
-    /** The shared strip uses its normal theme surface for reliable state-text contrast. */
-    private void applyNetworkSurface(android.view.ViewGroup panel) {
-        final var background = new android.util.TypedValue();
-        if (getTheme().resolveAttribute(android.R.attr.colorBackground, background, true))
-            panel.setBackgroundColor(background.data);
-        final var colors = obtainStyledAttributes(new int[]{android.R.attr.textColorPrimary});
-        try { applyNetworkText(panel, colors.getColor(0, getColor(android.R.color.black))); }
-        finally { colors.recycle(); }
-    }
-    private static void applyNetworkText(android.view.ViewGroup panel, int color) {
-        for (int i = 0; i < panel.getChildCount(); i++) {
-            final var child = panel.getChildAt(i);
-            if (child instanceof TextView text && !(child instanceof android.widget.Button)) text.setTextColor(color);
-            if (child instanceof android.view.ViewGroup group) applyNetworkText(group, color);
-        }
     }
 
     private static void setChanged(TextView view, String value) {

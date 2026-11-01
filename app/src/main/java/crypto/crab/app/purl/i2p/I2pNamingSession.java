@@ -15,6 +15,7 @@ public final class I2pNamingSession {
     public enum Action { ADD, REPLACE, DELETE, INITIALIZE_EMPTY }
     public enum Phase { READING, READY, PREPARING, CONFIRMING, COMMITTING, COMMITTED,
         INVALID, STALE, UNCERTAIN, UNAVAILABLE, CLOSE_FAILED, ROUTE_BLOCKED, CLOSED }
+    public enum InvalidReason { NONE, MAPPING, UNCHANGED }
     interface Factory { I2pNamingStore open() throws IOException; }
     static final class OwnerCloseFailure extends IOException {
         OwnerCloseFailure(Throwable cause) { super("Naming owner retirement unavailable", cause); }
@@ -25,8 +26,14 @@ public final class I2pNamingSession {
         public final I2pNamingStore.Status status;
         public final I2pNamingCodec.Snapshot snapshot;
         public final Confirmation confirmation;
+        public final InvalidReason invalidReason;
         private View(Phase phase, I2pNamingStore.Status status, I2pNamingCodec.Snapshot snapshot, Confirmation confirmation) {
+            this(phase, status, snapshot, confirmation, phase == Phase.INVALID ? InvalidReason.MAPPING : InvalidReason.NONE);
+        }
+        private View(Phase phase, I2pNamingStore.Status status, I2pNamingCodec.Snapshot snapshot,
+                Confirmation confirmation, InvalidReason invalidReason) {
             this.phase = phase; this.status = status; this.snapshot = snapshot; this.confirmation = confirmation;
+            this.invalidReason = invalidReason;
         }
     }
     public static final class Confirmation {
@@ -72,6 +79,15 @@ public final class I2pNamingSession {
             editor.set(Phase.READY, editor.state.status, editor.state.snapshot, null);
         });
         changed(); return editor;
+    }
+    /**
+     * Display-only observation, no I/O, lock, Editor, revision or route effect: the entry count of the last accepted snapshot this process
+     * observed, or -1 when unknown (never observed, an Editor/commit in flight, any error, stale/uncertain result, blocked writer,
+     * NEVER_INITIALIZED or unreadable storage). Unknown is never zero. It is the same authority snapshot {@link #tryJoin} trusts, so it is
+     * invalidated at exactly the same points; it grants nothing and must not be used for admission.
+     */
+    public synchronized int observedAcceptedCount() {
+        return active != null || writerBlocked || authority == null ? -1 : authority.entries.size();
     }
     public synchronized boolean isBusy() { return active != null; }
     public synchronized boolean isWriterBlocked() { return writerBlocked; }
@@ -160,6 +176,9 @@ public final class I2pNamingSession {
                     }
                     final var candidate = store.prepare(state, entries);
                     set(Phase.CONFIRMING, state.status, state.snapshot, new Confirmation(action, old, next, candidate));
+                } catch (I2pNamingStore.UnchangedCandidate unchanged) {
+                    view = new View(Phase.INVALID, view.status, view.snapshot, null, InvalidReason.UNCHANGED);
+                    changed();
                 } catch (IOException invalid) { set(Phase.INVALID, view.status, view.snapshot, null); }
             });
             changed(); return true;

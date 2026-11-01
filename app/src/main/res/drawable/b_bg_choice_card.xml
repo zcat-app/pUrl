@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sharing servers custom card: it holds the Custom radio and its fields. Activated (Custom chosen) = tonal fill + 2dp primary outline. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_activated="true" android:drawable="@drawable/b_bg_selected_row" />
+    <item android:drawable="@drawable/b_bg_round16_outline" />
+</selector>

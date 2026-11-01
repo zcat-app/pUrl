@@ -1,0 +1,3 @@
+<resources>
+    <dimen name="library_reading_max">640dp</dimen>
+</resources>

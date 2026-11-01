@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zorro skin: destructive actions use the BRAND crimson stroke, not the error vermilion. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:color="@color/e_focus_ring" />
+    <item android:color="@color/e_danger_stroke" />
+</selector>

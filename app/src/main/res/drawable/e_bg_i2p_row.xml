@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zorro clickable I2P row: pressed = the selected fill with its ink outline; keyboard focus = the 3dp focus ring; resting = flat. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/e_selected_fill" />
+            <stroke android:width="2.5dp" android:color="@color/e_selected_stroke" />
+            <corners android:radius="@dimen/e_radius_field" />
+        </shape>
+    </item>
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <stroke android:width="3dp" android:color="@color/e_focus_ring" />
+            <corners android:radius="@dimen/e_radius_field" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle"><solid android:color="#00000000" /></shape>
+    </item>
+</selector>

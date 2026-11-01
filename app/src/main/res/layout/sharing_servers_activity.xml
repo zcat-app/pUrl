@@ -1,57 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/sharing_main" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/background">
-    <ScrollView android:id="@+id/sharing_scroll" android:layout_width="match_parent" android:layout_height="match_parent"
-        android:fillViewport="true" android:clipToPadding="false">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="vertical" android:padding="12dp">
-            <Button android:id="@+id/sharing_back" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:minHeight="48dp" android:singleLine="false" android:ellipsize="none" android:text="@string/sharing_back" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/sharing_title"
-                android:textColor="@color/cloud" android:textSize="20sp" android:textStyle="bold" android:paddingTop="12dp" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/sharing_official_help"
-                android:textColor="@color/cloud" android:textSize="16sp" android:paddingTop="12dp" />
-            <TextView android:id="@+id/sharing_official_addresses" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:textColor="@color/cloud" android:textSize="16sp" android:textDirection="ltr" android:paddingTop="8dp" />
-            <RadioGroup android:id="@+id/sharing_mode" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="vertical" android:paddingTop="12dp">
-                <RadioButton android:id="@+id/sharing_official" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:minHeight="48dp" android:singleLine="false" android:ellipsize="none" android:text="@string/sharing_official" android:textColor="@color/cloud" android:textSize="16sp" />
-                <RadioButton android:id="@+id/sharing_custom" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:minHeight="48dp" android:singleLine="false" android:ellipsize="none" android:checked="true" android:text="@string/sharing_custom" android:textColor="@color/cloud" android:textSize="16sp" />
-            </RadioGroup>
-            <TextView android:id="@+id/sharing_mailbox_label" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:labelFor="@id/sharing_mailbox" android:text="@string/sharing_mailbox_label" android:textColor="@color/cloud" android:textSize="16sp" android:paddingTop="12dp" />
-            <EditText android:id="@+id/sharing_mailbox" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:minHeight="48dp" android:minLines="2" android:maxLines="4" android:maxLength="2050" android:inputType="textUri|textMultiLine"
-                android:imeOptions="flagNoExtractUi" android:textColor="@color/cloud" android:textSize="16sp" android:textDirection="ltr" android:saveEnabled="false" />
-            <TextView android:id="@+id/sharing_host_label" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:labelFor="@id/sharing_host" android:text="@string/sharing_host_label" android:textColor="@color/cloud" android:textSize="16sp" android:paddingTop="12dp" />
-            <EditText android:id="@+id/sharing_host" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:minHeight="48dp" android:minLines="2" android:maxLines="4" android:maxLength="257" android:inputType="textUri|textMultiLine"
-                android:imeOptions="flagNoExtractUi" android:textColor="@color/cloud" android:textSize="16sp" android:textDirection="ltr" android:saveEnabled="false" />
-            <TextView android:id="@+id/sharing_port_label" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:labelFor="@id/sharing_port" android:text="@string/sharing_port_label" android:textColor="@color/cloud" android:textSize="16sp" android:paddingTop="12dp" />
-            <EditText android:id="@+id/sharing_port" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:minHeight="48dp" android:maxLength="2050" android:inputType="textNoSuggestions" android:imeOptions="flagNoExtractUi"
-                android:textColor="@color/cloud" android:textSize="16sp" android:textDirection="ltr" android:saveEnabled="false" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/sharing_effective_title"
-                android:textColor="@color/cloud" android:textSize="16sp" android:textStyle="bold" android:paddingTop="12dp" />
-            <TextView android:id="@+id/sharing_effective" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:textColor="@color/cloud" android:textSize="16sp" android:textDirection="ltr" android:paddingTop="8dp" android:accessibilityLiveRegion="polite" />
-            <TextView android:id="@+id/sharing_matching_help" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="@string/sharing_matching_help" android:textColor="@color/cloud" android:textSize="16sp" android:paddingTop="12dp" />
-            <TextView android:id="@+id/sharing_roles_help" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="@string/sharing_roles_help" android:textColor="@color/cloud" android:textSize="16sp" android:paddingTop="12dp" />
-            <TextView android:id="@+id/sharing_privacy_help" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="@string/sharing_privacy_help" android:textColor="@color/cloud" android:textSize="16sp" android:paddingTop="12dp" />
-            <TextView android:id="@+id/sharing_status" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:textColor="@color/cloud" android:textSize="16sp" android:paddingTop="12dp" android:accessibilityLiveRegion="polite" />
-            <Button android:id="@+id/sharing_save" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:minHeight="48dp" android:singleLine="false" android:ellipsize="none" android:text="@string/sharing_save" />
-            <Button android:id="@+id/sharing_restore" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:minHeight="48dp" android:singleLine="false" android:ellipsize="none" android:text="@string/sharing_restore" />
+<!-- Sharing servers, Clear. Rail on wide screens (gone on phones), 640dp column, pinned Save bar (moved inline on short/large-text screens by the Activity). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:id="@+id/sharing_main" >
+  <include layout="@layout/b_part_rail_settings" />
+  <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical">
+    <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+      <LinearLayout android:layout_width="0dp" app:layout_constraintWidth_max="@dimen/b_column_max" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" android:layout_height="wrap_content" android:minHeight="64dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+        <ImageButton style="@style/B.IconBtn" android:id="@+id/sharing_back" android:src="@drawable/b_ic_arrow_back" app:tint="@color/b_on_surface_variant" android:contentDescription="@string/back" />
+        <TextView style="@style/B.Text.AppTitle" android:id="@+id/sharing_title_text" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:text="@string/sharing_title" android:hyphenationFrequency="normal" android:breakStrategy="balanced" android:accessibilityHeading="true" />
+      </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true" android:id="@+id/sharing_scroll">
+      <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+        <LinearLayout android:id="@+id/sharing_content" android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" app:layout_constraintWidth_max="@dimen/b_column_max" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" android:paddingStart="@dimen/b_gutter" android:paddingEnd="@dimen/b_gutter" android:paddingTop="4dp" android:paddingBottom="24dp">
+          <TextView style="@style/B.Text.Body" android:text="@string/sharing_official_help" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="16dp" />
+          <LinearLayout android:id="@+id/sharing_mode_group" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:importantForAccessibility="yes">
+          <!-- The radio spans the whole card and is centred on the block (title + addresses), as in the design; the title and the separate selectable addresses are laid over it. Touches outside the addresses reach the radio. -->
+          <FrameLayout android:id="@+id/sharing_official_card" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="12dp" android:paddingBottom="12dp" android:background="@drawable/b_bg_choice_card">
+            <RadioButton android:id="@+id/sharing_official" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginStart="12dp" android:minHeight="48dp" android:gravity="center_vertical" android:paddingStart="20dp" android:paddingEnd="16dp" android:background="@null" android:buttonTint="@color/b_primary" android:contentDescription="@string/sharing_official" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="64dp" android:layout_marginEnd="16dp" android:orientation="vertical">
+              <TextView style="@style/B.Text.TitleSmall" android:id="@+id/sharing_official_title" android:textColor="@color/b_on_bg" android:text="@string/sharing_official" android:importantForAccessibility="no" android:layout_width="match_parent" android:layout_height="wrap_content" />
+              <crypto.crab.app.purl.utils.AddressTextView style="@style/B.Text.Secondary" android:id="@+id/sharing_official_addresses" android:textIsSelectable="true" android:hyphenationFrequency="none" android:textDirection="ltr" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            </LinearLayout>
+          </FrameLayout>
+          <LinearLayout android:id="@+id/sharing_custom_card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="vertical" android:paddingTop="6dp" android:paddingBottom="12dp" android:paddingStart="0dp" android:paddingEnd="0dp" android:background="@drawable/b_bg_choice_card">
+            <RadioButton android:id="@+id/sharing_custom" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:layout_marginStart="12dp" android:paddingStart="20dp" android:paddingEnd="16dp" android:background="@null" android:buttonTint="@color/b_primary" android:textColor="@color/b_on_bg" android:textSize="16sp" android:fontFamily="sans-serif-medium" android:text="@string/sharing_custom" />
+            <LinearLayout android:id="@+id/sharing_fields" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="4dp">
+            <com.google.android.material.textfield.TextInputLayout style="@style/B.Field" android:id="@+id/sharing_mailbox_layout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/sharing_mailbox_hint" app:helperText="@string/sharing_mailbox_helper" app:helperTextEnabled="true" app:helperTextTextColor="@color/b_on_surface_variant" app:hintMaxLines="2" android:layout_marginTop="4dp"><com.google.android.material.textfield.TextInputEditText android:id="@+id/sharing_mailbox" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textUri|textMultiLine" android:maxLines="4" android:imeOptions="flagNoExtractUi" android:saveEnabled="false" android:maxLength="2050" android:textSize="16sp" android:breakStrategy="simple" android:textColor="@color/b_on_bg" android:textDirection="ltr" /></com.google.android.material.textfield.TextInputLayout>
+            <com.google.android.material.textfield.TextInputLayout style="@style/B.Field" android:id="@+id/sharing_host_layout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/sharing_host_hint" app:helperText="@string/sharing_host_helper" app:helperTextEnabled="true" app:helperTextTextColor="@color/b_on_surface_variant" app:hintMaxLines="2"><com.google.android.material.textfield.TextInputEditText android:id="@+id/sharing_host" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textUri|textMultiLine" android:maxLines="4" android:imeOptions="flagNoExtractUi" android:saveEnabled="false" android:maxLength="257" android:textSize="16sp" android:breakStrategy="simple" android:textColor="@color/b_on_bg" android:textDirection="ltr" /></com.google.android.material.textfield.TextInputLayout>
+            <com.google.android.material.textfield.TextInputLayout style="@style/B.Field" android:id="@+id/sharing_port_layout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/sharing_port_hint" app:helperText="@string/sharing_port_helper" app:helperTextEnabled="true" app:helperTextTextColor="@color/b_on_surface_variant" app:hintMaxLines="2" android:layout_marginBottom="0dp"><com.google.android.material.textfield.TextInputEditText android:id="@+id/sharing_port" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textNoSuggestions" android:imeOptions="flagNoExtractUi" android:saveEnabled="false" android:maxLength="2050" android:textSize="16sp" android:textColor="@color/b_on_bg" android:textDirection="ltr" /></com.google.android.material.textfield.TextInputLayout>
+          </LinearLayout>
+          </LinearLayout>
+          </LinearLayout>
+          <TextView style="@style/B.Text.Section" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/sharing_effective_title" android:hyphenationFrequency="normal" />
+          <com.google.android.material.card.MaterialCardView style="@style/B.Card" android:layout_width="match_parent" android:layout_height="wrap_content" app:contentPadding="0dp">
+            <crypto.crab.app.purl.utils.AddressTextView style="@style/B.Text.Mono" android:id="@+id/sharing_effective" android:textIsSelectable="true" android:accessibilityLiveRegion="polite" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="16dp" />
+          </com.google.android.material.card.MaterialCardView>
+          <LinearLayout android:id="@+id/sharing_status_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:background="@drawable/b_bg_round12" android:backgroundTint="@color/b_primary_soft" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="12dp" android:paddingBottom="12dp" android:accessibilityLiveRegion="polite">
+            <ImageView android:id="@+id/sharing_status_icon" android:layout_width="20sp" android:layout_height="20sp" android:scaleType="fitCenter" android:src="@drawable/b_ic_info_s" app:tint="@color/b_on_bg" android:importantForAccessibility="no" android:layout_marginEnd="12dp" android:layout_marginTop="2dp" />
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+              <TextView style="@style/B.Text.Label" android:id="@+id/sharing_status_kicker" android:textColor="@color/b_on_bg" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" />
+              <TextView style="@style/B.Text.Body" android:id="@+id/sharing_status" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            </LinearLayout>
+          </LinearLayout>
+          <com.google.android.material.card.MaterialCardView style="@style/B.Card.Tonal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:contentPadding="16dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+              <ImageView android:layout_width="24sp" android:layout_height="24sp" android:scaleType="fitCenter" android:src="@drawable/b_ic_shield" app:tint="@color/b_on_surface_variant" android:importantForAccessibility="no" android:layout_marginEnd="16dp" />
+              <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView style="@style/B.Text.TitleSmall" android:text="@string/sharing_privacy_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" android:hyphenationFrequency="normal" />
+                <TextView style="@style/B.Text.Secondary" android:text="@string/sharing_privacy_help" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" />
+              </LinearLayout>
+            </LinearLayout>
+          </com.google.android.material.card.MaterialCardView>
+          <com.google.android.material.card.MaterialCardView style="@style/B.Card.Warn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:contentPadding="16dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+              <TextView style="@style/B.Text.TitleSmall" android:text="@string/sharing_how_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" android:hyphenationFrequency="normal" />
+              <TextView style="@style/B.Text.Secondary" android:text="@string/sharing_matching_help" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" />
+              <TextView style="@style/B.Text.Secondary" android:text="@string/sharing_roles_help" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" />
+            </LinearLayout>
+          </com.google.android.material.card.MaterialCardView>
+          <com.google.android.material.button.MaterialButton style="@style/B.Btn.Text" android:id="@+id/sharing_restore" android:text="@string/sharing_restore" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" app:icon="@drawable/b_ic_refresh" />
         </LinearLayout>
+      </androidx.constraintlayout.widget.ConstraintLayout>
     </ScrollView>
-</FrameLayout>
+    <LinearLayout android:id="@+id/sharing_bar" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+      <View style="@style/B.Divider" />
+      <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/b_surface_low">
+        <LinearLayout android:id="@+id/sharing_bar_body" android:layout_width="0dp" app:layout_constraintWidth_max="@dimen/b_column_max" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="@dimen/b_gutter" android:paddingEnd="@dimen/b_gutter" android:paddingTop="12dp" android:paddingBottom="12dp">
+          <com.google.android.material.button.MaterialButton style="@style/B.Btn.Filled" android:id="@+id/sharing_save" android:text="@string/sharing_save" android:layout_width="match_parent" android:layout_height="wrap_content" app:icon="@drawable/b_ic_save" />
+          <LinearLayout android:id="@+id/sharing_save_reason_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="6dp" android:visibility="gone">
+            <ImageView android:layout_width="16sp" android:layout_height="16sp" android:scaleType="fitCenter" android:src="@drawable/b_ic_info_s" app:tint="@color/b_on_surface_variant" android:importantForAccessibility="no" android:layout_marginEnd="6dp" android:layout_marginTop="2dp" />
+            <TextView style="@style/B.Text.Secondary" android:id="@+id/sharing_save_reason" android:textSize="13sp" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
+          </LinearLayout>
+        </LinearLayout>
+      </androidx.constraintlayout.widget.ConstraintLayout>
+    </LinearLayout>
+  </LinearLayout>
+</LinearLayout>

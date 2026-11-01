@@ -1,0 +1,21 @@
+<resources>
+  <string name="viewer_label_status">Status:</string>
+  <string name="viewer_console_log">Console log</string>
+  <string name="viewer_label_url">URL:</string>
+  <string name="viewer_label_proxy">Proxy:</string>
+  <string name="viewer_label_user_agent">User-Agent:</string>
+  <string name="viewer_label_http">HTTP:</string>
+  <string name="viewer_label_date">Date:</string>
+  <string name="viewer_label_content_type">Content type:</string>
+  <string name="viewer_label_content_length">Content length:</string>
+  <string name="viewer_inspect">Inspect</string>
+  <string name="viewer_details_short">Details</string>
+  <string name="viewer_scripts_off">Scripts off</string>
+  <string name="viewer_scripts_on">Scripts on</string>
+  <string name="viewer_details_close">Close details</string>
+  <string name="viewer_url_show">Show full address</string>
+  <string name="viewer_url_hide">Hide full address</string>
+  <string name="viewer_url_state">Address</string>
+  <string name="archive_links_short">Links</string>
+  <string name="archive_snapshot_brief">Scripts, forms and network resources are blocked.</string>
+</resources>

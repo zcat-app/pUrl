@@ -53,8 +53,8 @@ public final class LiveDeliveryDeviceTest {
         if(view instanceof ViewGroup group)for(int i=0;i<group.getChildCount();i++){final var found=find(group.getChildAt(i),id);if(found!=null)return found;}return null;
     }
     private static void tap(ActivityScenario<PrivateLibraryActivity> screen,int id)throws Exception {
-        BoundedActivityAction.onActivity(screen,a->{final RecyclerView rows=a.findViewById(R.id.library_rows);rows.scrollToPosition(0);});
-        await(()->{final var found=new java.util.concurrent.atomic.AtomicBoolean();BoundedActivityAction.onActivity(screen,a->{final var v=find(a.findViewById(R.id.library_rows),id);
+        BoundedActivityAction.onActivity(screen,a->{if(!LibraryControlViews.pinned(id) || LibraryControlViews.inline(a,id)){final RecyclerView rows=a.findViewById(R.id.library_rows);rows.scrollToPosition(LibraryControlViews.inline(a,id)?rows.getAdapter().getItemCount()-1:0);}});
+        await(()->{final var found=new java.util.concurrent.atomic.AtomicBoolean();BoundedActivityAction.onActivity(screen,a->{final var v=find(LibraryControlViews.scope(a,id),id);
             if(v!=null){v.requestRectangleOnScreen(new android.graphics.Rect(0,0,v.getWidth(),v.getHeight()),true);found.set(v.isShown());}});return found.get();},10000,"Live control reachable: "+id+"; "+read(screen,s->s.state+" / "+s.notice));
         onView(withId(id)).perform(click());
     }

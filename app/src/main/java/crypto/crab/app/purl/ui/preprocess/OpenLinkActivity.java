@@ -17,7 +17,7 @@ import crypto.crab.app.purl.ui.PurlActivity;
 import crypto.crab.app.purl.ui.web.WebActivity;
 
 
-public class OpenLinkActivity extends AppCompatActivity {
+public class OpenLinkActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {

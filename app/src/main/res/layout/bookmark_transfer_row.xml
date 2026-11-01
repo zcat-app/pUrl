@@ -1,0 +1,5 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="4dp">
+  <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/transfer_row_choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:paddingStart="8dp" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:textColor="@color/b_on_bg" app:buttonTint="@color/b_primary" />
+  <TextView android:id="@+id/transfer_row_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="48dp" android:paddingBottom="12dp" android:textSize="15sp" android:textColor="@color/b_on_bg" android:lineSpacingMultiplier="1.15" android:breakStrategy="simple" android:hyphenationFrequency="none" />
+  <View android:id="@+id/transfer_row_divider" style="@style/B.Divider" />
+</LinearLayout>

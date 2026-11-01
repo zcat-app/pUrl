@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="sharing_custom_caption">Оба участника должны указать одни и те же серверы.</string>
+  <string name="sharing_mailbox_hint">Адрес WSS</string>
+  <string name="sharing_mailbox_helper">WSS-адрес почтового сервера, необязательные порт и абсолютный путь</string>
+  <string name="sharing_host_hint">Узел файлов</string>
+  <string name="sharing_host_helper">Узел ретранслятора файлов: DNS-имя, IPv4 или IPv6</string>
+  <string name="sharing_port_hint">Порт файлов</string>
+  <string name="sharing_port_helper">Порт ретранслятора файлов, 1–65535</string>
+  <string name="sharing_save_reason_invalid">Сохранение включится, когда все поля будут верны. Сохранение ничего не подключает.</string>
+  <string name="sharing_save_reason_wait">Сохранение включится после завершения текущего шага.</string>
+  <string name="sharing_state_saved">Сохранено</string>
+  <string name="sharing_state_problem">Проблема</string>
+  <string name="sharing_field_error">Ошибка: %1$s</string>
+  <string name="sharing_privacy_title">Что видят операторы серверов</string>
+  <string name="sharing_how_title">Как используются серверы</string>
+  <string name="sharing_limit_label">Ограничение</string>
+  <string name="sharing_edit">Изменить серверы</string>
+  <string name="sharing_saved_effective_title">Итоговые адреса</string>
+  <string name="sharing_label_mailbox">Почтовый сервер</string>
+  <string name="sharing_label_mailbox_host">Узел и порт почтового сервера</string>
+  <string name="sharing_label_relay">Ретранслятор файлов</string>
+</resources>

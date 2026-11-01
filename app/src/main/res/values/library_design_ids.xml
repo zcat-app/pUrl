@@ -1,0 +1,15 @@
+<resources>
+    <item type="id" name="library_retry_cleanup" />
+    <item type="id" name="live_servers_open" />
+    <item type="id" name="live_locked" />
+    <item type="id" name="live_route_line" />
+    <item type="id" name="live_offer_not_scanned" />
+    <item type="id" name="live_expiry" />
+    <item type="id" name="library_glyph" />
+    <item type="id" name="library_kept_card" />
+    <item type="id" name="library_working_card" />
+    <item type="id" name="library_working_progress" />
+    <item type="id" name="library_meter_bytes_bar" />
+    <item type="id" name="library_meter_items_bar" />
+    <item type="id" name="live_segments" />
+</resources>

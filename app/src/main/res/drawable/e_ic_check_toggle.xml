@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Check icon only on the checked route button: selection is fill + icon + bold outline. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true" android:drawable="@drawable/e_ic_check" />
+    <item android:drawable="@drawable/e_ic_none" />
+</selector>

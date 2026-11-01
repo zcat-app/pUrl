@@ -28,7 +28,7 @@ public final class LanguageUtils {
 
     @TargetApi(Build.VERSION_CODES.N)
     private static Context updateResourcesLocale(Context context, Locale locale) {
-        Configuration configuration = context.getResources().getConfiguration();
+        Configuration configuration = new Configuration(context.getResources().getConfiguration());
         configuration.setLocale(locale);
         return context.createConfigurationContext(configuration);
     }

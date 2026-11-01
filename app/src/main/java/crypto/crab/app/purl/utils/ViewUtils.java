@@ -13,6 +13,8 @@ import androidx.fragment.app.FragmentActivity;
 public final class ViewUtils {
 
     public static String URL_TO_PROCESS = "crypto.crab.app.purl.URL_TO_PROCESS";
+    /** Text the user typed or pasted on the home screen. Seeds the editor as manual (internal) entry, never as an external share. */
+    public static final String URL_TYPED_ENTRY = "crypto.crab.app.purl.URL_TYPED_ENTRY";
 
     /**
      * Note: redundant, kept from unfinished changes just in case I would try to finish one day.

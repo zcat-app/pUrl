@@ -1,0 +1,24 @@
+<resources>
+  <string name="appearance_title">Vzhled</string>
+  <string name="appearance_clear">Přehledné karty</string>
+  <string name="appearance_zorro">Zorro</string>
+  <string name="appearance_system">Podle systému</string>
+  <string name="appearance_light">Vždy světlý</string>
+  <string name="appearance_dark">Vždy tmavý</string>
+  <string name="appearance_deferred">Vzhled byl uložen. Běžným způsobem zavřete všechny otevřené obrazovky pURL; použije se při příštím otevření. Probíhající práce si zachová dosavadní vzhled.</string>
+  <string name="appearance_failed">Vzhled se nepodařilo uložit. Předchozí volba zůstává.</string>
+  <string name="appearance_saving">Ukládání vzhledu…</string>
+  <string name="appearance_clean">Čistit</string>
+  <string name="appearance_saved">Uložené</string>
+  <string name="appearance_visit">Navštívit</string>
+  <string name="appearance_library">Knihovna</string>
+  <string name="appearance_home">Domů</string>
+  <string name="appearance_selected">Vybráno</string>
+  <string name="appearance_destination">Cíl navigace</string>
+  <string name="appearance_visit_title">Otevřít odkaz</string>
+  <string name="appearance_visit_notice">Zadejte URL a zvolte Otevřít. Platí dosavadní pravidla trasy a souhlasu.</string>
+  <string name="appearance_open">Otevřít</string>
+  <string name="address_more_actions">Další akce</string>
+  <string name="appearance_clean_title">Vyčistit odkaz</string>
+  <string name="appearance_tools">Další nástroje</string>
+</resources>

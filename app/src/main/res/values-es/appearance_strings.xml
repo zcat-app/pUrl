@@ -1,0 +1,24 @@
+<resources>
+  <string name="appearance_title">Apariencia</string>
+  <string name="appearance_clear">Tarjetas claras</string>
+  <string name="appearance_zorro">Zorro</string>
+  <string name="appearance_system">Seguir el sistema</string>
+  <string name="appearance_light">Siempre claro</string>
+  <string name="appearance_dark">Siempre oscuro</string>
+  <string name="appearance_deferred">Apariencia guardada. Cierra normalmente todas las pantallas abiertas de pURL; se aplicará al volver a abrir. El trabajo actual conserva su apariencia.</string>
+  <string name="appearance_failed">No se pudo guardar la apariencia. Se conserva la selección anterior.</string>
+  <string name="appearance_saving">Guardando apariencia…</string>
+  <string name="appearance_clean">Limpiar</string>
+  <string name="appearance_saved">Guardados</string>
+  <string name="appearance_visit">Visitar</string>
+  <string name="appearance_library">Biblioteca</string>
+  <string name="appearance_home">Inicio</string>
+  <string name="appearance_selected">Seleccionado</string>
+  <string name="appearance_destination">Destino de navegación</string>
+  <string name="appearance_visit_title">Abrir un enlace</string>
+  <string name="appearance_visit_notice">Introduce una URL y elige Abrir. Se mantienen las reglas de ruta y consentimiento.</string>
+  <string name="appearance_open">Abrir</string>
+  <string name="address_more_actions">Más acciones</string>
+  <string name="appearance_clean_title">Limpiar un enlace</string>
+  <string name="appearance_tools">Más herramientas</string>
+</resources>

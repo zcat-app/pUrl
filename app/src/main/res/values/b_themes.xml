@@ -1,0 +1,38 @@
+<resources>
+  <style name="B.Theme.PurlDesign" parent="Theme.Material3.DayNight.NoActionBar">
+    <item name="android:colorBackground">@color/b_bg</item>
+    <item name="android:windowBackground">@color/b_bg</item>
+    <item name="android:statusBarColor">@color/b_bg</item>
+    <item name="android:windowLightStatusBar">@bool/b_light_status</item>
+    <item name="colorPrimary">@color/b_primary</item>
+    <item name="colorOnPrimary">@color/b_on_primary</item>
+    <item name="colorPrimaryContainer">@color/b_primary_container</item>
+    <item name="colorOnPrimaryContainer">@color/b_on_primary_container</item>
+    <item name="colorSecondary">@color/b_primary</item>
+    <item name="colorOnSecondary">@color/b_on_primary</item>
+    <item name="colorSecondaryContainer">@color/b_primary_container</item>
+    <item name="colorOnSecondaryContainer">@color/b_on_primary_container</item>
+    <item name="colorTertiary">@color/b_accent</item>
+    <item name="colorSurface">@color/b_surface</item>
+    <item name="colorOnSurface">@color/b_on_bg</item>
+    <item name="colorOnBackground">@color/b_on_bg</item>
+    <item name="colorSurfaceVariant">@color/b_surface_container</item>
+    <item name="colorOnSurfaceVariant">@color/b_on_surface_variant</item>
+    <item name="colorSurfaceContainerLowest">@color/b_surface</item>
+    <item name="colorSurfaceContainerLow">@color/b_surface_low</item>
+    <item name="colorSurfaceContainer">@color/b_surface_container</item>
+    <item name="colorSurfaceContainerHigh">@color/b_surface_high</item>
+    <item name="colorSurfaceContainerHighest">@color/b_surface_high</item>
+    <item name="colorOutline">@color/b_outline</item>
+    <item name="colorOutlineVariant">@color/b_outline_variant</item>
+    <item name="colorError">@color/b_error</item>
+    <item name="colorControlNormal">@color/b_on_surface_variant</item>
+    <item name="colorControlActivated">@color/b_primary</item>
+    <item name="android:textColorPrimary">@color/b_on_bg</item>
+    <item name="android:textColorSecondary">@color/b_on_surface_variant</item>
+    <item name="android:textColorHint">@color/b_on_surface_variant</item>
+    <item name="materialButtonStyle">@style/B.Btn.Filled</item>
+    <item name="textInputStyle">@style/B.Field</item>
+    <item name="chipStyle">@style/B.Chip</item>
+  </style>
+</resources>

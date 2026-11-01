@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accepted-mapping row: activated (the ListView's single choice) = selected fill with an ink outline; focus keeps its ring. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_activated="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/e_selected_fill" />
+            <stroke android:width="2.5dp" android:color="@color/e_selected_stroke" />
+            <corners android:radius="@dimen/e_radius_field" />
+        </shape>
+    </item>
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <stroke android:width="3dp" android:color="@color/e_focus_ring" />
+            <corners android:radius="@dimen/e_radius_field" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <stroke android:width="1.5dp" android:color="@color/e_outline_soft" />
+            <corners android:radius="@dimen/e_radius_field" />
+        </shape>
+    </item>
+</selector>

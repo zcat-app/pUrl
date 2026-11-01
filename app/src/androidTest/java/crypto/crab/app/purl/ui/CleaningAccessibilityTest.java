@@ -20,7 +20,6 @@ import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -49,6 +48,10 @@ public class CleaningAccessibilityTest {
     private static final String SOURCE = BASE + "?a=1&a=1&=blank&flag&empty=&raw=%2f%2B"
             + "&long_parameter_name_abcdefghijklmnopqrstuvwxyz=long_value_abcdefghijklmnopqrstuvwxyz_0123456789"
             + "#same=query&a=1";
+    private static final String[] KEYS = {"a", "a", "", "flag", "empty", "raw",
+            "long_parameter_name_abcdefghijklmnopqrstuvwxyz", "same", "a"};
+    private static final String[] VALUES = {"1", "1", "blank", null, "", "%2f%2B",
+            "long_value_abcdefghijklmnopqrstuvwxyz_0123456789", "query", "1"};
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
     private final Context context = instrumentation.getTargetContext();
     private final UiAutomation automation = instrumentation.getUiAutomation();
@@ -67,21 +70,27 @@ public class CleaningAccessibilityTest {
                     try (final var scenario = launch(external);
                          final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
                         awaitReady(scenario);
+                        showOriginalEditor(scenario);
                         BoundedActivityAction.onActivity(scenario, activity -> {
-                            assertEquals(external, activity.findViewById(R.id.base_url).isEnabled());
-                            assertEquals(!external, activity.findViewById(R.id.original_url).isEnabled());
-                            assertEquals(external ? View.VISIBLE : View.GONE, activity.findViewById(R.id.action_refresh).getVisibility());
+                            assertTrue(activity.findViewById(R.id.base_url).isEnabled());
+                            assertTrue(activity.findViewById(R.id.original_url).isEnabled());
+                            assertEquals(View.VISIBLE, activity.findViewById(R.id.action_refresh).getVisibility());
                             assertEquals(R.id.original_url, activity.findViewById(R.id.cleaning_source_label).getLabelFor());
                             assertEquals(R.id.base_url, activity.findViewById(R.id.cleaning_output_label).getLabelFor());
                         });
                         labeledField(scenario, R.id.original_url, R.id.cleaning_source_label);
                         labeledField(scenario, R.id.base_url, R.id.cleaning_output_label);
-                        namedTarget(scenario, R.id.back_arrow, R.string.back);
+                        if (read(scenario, activity -> activity.findViewById(R.id.back_arrow) != null))
+                            namedTarget(scenario, R.id.back_arrow, R.string.back);
+                        else namedTarget(scenario, R.id.design_settings, R.string.purl_settings);
                         namedTarget(scenario, R.id.action_info, R.string.purl_guide);
-                        namedTarget(scenario, R.id.tor_switch, R.string.cleaning_use_tor);
-                        if (external) namedTarget(scenario, R.id.action_refresh, R.string.cleaning_reset_defaults);
+                        if (read(scenario, activity -> activity.findViewById(R.id.editor_route) != null))
+                            namedTarget(scenario, R.id.editor_route, read(scenario, activity -> activity.getString(
+                                    R.string.design_route_label, ((TextView) activity.findViewById(R.id.editor_route)).getText())));
+                        namedTarget(scenario, R.id.action_refresh, R.string.cleaning_reset_defaults);
                         for (int index = 0; index < 9; index++) {
                             final int occurrence = index;
+                            prepareRow(scenario, occurrence);
                             reveal(scenario, activity -> parameterAction(activity, occurrence));
                             final var expected = read(scenario, activity -> parameterAction(activity, occurrence).getContentDescription().toString());
                             try (final var target = new NodeHandle(node(expected, false))) {
@@ -93,20 +102,21 @@ public class CleaningAccessibilityTest {
                                 final var action = parameterAction(activity, occurrence); assertTarget(activity, action);
                                 noIntersection(row(activity, occurrence).findViewById(R.id.cleaning_parameter_label), action);
                                 final var location = activity.getString(occurrence >= 7 ? R.string.cleaning_fragment : R.string.cleaning_query);
-                                final var key = ((TextView) row(activity, occurrence).findViewById(R.id.parameter_name)).getText().toString();
+                                final var key = KEYS[occurrence];
                                 final var name = key.isEmpty() ? activity.getString(R.string.cleaning_empty_name) : key;
                                 assertEquals(activity.getString(R.string.cleaning_keep_parameter, occurrence + 1, 9, location, name), expected);
+                                // Both skins display one code line; its accessible name still distinguishes
+                                // a valueless flag, an empty value, and the complete unchanged raw value.
+                                final TextView code = row(activity, occurrence).findViewById(R.id.parameter_name);
+                                final String value = VALUES[occurrence];
+                                assertEquals(key + (value == null ? "" : " = " + value), code.getText().toString());
+                                final String spokenValue = value == null ? activity.getString(R.string.cleaning_flag_value)
+                                        : value.isEmpty() ? activity.getString(R.string.cleaning_empty_value) : value;
+                                assertEquals(activity.getString(R.string.cleaning_parameter_name, name) + ". "
+                                        + activity.getString(R.string.cleaning_parameter_value, spokenValue), code.getContentDescription());
                             });
                         }
                         BoundedActivityAction.onActivity(scenario, activity -> {
-                            assertEquals(activity.getString(R.string.cleaning_parameter_value, activity.getString(R.string.cleaning_flag_value)),
-                                    row(activity, 3).findViewById(R.id.parameter_value).getContentDescription());
-                            assertEquals(activity.getString(R.string.cleaning_parameter_value, activity.getString(R.string.cleaning_empty_value)),
-                                    row(activity, 4).findViewById(R.id.parameter_value).getContentDescription());
-                            for (int index : new int[]{5, 6}) {
-                                final TextView value = row(activity, index).findViewById(R.id.parameter_value);
-                                assertEquals(activity.getString(R.string.cleaning_parameter_value, value.getText().toString()), value.getContentDescription());
-                            }
                             assertEquals(BASE, output(activity));
                             assertEquals(SOURCE, ((EditText) activity.findViewById(R.id.original_url)).getText().toString());
                         });
@@ -123,6 +133,8 @@ public class CleaningAccessibilityTest {
         try (final var scenario = launch(true);
              final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
             awaitReady(scenario);
+            // Explicit setup for the state/node assertions below; geometry reads remain passive.
+            prepareRow(scenario, 8);
             final int firstId = read(scenario, activity -> parameterAction(activity, 0).getId());
             touch(scenario, activity -> parameterAction(activity, 0), true);
             awaitOutput(scenario, BASE + "?a=1"); assertSelections(scenario, true, false, false);
@@ -142,8 +154,11 @@ public class CleaningAccessibilityTest {
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
             awaitOutput(scenario, BASE + "?a=1&a=1");
             assertTrue(read(scenario, activity -> parameterAction(activity, 0).isFocused()));
-            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB);
-            await(() -> read(scenario, activity -> parameterAction(activity, 1).isFocused()), "TAB reached next occurrence");
+            // Why is now its own designed action, so keyboard traversal may visit it
+            // between occurrence toggles. Still require real bounded TAB navigation.
+            for (int tabs = 0; tabs < 8 && !read(scenario, activity -> parameterAction(activity, 1).isFocused()); tabs++)
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB);
+            await(() -> read(scenario, activity -> parameterAction(activity, 1).isFocused()), "TAB reached next occurrence through the designed actions");
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
             awaitOutput(scenario, BASE + "?a=1"); assertSelections(scenario, true, false, false);
             reveal(scenario, activity -> parameterAction(activity, 8));
@@ -171,6 +186,7 @@ public class CleaningAccessibilityTest {
                 final var component = intent.getComponent();
                 if (Intent.ACTION_CHOOSER.equals(intent.getAction()) || component != null
                         && (WebActivity.class.getName().equals(component.getClassName())
+                        || crypto.crab.app.purl.ui.web.ExplicitVisitActivity.class.getName().equals(component.getClassName())
                         || UserGuideActivity.class.getName().equals(component.getClassName()))) {
                     captured.set(new Intent(intent)); return new Instrumentation.ActivityResult(0, null);
                 }
@@ -185,8 +201,17 @@ public class CleaningAccessibilityTest {
             await(() -> captured.get() != null, "Guide explicit intent");
             assertEquals(UserGuideActivity.class.getName(), captured.getAndSet(null).getComponent().getClassName());
             touch(scenario, activity -> activity.findViewById(R.id.action_detail), false);
+            prepareRow(scenario, 0);
             touch(scenario, activity -> parameterAction(activity, 0), true); awaitOutput(scenario, BASE + "?a=1");
             touch(scenario, activity -> activity.findViewById(R.id.action_preview), false);
+            if (read(scenario, activity -> activity.presentation().skin() == crypto.crab.app.purl.utils.Appearance.Skin.ZORRO
+                    && activity.getResources().getConfiguration().screenWidthDp < 600)) {
+                // The designed next-visit sheet needs a separate explicit confirmation; creating
+                // or inspecting the sheet is not permission to launch a viewer.
+                try (final var target = new NodeHandle(node(context.getResources().getResourceName(R.id.route_sheet_confirm), true))) {
+                    assertTrue(target.node.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                }
+            }
             await(() -> captured.get() != null, "Preview explicit intent");
             assertEquals(BASE + "?a=1", captured.getAndSet(null).getStringExtra(URL_TO_LOAD_IN_WEBVIEW));
             touch(scenario, activity -> activity.findViewById(R.id.action_share), false);
@@ -208,6 +233,7 @@ public class CleaningAccessibilityTest {
                     try (final var scenario = launch(external);
                          final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
                         awaitReady(scenario);
+                        if (!external) showOriginalEditor(scenario);
                         // Initial window layout/hide requests must settle before a new
                         // editor's one explicit IME show. This is not a retry loop.
                         awaitGeometrySettled(scenario, null, "before editor IME focus");
@@ -216,15 +242,12 @@ public class CleaningAccessibilityTest {
                             Log.i("P038Cleaner", "layout " + language + " external=" + external + " font="
                                     + config.fontScale + " width=" + config.screenWidthDp + " height=" + config.screenHeightDp
                                     + " smallest=" + config.smallestScreenWidthDp + " orientation=" + config.orientation);
-                            noIntersection(activity.findViewById(R.id.label), activity.findViewById(R.id.back_arrow));
-                            noIntersection(activity.findViewById(R.id.cleaning_output_label), activity.findViewById(R.id.action_refresh));
-                            noIntersection(activity.findViewById(R.id.cleaning_actions_label), activity.findViewById(R.id.action_info));
-                            noIntersection(activity.findViewById(R.id.cleaning_tor_label), activity.findViewById(R.id.tor_switch));
+                            noIntersection(activity.findViewById(R.id.cleaning_actions_label), activity.findViewById(R.id.action_detail));
+                            if (!external) noIntersection(activity.findViewById(R.id.cleaning_source_label), activity.findViewById(R.id.original_edit));
                             for (int id : new int[]{R.id.cleaning_source_label, R.id.cleaning_output_label,
-                                    R.id.cleaning_actions_label, R.id.cleaning_tor_label, R.id.action_detail,
+                                    R.id.cleaning_actions_label, R.id.action_detail,
                                     R.id.action_preview, R.id.action_share}) assertTextFits(activity.findViewById(id));
                             final EditText field = activity.findViewById(external ? R.id.base_url : R.id.original_url);
-                            assertEquals(android.view.Gravity.TOP, field.getGravity() & android.view.Gravity.VERTICAL_GRAVITY_MASK);
                             assertTrue(field.requestFocus());
                         });
                         await(() -> read(scenario, activity -> {
@@ -258,8 +281,8 @@ public class CleaningAccessibilityTest {
                                     activity.findViewById(R.id.cleaning_root)).isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()));
                             assertTarget(activity, parameterAction(activity, 8));
                         });
-                        reveal(scenario, activity -> row(activity, 8).findViewById(R.id.parameter_value));
-                        assertTrue(read(scenario, activity -> fullyVisible(activity, row(activity, 8).findViewById(R.id.parameter_value))));
+                        reveal(scenario, activity -> row(activity, 8).findViewById(R.id.parameter_name));
+                        assertTrue(read(scenario, activity -> fullyVisible(activity, row(activity, 8).findViewById(R.id.parameter_name))));
                         for (final int id : new int[]{R.id.action_detail, R.id.action_preview, R.id.action_share}) {
                             reveal(scenario, activity -> activity.findViewById(id));
                             BoundedActivityAction.onActivity(scenario, activity -> {
@@ -280,9 +303,21 @@ public class CleaningAccessibilityTest {
         final var scenario = ActivityScenario.<PurlActivity>launch(intent);
         if (!external) BoundedActivityAction.onActivity(scenario, activity -> {
             ((EditText) activity.findViewById(R.id.original_url)).setText(SOURCE);
+            activity.findViewById(R.id.entry_check).performClick();   // leave the designed empty-entry state, as a user does
             activity.findViewById(R.id.action_detail).performClick(); // fixture setup
         });
         return scenario;
+    }
+    private void showOriginalEditor(final ActivityScenario<PurlActivity> scenario) {
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            if (activity.findViewById(R.id.original_source).getVisibility() != View.VISIBLE)
+                assertTrue(activity.findViewById(R.id.original_toggle).performClick());
+            if (activity.findViewById(R.id.original_url).getVisibility() != View.VISIBLE)
+                assertTrue(activity.findViewById(R.id.original_edit).performClick());
+            assertEquals(View.VISIBLE, activity.findViewById(R.id.original_url).getVisibility());
+            ((InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE))
+                    .hideSoftInputFromWindow(activity.getWindow().getDecorView().getWindowToken(), 0);
+        });
     }
     private void labeledField(final ActivityScenario<PurlActivity> scenario, final int field, final int label) {
         reveal(scenario, activity -> activity.findViewById(field));
@@ -295,8 +330,10 @@ public class CleaningAccessibilityTest {
         }
     }
     private void namedTarget(final ActivityScenario<PurlActivity> scenario, final int id, final int label) {
+        namedTarget(scenario, id, read(scenario, activity -> activity.getString(label)));
+    }
+    private void namedTarget(final ActivityScenario<PurlActivity> scenario, final int id, final String expected) {
         reveal(scenario, activity -> activity.findViewById(id));
-        final var expected = read(scenario, activity -> activity.getString(label));
         try (final var handle = new NodeHandle(node(expected, true))) {
             assertEquals(expected, String.valueOf(handle.node.getContentDescription()));
         }
@@ -362,8 +399,10 @@ public class CleaningAccessibilityTest {
             final var bounds = new Rect(); final var frame = new Rect();
             activity.getWindow().getDecorView().getWindowVisibleDisplayFrame(frame);
             assertTrue("Outer scroll has a visible viewport: " + before, scroll.getGlobalVisibleRect(bounds) && bounds.intersect(frame));
-            assertTrue("Viewport can expose the whole target: " + before, bounds.height() >= view.getHeight());
-            final float offset = global(view).exactCenterY() - bounds.exactCenterY();
+            if (view != null) assertTrue("Viewport can expose the whole target: " + before, bounds.height() >= view.getHeight());
+            // The only caller seeks the final occurrence. Until native scrolling materializes it,
+            // advance toward the end; never manufacture a target from an observation.
+            final float offset = view == null ? bounds.height() : global(view).exactCenterY() - bounds.exactCenterY();
             final int margin = Math.max(4, Math.min(20, bounds.height() / 8));
             final float travel = Math.min(Math.abs(offset), bounds.height() - 2 * margin);
             assertTrue("Measured target drag has positive travel: " + before, travel > 0);
@@ -399,6 +438,9 @@ public class CleaningAccessibilityTest {
                         + " point=" + x + "," + y + " accepted=" + accepted);
             assertTrue(accepted);
         } finally { event.recycle(); }
+    }
+    private static void prepareRow(final ActivityScenario<PurlActivity> scenario, final int index) {
+        BoundedActivityAction.onActivity(scenario, activity -> CleaningTestRows.prepare(activity, index));
     }
     private void reveal(final ActivityScenario<PurlActivity> scenario, final Function<PurlActivity, View> target) {
         awaitGeometrySettled(scenario, null, "before rectangle request");
@@ -451,6 +493,7 @@ public class CleaningAccessibilityTest {
     }
 
     private static String geometryFacts(final PurlActivity activity, final View target) {
+        if (target == null) return "unmaterialized target; " + geometryFacts(activity, activity.findViewById(R.id.cleaning_scroll));
         final var visible = new Rect(); final boolean shown = target.getGlobalVisibleRect(visible);
         final var frame = new Rect(); activity.getWindow().getDecorView().getWindowVisibleDisplayFrame(frame);
         final View root = activity.findViewById(R.id.cleaning_root);
@@ -493,6 +536,7 @@ public class CleaningAccessibilityTest {
         });
     }
     private static void assertTarget(final PurlActivity activity, final View view) {
+        assertNotNull("Target reached through explicit navigation or genuine gestures", view);
         final float density = activity.getResources().getDisplayMetrics().density;
         assertTrue("48dp target width", view.getWidth() / density >= 48 - 0.6f);
         assertTrue("48dp target height", view.getHeight() / density >= 48 - 0.6f);
@@ -501,10 +545,18 @@ public class CleaningAccessibilityTest {
         assertTrue("Whole target inside the current viewport and visible frame: " + geometryFacts(activity, view), visible);
     }
     private static boolean fullyVisible(final PurlActivity activity, final View view) {
+        if (view == null) return false;
         final var visible = new Rect(); final var frame = new Rect(); activity.getWindow().getDecorView().getWindowVisibleDisplayFrame(frame);
         return view.getGlobalVisibleRect(visible) && visible.intersect(frame) && visible.contains(global(view));
     }
-    private static void assertTextFits(final TextView text) {
+    private static void assertTextFits(final View view) {
+        assertNotNull(view);
+        if (!view.isShown()) return;
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) assertTextFits(group.getChildAt(i));
+            return;
+        }
+        if (!(view instanceof TextView text)) return;
         final var layout = text.getLayout(); assertNotNull(layout); assertTrue(text.getWidth() > 0);
         for (int line = 0; line < layout.getLineCount(); line++) {
             assertEquals("No ellipsis: " + text.getText(), 0, layout.getEllipsisCount(line));
@@ -516,12 +568,14 @@ public class CleaningAccessibilityTest {
         if (action.getVisibility() == View.VISIBLE) assertFalse("Heading and control do not overlap", Rect.intersects(global(label), global(action)));
     }
     private static View row(final PurlActivity activity, final int index) {
-        return ((LinearLayout) activity.findViewById(R.id.dynamicLayout)).getChildAt(index);
+        return CleaningTestRows.existing(activity, index);
     }
-    private static ImageView parameterAction(final PurlActivity activity, final int index) {
-        final ViewGroup header = (ViewGroup) ((ViewGroup) row(activity, index)).getChildAt(0);
-        for (int i = 0; i < header.getChildCount(); i++) if (header.getChildAt(i) instanceof ImageView) return (ImageView) header.getChildAt(i);
-        throw new AssertionError("No parameter action");
+    private static View parameterAction(final PurlActivity activity, final int index) {
+        final View existing = row(activity, index);
+        if (existing == null) return null;
+        final View action = existing.findViewById(R.id.parameter_name_add);
+        assertNotNull("Parameter action at occurrence " + index, action);
+        return action;
     }
     private static Rect global(final View view) { final var xy = new int[2]; view.getLocationOnScreen(xy);
         return new Rect(xy[0], xy[1], xy[0] + view.getWidth(), xy[1] + view.getHeight()); }

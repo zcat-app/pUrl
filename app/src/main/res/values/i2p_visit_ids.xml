@@ -1,2 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><item name="i2p_first_identity_consent" type="id" /></resources>
+<resources><item name="i2p_first_identity_consent" type="id" />    <item name="i2p_visit_start_reason" type="id" />
+    <item name="i2p_visit_stop_note" type="id" />
+    <item name="i2p_visit_blocked_card" type="id" />
+    <item name="i2p_visit_traffic" type="id" />
+    <item name="i2p_visit_details_chevron" type="id" />
+    <item name="i2p_visit_dialog_kicker" type="id" />
+    <item name="i2p_visit_dialog_destination_label" type="id" />
+    <item name="i2p_visit_dialog_destination" type="id" />
+    <item name="i2p_visit_dialog_notice" type="id" />
+    <item name="i2p_visit_names_hint" type="id" />
+</resources>

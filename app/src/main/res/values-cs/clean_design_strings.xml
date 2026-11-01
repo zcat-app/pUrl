@@ -1,0 +1,55 @@
+<resources>
+  <string name="design_undo_short">Zpět</string>
+  <string name="design_restore_defaults">Obnovit výchozí</string>
+  <string name="design_reset_short">Obnovit</string>
+  <string name="design_original_short">Původní</string>
+  <plurals name="design_parameters_count">
+    <item quantity="one">%1$d parametr</item>
+    <item quantity="few">%1$d parametry</item>
+    <item quantity="many">%1$d parametru</item>
+    <item quantity="other">%1$d parametrů</item>
+  </plurals>
+  <string name="design_open_via_direct">Otevřít přímo</string>
+  <string name="design_open_via_tor">Otevřít přes Tor</string>
+  <string name="design_open_via_i2p">Otevřít přes I2P</string>
+  <string name="design_original_readonly">Původní · jen pro čtení</string>
+  <string name="design_original_editing">Původní · úpravy</string>
+  <string name="design_original_edit">Upravit původní</string>
+  <string name="design_original_done">Hotovo</string>
+  <string name="design_original_removed_note">Přeškrtnuté části byly z čistého odkazu odstraněny.</string>
+  <string name="design_sheet_route_title">Otevřít v prohlížeči</string>
+  <string name="design_sheet_route_global">Výchozí trasa z Nastavení je %1$s. Změna zde platí jen pro toto otevření.</string>
+  <string name="design_sheet_route_global_b">Výchozí trasa z Nastavení je %1$s. Změna zde změní tuto výchozí volbu pro další otevření.</string>
+  <string name="design_route_default_suffix">%1$s (výchozí)</string>
+  <string name="design_route_tor_desc">Počká, až bude Tor připraven; nikdy nepřepne na přímé spojení. Tor nezaručuje anonymitu.</string>
+  <string name="design_route_direct_desc">pURL nepoužívá Tor ani I2P; může stále platit externí systémová VPN.</string>
+  <string name="design_route_sheet_note">Prohlížeč si trasu ponechá; nikdy nepřepíná ani nepřechází na jinou. Odkazy .i2p se vždy otevřou v návštěvě I2P, odkazy .onion vždy přes Tor.</string>
+  <string name="design_route_forced_onion">Je to adresa onion, proto se otevře jen přes Tor.</string>
+  <string name="design_route_forced_i2p">Je to adresa I2P, proto se otevře v návštěvě I2P.</string>
+  <string name="design_open_in_viewer_with">Otevřít v prohlížeči přes</string>
+  <string name="cd_show_tips">Zobrazit tyto tipy</string>
+  <string name="design_disclosure_expanded">Rozbaleno</string>
+  <string name="design_disclosure_collapsed">Sbaleno</string>
+  <string name="design_more_ways">Další způsoby otevření</string>
+    <plurals name="design_kept_count">
+    <item quantity="one">%1$d ponecháno</item>
+    <item quantity="few">%1$d ponecháno</item>
+    <item quantity="many">%1$d ponecháno</item>
+    <item quantity="other">%1$d ponecháno</item>
+  </plurals>
+    <plurals name="design_dropped_count">
+    <item quantity="one">%1$d vynecháno</item>
+    <item quantity="few">%1$d vynecháno</item>
+    <item quantity="many">%1$d vynecháno</item>
+    <item quantity="other">%1$d vynecháno</item>
+  </plurals>
+    <plurals name="design_kept_inline">
+    <item quantity="one">%1$d ponecháno</item>
+    <item quantity="few">%1$d ponecháno</item>
+    <item quantity="many">%1$d ponecháno</item>
+    <item quantity="other">%1$d ponecháno</item>
+  </plurals>
+    <string name="design_open_route_caption">Trasa: %1$s</string>
+  <string name="design_open_section_title">Otevření odkazu</string>
+  <string name="design_route_direct_short">Přímo</string>
+</resources>

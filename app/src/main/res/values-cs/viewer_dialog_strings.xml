@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="save_sheet_title">Uložit tuto stránku</string>
+  <string name="save_note_address_b">Odkaz a název stránky jsou vyplněny. Před uložením je můžete změnit.</string>
+  <string name="save_note_address_e">Název a odkaz předvyplněné z této stránky.</string>
+  <string name="save_note_archive_b">Zachytí tuto stránku a poté se zeptá, kam ji uložit.</string>
+  <string name="save_note_archive_e">Poté vyberete, kam soubor uložit.</string>
+  <string name="save_limit_b">Archivy mohou obsahovat citlivé informace. Po opětovném otevření zůstanou skripty vypnuté a nic se nenačítá.</string>
+  <string name="save_limit_e">Archivy mohou obsahovat citlivé informace.</string>
+  <string name="save_limit_label">Omezení</string>
+  <string name="save_archive_unavailable">Archiv není dostupný</string>
+  <string name="save_file_name_description">Navržený název souboru: %1$s</string>
+  <string name="console_subtitle_tor">Prohlížeč Tor · nejnovější poslední</string>
+  <string name="console_subtitle_direct">Přímý prohlížeč · nejnovější poslední</string>
+  <string name="console_subtitle_i2p">Prohlížeč I2P · nejnovější poslední</string>
+  <string name="console_empty">Zatím žádné zprávy konzole.</string>
+  <string name="console_copy_description">Kopírovat protokol konzole</string>
+  <string name="console_copy_clip_label">Protokol konzole pURL</string>
+  <string name="console_copied">Protokol konzole byl zkopírován.</string>
+  <string name="console_copy_too_long">Protokol konzole je příliš dlouhý ke zkopírování (limit 65 536 znaků). Nic se nezkopírovalo.</string>
+  <string name="console_copy_unconfirmed">Kopírování se nepodařilo potvrdit. Schránka se mohla, ale nemusela změnit. Nic se nezkoušelo znovu.</string>
+  <string name="console_copy_not_copied">Nic se nezkopírovalo.</string>
+    <string name="viewer_route_name_tor">Prohlížeč Tor</string>
+    <string name="viewer_route_name_direct">Přímý prohlížeč</string>
+    <string name="viewer_route_name_i2p">Prohlížeč I2P</string>
+    <string name="onion_route_confirmation_body">Otevřít tuto adresu přes Tor v tomto prohlížeči? Globální nastavení směrování se nezmění.</string>
+    <string name="onion_route_open_tor">Otevřít přes Tor</string>
+    <string name="onion_route_cancel_close">Zrušit a zavřít prohlížeč</string>
+  <string name="debug_prompt_run_effect">Volba Spustit obnoví vše čekající a vypne ladění.</string>
+  <string name="debug_prompt_drop_description">Zahodit tento čekající požadavek nebo odpověď; odeslané nelze vzít zpět</string>
+</resources>

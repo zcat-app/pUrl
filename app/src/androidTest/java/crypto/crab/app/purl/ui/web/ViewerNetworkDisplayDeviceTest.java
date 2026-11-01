@@ -436,18 +436,13 @@ public class ViewerNetworkDisplayDeviceTest {
                             assertTextFits((TextView) a.findViewById(R.id.viewer_vpn_compact));
                             final ViewGroup details = a.findViewById(R.id.viewer_network_details);
                             assertTrue("Actual localized Details includes wrapped prose", ((TextView) details.getChildAt(0)).getLineCount() > 1);
-                            int hiddenI2pRows = 0;
                             for (int i = 0; i < details.getChildCount(); i++) {
                                 final TextView row = (TextView) details.getChildAt(i);
-                                if (row.getId() == R.id.i2p_visit_elapsed) {
-                                    assertEquals("Direct must not show the I2P session clock", View.GONE, row.getVisibility());
-                                    hiddenI2pRows++;
-                                } else {
-                                    assertEquals("Every Direct Details row is visible", View.VISIBLE, row.getVisibility());
-                                    assertTextFits(row);
-                                }
+                                assertEquals("Every Direct Details row is visible", View.VISIBLE, row.getVisibility());
+                                assertTextFits(row);
                             }
-                            assertEquals("Only the exact shared I2P row is omitted", 1, hiddenI2pRows);
+                            final View i2pClock = a.findViewById(R.id.i2p_visit_elapsed);
+                            assertTrue("Direct must not show the I2P session clock", i2pClock == null || !i2pClock.isShown());
                         });
                         assertEquals("Status and keyboard Details send no request", beforePresentation, requests.get());
                         BoundedActivityAction.onActivity(scenario, a -> {

@@ -109,6 +109,52 @@ public final class ArchiveI2pChildDeviceTest {
     @Test public void pausedPendingI2pChildCannotLaunchAfterResume() throws Exception { pending(1); }
     @Test public void recreatedPendingI2pChildCannotUseOriginalConfirmation() throws Exception { pending(2); }
     @Test public void finishedPendingI2pParentCannotLaunchLater() throws Exception { pending(3); }
+
+    @Test public void localRecoverySurvivesInterruptionInBothSkins() throws Exception {
+        final var originalAppearance = SharedPreferencesUtils.getAppearance(context);
+        try {
+            for (final var skin : crypto.crab.app.purl.utils.Appearance.Skin.values()) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, a -> a.select(skin)));
+                final var parent = local();
+                final var snapshot = read(parent, WebActivity::archiveSnapshotForTests);
+                main(() -> { WebActivity.deferChildLaunchForTests = true; return null; });
+                confirm(parent);
+                await(() -> read(parent, WebActivity::hasPendingArchiveChildForTests), "Confirmed child held");
+                BoundedActivityAction.onActivity(parent, a -> assertTrue(a.findViewById(R.id.archive_pending_cancel).performClick()));
+                main(() -> { WebActivity.deferChildLaunchForTests = false; return null; });
+                final var guideMonitor = InstrumentationRegistry.getInstrumentation().addMonitor(
+                        crypto.crab.app.purl.ui.UserGuideActivity.class.getName(), null, false);
+                Activity guide = null;
+                try {
+                    BoundedActivityAction.onActivity(parent, a -> assertTrue(a.findViewById(R.id.archive_display_snapshot).performClick()));
+                    SystemClock.sleep(100);
+                    final WebActivity viewer = read(parent, a -> a);
+                    main(() -> {
+                        final WebView view = viewer.findViewById(R.id.activity_web_view);
+                        android.util.Log.i("P054LocalRecovery", "skin=" + skin + " before interruption progress=" + view.getProgress());
+                        viewer.startActivity(new Intent(viewer, crypto.crab.app.purl.ui.UserGuideActivity.class)); return null;
+                    });
+                    guide = InstrumentationRegistry.getInstrumentation().waitForMonitorWithTimeout(guideMonitor, 10000);
+                    assertNotNull("Guide covers Viewer", guide);
+                    await(() -> parent.getState() == Lifecycle.State.CREATED, "Viewer stopped behind Guide");
+                    final Activity displayed = guide;
+                    main(() -> { displayed.finish(); return null; });
+                    await(() -> parent.getState() == Lifecycle.State.RESUMED, "Viewer resumed");
+                    await(() -> read(parent, a -> a.hasRendererForTests()
+                            && "P053_LOCAL_ADVERSE".equals(((WebView) a.findViewById(R.id.activity_web_view)).getTitle())),
+                            "Local page survives interruption");
+                    assertSame(snapshot, read(parent, WebActivity::archiveSnapshotForTests));
+                    assertArrayEquals(BYTES, Files.readAllBytes(snapshot.file.toPath()));
+                    BoundedActivityAction.onActivity(parent, ArchiveI2pChildDeviceTest::settings);
+                    noVisit();
+                } finally {
+                    if (guide != null) { final Activity displayed = guide; main(() -> { if (!displayed.isDestroyed()) displayed.finish(); return null; }); }
+                    InstrumentationRegistry.getInstrumentation().removeMonitor(guideMonitor);
+                    close(parent);
+                }
+            }
+        } finally { assertTrue(SharedPreferencesUtils.updateAppearance(context, a -> originalAppearance)); }
+    }
     private void pending(int mode) throws Exception {
         final var parent = local(); final var snapshot = read(parent, WebActivity::archiveSnapshotForTests);
         final WebView original = read(parent, a -> a.findViewById(R.id.activity_web_view));
@@ -218,11 +264,27 @@ public final class ArchiveI2pChildDeviceTest {
     }
     private void confirm(ActivityScenario<WebActivity> parent) { BoundedActivityAction.onActivity(parent, a -> { select(a); assertTrue(dialog(a).getButton(AlertDialog.BUTTON_POSITIVE).performClick()); }); }
     private static void select(WebActivity a) {
-        assertTrue(a.findViewById(R.id.archive_links).performClick()); final var list = dialog(a); assertEquals(1, list.getListView().getCount());
-        assertTrue(list.getListView().getAdapter().getItem(0).toString().contains(a.getString(R.string.destination_eepsite)));
-        assertTrue(list.getListView().performItemClick(list.getListView().getChildAt(0), 0, list.getListView().getAdapter().getItemId(0)));
+        assertTrue(a.findViewById(R.id.archive_links).performClick()); final var list = findList(dialog(a).getWindow().getDecorView());
+        assertNotNull(list); assertEquals(1, list.getCount());
+        assertTrue(list.getAdapter().getItem(0).toString().contains(a.getString(R.string.destination_eepsite)));
+        assertTrue(list.performItemClick(list.getAdapter().getView(0, null, list), 0, list.getAdapter().getItemId(0)));
+        final var message = findUrlMessage(dialog(a).getWindow().getDecorView()); assertNotNull(message);
         assertEquals(a.getString(R.string.archive_i2p_confirmation, URL, a.getString(R.string.i2p_visit_start), a.getString(R.string.load_page)),
-                ((TextView) dialog(a).findViewById(android.R.id.message)).getText().toString());
+                message.canonicalText());
+    }
+    private static android.widget.ListView findList(android.view.View view) {
+        if (view instanceof android.widget.ListView list) return list;
+        if (view instanceof android.view.ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) {
+            final var found = findList(group.getChildAt(i)); if (found != null) return found;
+        }
+        return null;
+    }
+    private static ViewerUrlTextView findUrlMessage(android.view.View view) {
+        if (view instanceof ViewerUrlTextView message && view.isShown()) return message;
+        if (view instanceof android.view.ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) {
+            final var found = findUrlMessage(group.getChildAt(i)); if (found != null) return found;
+        }
+        return null;
     }
     private static AlertDialog dialog(WebActivity a) { return (AlertDialog) field(field(a, "archiveLinks"), "dialog"); }
     private static void settings(WebActivity a) {

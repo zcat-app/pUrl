@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Serious spotlight: plain rounded square (a charter), no burst. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:pathData="M16,14 L104,14 Q110,14 110,20 L110,108 Q110,114 104,114 L16,114 Q10,114 10,108 L10,20 Q10,14 16,14 Z" android:fillColor="@color/e_mascot_burst_serious" android:strokeColor="@color/e_mascot_line" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M17,20 L103,20 L103,108 L17,108 Z" android:strokeColor="@color/e_mascot_parchment_shade" android:strokeWidth="1.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

@@ -1,0 +1,35 @@
+<resources>
+  <string name="design_home_subtitle">Link cleaner and private viewer</string>
+  <string name="design_paste_type">Paste or type a link</string>
+  <string name="design_https">https://</string>
+  <string name="design_check_clipboard">Check clipboard</string>
+  <string name="design_clipboard_notice">pURL reads the clipboard only when you tap Check clipboard.</string>
+  <string name="design_offline_page">Saved page, offline</string>
+  <string name="design_posts_pages">Posts and pages</string>
+  <string name="design_send_receive">Send or receive</string>
+  <string name="design_live_code">Live, with a code</string>
+  <string name="design_privacy_settings">Tor, JavaScript, privacy</string>
+  <string name="design_how_works">How pURL works</string>
+  <string name="design_about_details">Version, contact, credits</string>
+  <string name="design_main_nav">Main navigation</string>
+  <string name="design_cleaned_link">Cleaned link</string>
+  <string name="design_kept_initial">0 kept</string>
+  <string name="design_dropped_initial">0 dropped</string>
+  <string name="design_counts_initial">0 dropped, 0 kept</string>
+  <string name="design_counts" translatable="false">%1$s, %2$s</string>
+  <string name="design_copy">Copy</string>
+  <string name="design_save">Save</string>
+  <string name="design_route">Route</string>
+  <string name="design_route_label">Route: %1$s</string>
+  <string name="design_route_scope_global">Route applies to future openings. Existing viewers keep their fixed route.</string>
+  <string name="design_route_scope_visit">Choose the route for this opening. The global preference stays unchanged.</string>
+  <string name="design_original_toggle">Original link · show what was removed</string>
+  <string name="design_parameters">Parameters</string>
+  <string name="design_parameter_hint">Switch on to keep a parameter. Each occurrence is chosen separately.</string>
+  <string name="design_why_parameter">Explain this parameter choice</string>
+  <string name="design_edit_result">Edit cleaned link</string>
+  <string name="design_keep">Keep</string>
+  <string name="design_drop">Drop</string>
+  <string name="design_position">%1$s · %2$d of %3$d</string>
+    <string name="design_position_e">%1$s %2$d of %3$d</string>
+</resources>

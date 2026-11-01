@@ -1,0 +1,43 @@
+<resources>
+  <string name="settings_privacy_network">Soukromí a síť</string>
+  <string name="settings_tor_title">Používat Tor v prohlížeči</string>
+  <string name="settings_sharing_summary">Servery pro živé odesílání a příjem</string>
+  <string name="settings_names_summary">Místní jména uložená v tomto telefonu</string>
+  <string name="appearance_skin_title">Styl</string>
+  <string name="appearance_skin_help">%1$s, nebo %2$s. Každý styl si pamatuje vlastní světlý či tmavý režim.</string>
+  <string name="appearance_mode_title">Motiv</string>
+  <string name="settings_help_title">Nápověda a informace</string>
+  <string name="settings_tor_short">Stránky v prohlížeči půjdou přes Tor. Pomalejší a některé weby Tor blokují. Ostatní aplikace to neovlivní.</string>
+  <string name="settings_js_short">Prohlížeče Tor a I2P se před spuštěním skriptů stále zeptají.</string>
+  <string name="settings_js_ask_first">Prohlížeče Tor a I2P se nejdřív zeptají; doporučeno je ponechat vypnuto.</string>
+  <string name="settings_sb_short">Google Safe Browsing varuje před nebezpečnými weby. Cesta jeho dotazů není ověřena.</string>
+  <string name="settings_details">Podrobnosti</string>
+  <string name="settings_hide_details">Skrýt</string>
+  <string name="settings_mode_system_named">Systém, podle systému</string>
+  <string name="settings_mode_light_named">Světlý, vždy světlý</string>
+  <string name="settings_mode_dark_named">Tmavý, vždy tmavý</string>
+  <string name="settings_state_expanded">Rozbaleno</string>
+  <string name="settings_state_collapsed">Sbaleno</string>
+  <string name="appearance_system_short">Systém</string>
+  <string name="appearance_light_short">Světlý</string>
+  <string name="appearance_dark_short">Tmavý</string>
+  <string name="language_endonym_en">English</string>
+  <string name="language_endonym_cs">Čeština</string>
+  <string name="language_endonym_es">Español</string>
+  <string name="language_endonym_ru">Русский</string>
+  <plurals name="settings_names_count">
+    <item quantity="one">%d jméno, uložené v tomto telefonu</item>
+    <item quantity="few">%d jména, uložená v tomto telefonu</item>
+    <item quantity="many">%d jména, uložených v tomto telefonu</item>
+    <item quantity="other">%d jmen, uložených v tomto telefonu</item>
+  </plurals>
+  <string name="language_zorro_en">English (angličtina)</string>
+  <string name="language_zorro_cs">Čeština</string>
+  <string name="language_zorro_es">Español (španělština)</string>
+  <string name="language_zorro_ru">Русский (ruština)</string>
+  <string name="appearance_zorro_light_short">Papír</string>
+  <string name="appearance_zorro_light">Papír, pevně světlý</string>
+  <string name="appearance_zorro_dark_short">Noc</string>
+  <string name="appearance_zorro_dark">Noc, pevně tmavý</string>
+  <string name="settings_sb_route_unverified">Cesta jeho dotazů není ověřena.</string>
+</resources>

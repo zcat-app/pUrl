@@ -1,0 +1,28 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/guide_trigger" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<LinearLayout style="@style/E.Purl.Panel"  android:orientation="vertical" android:layout_marginTop="4dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Section"  android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:text="@string/adjustment" android:accessibilityHeading="true" />
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/adjustment_description" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+<include layout="@layout/e_guide_example_url" />
+<TextView style="@style/E.Purl.Text.Small" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="@string/guide_legacy_caption" />
+</LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel"  android:orientation="vertical" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Section"  android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:text="@string/guide_adjustment_tor_title" android:accessibilityHeading="true" />
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/guide_adjustment_tor_description" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+<include layout="@layout/e_guide_example_routes" />
+<TextView style="@style/E.Purl.Text.Small" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="@string/guide_legacy_caption" />
+</LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel"  android:orientation="vertical" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Section"  android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:text="@string/adjustment_detail" android:accessibilityHeading="true" />
+<TextView style="@style/E.Purl.Text.Body" android:id="@+id/guide_cleanup_details" android:text="@string/guide_adjustment_detail_description" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+<include layout="@layout/e_guide_example_parameters" />
+<TextView style="@style/E.Purl.Text.Small" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="@string/guide_legacy_caption" />
+</LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel"  android:orientation="vertical" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Section"  android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:text="@string/adjustment_preview" android:accessibilityHeading="true" />
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/guide_adjustment_preview_description" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+</LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel"  android:orientation="vertical" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Section"  android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:text="@string/adjustment_share" android:accessibilityHeading="true" />
+<TextView style="@style/E.Purl.Text.Body" android:text="@string/adjustment_share_description" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+</LinearLayout>
+</LinearLayout>

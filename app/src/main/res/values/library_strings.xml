@@ -4,6 +4,11 @@
     <string name="library_back">Back</string>
     <string name="library_import">Import saved HTML/MHT</string>
     <string name="library_refresh">Refresh / retry cleanup</string>
+    <string name="library_send_kept">Send a kept item</string>
+    <string name="library_send_kept_hint">Choose a kept item to review it. Send is offered only after that exact item is reviewed; nothing is sent from this list.</string>
+    <string name="live_direction_receive_blocked">Receive starts from the library list. Close this screen to return there; the reviewed item stays as it is.</string>
+    <string name="live_session_tor_title">This session</string>
+    <string name="library_send_kept_none">No kept items to send yet. Import or receive an item and keep it first.</string>
     <string name="library_selected_post">Selected post</string>
     <string name="library_raw_page">Raw saved page</string>
     <string name="library_intro">Import a saved file to select post content or review the whole raw page. Existing exports and bookmarks stay where they are.</string>
@@ -21,7 +26,7 @@
     <string name="library_cleanup_error">Cleanup is incomplete. Bytes remain counted and new work may be unavailable.</string>
     <string name="library_cancelled">The pending action was cancelled. Cleanup can remain pending.</string>
     <string name="library_lost">The previous process-local decision was lost. Import again for a new selection. Kept items appear when recovery completes.</string>
-    <string name="library_quota">Pending: %1$d bytes / 64 MiB. Kept: %2$d bytes / 256 MiB, %3$d / 128 items.</string>
+    <string name="library_quota">Pending: %1$,d bytes / 64 MiB. Kept: %2$,d bytes / 256 MiB, %3$d / 128 items.</string>
     <string name="library_pending_cleanup">Hidden items awaiting physical cleanup: %1$d</string>
     <string name="library_empty">No kept items.</string>
     <string name="library_choose_post">Select post content</string>
@@ -62,4 +67,8 @@
     <string name="library_source_error">Saved content is malformed, unsupported, ambiguous or over a format limit. No selection was published.</string>
     <string name="library_provider_error">The selected document could not be read or closed. Nothing was imported.</string>
     <string name="library_no_candidates">No usable saved text or supported images were found.</string>
+    <string name="library_raw_waiting">Keep and Send stay unavailable until the saved page has been displayed completely on this device.</string>
+    <string name="library_add_range_short">Add</string>
+    <string name="library_prepare_short">Preview</string>
+    <string name="library_delete_pending_short">Discard</string>
 </resources>

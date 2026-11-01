@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="save_sheet_title">Save this page</string>
+  <string name="save_note_address_b">The link and page title are filled in. You can change them before saving.</string>
+  <string name="save_note_address_e">Name and link prefilled from this page.</string>
+  <string name="save_note_archive_b">Captures this page, then asks where to save it.</string>
+  <string name="save_note_archive_e">Then choose where to save the file.</string>
+  <string name="save_limit_b">Archives can contain sensitive information. When reopened, scripts stay off and nothing is fetched.</string>
+  <string name="save_limit_e">Archives may contain sensitive information.</string>
+  <string name="save_limit_label">Limit</string>
+  <string name="save_archive_unavailable">Archive unavailable</string>
+  <string name="save_file_name_description">Suggested file name: %1$s</string>
+  <string name="console_subtitle_tor">Tor viewer · newest last</string>
+  <string name="console_subtitle_direct">Direct viewer · newest last</string>
+  <string name="console_subtitle_i2p">I2P viewer · newest last</string>
+  <string name="console_empty">No console messages yet.</string>
+  <string name="console_copy_description">Copy console log</string>
+  <string name="console_copy_clip_label">pURL console log</string>
+  <string name="console_copied">Console log copied.</string>
+  <string name="console_copy_too_long">The console log is too long to copy (limit 65,536 characters). Nothing was copied.</string>
+  <string name="console_copy_unconfirmed">Could not confirm the copy. The clipboard may or may not have changed. Nothing was retried.</string>
+  <string name="console_copy_not_copied">Nothing was copied.</string>
+    <string name="viewer_route_name_tor">Tor viewer</string>
+    <string name="viewer_route_name_direct">Direct viewer</string>
+    <string name="viewer_route_name_i2p">I2P viewer</string>
+    <string name="onion_route_confirmation_body">Open this address using Tor for this viewer? Your global routing preference will stay unchanged.</string>
+    <string name="onion_route_open_tor">Open with Tor</string>
+    <string name="onion_route_cancel_close">Cancel and close viewer</string>
+  <string name="debug_prompt_run_effect">Run resumes all paused work and turns debugging off.</string>
+  <string name="debug_prompt_drop_description">Drop this paused request or response; already sent work cannot be undone</string>
+</resources>

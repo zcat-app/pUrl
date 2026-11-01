@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zorro disabled button: page fill + DASHED 2dp outline in disabled_stroke (>= 3:1, visibly dimmer than
+     the enabled btn_outline), dim readable label (style), hourglass + reason in layouts. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android">
+    <shape>
+        <solid android:color="@color/e_paper" />
+        <stroke android:width="2dp" android:color="@color/e_disabled_stroke" android:dashWidth="7dp" android:dashGap="5dp" />
+        <corners android:radius="@dimen/e_radius_button" />
+    </shape>
+</inset>

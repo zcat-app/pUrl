@@ -1,0 +1,9 @@
+{
+  "date": "2026-11-01",
+  "user_instruction": "I approve the narrow U-2 amendment. Apply it, add the clearer warning in all four languages and both designs, reconcile P-050 evidence, then run a fresh Astra high review. Keep all features; C01 deferred, no network testing.",
+  "approved_proposal_sha256": "98d6955e8506c3cae2c7cbc8aaad63cb81a25f29b5992cd6cc03dc47026d0bb3",
+  "scope": "U-2.2/.3/.5 additions and localized warning; no network testing; C01 deferred",
+  "adoption": "Exact approved additions applied to SPEC U-2.2, U-2.3 and U-2.5; clearer localized notice added in all four shipped languages.",
+  "adopted_u2_section_sha256": "567f34560eb77255cce977522548eb8876914d2b34d65df56986d247d3700375",
+  "product_acceptance": false
+}

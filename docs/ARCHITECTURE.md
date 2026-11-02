@@ -996,7 +996,7 @@ and public Start always refuses missing admission. Its fresh Astra/high approval
 scanner admission or usable Send/Receive.
 
 `ScreenCapturePolicy` applies `FLAG_SECURE` at explicit initial Activity hooks and
-before the twelve audited app-created dialog displays, refreshes weakly tracked live
+before app-controlled dialog displays, refreshes weakly tracked live
 owners after acceptance/resume, and unregisters dismissed/destroyed owners. API 33+
 Activity windows explicitly set recents screenshots to the inverse of the setting.
 The Settings listener suppresses programmatic writes and shows pending/failure status.
@@ -1005,8 +1005,13 @@ The two URL-copy feedback Toasts use generic localized status while protected; c
 bytes remain unchanged. Actual API36/Play WebView154 screenshot tests exposed text
 from HTML-select dialogs both after a live OFF-to-ON change and when newly created
 under ON. These provider-created windows are not enrolled by the current policy.
-The whole U-2 contract remains unaccepted; Activity protection does not establish
-popup coverage. Other recording/recents/accessibility checks retain their recorded
+The user-approved 2026-11-01 U-2 amendment excepts only internally created native
+HTML select picker windows without supported public pre-display control. The
+four-locale Settings explanation warns that website selection menus may remain
+visible in captures. Activity/page and app-controlled dialog protection remain
+required. Full P-050 acceptance remains pending the
+[current evidence map](verification/P-050-acceptance-map.md); Activity protection
+does not establish native-picker coverage. Other recording/recents/accessibility checks retain their recorded
 scopes and limitations. See the accepted
 [U-2 contract](SPEC.md#u-2-screen-capture-protection) and
 [P-050 verification plan](plan/tickets/P-050-screen-capture-protection.md).

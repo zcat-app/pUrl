@@ -1,7 +1,7 @@
 ---
 id: P-050
 title: Optional Android screen-capture protection across pURL windows
-status: in-progress
+status: done
 kind: feature
 blocked_by: []
 spec_refs:
@@ -10,9 +10,118 @@ spec_refs:
   - ../../SPEC.md#privacy-boundaries-and-verification
 design_refs:
   - ../../design/screen-capture-protection-amendment.md
+  - ../../design/P-050-webview-popup-scope-proposal.md
 ---
 
 # P-050: Optional Android screen-capture protection across pURL windows
+
+## Completion verification — 2026-11-02
+
+The user authorized completion on current main74da8ef. The approved amendment
+and evidence are composed without restoring older app text. Production Java,
+resources and layouts are unchanged; the restored normal app APK is byte-identical
+to main. Current API30/API36 capture, recording, Recents, cold/default and real
+process-restart observations are reconciled in the [current map](../../verification/P-050-acceptance-map.md)
+and [evidence record](../../verification/P-050-completion/evidence-reconciliation.md).
+Later UI/wording/TalkBack evidence is reused; old unpromised test expectations and
+fixture failures stay recorded. Protected Nokia magnification/readability and
+one-finger scrolling are confirmed. Two-finger panning and physical simultaneous
+split-screen observation are not claimed. All phone settings/data were restored.
+Fresh-context Astra/high `/root/p050_final_completion_review` returned **APPROVE**,
+with no blocking findings or remaining required checks. The [actual final review](../../verification/P-050-completion/final-review.md)
+records the accepted scope and evidence limitations. Local integration is recorded
+in [the integration record](../../verification/P-050-local-integration.md).
+C01 remains deferred; no network testing, push or release.
+
+## Approved limitation amendment — 2026-11-01
+
+The user explicitly approved keeping current protection, adopting the narrow
+System WebView native-picker exception, adding a clearer warning in four locales
+and both designs, reconciling evidence and running a fresh Astra/high review. The
+[approved narrow U-2 amendment](../../design/P-050-webview-popup-scope-proposal.md)
+limits the exception to internally created HTML select picker windows without a
+supported public pre-display control. Activity/page protection and pURL-created
+dialogs/popups retain their requirements. A short
+localized Settings limitation notice is implemented through the shared four-locale
+resource used by Clear/Zorro, including their phone and wider layouts.
+
+The reviewed additions are adopted into U-2.2, U-2.3 and U-2.5. Protection logic,
+layouts and features are unchanged. This does not establish a runtime pass, ticket
+completion or integration. The [current acceptance map](../../verification/P-050-acceptance-map.md)
+separates verified components, historical results and remaining gates.
+Keep failed picker measurements as actual exposure evidence; reconcile the other
+acceptance gates separately. C01 remains deferred. No own WebView is selected.
+
+Independent proposal feedback: fresh-context `gpt-6-astra`, medium effort explicitly
+requested by the user, run `/root/p050_scope_feedback`, returned **APPROVE** with
+no blockers for proposal SHA256
+`98d6955e8506c3cae2c7cbc8aaad63cb81a25f29b5992cd6cc03dc47026d0bb3`
+at base `0e88e55`. This is proposal feedback, not the final required Astra/high
+acceptance review. The reviewer checked narrow exception scope, retained app-window
+requirements, residual-risk notice and failure-evidence preservation. Its actual
+report, reviewed snapshot and disposition receipt are retained under ignored local
+evidence `scope-feedback-astra-medium/` in the reassessment evidence root.
+
+The implementer verified both optional observations: "dropdowns" can be clearer
+as "selection menus", and the old acceptance/verification sections still refer to
+the originally approved amendment and historical API26 plan. The reviewed
+proposal snapshot is preserved. The approved copy uses "selection menus" in the
+localized warning. Current acceptance targets API30/current Android; dated actual
+API26 results remain historical facts.
+
+## Adopted-change review
+
+Fresh-context `gpt-6-astra`, high effort, `/root/p050_adoption_review`, returned
+**APPROVE** for the adopted amendment, four notices and evidence reconciliation.
+No blocking findings. [Review record](../../verification/P-050-webview-popup-amendment/review.md).
+The acceptance map retains the full-ticket runtime gaps; P-050 remains in progress.
+The user's subsequent app-wide plain-language pass is separately selected work.
+Its later text revisions are outside the original review hashes. C01 is deferred.
+
+## Reassessment on current main — 2026-11-01
+
+User authorization: investigate before implementation; retain C01 deferral; no
+push/release. Internet research is requested. The subsequent user explicitly
+allows a harmless public-site check such as `https://zecsite.org`, to distinguish
+page-body protection from a popup-only exposure. No other network suite is selected.
+
+No canonical P-050 branch existed to rebase. A fresh canonical worktree/branch
+`codex/p050-reassessment` starts exactly at main `0e88e55`, including integrated
+P-054/P-056. All 986 production files were hash-compared before diagnostic code.
+Old snapshots remain historical evidence only; no old Activity/layout was restored.
+
+Current source still applies policy to registered Activity and app-created Dialog
+windows. The prior actual ON screenshot blacks out the Activity/page while the
+separate native HTML picker remains visible. Verify the distinction afresh before
+proposing changes. Options to investigate: supported app-owned dialog callbacks,
+provider secure-policy propagation, and public window inspection's exact timing
+and version constraints. A custom WebView/provider is not the selected solution.
+
+Measurement plan (excluded diagnostic sources only): actual current WebActivity
+public-page OFF/repeat/ON screenshots in both skins; a separate ordinary system
+WebView inline-HTML body and native-select control without an HTTP server; actual
+secure-flag checks, nonblank/stable OFF positives, separate native window identity
+and actual pixel comparisons. Capture failures stay failures. A site error is not
+proof about page capture. Preserve images before test-package uninstall. Use the
+resource-aware runner's unchanged guards and restore ordinary artifacts afterward.
+Production source and SPEC remain unchanged; no fix is implemented.
+
+Results: the actual current Clear and Zorro viewer each displayed zecsite.org
+with protection OFF and hid its body with protection ON (stable OFF positive1.0,
+ON matching edges0.0). On API36/System WebView133.0.6943.137, a separate ordinary
+system-WebView inline control reproduced the native-picker exposure with scripts
+OFF: distinct native window, Activity secure, ON matching edges0.9522031366691561.
+Its capture assertion correctly failed. This is popup-only leakage, not a whole
+page exposure. The archived actual-viewer155 result remains separate evidence.
+
+See [the current-main reassessment](../../verification/P-050-current-main-reassessment.md)
+for all failed diagnostic attempts, saved current-design images and exact APKs,
+official Android/Chromium sources, analogous merged GitHub fixes and the proposed
+decision. No verified complete supported app-level native-picker fix was found.
+Keep full U-2 acceptance open; prefer provider policy propagation. A post-attach
+root-enumeration mitigation needs first-frame proof, and any best-effort contract
+exception requires explicit SPEC approval. No own WebView/provider, hidden API,
+feature removal or weaker specification is selected.
 
 ## Current checkpoint — 2026-10-16
 
@@ -282,38 +391,47 @@ actual screenshot/OCR limitations are not a reason to disable those interfaces.
 
 ## Acceptance
 
-The exact amendment is approved. All implementation/runtime items remain pending.
+The original amendment was approved on 2026-10-09; the narrow native-picker
+exception and four-locale notice were approved on 2026-11-01. The following broad
+criteria are reconciled in the [current acceptance map](../../verification/P-050-acceptance-map.md).
+All six criteria are satisfied within the adopted platform-request scope, with
+the exact observation limits in the current map and final independent review.
 
-- [ ] Missing preference defaults on for new/existing installs; on/off persistence
+- [x] Missing preference defaults on for new/existing installs; on/off persistence
   and localized save failure preserve the declared policy.
-- [ ] Every current Activity entry and actual dialog/show path is covered, including
+- [x] Every current Activity entry and actual dialog/show path is covered, including
   imported archives, online children, console and delete/consent confirmations.
-- [ ] A change updates concurrently visible existing windows and new/resumed/
+- [x] A change updates concurrently visible existing windows and new/resumed/
   recreated ones; it causes no draft loss, navigation, request or transfer replay.
-- [ ] Actual supported screenshot, recording and recent-task checks are recorded
-  with positive off controls and no exposed marker while protection is on.
-- [ ] Settings is usable in four locales, small/landscape/large-font layouts and
+- [x] Actual supported screenshot, recording and recent-task checks are recorded
+  with positive off controls and no exposed marker on app-controlled surfaces
+  while protection is on; retain excluded native-picker exposure as a limitation.
+- [x] Settings is usable in four locales, small/landscape/large-font layouts and
   with keyboard/TalkBack; screenshot/OCR assistance limits are disclosed.
-- [ ] Platform limits are explicit, and evidence is scoped to tested devices.
+- [x] Platform limits are explicit, and evidence is scoped to tested devices.
 
-## Verification
+## Verification — current acceptance targets
 
-Planned, **not run**:
+Use the current acceptance map and final review for actual accepted status. The
+original plan below is historical methodology: actual recording uses Android
+screenrecord, not an executed MediaProjection client. All-live-window requests are
+verified by source invariants and actual distinct Window owners; no physical
+split-screen observation is claimed. No new network case was run.
 
 - On a current API 36 device/emulator, inspect Window flags for every declared
   Activity and each separately owned dialog. Test a real external entry, archive
   import and online-child navigation; flag assertions alone cannot prove capture
   exclusion. Include recreation and a newly started process reading a saved choice.
 - With synthetic content and protection off, confirm that a hardware/system
-  screenshot and one finite, consented MediaProjection recording contain the marker.
+  screenshot and one finite system recording contain the marker.
   Enable protection and repeat while the recording is already active and after
   starting a new recording: marker must be absent/refused. No production recording
   service or capture permission is added. Record whether system capture refuses or
   produces a blank surface; do not require one vendor-specific error message.
 - Background the protected Activity and inspect actual Recents/task imagery,
   including navigation and recreation. Separately show that old captures are not
-  erased. Test the platform flag path on minSDK 26 if a healthy cell is available;
-  report any unavailable/failed older-device coverage rather than implying it.
+  erased. Test the platform flag path on the current API30 minimum and current
+  Android; historical API26 observations do not discharge the API30 cell.
 - Exercise Settings while a synthetic bookmark/editor Activity is visible in a
   second window, then inspect/capture both. A focused test may keep an actual pURL
   dialog open while a second Settings Activity changes the preference; check its
@@ -1012,3 +1130,12 @@ No other behavior/SPEC change. No more repeated capture runs selected. Complete 
 remains blocked on a supported provider/platform policy mechanism or an explicitly
 approved separately reviewed scope amendment; no such amendment was adopted.
 Fresh Astra/high review is unavailable due the reported agent-thread limit.
+
+## Completion and local integration — 2026-11-02
+
+The user authorized completion and integration into local main. Final Astra/high
+review approves the adopted U-2 scope. Production app source and ordinary APK are
+unchanged; only approved documentation and opt-in test/evidence corrections are
+composed. Earlier pending/failed entries above retain their historical meaning.
+All unrelated unfinished work is preserved. C01 remains deferred. No network
+testing, push or release.

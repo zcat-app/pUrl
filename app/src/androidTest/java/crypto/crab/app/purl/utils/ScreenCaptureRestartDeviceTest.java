@@ -45,6 +45,21 @@ public class ScreenCaptureRestartDeviceTest {
     }
     private static File receipt(Context context) { return new File(context.getFilesDir(), "p050-restart.receipt"); }
 
+    @Test public void freshColdStartDefaultsOnBeforeAnyPreferenceWrite() throws Exception {
+        final Context context = context();
+        final File authority = new File(context.getFilesDir(), SharedPreferencesUtils.APP_PROTECT_SCREEN_CONTENT);
+        assertFalse("Host must provide a genuinely fresh isolated installation", authority.exists());
+        assertTrue("Application startup defaults to protection", SharedPreferencesUtils.isAppProtectScreenContent(context));
+        try (ActivityScenario<SettingsActivity> scenario = ActivityScenario.launch(new Intent(context, SettingsActivity.class));
+             BoundedActivityAction.Cleanup finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertTrue(((CompoundButton)activity.findViewById(R.id.screen_capture_switch)).isChecked());
+                assertTrue((activity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0);
+            });
+        }
+        assertFalse("Reading the fresh default does not create a preference", authority.exists());
+    }
+
     @Test public void phaseOneRejectChangeAndCommitUnrelatedPreference() throws Exception {
         final Context context = context(); final boolean old = oldChoice();
         assertFalse("Do not overwrite an unfinished restart attempt", receipt(context).exists());

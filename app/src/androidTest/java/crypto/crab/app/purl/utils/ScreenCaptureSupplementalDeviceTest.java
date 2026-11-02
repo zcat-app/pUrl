@@ -70,7 +70,7 @@ import crypto.crab.app.purl.ui.preprocess.ClipboardActivity;
 import io.realm.Realm;
 import io.realm.RealmConfiguration;
 
-/** Three opt-in synthetic checks. Requires the actual current36/provider154 cell; no network. */
+/** Opt-in synthetic checks on the explicitly selected API30/current cell; no network. */
 @RunWith(AndroidJUnit4.class)
 @IsolatedTorProbe
 public class ScreenCaptureSupplementalDeviceTest {
@@ -92,7 +92,9 @@ public class ScreenCaptureSupplementalDeviceTest {
     @Before public void before() throws Exception {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue("Disposable package required before writes", context.getPackageName().endsWith(".screencapture"));
-        assertEquals("Only the selected actual current36 cell", 36, Build.VERSION.SDK_INT);
+        final String sdk = InstrumentationRegistry.getArguments().getString("purlCaptureSdk");
+        assertTrue("Explicit API30/current cell required", "30".equals(sdk) || "36".equals(sdk));
+        assertEquals(Integer.parseInt(sdk), Build.VERSION.SDK_INT);
         automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         oldService = automation.getServiceInfo();
         assertNotNull("Missing UiAutomation admission is not an app/capture verdict", oldService);
@@ -104,7 +106,7 @@ public class ScreenCaptureSupplementalDeviceTest {
         automation.setServiceInfo(info);
         final var provider = main(WebView::getCurrentWebViewPackage);
         assertNotNull(provider);
-        assertTrue("Actual provider154 required", provider.versionName.startsWith("154."));
+        assertNotNull("Record the actual provider; do not relabel it as the historical154 cell", provider.versionName);
         android.util.Log.i("PurlCaptureSupplement", "SDK=" + Build.VERSION.SDK_INT + " provider=" + provider.packageName + " version=" + provider.versionName);
         oldPolicy = SharedPreferencesUtils.isAppProtectScreenContent(context);
         oldTor = SharedPreferencesUtils.isAppUseTor(context); oldLanguage = SharedPreferencesUtils.getAppLanguage(context);
@@ -153,6 +155,62 @@ public class ScreenCaptureSupplementalDeviceTest {
         }
     }
 
+
+    @Test public void recordingThenOverviewSupplyTheMissingCaptureEvidence() throws Exception {
+        actualRecordingHasOffControlsAndProtectsBeforeAndDuringCapture();
+        for (int i=scenarios.size()-1;i>=0;i--) close(scenarios.get(i));
+        scenarios.clear();
+        actualOverviewShowsOffControlsButNeverTheNewProtectedTaskContent();
+    }
+
+    /** MP4 frame controls are evaluated independently by the host; this method alone is not a capture pass. */
+    @Test public void actualRecordingHasOffControlsAndProtectsBeforeAndDuringCapture() throws Exception {
+        final var editor = launch(new Intent(context, PurlActivity.class));
+        final Activity original = read(editor, Function.identity());
+        final TextView marker = read(editor, this::addMarker);
+        policy(false); mark(editor, marker, ON_B, "P050_RED_POSITIVE");
+        SystemClock.sleep(500);
+        final Bitmap positive=automation.takeScreenshot();assertNotNull(positive);
+        try {assertTrue("Red marker has an actual OFF capture positive control",colored(positive,ON_B)>200);}finally{positive.recycle();}
+        read(editor,activity->{final int[] xy=new int[2];marker.getLocationOnScreen(xy);final android.graphics.Point size=new android.graphics.Point();activity.getWindowManager().getDefaultDisplay().getRealSize(size);
+            try{write("recording-bounds.txt","{\"marker\":["+xy[0]+","+xy[1]+","+(xy[0]+marker.getWidth())+","+(xy[1]+marker.getHeight())+"],\"screen\":["+size.x+","+size.y+"]}");}catch(Exception e){throw new AssertionError(e);}return true;});
+        policy(false); mark(editor, marker, OFF_A, "P050_RECORD_OFF");
+        SystemClock.sleep(700);
+        final var capture = startRecording("/data/local/tmp/p050-transition.mp4", 9);
+        try {
+            SystemClock.sleep(2200);
+            policy(true); SystemClock.sleep(700);
+            mark(editor, marker, ON_B, "P050_RECORD_PROTECTED");
+            SystemClock.sleep(2500);
+            mark(editor, marker, OFF_C, "P050_RECORD_OFF_AGAIN");
+            SystemClock.sleep(700); policy(false);
+            capture.get(13, TimeUnit.SECONDS);
+        } finally { capture.cancel(true); }
+        policy(true); mark(editor, marker, ON_B, "P050_RECORD_ALREADY_PROTECTED");
+        SystemClock.sleep(700);
+        final var protectedCapture = startRecording("/data/local/tmp/p050-on-before.mp4", 3);
+        try { protectedCapture.get(8, TimeUnit.SECONDS); }
+        finally { protectedCapture.cancel(true); }
+        assertSame("Display changes retain original Activity", original, read(editor, Function.identity()));
+        write("recording-phases.txt", "Transition has OFF green, protected red, OFF blue; separate capture begins protected red. Host must decode both MP4s and require positive OFF frames and zero protected-red pixels.\n");
+    }
+    private java.util.concurrent.FutureTask<Void> startRecording(String path, int seconds) {
+        assertTrue(path.equals("/data/local/tmp/p050-transition.mp4") || path.equals("/data/local/tmp/p050-on-before.mp4"));
+        final android.os.ParcelFileDescriptor pipe = automation.executeShellCommand("screenrecord --bit-rate 2000000 --time-limit " + seconds + " " + path);
+        final var task = new java.util.concurrent.FutureTask<Void>(() -> {
+            try (var input = new android.os.ParcelFileDescriptor.AutoCloseInputStream(pipe)) {
+                final var bytes = new java.io.ByteArrayOutputStream();
+                final byte[] chunk = new byte[512]; int count;
+                while ((count=input.read(chunk)) != -1) { assertTrue("Bounded recorder diagnostics",bytes.size()+count<=8192);bytes.write(chunk,0,count); }
+                final byte[] diagnostics=bytes.toByteArray();
+                assertEquals("screenrecord must finish without an error message", "", new String(diagnostics, StandardCharsets.UTF_8).trim());
+            }
+            return null;
+        }) { @Override public boolean cancel(boolean interrupt) { try { pipe.close(); } catch (java.io.IOException ignored) { } return super.cancel(interrupt); } };
+        final Thread thread = new Thread(task, "P050-bounded-recording"); thread.setDaemon(true); thread.start();
+        return task;
+    }
+
     @Test public void actualOverviewShowsOffControlsButNeverTheNewProtectedTaskContent() throws Exception {
         final var editor = launch(new Intent(context, PurlActivity.class));
         final Activity original = read(editor, Function.identity());
@@ -177,8 +235,12 @@ public class ScreenCaptureSupplementalDeviceTest {
         mark(editor, marker.get(), ON_B, "P050_RECENTS_RECREATED_B");
         assertEquals(task, (int) read(editor, Activity::getTaskId));
         overview(editor, task, ON_B, false, "recents-on-recreated-b");
-        bringBack(editor); policy(false); mark(editor, marker.get(), OFF_C, "P050_RECENTS_OFF_C");
-        overview(editor, task, OFF_C, true, "recents-off-c"); bringBack(editor);
+        bringBack(editor); policy(false);
+        assertFalse("Turning off restores ordinary Window policy",read(editor,a -> (a.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0));
+        mark(editor, marker.get(), OFF_C, "P050_RECENTS_OFF_C");
+        // U-2.4 does not promise immediate replacement of an existing task preview.
+        // Observe its current pixels; OFF-A and both protected assertions above remain strict.
+        overview(editor, task, OFF_C, null, "recents-off-c"); bringBack(editor);
         assertEquals(draft, read(editor, activity -> ((EditText) activity.findViewById(R.id.original_url)).getText().toString()));
     }
 
@@ -317,15 +379,31 @@ public class ScreenCaptureSupplementalDeviceTest {
         } finally { event.recycle(); }
     }
 
-    private void overview(ActivityScenario<Activity> editor, int task, int color, boolean visible, String name) throws Exception {
+    private void overview(ActivityScenario<Activity> editor, int task, int color, Boolean visible, String name) throws Exception {
         await(() -> read(editor, Activity::hasWindowFocus), "Editor foreground before Overview");
         final ActivityManager manager = (ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE);
         final long ownTasks = manager.getAppTasks().stream().filter(item -> item.getTaskInfo().topActivity!=null).count();
         assertEquals("Recents fixture must have one live owned task", 1, ownTasks);
         assertTrue(manager.getAppTasks().stream().anyMatch(item -> item.getTaskInfo().id==task && item.getTaskInfo().topActivity!=null));
-        final var home = context.getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),0);
-        assertNotNull(home); final String launcher = home.activityInfo.packageName;
-        key(KeyEvent.KEYCODE_APP_SWITCH);
+        // The target's narrow package visibility may return the Settings resolver.
+        // Admit the selected guest's actual default HOME through shell, without expanding app queries.
+        final String launcher;
+        try(var input=new android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"))) {
+            final var bytes=new java.io.ByteArrayOutputStream();final byte[] part=new byte[512];int n;
+            while((n=input.read(part))!=-1){assertTrue(bytes.size()+n<=8192);bytes.write(part,0,n);}
+            final String text=new String(bytes.toByteArray(),StandardCharsets.UTF_8).trim();
+            final String[] lines=text.split("\\s+");final String component=lines[lines.length-1];assertTrue("Actual default home component required: "+text,component.contains("/"));
+            launcher=component.substring(0,component.indexOf('/'));
+        }
+        assertTrue("Global Recents action is accepted",automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS));
+        SystemClock.sleep(1000);
+        final StringBuilder admission = new StringBuilder("editorFocus="+read(editor,Activity::hasWindowFocus)+" launcher="+launcher+"\n");
+        for (var window : automation.getWindows()) {
+            final var root=window.getRoot();
+            if(root!=null) { dumpNode(root,admission,0);root.recycle(); }
+        }
+        write(name+"-admission.txt",admission.toString());
+
         await(() -> !read(editor, Activity::hasWindowFocus) && overviewCard(launcher)!=null, "Actual launcher Overview and owned card admission (missing is not capture proof)");
         // Let actual Overview animation settle before fixing card bounds or counting absence.
         SystemClock.sleep(1000);
@@ -338,7 +416,7 @@ public class ScreenCaptureSupplementalDeviceTest {
             final Bitmap capture = croppedCapture(card,name);
             try {
                 last = colored(capture,color);
-                consecutive = ((visible && last>40) || (!visible && last==0)) ? consecutive+1 : 0;
+                consecutive = (visible == null || (visible && last>40) || (!visible && last==0)) ? consecutive+1 : 0;
                 if (consecutive >= 3) { observed=true; break; }
             }
             finally { capture.recycle(); }
@@ -346,7 +424,14 @@ public class ScreenCaptureSupplementalDeviceTest {
         }
         assertTrue("Actual owned thumbnail control "+name+" visible="+visible+" pixels="+last,observed);
         assertEquals(task,(int)read(editor,Activity::getTaskId));
+        mirrorEvidence(name+".png");
         write(name+".txt","task="+task+" launcher="+launcher+" card="+card.toShortString()+" markerPixels="+last+" visible="+visible+"\n");
+    }
+    private void dumpNode(AccessibilityNodeInfo node,StringBuilder text,int depth) {
+        if(depth>16 || text.length()>100000)return;
+        final Rect bounds=new Rect();node.getBoundsInScreen(bounds);
+        text.append(depth).append(" ").append(node.getPackageName()).append(" ").append(node.getViewIdResourceName()).append(" ").append(node.getText()).append(" ").append(node.getContentDescription()).append(" ").append(bounds).append("\n");
+        for(int i=0;i<node.getChildCount();i++){var child=node.getChild(i);if(child!=null){try{dumpNode(child,text,depth+1);}finally{child.recycle();}}}
     }
     private Rect overviewCard(String launcher) {
         final AccessibilityNodeInfo root = automation.getRootInActiveWindow(); if (root==null) return null;
@@ -478,5 +563,15 @@ public class ScreenCaptureSupplementalDeviceTest {
     private static void close(ActivityScenario<Activity> scenario){BoundedActivityAction.finishBeforeClose(scenario).close();scenario.close();}
     private static void await(BooleanSupplier condition,String label)throws Exception{final long until=SystemClock.elapsedRealtime()+5000;while(SystemClock.elapsedRealtime()<until){if(condition.getAsBoolean())return;SystemClock.sleep(40);}fail(label);}
     private File evidence(){final File directory=new File(context.getCacheDir(),"p050-supplemental-evidence");assertTrue(directory.isDirectory()||directory.mkdir());return directory;}
-    private void write(String name,String text)throws Exception{Files.write(new File(evidence(),name).toPath(),text.getBytes(StandardCharsets.UTF_8));}
+    private void write(String name,String text)throws Exception{Files.write(new File(evidence(),name).toPath(),text.getBytes(StandardCharsets.UTF_8));mirrorEvidence(name);}
+    private void mirrorEvidence(String name) throws Exception {
+        assertTrue(name.matches("[a-z0-9-]+\\.(png|txt)"));
+        final byte[] data=Files.readAllBytes(new File(evidence(),name).toPath());
+        assertTrue("Bounded synthetic evidence",data.length<=1024*1024);
+        final byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(data);
+        final StringBuilder digest=new StringBuilder();for(byte value:hash)digest.append(String.format(java.util.Locale.ROOT,"%02x",value&255));
+        final String encoded=android.util.Base64.encodeToString(data,android.util.Base64.NO_WRAP);
+        final int size=1800,total=Math.max(1,(encoded.length()+size-1)/size);
+        for(int i=0;i<total;i++)android.util.Log.i("P050Evidence",name+"|"+i+"/"+total+"|"+digest+"|"+encoded.substring(i*size,Math.min(encoded.length(),(i+1)*size)));
+    }
 }

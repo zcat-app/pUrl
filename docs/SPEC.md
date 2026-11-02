@@ -1128,12 +1128,19 @@ New screens participate in the existing locale handling.
    pURL content. This includes the editor, bookmarks/transfer, Direct and Tor
    viewers, imported archives, online archive children, confirmations and request
    inspection. UI-less routers apply the policy to any window they display.
+   Exception: native HTML select picker windows created internally by Android
+   System WebView are outside this pre-display requirement when no supported
+   public embedding API gives pURL control of their window before display. This
+   exception does not cover the hosting Activity, the WebView page, or app-created
+   dialogs and popups.
 3. A successful setting change updates all existing pURL-owned Activity and
    dialog/popup windows, including other visible windows in multi-window mode.
    New, resumed and recreated windows use the current setting. Do not recreate a
    viewer, reload a page, replay a request, reset a draft or restart a transfer to
    change this display policy. If saving the preference fails, keep the previous
    setting and window policy and show a localized failure; do not report success.
+   The same narrow System WebView native-picker exception in U-2.2 applies to
+   updates of an already-open provider-created picker.
 4. With protection enabled, ask Android not to make new content-bearing recent-task
    previews. On API 33+ explicitly disable Activity recents screenshots; on older
    supported Android use secure windows and verify the observed result. Blank or
@@ -1144,6 +1151,11 @@ New screens participate in the existing locale handling.
    erase earlier screenshots, recordings or task snapshots. It does not protect
    third-party browsers/Custom Tabs, the system share sheet, file pickers, keyboards
    or other applications, and does not prevent intentional copy/share/export.
+   System WebView's internally created native HTML select pickers may not inherit
+   this protection. Website option text and picker controls may remain visible in
+   screenshots, recordings or screen sharing even when the hosting Activity and
+   page are protected. Explain this limitation next to Protect screen content in
+   all four shipped locales.
 6. Preserve accessibility labels, focus, actions, TalkBack and magnification.
    Protection does not deny accessibility-node access or make accessible text
    confidential. Tools relying on screenshots/OCR may lose access to pixels;

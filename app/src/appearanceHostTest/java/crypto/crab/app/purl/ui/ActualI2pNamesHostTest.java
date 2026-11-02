@@ -524,9 +524,12 @@ public final class ActualI2pNamesHostTest {
     }
 
     @Test public void replaceReviewShowsBothCompleteMappingsInEveryLocaleProfileSkinAndMode() throws Exception {
+        final List<String> gateFailures = new ArrayList<>();
         matrix("replace-review", ALL, true, owner -> owner.seed(3, populated()), (screen, owner, w, h) -> {
             owner.drain(); chooseRow(screen, 1, w, h);
             tap(screen, R.id.i2p_names_edit_selected);
+            // Finish the Edit UI turn before typing and opening its review.
+            settle(screen, w, h);
             type(screen, R.id.i2p_names_destination, destination(4)); type(screen, R.id.i2p_names_provenance, "Replaced after checking the printed note again");
             tap(screen, R.id.i2p_names_replace); owner.drain();
         }, (name, screen, p) -> {
@@ -542,13 +545,16 @@ public final class ActualI2pNamesHostTest {
             assertEquals(name + ": accessible title is exact", screen.getString(R.string.i2p_names_title_replace, "bravo.i2p"), view(screen, R.id.i2p_names_review_title).createAccessibilityNodeInfo().getText().toString());
             assertEquals(name, screen.getString(R.string.i2p_names_warn), text(screen, R.id.i2p_names_confirmation));
             assertEquals(name + ": Zorro kicker only", name.contains("zorro"), shown(view(screen, R.id.i2p_names_review_kicker)));
-            assertGate(name, screen, name.contains("zorro"));
+            // Preserve the gate failure, but still measure copy and targets in every matrix cell.
+            try { assertGate(name, screen, name.contains("zorro")); }
+            catch (AssertionError failure) { gateFailures.add(failure.getMessage()); }
             commonStatus(screen, R.string.i2p_names_review);
             assertFalse(name + ": refresh waits for the decision", view(screen, R.id.i2p_names_refresh).isEnabled());
             assertFalse(name + ": Edit details waits", view(screen, R.id.i2p_names_edit_selected).isEnabled());
             final var scroll = (ScrollView) screen.findViewById(R.id.i2p_names_scroll);
             if (scroll.getChildAt(0).getHeight() > scroll.getHeight() + 40) assertTrue(name + ": review scrolled into view (" + scroll.getScrollY() + ")", scroll.getScrollY() > 0);
         });
+        assertTrue(String.join("\n", gateFailures), gateFailures.isEmpty());
     }
 
     @Test public void addAndDeleteReviewsAndFirstUseAndInvalidStates() throws Exception {
@@ -759,6 +765,8 @@ public final class ActualI2pNamesHostTest {
                     final float density = screen.getResources().getDisplayMetrics().density;
                     final int w = Math.round(PROFILES[p][0] * density), h = Math.round(PROFILES[p][1] * density);
                     chooseRow(screen, 1, w, h); tap(screen, R.id.i2p_names_edit_selected);
+                    // Finish the Edit UI turn before typing and opening its review.
+                    settle(screen, w, h);
                     type(screen, R.id.i2p_names_destination, destination(4)); tap(screen, R.id.i2p_names_replace); owner.drain();
                     final var scroll = (ScrollView) view(screen, R.id.i2p_names_scroll);
                     scroll.scrollTo(0, 0); settle(screen, w, h); scroll.scrollTo(0, 0); idle(); settle(screen, w, h);

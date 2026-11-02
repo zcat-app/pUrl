@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="save_sheet_title">Save this page</string>
-  <string name="save_note_address_b">The link and page title are filled in. You can change them before saving.</string>
+  <string name="save_note_address_b">Edit the link and page title before saving.</string>
   <string name="save_note_address_e">Name and link prefilled from this page.</string>
   <string name="save_note_archive_b">Captures this page, then asks where to save it.</string>
   <string name="save_note_archive_e">Then choose where to save the file.</string>

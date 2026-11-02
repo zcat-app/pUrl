@@ -1,5 +1,5 @@
 <resources>
-    <string name="cleaning_reset_defaults">Obnovit automatický výběr parametrů</string>
+    <string name="cleaning_reset_defaults">Obnovit volby parametrů</string>
     <string name="cleaning_use_tor">Použít Tor</string>
     <string name="cleaning_output_hint">Upravit vyčištěnou URL</string>
     <string name="cleaning_parameters_available">Nalezeny parametry URL</string>

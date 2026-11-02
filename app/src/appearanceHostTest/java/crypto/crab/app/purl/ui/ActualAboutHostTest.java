@@ -210,15 +210,22 @@ public final class ActualAboutHostTest {
         finally { bitmap.recycle(); }
     }
     private static int fullHeight(AboutActivity screen, int w) {
-        layOut(content(screen), w, 40000);
-        int chrome = 0;
-        final List<View> all = new ArrayList<>(); collect(content(screen), all);
-        for (View scroll : all) if (scroll instanceof ScrollView s && s.getVisibility() == View.VISIBLE && s.getChildAt(0) != null && s.getHeight() > 0) {
-            final View child = s.getChildAt(0);
-            child.measure(View.MeasureSpec.makeMeasureSpec(child.getWidth(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-            chrome = Math.max(chrome, inWindow(s).top + child.getMeasuredHeight());
+        final View root = content(screen);
+        int height = 40000;
+        for (int pass = 0; pass < 8; pass++) {
+            layOut(root, w, height);
+            int required = 0, laidOutBottom = 0;
+            final List<View> all = new ArrayList<>(); collect(root, all);
+            for (View v : all) if (v instanceof ScrollView scroll && scroll.getVisibility() == View.VISIBLE && scroll.getChildAt(0) != null && scroll.getHeight() > 0) {
+                final View child = scroll.getChildAt(0);
+                if (pass > 0) laidOutBottom = Math.max(laidOutBottom, inWindow(scroll).top + child.getHeight() + scroll.getPaddingBottom());
+                child.measure(View.MeasureSpec.makeMeasureSpec(child.getWidth(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                required = Math.max(required, inWindow(scroll).top + child.getMeasuredHeight() + scroll.getPaddingBottom());
+            }
+            if (pass > 0 && required <= height && laidOutBottom <= height) return height;
+            height = Math.max(required, laidOutBottom) + 4;
         }
-        return chrome + 4;
+        throw new AssertionError("About full-content layout did not converge in eight passes");
     }
 
     // ---- global invariants --------------------------------------------------------------------------------------------------
@@ -468,16 +475,16 @@ public final class ActualAboutHostTest {
                 assertEquals("pURL", send.getStringExtra(Intent.EXTRA_SUBJECT));
                 // Direct route (the saved global choice): the link leaves through the route owner's Custom Tabs launch
                 screen.findViewById(R.id.twitter_button).performClick();
-                assertEquals(RequestUtils.TWITTER_URL, shadow.getNextStartedActivity().getData().toString());
+                assertOfflineFallback(shadow.getNextStartedActivity(), RequestUtils.TWITTER_URL, false);
                 screen.findViewById(R.id.web_button).performClick();
-                assertEquals(RequestUtils.WEBSITE_URL, shadow.getNextStartedActivity().getData().toString());
+                assertOfflineFallback(shadow.getNextStartedActivity(), RequestUtils.WEBSITE_URL, false);
                 // The Activity's fixed route chosen at creation is Tor: the same owner opens the in-app viewer, never a direct launch
                 final Field tor = crypto.crab.app.purl.tor.TorActivity.class.getDeclaredField("isTorEnabled");
                 tor.setAccessible(true);
                 tor.setBoolean(screen, true);
                 screen.findViewById(R.id.web_button).performClick();
                 final Intent viewer = shadow.getNextStartedActivity();
-                assertEquals(WebActivity.class.getName(), viewer.getComponent().getClassName());
+                assertOfflineFallback(viewer, RequestUtils.WEBSITE_URL, true);
                 assertEquals(RequestUtils.WEBSITE_URL, viewer.getStringExtra(crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW));
                 tor.setBoolean(screen, false);
                 // the dialog lists all six and each row is the same link command
@@ -486,7 +493,7 @@ public final class ActualAboutHostTest {
                 assertTrue(dialog.isShowing());
                 for (int i = 0; i < APP_ROWS.length; i++) {
                     dialog.findViewById(APP_ROWS[i]).performClick();
-                    assertEquals(skin + ": app " + i, APP_URLS[i], shadow.getNextStartedActivity().getData().toString());
+                    assertOfflineFallback(shadow.getNextStartedActivity(), APP_URLS[i], false);
                 }
                 dialog.findViewById(R.id.about_dialog_close).performClick();
                 assertFalse(dialog.isShowing());
@@ -1065,11 +1072,19 @@ public final class ActualAboutHostTest {
         }
     }
 
+    /** This host has no installed external browser; the current owner uses its explicit in-app fallback. */
+    private static void assertOfflineFallback(Intent intent, String url, boolean tor) {
+        assertNotNull(intent);
+        assertEquals(crypto.crab.app.purl.ui.web.ExplicitVisitActivity.class.getName(), intent.getComponent().getClassName());
+        assertEquals(url, intent.getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
+        assertEquals(tor, intent.getBooleanExtra(crypto.crab.app.purl.ui.web.ExplicitVisitActivity.WITH_TOR, !tor));
+    }
+
     private static final java.util.Map<String, String> EMPTY_NOTICES = java.util.Map.of(
-            "en", "None of the selected notice files is available in this build.",
-            "es", "Ninguno de los archivos de avisos seleccionados está disponible en esta compilación.",
-            "cs", "V tomto sestavení není dostupný žádný z vybraných souborů s upozorněními.",
-            "ru", "В этой сборке недоступен ни один из выбранных файлов с уведомлениями.");
+            "en", "No selected notices are available.",
+            "es", "No hay avisos seleccionados disponibles.",
+            "cs", "Žádný vybraný licenční text není dostupný.",
+            "ru", "Выбранные тексты лицензий недоступны.");
 
     /** Clear reaches the notices from its credits dialog, Zorro from its credits panel. */
     private static void openNotices(AboutActivity screen) {

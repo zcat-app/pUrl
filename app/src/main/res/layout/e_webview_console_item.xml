@@ -1,5 +1,5 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/main" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="6dp" android:paddingBottom="6dp">
 <TextView style="@style/E.Purl.Text.Label" android:id="@+id/timestamp" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="01.01.1970 00:00:00" />
-<TextView style="@style/E.Purl.Text.Mono" android:id="@+id/message" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Console message" android:textIsSelectable="true" />
+<TextView style="@style/E.Purl.Text.Mono" android:id="@+id/message" android:layout_width="match_parent" android:layout_height="wrap_content" android:textIsSelectable="true" />
 <View android:id="@+id/console_divider" android:layout_width="match_parent" android:layout_height="2dp" android:layout_marginTop="8dp" android:background="@drawable/e_bg_divider" android:importantForAccessibility="no" />
 </LinearLayout>

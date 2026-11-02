@@ -1,15 +1,15 @@
 <resources>
   <string name="settings_privacy_network">Soukromí a síť</string>
-  <string name="settings_tor_title">Používat Tor v prohlížeči</string>
+  <string name="settings_tor_title">Tor</string>
   <string name="settings_sharing_summary">Servery pro živé odesílání a příjem</string>
   <string name="settings_names_summary">Místní jména uložená v tomto telefonu</string>
   <string name="appearance_skin_title">Styl</string>
   <string name="appearance_skin_help">%1$s, nebo %2$s. Každý styl si pamatuje vlastní světlý či tmavý režim.</string>
   <string name="appearance_mode_title">Motiv</string>
   <string name="settings_help_title">Nápověda a informace</string>
-  <string name="settings_tor_short">Stránky v prohlížeči půjdou přes Tor. Pomalejší a některé weby Tor blokují. Ostatní aplikace to neovlivní.</string>
+  <string name="settings_tor_short">Náhledy webu používají ve výchozím stavu Tor. Načítání může zpomalit. Ostatní aplikace se nemění.</string>
   <string name="settings_js_short">Prohlížeče Tor a I2P se před spuštěním skriptů stále zeptají.</string>
-  <string name="settings_js_ask_first">Prohlížeče Tor a I2P se nejdřív zeptají; doporučeno je ponechat vypnuto.</string>
+  <string name="settings_js_ask_first">Tor a I2P se před spuštěním skriptů zeptají. Bezpečnější je nechat je vypnuté.</string>
   <string name="settings_sb_short">Google Safe Browsing varuje před nebezpečnými weby. Cesta jeho dotazů není ověřena.</string>
   <string name="settings_details">Podrobnosti</string>
   <string name="settings_hide_details">Skrýt</string>

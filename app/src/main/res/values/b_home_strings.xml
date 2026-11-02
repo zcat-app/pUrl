@@ -1,8 +1,8 @@
 <resources>
   <string name="home_title">Clean links before you share them</string>
-  <string name="home_sub">pURL removes extra parameters from links. Cleaning happens on this phone; nothing is sent anywhere.</string>
+  <string name="home_sub">Removes extra link parameters on this phone. Cleaning sends nothing online.</string>
   <string name="manual_field">Link</string>
-  <string name="paste_clip">Paste from clipboard</string>
+  <string name="paste_clip">Paste</string>
   <string name="clip_note">pURL reads your clipboard only when you tap Paste.</string>
   <string name="home_ways">Clean links from other apps</string>
   <string name="action_hide">Hide</string>
@@ -14,22 +14,22 @@
   <string name="way_edit_t">Select text, then “pURL - edit”</string>
   <string name="way_edit_d">Opens the selected link here so you can check each parameter.</string>
   <string name="way_receive_t">Receive live from a friend</string>
-  <string name="way_receive_d">Both phones open pURL; you type the code they read to you. Opens in Library.</string>
+  <string name="way_receive_d">Open pURL on both phones. Enter the code your friend gives you. The content opens in Library.</string>
   <string name="action_show">Show</string>
-  <string name="b_check_parameters">Check parameters</string>
+  <string name="b_check_parameters">Clean</string>
   <string name="home_how">How cleaning works</string>
   <string name="step1_t">Add a link</string>
-  <string name="step1_d">pURL lists every parameter after ? (and after # on sites where that matters), in order.</string>
+  <string name="step1_d">Lists link parameters in order. Includes # parameters on supported sites.</string>
   <string name="step2_t">Review what is kept</string>
-  <string name="step2_d">Parameters start dropped, except the few a site needs, like a YouTube video ID or a search term. Switch any of them on or off.</string>
+  <string name="step2_d">Removes parameters by default. Site rules keep essentials. You can keep or remove each parameter.</string>
   <string name="step3_t">Use the cleaned link</string>
   <string name="step3_d">Share, copy, save or open it in the viewer. Undo goes back up to 20 steps.</string>
-  <string name="home_clean_link">Clean link</string>
+  <string name="home_clean_link">Clean</string>
   <string name="home_step_1" translatable="false">1</string>
   <string name="home_step_2" translatable="false">2</string>
   <string name="home_step_3" translatable="false">3</string>
   <string name="home_zorro_title">Clean a link</string>
-  <string name="home_too_long">That text is longer than %1$s characters, so it was not added. Your current text is unchanged.</string>
-  <string name="home_clip_empty">The clipboard has no text to paste. Your current text is unchanged.</string>
+  <string name="home_too_long">Limit: %1$s characters. Nothing was added. Your text is unchanged.</string>
+  <string name="home_clip_empty">The clipboard has no text. Your text is unchanged.</string>
   <string name="home_about">About</string>
 </resources>

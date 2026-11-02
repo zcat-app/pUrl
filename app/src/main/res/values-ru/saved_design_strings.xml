@@ -2,19 +2,19 @@
   <string name="address_search_hint">Поиск по сохранённым ссылкам</string>
   <string name="saved_links_title">Сохранённые ссылки</string>
   <string name="address_empty_title">Сохранённых ссылок пока нет</string>
-  <string name="address_empty_body_clear">Сохраните очищенную ссылку на вкладке «Очистка» или нажмите «Сохранить» в просмотрщике. Сохранённые ссылки остаются на этом телефоне.</string>
-  <string name="address_empty_body_zorro">Сохраните страницу через меню «Сохранить» в просмотрщике или нажмите «Добавить». Темы группируют ссылки.</string>
-  <string name="address_empty_clean">Перейти к очистке</string>
-  <string name="address_empty_import_file">Импорт из файла</string>
-  <string name="address_no_match">Нет сохранённых ссылок, подходящих под поиск или выбранные темы.</string>
+  <string name="address_empty_body_clear">Сохраните ссылку через «Очистка» или просмотрщик. Ссылки остаются на этом телефоне.</string>
+  <string name="address_empty_body_zorro">Сохраните ссылку из просмотрщика или нажмите «Добавить». Темы группируют ссылки.</string>
+  <string name="address_empty_clean">Очистка</string>
+  <string name="address_empty_import_file">Импорт</string>
+  <string name="address_no_match">Нет ссылок по поиску или выбранным темам.</string>
   <string name="address_error_title">Не удаётся открыть</string>
   <string name="address_retry">Повторить</string>
-  <string name="address_retry_cd">Попробовать открыть адресную книгу снова</string>
+  <string name="address_retry_cd">Повторить загрузку сохранённых ссылок</string>
   <string name="address_add_link">Добавить сохранённую ссылку</string>
   <string name="address_add_unavailable">Добавление ссылок недоступно, пока адресная книга не откроется.</string>
   <string name="address_menu_copy">Копировать ссылку</string>
   <string name="address_menu_edit">Изменить</string>
-  <string name="address_menu_delete">Удалить…</string>
+  <string name="address_menu_delete">Удалить</string>
   <string name="address_delete_title_clear">Удалить «%1$s»?</string>
   <string name="address_delete_body_clear">Ссылка будет удалена из сохранённых на этом телефоне. Это нельзя отменить.</string>
   <string name="address_delete_kicker">Нельзя отменить</string>
@@ -26,6 +26,6 @@
   <string name="address_pane_empty">Выберите ссылку, чтобы увидеть здесь её сведения.</string>
   <string name="address_pane_saved">Сохранено %1$s · Назначение: %2$s</string>
   <string name="address_transfer_card_body">Импорт или экспорт читаемого JSON</string>
-  <string name="address_error_transfer">Импорт или экспорт закладок</string>
-  <string name="address_transfer_recheck">Импорт и экспорт заново проверят адресную книгу и сообщат, если она всё ещё недоступна.</string>
+  <string name="address_error_transfer">Импорт / Экспорт</string>
+  <string name="address_transfer_recheck">Импорт и экспорт снова проверяют хранилище. Они сообщат, если оно всё ещё недоступно.</string>
 </resources>

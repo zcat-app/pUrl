@@ -1,8 +1,8 @@
 <resources>
   <string name="home_title">Очищайте ссылки, прежде чем делиться</string>
-  <string name="home_sub">pURL удаляет лишние параметры из ссылок. Очистка выполняется на этом телефоне; ничего никуда не отправляется.</string>
+  <string name="home_sub">Удаляет лишние параметры ссылки на этом телефоне. Очистка ничего не отправляет в интернет.</string>
   <string name="manual_field">Ссылка</string>
-  <string name="paste_clip">Вставить из буфера</string>
+  <string name="paste_clip">Вставить</string>
   <string name="clip_note">pURL читает буфер обмена, только когда вы нажимаете «Вставить».</string>
   <string name="home_ways">Очистка ссылок из других приложений</string>
   <string name="action_hide">Скрыть</string>
@@ -14,19 +14,19 @@
   <string name="way_edit_t">Выделите текст и выберите «pURL - edit»</string>
   <string name="way_edit_d">Открывает выделенную ссылку здесь, чтобы вы проверили каждый параметр.</string>
   <string name="way_receive_t">Принять вживую от друга</string>
-  <string name="way_receive_d">Оба телефона открывают pURL; вы вводите код, который вам назвали. Открывается в Библиотеке.</string>
+  <string name="way_receive_d">Откройте pURL на обоих телефонах. Введите код от друга. Содержимое откроется в Библиотеке.</string>
   <string name="action_show">Показать</string>
-  <string name="b_check_parameters">Проверить параметры</string>
+  <string name="b_check_parameters">Очистить</string>
   <string name="home_how">Как работает очистка</string>
   <string name="step1_t">Добавьте ссылку</string>
-  <string name="step1_d">pURL перечисляет все параметры после ? (и после # на сайтах, где это важно) по порядку.</string>
+  <string name="step1_d">Показывает параметры ссылки по порядку. На поддерживаемых сайтах включает параметры после #.</string>
   <string name="step2_t">Проверьте, что останется</string>
-  <string name="step2_d">Сначала параметры удалены, кроме немногих нужных сайту, например идентификатора видео YouTube или поискового запроса. Любой можно включить или выключить.</string>
+  <string name="step2_d">По умолчанию удаляет параметры. Правила сайтов сохраняют нужное. Каждый параметр можно оставить или удалить.</string>
   <string name="step3_t">Используйте очищенную ссылку</string>
   <string name="step3_d">Поделитесь, скопируйте, сохраните или откройте в просмотрщике. «Отменить» возвращает до 20 шагов.</string>
-  <string name="home_clean_link">Очистить ссылку</string>
+  <string name="home_clean_link">Очистить</string>
   <string name="home_zorro_title">Очистка ссылки</string>
-  <string name="home_too_long">Текст длиннее %1$s символов, поэтому он не добавлен. Текущий текст не изменён.</string>
-  <string name="home_clip_empty">В буфере обмена нет текста для вставки. Текущий текст не изменён.</string>
+  <string name="home_too_long">Лимит: %1$s символов. Ничего не добавлено. Ваш текст не изменён.</string>
+  <string name="home_clip_empty">В буфере нет текста. Ваш текст не изменён.</string>
   <string name="home_about">О pURL</string>
 </resources>

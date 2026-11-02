@@ -1,15 +1,15 @@
 <resources>
   <string name="settings_privacy_network">Privacidad y red</string>
-  <string name="settings_tor_title">Usar Tor en los visores</string>
+  <string name="settings_tor_title">Tor</string>
   <string name="settings_sharing_summary">Servidores para enviar y recibir en vivo</string>
   <string name="settings_names_summary">Nombres locales guardados en este teléfono</string>
   <string name="appearance_skin_title">Diseño</string>
   <string name="appearance_skin_help">%1$s o %2$s. Cada diseño recuerda su propio modo claro u oscuro.</string>
   <string name="appearance_mode_title">Tema</string>
   <string name="settings_help_title">Ayuda e información</string>
-  <string name="settings_tor_short">Las páginas del visor pasan por Tor. Es más lento y algunos sitios bloquean Tor. No afecta a otras apps.</string>
+  <string name="settings_tor_short">Usa Tor por defecto para las vistas previas. Puede ser más lento. No cambia otras apps.</string>
   <string name="settings_js_short">Los visores Tor e I2P siguen preguntando antes de ejecutar scripts.</string>
-  <string name="settings_js_ask_first">Los visores Tor e I2P preguntan primero; se recomienda dejarlo desactivado.</string>
+  <string name="settings_js_ask_first">Tor e I2P preguntan antes de ejecutar scripts. Dejarlos desactivados es más seguro.</string>
   <string name="settings_sb_short">Google Safe Browsing avisa de sitios inseguros. Su ruta de consulta no está verificada.</string>
   <string name="settings_details">Detalles</string>
   <string name="settings_hide_details">Ocultar</string>

@@ -23,6 +23,6 @@
   <string name="transfer_label_notice">Atención</string>
   <string name="transfer_label_failed">No se pudo completar</string>
   <string name="transfer_row_time">Hora: %1$s\n%2$d\u00A0ms</string>
-  <string name="transfer_provider_note">Se solicita almacenamiento local; los proveedores controlan su propio acceso a la red.</string>
+  <string name="transfer_provider_note">pURL solicita almacenamiento local. El selector de archivos aún puede usar internet.</string>
   <string name="transfer_label_ready">Listo para guardar</string>
 </resources>

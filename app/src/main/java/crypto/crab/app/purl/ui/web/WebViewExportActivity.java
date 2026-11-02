@@ -283,7 +283,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
         resetDialog();
 
         dialog = new Dialog(context);
-        dialog.setTitle("Save dialog");
+        dialog.setTitle(R.string.save_sheet_title);
         dialog.setContentView(skinLayout(this, R.layout.webview_save_dialog));
         dialog.setCanceledOnTouchOutside(true);
 
@@ -336,7 +336,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
         resetDialog();
 
         dialog = new Dialog(context);
-        dialog.setTitle("Processing dialog");
+        dialog.setTitle(R.string.viewer_label_status);
         dialog.setContentView(skinLayout(this, R.layout.webview_info_dialog));
         dialog.setCanceledOnTouchOutside(cancelable);
 

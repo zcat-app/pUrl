@@ -6,5 +6,5 @@
   <string name="visit_snapshot_summary">Soubor MHT nebo HTML. Skripty zůstanou vypnuté a nic se nestahuje.</string>
   <string name="visit_link_hint">Odkaz</string>
   <string name="visit_notice">Zadejte URL a otevřete ji v prohlížeči. Platí dosavadní pravidla trasy a souhlasu.</string>
-  <string name="visit_route_note">Prohlížeč si tuto trasu ponechá; nikdy nepřepíná ani nepřechází na jinou. Odkaz .onion vždy používá Tor: pokud Tor ještě není zapnutý a spuštěný, nejprve se zeptáme na potvrzení. Odkaz .i2p se vždy otevře v návštěvě I2P. Trasa zvolená výše se na ně nevztahuje.</string>
+  <string name="visit_route_note">Prohlížeč trasu zachová a nepřejde na jinou. Odkazy .onion vždy používají Tor. Pokud není zapnutý a spuštěný, nejprve volbu potvrďte. Odkazy .i2p se vždy otevírají v I2P. Trasa výše neplatí ani pro jeden z nich.</string>
 </resources>

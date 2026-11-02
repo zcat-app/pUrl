@@ -4,15 +4,15 @@
     <string name="design_explain_title_dropped">Proč byl „%1$s“ vynechán?</string>
     <string name="design_explain_title_kept">Proč byl „%1$s“ ponechán?</string>
     <string name="design_explain_fragment_title">Parametry za #</string>
-    <string name="design_explain_fragment_body">Na webu %1$s pURL čte parametry i za znakem #. Na jiných webech zůstává vše za # beze změny.</string>
-    <string name="design_explain_rules_title">Další vestavěná pravidla</string>
+    <string name="design_explain_fragment_body">Na %1$s pURL čte i parametry za #. Na ostatních webech zůstává vše za # beze změny.</string>
+    <string name="design_explain_rules_title">Pravidla webů</string>
     <string name="design_explain_rules_body">YouTube ponechává v (video). Vyhledávače jako Google, Bing a DuckDuckGo ponechávají hledaný výraz, například q. Ponechán je jen první odpovídající výskyt.</string>
     <string name="design_explain_choice_title">Vaše volba</string>
-    <string name="design_explain_choice_note">Vaše volba platí jen pro tento odkaz. Zpět vrátí předchozí stav.</string>
+    <string name="design_explain_choice_note">Volba platí jen pro tento odkaz. Zpět obnoví předchozí volby.</string>
     <string name="design_explain_done">Hotovo</string>
     <string name="design_notice_nonhttp_title">Není webový odkaz</string>
     <string name="design_notice_direct_title">Změněno přímo</string>
     <string name="design_notice_history_title">Historie zpět</string>
     <string name="design_edited_directly">Upraveno přímo</string>
-    <string name="design_explain_choice_keep">Ponechat tento parametr</string>
+    <string name="design_explain_choice_keep">Ponechat</string>
 </resources>

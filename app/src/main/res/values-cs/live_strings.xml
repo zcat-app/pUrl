@@ -2,7 +2,7 @@
 <resources>
     <string name="live_send">Odeslat živě</string>
     <string name="live_receive">Přijmout živě</string>
-    <string name="live_notice">Oba účastníci musí zůstat aktivní. Soukromý kód umožňuje přístup komukoli, kdo jej zná; nepotvrzuje totožnost osoby. Bez automatického opakování.</string>
+    <string name="live_notice">Oba účastníci musí zůstat aktivní. K přenosu má přístup každý, kdo zná soukromý kód. Kód nepotvrzuje totožnost. Bez automatického opakování.</string>
     <string name="live_server_notice">Schránka používá TLS se systémovou důvěrou. Souborové relé používá šifrovaný protokol Wormhole bez vnějšího certifikátu TLS. Oba účastníci musí samostatně nastavit stejné vlastní servery.</string>
     <string name="live_servers">Schránka: %1$s\nSouborové relé: %2$s:%3$d</string>
     <string name="live_tor">Tor</string>
@@ -22,8 +22,8 @@
     <string name="live_progress">%1$d / %2$d bajtů</string>
     <string name="live_expiry">Platnost skončí za %1$d sekund</string>
     <string name="live_ack">Transport potvrzen. Protistrana potvrdila přenesené bajty; nejde o potvrzení uložení, kontroly ani Ponechat.</string>
-    <string name="live_received">Přijato místně. Uložené bajty a potvrzení jejich uzavření a zápisu byly ověřeny.</string>
-    <string name="live_failed">Živý přenos skončil bez úspěšného přijetí. Začněte znovu výslovně s novým kódem.</string>
+    <string name="live_received">Přijato do tohoto zařízení. Uložená data i potvrzení dokončeného zápisu byly ověřeny.</string>
+    <string name="live_failed">Přenos nebyl úspěšně dokončen. Část dat už mohla být přenesena. Začněte znovu s novým kódem.</string>
     <string name="live_opaque">Neprůhledný soubor. Nekontrolováno. Bez náhledu, rozbalení, instalace nebo uložení do knihovny.</string>
     <string name="live_save">Uložit do Stažených…</string>
     <string name="live_saved">Nová externí kopie byla úspěšně zapsána a uzavřena.</string>

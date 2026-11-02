@@ -4,15 +4,15 @@
     <string name="design_explain_title_dropped">Почему «%1$s» удалён?</string>
     <string name="design_explain_title_kept">Почему «%1$s» сохранён?</string>
     <string name="design_explain_fragment_title">Параметры после #</string>
-    <string name="design_explain_fragment_body">На %1$s pURL также читает параметры после знака #. На других сайтах всё после # остаётся без изменений.</string>
-    <string name="design_explain_rules_title">Другие встроенные правила</string>
+    <string name="design_explain_fragment_body">На %1$s pURL читает и параметры после #. На других сайтах всё после # остаётся без изменений.</string>
+    <string name="design_explain_rules_title">Правила сайтов</string>
     <string name="design_explain_rules_body">YouTube сохраняет v (видео). Поисковые сайты, например Google, Bing и DuckDuckGo, сохраняют поисковый запрос, например q. Сохраняется только первое подходящее вхождение.</string>
     <string name="design_explain_choice_title">Ваш выбор</string>
-    <string name="design_explain_choice_note">Ваш выбор действует только для этой ссылки. «Отменить» возвращает прежнее состояние.</string>
+    <string name="design_explain_choice_note">Выбор действует только для этой ссылки. «Отменить» вернёт прежние настройки.</string>
     <string name="design_explain_done">Готово</string>
     <string name="design_notice_nonhttp_title">Не веб-ссылка</string>
     <string name="design_notice_direct_title">Изменено напрямую</string>
     <string name="design_notice_history_title">История отмены</string>
     <string name="design_edited_directly">Правка вручную</string>
-    <string name="design_explain_choice_keep">Оставить этот параметр</string>
+    <string name="design_explain_choice_keep">Оставить</string>
 </resources>

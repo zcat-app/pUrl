@@ -1,5 +1,5 @@
 <resources>
-    <string name="cleaning_reset_defaults">Восстановить автоматический выбор параметров</string>
+    <string name="cleaning_reset_defaults">Сбросить выбор параметров</string>
     <string name="cleaning_use_tor">Использовать Tor</string>
     <string name="cleaning_output_hint">Править очищенный URL</string>
     <string name="cleaning_parameters_available">Найдены параметры URL</string>

@@ -63,11 +63,12 @@ public final class ActualRouteSheetHostTest {
                         assertTrue(SharedPreferencesUtils.setAppUseTor(application, Boolean.parseBoolean(scenario[2])));
                         final var intent = new Intent(application, PurlActivity.class).putExtra(ViewUtils.URL_TO_PROCESS, scenario[1]);
                         final var controller = Robolectric.buildActivity(PurlActivity.class, intent).setup();
+                        android.app.Dialog dialog = null;
                         try {
                             final var method = PurlActivity.class.getDeclaredMethod("showRouteChoice", boolean.class);
                             method.setAccessible(true);
                             method.invoke(controller.get(), false);
-                            final var dialog = ShadowDialog.getLatestDialog();
+                            dialog = ShadowDialog.getLatestDialog();
                             assertNotNull(dialog);
                             final View content = dialog.getWindow().getDecorView();
                             final int w = profiles[p][0] * 2, h = profiles[p][1] * 2;
@@ -82,7 +83,12 @@ public final class ActualRouteSheetHostTest {
                                 assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream));
                             } finally { bitmap.recycle(); }
                             captures++;
-                        } finally { controller.pause().stop().destroy(); }
+                        } finally {
+                            if (dialog != null) dialog.dismiss();
+                            controller.pause().stop().destroy();
+                            // Robolectric retains shown-dialog history until reset; each cell is independent.
+                            ShadowDialog.reset();
+                        }
                     }
                 }
             }

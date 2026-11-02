@@ -20,9 +20,9 @@
   <string name="transfer_apply_unavailable">Select at least one new bookmark first.</string>
   <string name="transfer_label_done">Done</string>
   <string name="transfer_label_working">Working</string>
-  <string name="transfer_label_notice">Please note</string>
+  <string name="transfer_label_notice">Note</string>
   <string name="transfer_label_failed">Cannot finish</string>
   <string name="transfer_row_time">Time: %1$s\n%2$d\u00A0ms</string>
-  <string name="transfer_provider_note">Local storage is requested; document providers control their own network access.</string>
+  <string name="transfer_provider_note">pURL asks for local storage. Your file picker may still use the internet.</string>
   <string name="transfer_label_ready">Ready to save</string>
 </resources>

@@ -23,6 +23,6 @@
   <string name="transfer_label_notice">Внимание</string>
   <string name="transfer_label_failed">Не удалось завершить</string>
   <string name="transfer_row_time">Время: %1$s\n%2$d\u00A0мс</string>
-  <string name="transfer_provider_note">Запрашивается локальное хранилище; поставщики документов управляют своим доступом к сети.</string>
+  <string name="transfer_provider_note">pURL запрашивает локальное хранилище. Приложение выбора файлов может обращаться к интернету.</string>
   <string name="transfer_label_ready">Готово к сохранению</string>
 </resources>

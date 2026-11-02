@@ -23,6 +23,6 @@
   <string name="transfer_label_notice">Pozor</string>
   <string name="transfer_label_failed">Nelze dokončit</string>
   <string name="transfer_row_time">Čas: %1$s\n%2$d\u00A0ms</string>
-  <string name="transfer_provider_note">Požadujeme místní úložiště; poskytovatelé dokumentů řídí svůj přístup k síti.</string>
+  <string name="transfer_provider_note">pURL žádá místní úložiště. Výběr souborů může přesto využít internet.</string>
   <string name="transfer_label_ready">Připraveno k uložení</string>
 </resources>

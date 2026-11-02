@@ -1,6 +1,6 @@
 <resources>
   <string name="design_undo_short">Zpět</string>
-  <string name="design_restore_defaults">Obnovit výchozí</string>
+  <string name="design_restore_defaults">Obnovit</string>
   <string name="design_reset_short">Obnovit</string>
   <string name="design_original_short">Původní</string>
   <plurals name="design_parameters_count">
@@ -18,14 +18,14 @@
   <string name="design_original_done">Hotovo</string>
   <string name="design_original_removed_note">Přeškrtnuté části byly z čistého odkazu odstraněny.</string>
   <string name="design_sheet_route_title">Otevřít v prohlížeči</string>
-  <string name="design_sheet_route_global">Výchozí trasa z Nastavení je %1$s. Změna zde platí jen pro toto otevření.</string>
-  <string name="design_sheet_route_global_b">Výchozí trasa z Nastavení je %1$s. Změna zde změní tuto výchozí volbu pro další otevření.</string>
+  <string name="design_sheet_route_global">Výchozí: %1$s. Změna zde platí jen pro tuto návštěvu.</string>
+  <string name="design_sheet_route_global_b">Výchozí: %1$s. Změna zde nastaví výchozí trasu i pro další návštěvy.</string>
   <string name="design_route_default_suffix">%1$s (výchozí)</string>
-  <string name="design_route_tor_desc">Počká, až bude Tor připraven; nikdy nepřepne na přímé spojení. Tor nezaručuje anonymitu.</string>
-  <string name="design_route_direct_desc">pURL nepoužívá Tor ani I2P; může stále platit externí systémová VPN.</string>
-  <string name="design_route_sheet_note">Prohlížeč si trasu ponechá; nikdy nepřepíná ani nepřechází na jinou. Odkazy .i2p se vždy otevřou v návštěvě I2P, odkazy .onion vždy přes Tor.</string>
-  <string name="design_route_forced_onion">Je to adresa onion, proto se otevře jen přes Tor.</string>
-  <string name="design_route_forced_i2p">Je to adresa I2P, proto se otevře v návštěvě I2P.</string>
+  <string name="design_route_tor_desc">Čeká na Tor. Nikdy nepřepne na přímé spojení. Tor nezaručuje anonymitu.</string>
+  <string name="design_route_direct_desc">Nepoužívá Tor ani I2P. Systémová VPN může dál fungovat.</string>
+  <string name="design_route_sheet_note">Trasa zůstává pevná. Bez automatického přepínání. .i2p používá I2P. .onion používá Tor.</string>
+  <string name="design_route_forced_onion">Adresy onion vždy používají Tor.</string>
+  <string name="design_route_forced_i2p">Tato adresa I2P se otevře v prohlížeči I2P.</string>
   <string name="design_open_in_viewer_with">Otevřít v prohlížeči přes</string>
   <string name="cd_show_tips">Zobrazit tyto tipy</string>
   <string name="design_disclosure_expanded">Rozbaleno</string>

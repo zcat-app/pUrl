@@ -11,7 +11,7 @@
     <string name="checklist_i2p_stop_blocked">Ukončení pracovníka nebo vyčištění nativní trasy nelze potvrdit</string>
     <string name="checklist_i2p_stop_worker">Ukončení pracovníka: zatím nepotvrzeno</string>
     <string name="checklist_i2p_stop_native">Vyčištění nativní trasy: zatím nepotvrzeno</string>
-    <string name="i2p_visit_stop_note">Obojí se potvrzuje společně; samostatné hlášení pracovníka ani nativní trasy neexistuje. Načítání zůstává zablokováno, dokud není potvrzeno obojí. „Znovu ověřit ukončení“ se zobrazí, jen když je potvrzení zablokováno.</string>
+    <string name="i2p_visit_stop_note">Oba kroky se potvrzují společně. Samostatné hlášení pracovníka ani nativní trasy neexistuje. Načítání je blokováno do potvrzení obou kroků. „Znovu ověřit ukončení“ se zobrazí jen při zablokovaném potvrzení.</string>
     <string name="i2p_visit_start_after_retirement">Spuštění bude dostupné po potvrzení ukončení a vyčištění nativní trasy.</string>
     <string name="i2p_visit_blocked_title">Zablokováno</string>
     <string name="i2p_visit_blocked_body">Obnovení je zablokováno, dokud není zastavení potvrzeno. Nic se znovu nenačítá ani nepřehrává.</string>

@@ -5,7 +5,7 @@
   <string name="appearance_system">Как в системе</string>
   <string name="appearance_light">Всегда светлое</string>
   <string name="appearance_dark">Всегда тёмное</string>
-  <string name="appearance_deferred">Оформление сохранено. Закройте все открытые экраны pURL обычным способом; оно применится при следующем открытии. Текущая работа сохранит прежнее оформление.</string>
+  <string name="appearance_deferred">Сохранено. Закройте все экраны pURL обычным способом. Новый вид появится при следующем открытии. Открытые экраны сохраняют свой вид.</string>
   <string name="appearance_failed">Не удалось сохранить оформление. Сохранён предыдущий выбор.</string>
   <string name="appearance_saving">Сохранение оформления…</string>
   <string name="appearance_clean">Очистка</string>
@@ -16,7 +16,7 @@
   <string name="appearance_selected">Выбрано</string>
   <string name="appearance_destination">Раздел навигации</string>
   <string name="appearance_visit_title">Открыть ссылку</string>
-  <string name="appearance_visit_notice">Введите URL и нажмите «Открыть». Действуют прежние правила маршрута и согласия.</string>
+  <string name="appearance_visit_notice">Введите ссылку и нажмите «Открыть».</string>
   <string name="appearance_open">Открыть</string>
   <string name="address_more_actions">Другие действия</string>
   <string name="appearance_clean_title">Очистить ссылку</string>

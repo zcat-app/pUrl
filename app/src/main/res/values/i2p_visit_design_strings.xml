@@ -11,7 +11,7 @@
     <string name="checklist_i2p_stop_blocked">Worker retirement or native route clearing could not be confirmed</string>
     <string name="checklist_i2p_stop_worker">Worker retirement: not yet confirmed</string>
     <string name="checklist_i2p_stop_native">Native route clearing: not yet confirmed</string>
-    <string name="i2p_visit_stop_note">Both are confirmed together; there is no separate worker or native report. Loading stays blocked until both are confirmed. “Check retirement again” appears only if confirmation is blocked.</string>
+    <string name="i2p_visit_stop_note">Both steps are confirmed together. There is no separate worker or native report. Loading stays blocked until both are confirmed. “Check retirement again” appears only if confirmation is blocked.</string>
     <string name="i2p_visit_start_after_retirement">Start becomes available after retirement and native route clearing are confirmed.</string>
     <string name="i2p_visit_blocked_title">Blocked</string>
     <string name="i2p_visit_blocked_body">Recovery is blocked until the stop is confirmed. Nothing is reloaded or replayed.</string>

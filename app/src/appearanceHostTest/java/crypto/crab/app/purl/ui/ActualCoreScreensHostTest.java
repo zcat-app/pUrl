@@ -31,7 +31,12 @@ public final class ActualCoreScreensHostTest {
     static void checkCleaningBindings(PurlActivity activity) {
         assertEquals(5, CleaningTestRows.childCountAfterTraversal(activity));
         CleaningTestRows.reveal(activity, 1).findViewById(R.id.parameter_name_add).performClick();
-        ((android.widget.ScrollView) activity.findViewById(R.id.cleaning_scroll)).scrollTo(0, 0);
+        // Traversal can hide navigation. Let the production anti-flicker window expire before returning to the top.
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(500));
+        final var scroll = (android.widget.ScrollView) activity.findViewById(R.id.cleaning_scroll);
+        scroll.scrollTo(0, 1); // ensure returning to the top emits the normal scroll event
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(500));
+        scroll.scrollTo(0, 0);
     }
 
     @Test public void realCoreBindingsRenderForBothSkinsAndModes() throws Exception {
@@ -101,7 +106,7 @@ public final class ActualCoreScreensHostTest {
         final View share = activity.findViewById(R.id.action_share), copy = activity.findViewById(R.id.action_copy), save = activity.findViewById(R.id.action_save);
         if (skin != Appearance.Skin.CLEAR || profile == 2) return; // Zorro has its own dock; the 900dp wide layout is a two-pane layout of its own
         assertNotNull(name, share); assertNotNull(name, copy); assertNotNull(name, save);
-        final boolean pinned = profile == 1 || profile == 3 || profile == 5;
+        final boolean pinned = profile == 1 || profile == 5; // compact320 keeps reachable actions in the scrolling card
         final View scroll = activity.findViewById(R.id.cleaning_scroll);
         final boolean inCard = isInside(scroll, share) && isInside(scroll, copy) && isInside(scroll, save);
         assertEquals(name + ": the three actions are in the scrolling result card exactly when text is not at its largest", !pinned, inCard);
@@ -119,7 +124,7 @@ public final class ActualCoreScreensHostTest {
      * its selected destination keeps its state. Structural host scroll only (real touch, insets and any flicker are runtime questions).
      */
     private static void assertDestinationsHideOnScroll(AppearanceActivity activity, View content, Appearance.Skin skin, String locale, int profile) {
-        if (skin != Appearance.Skin.CLEAR || !(profile == 1 || profile == 3 || profile == 5)) return;
+        if (skin != Appearance.Skin.CLEAR || !(profile == 1 || profile == 5)) return; // only the actual pinned layouts install this observer
         final String name = skin + "-" + locale + "-" + profile;
         final android.widget.ScrollView scroll = activity.findViewById(R.id.cleaning_scroll);
         final android.view.ViewGroup column = (android.view.ViewGroup) scroll.getParent();

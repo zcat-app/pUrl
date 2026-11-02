@@ -67,13 +67,9 @@
 
     <string name="error_empty_url">Introduce una URL.</string>
 
-    <string name="error_not_http">
-        Error: La URL debe ser dirección de protocolo http o https para poder ver la vista previa del sitio web.
-    </string>
+    <string name="error_not_http">Usa una URL HTTP o HTTPS para la vista previa.</string>
 
-    <string name="warning_not_http">
-        Advertencia: ¡La URL no es http o https!
-    </string>
+    <string name="warning_not_http">Esta URL no usa HTTP ni HTTPS.</string>
 
     <string name="purl_welcome">
         ¡Bienvenido a pURL!
@@ -83,17 +79,13 @@
         URL manual
     </string>
 
-    <string name="purl_guide">
-        Guía del usuario
-    </string>
+    <string name="purl_guide">Guía</string>
 
     <string name="purl_settings">
         Ajustes
     </string>
 
-    <string name="purl_about">
-        Acerca de
-    </string>
+    <string name="purl_about">Acerca de</string>
 
     <string name="purl_exit">
         Salir
@@ -113,113 +105,66 @@
     <string name="how_to_use">
         Cómo usar
     </string>
-    <string name="how_to_use_description">
-        La aplicación se puede activar de tres formas diferentes. La primera es desde el menú contextual cuando seleccionas el texto. Otra forma es a través de los botones para compartir, conocidos en los portales de noticias o las redes sociales. Por último, puedes simplemente ejecutar la aplicación y copiar y pegar el enlace que deseas modificar.
-    </string>
+    <string name="how_to_use_description">Selecciona texto y elige pURL en el menú de Android. O comparte un enlace con pURL. También puedes abrir la aplicación y pegar un enlace.</string>
 
     <string name="context_menu">
         1. Menú contextual
     </string>
-    <string name="context_menu_description">
-        Selecciona el texto que deseas ajustar. Cuando aparezca el menú contextual, selecciona la opción pURL-edit. El texto seleccionado se abrirá en la aplicación pURL para ajustarlo.
-        \n
-        Otra opción es seleccionar la opción pURL-cut para simplemente copiar la dirección URL modificada automáticamente en el portapapeles.
-    </string>
+    <string name="context_menu_description">Selecciona un enlace en Android. Elige pURL - edit para revisarlo en el editor. Elige pURL-cut para copiar el enlace limpiado automáticamente.</string>
     <string name="share_button">
         2. Botón Compartir
     </string>
-    <string name="share_button_description">
-        Cuando pulsas el botón Compartir en tu sitio web o aplicación favorita, aparece una ventana emergente con las aplicaciones recomendadas. Selecciona la aplicación pURL para abrir el enlace para realizar ajustes.
-    </string>
+    <string name="share_button_description">Pulsa Compartir en otra aplicación o sitio web. Elige pURL para editar el enlace.</string>
 
     <string name="manual_entry">
         3. Entrada manual
     </string>
-    <string name="manual_entry_description">
-        Si ninguna de las opciones anteriores está disponible, puedes copiar y pegar manualmente la URL en la aplicación.
-    </string>
+    <string name="manual_entry_description">También puedes copiar un enlace y pegarlo en pURL.</string>
 
     <!-- adjustment -->
     <string name="adjustment">
         Ajustes de parámetros
     </string>
-    <string name="adjustment_description">
-        Los ajustes de parámetros se pueden aplicar al texto seleccionado o al enlace compartido y se completarán previamente en la aplicación, o se pueden ingresar manualmente.
-    </string>
+    <string name="adjustment_description">Comparte o selecciona un enlace para rellenar el editor. También puedes introducirlo tú.</string>
 
     <string name="adjustment_tor">
         Conmutador TOR
     </string>
-    <string name="adjustment_tor_description">
-        Si el conmutador TOR está habilitado, todo el tráfico de la aplicación se redirige a través de la red TOR (consulte la página siguiente). TOR puede hacer que las vistas previas sean más lentas. En casos extremos, es posible que ni siquiera funcione, ya que algunos sitios web deciden bloquear el tráfico de la red TOR. Considere si necesita usar la protección TOR para la vista previa de la URL ajustada.
-    </string>
+    <string name="adjustment_tor_description">Elige Tor para la vista web. Puede ser más lento y algunos sitios lo bloquean. Las demás aplicaciones usan su propia conexión.</string>
 
     <string name="adjustment_detail">
         Detalle
     </string>
-    <string name="adjustment_detail_description">
-        La sección de detalles intenta recopilar todos los parámetros que se encuentran en la URL. Puede decidir qué parámetros desea conservar o cuáles desea eliminar. La consulta se puede editar al tocar el botón en la esquina superior derecha del widget de parámetros. Los parámetros eliminados se resaltan en color rojo, mientras que los parámetros conservados se resaltan en color verde.
-    </string>
+    <string name="adjustment_detail_description">Revisa cada parámetro. Elige qué conservar o eliminar. También puedes editar el enlace limpio. Los estados y colores muestran tus elecciones.</string>
 
     <string name="adjustment_preview">
         Vista previa
     </string>
-    <string name="adjustment_preview_description">
-        La vista previa le brinda la opción de verificar cómo se mostrará la nueva URL en el navegador sin los parámetros eliminados. Debería servir como una verificación de errores en el caso de que sea necesario mantener algunos parámetros. La vista previa se puede obtener a través de la red TOR, si está habilitada, para mantener elevada su privacidad.
-    </string>
+    <string name="adjustment_preview_description">Abre el enlace limpio para comprobar que funciona. Vuelve y conserva los parámetros necesarios que falten. Elige Tor antes de abrir si necesitas esa ruta.</string>
 
     <string name="adjustment_share">
     Compartir
     </string>
-    <string name="adjustment_share_description">
-    Si está satisfecho con su URL ajustada, puede pulsar el botón para compartir y enviar la URL ajustada allí sin parámetros innecesarios. Puede ser cualquier mensajería de texto o red social.
-    </string>
+    <string name="adjustment_share_description">Comparte el enlace limpio con otra aplicación, como un chat o una red social.</string>
 
     <!-- Diccionario -->
     <string name="dictionary">
     Diccionario
     </string>
 
-    <string name="dictionary_description">
-    Aquí presentamos un par de palabras que se usan en toda la aplicación, pero que pueden no ser tan comunes para el uso diario. Tómelo como una introducción simplificada. Si desea más información, le rogamos que busque más recursos educativos.
-    </string>
+    <string name="dictionary_description">Explicaciones breves de los términos de pURL. Consulta otros recursos para saber más.</string>
 
-    <string name="tor">
-        TOR (The Onion Router) es un software gratuito y de código abierto que permite la navegación
-        anónima por Internet mediante el enrutamiento del tráfico de Internet a través de una red
-        de nodos operados por voluntarios, llamados relés. Fue desarrollado originalmente por el
-        Laboratorio de Investigación Naval de EE.UU. en la década de 1990 y ahora es mantenido por
-        el Proyecto Tor.
-    </string>
+    <string name="tor">Tor enruta el tráfico por nodos de voluntarios. Es gratuito y de código abierto. Lo mantiene Tor Project. Surgió del trabajo del Laboratorio de Investigación Naval de EE. UU. en los años noventa.</string>
 
-    <string name="tor_2">
-        TOR se utiliza para mejorar la privacidad en Internet. Ten en cuenta que sólo se utiliza en
-        el ámbito de esta app (no fuera de la app, navegador, etc.).
-    </string>
+    <string name="tor_2">En pURL, Tor se aplica a los visores Tor. No enruta otras aplicaciones ni garantiza anonimato.</string>
 
-    <string name="url">
-        URL - Uniform Resource Locator, es una cadena de texto que especifica la ubicación de un
-        recurso en Internet. Es un tipo de Identificador Uniforme de Recursos (URI) y se utiliza para
-        recuperar recursos como páginas web, imágenes, vídeos y archivos.
-    </string>
+    <string name="url">Una URL (Uniform Resource Locator) indica dónde está un recurso. Es un tipo de URI. Puede apuntar a una página web, imagen, vídeo o archivo.</string>
 
-    <string name="url_2">
-        En el ámbito de la aplicación pURL, puedes imaginar la URL como la dirección del sitio web,
-        como https://example.com.
-    </string>
+    <string name="url_2">En pURL, una URL es una dirección web, como https://example.com.</string>
 
-    <string name="url_parameters">
-        Los parámetros URL, también conocidos como cadenas de consulta o parámetros de consulta URL,
-        son elementos insertados en una URL para proporcionar información y datos adicionales. Se
-        utilizan para filtrar y organizar el contenido, implementar el seguimiento o pasar datos
-        de una página a otra.
-    </string>
+    <string name="url_parameters">Los parámetros de URL añaden datos al enlace. Pueden filtrar u organizar contenido, rastrear actividad o pasar datos entre páginas.</string>
 
-    <string name="url_parameters_2">
-        Los parámetros pueden ser algunas veces necesarios de mantener. Puede especificar el
-        contenido, que debe ser mostrado a usted, como el id del video en YouTube, o categoría en
-        la tienda online. No todos los parámetros son malos. Con pURL puedes elegir cuál quieres usar.
-    </string>
+    <string name="url_parameters_2">Algunos parámetros son necesarios, como el ID de un vídeo de YouTube o una categoría de tienda. No todos rastrean. En pURL eliges qué conservar.</string>
 
     <!-- ABOUT -->
     <string name="app_version">
@@ -234,59 +179,28 @@
         Contacto
     </string>
 
-    <string name="app_description">
-        pURL es una sencilla aplicación que te permite eliminar parámetros de cadenas de consulta
-        de la URL. Los parámetros de cadena de consulta podrían servir como herramienta de
-        vigilancia para rastrearte a ti o a tus amigos en Internet. pURL te da la opción de decidir
-        qué parámetros quieres eliminar.
-    </string>
+    <string name="app_description">Elimina parámetros no deseados de los enlaces. Algunos pueden rastrearte a ti o a sus destinatarios. Tú eliges qué conservar.</string>
 
     <string name="our_apps">
         Nuestras apps
     </string>
 
-    <string name="ad_zcat_desc">
-        zCat: ¡la guía definitiva sobre Zcash! Mantente actualizado con datos de mercado en tiempo real, información sobre blockchain y las últimas noticias sobre ciberseguridad. Disfruta de una mayor privacidad gracias a la compatibilidad con la red Tor y la localización multilingüe. ¡Descarga zCat hoy!
-    </string>
-    <string name="ad_btc_maxi_desc">
-        Descubre el compañero perfecto de Bitcoin con nuestra aplicación repleta de funciones. Obtén una ventaja con datos de mercado en tiempo real, noticias de última hora, publicaciones de Reddit, métricas de red y estadísticas completas, ¡todo al alcance de tu mano!
-    </string>
-    <string name="ad_defi_overview_desc">
-        Prueba nuestra app de criptomonedas. En ella encontrarás descripciones de proyectos, estadísticas diarias, agregador de noticias, gestor de carteras y mucho más.\n\nInicia tu viaje en cripto con DeFi Overview.
-    </string>
-    <string name="ad_taprot_desc">
-        Taprot: ¡Aproveche el Tarot! Lecturas y percepciones diarias - Descubrir. Reflexione. Transforme. Embárquese en un viaje hacia el autoconocimiento con Taprot, su aplicación definitiva para la lectura de las cartas del tarot. Amor, finanzas o carrera, Taprot le tiene cubierto.
-    </string>
-    <string name="ad_witcher_desc">
-        Witcher Fan es el agregador de información del universo The Witcher. Obtén las noticias más recientes, información general sobre productos relacionados como películas, libros, cómics, juegos o coleccionables. Mantente al día con nuestra aplicación, Witcher Fan.
-    </string>
+    <string name="ad_zcat_desc">Datos del mercado de Zcash, información de blockchain y noticias de ciberseguridad. Incluye Tor y varios idiomas.</string>
+    <string name="ad_btc_maxi_desc">Datos del mercado de Bitcoin, noticias y publicaciones de Reddit. Consulta métricas de la red y estadísticas.</string>
+    <string name="ad_defi_overview_desc">Explora proyectos cripto, estadísticas diarias y noticias. Gestiona tu cartera con DeFi Overview.</string>
+    <string name="ad_taprot_desc">Lecturas diarias de tarot para reflexionar sobre amor, finanzas y carrera.</string>
+    <string name="ad_witcher_desc">Noticias del universo The Witcher. Explora películas, libros, cómics, juegos y coleccionables.</string>
 
     <!--  Settings  -->
-    <string name="enable_tor_description">
-        Si el interruptor TOR está habilitado, todo el tráfico de la aplicación se redirige a través
-        de la red TOR. TOR puede hacer que las previsualizaciones sean más lentas y en casos extremos
-        puede que ni siquiera funcione, ya que algunos sitios web deciden bloquear el tráfico de la red TOR.
-        Ten en cuenta que sólo se utiliza en el ámbito de esta aplicación (no fuera de la aplicación,
-        como el navegador, etc.).
-    </string>
+    <string name="enable_tor_description">Usa Tor por defecto para las vistas previas. Puede ser más lento. Algunos sitios bloquean Tor. No cambia otras apps.</string>
 
-    <string name="enable_javascript">
-        Habilitar JavaScript
-    </string>
-    <string name="enable_javascript_description">
-        Si está activado, la vista previa de la URL ajustada cargará el sitio web con JavaScript
-        permitido. JavaScript proporciona funcionalidad a los sitios web y muchos sitios web modernos
-        no pueden funcionar sin él y no se cargarán sin él en absoluto. Por otro lado, JavaScript
-        podría utilizarse para introducir malware no deseado en su dispositivo si es explotado por
-        algún actor de amenazas.
-    </string>
+    <string name="enable_javascript">JavaScript</string>
+    <string name="enable_javascript_description">Permite scripts en las vistas previas. Algunos sitios los necesitan. Los scripts maliciosos pueden dañar el dispositivo.</string>
 
     <string name="language">
         Idioma
     </string>
-    <string name="language_description">
-        El idioma seleccionado se establece para toda la app y las funciones relacionadas de la app.
-    </string>
+    <string name="language_description">Se aplica a toda la app.</string>
 
     <string name="czech">
         Checo
@@ -315,12 +229,8 @@
     </string>
 
     <!--    -->
-    <string name="no_url_found">
-        ¡No se encontró ninguna URL!
-    </string>
-    <string name="not_valid_url">
-        ¡URL no válida! ¡No empieza por http ni https!
-    </string>
+    <string name="no_url_found">No se encontró ninguna URL.</string>
+    <string name="not_valid_url">Usa una URL que empiece por http o https.</string>
 
     <string name="purl_address_book">
         Libreta de direcciones
@@ -360,9 +270,7 @@
         Visitar
     </string>
 
-    <string name="address_remove_label">
-        ¿Realmente desea eliminar el registro seleccionado: \n%1$s?
-    </string>
+    <string name="address_remove_label">¿Eliminar este enlace guardado?\n%1$s</string>
     <string name="address_dialog_remove">
         Eliminar URL
     </string>
@@ -381,12 +289,8 @@
     <string name="no_topic">
         Sin tema
     </string>
-    <string name="error_add_empty_name">
-        Error: El nombre no puede estar vacío.
-    </string>
-    <string name="error_add_empty_url">
-        Error: La URL no puede estar vacía.
-    </string>
+    <string name="error_add_empty_name">Introduce un nombre.</string>
+    <string name="error_add_empty_url">Introduce una URL.</string>
     <string name="error_add_not_valid_url">Error: Introduce una URL HTTP o HTTPS válida con un host.</string>
 
     <string name="add_address_record">
@@ -474,23 +378,15 @@
         Ten tu navegación bajo control.
     </string>
     <string name="import_mht_intro">Abre una copia MHT/MHTML o un archivo HTML independiente. Los scripts siguen desactivados y no se descargan recursos ausentes.</string>
-    <string name="dialog_add_info">
-        Seleccione una acción que desee realizar.
-    </string>
+    <string name="dialog_add_info">Elige una acción.</string>
 
     <string name="safe_browsing">
         Navegación segura
     </string>
-    <string name="enable_safe_browsing">
-        Habilitar Navegación segura
-    </string>
-    <string name="safe_browsing_description">
-        La Navegación segura de Google verifica las URL para proteger a los usuarios de sitios web potencialmente inseguros. Cuando se activa, la aplicación muestra una advertencia y recibe un error de red.
-    </string>
+    <string name="enable_safe_browsing">Navegación segura</string>
+    <string name="safe_browsing_description">Google Safe Browsing avisa de sitios inseguros. Puede bloquear la página.</string>
 
-    <string name="ad_symbol_swap_desc">
-        Cambia caracteres comunes del alfabeto latino por símbolos unicode exóticos de aspecto similar. Sigue siendo legible para los humanos pero no para los algoritmos. Haz que la IA se confunda mientras sea posible.
-    </string>
+    <string name="ad_symbol_swap_desc">Sustituye letras latinas por símbolos Unicode de aspecto similar.</string>
 
     <string name="request_body_inspection_unavailable">No se pueden inspeccionar los cuerpos de las solicitudes cuando JavaScript está desactivado.</string>
 
@@ -597,15 +493,15 @@
     <string name="transfer_preview_notice">Solo se añaden los marcadores nuevos seleccionados. Se excluyen los guardados, conflictos, duplicados, grupos ambiguos y filas inválidas. Los campos desconocidos se ignoran y no se conservan. Seleccione al menos un marcador nuevo.</string>
     <string name="transfer_export_ready">La exportación JSON completa está lista. Elija un documento nuevo. Un fallo del proveedor puede dejar un archivo nuevo incompleto.</string>
     <string name="transfer_export_legacy">La exportación completa contiene valores antiguos de URL o nombre que no se pueden importar como marcadores nuevos. Se conservan sin cambios. Elija un documento nuevo; un fallo puede dejar un archivo incompleto.</string>
-    <string name="transfer_finishing">Finalizando la transacción autorizada. Puede completarse si sale de esta pantalla. No se reintentará automáticamente.</string>
-    <string name="transfer_lost">Se perdió el estado anterior. Una importación autorizada puede haberse guardado. Revise la libreta o elija otro archivo; no se repite la transferencia.</string>
+    <string name="transfer_finishing">Finalizando la importación que confirmaste. Puede terminar después de salir de esta pantalla. Sin reintentos automáticos.</string>
+    <string name="transfer_lost">Se perdió el estado de la transferencia anterior. Una importación confirmada puede estar guardada. Revisa Guardados o elige otro archivo. No se repite la transferencia.</string>
     <string name="transfer_reconfirm">La libreta cambió. No se añadió nada del lote seleccionado. Revise el resultado actualizado y confirme de nuevo.</string>
     <string name="transfer_cancelled">Cancelado antes de aplicar. No se cambió ningún marcador.</string>
     <string name="transfer_working">Procesando… Puede cancelar antes de aplicar.</string>
     <string name="transfer_slow">El proveedor tarda más de 30 segundos. Puede cancelar. La transferencia puede seguir ocupada hasta que responda.</string>
     <string name="transfer_busy">Otra transferencia está finalizando o esperando al proveedor. Inténtelo cuando termine.</string>
     <string name="transfer_format_failure">La transferencia completa no es compatible, está mal formada o supera los límites. No se importó nada ni se escribió en el destino de exportación.</string>
-    <string name="transfer_storage_failure">El almacenamiento de la libreta no está disponible. No se añadió el lote seleccionado. Este mensaje no determina el resultado de una confirmación anterior perdida.</string>
+    <string name="transfer_storage_failure">El almacenamiento de enlaces no está disponible. No se añadió la importación seleccionada. Esto no indica si terminó una importación anterior.</string>
     <string name="transfer_provider_failure">Falló la transferencia del documento. No se aplicó la importación; una exportación fallida puede dejar un archivo nuevo incompleto.</string>
     <string name="transfer_export_success">Se exportaron todos los marcadores y el documento se cerró correctamente.</string>
     <string name="transfer_import_success">Se importaron %1$d marcadores nuevos.</string>
@@ -641,7 +537,7 @@
     <string name="onion_route_open">Abrir</string>
     <string name="viewer_route_conflict">La conexión del visor está ocupada o cerrándose. Cierra los demás visores abiertos y vuelve a intentar la conexión aquí. La página permanece bloqueada.</string>
     <string name="screen_capture_title">Proteger contenido de pantalla</string>
-    <string name="screen_capture_description">Solicita protección de pURL contra capturas, grabaciones, pantalla compartida y nuevas vistas de aplicaciones recientes. El soporte varía según el dispositivo. Desactive para herramientas de captura/OCR o asistencia remota. El texto de accesibilidad y las apps externas siguen accesibles. No impide cámaras ni dispositivos comprometidos y no borra capturas anteriores. Copiar, Compartir y Exportar siguen disponibles.</string>
+    <string name="screen_capture_description">Ayuda a bloquear capturas, grabaciones, pantalla compartida y nuevas vistas de pURL. El soporte depende del dispositivo. Los menús de selección web pueden aparecer en capturas, grabaciones y al compartir pantalla.\nLos lectores y el texto de accesibilidad siguen disponibles. La protección no abarca aplicaciones externas. Copiar, Compartir y Exportar siguen funcionando.\nDesactiva para capturas, OCR o asistencia remota. No protege contra cámaras ni dispositivos comprometidos, ni borra capturas anteriores.</string>
     <string name="screen_capture_saving">Guardando protección de pantalla…</string>
     <string name="screen_capture_save_failed">No se pudo guardar la protección de pantalla. La configuración anterior sigue activa.</string>
     <string name="screen_capture_load_failed">No se pudo leer la protección de pantalla. La protección está activada hasta que guarde otra opción.</string>
@@ -701,11 +597,11 @@
     <string name="sharing_effective_title">Direcciones efectivas antes de guardar</string>
     <string name="sharing_effective_pair">Buzón: %1$s\nHost y puerto del buzón: %2$s\nRepetidor de archivos: %3$s</string>
     <string name="sharing_matching_help">Con servidores personalizados, ambas personas deben configurar por separado el mismo buzón y un repetidor de archivos coincidente antes de introducir el código Wormhole. El código no contiene ajustes de servidores. No se descubre ni se elige otro servidor como alternativa.</string>
-    <string name="sharing_roles_help">El buzón intercambia mensajes de sesión por WSS y debe usar TLS 1.2 o posterior, verificando el certificado y el nombre del host con la confianza del sistema Android. Un servidor propio necesita un certificado de confianza adecuado; no se aceptan certificados autofirmados ni autoridades instaladas por el usuario o personalizadas. El repetidor transporta datos de archivos autenticados y cifrados de extremo a extremo por TCP; no tiene TLS externo ni certificado del repetidor. Las direcciones onion requieren Tor. Las direcciones I2P no están disponibles para este flujo.</string>
+    <string name="sharing_roles_help">El buzón intercambia mensajes de sesión por WSS. Requiere TLS 1.2 o posterior. La confianza del sistema Android verifica el certificado y el nombre del host.\nLos servidores propios necesitan un certificado de confianza. No se aceptan certificados autofirmados ni autoridades instaladas por el usuario o personalizadas.\nEl repetidor transmite datos de archivos autenticados y cifrados de extremo a extremo por TCP. No tiene TLS externo ni certificado del repetidor.\nLos destinos onion requieren Tor. Los destinos I2P no están disponibles aquí.</string>
     <string name="sharing_privacy_help">Los operadores pueden observar las IP de conexión, los tiempos, el volumen de tráfico y los metadatos del encuentro. Tor no garantiza anonimato. Los ajustes de servidores no garantizan la seguridad del contenido.</string>
-    <string name="sharing_local_notice">Los cambios solo se aplican a futuras operaciones explícitas. Editar, guardar y restaurar no conectan, no inician Tor ni crean un código.</string>
-    <string name="sharing_save">Guardar ambos servidores</string>
-    <string name="sharing_restore">Restaurar servidores oficiales</string>
+    <string name="sharing_local_notice">Los cambios solo afectan a las acciones que inicies después. Editar o guardar ajustes no conecta, no inicia Tor ni crea un código.</string>
+    <string name="sharing_save">Guardar</string>
+    <string name="sharing_restore">Usar oficiales</string>
     <string name="sharing_loading">Cargando servidores guardados…</string>
     <string name="sharing_saving">Guardando ambos servidores…</string>
     <string name="sharing_saved">Servidores guardados. Las operaciones actuales conservan los servidores que capturaron antes.</string>
@@ -719,7 +615,7 @@
     <string name="sharing_port_invalid">Introduzca un puerto numérico del repetidor entre 1 y 65535.</string>
     <string name="sharing_i2p_unavailable">Los destinos I2P no están disponibles para el envío en directo por Direct/Tor.</string>
     <string name="sharing_draft_notice">Borrador sin guardar. Guardar aplica ambos servidores solo a futuras operaciones explícitas.</string>
-    <string name="sharing_save_pending">Todavía se está completando un guardado anterior. Puedes editar este borrador; Guardar y Restaurar estarán disponibles cuando termine.</string>
+    <string name="sharing_save_pending">Un guardado anterior sigue en curso. Puedes editar este borrador. Guardar y Usar oficiales estarán disponibles cuando termine.</string>
 
     <!-- P-046 fixed I2P viewer. -->
     <string name="i2p_visit_title">Visita I2P</string>

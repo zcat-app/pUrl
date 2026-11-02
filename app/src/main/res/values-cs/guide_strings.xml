@@ -54,7 +54,7 @@
     <string name="guide_e3_s1_d">Přidejte ji do adresáře nebo stáhněte archiv MHT.</string>
     <string name="guide_e3_s2_t">Snímky zůstanou offline</string>
     <string name="guide_e3_s2_d">Skripty, formuláře i online zdroje jsou blokované. Archivy mohou obsahovat citlivé informace.</string>
-    <string name="guide_e3_s3_t">Ponechat, nebo smazat</string>
+    <string name="guide_e3_s3_t">Uchovat, nebo odstranit</string>
     <string name="guide_e3_s3_d">Importovaný obsah čeká na vaše rozhodnutí. Nic se neskenuje na malware.</string>
     <string name="guide_e3_s4_t">Odkazy otevírejte záměrně</string>
     <string name="guide_e3_s4_d">Odkaz ze snímku se otevře online, až když potvrdíte cíl a trasu.</string>
@@ -66,7 +66,7 @@
     <string name="guide_e4_s3_t">Servery vidí metadata</string>
     <string name="guide_e4_s3_d">Provozovatelé serverů vidí IP adresy, časy a velikosti. Tor nezaručuje anonymitu.</string>
     <string name="guide_e4_s4_t">Potvrzeno neznamená uloženo</string>
-    <string name="guide_e4_s4_d">Potvrzení od protějšku se týká jen přenesených bajtů, ne uložení, skenování ani Ponechat.</string>
+    <string name="guide_e4_s4_d">Potvrzení od protějšku se týká jen přenesených bajtů, ne uložení, skenování ani Uchovat.</string>
     <string name="guide_dict_params">3. Parametry URL</string>
     <string name="guide_page_name_b3">Ukládání, knihovna a živé sdílení</string>
     <string name="guide_next_topic_b3">ukládání a sdílení</string>
@@ -80,17 +80,17 @@
     <string name="guide_dict_tor_note">Tor nezaručuje anonymitu. V pURL přes něj jdou požadavky stránek v prohlížeči s Torem; některé mechanismy prohlížeče, například nápovědy DNS, mohou použít překladač Androidu mimo něj.</string>
     <string name="guide_android_example_caption">Příklad nabídky Androidu. Vzhled a pořadí závisí na Androidu a zdrojové aplikaci.</string>
     <string name="guide_i2p_t">Použití I2P</string>
-    <string name="guide_i2p_d">Otevřete podporovaný odkaz .i2p a potvrďte cíl a omezení. Používejte neměřené připojení a nechte pURL v popředí. Zvolte %1$s, počkejte na připravenost trasy a zvolte %2$s. Zastavení, přechod na pozadí či změna sítě relaci ukončí. Návrat ji znovu nespustí ani nenačte: znovu výslovně zvolte %1$s a %2$s.</string>
+    <string name="guide_i2p_d">Otevřete podporovaný odkaz .i2p a potvrďte cíl a omezení.\nPoužívejte neměřené připojení a nechte pURL v popředí.\nZvolte %1$s, počkejte na připravenost trasy a zvolte %2$s.\nZastavení, přechod na pozadí či změna sítě relaci ukončí.\nNávrat ji znovu nespustí ani nenačte: znovu výslovně zvolte %1$s a %2$s.</string>
     <string name="guide_names_t">Důvěra ve čitelné jméno</string>
-    <string name="guide_names_d">Úplná adresa .b32.i2p určuje Destination. Čitelné jméno .i2p potřebuje místní mapování, kterému důvěřujete. V Nastavení otevřete důvěryhodná jména I2P, zadejte celou Destination a její zdroj a před přijetím vše zkontrolujte. Upravit připraví změny; Nahradit ukáže starou i novou identitu. Zrušit nic neuloží. Záložka není důvěryhodné mapování. Při prvním nastavení lze seznam ponechat prázdný; tím žádné čitelné jméno nezíská důvěru.</string>
+    <string name="guide_names_d">Úplná adresa .b32.i2p určuje Destination.\nČitelné jméno .i2p potřebuje místní mapování, kterému důvěřujete.\nV Nastavení otevřete důvěryhodná jména I2P, zadejte celou Destination a její zdroj a před přijetím vše zkontrolujte.\nUpravit připraví změny; Nahradit ukáže starou i novou identitu.\nZrušit nic neuloží.\nZáložka není důvěryhodné mapování.\nPři prvním nastavení lze seznam ponechat prázdný; tím žádné čitelné jméno nezíská důvěru.</string>
     <string name="guide_debug_t">Kontrola a ladění</string>
-    <string name="guide_debug_d">Otevřete kontrolu požadavků a odpovědí. V prohlížeči zapněte ladění pro pozastavení zachycených požadavků. %1$s pustí jeden čekající požadavek; %2$s jej odmítne; %3$s uvolní frontu a ukončí čekání. Před akcí čtěte podrobnosti požadavku. %4$s zruší starou práci a povolí nový GET stránky. Zahození odpovědi nevrátí již odeslaná data. Kopie konzole může obsahovat soukromé adresy.</string>
+    <string name="guide_debug_d">Otevřete kontrolu požadavků a odpovědí.\nV prohlížeči zapněte ladění pro pozastavení zachycených požadavků. %1$s pustí jeden čekající požadavek; %2$s jej odmítne; %3$s uvolní frontu a ukončí čekání.\nPřed akcí čtěte podrobnosti požadavku. %4$s zruší starou práci a povolí nový GET stránky.\nZahození odpovědi nevrátí již odeslaná data.\nKopie konzole může obsahovat soukromé adresy.</string>
     <string name="guide_forms_t">Skripty a formuláře</string>
-    <string name="guide_forms_d">Volbu JavaScriptu otevřete ovládacím prvkem v prohlížeči. S vypnutými skripty vyžaduje nativní odeslání formuláře zvláštní souhlas. Změna nastavení formulář znovu neodešle. Úplné varování najdete v podrobnostech sítě: DNS a některé mechanismy systému či prohlížeče mohou obejít Tor nebo I2P.</string>
+    <string name="guide_forms_d">Volbu JavaScriptu otevřete ovládacím prvkem v prohlížeči.\nS vypnutými skripty vyžaduje nativní odeslání formuláře zvláštní souhlas.\nZměna nastavení formulář znovu neodešle.\nÚplné varování najdete v podrobnostech sítě: DNS a některé mechanismy systému či prohlížeče mohou obejít Tor nebo I2P.</string>
     <string name="guide_archive_t">Uložení a otevření archivu</string>
-    <string name="guide_archive_d">V prohlížeči otevřete Uložit, zvolte archiv MHT, je-li dostupný, a vyberte výstupní soubor. MHT či podporovaný HTML soubor znovu otevřete přes vstup pro archiv. Zůstává místní: skripty, formuláře i síťové zdroje jsou blokovány. Podrobnosti vysvětlují omezení; Odkazy ukazují nalezené cíle. Otevření online potřebuje nové potvrzení cíle a trasy. Otevřít vybere jiný soubor; Načíst znovu zobrazí současný snímek. Archiv může obsahovat citlivá data.</string>
+    <string name="guide_archive_d">V prohlížeči otevřete Uložit, zvolte archiv MHT, je-li dostupný, a vyberte výstupní soubor.\nMHT či podporovaný HTML soubor znovu otevřete přes vstup pro archiv.\nZůstává místní: skripty, formuláře i síťové zdroje jsou blokovány.\nPodrobnosti vysvětlují omezení; Odkazy ukazují nalezené cíle.\nOtevření online potřebuje nové potvrzení cíle a trasy.\nOtevřít vybere jiný soubor; Načíst znovu zobrazí současný snímek.\nArchiv může obsahovat citlivá data.</string>
     <string name="guide_library_t">Uložení příspěvku do knihovny</string>
-    <string name="guide_library_d">Importujte uložený soubor HTML či MHT do soukromé knihovny. Zkontrolujte získaný text a obrázky a vyberte, co ponechat. Přímý výběr z živé stránky nyní není dostupný. Nativní náhled a původní zdroj jsou různé pohledy; zdroj je původní, nedůvěryhodný obsah. Ponechat uloží výběr; Smazat jej odstraní. Nic se nekontroluje na malware. Otevření odkazu online stále vyžaduje potvrzení.</string>
+    <string name="guide_library_d">Importujte uložený soubor HTML či MHT do soukromé knihovny.\nZkontrolujte získaný text a obrázky a vyberte, co ponechat.\nPřímý výběr z živé stránky nyní není dostupný.\nNativní náhled a původní zdroj jsou různé pohledy; zdroj je původní, nedůvěryhodný obsah.\nUchovat uloží výběr. Odstranit jej odstraní.\nNic se nekontroluje na malware.\nOtevření odkazu online stále vyžaduje potvrzení.</string>
     <string name="guide_saved_t">Uložené odkazy a přenos</string>
     <string name="guide_saved_d">Vyčištěný odkaz uložte mezi Uložené; tam lze změnit jméno, adresu i poznámky. Import a Export přenášejí záložky, nikoli důvěryhodná jména I2P. Před přijetím import zkontrolujte; zrušení nic nezmění. Export může odhalit uložené adresy a poznámky.</string>
     <string name="guide_route_example_cd">Příklad tras: Přímé spojení, Tor a I2P. Podporovaná adresa .i2p určuje trasu I2P.</string>
@@ -98,5 +98,5 @@
     <string name="guide_dict_tor_intro">Tor přenáší požadavky stránek tohoto prohlížeče přes síť prostředníků. Podporuje webové cíle i onion.</string>
     <string name="guide_dict_tor_scope">Nesměruje jiné aplikace. Tor zvolte před otevřením a počkejte na připravenost. Připravená trasa neznamená bezpečnou či pravou stránku.</string>
     <string name="guide_i2p_debug_t">Ladění I2P a limity</string>
-    <string name="guide_i2p_debug_d">Ladění zapněte před prací, kterou chcete zkoumat. Platí jen pro nové požadavky; starší nepozastaví ani nenačte stránku znovu. Limity spojení a relace I2P běží i při kontrole. Zbývající čas je údaj, ne slib: server může spojení ukončit dříve. Čekání samo nic neodešle. %1$s po vypršení znovu nepřipojí ani neodešle data. Chybějící časové údaje či kapacita mohou kontrolu odmítnout.</string>
+    <string name="guide_i2p_debug_d">Ladění zapněte před prací, kterou chcete zkoumat.\nPlatí jen pro nové požadavky; starší nepozastaví ani nenačte stránku znovu.\nLimity spojení a relace I2P běží i při kontrole.\nZbývající čas je údaj, ne slib: server může spojení ukončit dříve.\nČekání samo nic neodešle. %1$s po vypršení znovu nepřipojí ani neodešle data.\nChybějící časové údaje či kapacita mohou kontrolu odmítnout.</string>
 </resources>

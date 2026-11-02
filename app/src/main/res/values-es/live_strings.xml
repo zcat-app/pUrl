@@ -2,7 +2,7 @@
 <resources>
     <string name="live_send">Enviar en vivo</string>
     <string name="live_receive">Recibir en vivo</string>
-    <string name="live_notice">Ambos participantes deben permanecer activos. Cualquiera con el código privado puede acceder; no demuestra la identidad personal. Sin reintentos automáticos.</string>
+    <string name="live_notice">Ambos participantes deben seguir activos. Cualquiera con el código privado puede acceder a la transferencia. El código no demuestra la identidad. Sin reintentos automáticos.</string>
     <string name="live_server_notice">El buzón usa TLS de confianza del sistema. El relé de archivos usa el protocolo cifrado Wormhole sin certificado TLS exterior. Los participantes deben configurar por separado los mismos servidores personalizados.</string>
     <string name="live_servers">Buzón: %1$s\nRelé de archivos: %2$s:%3$d</string>
     <string name="live_tor">Tor</string>
@@ -22,8 +22,8 @@
     <string name="live_progress">%1$d / %2$d bytes</string>
     <string name="live_expiry">Caduca en %1$d segundos</string>
     <string name="live_ack">Transporte confirmado. El otro participante confirmó los bytes transportados; no demuestra guardado, análisis ni conservación.</string>
-    <string name="live_received">Recibido localmente. Se verificaron los bytes almacenados y su cierre y confirmación de escritura.</string>
-    <string name="live_failed">La operación terminó sin admisión correcta. Inicie de nuevo explícitamente con un código nuevo.</string>
+    <string name="live_received">Recibido en este dispositivo. Se verificaron los datos guardados y la confirmación del almacenamiento completo.</string>
+    <string name="live_failed">La transferencia no terminó correctamente. Puede que ya se hayan transferido datos. Empieza de nuevo con un código nuevo.</string>
     <string name="live_opaque">Archivo opaco. Sin analizar. Sin vista previa, extracción, instalación ni conservación en la biblioteca.</string>
     <string name="live_save">Guardar en Descargas…</string>
     <string name="live_saved">La copia externa nueva se escribió y cerró correctamente.</string>

@@ -507,6 +507,15 @@ This is not broad product coverage.
 
 ## Code conventions
 
+- Use short, clear UI copy on every screen, dialog, menu and error in all four
+  languages. Follow the [NASA Glenn interface-writing guidance](https://nasa.github.io/content-guide/technical-and-interface-writing/):
+  familiar words, direct verbs, one idea per sentence and one action per step.
+  Keep action labels brief; prefer one word when the context makes it clear.
+  Explain what the user needs now. Remove repetition and unnecessary paragraphs.
+  Keep required warnings and meaningful distinctions. Use existing Details views
+  where the contract allows; do not hide mandatory information or invent new
+  controls just to shorten text. A long existing sentence is not a requirement.
+  Preserve placeholders, data, links and verbatim third-party licence text.
 - Keep Java 25 and the existing plain Activity/XML style: `findViewById`, static
   helpers, and the existing `var` / `final var` conventions. Match nearby code;
   avoid introducing Kotlin, DI, ViewBinding, fragments, or ViewModels incidentally.

@@ -541,7 +541,23 @@ public final class ActualCleaningHostTest {
                 for (int line = 0; line < layout.getLineCount(); line++)
                     assertEquals(name + ": " + id + " line " + line + " is ellipsized: " + text.getText(), 0, layout.getEllipsisCount(line));
                 final int needed = layout.getHeight() + text.getCompoundPaddingTop() + text.getCompoundPaddingBottom();
-                assertTrue(name + ": " + id + " clips its text (" + needed + " > " + view.getHeight() + "): " + text.getText(), view.getHeight() >= needed - 1);
+                if (text.getId() == R.id.original_view && text instanceof UrlTextView && text.getMaxLines() >= 2 && text.getMaxLines() <= 5 && needed > view.getHeight()) {
+                    // P-054 bounds long URLs to whole lines and lets the user scroll within the field.
+                    assertTrue(name + ": URL viewport keeps a whole line", view.getHeight() >= text.getLineHeight() + text.getCompoundPaddingTop() + text.getCompoundPaddingBottom());
+                    final String exact = text.getText().toString();
+                    final int previousScroll = text.getScrollY();
+                    assertTrue(name + ": original URL stays selectable", text.isTextSelectable());
+                    assertNotNull(name + ": original URL has movement support", text.getMovementMethod());
+                    assertEquals(name + ": complete URL remains in Layout", text.length(), layout.getLineEnd(layout.getLineCount() - 1));
+                    text.scrollTo(0, 0);
+                    assertTrue(name + ": original URL has an internal vertical range", text.canScrollVertically(1));
+                    text.scrollTo(0, needed - view.getHeight());
+                    assertTrue(name + ": URL can scroll to its final line", text.getScrollY() + view.getHeight() - text.getCompoundPaddingBottom() >= layout.getLineBottom(layout.getLineCount() - 1));
+                    assertEquals(name + ": scrolling keeps the complete URL", exact, text.getText().toString());
+                    text.scrollTo(0, previousScroll);
+                } else {
+                    assertTrue(name + ": " + id + " clips its text (" + needed + " > " + view.getHeight() + "): " + text.getText(), view.getHeight() >= needed - 1);
+                }
                 final int available = view.getWidth() - text.getCompoundPaddingLeft() - text.getCompoundPaddingRight();
                 for (int line = 0; line < layout.getLineCount(); line++)
                     assertTrue(name + ": " + id + " line " + line + " is wider than its box (" + layout.getLineMax(line) + " > " + available + ")",

@@ -8,7 +8,7 @@
   <string name="library_item_title">%1$s č. %2$d</string>
   <string name="library_pending_item">Čekající obsah</string>
     <string name="library_choice_title">Co má pURL ponechat?</string>
-    <string name="library_choose_post_desc">Vyberte text a obrázky; pURL z výběru sestaví čistý příspěvek.</string>
+    <string name="library_choose_post_desc">Vyberte text a obrázky. pURL z výběru sestaví čistý příspěvek.</string>
     <string name="library_choose_raw_desc">Uchová celý archiv včetně skrytých nebo citlivých dat.</string>
     <string name="library_title_imported">Importovaný soubor</string>
     <string name="library_sub_pending">Čeká · %1$s</string>

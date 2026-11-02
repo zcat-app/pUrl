@@ -67,13 +67,9 @@
 
     <string name="error_empty_url">Enter a URL.</string>
 
-    <string name="error_not_http">
-        Error: The URL must be an address of http or https protocol to be able to see the preview of the website.
-    </string>
+    <string name="error_not_http">Use an HTTP or HTTPS URL for the preview.</string>
 
-    <string name="warning_not_http">
-        Warning: URL is not http or https!
-    </string>
+    <string name="warning_not_http">This URL does not use HTTP or HTTPS.</string>
 
     <string name="purl_welcome">
         Welcome to pURL!
@@ -83,17 +79,13 @@
         Manual URL
     </string>
 
-    <string name="purl_guide">
-        User Guide
-    </string>
+    <string name="purl_guide">Guide</string>
 
     <string name="purl_settings">
         Settings
     </string>
 
-    <string name="purl_about">
-        About
-    </string>
+    <string name="purl_about">About</string>
 
     <string name="purl_exit">
         Exit
@@ -113,111 +105,66 @@
     <string name="how_to_use">
         How To Use
     </string>
-    <string name="how_to_use_description">
-        The application can be triggered in three different ways. The first is from the contextual menu when you select the text. Another way is via share buttons, known from news portals or social media. Lastly, you can just run the application and copy and paste the link that you would like to modify.
-    </string>
+    <string name="how_to_use_description">Select text and choose pURL in the Android menu. Or share a link to pURL. You can also open the app and paste a link.</string>
 
     <string name="context_menu">
         1. Context Menu
     </string>
-    <string name="context_menu_description">
-        Select the text which you want to adjust. When the contextual menu pops up, select the pURL - edit option. The selected text will open in the pURL app for adjustment.
-        \n
-        Another option is to select the pURL-cut option to simply copy the automatically modified URL address into the clipboard.
-    </string>
+    <string name="context_menu_description">Select a link in Android. Choose pURL - edit to review it in the editor. Choose pURL-cut to copy the automatically cleaned link.</string>
     <string name="share_button">
         2. Share Button
     </string>
-    <string name="share_button_description">
-        When you tap on the share button on your favorite website or application, the pop-up with recommended applications occurs. Select the pURL application to open the link for adjustment.
-    </string>
+    <string name="share_button_description">Tap Share in another app or website. Choose pURL to edit the link.</string>
 
     <string name="manual_entry">
         3. Manual Entry
     </string>
-    <string name="manual_entry_description">
-        If none of the previous options is available, you can manually copy and paste the URL into the app.
-    </string>
+    <string name="manual_entry_description">You can also copy a link and paste it into pURL.</string>
 
     <!-- adjustment -->
     <string name="adjustment">
         Parameters adjustments
     </string>
-    <string name="adjustment_description">
-        The adjustments of parameters can be applied to the selected text or shared link and will be prefilled in the application, or it might be manually entered.
-    </string>
+    <string name="adjustment_description">Share or select a link to fill the editor. You can also enter it yourself.</string>
 
     <string name="adjustment_tor">
         TOR switch
     </string>
-    <string name="adjustment_tor_description">
-        If the TOR switch is enabled, all traffic of the application is redirected through the TOR network (see next page). TOR might make previews slower. In extreme cases, it might not even work since some websites decide to block the TOR network traffic. Please consider if you need to use TOR protection for the preview of the adjusted URL.
-    </string>
+    <string name="adjustment_tor_description">Choose Tor for the web preview. It can be slower, and some sites block it. Other apps keep their own connection.</string>
 
     <string name="adjustment_detail">
         Detail
     </string>
-    <string name="adjustment_detail_description">
-        The detail section tries to collect all parameters found in the URL. You can decide which parameters you want to keep or which you want to remove. The query can be edited when you tap on the button in the top right corner of the parameter widget. Removed parameters are highlighted with red color, while kept parameters with green color.
-    </string>
+    <string name="adjustment_detail_description">Review each parameter. Choose what to keep or drop. You can also edit the cleaned link. Status labels and colors show your choices.</string>
 
     <string name="adjustment_preview">
         Preview
     </string>
-    <string name="adjustment_preview_description">
-        The preview gives you the option to check how will be the new URL displayed in the browser without the removed parameters. It should serve as a fail check in the case when some parameters are necessary to be kept. Preview can be fetched through the TOR network, if it is enabled, to keep your privacy elevated.
-    </string>
+    <string name="adjustment_preview_description">Open the cleaned link to check that it works. Return and keep any missing required parameter. Choose Tor before opening if you need that route.</string>
 
     <string name="adjustment_share">
         Share
     </string>
-    <string name="adjustment_share_description">
-        If you are happy with your adjusted URL, you can tap on the share button and send the adjusted URL there without unnecessary parameters. It can be any text messenger or social media.
-    </string>
+    <string name="adjustment_share_description">Share the cleaned link with another app, such as a messenger or social network.</string>
 
     <!-- Dictionary -->
     <string name="dictionary">
         Dictionary
     </string>
 
-    <string name="dictionary_description">
-        Here we introduce a couple of the words that are used across the application but might not be so common for everyday use. Please take it as a simplified introduction. If you want more info, we kindly ask you to search for more educational resources.
-    </string>
+    <string name="dictionary_description">Brief explanations of terms used in pURL. For more detail, consult other learning resources.</string>
 
-    <string name="tor">
-        TOR (The Onion Router) is a free and open-source software that enables anonymous internet
-        browsing by routing internet traffic through a network of volunteer-operated nodes, called
-        relays. It was originally developed by the US Naval Research Laboratory in the 1990s and
-        is now maintained by the Tor Project.
-    </string>
+    <string name="tor">Tor routes traffic through volunteer-run relays. It is free and open source. The Tor Project maintains it. Its origins are in US Naval Research Laboratory work in the 1990s.</string>
 
-    <string name="tor_2">
-        TOR is used for enhanced privacy on the Internet.
-        Keep in mind, that it is used only in the scope of this app (not outside of the app, like browser, etc.).
-    </string>
+    <string name="tor_2">In pURL, Tor applies to Tor viewers. It does not route other apps or guarantee anonymity.</string>
 
-    <string name="url">
-        URL - Uniform Resource Locator, is a text string that specifies the location of a resource
-        on the Internet. It is a type of Uniform Resource Identifier (URI) and is used to retrieve
-        resources such as web pages, images, videos, and files.
-    </string>
+    <string name="url">A URL (Uniform Resource Locator) gives the location of a resource. It is a type of URI. It can point to a web page, image, video or file.</string>
 
-    <string name="url_2">
-        In the scope of the pURL app, you can imagine the URL as the website address, such as
-        https://example.com.
-    </string>
+    <string name="url_2">In pURL, a URL is a web address, such as https://example.com.</string>
 
-    <string name="url_parameters">
-        URL parameters, also known as query strings or URL query parameters, are elements inserted
-        in a URL to provide additional information and data. They are used to filter and organize
-        content, implement tracking, or pass data from one page to another.
-    </string>
+    <string name="url_parameters">URL parameters pass extra data in a link. They can filter or organize content, track activity or pass data between pages.</string>
 
-    <string name="url_parameters_2">
-        Parameters might be necessary to keep. It can specify the content that should be shown to
-        you, like the id of the video on YouTube or the category in the online shop. Not all
-        parameters are evil. With pURL, you can choose which you want to use.
-    </string>
+    <string name="url_parameters_2">Some parameters are needed, such as a YouTube video ID or shop category. They are not all trackers. In pURL, you choose what to keep.</string>
 
     <!-- ABOUT -->
     <string name="app_version">
@@ -232,56 +179,28 @@
         Contact
     </string>
 
-    <string name="app_description">
-        pURL is a simple app that allows you to remove query string parameters from the URL.
-        Query string parameters might serve as surveillance tools to track you or your friends on
-        the Internet. pURL gives you an option to decide which parameters you want to throw away.
-    </string>
+    <string name="app_description">Remove unwanted parameters from links. Some parameters can track you or people you share with. You choose what to keep.</string>
 
     <string name="our_apps">
         Our apps
     </string>
 
-    <string name="ad_zcat_desc">
-        zCat: the ultimate guide to Zcash! Stay updated with real-time market data, blockchain insights, and the latest in cyber security news. Experience enhanced privacy with Tor network support and multi-language localization. Download zCat today!
-    </string>
-    <string name="ad_defi_overview_desc">
-        Try our crypto currency app. You can find there project descriptions, daily statistics, news aggregator, portfolio manager and much more.\nStart your journey in crypto with DeFi Overview.
-    </string>
-    <string name="ad_btc_maxi_desc">
-        Discover the perfect Bitcoin companion with our feature-packed app! Get a head start with real-time market data, breaking news, Reddit posts, network metrics and comprehensive statistics - all at your fingertips!
-    </string>
-    <string name="ad_taprot_desc">
-        Taprot: Tap into Tarot! Daily Readings and Insights - Discover. Reflect. Transform. Embark on a journey into self-awareness with Taprot, your ultimate tarot card reading app. Love, Finances, or Career, Taprot has got you covered.
-    </string>
-    <string name="ad_witcher_desc">
-        Witcher Fan is The Witcher universe info aggregator. Get the most recent news, overview of related products such as Movies, Books, Comics, Games or Collectibles. Keep yourself updated with our app, Witcher Fan.
-    </string>
+    <string name="ad_zcat_desc">Zcash market data, blockchain insights and cybersecurity news. Includes Tor support and multiple languages.</string>
+    <string name="ad_defi_overview_desc">Explore crypto projects, daily statistics and news. Manage your portfolio with DeFi Overview.</string>
+    <string name="ad_btc_maxi_desc">Bitcoin market data, news and Reddit posts. Explore network metrics and statistics.</string>
+    <string name="ad_taprot_desc">Daily tarot readings for reflection on love, finances and career.</string>
+    <string name="ad_witcher_desc">News from The Witcher universe. Explore films, books, comics, games and collectibles.</string>
 
     <!--  Settings  -->
-    <string name="enable_tor_description">
-        If the TOR switch is enabled, the traffic of the application is redirected through the
-        TOR network. TOR might make previews slower, and in extreme cases, it might not even work
-        since some websites decide to block the TOR network traffic. Keep in mind that it is used
-        only in the scope of this app (not outside of the app, like browser, etc.).
-    </string>
+    <string name="enable_tor_description">Uses Tor by default for web previews. It can be slower. Some sites block Tor. Other apps are unchanged.</string>
 
-    <string name="enable_javascript">
-        Enable JavaScript
-    </string>
-    <string name="enable_javascript_description">
-        If turned on, the preview of the adjusted URL will load the website with allowed JavaScript.
-        JavaScript gives websites functionality, and many modern websites cannot work without it
-        and will not load without it at all. On the other hand, JavaScript might be used to smuggle
-        unwanted malware into your device.
-    </string>
+    <string name="enable_javascript">JavaScript</string>
+    <string name="enable_javascript_description">Allows scripts in web previews. Some sites need them. Malicious scripts can harm your device.</string>
 
     <string name="language">
         Language
     </string>
-    <string name="language_description">
-        The selected language is set for the whole app and related app features.
-    </string>
+    <string name="language_description">Applies throughout pURL.</string>
 
     <string name="czech">
         Czech
@@ -310,13 +229,9 @@
     </string>
 
     <!--    -->
-    <string name="no_url_found">
-        No URL was not found!
-    </string>
+    <string name="no_url_found">No URL found.</string>
 
-    <string name="not_valid_url">
-        Not valid URL! Does not start with http or https!
-    </string>
+    <string name="not_valid_url">Use a URL starting with http or https.</string>
 
     <string name="purl_address_book">
         Address Book
@@ -356,9 +271,7 @@
         Visit
     </string>
 
-    <string name="address_remove_label">
-        Do you really want to delete selected record: \n%1$s?
-    </string>
+    <string name="address_remove_label">Delete this saved link?\n%1$s</string>
     <string name="address_dialog_remove">
         Remove URL
     </string>
@@ -377,12 +290,8 @@
     <string name="no_topic">
         No-Topic
     </string>
-    <string name="error_add_empty_name">
-        Error: Name cannot be empty.
-    </string>
-    <string name="error_add_empty_url">
-        Error: URL cannot be empty.
-    </string>
+    <string name="error_add_empty_name">Enter a name.</string>
+    <string name="error_add_empty_url">Enter a URL.</string>
     <string name="error_add_not_valid_url">Error: Enter a valid HTTP or HTTPS URL with a host.</string>
 
     <string name="add_address_record">
@@ -474,23 +383,15 @@
         Get your browsing under control.
     </string>
     <string name="import_mht_intro">Open an MHT/MHTML or standalone HTML snapshot. Scripts stay off and missing resources are not fetched.</string>
-    <string name="dialog_add_info">
-        Select an action you want to perform.
-    </string>
+    <string name="dialog_add_info">Choose an action.</string>
 
     <string name="safe_browsing">
         Safe Browsing
     </string>
-    <string name="enable_safe_browsing">
-        Enable Safe Browsing
-    </string>
-    <string name="safe_browsing_description">
-        Google Safe Browsing verifies URLs to protect users from potentially unsafe websites. When Safe Browsing is triggered, the app presents a warning and receives a network error.
-    </string>
+    <string name="enable_safe_browsing">Safe Browsing</string>
+    <string name="safe_browsing_description">Google Safe Browsing warns about unsafe sites. It may block the page.</string>
 
-    <string name="ad_symbol_swap_desc">
-        Swap common Latin alphabet characters into exotic unicode symbols with similar look. It stays readable for humans but not for algorithms. Make AI confused while it is still possible.
-    </string>
+    <string name="ad_symbol_swap_desc">Replace Latin letters with similar-looking Unicode symbols.</string>
 
     <string name="request_body_inspection_unavailable">Request bodies cannot be inspected while JavaScript is off.</string>
 
@@ -596,15 +497,15 @@
     <string name="transfer_preview_notice">Only selected new bookmarks are added. Saved, conflicting, duplicate, ambiguous and invalid rows are excluded. Unknown fields are ignored and not retained. Select at least one new bookmark to import.</string>
     <string name="transfer_export_ready">The complete readable JSON export is ready. Choose a new document. A provider failure may leave an incomplete new file.</string>
     <string name="transfer_export_legacy">The complete export contains legacy URL or name values that cannot be imported as new bookmarks. They are preserved unchanged. Choose a new document; a provider failure may leave an incomplete file.</string>
-    <string name="transfer_finishing">Finishing the authorized transaction. It may complete if you leave this screen. It will not be retried automatically.</string>
-    <string name="transfer_lost">The previous transfer state was lost. An already authorized import may have committed. Check the address book or choose a fresh file; no transfer is replayed.</string>
+    <string name="transfer_finishing">Finishing the import you confirmed. It may finish after you leave this screen. No automatic retry.</string>
+    <string name="transfer_lost">The previous transfer state was lost. An import you confirmed may already be saved. Check Saved or choose a new file. No transfer is repeated.</string>
     <string name="transfer_reconfirm">The address book changed. None of the selected batch was added. Review the refreshed result and explicitly confirm again.</string>
     <string name="transfer_cancelled">Cancelled before application. No bookmarks were changed.</string>
     <string name="transfer_working">Working… Cancel is available before application.</string>
     <string name="transfer_slow">The document provider is taking longer than 30 seconds. You can cancel. An unresponsive provider may keep transfer busy until it returns.</string>
     <string name="transfer_busy">Another transfer is still finishing or waiting for a document provider. Try again after it returns.</string>
     <string name="transfer_format_failure">The full transfer is unsupported, malformed or exceeds its limits. Nothing was imported or written to an export destination.</string>
-    <string name="transfer_storage_failure">Address-book storage is unavailable. The selected import batch was not added. A lost earlier completion cannot be inferred from this message.</string>
+    <string name="transfer_storage_failure">Saved-link storage is unavailable. The selected import was not added. This does not tell you whether an earlier import finished.</string>
     <string name="transfer_provider_failure">Document transfer failed. No import was applied; a failed export may leave an incomplete new file.</string>
     <string name="transfer_export_success">All bookmarks were exported and the document was closed successfully.</string>
     <string name="transfer_import_success">Imported %1$d new bookmarks.</string>
@@ -640,7 +541,7 @@
     <string name="onion_route_open">Open</string>
     <string name="viewer_route_conflict">The viewer connection is busy or closing. Close any other open viewers, then retry the connection here. The page remains blocked.</string>
     <string name="screen_capture_title">Protect screen content</string>
-    <string name="screen_capture_description">Requests protection from screenshots, recordings, screen sharing and new recent-task previews of pURL. Device support varies. Turn off for screenshot/OCR tools or remote support. Accessibility text and external apps remain accessible. Cannot stop cameras, compromised devices or erase earlier captures. Copy, Share and Export still work.</string>
+    <string name="screen_capture_description">Helps block screenshots, recordings, screen sharing and new app previews in pURL. Device support varies. Website selection menus may still appear in screenshots, recordings and screen sharing.\nScreen readers and accessibility text remain available. External apps stay outside this protection. Copy, Share and Export still work.\nTurn off for screenshots, OCR or remote support. Cannot block cameras or compromised devices, or erase earlier captures.</string>
     <string name="screen_capture_saving">Saving screen protection…</string>
     <string name="screen_capture_save_failed">Screen protection could not be saved. The previous setting remains active.</string>
     <string name="screen_capture_load_failed">Screen protection could not be read. Protection is enabled until you save a new choice.</string>
@@ -700,11 +601,11 @@
     <string name="sharing_effective_title">Effective addresses before Save</string>
     <string name="sharing_effective_pair">Mailbox: %1$s\nMailbox host and port: %2$s\nFile relay: %3$s</string>
     <string name="sharing_matching_help">For custom servers, both people must independently set the same mailbox and matching file relay before entering a Wormhole code. The code contains no server settings. No discovery or fallback selects another server.</string>
-    <string name="sharing_roles_help">The mailbox exchanges session messages over WSS and must use TLS 1.2 or later with certificate and hostname verification against Android system trust. Self-hosting requires an appropriately trusted certificate; self-signed certificates and user-installed or custom CAs are not accepted. The file relay carries authenticated, end-to-end encrypted file data over raw TCP; it has no outer TLS or relay certificate. Onion endpoints require Tor. I2P endpoints are unavailable for this flow.</string>
+    <string name="sharing_roles_help">The mailbox exchanges session messages over WSS. It requires TLS 1.2 or later. Android system trust verifies its certificate and host name.\nSelf-hosted servers need a trusted certificate. Self-signed certificates and user-installed or custom CAs are not accepted.\nThe file relay carries authenticated, end-to-end encrypted file data over TCP. It has no outer TLS or relay certificate.\nOnion endpoints require Tor. I2P endpoints are unavailable here.</string>
     <string name="sharing_privacy_help">Server operators can observe connection IP addresses, timing, traffic sizes and rendezvous metadata. Tor does not guarantee anonymity. Server settings do not guarantee content safety.</string>
-    <string name="sharing_local_notice">Changes apply only to future explicit operations. Editing, Save and Restore make no connection, start no Tor router and create no code.</string>
-    <string name="sharing_save">Save server pair</string>
-    <string name="sharing_restore">Restore official defaults</string>
+    <string name="sharing_local_notice">Changes affect only actions you start later. Editing or saving settings does not connect, start Tor or create a code.</string>
+    <string name="sharing_save">Save</string>
+    <string name="sharing_restore">Restore defaults</string>
     <string name="sharing_loading">Loading saved servers…</string>
     <string name="sharing_saving">Saving server pair…</string>
     <string name="sharing_saved">Server pair saved. Current operations keep their previously captured servers.</string>
@@ -718,7 +619,7 @@
     <string name="sharing_port_invalid">Enter a numeric file-relay port from 1 to 65535.</string>
     <string name="sharing_i2p_unavailable">I2P endpoints are unavailable for Direct/Tor live delivery.</string>
     <string name="sharing_draft_notice">Unsaved draft. Save applies this complete pair only to future explicit operations.</string>
-    <string name="sharing_save_pending">A previous save is still finishing. You can edit this draft; Save and Restore become available when it finishes.</string>
+    <string name="sharing_save_pending">A previous save is still finishing. You can edit this draft. Save and Restore defaults will be available when it finishes.</string>
 
     <!-- P-046 fixed I2P viewer. -->
     <string name="i2p_visit_title">I2P visit</string>

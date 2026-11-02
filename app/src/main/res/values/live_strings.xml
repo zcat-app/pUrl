@@ -2,7 +2,7 @@
 <resources>
     <string name="live_send">Send live</string>
     <string name="live_receive">Receive live</string>
-    <string name="live_notice">Both peers must remain active. The private code grants access to anyone who holds it; it does not prove a person’s identity. No automatic retry.</string>
+    <string name="live_notice">Both peers must stay active. Anyone with the private code can access the transfer. The code does not prove identity. No automatic retry.</string>
     <string name="live_server_notice">The mailbox uses system-trusted TLS. The file relay uses the encrypted Wormhole file protocol without an outer TLS certificate. Custom peers must independently use the same servers.</string>
     <string name="live_servers">Mailbox: %1$s\nFile relay: %2$s:%3$d</string>
     <string name="live_tor">Tor</string>
@@ -22,8 +22,8 @@
     <string name="live_progress">%1$d / %2$d bytes</string>
     <string name="live_expiry">Expires in %1$d seconds</string>
     <string name="live_ack">Transport acknowledged. The peer acknowledged the transport bytes; this does not prove saving, scanning or Keep.</string>
-    <string name="live_received">Received locally. Stored bytes and their close/commit receipt were verified.</string>
-    <string name="live_failed">The live operation ended without successful admission. Start again explicitly with a fresh code.</string>
+    <string name="live_received">Received on this device. The saved bytes and confirmation of completed storage were verified.</string>
+    <string name="live_failed">The transfer did not finish successfully. Some data may have been transferred. Start again with a new code.</string>
     <string name="live_opaque">Opaque file. Not scanned. No preview, extraction, installation or library Keep.</string>
     <string name="live_save">Save to Downloads…</string>
     <string name="live_saved">The new external copy was written and closed successfully.</string>

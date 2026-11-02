@@ -437,7 +437,8 @@ public final class ActualBookmarkTransferHostTest {
             final String hint = ((TextView) screen.findViewById(R.id.transfer_destination_hint)).getText().toString();
             final String provider = screen.getString(R.string.transfer_provider_note);
             assertTrue(name + ": the destination step keeps the local-only / provider disclosure", hint.contains(provider));
-            assertTrue(name + ": the disclosure is the existing truthful notice sentence", screen.getString(R.string.transfer_notice).contains(provider));
+            // The short destination disclosure and full intro are separately localized.
+            // The real destination hint must contain the complete short disclosure (above).
             if (zorro) {
                 assertEquals(name + ": staged export is READY, not done", screen.getString(snapshot.legacyInvalid ? R.string.transfer_label_notice : R.string.transfer_label_ready), label.getText().toString());
                 assertTrue(name + ": status icon shown", shown(screen.findViewById(R.id.transfer_status_icon)));
@@ -879,7 +880,7 @@ public final class ActualBookmarkTransferHostTest {
             final String hint = ((TextView) screen.findViewById(R.id.transfer_destination_hint)).getText().toString();
             assertTrue(where + ": default name", hint.contains("purl-bookmarks.json"));
             assertTrue(where + ": provider disclosure " + hint, hint.contains(screen.getString(R.string.transfer_provider_note)));
-            assertTrue(where + ": disclosure is an existing notice sentence", screen.getString(R.string.transfer_notice).contains(screen.getString(R.string.transfer_provider_note)));
+            // The full intro has the same provider warning in separate, longer wording.
             assertFalse(where + ": Done is not offered before a successful write", shown(screen.findViewById(R.id.transfer_done)));
             if (skin == Appearance.Skin.ZORRO) {
                 final TextView label = screen.findViewById(R.id.transfer_status_label);

@@ -712,7 +712,8 @@ public final class ActualLibraryStatesHostTest {
             android.app.Dialog list = org.robolectric.shadows.ShadowDialog.getLatestDialog();
             assertNotNull(at + " Links dialog shows", list);
             if (scenario.equals("raw-links")) return list;
-            final android.widget.ListView listView = ((androidx.appcompat.app.AlertDialog) list).getListView();
+            // ArchiveLinksController installs its bounded list with setView, not AlertDialog.setItems.
+            final android.widget.ListView listView = linksList(list.getWindow().getDecorView());
             assertNotNull(at + " Links list", listView);
             assertEquals(at + " every indexed link is a row", session.raw.document.index.links.size(), listView.getAdapter().getCount());
             assertEquals(at + " the three synthetic links are indexed", 3, listView.getAdapter().getCount());
@@ -736,6 +737,15 @@ public final class ActualLibraryStatesHostTest {
         assertNotNull(at + " dialog shows", dialog);
         assertTrue(dialog.isShowing());
         return dialog;
+    }
+
+    private static android.widget.ListView linksList(View root) {
+        if (root instanceof android.widget.ListView list) return list;
+        if (root instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) {
+            final var found = linksList(group.getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
     }
 
     /** Viewer-owned dialogs (Links list, online-child confirmation) are built by ArchiveLinksController with the shared dialog skin. */

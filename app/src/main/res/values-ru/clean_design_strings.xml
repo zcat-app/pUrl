@@ -1,7 +1,7 @@
 <resources>
   <string name="design_undo_short">Отменить</string>
   <string name="design_restore_defaults">Сбросить</string>
-  <string name="design_reset_short">Сброс</string>
+  <string name="design_reset_short">Сбросить</string>
   <string name="design_original_short">Исходная</string>
   <plurals name="design_parameters_count">
     <item quantity="one">%1$d параметр</item>
@@ -18,14 +18,14 @@
   <string name="design_original_done">Готово</string>
   <string name="design_original_removed_note">Зачёркнутые части удалены из очищенной ссылки.</string>
   <string name="design_sheet_route_title">Открыть в просмотре</string>
-  <string name="design_sheet_route_global">Маршрут по умолчанию в настройках: %1$s. Изменение здесь действует только для этого открытия.</string>
-  <string name="design_sheet_route_global_b">Маршрут по умолчанию в настройках: %1$s. Изменение здесь меняет его для следующих открытий.</string>
+  <string name="design_sheet_route_global">По умолчанию: %1$s. Изменение действует только для этого посещения.</string>
+  <string name="design_sheet_route_global_b">По умолчанию: %1$s. Изменение здесь также задаёт маршрут для будущих посещений.</string>
   <string name="design_route_default_suffix">%1$s (по умолчанию)</string>
-  <string name="design_route_tor_desc">Ждёт готовности Tor; никогда не переключается на прямое соединение. Tor не гарантирует анонимность.</string>
-  <string name="design_route_direct_desc">pURL не использует Tor или I2P; внешний системный VPN всё же может действовать.</string>
-  <string name="design_route_sheet_note">Просмотр сохраняет этот маршрут; он не переключается и не меняет его. Ссылки .i2p всегда открываются в просмотре I2P, а .onion — всегда через Tor.</string>
-  <string name="design_route_forced_onion">Это адрес onion, поэтому он открывается только через Tor.</string>
-  <string name="design_route_forced_i2p">Это адрес I2P, поэтому он открывается в просмотре I2P.</string>
+  <string name="design_route_tor_desc">Ждёт Tor. Не переключается на прямое соединение. Tor не гарантирует анонимность.</string>
+  <string name="design_route_direct_desc">Не использует Tor или I2P. Системная VPN может работать.</string>
+  <string name="design_route_sheet_note">Маршрут остаётся фиксированным. Автоматического перехода нет. .i2p использует I2P. .onion использует Tor.</string>
+  <string name="design_route_forced_onion">Адреса onion всегда используют Tor.</string>
+  <string name="design_route_forced_i2p">Этот адрес I2P откроется в просмотрщике I2P.</string>
   <string name="design_open_in_viewer_with">Открыть в просмотре через</string>
   <string name="cd_show_tips">Показать эти подсказки</string>
   <string name="design_disclosure_expanded">Развёрнуто</string>

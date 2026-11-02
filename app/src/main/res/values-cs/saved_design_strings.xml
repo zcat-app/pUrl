@@ -2,19 +2,19 @@
   <string name="address_search_hint">Hledat v uložených odkazech</string>
   <string name="saved_links_title">Uložené odkazy</string>
   <string name="address_empty_title">Zatím žádné uložené odkazy</string>
-  <string name="address_empty_body_clear">Uložte vyčištěný odkaz na kartě Čistit nebo použijte Uložit v prohlížeči. Uložené odkazy zůstávají v tomto telefonu.</string>
-  <string name="address_empty_body_zorro">Uložte stránku z nabídky Uložit v prohlížeči, nebo klepněte na Přidat. Témata odkazy seskupují.</string>
-  <string name="address_empty_clean">Přejít na Čistit</string>
-  <string name="address_empty_import_file">Importovat ze souboru</string>
-  <string name="address_no_match">Hledání ani vybraným tématům neodpovídá žádný uložený odkaz.</string>
+  <string name="address_empty_body_clear">Uložte odkaz z karty Čistit nebo z prohlížeče. Odkazy zůstanou v tomto telefonu.</string>
+  <string name="address_empty_body_zorro">Uložte odkaz z prohlížeče nebo klepněte na Přidat. Témata seskupují odkazy.</string>
+  <string name="address_empty_clean">Čistit</string>
+  <string name="address_empty_import_file">Importovat</string>
+  <string name="address_no_match">Žádné odkazy neodpovídají hledání ani vybraným tématům.</string>
   <string name="address_error_title">Nelze otevřít</string>
-  <string name="address_retry">Zkusit znovu</string>
-  <string name="address_retry_cd">Zkusit adresář otevřít znovu</string>
+  <string name="address_retry">Znovu</string>
+  <string name="address_retry_cd">Znovu načíst uložené odkazy</string>
   <string name="address_add_link">Přidat uložený odkaz</string>
   <string name="address_add_unavailable">Přidávání odkazů není dostupné, dokud se adresář neotevře.</string>
   <string name="address_menu_copy">Kopírovat odkaz</string>
   <string name="address_menu_edit">Upravit</string>
-  <string name="address_menu_delete">Smazat…</string>
+  <string name="address_menu_delete">Smazat</string>
   <string name="address_delete_title_clear">Smazat „%1$s“?</string>
   <string name="address_delete_body_clear">Odkaz se odstraní z uložených v tomto telefonu. Nelze to vrátit zpět.</string>
   <string name="address_delete_kicker">Nelze vrátit zpět</string>
@@ -26,6 +26,6 @@
   <string name="address_pane_empty">Vyberte odkaz, zobrazí se zde jeho podrobnosti.</string>
   <string name="address_pane_saved">Uloženo %1$s · Cíl: %2$s</string>
   <string name="address_transfer_card_body">Import nebo export čitelného JSON</string>
-  <string name="address_error_transfer">Importovat nebo exportovat záložky</string>
-  <string name="address_transfer_recheck">Import i export adresář znovu ověří a ohlásí, pokud je stále nedostupný.</string>
+  <string name="address_error_transfer">Import / Export</string>
+  <string name="address_transfer_recheck">Import a export úložiště znovu ověří. Ohlásí, pokud zůstane nedostupné.</string>
 </resources>

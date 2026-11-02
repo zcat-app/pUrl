@@ -1,6 +1,6 @@
 <resources>
   <string name="design_undo_short">Deshacer</string>
-  <string name="design_restore_defaults">Restaurar valores</string>
+  <string name="design_restore_defaults">Restablecer</string>
   <string name="design_reset_short">Restablecer</string>
   <string name="design_original_short">Original</string>
   <plurals name="design_parameters_count">
@@ -17,14 +17,14 @@
   <string name="design_original_done">Hecho</string>
   <string name="design_original_removed_note">Las partes tachadas se quitaron del enlace limpio.</string>
   <string name="design_sheet_route_title">Abrir en el visor</string>
-  <string name="design_sheet_route_global">Tu ruta predeterminada en Ajustes es %1$s. Cambiarla aquí solo vale para esta apertura.</string>
-  <string name="design_sheet_route_global_b">Tu ruta predeterminada en Ajustes es %1$s. Cambiarla aquí cambia ese valor para las próximas aperturas.</string>
+  <string name="design_sheet_route_global">Predeterminada: %1$s. Aquí solo cambia esta visita.</string>
+  <string name="design_sheet_route_global_b">Predeterminada: %1$s. Aquí también cambias la ruta predeterminada para futuras visitas.</string>
   <string name="design_route_default_suffix">%1$s (predeterminada)</string>
-  <string name="design_route_tor_desc">Espera a que Tor esté listo; nunca pasa a una conexión directa. Tor no garantiza el anonimato.</string>
-  <string name="design_route_direct_desc">pURL no usa Tor ni I2P; puede seguir aplicándose una VPN externa del sistema.</string>
-  <string name="design_route_sheet_note">El visor mantiene esta ruta; nunca cambia ni recurre a otra. Los enlaces .i2p se abren siempre en la visita I2P y los .onion siempre por Tor.</string>
-  <string name="design_route_forced_onion">Es una dirección onion, así que solo se abre por Tor.</string>
-  <string name="design_route_forced_i2p">Es una dirección I2P, así que se abre en la visita I2P.</string>
+  <string name="design_route_tor_desc">Espera a Tor. Nunca pasa a una conexión directa. Tor no garantiza el anonimato.</string>
+  <string name="design_route_direct_desc">No usa Tor ni I2P. La VPN del sistema puede seguir aplicándose.</string>
+  <string name="design_route_sheet_note">La ruta queda fija. No cambia automáticamente. .i2p usa I2P. .onion usa Tor.</string>
+  <string name="design_route_forced_onion">Las direcciones onion siempre usan Tor.</string>
+  <string name="design_route_forced_i2p">Esta dirección I2P se abre en el visor I2P.</string>
   <string name="design_open_in_viewer_with">Abrir en el visor con</string>
   <string name="cd_show_tips">Mostrar estos consejos</string>
   <string name="design_disclosure_expanded">Expandido</string>

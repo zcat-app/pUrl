@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="save_sheet_title">Uložit tuto stránku</string>
-  <string name="save_note_address_b">Odkaz a název stránky jsou vyplněny. Před uložením je můžete změnit.</string>
+  <string name="save_note_address_b">Před uložením můžete upravit odkaz a název stránky.</string>
   <string name="save_note_address_e">Název a odkaz předvyplněné z této stránky.</string>
   <string name="save_note_archive_b">Zachytí tuto stránku a poté se zeptá, kam ji uložit.</string>
   <string name="save_note_archive_e">Poté vyberete, kam soubor uložit.</string>

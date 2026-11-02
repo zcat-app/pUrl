@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="save_sheet_title">Сохранить эту страницу</string>
-  <string name="save_note_address_b">Ссылка и заголовок страницы уже заполнены. Их можно изменить перед сохранением.</string>
+  <string name="save_note_address_b">Перед сохранением можно изменить ссылку и заголовок страницы.</string>
   <string name="save_note_address_e">Название и ссылка заполнены из этой страницы.</string>
   <string name="save_note_archive_b">Сохраняет эту страницу, затем спрашивает, куда записать файл.</string>
   <string name="save_note_archive_e">Затем выберите, куда сохранить файл.</string>

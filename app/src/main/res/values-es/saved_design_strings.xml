@@ -2,19 +2,19 @@
   <string name="address_search_hint">Buscar en enlaces guardados</string>
   <string name="saved_links_title">Enlaces guardados</string>
   <string name="address_empty_title">Aún no hay enlaces guardados</string>
-  <string name="address_empty_body_clear">Guarda un enlace limpio desde la pestaña Limpiar o usa Guardar en el visor. Los enlaces guardados se quedan en este teléfono.</string>
-  <string name="address_empty_body_zorro">Guarda una página desde el menú Guardar del visor o toca Añadir. Los temas agrupan tus enlaces.</string>
-  <string name="address_empty_clean">Ir a Limpiar</string>
-  <string name="address_empty_import_file">Importar desde un archivo</string>
-  <string name="address_no_match">Ningún enlace guardado coincide con la búsqueda o los temas elegidos.</string>
+  <string name="address_empty_body_clear">Guarda un enlace desde Limpiar o desde el visor. Los enlaces se quedan en este teléfono.</string>
+  <string name="address_empty_body_zorro">Guarda un enlace desde el visor o toca Añadir. Usa temas para agrupar enlaces.</string>
+  <string name="address_empty_clean">Limpiar</string>
+  <string name="address_empty_import_file">Importar</string>
+  <string name="address_no_match">No hay enlaces que coincidan con la búsqueda o los temas elegidos.</string>
   <string name="address_error_title">No se puede abrir</string>
   <string name="address_retry">Reintentar</string>
-  <string name="address_retry_cd">Intentar abrir de nuevo la libreta de direcciones</string>
+  <string name="address_retry_cd">Reintentar cargar los enlaces guardados</string>
   <string name="address_add_link">Añadir un enlace guardado</string>
   <string name="address_add_unavailable">Añadir enlaces no está disponible hasta que se abra la libreta de direcciones.</string>
   <string name="address_menu_copy">Copiar enlace</string>
   <string name="address_menu_edit">Editar</string>
-  <string name="address_menu_delete">Eliminar…</string>
+  <string name="address_menu_delete">Eliminar</string>
   <string name="address_delete_title_clear">¿Eliminar «%1$s»?</string>
   <string name="address_delete_body_clear">Se quita de Guardados en este teléfono. No se puede deshacer.</string>
   <string name="address_delete_kicker">No se puede deshacer</string>
@@ -26,6 +26,6 @@
   <string name="address_pane_empty">Selecciona un enlace para ver aquí sus detalles.</string>
   <string name="address_pane_saved">Guardado %1$s · Destino: %2$s</string>
   <string name="address_transfer_card_body">Importa o exporta JSON legible</string>
-  <string name="address_error_transfer">Importar o exportar marcadores</string>
-  <string name="address_transfer_recheck">Importar y exportar vuelven a comprobar la libreta de direcciones e informan si sigue sin estar disponible.</string>
+  <string name="address_error_transfer">Importar / Exportar</string>
+  <string name="address_transfer_recheck">Importar y exportar comprueban de nuevo el almacenamiento. Avisan si sigue sin estar disponible.</string>
 </resources>

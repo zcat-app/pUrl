@@ -1,5 +1,5 @@
 <resources>
-    <string name="cleaning_reset_defaults">Restore automatic parameter choices</string>
+    <string name="cleaning_reset_defaults">Reset parameter choices</string>
     <string name="cleaning_use_tor">Use Tor</string>
     <string name="cleaning_output_hint">Edit cleaned URL</string>
     <string name="cleaning_parameters_available">URL parameters found</string>

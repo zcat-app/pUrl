@@ -1,5 +1,5 @@
 <resources>
-    <string name="cleaning_reset_defaults">Restaurar la selección automática de parámetros</string>
+    <string name="cleaning_reset_defaults">Restablecer opciones de parámetros</string>
     <string name="cleaning_use_tor">Usar Tor</string>
     <string name="cleaning_output_hint">Editar URL limpia</string>
     <string name="cleaning_parameters_available">Se encontraron parámetros de URL</string>

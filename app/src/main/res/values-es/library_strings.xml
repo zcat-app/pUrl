@@ -14,7 +14,7 @@
     <string name="library_intro">Importa un archivo guardado para seleccionar contenido o revisar la página completa. Las exportaciones y los marcadores existentes conservan su ubicación.</string>
     <string name="library_not_scanned">Sin analizar. El contenido malicioso puede pasar inadvertido. La validación y la conversión de imágenes no garantizan seguridad.</string>
     <string name="library_select_notice">Selecciona los fragmentos de texto y las imágenes guardadas. No hay nada preseleccionado. El CSS guardado puede ocultar texto y la extracción puede cambiar los espacios. La autoría no está verificada; el texto y las imágenes pueden revelar datos sensibles.</string>
-    <string name="library_final_notice">Vista previa completa e inmutable. Revisa todos los elementos y los metadatos opcionales. La autoría no está verificada; el texto y las imágenes pueden revelar información sensible.</string>
+    <string name="library_final_notice">Vista previa completa y fija. Revisa todos los elementos y los metadatos opcionales. La autoría no está verificada. El texto y las imágenes pueden revelar datos sensibles.</string>
     <string name="library_raw_notice">Página guardada sin depurar: conserva todo el archivo, incluidos datos ocultos o sensibles. No es una publicación seleccionada depurada. Los scripts y los recursos en línea están bloqueados; el contenido ausente no se descarga.</string>
     <string name="library_private_notice">El contenido de la biblioteca privada se excluye de las copias de seguridad y transferencias automáticas. Esto no supone cifrado ni borrado seguro.</string>
     <string name="library_working">Preparando contenido privado…</string>
@@ -25,7 +25,7 @@
     <string name="library_limit_error">Se alcanzó un límite de contenido privado. Elimina contenido o espera a que termine la limpieza pendiente y vuelve a intentarlo.</string>
     <string name="library_cleanup_error">La limpieza está incompleta. Los datos siguen contando para el límite y las nuevas operaciones pueden estar bloqueadas.</string>
     <string name="library_cancelled">La operación pendiente se canceló. La limpieza puede seguir pendiente.</string>
-    <string name="library_lost">La decisión del proceso anterior se perdió. Importa de nuevo para crear otra selección. Los elementos conservados aparecerán cuando termine la recuperación.</string>
+    <string name="library_lost">La selección anterior ya no está disponible. Importa de nuevo para crear otra selección. Los elementos guardados aparecerán tras la recuperación.</string>
     <string name="library_quota">Pendiente: %1$,d bytes / 64 MiB. Conservado: %2$,d bytes / 256 MiB, %3$d / 128 elementos.</string>
     <string name="library_pending_cleanup">Elementos ocultos pendientes de limpieza física: %1$d</string>
     <string name="library_empty">No hay elementos conservados.</string>
@@ -56,8 +56,8 @@
     <string name="library_record">Elemento %1$d de %2$d</string>
     <string name="library_actual_size">Tamaño real de la imagen</string>
     <string name="library_fit">Ajustar imagen completa</string>
-    <string name="library_conversion">Las imágenes son PNG recién codificados. El color o la orientación pueden cambiar; vuelve a editar para quitar una imagen no deseada. Eliminar metadatos no oculta los detalles visibles en los píxeles.</string>
-    <string name="library_delete_question">¿Eliminar este elemento conservado? Desaparece de inmediato; los datos siguen contando hasta que termine la limpieza física. Las copias entregadas o exportadas no se pueden retirar.</string>
+    <string name="library_conversion">Las imágenes se codifican como PNG nuevos. El color o la orientación pueden cambiar. Vuelve a editar para quitar imágenes no deseadas. Eliminar metadatos no oculta los detalles visibles en la imagen.</string>
+    <string name="library_delete_question">¿Eliminar este elemento conservado? Desaparece de inmediato. Sus datos cuentan para el límite hasta terminar la limpieza. Las copias entregadas o exportadas no se pueden retirar.</string>
     <string name="library_abandon_question">¿Eliminar este contenido pendiente y volver a la biblioteca? El documento original no se modifica.</string>
     <string name="library_item">%1$s · n.º %2$d · %3$d bytes</string>
     <string name="library_live_unavailable">La selección directa de una página en vivo no está disponible: este visor aún no tiene una captura acotada para ello. Importa un archivo HTML/MHT guardado en la biblioteca privada.</string>

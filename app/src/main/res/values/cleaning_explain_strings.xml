@@ -4,15 +4,15 @@
     <string name="design_explain_title_dropped">Why was “%1$s” dropped?</string>
     <string name="design_explain_title_kept">Why was “%1$s” kept?</string>
     <string name="design_explain_fragment_title">Parameters after #</string>
-    <string name="design_explain_fragment_body">On %1$s, pURL also reads parameters after the # sign. On other sites, everything after # is kept exactly as it is.</string>
-    <string name="design_explain_rules_title">Other built-in rules</string>
+    <string name="design_explain_fragment_body">On %1$s, pURL also reads parameters after #. Other sites keep everything after # unchanged.</string>
+    <string name="design_explain_rules_title">Site rules</string>
     <string name="design_explain_rules_body">YouTube keeps v (the video). Search sites such as Google, Bing and DuckDuckGo keep the search term, for example q. Only the first matching occurrence is kept.</string>
     <string name="design_explain_choice_title">Your choice</string>
-    <string name="design_explain_choice_note">Your choice applies to this link only. Undo brings the previous state back.</string>
+    <string name="design_explain_choice_note">Your choice affects only this link. Undo restores your previous choices.</string>
     <string name="design_explain_done">Done</string>
     <string name="design_notice_nonhttp_title">Not a web link</string>
     <string name="design_notice_direct_title">Changed directly</string>
     <string name="design_notice_history_title">Undo history</string>
     <string name="design_edited_directly">Edited directly</string>
-    <string name="design_explain_choice_keep">Keep this parameter</string>
+    <string name="design_explain_choice_keep">Keep</string>
 </resources>

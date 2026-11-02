@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Add/Edit saved link (AddressBookDetailActivity) presentation text owned by the editor. -->
 <resources>
-  <string name="editor_title_add">Añadir enlace guardado</string>
-  <string name="editor_title_edit">Editar enlace guardado</string>
+  <string name="editor_title_add">Añadir enlace</string>
+  <string name="editor_title_edit">Editar enlace</string>
   <string name="editor_back">Atrás</string>
   <string name="editor_name">Nombre</string>
   <string name="editor_topic">Tema</string>
@@ -16,29 +16,29 @@
   <string name="editor_saved_at">Guardado %1$s</string>
   <string name="editor_destination_prefix">Destino:</string>
   <string name="editor_destination_description">Destino: %1$s</string>
-  <string name="editor_save_new_clear">Guardar enlace</string>
-  <string name="editor_save_changes_clear">Guardar cambios</string>
+  <string name="editor_save_new_clear">Guardar</string>
+  <string name="editor_save_changes_clear">Guardar</string>
   <string name="editor_save_zorro">Guardar</string>
   <string name="editor_save_reason_clear">Corrige el enlace de arriba para guardarlo, visitarlo o copiarlo.</string>
   <string name="editor_save_reason_add_clear">Corrige el enlace de arriba para guardarlo.</string>
   <string name="editor_save_reason_zorro">Corrige la URL para guardar. Tus cambios se quedan aquí.</string>
-  <string name="editor_save_unavailable">No se puede guardar porque no se pudo abrir la libreta de direcciones.</string>
+  <string name="editor_save_unavailable">Los enlaces guardados no están disponibles. No se puede guardar.</string>
   <string name="editor_visit">Visitar</string>
   <string name="editor_visit_description">Visitar este enlace en el visor</string>
-  <string name="editor_copy_clear">Copiar enlace</string>
-  <string name="editor_copy_zorro">Copiar URL</string>
-  <string name="editor_copy_description_zorro">Copiar URL al portapapeles</string>
-  <string name="editor_delete_clear">Eliminar este enlace guardado</string>
-  <string name="editor_delete_zorro">Eliminar enlace guardado</string>
+  <string name="editor_copy_clear">Copiar</string>
+  <string name="editor_copy_zorro">Copiar</string>
+  <string name="editor_copy_description_zorro">Copiar enlace</string>
+  <string name="editor_delete_clear">Eliminar</string>
+  <string name="editor_delete_zorro">Eliminar</string>
   <string name="editor_not_saved">No guardado</string>
   <string name="editor_not_deleted">No eliminado</string>
-  <string name="editor_unavailable_title">Libreta de direcciones no disponible</string>
-  <string name="editor_open_existing">Abrir el enlace guardado existente</string>
+  <string name="editor_unavailable_title">Enlaces guardados no disponibles</string>
+  <string name="editor_open_existing">Abrir enlace guardado</string>
   <string name="editor_delete_title_clear">¿Eliminar «%1$s»?</string>
-  <string name="editor_delete_body_clear">Se quitará de Guardados en este dispositivo. No se puede deshacer.</string>
-  <string name="editor_delete_kicker_zorro">Tu decisión · No se puede deshacer</string>
+  <string name="editor_delete_body_clear">Elimina este enlace guardado del dispositivo. No se puede deshacer.</string>
+  <string name="editor_delete_kicker_zorro">No se puede deshacer</string>
   <string name="editor_delete_title_zorro">¿Eliminar este enlace guardado?</string>
-  <string name="editor_delete_body_zorro">¿Seguro que quieres eliminar este registro? El enlace guardado se quitará de este dispositivo.</string>
+  <string name="editor_delete_body_zorro">Elimina este enlace guardado del dispositivo.</string>
   <string name="editor_delete_confirm">Eliminar</string>
   <string name="editor_delete_cancel">Cancelar</string>
 </resources>

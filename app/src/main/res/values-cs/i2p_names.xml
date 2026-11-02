@@ -36,7 +36,7 @@
     <string name="i2p_names_generation">Verze seznamu: %1$d</string>
     <string name="i2p_names_empty_review">Zkontrolovat nastavení bez důvěryhodných názvů</string>
     <string name="i2p_names_empty_consent">Vytvoří prázdný místní seznam. Čitelné názvy .i2p potřebují důvěryhodná mapování. Úplné adresy .b32.i2p lze používat, když je dostupné prohlížení I2P. Síťové spojení se nenaváže.</string>
-    <string name="i2p_names_empty_accept">Nastavit</string>
+    <string name="i2p_names_empty_accept">Vytvořit</string>
     <string name="i2p_names_empty_saved">Nastavení dokončeno. Žádné čitelné názvy nejsou důvěryhodné. Před další změnou zvolte Obnovit.</string>
     <string name="i2p_names_draft_title">Koncept</string>
     <string name="i2p_names_old">Staré mapování</string>
@@ -58,7 +58,7 @@
     <string name="i2p_names_gate_both">Posuňte obě celá mapování do zobrazení. Pak lze potvrdit.</string>
     <string name="i2p_names_gate_one">Posuňte celé mapování do zobrazení. Pak lze potvrdit.</string>
     <string name="i2p_names_selected_name">Vybráno: %1$s</string>
-    <string name="i2p_names_add_entry">Přidat název</string>
+    <string name="i2p_names_add_entry">Přidat</string>
     <string name="i2p_names_count">Znaků: %1$d. Kontrola ukáže celou hodnotu.</string>
     <string name="i2p_names_count_pasted">Vloženo. Znaků: %1$d. Kontrola ukáže celou hodnotu.</string>
     <string name="i2p_names_derived">Standardní b32 (koncept): %1$s</string>
@@ -67,4 +67,5 @@
     <string name="i2p_names_delete_accept">Smazat</string>
     <string name="i2p_names_count_partial">Znaků: %1$d, včetně vloženého textu. Kontrola ukáže celou hodnotu.</string>
     <string name="i2p_names_unchanged">Není co zkontrolovat. Nejprve upravte údaje.</string>
+    <string name="i2p_names_setup">Nastavit</string>
 </resources>

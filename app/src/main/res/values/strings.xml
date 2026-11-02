@@ -399,10 +399,10 @@
     <string name="tor_timeout">Tor did not become ready in time. The page remains blocked. Retry checks the connection without resending the page.</string>
     <string name="tor_unavailable">Tor is unavailable. The page remains blocked. Retry checks the connection without resending the page.</string>
     <string name="tor_restart_required">Tor is not responding. Close pURL using Force stop in Android app settings, then reopen it. The page remains blocked.</string>
-    <string name="tor_ready_load_explicitly">Tor is ready. Choose Load page to open this address again; forms will not be resent.</string>
-    <string name="page_load_explicitly">Choose Load page to open this address again. Forms will not be resent.</string>
+    <string name="tor_ready_load_explicitly">Tor is ready. Choose Load to open this address again; forms will not be resent.</string>
+    <string name="page_load_explicitly">Choose Load to open this address again. Forms will not be resent.</string>
     <string name="tor_retry">Retry connection</string>
-    <string name="load_page">Load page</string>
+    <string name="load_page">Load</string>
     <string name="tor_network_privacy_limits">DNS warning: page hints can use Android’s resolver outside Tor, even with JavaScript off. An external VPN may protect DNS; pURL has not verified this session. Safe Browsing lookup routing is unverified.</string>
     <string name="tor_network_privacy_lead">DNS warning: page hints can use Android’s resolver outside Tor, even with JavaScript off.</string>
     <string name="tor_javascript_warning_title">JavaScript with Tor</string>
@@ -562,7 +562,7 @@
     <string name="viewer_dns_not_tested">◇ DNS leak: Not tested</string>
     <string name="viewer_webrtc_not_tested">△ WebRTC leak: Not tested</string>
     <string name="viewer_network_details">Network details</string>
-    <string name="viewer_network_details_hide">Hide network details</string>
+    <string name="viewer_network_details_hide">Hide</string>
     <string name="viewer_direct_details">pURL is not using Tor or I2P for this viewer; an external system VPN may still apply. Loading still requires this viewer’s matching native route. Direct admission is not a privacy test.</string>
     <string name="viewer_tor_details">Tor readiness requires verified current Tor transport and this viewer’s matching native route. Preparing or retrying the route opens nothing. Closing this viewer does not stop pURL’s process-lifetime Tor service.</string>
     <string name="viewer_vpn_scope">VPN observation scope: on pURL’s default network. pURL neither supplies nor controls a VPN.</string>
@@ -623,10 +623,10 @@
 
     <!-- P-046 fixed I2P viewer. -->
     <string name="i2p_visit_title">I2P visit</string>
-    <string name="i2p_visit_start">Start I2P…</string>
-    <string name="i2p_visit_cancel">Cancel connecting</string>
-    <string name="i2p_visit_stop">Stop I2P…</string>
-    <string name="i2p_visit_check_stop">Check retirement again</string>
+    <string name="i2p_visit_start">Start</string>
+    <string name="i2p_visit_cancel">Cancel</string>
+    <string name="i2p_visit_stop">Stop</string>
+    <string name="i2p_visit_check_stop">Check</string>
     <string name="i2p_visit_details">I2P details</string>
     <string name="i2p_visit_not_started">◇ I2P: Not started</string>
     <string name="i2p_visit_connecting">◌ I2P: Connecting</string>
@@ -639,7 +639,7 @@
     <string name="i2p_visit_stop_shared">Stop ends all I2P work using this shared generation, including other compatible viewers. Sent data may be incomplete. Stopping remains visible until retirement and native route clearing are confirmed.</string>
     <string name="i2p_visit_load_unavailable">Loading is unavailable until this viewer has a verified I2P generation and matching native route. No page request has been sent.</string>
     <string name="i2p_visit_backend_unavailable">I2P could not start: this Android version or the packaged I2P runtime is unsupported. No router or destination request was started.</string>
-    <string name="i2p_visit_destination_refused">This I2P URL form is unsupported. Use standard b32 or an accepted local readable name with HTTP port 80 or HTTPS port 443.</string>
+    <string name="i2p_visit_destination_refused">Unsupported I2P URL.\nUse standard b32 or an accepted local readable name with HTTP port 80 or HTTPS port 443.</string>
     <string name="i2p_visit_mapping_missing">No trusted local mapping exists for this exact name. The bookmark is unchanged; no router was started.</string>
     <string name="i2p_visit_naming_unavailable">Local naming authority is unavailable or needs explicit setup or recovery. Existing records have not been reset.</string>
     <string name="i2p_visit_start_refused">Start was refused because current ownership or admission changed. Choose Start again after resolving the condition.</string>

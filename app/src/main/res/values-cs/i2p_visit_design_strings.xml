@@ -1,8 +1,8 @@
 <resources>
     <string name="i2p_visit_start_title">Spustit I2P pro tuto návštěvu?</string>
-    <string name="i2p_visit_start_confirm">Spustit I2P</string>
+    <string name="i2p_visit_start_confirm">Spustit</string>
     <string name="i2p_visit_stop_title">Zastavit I2P?</string>
-    <string name="i2p_visit_stop_confirm">Zastavit I2P</string>
+    <string name="i2p_visit_stop_confirm">Zastavit</string>
     <string name="i2p_visit_start_kicker">Vaše volba · Spotřebuje data a baterii · zatím se nic nenačítá</string>
     <string name="i2p_visit_stop_kicker">Vaše volba · Týká se všech prohlížečů této generace</string>
     <string name="i2p_visit_names_hint">Místní seznam názvů; nikdy nespouští I2P.</string>
@@ -11,7 +11,7 @@
     <string name="checklist_i2p_stop_blocked">Ukončení pracovníka nebo vyčištění nativní trasy nelze potvrdit</string>
     <string name="checklist_i2p_stop_worker">Ukončení pracovníka: zatím nepotvrzeno</string>
     <string name="checklist_i2p_stop_native">Vyčištění nativní trasy: zatím nepotvrzeno</string>
-    <string name="i2p_visit_stop_note">Oba kroky se potvrzují společně. Samostatné hlášení pracovníka ani nativní trasy neexistuje. Načítání je blokováno do potvrzení obou kroků. „Znovu ověřit ukončení“ se zobrazí jen při zablokovaném potvrzení.</string>
+    <string name="i2p_visit_stop_note">Oba kroky se potvrzují společně. Samostatné hlášení pracovníka ani nativní trasy neexistuje. Načítání je blokováno do potvrzení obou kroků. „Ověřit“ se zobrazí jen při zablokovaném potvrzení.</string>
     <string name="i2p_visit_start_after_retirement">Spuštění bude dostupné po potvrzení ukončení a vyčištění nativní trasy.</string>
     <string name="i2p_visit_blocked_title">Zablokováno</string>
     <string name="i2p_visit_blocked_body">Obnovení je zablokováno, dokud není zastavení potvrzeno. Nic se znovu nenačítá ani nepřehrává.</string>

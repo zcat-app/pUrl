@@ -40,7 +40,11 @@ public final class I2pVisitPresentation {
      */
     public enum Tone { NEUTRAL, PENDING, READY, OFF }
 
-    public static void apply(View root, Panel panel) {
+    public static void apply(View root, Panel panel) { apply(root, panel, false); }
+
+    /** The owner identifies a specific refusal/cause; this flag changes presentation only. */
+    public static void apply(View root, Panel panel, boolean specificReason) {
+        root.findViewById(R.id.i2p_visit_load_reason).setTag(R.id.i2p_visit_load_reason, specificReason);
         text(root, R.id.i2p_visit_stage, plain(panel.stage()));
         tone(root, panel.tone());
         text(root, R.id.i2p_visit_load_reason, panel.reason());
@@ -72,6 +76,7 @@ public final class I2pVisitPresentation {
                 ? crypto.crab.app.purl.ui.DisabledActionStyle.Kind.LATER : crypto.crab.app.purl.ui.DisabledActionStyle.Kind.UNAVAILABLE);
         for (final int id : new int[] {R.id.i2p_visit_names, R.id.i2p_visit_route_details}) asButton(root, root.findViewById(id));
         syncDetails(root);
+        crypto.crab.app.purl.ui.web.ViewerPresentation.arrangeI2pFacts(root);
         crypto.crab.app.purl.ui.web.ViewerPresentation.arrangeStateBar(root);
     }
 

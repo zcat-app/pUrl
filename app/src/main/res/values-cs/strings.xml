@@ -397,10 +397,10 @@
     <string name="tor_timeout">Tor nebyl připraven včas. Stránka zůstává blokována. Opakování pouze ověří připojení, stránku znovu neodešle.</string>
     <string name="tor_unavailable">Tor není dostupný. Stránka zůstává blokována. Opakování pouze ověří připojení, stránku znovu neodešle.</string>
     <string name="tor_restart_required">Tor neodpovídá. V nastavení aplikací Androidu vynuťte ukončení pURL a znovu jej otevřete. Stránka zůstává blokována.</string>
-    <string name="tor_ready_load_explicitly">Tor je připraven. Pro nové otevření této adresy zvolte Načíst stránku. Formuláře nebudou znovu odeslány.</string>
-    <string name="page_load_explicitly">Pro nové otevření této adresy zvolte Načíst stránku. Formuláře nebudou znovu odeslány.</string>
+    <string name="tor_ready_load_explicitly">Tor je připraven. Pro nové otevření této adresy zvolte Načíst. Formuláře nebudou znovu odeslány.</string>
+    <string name="page_load_explicitly">Pro nové otevření této adresy zvolte Načíst. Formuláře nebudou znovu odeslány.</string>
     <string name="tor_retry">Znovu ověřit připojení</string>
-    <string name="load_page">Načíst stránku</string>
+    <string name="load_page">Načíst</string>
     <string name="tor_network_privacy_limits">Upozornění na DNS: pokyny stránky mohou použít resolver Androidu mimo Tor i při vypnutém JavaScriptu. Externí VPN může DNS chránit; pURL tuto relaci neověřilo. Směrování dotazů Bezpečného prohlížení nebylo ověřeno.</string>
     <string name="tor_network_privacy_lead">Upozornění na DNS: pokyny stránky mohou použít resolver Androidu mimo Tor i při vypnutém JavaScriptu.</string>
     <string name="tor_javascript_warning_title">JavaScript s Torem</string>
@@ -562,7 +562,7 @@
     <string name="viewer_dns_not_tested">◇ Únik DNS: Netestováno</string>
     <string name="viewer_webrtc_not_tested">△ Únik WebRTC: Netestováno</string>
     <string name="viewer_network_details">Podrobnosti sítě</string>
-    <string name="viewer_network_details_hide">Skrýt podrobnosti sítě</string>
+    <string name="viewer_network_details_hide">Skrýt</string>
     <string name="viewer_direct_details">pURL v tomto prohlížeči nepoužívá Tor ani I2P; systémová VPN se přesto může uplatnit. Načítání stále vyžaduje odpovídající nativní trasu tohoto prohlížeče. Povolení přímé trasy není testem soukromí.</string>
     <string name="viewer_tor_details">Připravenost Tor vyžaduje ověřený aktuální transport Tor a odpovídající nativní trasu tohoto prohlížeče. Příprava ani opakování kontroly trasy nic neotevírá. Zavření prohlížeče neukončuje službu Tor běžící po dobu procesu pURL.</string>
     <string name="viewer_vpn_scope">Rozsah pozorování VPN: na výchozí síti pURL. pURL VPN neposkytuje ani neovládá.</string>
@@ -623,10 +623,10 @@
 
     <!-- P-046 fixed I2P viewer. -->
     <string name="i2p_visit_title">Návštěva I2P</string>
-    <string name="i2p_visit_start">Spustit I2P…</string>
-    <string name="i2p_visit_cancel">Zrušit připojování</string>
-    <string name="i2p_visit_stop">Zastavit I2P…</string>
-    <string name="i2p_visit_check_stop">Znovu ověřit ukončení</string>
+    <string name="i2p_visit_start">Spustit</string>
+    <string name="i2p_visit_cancel">Zrušit</string>
+    <string name="i2p_visit_stop">Zastavit</string>
+    <string name="i2p_visit_check_stop">Ověřit</string>
     <string name="i2p_visit_details">Podrobnosti I2P</string>
     <string name="i2p_visit_not_started">◇ I2P: Nespuštěno</string>
     <string name="i2p_visit_connecting">◌ I2P: Připojování</string>
@@ -639,7 +639,7 @@
     <string name="i2p_visit_stop_shared">Zastavení ukončí veškerou práci I2P v této sdílené generaci včetně ostatních kompatibilních prohlížečů. Odesílaná data mohou zůstat neúplná. Ukončování se zobrazuje, dokud není potvrzeno ukončení procesu a uvolnění nativní trasy.</string>
     <string name="i2p_visit_load_unavailable">Načítání není dostupné, dokud tento prohlížeč nemá ověřenou generaci I2P a odpovídající nativní trasu. Nebyl odeslán požadavek na stránku.</string>
     <string name="i2p_visit_backend_unavailable">I2P nelze spustit: tato verze Androidu nebo přibalené prostředí I2P není podporováno. Router ani požadavek na cíl nebyly spuštěny.</string>
-    <string name="i2p_visit_destination_refused">Tento tvar adresy I2P není podporován. Použijte standardní b32 nebo přijatý místní název s HTTP na portu 80 či HTTPS na portu 443.</string>
+    <string name="i2p_visit_destination_refused">Nepodporovaná adresa I2P.\nPoužijte standardní b32 nebo přijatý místní název s HTTP na portu 80 či HTTPS na portu 443.</string>
     <string name="i2p_visit_mapping_missing">Pro tento přesný název neexistuje důvěryhodné místní mapování. Záložka se nezměnila a router nebyl spuštěn.</string>
     <string name="i2p_visit_naming_unavailable">Místní autorita názvů není dostupná nebo vyžaduje výslovné nastavení či obnovu. Stávající záznamy nebyly resetovány.</string>
     <string name="i2p_visit_start_refused">Spuštění bylo odmítnuto, protože se změnilo vlastnictví nebo podmínky přijetí. Po vyřešení příčiny znovu zvolte Spustit.</string>

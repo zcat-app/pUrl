@@ -163,7 +163,7 @@ public final class ActualI2pNamesHostTest {
         root.layout(0, 0, w, h);
     }
     /** Layout, run the posted list fit/scroll requests, lay out again. */
-    private static void settle(I2pNamesActivity screen, int w, int h) { for (int i = 0; i < 8; i++) { layOut(screen, w, h); idle(); } layOut(screen, w, h); layOut(screen, w, h); }
+    private static void settle(I2pNamesActivity screen, int w, int h) { for (int i = 0; i < 8; i++) { layOut(screen, w, h); idle(); content(screen).getViewTreeObserver().dispatchOnPreDraw(); } layOut(screen, w, h); layOut(screen, w, h); }
     /** Scrolls to the end of the page (what a reader does) so Zorro's reading gate opens; a no-op where there is no gate. */
     private static void openGate(I2pNamesActivity screen, int w, int h) {
         settle(screen, w, h);
@@ -382,7 +382,14 @@ public final class ActualI2pNamesHostTest {
         final View root = content(screen); final int tolerance = 2;
         View previous = null;
         final var ordered = new ArrayList<View>();
-        for (int id : COMMANDS) { final View c = view(screen, id); if (c != null && shown(c) && c.getWidth() > 0) ordered.add(c); }
+        for (int id : COMMANDS) {
+            final View c = view(screen, id);
+            if (c != null && shown(c) && c.getWidth() > 0) {
+                if (c instanceof TextView label) assertEquals(name + ": contextual command is one word: " + label.getText(),
+                        1, label.getText().toString().trim().split("\\s+").length);
+                ordered.add(c);
+            }
+        }
         ordered.sort((x, y) -> origin(root, x)[1] != origin(root, y)[1] ? Integer.compare(origin(root, x)[1], origin(root, y)[1]) : Integer.compare(origin(root, x)[0], origin(root, y)[0]));
         for (final View command : ordered) {
             final int id = command.getId();
@@ -475,7 +482,8 @@ public final class ActualI2pNamesHostTest {
         }
         return true;
     }
-    private static void assertGate(String name, I2pNamesActivity screen, boolean zorroSkin) {
+    /** First presented frame only. Retained reading history is tested separately below. */
+    private static void assertInitialGate(String name, I2pNamesActivity screen, boolean zorroSkin) {
         final boolean accept = view(screen, R.id.i2p_names_confirm).isEnabled();
         assertEquals(name + ": Accept follows reading only in Zorro", !zorroSkin || mappingsReached(screen), accept);
         assertTrue(name + ": Cancel is never gated", view(screen, R.id.i2p_names_cancel).isEnabled());
@@ -546,7 +554,7 @@ public final class ActualI2pNamesHostTest {
             assertEquals(name, screen.getString(R.string.i2p_names_warn), text(screen, R.id.i2p_names_confirmation));
             assertEquals(name + ": Zorro kicker only", name.contains("zorro"), shown(view(screen, R.id.i2p_names_review_kicker)));
             // Preserve the gate failure, but still measure copy and targets in every matrix cell.
-            try { assertGate(name, screen, name.contains("zorro")); }
+            try { assertInitialGate(name, screen, name.contains("zorro")); }
             catch (AssertionError failure) { gateFailures.add(failure.getMessage()); }
             commonStatus(screen, R.string.i2p_names_review);
             assertFalse(name + ": refresh waits for the decision", view(screen, R.id.i2p_names_refresh).isEnabled());
@@ -564,7 +572,7 @@ public final class ActualI2pNamesHostTest {
             assertReview(name, screen, true);
             assertTrue(name, wellText(screen, R.id.i2p_names_new_container).contains(destination(5)) && wellText(screen, R.id.i2p_names_old_container).contains(screen.getString(R.string.i2p_names_none)));
             assertEquals(name, screen.getString(R.string.i2p_names_title_add, "delta.i2p"), text(screen, R.id.i2p_names_review_title));
-            assertGate(name, screen, name.contains("zorro"));
+            assertInitialGate(name, screen, name.contains("zorro"));
         });
         matrix("delete-review", ALL, true, owner -> owner.seed(3, populated()), (screen, owner, w, h) -> {
             owner.drain(); chooseRow(screen, 2, w, h); tap(screen, R.id.i2p_names_delete); owner.drain();
@@ -576,7 +584,7 @@ public final class ActualI2pNamesHostTest {
             assertEquals(name, screen.getString(R.string.i2p_names_warn_delete), text(screen, R.id.i2p_names_confirmation));
             assertEquals(name + ": Delete accept says what it does", screen.getString(R.string.i2p_names_delete_accept), text(screen, R.id.i2p_names_confirm));
             assertEquals(name, screen.getString(R.string.i2p_names_title_delete, "charlie-synthetic-example-with-a-long-name.i2p"), text(screen, R.id.i2p_names_review_title));
-            assertGate(name, screen, name.contains("zorro"));
+            assertInitialGate(name, screen, name.contains("zorro"));
         });
         matrix("first-use", SOME, false, owner -> { }, (screen, owner, w, h) -> owner.drain(), (name, screen, p) -> {
             commonStatus(screen, R.string.i2p_names_never);
@@ -752,6 +760,215 @@ public final class ActualI2pNamesHostTest {
         }
     }
 
+    @Test public void inheritedOffsetAndStaleEditCallbackCannotReadANewCandidate() throws Exception {
+        final Application app=ApplicationProvider.getApplicationContext();
+        for (boolean settleEdit : new boolean[]{false,true}) for (int navigation = 0; navigation < 3; navigation++) {
+            configure(app,"en",PROFILES[0],0,Appearance.Skin.ZORRO,Appearance.Mode.LIGHT);
+            try(var owner=owner()) {
+                owner.seed(3,populated()); final var controller=launch(app);
+                try {
+                    final var screen=controller.get(); owner.drain(); settle(screen,822,1782);
+                    chooseRow(screen,1,822,1782); tap(screen,R.id.i2p_names_edit_selected);
+                    if(settleEdit) settle(screen,822,1782);
+                    type(screen,R.id.i2p_names_destination,destination(4));
+                    if(settleEdit) {
+                        settle(screen,822,1782);
+                        final View cmd=view(screen,R.id.i2p_names_replace);
+                        cmd.requestRectangleOnScreen(new Rect(0,0,cmd.getWidth(),cmd.getHeight()),true);
+                        settle(screen,822,1782);
+                    }
+                    tap(screen,R.id.i2p_names_replace); owner.drain();
+                    assertFalse("New decision is gated before presentation",view(screen,R.id.i2p_names_confirm).isEnabled());
+                    settle(screen,822,1782);
+                    assertFalse("Layout or stale draft scrolling did not count as reading",view(screen,R.id.i2p_names_confirm).isEnabled());
+                    final var scroll=(ScrollView)view(screen,R.id.i2p_names_scroll);
+                    if (navigation == 0) scroll.scrollTo(0,scroll.getChildAt(0).getHeight());
+                    else {
+                        scroll.setSmoothScrollingEnabled(false);
+                        for (int step = 0; step < 24 && !view(screen,R.id.i2p_names_confirm).isEnabled(); step++) {
+                            if (navigation == 1) assertTrue("Keyboard page scroll handled", scroll.executeKeyEvent(
+                                    new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_PAGE_DOWN)));
+                            else assertTrue("Accessibility page scroll handled", scroll.performAccessibilityAction(
+                                    android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null));
+                            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400));
+                            scroll.computeScroll();
+                            settle(screen,822,1782);
+                        }
+                    }
+                    settle(screen,822,1782);
+                    assertTrue("Actual review navigation offers Accept: " + navigation,view(screen,R.id.i2p_names_confirm).isEnabled());
+                    scroll.scrollTo(0,0); settle(screen,822,1782);
+                    assertTrue("Returning up retains the same candidate's reading",view(screen,R.id.i2p_names_confirm).isEnabled());
+                    tap(screen,R.id.i2p_names_cancel); owner.drain(); settle(screen,822,1782);
+                    type(screen,R.id.i2p_names_destination,destination(5));
+                    tap(screen,R.id.i2p_names_replace); owner.drain(); settle(screen,822,1782);
+                    assertFalse("A different candidate starts unread",view(screen,R.id.i2p_names_confirm).isEnabled());
+                    assertTrue("Cancel is always available",view(screen,R.id.i2p_names_cancel).isEnabled());
+                    assertEquals("No automatic write",3,stored(owner).generation);
+                } finally { retire(controller,owner); }
+            }
+        }
+    }
+
+    @Test public void mappingContentEndUnlocksWithoutReadingDecorativePadding() throws Exception {
+        final Application app = ApplicationProvider.getApplicationContext();
+        for (boolean empty : new boolean[]{false, true}) for (int font : new int[]{1, 2}) {
+            configure(app, "en", new int[]{320,480,font}, 0, Appearance.Skin.ZORRO, Appearance.Mode.LIGHT);
+            try (var owner = owner()) {
+                owner.seed(3, populated()); final var controller = launch(app);
+                try {
+                    final var screen = controller.get(); owner.drain(); settle(screen, 640, 960);
+                    chooseRow(screen, 1, 640, 960); tap(screen, R.id.i2p_names_edit_selected);
+                    type(screen, R.id.i2p_names_destination, destination(4));
+                    type(screen, R.id.i2p_names_provenance, empty ? "" : "Unverified source note. ".repeat(20));
+                    tap(screen, R.id.i2p_names_replace); owner.drain(); settle(screen, 640, 960);
+                    assertFalse("New review starts unread", view(screen, R.id.i2p_names_confirm).isEnabled());
+                    final ViewGroup well = (ViewGroup)((ViewGroup)view(screen,R.id.i2p_names_new_container)).getChildAt(0);
+                    final TextView last = well.findViewById(empty ? R.id.i2p_names_entry_prov_none : R.id.i2p_names_entry_prov);
+                    final ScrollView scroll = screen.findViewById(R.id.i2p_names_scroll);
+                    final Rect area = new Rect(0,0,last.getWidth(),last.getHeight());
+                    scroll.offsetDescendantRectToMyCoords(last,area);
+                    final int atEnd = area.bottom - scroll.getHeight() + scroll.getPaddingBottom();
+                    scroll.scrollTo(0,atEnd-3); settle(screen,640,960);
+                    assertFalse("Actual data still below view must not unlock",view(screen,R.id.i2p_names_confirm).isEnabled());
+                    scroll.scrollTo(0,atEnd); settle(screen,640,960);
+                    assertTrue("Complete data is sufficient; blank well padding is not data",view(screen,R.id.i2p_names_confirm).isEnabled());
+                    if(empty) {
+                        assertTrue("Keyboard can reach the explicit empty-source marker",last.isFocusable());
+                        assertFalse("Marker remains separate from selectable mapping data",last.isTextSelectable());
+                    }
+                    assertEquals("Reading never accepts a mapping",3,stored(owner).generation);
+                } finally {retire(controller,owner);}
+            }
+        }
+    }
+
+    @Test public void aSwipeInsideTheBoundedDestinationScrollsItsText() throws Exception {
+        final Application app = ApplicationProvider.getApplicationContext();
+        for (var skin : Appearance.Skin.values()) {
+            configure(app, "en", PROFILES[0], 0, skin, Appearance.Mode.LIGHT);
+            try (var owner = owner()) {
+                owner.seed(3, populated()); final var controller = launch(app);
+                try {
+                    final var screen = controller.get(); owner.drain();
+                    draft(screen, "synthetic.i2p", destination(4), ""); settle(screen, 822, 1782);
+                    final EditText field = screen.findViewById(R.id.i2p_names_destination);
+                    field.requestFocus(); field.setSelection(0); settle(screen, 822, 1782);
+                    field.requestRectangleOnScreen(new Rect(0, 0, field.getWidth(), field.getHeight()), true);
+                    settle(screen, 822, 1782); field.scrollTo(0, 0);
+                    final ScrollView scroll = screen.findViewById(R.id.i2p_names_scroll);
+                    assertTrue("Long text has more content below its viewport", field.canScrollVertically(1));
+                    final long directDown = android.os.SystemClock.uptimeMillis();
+                    for (int step = 0; step <= 6; step++) {
+                        final var event = android.view.MotionEvent.obtain(directDown, directDown + step * 60,
+                                step == 0 ? android.view.MotionEvent.ACTION_DOWN : step == 6 ? android.view.MotionEvent.ACTION_UP : android.view.MotionEvent.ACTION_MOVE,
+                                field.getWidth() / 2f, field.getHeight() * (.8f - Math.min(step, 5) * .08f), 0);
+                        event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                        try { field.dispatchTouchEvent(event); } finally { event.recycle(); }
+                    }
+                    assertTrue("Positive control: the same gesture scrolls TextView itself", field.getScrollY() > 0);
+                    field.scrollTo(0, 0);
+                    final int pageY = scroll.getScrollY();
+                    final int[] location = new int[2]; field.getLocationInWindow(location);
+                    final View root = content(screen); final int[] origin = new int[2]; root.getLocationInWindow(origin);
+                    final float x = location[0] - origin[0] + field.getWidth() / 2f;
+                    final float y = location[1] - origin[1] + field.getHeight() * .8f;
+                    final long down = android.os.SystemClock.uptimeMillis();
+                    for (int step = 0; step <= 6; step++) {
+                        final var event = android.view.MotionEvent.obtain(down, down + step * 60,
+                                step == 0 ? android.view.MotionEvent.ACTION_DOWN : step == 6 ? android.view.MotionEvent.ACTION_UP : android.view.MotionEvent.ACTION_MOVE,
+                                x, y - Math.min(step, 5) * field.getHeight() * .08f, 0);
+                        event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                        try { root.dispatchTouchEvent(event); } finally { event.recycle(); }
+                    }
+                    assertTrue("A real parent-dispatched swipe scrolls the bounded text: " + skin, field.getScrollY() > 0);
+                    assertEquals("The containing page does not steal the inner swipe", pageY, scroll.getScrollY());
+                    final int last = Math.max(0, field.getLayout().getHeight() - field.getHeight()
+                            + field.getCompoundPaddingTop() + field.getCompoundPaddingBottom());
+                    field.scrollTo(0, last);
+                    assertFalse("Inner viewport is at its bottom edge", field.canScrollVertically(1));
+                    assertTrue("Page has content below the field", scroll.canScrollVertically(1));
+                    final long edgeDown = android.os.SystemClock.uptimeMillis();
+                    for (int step = 0; step <= 6; step++) {
+                        final var event = android.view.MotionEvent.obtain(edgeDown, edgeDown + step * 60,
+                                step == 0 ? android.view.MotionEvent.ACTION_DOWN : step == 6 ? android.view.MotionEvent.ACTION_UP : android.view.MotionEvent.ACTION_MOVE,
+                                x, y - Math.min(step, 5) * field.getHeight() * .08f, 0);
+                        event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                        try { root.dispatchTouchEvent(event); } finally { event.recycle(); }
+                    }
+                    assertTrue("A drag at the text edge returns scrolling to the page", scroll.getScrollY() > pageY);
+                    assertEquals("Touch scrolling does not edit the full value", destination(4), field.getText().toString());
+                } finally { retire(controller, owner); }
+            }
+        }
+    }
+
+    @Test public void longDraftFieldsStayBoundedWithoutTruncatingTheirValues() throws Exception {
+        final Application app = ApplicationProvider.getApplicationContext();
+        for (var skin : Appearance.Skin.values()) for (int profile = 0; profile < PROFILES.length; profile++) {
+            configure(app, "en", PROFILES[profile], profile, skin, Appearance.Mode.LIGHT);
+            try (var owner = owner()) {
+                owner.seed(3, populated()); final var controller = launch(app);
+                try {
+                    final var screen = controller.get(); owner.drain();
+                    final float density = screen.getResources().getDisplayMetrics().density;
+                    final int width = Math.round(PROFILES[profile][0] * density), height = Math.round(PROFILES[profile][1] * density);
+                    final String value = destination(4), note = "Unverified source note. ".repeat(100);
+                    draft(screen, "synthetic.i2p", value, note); settle(screen, width, height);
+                    for (int id : new int[]{R.id.i2p_names_destination, R.id.i2p_names_provenance}) {
+                        final EditText field = screen.findViewById(id);
+                        assertTrue("Long editable content stays in at most five visible lines: " + skin + "/" + profile + "/" + id
+                                        + " height=" + field.getHeight() + " line=" + field.getLineHeight() + " pad=" + (field.getCompoundPaddingTop()+field.getCompoundPaddingBottom()) + " min=" + field.getMinLines() + " max=" + field.getMaxLines(),
+                                field.getHeight() <= field.getLayout().getLineTop(Math.min(5, field.getLayout().getLineCount()))
+                                        + field.getCompoundPaddingTop() + field.getCompoundPaddingBottom() + 1);
+                        assertNull("No ellipsis hides editable content", field.getEllipsize());
+                        final String expected = id == R.id.i2p_names_destination ? value : note;
+                        assertEquals("Complete value is retained", expected, field.getText().toString());
+                        field.requestFocus(); field.setSelection(field.length()); settle(screen, width, height);
+                        assertEquals("Caret can reach the full value's end", expected.length(), field.getSelectionEnd());
+                        assertEquals("Caret navigation preserves the full value", expected, field.getText().toString());
+                    }
+                    assertEquals("Editing a long draft writes nothing", 3, stored(owner).generation);
+                } finally { retire(controller, owner); }
+            }
+        }
+    }
+
+    /** An accessibility click must enter the review, not leave the service on the old draft command. */
+    @Test public void accessibilityReplacementStartsAtTheNewReviewHeading() throws Exception {
+        final Application app = ApplicationProvider.getApplicationContext();
+        final var manager = (android.view.accessibility.AccessibilityManager) app.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE);
+        final var access = Shadows.shadowOf(manager);
+        access.setEnabled(true); access.setTouchExplorationEnabled(true);
+        try {
+            for (var skin : Appearance.Skin.values()) for (int profile : new int[]{0, 1}) {
+                configure(app, "en", PROFILES[profile], profile, skin, Appearance.Mode.LIGHT);
+                try (var owner = owner()) {
+                    owner.seed(3, populated()); final var controller = launch(app);
+                    try {
+                        final var screen = controller.get(); owner.drain(); settle(screen, 822, 1782);
+                        chooseRow(screen, 1, 822, 1782); tap(screen, R.id.i2p_names_edit_selected);
+                        type(screen, R.id.i2p_names_destination, destination(4)); settle(screen, 822, 1782);
+                        final View replace = view(screen, R.id.i2p_names_replace);
+                        replace.requestRectangleOnScreen(new Rect(0, 0, replace.getWidth(), replace.getHeight()), true);
+                        assertTrue("Old action can receive accessibility focus", replace.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
+                        assertTrue("Accessibility activates Replace", replace.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null));
+                        owner.drain(); settle(screen, 822, 1782);
+                        final View heading = view(screen, R.id.i2p_names_review_title);
+                        assertTrue("Review owns input focus rather than the old editor", heading.isFocused());
+                        assertTrue("New review heading owns accessibility focus: " + skin + "/" + profile, heading.isAccessibilityFocused());
+                        assertFalse("Disabled old action no longer owns accessibility focus", replace.isAccessibilityFocused());
+                        final Rect visible = new Rect();
+                        assertTrue("Review heading is visible", heading.getGlobalVisibleRect(visible));
+                        assertEquals("Complete review heading is in view", heading.getHeight(), visible.height());
+                        assertEquals("Focusing the heading never reads Zorro's identities", skin == Appearance.Skin.CLEAR, view(screen, R.id.i2p_names_confirm).isEnabled());
+                        assertEquals("Navigation writes no mapping", 3, stored(owner).generation);
+                    } finally { retire(controller, owner); }
+                }
+            }
+        } finally { access.setTouchExplorationEnabled(false); access.setEnabled(false); }
+    }
+
     // ------------------------------------------------------------------ Zorro reading gate + dock (presentation over the unchanged owner)
     @Test public void zorroOffersAcceptOnlyAfterTheMappingsWereScrolledThroughAndCancelIsAlwaysReachable() throws Exception {
         final Application application = ApplicationProvider.getApplicationContext();
@@ -786,6 +1003,8 @@ public final class ActualI2pNamesHostTest {
                     scroll.scrollTo(0, scroll.getChildAt(0).getHeight()); idle(); settle(screen, w, h);
                     scroll.scrollTo(0, scroll.getChildAt(0).getHeight()); idle();
                     assertTrue("Accept offered after reading", view(screen, R.id.i2p_names_confirm).isEnabled());
+                    scroll.scrollTo(0,0); settle(screen,w,h);
+                    assertTrue("Reading stays valid after scrolling back", view(screen, R.id.i2p_names_confirm).isEnabled());
                     assertFalse(shown(view(screen, R.id.i2p_names_dock_hint)));
                     tap(screen, R.id.i2p_names_confirm); owner.drain();
                     assertEquals(4, stored(owner).generation); assertEquals(destination(4), stored(owner).entries.get(1).destination);

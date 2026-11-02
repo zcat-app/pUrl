@@ -1,0 +1,424 @@
+package crypto.crab.app.purl.i2p;
+
+import static org.junit.Assert.*;
+import static org.junit.Assume.assumeTrue;
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.*;
+import static androidx.test.espresso.matcher.ViewMatchers.*;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.graphics.Rect;
+import android.os.Build;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.KeyEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.EditText;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ui.I2pNamesActivity;
+import crypto.crab.app.purl.utils.Appearance;
+import crypto.crab.app.purl.utils.SharedPreferencesUtils;
+import java.io.File;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+/** Actual ViewRoot/IME/input over a throw-away naming namespace. No routing or network. */
+@RunWith(AndroidJUnit4.class)
+@crypto.crab.app.purl.tor.IsolatedTorProbe
+public final class I2pPresentationDeviceTest {
+    @Test public void replacementReadingUsesTheNewFrameAndRealScrollInputs() throws Exception {
+        requireFocusedCell();
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final Context app = instrumentation.getTargetContext();
+        final Appearance appearance = SharedPreferencesUtils.getAppearance(app);
+        final String language = SharedPreferencesUtils.getAppLanguage(app);
+        final String scale = shell("settings get system font_scale").trim();
+        final var holder = AndroidI2pNamingSession.class.getDeclaredField("instance");
+        holder.setAccessible(true);
+        final I2pNamingSession previous = (I2pNamingSession) holder.get(null);
+        assertTrue("Never replace an active owner", previous == null || previous.isUnused());
+        final File parent = Files.createTempDirectory(app.getNoBackupFilesDir().toPath(), "p058-ui-").toFile();
+        final Context local = new ContextWrapper(app) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public File getNoBackupFilesDir() { return parent; }
+        };
+        final var worker = Executors.newSingleThreadExecutor();
+        final var session = new I2pNamingSession(() -> AndroidI2pNamingFiles.open(local), worker);
+        ActivityScenario<Activity> screen = null;
+        try {
+            SharedPreferencesUtils.setAppLanguage(app, "en");
+            try (var store = AndroidI2pNamingFiles.open(local)) {
+                final var initial = store.refresh();
+                assertEquals(I2pNamingStore.CommitStatus.COMMITTED, store.commitAccepted(store.prepare(initial,
+                        List.of(new I2pNamingCodec.Entry("synthetic.i2p", destination(1), "Synthetic source used to verify scrolling and input. ".repeat(8))))).status);
+            }
+            final File accepted = new File(parent, "i2p-naming-v1/current");
+            final byte[] bytes = Files.readAllBytes(accepted.toPath());
+            holder.set(null, session);
+            for (float font : new float[]{1, 2}) for (var skin : Appearance.Skin.values()) {
+                shell("settings put system font_scale " + font);
+                SharedPreferencesUtils.updateAppearance(app, old -> Appearance.defaults().select(skin).mode(Appearance.Mode.LIGHT));
+                screen = ActivityScenario.launch(new android.content.Intent(app, I2pNamesActivity.class));
+                final var current = screen;
+                await(() -> read(current, a -> Math.abs(a.getResources().getConfiguration().fontScale - font) < .01f
+                        && a.findViewById(R.id.i2p_names_add).isEnabled()), "Font and naming read settled");
+                onView(withId(R.id.i2p_names_row_name)).perform(scrollTo(), click());
+                onView(withId(R.id.i2p_names_edit_selected)).perform(scrollTo(), click());
+                BoundedActivityAction.onActivity(current, a -> {
+                    ((EditText) a.findViewById(R.id.i2p_names_destination)).setText(destinationUnchecked(2));
+                    // Cover keyboard reading with a real source note and its explicit
+                    // empty marker; neither may require reading decorative padding.
+                    if (font == 2) ((EditText) a.findViewById(R.id.i2p_names_provenance)).setText("");
+                });
+                BoundedActivityAction.onActivity(current, a -> {
+                    final EditText field = a.findViewById(R.id.i2p_names_destination);
+                    field.requestFocus(); field.setSelection(0); field.scrollTo(0, 0);
+                });
+                onView(withId(R.id.i2p_names_destination)).perform(scrollTo(), swipeUp());
+                assertTrue("Touch scrolls the bounded Destination text", read(current,
+                        a -> a.findViewById(R.id.i2p_names_destination).getScrollY() > 0));
+                assertEquals("Touch preserves the complete Destination", destinationUnchecked(2), read(current,
+                        a -> ((EditText) a.findViewById(R.id.i2p_names_destination)).getText().toString()));
+                BoundedActivityAction.onActivity(current, a -> {
+                    final EditText field = a.findViewById(R.id.i2p_names_destination);
+                    field.requestFocus();
+                    field.requestRectangleOnScreen(new Rect(0, 0, field.getWidth(), Math.min(field.getHeight(), 48)), true);
+                    ((android.view.inputmethod.InputMethodManager)a.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(field, 0);
+                });
+                await(() -> read(current, a -> {
+                    final var insets = androidx.core.view.ViewCompat.getRootWindowInsets(a.findViewById(R.id.i2p_names_root));
+                    return insets != null && insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
+                }), "Real IME shown");
+                onView(withId(R.id.i2p_names_replace)).perform(scrollTo());
+                assertTrue("IME is still open immediately before Replace", read(current, a -> {
+                    final var insets = androidx.core.view.ViewCompat.getRootWindowInsets(a.findViewById(R.id.i2p_names_root));
+                    return insets != null && insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
+                }));
+                onView(withId(R.id.i2p_names_replace)).perform(click());
+                await(() -> read(current, a -> a.findViewById(R.id.i2p_names_cancel).isShown()), "Review shown");
+                await(() -> read(current, a -> {
+                    final View heading = a.findViewById(R.id.i2p_names_review_title);
+                    final var rect = new Rect();
+                    final var insets = androidx.core.view.ViewCompat.getRootWindowInsets(a.findViewById(R.id.i2p_names_root));
+                    return heading.isFocused() && heading.getGlobalVisibleRect(rect) && rect.height() == heading.getHeight()
+                            && insets != null && !insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
+                }), "Review begins at its heading with the editor keyboard closed");
+                instrumentation.waitForIdleSync();
+                assertEquals("Initial gate follows the skin", skin == Appearance.Skin.CLEAR,
+                        read(current, a -> a.findViewById(R.id.i2p_names_confirm).isEnabled()));
+                if (skin == Appearance.Skin.ZORRO) {
+                    for (int input = 0; input < 3; input++) {
+                        if (input > 0) {
+                            tapReachable(R.id.i2p_names_cancel);
+                            await(() -> read(current, a -> a.findViewById(R.id.i2p_names_replace).isEnabled()), "Cancelled review owner is ready");
+                            onView(withId(R.id.i2p_names_replace)).perform(scrollTo(), click());
+                            instrumentation.waitForIdleSync();
+                            assertFalse("Another candidate starts unread", read(current, a -> a.findViewById(R.id.i2p_names_confirm).isEnabled()));
+                        }
+                        final int navigation = input;
+                        // Follow the user's ordinary Tab traversal from the newly focused
+                        // heading. ScrollView.requestFocus() instead focuses its first
+                        // selectable identity, whose arrows are text-selection commands.
+                        if (navigation == 1) assertTrue("Keyboard starts at the review heading", read(current,
+                                a -> a.findViewById(R.id.i2p_names_review_title).isFocused()));
+                        final var keyboardTrace = new java.util.ArrayList<String>();
+                        for (int step = 0; step < (navigation == 1 ? 64 : 128) && !read(current, a -> a.findViewById(R.id.i2p_names_confirm).isEnabled()); step++) {
+                            if (input == 0) onView(withId(R.id.i2p_names_scroll)).perform(slowPageSwipe(true));
+                            else if (navigation == 1) {
+                                if (keyboardTrace.size() < 72) keyboardTrace.add("before " + read(current, I2pPresentationDeviceTest::keyboardGeometry));
+                                // Ctrl+End explicitly reveals the end of a selectable value;
+                                // PageDown may be a no-op when its caret already sits there.
+                                if (read(current, a -> a.getCurrentFocus() instanceof TextView value && value.isTextSelectable()))
+                                    controlEnd();
+                                if (keyboardTrace.size() < 72) keyboardTrace.add("end " + read(current, I2pPresentationDeviceTest::keyboardGeometry));
+                                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB);
+                            }
+                            else BoundedActivityAction.onActivity(current, a -> assertTrue("Accessibility scroll handled",
+                                    a.findViewById(R.id.i2p_names_scroll).performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null)));
+                            SystemClock.sleep(navigation == 1 ? 35 : 350);
+                        }
+                        if (navigation == 1) android.util.Log.i("P058Keyboard", skin + "/" + font + " " + String.join(" | ", keyboardTrace));
+                        assertTrue("Reading opens Accept: " + skin + "/" + font + "/input=" + input + " " + read(current, I2pPresentationDeviceTest::gateGeometry) + " trace=" + String.join(" | ", keyboardTrace), read(current, a -> a.findViewById(R.id.i2p_names_confirm).isEnabled()));
+                        onView(withId(R.id.i2p_names_scroll)).perform(slowPageSwipe(false));
+                        assertTrue("Scroll-back retains reading", read(current, a -> a.findViewById(R.id.i2p_names_confirm).isEnabled()));
+                    }
+                    current.recreate();
+                    await(() -> read(current, a -> a.findViewById(R.id.i2p_names_cancel).isShown()), "Review survives recreation");
+                    assertFalse("Recreated review starts unread", read(current, a -> a.findViewById(R.id.i2p_names_confirm).isEnabled()));
+                }
+                tapReachable(R.id.i2p_names_cancel);
+                assertArrayEquals("Cancel never writes", bytes, Files.readAllBytes(accepted.toPath()));
+                BoundedActivityAction.finishBeforeClose(current).close(); current.close(); screen = null;
+                await(session::isUnused, "Editor retired");
+            }
+        } finally {
+            if (screen != null) { BoundedActivityAction.finishBeforeClose(screen).close(); screen.close(); }
+            await(session::isUnused, "Original test owner released");
+            holder.set(null, previous);
+            worker.shutdown(); assertTrue(worker.awaitTermination(5, TimeUnit.SECONDS));
+            SharedPreferencesUtils.updateAppearance(app, ignored -> appearance);
+            SharedPreferencesUtils.setAppLanguage(app, language);
+            if ("null".equals(scale)) shell("settings delete system font_scale");
+            else { assertTrue(scale.matches("[0-9.]+")); shell("settings put system font_scale " + scale); }
+            try (var files = Files.walk(parent.toPath())) {
+                for (var path : files.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(path);
+            }
+        }
+    }
+
+    @Test public void compactCausesAndWaitingGuidanceStayReachableWithoutStartingI2p() throws Exception {
+        requireFocusedCell();
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final Context app = instrumentation.getTargetContext();
+        final Appearance appearance = SharedPreferencesUtils.getAppearance(app);
+        final String language = SharedPreferencesUtils.getAppLanguage(app);
+        final String scale = shell("settings get system font_scale").trim();
+        try {
+            for (float font : new float[]{1, 2}) for (var skin : Appearance.Skin.values()) {
+                shell("settings put system font_scale " + font);
+                SharedPreferencesUtils.setAppLanguage(app, "ru");
+                SharedPreferencesUtils.updateAppearance(app, old -> Appearance.defaults().select(skin).mode(Appearance.Mode.LIGHT));
+                final var intent = new android.content.Intent(app, I2pVisitActivity.class)
+                        .putExtra(crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW, "http://synthetic.i2p:1/");
+                try (ActivityScenario<Activity> screen = ActivityScenario.launch(intent)) {
+                    await(() -> read(screen, a -> Math.abs(a.getResources().getConfiguration().fontScale - font) < .01f), "Font settled");
+                    instrumentation.waitForIdleSync();
+                    try { await(() -> read(screen, I2pPresentationDeviceTest::stateBarSettled), "Actual layout settled"); }
+                    catch (AssertionError failure) { throw new AssertionError(skin + "/" + font + " " + read(screen, I2pPresentationDeviceTest::barGeometry), failure); }
+                    assertFalse("Unsupported port cannot start", read(screen, a -> a.findViewById(R.id.i2p_visit_start).isEnabled()));
+                    assertFalse("No route permits Load", read(screen, a -> a.findViewById(R.id.i2p_visit_load).isEnabled()));
+                    BoundedActivityAction.onActivity(screen, a -> {
+                        final TextView reason = a.findViewById(R.id.i2p_visit_load_reason);
+                        assertEquals(a.getString(R.string.i2p_visit_destination_refused), reason.getText().toString());
+                        assertLeadVisible(a, reason);
+                        for (int id : new int[]{R.id.i2p_visit_start, R.id.i2p_visit_load}) {
+                            final TextView button = a.findViewById(id);
+                            assertEquals("Whole action word: " + skin + "/" + font + "/" + a.getResources().getResourceEntryName(id)
+                                    + " text=" + button.getText() + " width=" + button.getWidth() + " padding=" + button.getCompoundPaddingLeft() + "," + button.getCompoundPaddingRight()
+                                    + " desired=" + android.text.Layout.getDesiredWidth(button.getText(), button.getPaint())
+                                    + " bar=" + ((android.widget.LinearLayout) a.findViewById(R.id.viewer_state_bar)).getOrientation(), 1, button.getLayout().getLineCount());
+                            assertEquals(1, button.getText().toString().split("\\s+").length);
+                        }
+                        assertNotEquals(View.VISIBLE, a.findViewById(R.id.viewer_details_sheet).getVisibility());
+                        // Controlled waiting input uses the production presenter, with every network action disabled.
+                        I2pVisitPresentation.apply(a.findViewById(R.id.main), new I2pVisitPresentation.Panel(
+                                a.getString(R.string.i2p_visit_connecting), a.getString(R.string.i2p_visit_load_unavailable),
+                                "", a.getString(R.string.i2p_visit_one_minute), true, false, false, false, false, false, false));
+                    });
+                    instrumentation.waitForIdleSync();
+                    final String full = read(screen, a -> ((TextView)a.findViewById(R.id.i2p_visit_load_reason)).getText().toString());
+                    for (int step = 0; step < 48 && !read(screen, a -> fullyReached(a, R.id.i2p_visit_load_reason)); step++) {
+                        BoundedActivityAction.onActivity(screen, a -> a.findViewById(R.id.viewer_notices).performAccessibilityAction(
+                                AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null));
+                        SystemClock.sleep(250);
+                    }
+                    assertTrue("Waiting guidance end is reachable", read(screen, a -> fullyReached(a, R.id.i2p_visit_load_reason)));
+                    assertEquals("No text is removed", full, read(screen, a -> ((TextView)a.findViewById(R.id.i2p_visit_load_reason)).getText().toString()));
+                    assertFalse("Still no Start authority", read(screen, a -> a.findViewById(R.id.i2p_visit_start).isEnabled()));
+                    BoundedActivityAction.finishBeforeClose(screen).close();
+                }
+            }
+        } finally {
+            SharedPreferencesUtils.updateAppearance(app, ignored -> appearance);
+            SharedPreferencesUtils.setAppLanguage(app, language);
+            if ("null".equals(scale)) shell("settings delete system font_scale");
+            else { assertTrue(scale.matches("[0-9.]+")); shell("settings put system font_scale " + scale); }
+        }
+    }
+    private static void controlEnd() {
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final long down = SystemClock.uptimeMillis();
+        final int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON;
+        instrumentation.sendKeySync(new KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CTRL_LEFT, 0, meta));
+        try {
+            instrumentation.sendKeySync(new KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MOVE_END, 0, meta));
+            instrumentation.sendKeySync(new KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MOVE_END, 0, meta));
+        } finally {
+            instrumentation.sendKeySync(new KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CTRL_LEFT, 0, 0));
+        }
+    }
+    private static String keyboardGeometry(Activity activity) {
+        final View focus = activity.getCurrentFocus();
+        final ScrollView scroll = activity.findViewById(R.id.i2p_names_scroll);
+        final int[] origin = new int[2]; scroll.getLocationOnScreen(origin);
+        final var out = new StringBuilder("window=").append(activity.hasWindowFocus()).append(" scroll=").append(scroll.getScrollY())
+                .append(" viewport=").append(origin[1]).append("..").append(origin[1] + scroll.getHeight());
+        if (focus != null) {
+            out.append(" focus=").append(focus.getId());
+            if (focus instanceof TextView value) out.append(" selection=").append(value.getSelectionStart()).append(':')
+                    .append(value.getSelectionEnd()).append('/').append(value.length());
+        }
+        for (int id : new int[]{R.id.i2p_names_old_container, R.id.i2p_names_new_container}) {
+            final View group = activity.findViewById(id); final int[] location = new int[2]; group.getLocationOnScreen(location);
+            out.append(" mapBottom=").append(location[1] + group.getHeight());
+        }
+        return out.toString();
+    }
+
+    private static void assertLeadVisible(Activity activity, TextView reason) {
+        final ScrollView scroll = activity.findViewById(R.id.viewer_notices);
+        int end = reason.getText().toString().indexOf('.');
+        if (end < 0) end = reason.length() - 1;
+        final int[] location = new int[2]; reason.getLocationOnScreen(location);
+        final Rect window = new Rect(); assertTrue(scroll.getGlobalVisibleRect(window));
+        assertTrue("Specific lead starts in view", location[1] >= window.top);
+        final var layout = reason.getLayout();
+        final int lastLine = layout.getLineForOffset(end);
+        final int baseline = location[1] + reason.getBaseline() - reason.getScrollY();
+        int firstInk = Integer.MAX_VALUE, lastInk = Integer.MIN_VALUE;
+        for (int line = 0; line <= lastLine; line++) {
+            final var ink = new Rect();
+            reason.getPaint().getTextBounds(reason.getText().toString(), layout.getLineStart(line),
+                    Math.min(end + 1, layout.getLineEnd(line)), ink);
+            final int lineBaseline = baseline + layout.getLineBaseline(line) - layout.getLineBaseline(0);
+            firstInk = Math.min(firstInk, lineBaseline + ink.top);
+            lastInk = Math.max(lastInk, lineBaseline + ink.bottom);
+        }
+        // Line boxes include blank font descent. Check every lead glyph instead of
+        // rejecting fully visible text for unused space below its final baseline.
+        assertTrue("Complete specific lead ink fits: zorro=" + crypto.crab.app.purl.ui.AppearanceActivity.isZorro(activity)
+                + " font=" + activity.getResources().getConfiguration().fontScale + " ink=" + firstInk + ".." + lastInk
+                + " viewport=" + window + " text=" + reason.getText() + " " + barGeometry(activity),
+                firstInk >= window.top && lastInk <= window.bottom);
+    }
+    private static boolean fullyReached(Activity activity, int id) {
+        final View text = activity.findViewById(id), scroll = activity.findViewById(R.id.viewer_notices);
+        final Rect window = new Rect(); if (!scroll.getGlobalVisibleRect(window)) return false;
+        final int[] location = new int[2]; text.getLocationOnScreen(location);
+        return location[1] + text.getHeight() <= window.bottom && location[1] + text.getHeight() > window.top;
+    }
+
+    private static String gateGeometry(Activity activity) {
+        final ScrollView scroll = activity.findViewById(R.id.i2p_names_scroll);
+        final var out = new StringBuilder("scroll=").append(scroll.getScrollY()).append(" height=").append(scroll.getHeight())
+                .append(" content=").append(scroll.getChildAt(0).getHeight()).append(" rootRequested=").append(activity.findViewById(R.id.i2p_names_root).isLayoutRequested());
+        final View focus = activity.getCurrentFocus();
+        out.append(" focus=").append(focus == null ? "none" : focus.getClass().getSimpleName() + "/" + focus.getId());
+        for (String name : new String[]{"reviewPositionPending", "reviewRead", "gated"}) try {
+            final var field = I2pNamesActivity.class.getDeclaredField(name); field.setAccessible(true);
+            out.append(" ").append(name).append("=").append(field.get(activity));
+        } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+        return out.toString();
+    }
+    private static String barGeometry(Activity activity) {
+        final var bar = (android.widget.LinearLayout)activity.findViewById(R.id.viewer_state_bar);
+        final var out = new StringBuilder("rootRequested=").append(activity.findViewById(R.id.main).isLayoutRequested())
+                .append(" bar=").append(bar.getWidth()).append("x").append(bar.getHeight()).append(" orientation=").append(bar.getOrientation())
+                .append(" requested=").append(bar.isLayoutRequested()).append(" padding=").append(bar.getPaddingLeft()).append(",").append(bar.getPaddingRight());
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            final View child = bar.getChildAt(i); if (child.getVisibility() != View.VISIBLE) continue;
+            final var p = (android.widget.LinearLayout.LayoutParams)child.getLayoutParams();
+            out.append(" child=").append(activity.getResources().getResourceEntryName(child.getId())).append(" size=").append(child.getWidth()).append("x").append(child.getHeight())
+                    .append(" requested=").append(child.isLayoutRequested()).append(" lp=").append(p.width).append("/").append(p.weight)
+                    .append(" margins=").append(p.leftMargin).append(",").append(p.rightMargin);
+            if (child instanceof TextView text) out.append(" lines=").append(text.getLineCount()).append(" text=").append(text.getText());
+        }
+        return out.toString();
+    }
+    private static boolean stateBarSettled(Activity activity) {
+        final var bar = (android.widget.LinearLayout)activity.findViewById(R.id.viewer_state_bar);
+        if (activity.findViewById(R.id.main).isLayoutRequested() || bar.isLayoutRequested() || bar.getWidth() == 0) return false;
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            final View child = bar.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE) continue;
+            if (child.isLayoutRequested() || child.getWidth() == 0) return false;
+            if (bar.getOrientation() == android.widget.LinearLayout.VERTICAL) {
+                final var params = (android.widget.LinearLayout.LayoutParams)child.getLayoutParams();
+                if (child.getWidth() != bar.getWidth() - bar.getPaddingLeft() - bar.getPaddingRight() - params.leftMargin - params.rightMargin) return false;
+            }
+        }
+        return true;
+    }
+    private static androidx.test.espresso.ViewAction slowPageSwipe(boolean forward) {
+        final androidx.test.espresso.action.CoordinatesProvider lower = view -> pagePoint(view, .8f);
+        final androidx.test.espresso.action.CoordinatesProvider upper = view -> pagePoint(view, .2f);
+        return new androidx.test.espresso.action.GeneralSwipeAction(androidx.test.espresso.action.Swipe.SLOW,
+                forward ? lower : upper, forward ? upper : lower, androidx.test.espresso.action.Press.FINGER);
+    }
+    private static float[] pagePoint(View view, float fraction) {
+        final var visible = new Rect(); assertTrue("Scroll viewport is visible", view.getGlobalVisibleRect(visible));
+        // Keep gestures inside content. A swipe from the raw bottom edge may be
+        // Android's Overview gesture on edge-to-edge/gesture-navigation cells.
+        return new float[]{visible.exactCenterX(), visible.top + visible.height() * fraction};
+    }
+    private static void tapReachable(int id) {
+        final var delivered = new java.util.concurrent.atomic.AtomicInteger();
+        onView(withId(id)).perform(new androidx.test.espresso.ViewAction() {
+            @Override public org.hamcrest.Matcher<View> getConstraints() { return withEffectiveVisibility(Visibility.VISIBLE); }
+            @Override public String getDescription() { return "Reveal control and wait for stable target coordinates"; }
+            @Override public void perform(androidx.test.espresso.UiController ui, View view) {
+                if (!isDisplayingAtLeast(90).matches(view)) scrollTo().perform(ui, view);
+                final int[] previous = new int[2]; view.getLocationOnScreen(previous);
+                int stable = 0;
+                for (int frame = 0; frame < 40 && stable < 3; frame++) {
+                    ui.loopMainThreadForAtLeast(50);
+                    final int[] position = new int[2]; view.getLocationOnScreen(position);
+                    if (!view.isLayoutRequested() && java.util.Arrays.equals(previous, position)) stable++;
+                    else stable = 0;
+                    System.arraycopy(position, 0, previous, 0, 2);
+                }
+                assertTrue("Target stops moving before touch", stable >= 3);
+                view.setOnTouchListener((target, event) -> {
+                    if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) delivered.getAndUpdate(v -> v | 1);
+                    if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) delivered.getAndUpdate(v -> v | 2);
+                    return false; // observe only; the production button retains its click handler
+                });
+            }
+        }, click());
+        assertEquals("The physical tap reached the actual control (DOWN and UP)", 3, delivered.get());
+    }
+    private static void requireFocusedCell() throws Exception {
+        final var args = InstrumentationRegistry.getArguments();
+        assumeTrue("Focused presentation probe only", "true".equals(args.getString("purlPresentationProbe")));
+        assertEquals("Owned emulator only", "ranchu", Build.HARDWARE);
+        final int expected = Integer.parseInt(args.getString("purlExpectedSdk", "0"));
+        assertTrue(expected == 30 || expected == 36);
+        assertEquals(expected, Build.VERSION.SDK_INT);
+        shell("cmd connectivity airplane-mode enable");
+        shell("svc wifi disable");
+        shell("svc data disable");
+    }
+    private static String destination(int seed) throws Exception {
+        byte[] bytes = new byte[387]; new java.util.Random(seed).nextBytes(bytes);
+        bytes[384] = bytes[385] = bytes[386] = 0;
+        return new net.i2p.data.Destination(net.i2p.data.Base64.encode(bytes)).toBase64();
+    }
+    private static String destinationUnchecked(int seed) {
+        try { return destination(seed); } catch (Exception e) { throw new AssertionError(e); }
+    }
+    private static <T> T read(ActivityScenario<Activity> screen, Function<Activity,T> action) {
+        final var result = new java.util.concurrent.atomic.AtomicReference<T>();
+        BoundedActivityAction.onActivity(screen, a -> result.set(action.apply(a))); return result.get();
+    }
+    private static void await(BooleanSupplier condition, String label) {
+        final long end = SystemClock.elapsedRealtime() + 10000;
+        while (!condition.getAsBoolean() && SystemClock.elapsedRealtime() < end) SystemClock.sleep(100);
+        assertTrue(label, condition.getAsBoolean());
+    }
+    private static String shell(String command) throws Exception {
+        try (var descriptor = InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command);
+                var stream = new java.io.FileInputStream(descriptor.getFileDescriptor())) {
+            final var output = new java.io.ByteArrayOutputStream();
+            final byte[] buffer = new byte[1024];
+            for (int count; (count = stream.read(buffer)) != -1;) {
+                if (count == 0 || output.size() + count > 16384) throw new java.io.IOException("Invalid or excessive fixture command output");
+                output.write(buffer, 0, count);
+            }
+            return output.toString(java.nio.charset.StandardCharsets.UTF_8.name());
+        }
+    }
+}

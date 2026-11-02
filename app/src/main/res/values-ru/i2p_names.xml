@@ -36,7 +36,7 @@
     <string name="i2p_names_generation">Версия списка: %1$d</string>
     <string name="i2p_names_empty_review">Проверить настройку без доверенных имён</string>
     <string name="i2p_names_empty_consent">Создаёт пустой локальный список. Читаемым именам .i2p нужны доверенные сопоставления. Полные адреса .b32.i2p можно использовать, когда доступен просмотр I2P. Сетевое соединение не устанавливается.</string>
-    <string name="i2p_names_empty_accept">Настроить</string>
+    <string name="i2p_names_empty_accept">Создать</string>
     <string name="i2p_names_empty_saved">Настройка завершена. Доверенных читаемых имён нет. Обновите перед следующим изменением.</string>
     <string name="i2p_names_draft_title">Черновик</string>
     <string name="i2p_names_old">Старое сопоставление</string>
@@ -58,7 +58,7 @@
     <string name="i2p_names_gate_both">Прокрутите оба набора данных, чтобы стало доступно подтверждение.</string>
     <string name="i2p_names_gate_one">Прокрутите все данные, чтобы стало доступно подтверждение.</string>
     <string name="i2p_names_selected_name">Выбрано: %1$s</string>
-    <string name="i2p_names_add_entry">Добавить имя</string>
+    <string name="i2p_names_add_entry">Добавить</string>
     <string name="i2p_names_count">Символов: %1$d. Проверка покажет полное значение.</string>
     <string name="i2p_names_count_pasted">Вставлено. Символов: %1$d. Проверка покажет полное значение.</string>
     <string name="i2p_names_derived">Стандартный b32 (черновик): %1$s</string>
@@ -67,4 +67,5 @@
     <string name="i2p_names_delete_accept">Удалить</string>
     <string name="i2p_names_count_partial">Символов: %1$d, включая вставленный текст. Проверка покажет полное значение.</string>
     <string name="i2p_names_unchanged">Нет изменений для проверки. Сначала измените данные.</string>
+    <string name="i2p_names_setup">Настроить</string>
 </resources>

@@ -23,6 +23,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.ContentInfoCompat;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -58,7 +59,9 @@ public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceAc
     private int confirmKey = -1;
     /** The exact immutable candidate whose wells are on screen; accept is only ever offered for this object. */
     private I2pNamingSession.Confirmation shown;
-    private boolean zorro, wasConfirming, gated, reviewRead, pasteInFlight;
+    private boolean zorro, gated, reviewRead, pasteInFlight, reviewPositionPending;
+    private long navigationEpoch;
+    private OneShotPreDrawListener reviewPosition;
     /** Where the Destination field's text came from: only an insertion that supplied the whole field is PURE; text pasted into other text is PARTIAL. */
     private static final int PASTE_NONE = 0, PASTE_PURE = 1, PASTE_PARTIAL = 2;
     private int destinationPaste = PASTE_NONE;
@@ -83,6 +86,7 @@ public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceAc
         if (Build.VERSION.SDK_INT < 30) ViewCompat.requestApplyInsets(root);
         name = findViewById(R.id.i2p_names_name); destination = findViewById(R.id.i2p_names_destination);
         provenance = findViewById(R.id.i2p_names_provenance); status = findViewById(R.id.i2p_names_status);
+        for (final EditText field : new EditText[]{name, destination, provenance}) enableDraftViewportScrolling(field);
         selected = findViewById(R.id.i2p_names_selected); selectionBlock = findViewById(R.id.i2p_names_selection_block); confirmation = findViewById(R.id.i2p_names_confirmation);
         entries = findViewById(R.id.i2p_names_entries); generation = findViewById(R.id.i2p_names_generation);
         scroll = findViewById(R.id.i2p_names_scroll); reviewFrame = findViewById(R.id.i2p_names_review_frame);
@@ -98,6 +102,14 @@ public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceAc
         markVisitRail();
         // The reading gate and the dock position only ever follow layout/scroll; they decide what is OFFERED, never what the Editor accepts.
         scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> updateGate());
+        scroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b <= t) return;
+            for (final EditText field : new EditText[]{name, destination, provenance}) {
+                final int usable = (b - t) * 45 / 100 - field.getCompoundPaddingTop() - field.getCompoundPaddingBottom();
+                final int lines = Math.max(2, Math.min(field == name ? 3 : 5, usable / Math.max(1, field.getLineHeight())));
+                if (field.getMaxLines() != lines) field.setMaxLines(lines);
+            }
+        });
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { // only a real size change re-places the dock; the gate only reads positions
             if (r - l != or - ol || b - t != ob - ot) v.post(this::placeDock);
             v.post(this::updateGate);
@@ -184,9 +196,10 @@ public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceAc
         findViewById(R.id.i2p_names_cancel).setOnClickListener(view -> { if (editor != null) editor.cancelPreview(); render(); });
         render();
     }
-    @Override protected void onStart() { super.onStart(); watch = session.observe(changed); render(); }
+    @Override protected void onStart() { super.onStart(); watch = session.observe(changed); render(); if (reviewPositionPending) revealReview(); }
     @Override protected void onStop() { if (watch != null) { watch.close(); watch = null; } super.onStop(); }
     @Override protected void onDestroy() {
+        invalidateNavigation();
         if (watch != null) watch.close();
         if (!isChangingConfigurations() && editor != null) editor.close();
         super.onDestroy();
@@ -259,9 +272,7 @@ public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceAc
             findViewById(R.id.i2p_names_draft_panel).setVisibility(confirming ? View.GONE : View.VISIBLE);
         }
         if (confirming && exact != shown) bindReview(exact);
-        if (!confirming) { shown = null; gated = false; }
-        if (confirming && !wasConfirming) revealReview();
-        wasConfirming = confirming;
+        if (!confirming && shown != null) { invalidateNavigation(); shown = null; gated = false; }
         final boolean firstUse = available && view.status == I2pNamingStore.Status.NEVER_INITIALIZED;
         findViewById(R.id.i2p_names_setup_empty).setVisibility(firstUse ? View.VISIBLE : View.GONE);
         findViewById(R.id.i2p_names_setup_empty).setEnabled(firstUse);
@@ -334,12 +345,83 @@ public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceAc
             default: return DisabledActionStyle.Kind.UNAVAILABLE;
         }
     }
-    /** Scrolls a new review into view; reading and the explicit accept stay inside the review frame, never a dock or timer gate. */
+    // The same touch ownership as the cleaning editor: default TextView still owns
+    // clicks, editing and selection; only interception by the surrounding page changes.
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private void enableDraftViewportScrolling(final TextView field) {
+        final float[] lastY = {0}, downY = {0};
+        final boolean[] ownsGesture = {false}, selectedAtDown = {false}, selecting = {false};
+        final int touchSlop = android.view.ViewConfiguration.get(this).getScaledTouchSlop();
+        field.setOnTouchListener((view, event) -> {
+            if (!event.isFromSource(android.view.InputDevice.SOURCE_TOUCHSCREEN)) return false;
+            final var parent = view.getParent();
+            if (parent == null) return false;
+            switch (event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN -> {
+                    downY[0] = lastY[0] = event.getY();
+                    selectedAtDown[0] = field.getSelectionStart() >= 0 && field.getSelectionEnd() >= 0
+                            && field.getSelectionStart() != field.getSelectionEnd();
+                    selecting[0] = false;
+                    ownsGesture[0] = view.canScrollVertically(-1) || view.canScrollVertically(1);
+                    if (ownsGesture[0]) parent.requestDisallowInterceptTouchEvent(true);
+                }
+                case android.view.MotionEvent.ACTION_MOVE -> {
+                    if (ownsGesture[0]) {
+                        final boolean hasSelection = field.getSelectionStart() >= 0 && field.getSelectionEnd() >= 0
+                                && field.getSelectionStart() != field.getSelectionEnd();
+                        if (hasSelection && (!selectedAtDown[0] || event.getEventTime() - event.getDownTime()
+                                >= android.view.ViewConfiguration.getLongPressTimeout())) selecting[0] = true;
+                        final float dy = event.getY() - lastY[0];
+                        // Once a long press or double tap starts selecting, the platform must keep
+                        // the whole held-finger gesture even when the field is at its scroll edge.
+                        if (selecting[0]) parent.requestDisallowInterceptTouchEvent(true);
+                        else if (dy != 0 && Math.abs(event.getY() - downY[0]) >= touchSlop)
+                            parent.requestDisallowInterceptTouchEvent(view.canScrollVertically(dy < 0 ? 1 : -1));
+                        lastY[0] = event.getY();
+                    }
+                }
+                case android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    if (ownsGesture[0]) parent.requestDisallowInterceptTouchEvent(false);
+                    ownsGesture[0] = false;
+                    selecting[0] = false;
+                }
+            }
+            return false;
+        });
+    }
+
+    /** Navigation belongs to one draft/review presentation, never a later confirmation. */
+    private void invalidateNavigation() {
+        navigationEpoch++;
+        reviewPositionPending = false;
+        if (reviewPosition != null) { reviewPosition.removeListener(); reviewPosition = null; }
+    }
+    /** Position the newly laid-out review before its scroll events can count as reading. */
     private void revealReview() {
-        scroll.post(() -> {
+        if (shown == null || !reviewPositionPending) return;
+        if (reviewPosition != null) reviewPosition.removeListener();
+        final long epoch = navigationEpoch;
+        final var exact = shown;
+        reviewPosition = OneShotPreDrawListener.add(scroll, () -> {
+            if (epoch != navigationEpoch || shown != exact || !isSafeContext(this)) return;
+            reviewPosition = null;
+            placeDock();
             final var area = new Rect(0, 0, reviewFrame.getWidth(), reviewFrame.getHeight());
             scroll.offsetDescendantRectToMyCoords(reviewFrame, area);
             scroll.scrollTo(0, Math.max(0, area.top - Math.round(8 * getResources().getDisplayMetrics().density)));
+            if (findViewById(R.id.i2p_names_root).isLayoutRequested()
+                    || scroll.isLayoutRequested() || reviewFrame.isLayoutRequested()) {
+                revealReview(); // Dock placement may require another layout; no time-based gate.
+                return;
+            }
+            // The review is inserted above Clear's draft. A screen reader otherwise keeps
+            // its focus on the now-disabled Replace button and can scroll back to it.
+            final var accessibility = (android.view.accessibility.AccessibilityManager)
+                    getSystemService(Context.ACCESSIBILITY_SERVICE);
+            if (accessibility != null && accessibility.isEnabled() && accessibility.isTouchExplorationEnabled())
+                reviewTitle.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+            reviewPositionPending = false;
+            updateGate();
         });
     }
     private boolean copySelectedToDraft() {
@@ -351,8 +433,10 @@ public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceAc
         return true;
     }
     private void revealDraft() {
+        final long epoch = ++navigationEpoch;
         final var panel = findViewById(R.id.i2p_names_draft_panel);
         scroll.post(() -> {
+            if (epoch != navigationEpoch || shown != null || !isSafeContext(this)) return;
             final var area = new Rect(0, 0, panel.getWidth(), panel.getHeight());
             scroll.offsetDescendantRectToMyCoords(panel, area);
             scroll.scrollTo(0, Math.max(0, area.top - Math.round(8 * getResources().getDisplayMetrics().density)));
@@ -408,7 +492,10 @@ public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceAc
     }
     /** Shows the exact candidate: separate Old/New wells (full Destination, standard b32, provenance) and the trust text for this action. */
     private void bindReview(I2pNamingSession.Confirmation exact) {
-        shown = exact; reviewRead = false;
+        invalidateNavigation();
+        shown = exact; reviewRead = false; reviewPositionPending = true;
+        // The old editor's bottom offset must not become a read event in the new review.
+        if (zorro) scroll.scrollTo(0, 0);
         oldContainer.removeAllViews(); newContainer.removeAllViews();
         final boolean first = exact.action == I2pNamingSession.Action.INITIALIZE_EMPTY;
         final int visibility = first ? View.GONE : View.VISIBLE;
@@ -443,7 +530,12 @@ public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceAc
             final int ink = getColor(delete ? R.color.b_on_error_container : R.color.b_on_bg);
             reviewTitle.setTextColor(ink); confirmation.setTextColor(ink);
         }
-        reviewFrame.post(() -> { placeDock(); updateGate(); });
+        // End editing before positioning the review: retained input/IME focus must not
+        // pull the viewport back to a long field after the new card has been laid out.
+        reviewTitle.setFocusableInTouchMode(true);
+        reviewTitle.requestFocus();
+        WindowCompat.getInsetsController(getWindow(), reviewTitle).hide(WindowInsetsCompat.Type.ime());
+        revealReview();
     }
     /** Accept is offered when the exact candidate is shown and (Zorro) has been read; the Editor still decides whether it is acceptable. */
     private void applyConfirmState(boolean base, boolean delete) {
@@ -458,13 +550,17 @@ public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceAc
     }
     /** A mapping counts as read once the viewport has reached its end (a well taller than the window is scrolled through). */
     private void updateGate() {
-        if (!gated || reviewRead || shown == null) return;
+        if (!gated || reviewRead || shown == null || reviewPositionPending) return;
         final int bottom = scroll.getScrollY() + scroll.getHeight() - scroll.getPaddingBottom();
         for (final ViewGroup container : new ViewGroup[] {oldContainer, newContainer}) {
             if (container.getChildCount() == 0 || container.getHeight() == 0) { if (container.getChildCount() > 0) return; continue; }
-            if (container.getChildAt(0) instanceof android.widget.TextView) continue; // "None": nothing to read
-            final var area = new Rect(0, 0, container.getWidth(), container.getHeight());
-            scroll.offsetDescendantRectToMyCoords(container, area);
+            final View mapping = container.getChildAt(0);
+            if (mapping instanceof android.widget.TextView) continue; // "None": nothing to read
+            if (mapping.getHeight() <= 0) return;
+            // The last value (including an explicit empty-source marker) must be
+            // visible. Decorative well padding is not another part of the mapping.
+            final var area = new Rect(0, 0, mapping.getWidth(), mapping.getHeight() - mapping.getPaddingBottom());
+            scroll.offsetDescendantRectToMyCoords(mapping, area);
             if (area.bottom > bottom + 1) return;
         }
         reviewRead = true;

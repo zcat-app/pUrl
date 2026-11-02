@@ -148,7 +148,7 @@ public final class ActualI2pVisitDialogsHostTest {
                             }
                             final TextView title = decor.findViewById(R.id.alertTitle);
                             assertEquals(name + ": title", host.getString(which.equals("start") ? R.string.i2p_visit_start_title
-                                    : (zorro ? R.string.i2p_visit_stop : R.string.i2p_visit_stop_title)), title.getText().toString());
+                                    : R.string.i2p_visit_stop_title), title.getText().toString());
                             assertEquals(name + ": no ellipsized title", 0, title.getLayout().getEllipsisCount(title.getLineCount() - 1));
                             assertEquals(name + ": title wholly laid out", title.getText().length(), title.getLayout().getLineEnd(title.getLineCount() - 1));
                             assertEquals(name + ": icon on Clear only", zorro ? View.GONE : View.VISIBLE,
@@ -174,8 +174,10 @@ public final class ActualI2pVisitDialogsHostTest {
                                 assertFalse(name + ": Clear stacks its filled command over a plain Cancel", sideBySide);
                                 assertEquals(name + ": Clear's Cancel is a plain text action", 0, ((com.google.android.material.button.MaterialButton) negative).getStrokeWidth());
                             }
+                            assertEquals(name+": one-word confirm",1,positive.getText().toString().trim().split("\\s+").length);
+                            assertEquals(name+": confirm word fits whole",1,positive.getLineCount());
                             assertEquals(name + ": confirm label", host.getString(which.equals("start") ? R.string.i2p_visit_start_confirm
-                                    : zorro ? R.string.i2p_visit_stop : R.string.i2p_visit_stop_confirm), positive.getText().toString());
+                                    : R.string.i2p_visit_stop_confirm), positive.getText().toString());
                             assertNotNull(name + ": confirm carries its icon", ((com.google.android.material.button.MaterialButton) positive).getIcon());
                             if (zorro) assertNotEquals(name + ": Zorro's title is not centred", android.view.Gravity.CENTER_HORIZONTAL, title.getGravity() & android.view.Gravity.HORIZONTAL_GRAVITY_MASK);
                             final var scroll = decor.findViewById(R.id.parentPanel).getParent();

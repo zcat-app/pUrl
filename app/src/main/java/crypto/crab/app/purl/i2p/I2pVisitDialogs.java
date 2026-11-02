@@ -101,10 +101,10 @@ final class I2pVisitDialogs {
     static AlertDialog stop(Activity host, Runnable confirmed) {
         final boolean zorro = AppearanceActivity.isZorro(host);
         final var builder = new AlertDialog.Builder(host)
-                .setTitle(zorro ? R.string.i2p_visit_stop : R.string.i2p_visit_stop_title)
+                .setTitle(R.string.i2p_visit_stop_title)
                 .setMessage(stopMessage(host, zorro))
                 .setNegativeButton(android.R.string.cancel, (dialog, which) -> { })
-                .setPositiveButton(zorro ? R.string.i2p_visit_stop : R.string.i2p_visit_stop_confirm, (dialog, which) -> confirmed.run());
+                .setPositiveButton(R.string.i2p_visit_stop_confirm, (dialog, which) -> confirmed.run());
         if (!zorro) builder.setIcon(tinted(host, R.drawable.b_ic_stop, R.color.b_error));
         return builder.create();
     }

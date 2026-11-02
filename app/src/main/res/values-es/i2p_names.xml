@@ -36,7 +36,7 @@
     <string name="i2p_names_generation">Versión de la lista: %1$d</string>
     <string name="i2p_names_empty_review">Revisar configuración sin nombres de confianza</string>
     <string name="i2p_names_empty_consent">Crea una lista local vacía. Los nombres legibles .i2p necesitan registros de confianza. Puedes usar direcciones .b32.i2p completas cuando la navegación I2P esté disponible. No se establece ninguna conexión.</string>
-    <string name="i2p_names_empty_accept">Configurar</string>
+    <string name="i2p_names_empty_accept">Crear</string>
     <string name="i2p_names_empty_saved">Configuración completada. No hay nombres legibles de confianza. Actualiza antes de otro cambio.</string>
     <string name="i2p_names_draft_title">Borrador</string>
     <string name="i2p_names_old">Mapa anterior</string>
@@ -58,7 +58,7 @@
     <string name="i2p_names_gate_both">Recorre ambos conjuntos de datos para habilitar la confirmación.</string>
     <string name="i2p_names_gate_one">Recorre todos los datos para habilitar la confirmación.</string>
     <string name="i2p_names_selected_name">Seleccionado: %1$s</string>
-    <string name="i2p_names_add_entry">Añadir un nombre</string>
+    <string name="i2p_names_add_entry">Añadir</string>
     <string name="i2p_names_count">Caracteres: %1$d. La revisión muestra el valor completo.</string>
     <string name="i2p_names_count_pasted">Pegado. Caracteres: %1$d. La revisión muestra el valor completo.</string>
     <string name="i2p_names_derived">b32 estándar (borrador): %1$s</string>
@@ -67,4 +67,5 @@
     <string name="i2p_names_delete_accept">Eliminar</string>
     <string name="i2p_names_count_partial">Caracteres: %1$d, incluido el texto pegado. La revisión muestra el valor completo.</string>
     <string name="i2p_names_unchanged">No hay cambios que revisar. Edita primero los detalles.</string>
+    <string name="i2p_names_setup">Configurar</string>
 </resources>

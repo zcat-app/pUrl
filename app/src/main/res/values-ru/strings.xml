@@ -395,10 +395,10 @@ sear
     <string name="tor_timeout">Tor не успел подключиться. Страница остаётся заблокированной. Повторная проверка соединения не отправляет страницу заново.</string>
     <string name="tor_unavailable">Tor недоступен. Страница остаётся заблокированной. Повторная проверка соединения не отправляет страницу заново.</string>
     <string name="tor_restart_required">Tor не отвечает. Принудительно остановите pURL в настройках приложений Android и откройте снова. Страница остаётся заблокированной.</string>
-    <string name="tor_ready_load_explicitly">Tor готов. Нажмите «Загрузить страницу», чтобы снова открыть этот адрес. Формы не будут отправлены повторно.</string>
-    <string name="page_load_explicitly">Нажмите «Загрузить страницу», чтобы снова открыть этот адрес. Формы не будут отправлены повторно.</string>
+    <string name="tor_ready_load_explicitly">Tor готов. Нажмите «Загрузить», чтобы снова открыть этот адрес. Формы не будут отправлены повторно.</string>
+    <string name="page_load_explicitly">Нажмите «Загрузить», чтобы снова открыть этот адрес. Формы не будут отправлены повторно.</string>
     <string name="tor_retry">Проверить соединение</string>
-    <string name="load_page">Загрузить страницу</string>
+    <string name="load_page">Загрузить</string>
     <string name="tor_network_privacy_limits">Предупреждение о DNS: подсказки страницы могут использовать резолвер Android вне Tor даже при выключенном JavaScript. Внешний VPN может защитить DNS; pURL не проверял эту сессию. Маршрут запросов Безопасного просмотра не проверен.</string>
     <string name="tor_network_privacy_lead">Предупреждение о DNS: подсказки страницы могут использовать резолвер Android вне Tor даже при выключенном JavaScript.</string>
     <string name="tor_javascript_warning_title">JavaScript с Tor</string>
@@ -560,7 +560,7 @@ sear
     <string name="viewer_dns_not_tested">◇ Утечка DNS: Не проверено</string>
     <string name="viewer_webrtc_not_tested">△ Утечка WebRTC: Не проверено</string>
     <string name="viewer_network_details">Сведения о сети</string>
-    <string name="viewer_network_details_hide">Скрыть сведения о сети</string>
+    <string name="viewer_network_details_hide">Скрыть</string>
     <string name="viewer_direct_details">pURL не использует Tor или I2P для этого просмотра; системная VPN всё ещё может действовать. Загрузка требует соответствующего нативного маршрута этого просмотра. Допуск прямого маршрута не является проверкой конфиденциальности.</string>
     <string name="viewer_tor_details">Готовность Tor требует проверенного текущего транспорта Tor и соответствующего нативного маршрута просмотра. Подготовка и повторная проверка маршрута ничего не открывают. Закрытие просмотра не останавливает службу Tor, работающую всё время процесса pURL.</string>
     <string name="viewer_vpn_scope">Область наблюдения VPN: сеть pURL по умолчанию. pURL не предоставляет VPN и не управляет ею.</string>
@@ -621,10 +621,10 @@ sear
 
     <!-- P-046 fixed I2P viewer. -->
     <string name="i2p_visit_title">Посещение I2P</string>
-    <string name="i2p_visit_start">Запустить I2P…</string>
-    <string name="i2p_visit_cancel">Отменить подключение</string>
-    <string name="i2p_visit_stop">Остановить I2P…</string>
-    <string name="i2p_visit_check_stop">Повторно проверить завершение</string>
+    <string name="i2p_visit_start">Запустить</string>
+    <string name="i2p_visit_cancel">Отмена</string>
+    <string name="i2p_visit_stop">Остановить</string>
+    <string name="i2p_visit_check_stop">Проверить</string>
     <string name="i2p_visit_details">Подробности I2P</string>
     <string name="i2p_visit_not_started">◇ I2P: Не запущен</string>
     <string name="i2p_visit_connecting">◌ I2P: Подключение</string>
@@ -637,7 +637,7 @@ sear
     <string name="i2p_visit_stop_shared">Остановка завершит всю работу I2P в этом общем поколении, включая другие совместимые окна просмотра. Передача данных может остаться незавершённой. Статус завершения сохраняется до подтверждения завершения процесса и очистки нативного маршрута.</string>
     <string name="i2p_visit_load_unavailable">Загрузка недоступна, пока у этого окна нет проверенного поколения I2P и соответствующего нативного маршрута. Запрос страницы не отправлен.</string>
     <string name="i2p_visit_backend_unavailable">Не удалось запустить I2P: эта версия Android или встроенная среда I2P не поддерживается. Маршрутизатор и запрос к сайту не запускались.</string>
-    <string name="i2p_visit_destination_refused">Этот формат URL I2P не поддерживается. Используйте стандартный b32 или принятый локальный адрес: HTTP на порту 80 либо HTTPS на порту 443.</string>
+    <string name="i2p_visit_destination_refused">Недопустимый URL I2P.\nИспользуйте стандартный b32 или принятый локальный адрес: HTTP на порту 80 либо HTTPS на порту 443.</string>
     <string name="i2p_visit_mapping_missing">Для этого точного имени нет доверенного локального соответствия. Закладка не изменена, маршрутизатор не запущен.</string>
     <string name="i2p_visit_naming_unavailable">Локальное хранилище имён недоступно либо требует явной настройки или восстановления. Существующие записи не сброшены.</string>
     <string name="i2p_visit_start_refused">Запуск отклонён: изменилось текущее владение или условия допуска. Устраните причину и снова выберите «Запустить».</string>

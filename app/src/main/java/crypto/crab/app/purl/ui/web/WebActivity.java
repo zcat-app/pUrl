@@ -580,7 +580,11 @@ public class WebActivity extends WebViewExportActivity {
         sheet.setVisibility(show ? VISIBLE : GONE);
         ((TextView) findViewById(R.id.viewer_details_title)).setText(inspect && !details ? R.string.viewer_inspect : R.string.viewer_network_details);
         findViewById(R.id.advanced).setSelected(inspect);
-        findViewById(R.id.viewer_network_details_toggle).setSelected(details);
+        final View detailsToggle = findViewById(R.id.viewer_network_details_toggle);
+        detailsToggle.setSelected(details);
+        final String detailsAction = getString(details ? R.string.viewer_network_details_hide : R.string.viewer_network_details);
+        if (!android.text.TextUtils.equals(detailsToggle.getContentDescription(), detailsAction))
+            detailsToggle.setContentDescription(detailsAction);
         if (consoleLogPreviewAdapter != null) ViewerPresentation.syncConsoleEmpty(findViewById(R.id.main), consoleLogPreviewAdapter.getItemCount());
         syncScene();
         rehomeDebugPrompt();

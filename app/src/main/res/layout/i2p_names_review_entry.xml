@@ -7,5 +7,5 @@
   <TextView style="@style/B.Text.MonoSmall" android:id="@+id/i2p_names_entry_b32" android:textIsSelectable="true" android:textDirection="ltr" android:background="@drawable/b_bg_code" android:padding="12dp" android:textColor="@color/b_on_bg" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" />
   <TextView style="@style/B.Text.Label" android:id="@+id/i2p_names_entry_prov_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" />
   <TextView style="@style/B.Text.Secondary" android:id="@+id/i2p_names_entry_prov" android:textIsSelectable="true" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" />
-  <TextView style="@style/B.Text.Secondary" android:id="@+id/i2p_names_entry_prov_none" android:text="@string/i2p_names_prov_empty" android:textStyle="italic" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" />
+  <TextView style="@style/B.Text.Secondary" android:id="@+id/i2p_names_entry_prov_none" android:focusable="true" android:text="@string/i2p_names_prov_empty" android:textStyle="italic" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" />
 </LinearLayout>

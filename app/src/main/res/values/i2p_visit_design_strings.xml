@@ -1,8 +1,8 @@
 <resources>
     <string name="i2p_visit_start_title">Start I2P for this visit?</string>
-    <string name="i2p_visit_start_confirm">Start I2P</string>
+    <string name="i2p_visit_start_confirm">Start</string>
     <string name="i2p_visit_stop_title">Stop I2P?</string>
-    <string name="i2p_visit_stop_confirm">Stop I2P</string>
+    <string name="i2p_visit_stop_confirm">Stop</string>
     <string name="i2p_visit_start_kicker">Your choice · Uses network and battery · nothing loads yet</string>
     <string name="i2p_visit_stop_kicker">Your choice · Affects every viewer on this generation</string>
     <string name="i2p_visit_names_hint">Local name list; never starts I2P.</string>
@@ -11,7 +11,7 @@
     <string name="checklist_i2p_stop_blocked">Worker retirement or native route clearing could not be confirmed</string>
     <string name="checklist_i2p_stop_worker">Worker retirement: not yet confirmed</string>
     <string name="checklist_i2p_stop_native">Native route clearing: not yet confirmed</string>
-    <string name="i2p_visit_stop_note">Both steps are confirmed together. There is no separate worker or native report. Loading stays blocked until both are confirmed. “Check retirement again” appears only if confirmation is blocked.</string>
+    <string name="i2p_visit_stop_note">Both steps are confirmed together. There is no separate worker or native report. Loading stays blocked until both are confirmed. “Check” appears only if confirmation is blocked.</string>
     <string name="i2p_visit_start_after_retirement">Start becomes available after retirement and native route clearing are confirmed.</string>
     <string name="i2p_visit_blocked_title">Blocked</string>
     <string name="i2p_visit_blocked_body">Recovery is blocked until the stop is confirmed. Nothing is reloaded or replayed.</string>

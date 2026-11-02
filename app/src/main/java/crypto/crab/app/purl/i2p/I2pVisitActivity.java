@@ -300,7 +300,7 @@ public final class I2pVisitActivity extends WebActivity {
                     case OFF -> I2pVisitPresentation.Tone.OFF;
                     case NOT_STARTED -> I2pVisitPresentation.Tone.NEUTRAL;
                     default -> I2pVisitPresentation.Tone.PENDING; // connecting, preparing, stopping and every blocked/recovery warning are amber (B-12)
-                }));
+                }), explanation != R.string.i2p_visit_load_unavailable && explanation != R.string.i2p_visit_ready_load);
         I2pVisitPresentation.namesCount(findViewById(R.id.main), controller == null ? -1 : controller.cachedTrustedNameCount());
         final var route = displayOnly || preparation == null ? null : controller.readyRoute(preparation, ownership, this);
         if (visible && route != null && route != preparedRoute) {

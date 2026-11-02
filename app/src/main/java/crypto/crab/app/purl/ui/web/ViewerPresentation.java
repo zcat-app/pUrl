@@ -145,6 +145,7 @@ public final class ViewerPresentation {
         arrangeNoticeOrder(root, plan);
         syncPrivacyDetails(root);
         placeNetworkPanel(root);
+        arrangeI2pFacts(root);
         arrangeStatusBand(root);
         arrangeImportEntry(root, plan);
         syncInspectorBar(root);
@@ -552,20 +553,59 @@ public final class ViewerPresentation {
 
     /**
      * Keep the Route checks after the disabled Load's reason, rather than letting the longer list push important facts away.
-     * At large text, put a visible time-sensitive notice at the top of the card so it is readable without scrolling.
+     * A specific refusal precedes duplicate route status, including the status band in a compact notices window.
+     * At large text, put a visible time-sensitive notice first when there is no specific refusal.
      * Only view order changes; the Activity owns the text, visibility and actions. Idempotent and reversible.
      */
-    static void arrangeI2pFacts(View root) {
+    public static void arrangeI2pFacts(View root) {
         final View checklist = root.findViewById(R.id.i2p_visit_checklist), reason = root.findViewById(R.id.i2p_visit_load_reason);
         if (checklist == null || reason == null || !(checklist.getParent() instanceof android.view.ViewGroup parent) || reason.getParent() != parent) return;
         final View elapsed = root.findViewById(R.id.i2p_visit_elapsed), limit = root.findViewById(R.id.i2p_visit_limit_panel);
         if (elapsed == null || limit == null || elapsed.getParent() != parent || limit.getParent() != parent) return;
+        final boolean specificReason = shown(root, R.id.i2p_controls_container)
+                && Boolean.TRUE.equals(reason.getTag(R.id.i2p_visit_load_reason));
+        final View actions = root.findViewById(R.id.viewer_online_actions);
+        final View after = root.findViewById(R.id.request_body_inspection_notice);
+        if (actions != null && actions.getParent() instanceof android.view.ViewGroup content
+                && after != null && after.getParent() == content) {
+            if (specificReason) {
+                moveBefore(content, actions, content.getChildAt(0));
+                actions.setTag(R.id.viewer_online_actions, Boolean.TRUE);
+            } else if (Boolean.TRUE.equals(actions.getTag(R.id.viewer_online_actions))) {
+                moveAfter(content, actions, after);
+                actions.setTag(R.id.viewer_online_actions, null);
+            }
+        }
+        // Zorro wraps its notice cards once more than Clear. Promote that existing branch as well,
+        // so the compact header's relocated status band cannot precede the actual refusal.
+        final View notices = root.findViewById(R.id.viewer_notices);
+        if (actions != null && notices instanceof android.view.ViewGroup scroll
+                && scroll.getChildAt(0) instanceof android.view.ViewGroup content) {
+            View branch = actions;
+            while (branch.getParent() instanceof View owner && owner != content) branch = owner;
+            if (branch != actions && branch.getParent() == content) {
+                if (specificReason) {
+                    moveBefore(content, branch, content.getChildAt(0));
+                    branch.setTag(R.id.viewer_online_actions, Boolean.TRUE);
+                } else if (Boolean.TRUE.equals(branch.getTag(R.id.viewer_online_actions))) {
+                    final View network = root.findViewById(R.id.viewer_network_panel);
+                    if (network != null && network.getParent() == content) moveAfter(content, branch, network);
+                    branch.setTag(R.id.viewer_online_actions, null);
+                }
+            }
+        }
+        final View startReason = root.findViewById(R.id.i2p_visit_start_reason);
+        if (!specificReason && startReason != null && startReason.getParent() == parent) moveAfter(parent, reason, startReason);
+        if (specificReason) moveBefore(parent, reason, parent.getChildAt(0));
         if (root.getResources().getConfiguration().fontScale >= 1.3f) {
-            moveBefore(parent, limit, parent.getChildAt(0));
+            if (specificReason) moveAfter(parent, limit, reason);
+            else moveBefore(parent, limit, parent.getChildAt(0));
         } else {
             moveAfter(parent, limit, elapsed);
         }
-        moveAfter(parent, checklist, reason);
+        if (specificReason) {
+            moveAfter(parent, checklist, parent.getChildAt(parent.getChildCount() - 1));
+        } else moveAfter(parent, checklist, reason);
     }
 
     private static void moveBefore(android.view.ViewGroup parent, View child, View before) {
@@ -603,27 +643,47 @@ public final class ViewerPresentation {
     }
 
     /** Side by side while at most two actions fit at normal text; stacked full-width otherwise. Idempotent. */
-    public static void arrangeStateBar(View root) {
-        if (!(root.findViewById(R.id.viewer_state_bar) instanceof LinearLayout bar)) return;
+    public static void arrangeStateBar(View root) { arrangeStateBar(root, -1); }
+
+    /** The bar supplies its incoming measure width before Android measures its children. */
+    static boolean arrangeStateBar(View root, int measureWidth) {
+        if (!(root.findViewById(R.id.viewer_state_bar) instanceof LinearLayout bar)) return false;
         int visible = 0;
         for (int i = 0; i < bar.getChildCount(); i++) if (bar.getChildAt(i).getVisibility() == View.VISIBLE) visible++;
         // The blocked/Load-pending commands (Retry or Load page beside Close) are full-width rows as in the templates, so a long localized label
         // keeps its glyph (a wrapped MaterialButton label drops it); the I2P Start/Cancel/Load bar keeps its own two-up arrangement.
         final View retry = root.findViewById(R.id.tor_retry), load = root.findViewById(R.id.tor_load_page);
         final boolean routeCommands = retry != null && retry.getVisibility() == View.VISIBLE || load != null && load.getVisibility() == View.VISIBLE;
-        final boolean stacked = visible > 2 || (visible > 1 && (routeCommands || root.getResources().getConfiguration().fontScale >= 1.3f) && !dense(root.getContext()));
+        boolean stacked = visible > 2 || (visible > 1 && (routeCommands || root.getResources().getConfiguration().fontScale >= 1.3f) && !dense(root.getContext()));
         if (dense(root.getContext()))
             for (int i = 0; i < bar.getChildCount(); i++) if (bar.getChildAt(i).getTag(R.id.viewer_state_bar) == null) {
                 bar.getChildAt(i).setTag(R.id.viewer_state_bar, Boolean.TRUE);
                 compactButton(bar.getChildAt(i), root.getResources().getDisplayMetrics().density);
             }
-        if ((bar.getOrientation() == LinearLayout.VERTICAL) == stacked) return;
-        bar.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        if (visible > 1 && shown(root,R.id.i2p_controls_container)) {
+            final int width=measureWidth >= 0 ? measureWidth : bar.getWidth()>0?bar.getWidth():Math.round(root.getResources().getConfiguration().screenWidthDp*root.getResources().getDisplayMetrics().density);
+            final int share=(width-bar.getPaddingLeft()-bar.getPaddingRight())/visible;
+            for(int i=0;i<bar.getChildCount();i++) if(bar.getChildAt(i) instanceof TextView text && text.getVisibility()==View.VISIBLE) {
+                final var params=(LinearLayout.LayoutParams)text.getLayoutParams();
+                final float needed=android.text.Layout.getDesiredWidth(text.getText(),text.getPaint())+text.getCompoundPaddingLeft()+text.getCompoundPaddingRight();
+                if(needed>share-params.leftMargin-params.rightMargin) stacked=true;
+            }
+        }
+        final int orientation = stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL;
+        boolean changed = bar.getOrientation() != orientation;
+        if (changed) bar.setOrientation(orientation);
+        // Newly pinned children arrive with horizontal weights even when the bar was already vertical.
+        // Reconcile each child independently; an unchanged orientation does not establish its parameters.
         for (int i = 0; i < bar.getChildCount(); i++) {
             final var params = (LinearLayout.LayoutParams) bar.getChildAt(i).getLayoutParams();
-            params.width = stacked ? -1 : 0; params.weight = stacked ? 0 : 1;
+            final int width = stacked ? -1 : 0;
+            final float weight = stacked ? 0 : 1;
+            if (params.width == width && params.weight == weight) continue;
+            params.width = width; params.weight = weight;
             bar.getChildAt(i).setLayoutParams(params);
+            changed = true;
         }
+        return changed;
     }
 
     /** Icon at the start edge, direction-explicit so it also draws before the view is attached to a window. */

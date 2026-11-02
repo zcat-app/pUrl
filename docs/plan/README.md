@@ -20,12 +20,9 @@ Completed means the ticket's recorded scope, including any stated limitations.
 In progress includes review; Paused includes deferred work. These are topic
 states, not an indication that an agent is currently running.
 
-### New (2)
+### New (0)
 
-| Topic | Scope |
-| --- | --- |
-| [P-058](tickets/P-058-trusted-names-reading-gate.md) | Determine whether the trusted-name reading gate opens too early |
-| [P-059](tickets/P-059-i2p-initial-viewport.md) | Investigate I2P status visibility at large text |
+None.
 
 ### In progress (1)
 
@@ -40,7 +37,7 @@ states, not an indication that an agent is currently running.
 | [P-047](tickets/P-047-local-archive-scanning-feasibility.md) | Establish a bounded local scanner and definition policy for private archives |
 | [P-055](tickets/P-055-additional-c-d-skins.md) | Add Route first and Comic Ninja as later selectable skins |
 
-### Completed (54)
+### Completed (56)
 
 | Topic | Scope |
 | --- | --- |
@@ -98,6 +95,8 @@ states, not an indication that an agent is currently running.
 | [P-054](tickets/P-054-selectable-b-e-skins.md) | Ship Clear cards by default and a selectable Zorro skin with per-skin appearance |
 | [P-056](tickets/P-056-default-browser.md) | Allow pURL as the default browser with editor-first entry and external handoff |
 | [P-057](tickets/P-057-mobile-copy.md) | Make all app text short and clear |
+| [P-058](tickets/P-058-trusted-names-reading-gate.md) | Fix the trusted-name reading gate presentation race |
+| [P-059](tickets/P-059-i2p-initial-viewport.md) | Fix I2P compact causes and contextual action labels |
 
 <!-- topic-board:end -->
 

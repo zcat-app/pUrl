@@ -1,8 +1,8 @@
 <resources>
     <string name="i2p_visit_start_title">¿Iniciar I2P para esta visita?</string>
-    <string name="i2p_visit_start_confirm">Iniciar I2P</string>
+    <string name="i2p_visit_start_confirm">Iniciar</string>
     <string name="i2p_visit_stop_title">¿Detener I2P?</string>
-    <string name="i2p_visit_stop_confirm">Detener I2P</string>
+    <string name="i2p_visit_stop_confirm">Detener</string>
     <string name="i2p_visit_start_kicker">Tu decisión · Usa datos y batería · todavía no se carga nada</string>
     <string name="i2p_visit_stop_kicker">Tu decisión · Afecta a todos los visores de esta generación</string>
     <string name="i2p_visit_names_hint">Lista local de nombres; nunca inicia I2P.</string>
@@ -11,7 +11,7 @@
     <string name="checklist_i2p_stop_blocked">No se pudo confirmar el cierre del trabajador ni la limpieza de la ruta nativa</string>
     <string name="checklist_i2p_stop_worker">Cierre del trabajador: aún sin confirmar</string>
     <string name="checklist_i2p_stop_native">Limpieza de la ruta nativa: aún sin confirmar</string>
-    <string name="i2p_visit_stop_note">Ambos pasos se confirman juntos. No hay un informe separado del trabajador ni de la ruta nativa. La carga sigue bloqueada hasta confirmar ambos. «Comprobar cierre de nuevo» aparece solo si la confirmación queda bloqueada.</string>
+    <string name="i2p_visit_stop_note">Ambos pasos se confirman juntos. No hay un informe separado del trabajador ni de la ruta nativa. La carga sigue bloqueada hasta confirmar ambos. «Comprobar» aparece solo si la confirmación queda bloqueada.</string>
     <string name="i2p_visit_start_after_retirement">Iniciar estará disponible cuando se confirmen el cierre y la limpieza de la ruta nativa.</string>
     <string name="i2p_visit_blocked_title">Bloqueado</string>
     <string name="i2p_visit_blocked_body">La recuperación está bloqueada hasta que se confirme la detención. No se recarga ni se reenvía nada.</string>

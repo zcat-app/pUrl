@@ -334,7 +334,7 @@ public final class ActualI2pVisitSceneHostTest {
                 default -> new I2pVisitPresentation.Panel(r.getString(R.string.i2p_visit_recovery_blocked), r.getString(R.string.i2p_visit_connection_failed),
                         elapsed, "", true, false, false, false, false, true, false, traffic, afterRetirement, true, true, I2pVisitPresentation.Tone.PENDING);
             };
-            I2pVisitPresentation.apply(root, panel);
+            I2pVisitPresentation.apply(root, panel, panel.retiring());
             // FIXTURE: a known cached count (declared synthetic) in Ready/Connecting; unknown (-1, the static hint) elsewhere, as the
             // controller reports when no valid accepted snapshot exists.
             I2pVisitPresentation.namesCount(root, scene == Scene.I2P_READY || scene == Scene.I2P_CONNECTING ? 3 : -1);
@@ -441,6 +441,11 @@ public final class ActualI2pVisitSceneHostTest {
                     v.getHeight() >= Math.round(48 * density) - 1 && v.getTop() >= 0 && v.getBottom() <= stateBar.getHeight()
                     && stateBar.getLeft() + v.getLeft() >= 0 && stateBar.getLeft() + v.getRight() <= w);
             if (v instanceof TextView label) {
+                if (entry.startsWith("i2p_visit_")) {
+                    assertEquals(name+": one-word action",1,label.getText().toString().trim().split("\\s+").length);
+                    assertEquals(name+": action word is not broken",1,label.getLineCount());
+                    assertFalse(name+": no ellipsis in action",label.getText().toString().contains("…"));
+                }
                 final android.text.Layout layout = label.getLayout();
                 assertNotNull(name + ": " + entry + " is laid out", layout);
                 assertEquals(name + ": " + entry + " shows its complete label (never cut by a line limit)", label.getText().length(),
@@ -833,28 +838,185 @@ public final class ActualI2pVisitSceneHostTest {
         }
     }
 
-    /**
-     * I2P state scene first frame: the attempt/limit line, the limit reason (when a limit applies) and the disabled Load's reason are
-     * wholly drawn inside the visible notices window at ordinary text (every locale, phone and wide) and begin in the window at large
-     * text. The Cancel and Load commands are the pinned bar's (asserted by requiredPinned).
-     */
+    /** Waiting guidance may scroll at large text; the state remains visible in the strip. */
     private static void assertI2pStateFirstFrame(String name, AppearanceActivity host, View root, ScrollView notices, View content, Scene scene) {
         final boolean large = host.getResources().getConfiguration().fontScale >= 1.3f;
-        final boolean dense = ViewerPresentation.dense(host);
-        for (int id : new int[] {R.id.i2p_visit_stage, R.id.i2p_visit_elapsed, R.id.i2p_visit_notice, R.id.i2p_visit_load_reason}) {
-            final View v = root.findViewById(id);
-            if (v == null || !shownIn(v, content)) { // the limit line exists only where a limit applies; the others are required
-                assertTrue(name + ": " + host.getResources().getResourceEntryName(id) + " is required in " + scene, id == R.id.i2p_visit_notice && scene != Scene.I2P_LIMIT);
+        if (large) {
+            final View state=root.findViewById(R.id.viewer_route_summary);
+            assertTrue(name+": current I2P state remains in the first frame",shownIn(state,root)
+                    && top(root,state)>=0 && top(root,state)+state.getHeight()<=root.getHeight());
+        }
+        for (int id : new int[]{R.id.i2p_visit_stage,R.id.i2p_visit_elapsed,R.id.i2p_visit_notice,R.id.i2p_visit_load_reason}) {
+            final View v=root.findViewById(id);
+            if(v==null || !shownIn(v,content)) {
+                assertTrue(name+": required waiting fact "+id,id==R.id.i2p_visit_notice && scene!=Scene.I2P_LIMIT);
                 continue;
             }
-            // Stated limits, not hidden: at large text the status and attempt/limit lines must begin in the window; the disabled Load's
-            // reason (below the limit's own paragraph) begins there only when no limit panel precedes it; on 320x480 at 200% the
-            // title, status and destination alone fill the 294dp window, so only Zorro's status (its pills live in the fixed header) is asserted; Clear's stacked status pills precede the panel inside the scroller (the rest is reached by scrolling).
-            if (dense && (id != R.id.i2p_visit_stage || !zorroBand(root))) continue; // Clear's stacked status pills sit above the panel inside the scroller there
-            if (large && id == R.id.i2p_visit_load_reason && scene == Scene.I2P_LIMIT) continue;
-            final int bottom = top(content, v) + v.getHeight();
-            firstFrame(name + ": " + host.getResources().getResourceEntryName(id) + (large ? " begins" : " is wholly drawn") + " in the first frame (bottom "
-                    + bottom + " window " + notices.getHeight() + ")", large ? top(content, v) < notices.getHeight() : bottom <= notices.getHeight());
+            if(large) {
+                assertReachableText(name,notices,content,(TextView)v);
+                if(id==R.id.i2p_visit_notice) firstFrame(name+": expiry warning keeps priority",top(content,v)<notices.getHeight());
+            } else firstFrame(name+": waiting fact wholly drawn",top(content,v)+v.getHeight()<=notices.getHeight());
+        }
+    }
+
+    /** Actual refusal causes must have a complete, specific lead in compact view, not only a generic status. */
+    private static void assertSpecificReasonCompact(String name, View root, String expected) {
+        final ScrollView scroll=root.findViewById(R.id.viewer_notices);
+        final TextView reason=root.findViewById(R.id.i2p_visit_load_reason);
+        assertEquals(name+": actual owner reason",expected,reason.getText().toString());
+        assertTrue(name+": reason is present",shownIn(reason,scroll.getChildAt(0)));
+        final int sentence=expected.indexOf('.');
+        final int last=reason.getLayout().getLineForOffset(sentence<0?expected.length()-1:sentence);
+        assertTrue(name+": specific reason lead is visible without Details or scrolling (top="+top(scroll.getChildAt(0),reason)+" lead="+reason.getLayout().getLineBottom(last)+" y="+scroll.getScrollY()+" window="+scroll.getHeight()+" text="+expected+")",
+                top(scroll.getChildAt(0),reason)>=scroll.getScrollY()
+                && top(scroll.getChildAt(0),reason)+reason.getLayout().getLineBottom(last)<=scroll.getScrollY()+scroll.getHeight());
+        assertReachableText(name,scroll,scroll.getChildAt(0),reason);
+    }
+
+    private static void assertReachableText(String name, ScrollView scroll, View content, TextView text) {
+        final int saved=scroll.getScrollY(), y=top(content,text), end=y+text.getHeight();
+        assertTrue(name+": full text is within scrolling content",y>=0 && end<=content.getHeight()+1);
+        assertNotNull(text.getLayout());
+        assertEquals(name+": full canonical text",text.length(),text.getLayout().getLineEnd(text.getLineCount()-1));
+        for(int line=0;line<text.getLineCount();line++) assertEquals(0,text.getLayout().getEllipsisCount(line));
+        try {
+            scroll.scrollTo(0,y);
+            assertTrue(name+": first part reachable",scroll.getScrollY()<=y && y<scroll.getScrollY()+scroll.getHeight());
+            scroll.scrollTo(0,Math.max(0,end-scroll.getHeight()));
+            assertTrue(name+": last part reachable",end<=scroll.getScrollY()+scroll.getHeight()+1);
+        } finally {scroll.scrollTo(0,saved);}
+    }
+
+    @Test public void specificRefusalCannotHideBehindAGenericStatus() throws Exception {
+        final Application app=ApplicationProvider.getApplicationContext();
+        final int[] causes={R.string.i2p_visit_destination_refused,R.string.i2p_visit_mapping_missing,R.string.i2p_visit_conflict,R.string.i2p_visit_connection_failed,R.string.i2p_visit_session_limit};
+        for(String locale:new String[]{"en","cs","es","ru"}) for(float[] profile:new float[][]{{411,891,1},{411,891,2},{320,480,1},{320,480,2}})
+            for(var skin:Appearance.Skin.values()) for(var mode:new Appearance.Mode[]{Appearance.Mode.LIGHT,Appearance.Mode.DARK}) {
+                SharedPreferencesUtils.setAppLanguage(app,locale);
+                RuntimeEnvironment.setQualifiers(locale+"-w"+(int)profile[0]+"dp-h"+(int)profile[1]+"dp-port-notnight-xhdpi");
+                RuntimeEnvironment.setFontScale(profile[2]);
+                SharedPreferencesUtils.updateAppearance(app,old->Appearance.defaults().select(skin).mode(mode));
+                final var controller=Robolectric.buildActivity(VisitActivity.class).setup();
+                try {
+                    final var host=controller.get();
+                    for(int cause:causes) {
+                        View root=host.getLayoutInflater().inflate(AppearanceActivity.skinLayout(host,R.layout.webview_activity),null,false);
+                        host.setContentView(root);bind(host,root,Scene.I2P_IDLE,skin==Appearance.Skin.ZORRO,profile[2]);
+                        String reason=host.getString(cause);
+                        I2pVisitPresentation.apply(root,new I2pVisitPresentation.Panel(host.getString(R.string.i2p_visit_blocked),reason,"","",true,false,false,false,false,false,false),true);
+                        int w=Math.round(profile[0]*2),h=Math.round(profile[1]*2);
+                        for(int pass=0;pass<3;pass++) {
+                            ViewerPresentation.apply(root,ViewerPresentation.observe(root,false));
+                            root.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));root.layout(0,0,w,h);
+                        }
+                        assertSpecificReasonCompact(locale+"/"+skin+"/"+mode+"/"+profile[0]+"x"+profile[1]+"@"+profile[2]+"/"+host.getResources().getResourceEntryName(cause),root,reason);
+                        for (int id : new int[]{R.id.i2p_visit_start, R.id.i2p_visit_load})
+                            assertEquals("Complete action word at " + locale + "/" + skin + "/" + profile[0] + "@" + profile[2],
+                                    1, ((TextView)root.findViewById(id)).getLayout().getLineCount());
+                    }
+                } finally {controller.pause().stop().destroy();}
+            }
+    }
+
+    @Test public void stateActionsUseTheIncomingWidthInTheirFirstMeasure() {
+        final Application app = ApplicationProvider.getApplicationContext();
+        SharedPreferencesUtils.setAppLanguage(app, "ru");
+        RuntimeEnvironment.setFontScale(1);
+        for (var profile : new int[][]{{320,480},{900,600}}) for (var skin : Appearance.Skin.values()) {
+            RuntimeEnvironment.setQualifiers("ru-w"+profile[0]+"dp-h"+profile[1]+"dp-"+(profile[0]>profile[1]?"land":"port")+"-notnight-xhdpi");
+            SharedPreferencesUtils.updateAppearance(app, old -> Appearance.defaults().select(skin).mode(Appearance.Mode.LIGHT));
+            final var controller = Robolectric.buildActivity(VisitActivity.class).setup();
+            try {
+                final var host = controller.get();
+                final View root = host.getLayoutInflater().inflate(AppearanceActivity.skinLayout(host, R.layout.webview_activity), null, false);
+                host.setContentView(root); bind(host, root, Scene.I2P_IDLE, skin == Appearance.Skin.ZORRO, 1);
+                I2pVisitPresentation.apply(root, new I2pVisitPresentation.Panel("", host.getString(R.string.i2p_visit_destination_refused),
+                        "", "", true, false, false, false, false, false, false), true);
+                final var bar = (android.widget.LinearLayout)root.findViewById(R.id.viewer_state_bar);
+                assertTrue("Production state bar owns measurement", bar instanceof ViewerStateBar);
+                for (int width : new int[]{448, 1400, 448}) {
+                    bar.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                    assertEquals("Incoming width determines orientation before layout: " + skin + "/" + width, width == 448 ? android.widget.LinearLayout.VERTICAL : android.widget.LinearLayout.HORIZONTAL, bar.getOrientation());
+                    for (int id : new int[]{R.id.i2p_visit_start, R.id.i2p_visit_load}) {
+                        final TextView action = root.findViewById(id);
+                        assertEquals("First measured action is whole", 1, action.getLayout().getLineCount());
+                        if (width == 448) {
+                            final var params = (android.widget.LinearLayout.LayoutParams)action.getLayoutParams();
+                            assertEquals("First measured child fills its vertical row", width - bar.getPaddingLeft() - bar.getPaddingRight() - params.leftMargin - params.rightMargin, action.getMeasuredWidth());
+                        }
+                    }
+                }
+            } finally { controller.pause().stop().destroy(); }
+        }
+    }
+
+    @Test public void pinningIntoAnAlreadyVerticalBarAppliesFullWidthParameters() {
+        final Application app = ApplicationProvider.getApplicationContext();
+        SharedPreferencesUtils.setAppLanguage(app, "ru");
+        RuntimeEnvironment.setQualifiers("ru-w320dp-h480dp-port-notnight-xhdpi");
+        RuntimeEnvironment.setFontScale(1);
+        for (var skin : Appearance.Skin.values()) {
+            SharedPreferencesUtils.updateAppearance(app, old -> Appearance.defaults().select(skin).mode(Appearance.Mode.LIGHT));
+            final var controller = Robolectric.buildActivity(VisitActivity.class).setup();
+            try {
+                final var host = controller.get();
+                final View root = host.getLayoutInflater().inflate(AppearanceActivity.skinLayout(host, R.layout.webview_activity), null, false);
+                host.setContentView(root);
+                final var bar = (android.widget.LinearLayout)root.findViewById(R.id.viewer_state_bar);
+                bar.setOrientation(android.widget.LinearLayout.VERTICAL);
+                for (int id : new int[]{R.id.tor_retry, R.id.tor_load_page, R.id.viewer_close}) root.findViewById(id).setVisibility(View.GONE);
+                final var controls = (ViewGroup)root.findViewById(R.id.i2p_controls_container);
+                controls.setVisibility(View.VISIBLE);
+                host.getLayoutInflater().inflate(AppearanceActivity.skinLayout(host, R.layout.i2p_visit_activity), controls, true);
+                ViewerPresentation.pinI2pActions(root);
+                assertEquals(android.widget.LinearLayout.VERTICAL, bar.getOrientation());
+                for (int id : new int[]{R.id.i2p_visit_start, R.id.i2p_visit_cancel, R.id.i2p_visit_load, R.id.i2p_visit_check_stop}) {
+                    final var params = (android.widget.LinearLayout.LayoutParams)root.findViewById(id).getLayoutParams();
+                    assertEquals("New vertical child has full width", ViewGroup.LayoutParams.MATCH_PARENT, params.width);
+                    assertEquals("Vertical width does not use horizontal weight", 0, params.weight, 0);
+                }
+            } finally { controller.pause().stop().destroy(); }
+        }
+    }
+
+    @Test public void specificReasonPriorityIsReversibleAndStable() throws Exception {
+        final Application app = ApplicationProvider.getApplicationContext();
+        SharedPreferencesUtils.setAppLanguage(app, "ru");
+        RuntimeEnvironment.setQualifiers("ru-w320dp-h480dp-port-notnight-xhdpi");
+        RuntimeEnvironment.setFontScale(2);
+        for (var skin : Appearance.Skin.values()) {
+            SharedPreferencesUtils.updateAppearance(app, old -> Appearance.defaults().select(skin).mode(Appearance.Mode.LIGHT));
+            final var controller = Robolectric.buildActivity(VisitActivity.class).setup();
+            try {
+                final var host = controller.get();
+                final View root = host.getLayoutInflater().inflate(AppearanceActivity.skinLayout(host, R.layout.webview_activity), null, false);
+                host.setContentView(root);
+                bind(host, root, Scene.I2P_IDLE, skin == Appearance.Skin.ZORRO, 2);
+                final String reason = host.getString(R.string.i2p_visit_mapping_missing);
+                final var panel = new I2pVisitPresentation.Panel(host.getString(R.string.i2p_visit_blocked), reason,
+                        "", "", true, false, false, false, false, false, false);
+                for (boolean specific : new boolean[]{true, false, true}) {
+                    I2pVisitPresentation.apply(root, panel, specific);
+                    for (int pass = 0; pass < 3; pass++) {
+                        ViewerPresentation.apply(root, ViewerPresentation.observe(root, false));
+                        root.measure(View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(960, View.MeasureSpec.EXACTLY));
+                        root.layout(0, 0, 640, 960);
+                    }
+                    final ScrollView scroll = root.findViewById(R.id.viewer_notices);
+                    scroll.scrollTo(0, 0);
+                    if (specific) assertSpecificReasonCompact(skin.name(), root, reason);
+                    else {
+                        final View content = scroll.getChildAt(0), network = root.findViewById(R.id.viewer_network_panel);
+                        assertTrue("Ordinary status order is restored", top(content, network) < top(content, root.findViewById(R.id.i2p_visit_load_reason)));
+                        if (skin == Appearance.Skin.ZORRO) assertThrows("Control detects the original hidden lead", AssertionError.class,
+                                () -> assertSpecificReasonCompact("unprioritized control", root, reason));
+                    }
+                    assertFalse("Layout settled before stability check", root.isLayoutRequested());
+                    ViewerPresentation.arrangeI2pFacts(root);
+                    assertFalse("Repeated arrangement does not request another layout", root.isLayoutRequested());
+                }
+            } finally { controller.pause().stop().destroy(); }
         }
     }
 

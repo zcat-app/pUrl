@@ -394,10 +394,10 @@
     <string name="tor_timeout">Tor no estuvo listo a tiempo. La página sigue bloqueada. Reintentar comprueba la conexión sin reenviar la página.</string>
     <string name="tor_unavailable">Tor no está disponible. La página sigue bloqueada. Reintentar comprueba la conexión sin reenviar la página.</string>
     <string name="tor_restart_required">Tor no responde. Fuerza la detención de pURL en los ajustes de aplicaciones de Android y vuelve a abrirlo. La página sigue bloqueada.</string>
-    <string name="tor_ready_load_explicitly">Tor está listo. Elige Cargar página para abrir esta dirección de nuevo. No se reenviarán formularios.</string>
-    <string name="page_load_explicitly">Elige Cargar página para abrir esta dirección de nuevo. No se reenviarán formularios.</string>
+    <string name="tor_ready_load_explicitly">Tor está listo. Elige Cargar para abrir esta dirección de nuevo. No se reenviarán formularios.</string>
+    <string name="page_load_explicitly">Elige Cargar para abrir esta dirección de nuevo. No se reenviarán formularios.</string>
     <string name="tor_retry">Reintentar conexión</string>
-    <string name="load_page">Cargar página</string>
+    <string name="load_page">Cargar</string>
     <string name="tor_network_privacy_limits">Advertencia de DNS: las sugerencias de la página pueden usar el resolvedor de Android fuera de Tor, incluso con JavaScript desactivado. Una VPN externa puede proteger el DNS; pURL no ha verificado esta sesión. No se ha verificado la ruta de las consultas de Navegación segura.</string>
     <string name="tor_network_privacy_lead">Advertencia de DNS: las sugerencias de la página pueden usar el resolvedor de Android fuera de Tor, incluso con JavaScript desactivado.</string>
     <string name="tor_javascript_warning_title">JavaScript con Tor</string>
@@ -558,7 +558,7 @@
     <string name="viewer_dns_not_tested">◇ Fuga DNS: Sin probar</string>
     <string name="viewer_webrtc_not_tested">△ Fuga WebRTC: Sin probar</string>
     <string name="viewer_network_details">Detalles de red</string>
-    <string name="viewer_network_details_hide">Ocultar detalles de red</string>
+    <string name="viewer_network_details_hide">Ocultar</string>
     <string name="viewer_direct_details">pURL no usa Tor ni I2P para este visor; aún puede aplicarse una VPN del sistema. La carga sigue requiriendo la ruta nativa correspondiente de este visor. Admitir la ruta directa no es una prueba de privacidad.</string>
     <string name="viewer_tor_details">Tor requiere un transporte actual verificado y la ruta nativa correspondiente de este visor. Preparar o reintentar la ruta no abre nada. Cerrar este visor no detiene el servicio Tor que dura todo el proceso de pURL.</string>
     <string name="viewer_vpn_scope">Ámbito de la observación VPN: en la red predeterminada de pURL. pURL no proporciona ni controla una VPN.</string>
@@ -619,10 +619,10 @@
 
     <!-- P-046 fixed I2P viewer. -->
     <string name="i2p_visit_title">Visita I2P</string>
-    <string name="i2p_visit_start">Iniciar I2P…</string>
-    <string name="i2p_visit_cancel">Cancelar conexión</string>
-    <string name="i2p_visit_stop">Detener I2P…</string>
-    <string name="i2p_visit_check_stop">Comprobar cierre de nuevo</string>
+    <string name="i2p_visit_start">Iniciar</string>
+    <string name="i2p_visit_cancel">Cancelar</string>
+    <string name="i2p_visit_stop">Detener</string>
+    <string name="i2p_visit_check_stop">Comprobar</string>
     <string name="i2p_visit_details">Detalles de I2P</string>
     <string name="i2p_visit_not_started">◇ I2P: Sin iniciar</string>
     <string name="i2p_visit_connecting">◌ I2P: Conectando</string>
@@ -635,7 +635,7 @@
     <string name="i2p_visit_stop_shared">Detener finaliza todo el trabajo I2P de esta generación compartida, incluidos otros visores compatibles. Los datos enviados pueden quedar incompletos. Se muestra Deteniendo hasta confirmar la terminación y la limpieza de la ruta nativa.</string>
     <string name="i2p_visit_load_unavailable">La carga no está disponible hasta que este visor tenga una generación I2P verificada y la ruta nativa correspondiente. No se ha enviado ninguna solicitud de página.</string>
     <string name="i2p_visit_backend_unavailable">No se pudo iniciar I2P: esta versión de Android o el entorno I2P incluido no es compatible. No se inició ningún router ni solicitud al destino.</string>
-    <string name="i2p_visit_destination_refused">Este formato de URL I2P no es compatible. Use b32 estándar o un nombre local aceptado con HTTP en el puerto 80 o HTTPS en el 443.</string>
+    <string name="i2p_visit_destination_refused">URL I2P no compatible.\nUse b32 estándar o un nombre local aceptado con HTTP en el puerto 80 o HTTPS en el 443.</string>
     <string name="i2p_visit_mapping_missing">No existe un mapeo local de confianza para este nombre exacto. El marcador no ha cambiado y no se inició ningún router.</string>
     <string name="i2p_visit_naming_unavailable">La autoridad local de nombres no está disponible o necesita configuración o recuperación explícitas. Los registros existentes no se han restablecido.</string>
     <string name="i2p_visit_start_refused">Se rechazó el inicio porque cambió la propiedad o la admisión actual. Elija Iniciar de nuevo tras resolver la condición.</string>

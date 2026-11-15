@@ -3,17 +3,22 @@ package deliverycore
 import (
 	"crypto/sha256"
 	"errors"
+	"hash"
+	"io"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 )
 
 const sourceChunkLimit int32 = 32 << 10
+const sourceVerifyStep int64 = 1 << 20
 
 // Native operation ID is NOT a Service source allocation/operation/generation or
 // private read-action identity. A future Java wrapper authenticates ALL captured
 // Service receipt fields; these scalar callback tags grant no Android authority.
 type Source interface {
+	// One bounded original-storage verification step, before code or payload.
+	Verify(operation, sourceGeneration, offset int64) (int32, error)
 	Read(operation, sourceGeneration, offset int64, maximum int32) ([]byte, error)
 	CloseVerified(operation, sourceGeneration, declaredBytes int64, digest []byte) (int32, error)
 	Cancel(operation, sourceGeneration int64) (int32, error)
@@ -39,63 +44,121 @@ func inertName(s string) bool {
 		return false
 	}
 	for _, r := range s {
-		if unicode.IsControl(r) || unicode.In(r, unicode.Cf) {
+		if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) {
 			return false
 		}
 	}
 	return true
 }
-func (o *SendOperation) collect() error {
+
+// ownedSourceReader streams the original sealed Android snapshot. Its fixed buffer
+// coalesces native record reads into the existing 32 KiB Source protocol. Close/EOF
+// is verified before the core can consume an ACK or report sender success.
+type ownedSourceReader struct {
+	operation  *SendOperation
+	buffer     []byte
+	offset     int64
+	start, end int
+	digest     hash.Hash
+	finished   bool
+}
+
+func (r *ownedSourceReader) Read(destination []byte) (int, error) {
+	o := r.operation
 	if !o.live() {
-		return errors.New("cancelled")
+		return 0, errors.New("source_cancelled")
 	}
-	o.owner.sendMu.Lock()
-	o.payload = make([]byte, int(o.length))
-	o.payloadCapacity = int64(cap(o.payload))
-	o.owner.sendMu.Unlock()
-	digest := sha256.New()
-	offset := int64(0)
-	for offset < o.length {
-		maximum := int32(o.length - offset)
-		if maximum > sourceChunkLimit {
-			maximum = sourceChunkLimit
+	copied := 0
+	for copied < len(destination) {
+		if r.start == r.end {
+			if r.offset == o.length {
+				if !r.finished {
+					var tail [1]byte
+					count, err := o.readSourceInto(r.offset, tail[:])
+					if err != nil {
+						return 0, err
+					}
+					if count != 0 {
+						return 0, errors.New("source_surplus")
+					}
+					if !o.enter() {
+						return 0, errors.New("source_cancelled")
+					}
+					value, err := o.source.CloseVerified(o.id, o.sourceGeneration, o.length, r.digest.Sum(nil))
+					o.leave()
+					if err != nil || value != 1 || !o.live() {
+						return 0, errors.New("source_verified_close_refused")
+					}
+					o.owner.sendMu.Lock()
+					o.verifiedClose = true
+					o.owner.sendMu.Unlock()
+					r.finished = true
+				}
+				return copied, io.EOF
+			}
+			maximum := int64(len(r.buffer))
+			if maximum > o.length-r.offset {
+				maximum = o.length - r.offset
+			}
+			count, err := o.readSourceInto(r.offset, r.buffer[:maximum:maximum])
+			if err != nil {
+				return 0, err
+			}
+			if count <= 0 || int64(count) > maximum {
+				return 0, errors.New("source_count_refused")
+			}
+			r.digest.Write(r.buffer[:count])
+			r.offset += int64(count)
+			r.start = 0
+			r.end = count
+			if !o.ioProgress(int64(count)) {
+				return 0, errors.New("source_cancelled")
+			}
 		}
-		end := offset + int64(maximum)
-		destination := o.payload[offset:end:end]
-		count, err := o.readSourceInto(offset, destination)
-		if err != nil {
-			return err
+		count := copy(destination[copied:], r.buffer[r.start:r.end])
+		clear(r.buffer[r.start : r.start+count])
+		r.start += count
+		copied += count
+	}
+	return copied, nil
+}
+func (o *SendOperation) sourceReader() *ownedSourceReader {
+	if !o.sourceVerified {
+		return nil
+	}
+	if o.owner.platform && (o.owner.working == nil || o.owner.working.DebitPURL(int64(sourceChunkLimit)) != nil) {
+		return nil
+	}
+	// Separate pointer-free allocation: JNI borrows this backing array. Embedding
+	// it in the reader would expose the reader's Go pointers to cgo's checker.
+	return &ownedSourceReader{operation: o, buffer: make([]byte, sourceChunkLimit), digest: sha256.New()}
+}
+
+func (o *SendOperation) verifySource() bool {
+	for offset := int64(0); ; {
+		if !o.live() || !o.enter() {
+			return false
 		}
-		if count <= 0 || count > len(destination) {
-			return errors.New("source_count_refused")
+		value, err := o.source.Verify(o.id, o.sourceGeneration, offset)
+		o.leave()
+		if err != nil || value != 1 || !o.live() {
+			return false
 		}
-		digest.Write(destination[:count])
-		offset += int64(count)
-		if !o.ioProgress(int64(count)) {
-			return errors.New("cancelled")
+		step := sourceVerifyStep
+		if step > o.length-offset {
+			step = o.length - offset
+		}
+		offset += step
+		if step > 0 && !o.ioProgress(step) {
+			return false
+		}
+		if offset == o.length {
+			o.owner.sendMu.Lock()
+			o.sourceVerified = true
+			o.owner.sendMu.Unlock()
+			return true
 		}
 	}
-	var tail [1]byte
-	count, err := o.readSourceInto(offset, tail[:])
-	if err != nil {
-		return err
-	}
-	if count != 0 {
-		return errors.New("source_surplus")
-	}
-	expected := digest.Sum(nil)
-	if !o.enter() {
-		return errors.New("cancelled")
-	}
-	value, callbackErr := o.source.CloseVerified(o.id, o.sourceGeneration, o.length, expected)
-	o.leave()
-	if callbackErr != nil || value != 1 || !o.live() {
-		return errors.New("source_verified_close_refused")
-	}
-	o.owner.sendMu.Lock()
-	o.verifiedClose = true
-	o.owner.sendMu.Unlock()
-	return nil
 }
 
 // Keep the entered callback through the copy, including a synchronous JNI

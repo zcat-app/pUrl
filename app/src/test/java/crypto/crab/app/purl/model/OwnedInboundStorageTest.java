@@ -261,6 +261,8 @@ public class OwnedInboundStorageTest {
         int payloadArrayProducers;
         final int version;
         boolean initialized,failNextForce,failPayloadClose,failPayloadForce,failReadClose,authRefused;
+        long payloadMaximum=-1;
+        int journalForces,failJournalForceAt,payloadCloseAttempts;
         int payloadCreates,payloadWrites,maximumPayloadArray,shortWrite=Integer.MAX_VALUE,reopened,authCalls;
         Runnable onPayloadWrite,onPayloadClose,onPayloadRead;
         boolean earlyReadEof;
@@ -281,6 +283,7 @@ public class OwnedInboundStorageTest {
         }
         @Override public void replaceCurrent()throws IOException{java.nio.file.Files.move(directory.resolve("next"),directory.resolve("current"),java.nio.file.StandardCopyOption.REPLACE_EXISTING,java.nio.file.StandardCopyOption.ATOMIC_MOVE);}
         @Override public void forceDirectory()throws IOException{try(final var d=FileChannel.open(directory,StandardOpenOption.READ)){d.force(true);}}
+        @Override public OwnedContentStore.Handle createPayload(long id,long maximum)throws IOException {payloadMaximum=maximum;return createPayload(id);}
         @Override public OwnedContentStore.Handle createPayload(long id)throws IOException{payloadCreates++;return output(payload(id),true);}
         private OwnedContentStore.Handle output(Path p,boolean payload)throws IOException{
             final var c=FileChannel.open(p,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE);handles.add(c);
@@ -291,8 +294,8 @@ public class OwnedInboundStorageTest {
                     return c.write(ByteBuffer.wrap(b,start,Math.min(n,payload?shortWrite:n)));
                 }
                 @Override public long[] identity()throws IOException{return new long[]{number(p,"unix:dev"),number(p,"unix:ino")};}
-                @Override public void force()throws IOException{if(!payload&&failNextForce){failNextForce=false;throw new IOException("synthetic journal force");}if(payload&&failPayloadForce)throw new IOException("synthetic payload force");c.force(true);}
-                @Override public void close()throws IOException{if(payload&&failPayloadClose)throw new IOException("synthetic uncertain original close");if(payload&&onPayloadClose!=null)onPayloadClose.run();c.close();}
+                @Override public void force()throws IOException{if(!payload){journalForces++;if(failNextForce || journalForces==failJournalForceAt){failNextForce=false;throw new IOException("synthetic journal force");}}if(payload&&failPayloadForce)throw new IOException("synthetic payload force");c.force(true);}
+                @Override public void close()throws IOException{if(payload)payloadCloseAttempts++;if(payload&&failPayloadClose)throw new IOException("synthetic uncertain original close");if(payload&&onPayloadClose!=null)onPayloadClose.run();c.close();}
             };
         }
         @Override public OwnedContentStore.ReadHandle openPayload(long id)throws IOException{
@@ -309,7 +312,13 @@ public class OwnedInboundStorageTest {
             return new OwnedContentStore.WorkerIdentity(pending.job,pending.boot,UUID.randomUUID(),pending.operation,pending.generation,300,400);
         }
         @Override public void proveWorkerRetirement(Worker worker,ProcessIdentity current){} // synthetic only; parent actors still checked by Ledger
-        @Override public void removePayload(long id,long[] identity,long maximum)throws IOException{throw new IOException("not a test cleanup authority");}
+        @Override public void requireTransferWorkspace(long maximum)throws IOException {
+            if((version!=GENERIC_SERVICE && version!=CONFIG_SERVICE) || maximum!=workingBytes(version))throw new IOException("not a test transfer workspace");
+        } // Synthetic v11 checkpoint fixture only, never native execution evidence.
+        @Override public void removePayload(long id,long[] identity,long maximum)throws IOException {
+            if(version>=GENERIC_SERVICE && identity==null && !java.nio.file.Files.exists(payload(id)))return; // Absent scratch only.
+            throw new IOException("not a test cleanup authority");
+        }
         private static long number(Path p,String attribute)throws IOException{return ((Number)java.nio.file.Files.getAttribute(p,attribute)).longValue();}
         @Override public void close()throws IOException{
             for(final var c:handles)if(c.isOpen())c.close();try(final var children=java.nio.file.Files.list(directory)){for(final var p:children.toList())java.nio.file.Files.delete(p);}java.nio.file.Files.delete(directory);

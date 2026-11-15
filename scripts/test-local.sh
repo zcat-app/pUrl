@@ -148,6 +148,16 @@ case "${PURL_LIVE_DIRECT_ONLY:-}" in
     1) [[ "$mode" == --live-delivery ]] || fail "PURL_LIVE_DIRECT_ONLY=1 requires --live-delivery."; live_direct=true ;;
     *) fail "PURL_LIVE_DIRECT_ONLY must be unset or 1." ;;
 esac
+live_general=false
+case "${PURL_LIVE_GENERAL_ONLY:-}" in
+    "") ;;
+    1) [[ "$mode" == --live-delivery && "$live_direct" == true ]] || fail 'General-only requires the exact live Direct profile.'; live_general=true ;;
+    *) fail 'PURL_LIVE_GENERAL_ONLY must be unset or 1.' ;;
+esac
+if [[ -n "${PURL_LIVE_PYTHON_CLIENT:-}" ]]; then
+    [[ "$live_general" == true && -x "$PURL_LIVE_PYTHON_CLIENT" ]] || fail 'Independent Python peer requires exact general-only Direct selection and an executable client.'
+    [[ $("$PURL_LIVE_PYTHON_CLIENT" --version) == 'magic-wormhole 0.24.0' ]] || fail 'Independent Python peer requires recorded version0.24.0.'
+fi
 live_tor=false
 live_tor_sdk=
 case "${PURL_LIVE_TOR_ONLY:-}" in
@@ -163,6 +173,12 @@ case "${PURL_LIVE_TOR_ONLY:-}" in
         [[ -z $(printenv ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.purlNativeTorLiveExpectedSdk || true) ]] || fail "Tor-only live delivery owns purlNativeTorLiveExpectedSdk."
         live_tor=true ;;
     *) fail "PURL_LIVE_TOR_ONLY must be unset or 1." ;;
+esac
+live_tor_lifecycle=false
+case "${PURL_LIVE_TOR_LIFECYCLE_ONLY:-}" in
+    "") ;;
+    1) [[ "$live_tor" == true ]] || fail 'Tor lifecycle-only requires the owned read-only Tor-only profile.'; live_tor_lifecycle=true ;;
+    *) fail 'PURL_LIVE_TOR_LIFECYCLE_ONLY must be unset or 1.' ;;
 esac
 memory_receipt=false
 case "${PURL_LIBRARY_MEMORY_RECEIPT:-}" in
@@ -343,8 +359,15 @@ fi
 
 # Scope descendants include the single-use Gradle daemon, test JVMs, and emulator.
 # No reuse of an unbounded Gradle daemon from an earlier session.
+live_run_seconds=7200
+live_device_seconds=5400
 run_limit=25min
-[[ "$mode" != --live-delivery ]] || run_limit=35min
+# Measured API30 component runs exceed 45 minutes when combined: the Direct
+# matrix plus its corrected picker path and native-Tor maximum receive/resend.
+# A repeated Tor receive reached only45MiB in10 minutes while still progressing.
+# Keep finite90-minute instrumentation/120-minute scope and peer headroom;
+# large Tor fixture waits are35 minutes, with40-minute counterparts.
+[[ "$mode" != --live-delivery ]] || run_limit="${live_run_seconds}s"
 if [[ -z ${PURL_TEST_SCOPE:-} ]]; then
     scope="purl-test-$(date +%s)-$$"
     exec systemd-run --user --scope --quiet --unit="$scope" \
@@ -744,6 +767,14 @@ done
 [[ $("$adb" devices | awk 'NR>1 && NF {print $1}') == "$serial" ]] || fail "Unexpected additional ADB device; refusing to run tests on it."
 "$adb" -s "$serial" shell wm size > "$run_dir/device.txt"
 "$adb" -s "$serial" shell wm density >> "$run_dir/device.txt"
+# These owned API30/36 images expose modern responsive-window evidence without
+# injecting input. A MENU probe before a focused window exists can itself cause
+# an input-dispatch ANR. Preserve the original post-probe and later event gates.
+if [[ "$mode" == --live-delivery && ( "$avd" == Purl_P053_API30_ReadOnly || "$avd" == Purl_P053_API36_ReadOnly ) ]]; then
+    mkdir "$run_dir/pre-input-health"
+    echo "Waiting for the original responsive window before the first input."
+    python3 scripts/emulator-health.py "$adb" "$serial" "$run_dir/pre-input-health" || fail "Emulator window is unhealthy before input; device tests were not started."
+fi
 # sys.boot_completed can precede launcher/input Java readiness on a fresh image.
 # One bounded command only; the independent responsive-window/ANR gate still follows.
 timeout 45 "$adb" -s "$serial" shell input keyevent 82
@@ -926,7 +957,9 @@ if [[ "$memory_receipt" == true ]]; then
 fi
 if [[ "$mode" == --live-delivery ]]; then
     live_nonce=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
-    python3 scripts/live-transfer-peer.py --nonce "$live_nonce" --adb "$adb" --serial "$serial" --peer "$run_dir/live-peer" --output "$run_dir/live-peer-results" > "$run_dir/live-peer.log" 2>&1 &
+    peer_extra=(--session-seconds "$live_run_seconds")
+    [[ -z "${PURL_LIVE_PYTHON_CLIENT:-}" ]] || peer_extra+=(--python-wormhole "$PURL_LIVE_PYTHON_CLIENT")
+    python3 scripts/live-transfer-peer.py "${peer_extra[@]}" --nonce "$live_nonce" --adb "$adb" --serial "$serial" --peer "$run_dir/live-peer" --output "$run_dir/live-peer-results" > "$run_dir/live-peer.log" 2>&1 &
     live_peer_pid=$!
 fi
 test_args=()
@@ -1061,14 +1094,28 @@ elif [[ "$mode" == --scanner-isolation ]]; then
                 '-Pandroid.testInstrumentationRunnerArguments.purlScannerIsolation=true'
                 "-Pandroid.testInstrumentationRunnerArguments.purlScannerIsolationExpectedSdk=$scanner_expected_sdk")
 elif [[ "$mode" == --live-delivery ]]; then
-    test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest' "-Pandroid.testInstrumentationRunnerArguments.purlLiveNonce=$live_nonce")
+    live_class=crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest
+    [[ "$live_tor_lifecycle" == false ]] || live_class+='#torLossBeforeAndAfterReceiptRetiresAndPreservesOriginalDecision'
+    test_args+=("-Pandroid.testInstrumentationRunnerArguments.class=$live_class" "-Pandroid.testInstrumentationRunnerArguments.purlLiveNonce=$live_nonce")
     if [[ "$live_direct" == true ]]; then
         test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.ui.web.NativeTorLiveCase')
-        echo 'Live-delivery selection: exact five Direct methods.'
+        if [[ "${PURL_LIVE_GENERAL_ONLY:-}" == 1 ]]; then
+            echo 'Live-delivery selection: exact two general-file Direct methods.'
+        else
+            echo 'Live-delivery selection: exact seven Direct methods.'
+        fi
+        if [[ "$live_general" == true ]]; then test_args+=('-Pandroid.testInstrumentationRunnerArguments.annotation=crypto.crab.app.purl.ui.web.GeneralFileLiveCase'); fi
     elif [[ "$live_tor" == true ]]; then
         test_args+=('-Pandroid.testInstrumentationRunnerArguments.annotation=crypto.crab.app.purl.ui.web.NativeTorLiveCase'
                     "-Pandroid.testInstrumentationRunnerArguments.purlNativeTorLiveExpectedSdk=$live_tor_sdk")
-        echo 'Live-delivery selection: exact one native-Tor method.'
+        if [[ "$live_tor_lifecycle" == true ]]; then
+            echo 'Live-delivery selection: exact one small-fixture native-Tor lifecycle method.'
+        else
+            test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.ui.web.TorLifecycleLiveCase')
+            echo 'Live-delivery selection: exact two native-Tor methods.'
+        fi
+    else
+        test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.ui.web.TorLifecycleLiveCase')
     fi
 elif [[ "$mode" == --owned-storage ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.model.OwnedStoragePrerequisiteTest'
@@ -1099,7 +1146,7 @@ device_timeout=10m
 # The expanded full suite can exceed ten minutes while making steady progress.
 if [[ "$mode" == --full || "$mode" == --i2p-browsing || "$mode" == --i2p-owned-tls ]]; then device_timeout=15m; fi
 if [[ "$mode" == --i2p-archive || "$mode" == --i2p-lifetime || "$mode" == --i2p-adverse || "$mode" == --i2p-dns || "$mode" == --dns-vpn || "$mode" == --dns-vpn-i2p-admission || "$mode" == --dns-vpn-i2p-bootstrap || "$mode" == --dns-vpn-i2p-seed || "$mode" == --archive-capture || "$mode" == --i2p-first-use || "$mode" == --i2p-shared-owners || "$mode" == --i2p-write-fault || "$mode" == --i2p-parent-loss || "$mode" == --i2p-byte-fence ]]; then device_timeout=20m; fi
-if [[ "$mode" == --live-delivery ]]; then device_timeout=25m; fi
+if [[ "$mode" == --live-delivery ]]; then device_timeout="${live_device_seconds}s"; fi
 if [[ "$i2p_debugger" == true ]]; then device_timeout=20m; fi
 results_started_ns=$(python3 -c 'import time; print(time.time_ns())')
 timeout --kill-after=15s "$device_timeout" "${gradle[@]}" "-Dorg.gradle.jvmargs=$device_jvmargs" ":$module:connected${variant}AndroidTest" "${test_args[@]}" \
@@ -1148,13 +1195,20 @@ if sys.argv[2] == '--live-delivery':
         'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt',
         'opaqueExportRequiresWarningCreatesNewExactCopyAndPreservesCancelledOrFailedDecision',
         'directSelectedPostUsesActualEntryOfferClosedReceiptAndNativePreview',
-        'receiverAbsoluteAndNoProgressRetireOriginalOperationWithoutPublishing'}
+        'receiverAbsoluteAndNoProgressRetireOriginalOperationWithoutPublishing',
+        'generalFileReceiveAndMaximumExportPreserveEveryByteWithoutPreview',
+        'documentPickerSendsEmptyAndMaximumFilesWithoutLibraryReview',
+        'generalTorMaximumReceiptAndSendRemainBoundToTheOriginalRoute'}
     if os.environ.get('PURL_LIVE_DIRECT_ONLY') == os.environ.get('PURL_LIVE_TOR_ONLY') == '1':
         raise SystemExit('ERROR: Conflicting live-delivery selections.')
     if os.environ.get('PURL_LIVE_DIRECT_ONLY') == '1':
-        expected.remove('torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt')
+        expected -= {'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt','generalTorMaximumReceiptAndSendRemainBoundToTheOriginalRoute'}
+        if os.environ.get('PURL_LIVE_GENERAL_ONLY') == '1':
+            expected = {'generalFileReceiveAndMaximumExportPreserveEveryByteWithoutPreview','documentPickerSendsEmptyAndMaximumFilesWithoutLibraryReview'}
     elif os.environ.get('PURL_LIVE_TOR_ONLY') == '1':
-        expected = {'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt'}
+        expected = {'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt','generalTorMaximumReceiptAndSendRemainBoundToTheOriginalRoute'}
+        if os.environ.get('PURL_LIVE_TOR_LIFECYCLE_ONLY') == '1':
+            expected = {'torLossBeforeAndAfterReceiptRetiresAndPreservesOriginalDecision'}
     if (classes != {expected_class} or tests != len(expected) or len(cases) != len(expected)
             or {case.get('name') for case in cases} != expected
             or any(case.find(tag) is not None for case in cases for tag in ('failure','error','skipped'))):

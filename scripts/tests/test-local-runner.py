@@ -1159,7 +1159,46 @@ esac
         self.assertFalse((self.root/'build-called').exists());self.assertFalse((self.root/'emulator.pid').exists())
         source=(RUNNER.parent.parent/'app/src/androidTest/java/crypto/crab/app/purl/ui/web/LiveDeliveryDeviceTest.java').read_text()
         names=re.findall(r'@NativeTorLiveCase\s+@Test public void (\w+)\(',source)
-        self.assertEqual(['torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt'],names)
+        self.assertEqual(['torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt',
+                          'generalTorMaximumReceiptAndSendRemainBoundToTheOriginalRoute'],names)
+        lifecycle=re.findall(r'@NativeTorLiveCase\s+@TorLifecycleLiveCase\s+@Test public void (\w+)\(',source)
+        self.assertEqual(['torLossBeforeAndAfterReceiptRetiresAndPreservesOriginalDecision'],lifecycle)
+        general=re.findall(r'@GeneralFileLiveCase\s+@Test public void (\w+)\(',source)
+        self.assertEqual({'documentPickerSendsEmptyAndMaximumFilesWithoutLibraryReview',
+                          'generalFileReceiveAndMaximumExportPreserveEveryByteWithoutPreview'},set(general))
+
+    def test_native_tor_lifecycle_requires_explicit_owned_tor_selection(self):
+        self.env['PURL_LIVE_TOR_LIFECYCLE_ONLY']='1'
+        result=self.run_fixture('success',profile='--live-delivery')
+        self.assertNotEqual(0,result.returncode)
+        self.assertIn('Tor lifecycle-only requires the owned read-only Tor-only profile',result.stderr)
+        self.env['PURL_LIVE_TOR_LIFECYCLE_ONLY']='true'
+        result=self.run_fixture('success',profile='--live-delivery')
+        self.assertNotEqual(0,result.returncode)
+        self.assertIn('PURL_LIVE_TOR_LIFECYCLE_ONLY must be unset or 1',result.stderr)
+        self.env.update(PURL_LIVE_TOR_LIFECYCLE_ONLY='1',PURL_LIVE_TOR_ONLY='1',
+                        PURL_TEST_READ_ONLY='1',PURL_TEST_AVD='Purl_P053_API30_ReadOnly')
+        self.env.pop('ORG_GRADLE_PROJECT_purlGoPath',None)
+        result=self.run_fixture('success',profile='--live-delivery')
+        self.assertNotEqual(0,result.returncode)
+        self.assertIn('Live peer requires ORG_GRADLE_PROJECT_purlGoPath',result.stderr)
+        self.assertFalse((self.root/'build-called').exists());self.assertFalse((self.root/'emulator.pid').exists())
+
+    def test_general_live_subset_requires_direct_selection_and_retains_go_preflight(self):
+        self.env['PURL_LIVE_GENERAL_ONLY']='1'
+        result=self.run_fixture('success',profile='--live-delivery')
+        self.assertNotEqual(0,result.returncode)
+        self.assertIn('General-only requires the exact live Direct profile',result.stderr)
+        self.env['PURL_LIVE_GENERAL_ONLY']='true'
+        result=self.run_fixture('success',profile='--live-delivery')
+        self.assertNotEqual(0,result.returncode)
+        self.assertIn('PURL_LIVE_GENERAL_ONLY must be unset or 1',result.stderr)
+        self.env.update(PURL_LIVE_GENERAL_ONLY='1',PURL_LIVE_DIRECT_ONLY='1')
+        self.env.pop('ORG_GRADLE_PROJECT_purlGoPath',None)
+        result=self.run_fixture('success',profile='--live-delivery')
+        self.assertNotEqual(0,result.returncode)
+        self.assertIn('Live peer requires ORG_GRADLE_PROJECT_purlGoPath',result.stderr)
+        self.assertFalse((self.root/'build-called').exists());self.assertFalse((self.root/'emulator.pid').exists())
 
     def test_live_xml_requires_exact_direct_subset_and_exact_full_default(self):
         import xml.etree.ElementTree as ET
@@ -1169,10 +1208,18 @@ esac
                'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt',
                'opaqueExportRequiresWarningCreatesNewExactCopyAndPreservesCancelledOrFailedDecision',
                'directSelectedPostUsesActualEntryOfferClosedReceiptAndNativePreview',
-               'receiverAbsoluteAndNoProgressRetireOriginalOperationWithoutPublishing'}
-        direct=names-{'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt'}
+               'receiverAbsoluteAndNoProgressRetireOriginalOperationWithoutPublishing',
+               'documentPickerSendsEmptyAndMaximumFilesWithoutLibraryReview',
+               'generalFileReceiveAndMaximumExportPreserveEveryByteWithoutPreview',
+               'generalTorMaximumReceiptAndSendRemainBoundToTheOriginalRoute'}
+        native={'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt',
+                'generalTorMaximumReceiptAndSendRemainBoundToTheOriginalRoute'}
+        direct=names-native
+        general={'documentPickerSendsEmptyAndMaximumFilesWithoutLibraryReview',
+                 'generalFileReceiveAndMaximumExportPreserveEveryByteWithoutPreview'}
+        lifecycle={'torLossBeforeAndAfterReceiptRetiresAndPreservesOriginalDecision'}
         directory=self.root/'xml';directory.mkdir()
-        def check(methods,selected,expected,skip=False,nativeOnly=False,wrongClass=False):
+        def check(methods,selected,expected,skip=False,nativeOnly=False,wrongClass=False,generalOnly=False,lifecycleOnly=False):
             root=ET.Element('testsuite',tests=str(len(methods)),failures='0',errors='0',skipped='0')
             for index,name in enumerate(methods):
                 child=ET.SubElement(root,'testcase',classname='fixture.Wrong' if wrongClass else 'crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest',name=name)
@@ -1183,6 +1230,10 @@ esac
             else:env.pop('PURL_LIVE_DIRECT_ONLY',None)
             if nativeOnly:env['PURL_LIVE_TOR_ONLY']='1'
             else:env.pop('PURL_LIVE_TOR_ONLY',None)
+            if generalOnly:env['PURL_LIVE_GENERAL_ONLY']='1'
+            else:env.pop('PURL_LIVE_GENERAL_ONLY',None)
+            if lifecycleOnly:env['PURL_LIVE_TOR_LIFECYCLE_ONLY']='1'
+            else:env.pop('PURL_LIVE_TOR_LIFECYCLE_ONLY',None)
             result=subprocess.run([sys.executable,'-c',script,str(directory),'--live-delivery','0',''],env=env,capture_output=True,text=True,timeout=5)
             self.assertEqual(expected,result.returncode==0,result.stdout+result.stderr)
         check(sorted(direct),True,True)
@@ -1193,7 +1244,6 @@ esac
         check(sorted(direct)[:-1]+['wrongMethod'],True,False)
         check(sorted(direct)[:-1]+[sorted(direct)[0]],True,False)
         check(sorted(direct),True,False,skip=True)
-        native=names-direct
         check(sorted(native),False,True,nativeOnly=True)
         check(sorted(names),False,False,nativeOnly=True)
         check(sorted(direct),False,False,nativeOnly=True)
@@ -1203,6 +1253,19 @@ esac
         check(sorted(native),False,False,nativeOnly=True,wrongClass=True)
         check(sorted(native),False,False,nativeOnly=True,skip=True)
         check(sorted(direct),True,False,nativeOnly=True)
+        check(sorted(names|lifecycle),False,False)
+        check(sorted(native|lifecycle),False,False,nativeOnly=True)
+        for methods,selected,options in ((general,True,{'generalOnly':True}),
+                                        (lifecycle,False,{'nativeOnly':True,'lifecycleOnly':True})):
+            with self.subTest(selection=options):
+                check(sorted(methods),selected,True,**options)
+                check([],selected,False,**options)
+                check(sorted(methods)[:-1],selected,False,**options)
+                check(sorted(methods)+['wrongMethod'],selected,False,**options)
+                check(sorted(methods)*2,selected,False,**options)
+                check(sorted(methods),selected,False,skip=True,**options)
+                check(sorted(methods),selected,False,wrongClass=True,**options)
+                check(sorted(names),selected,False,**options)
 
     def test_only_exact_provider_onion_privacy_and_layout_checks_omit_ordinary_isolated_exclusion(self):
         owner = 'crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest'

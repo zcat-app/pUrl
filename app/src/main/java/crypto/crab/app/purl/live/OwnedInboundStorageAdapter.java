@@ -33,7 +33,7 @@ final class OwnedInboundStorageAdapter {
         boolean consume(long offset,int count){if(!prepared || preparedOffset!=offset || preparedCount!=count)return false;prepared=false;return true;}
         boolean take() {if(remaining==0)return false;remaining--;return true;}
         void accepted(long length) {
-            if(accepted || phase!=CONTROL || length<0 || length>16L*1024*1024)throw new IllegalStateException("Acceptance already consumed");
+            if(accepted || phase!=CONTROL || length<0 || length>LiveFilePolicy.MAX_BYTES)throw new IllegalStateException("Acceptance already consumed");
             accepted=true;remaining+=(int)((length+STORAGE_CHUNK-1)/STORAGE_CHUNK);phase=ACTIVE;retired=false;
         }
         void terminal(int next) {if(next<DRAINED || next>FAILED)throw new IllegalArgumentException("Terminal phase required");prepared=false;if(phase!=next){phase=next;retired=false;}}
@@ -111,7 +111,7 @@ final class OwnedInboundStorageAdapter {
         finally {data.recycle();reply.recycle();}
     }
     synchronized void accept(long length) throws IOException {
-        current();if(declared!=-1 || length<0 || length>16L*1024*1024)throw new IOException("Storage offer bounds");
+        current();if(declared!=-1 || length<0 || length>LiveFilePolicy.MAX_BYTES)throw new IOException("Storage offer bounds");
         call(STORAGE_ACCEPT,length,0,null,false);current();attempts.accepted(length);declared=length;
     }
     synchronized void write(long expectedOffset,byte[] bytes,int start,int count) throws IOException {

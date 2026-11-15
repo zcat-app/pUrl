@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_file">File</string>
+    <string name="live_choose_file">Choose a file</string>
+    <string name="live_choose_source">Choose any file to send, or review a kept pURL item below.</string>
+    <string name="live_file_only">Receive as a file, without preview</string>
+    <string name="live_file_limit">File limit: %1$d MiB. Archive previews keep their separate 16 MiB limit.</string>
+    <string name="live_limit_title">File limit</string>
+    <string name="live_limit_action">File limit: %1$d MiB</string>
+    <string name="live_limit_help">Maximum file size in MiB. Recommended: 128 MiB. Choose 1–2047 MiB. Available storage can require a lower value. A change applies to the next preparation or connection. Large-file sessions can last up to two hours; 60 seconds without progress ends the transfer.</string>
+    <string name="live_limit_invalid">Enter a whole number from 1 to 2047.</string>
+    <string name="live_limit_read_error">The file limit could not be read. Save a new value to continue.</string>
+    <string name="live_offer_over_limit">This offer exceeds the current %1$d MiB receive limit. Decline and reconnect after changing the file limit or receive mode.</string>
+    <string name="live_file_limit_error">This file exceeds the %1$d MiB file limit. Increase File limit before choosing or sending it again.</string>
+    <string name="live_local_file_ready">File ready to send</string>
+    <string name="live_local_file_notice">You chose this file to send. It has not been scanned.</string>
+</resources>

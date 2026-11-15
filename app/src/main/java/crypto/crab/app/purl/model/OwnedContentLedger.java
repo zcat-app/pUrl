@@ -21,6 +21,13 @@ import java.util.Set;
  */
 final class OwnedContentLedger {
     static final long ITEM_LIMIT = 16L * 1024 * 1024;
+    static final long FILE_LIMIT = 20L*1024*1024; // Unreleased v11 evidence remains decodable.
+    static final long GENERAL_PENDING_LIMIT = 8L*1024*1024*1024;
+    static boolean transferKind(Kind kind) { return kind==Kind.GENERIC_FILE || kind==Kind.INBOUND_QUARANTINE || kind==Kind.INBOUND_WORKSPACE || kind==Kind.TRANSFER_COPY || kind==Kind.TRANSFER_SCRATCH || kind==Kind.EXPORT_COPY; }
+    static long workingBytes(int version) { return version>=OwnedContentJournal.CONFIG_SERVICE ? crypto.crab.app.purl.live.LiveFilePolicy.WORKING_BYTES : TRANSFER_WORKING_BYTES; }
+    static long payloadLimit(Kind kind,int version) { return transferKind(kind) ? (version>=OwnedContentJournal.CONFIG_SERVICE ? crypto.crab.app.purl.live.LiveFilePolicy.MAX_BYTES : version>=OwnedContentJournal.GENERIC_SERVICE ? FILE_LIMIT : ITEM_LIMIT) : ITEM_LIMIT; }
+    static long payloadLimit(Kind kind) { return kind==Kind.GENERIC_FILE || kind==Kind.INBOUND_QUARANTINE || kind==Kind.TRANSFER_COPY || kind==Kind.EXPORT_COPY ? FILE_LIMIT : ITEM_LIMIT; }
+    static void requirePayloadLength(long length,long maximum) { require(length>=0 && length<=maximum,Reason.LIMIT); }
     static final long PENDING_LIMIT = 64L * 1024 * 1024;
     static final long KEPT_LIMIT = 256L * 1024 * 1024;
     static final long THUMBNAIL_LIMIT = 8L * 1024 * 1024;
@@ -32,7 +39,7 @@ final class OwnedContentLedger {
         SELECTED_POST(true), RAW_PAGE(true), RECEIVED_BYTES(true),
         DECODED_PART(false), SOURCE_RASTER(false), DERIVATIVE(false),
         THUMBNAIL(false), EXPORT_COPY(true), TRANSFER_COPY(true),
-        SCANNER_SCRATCH(false), METADATA(false), TRANSFER_SCRATCH(false), RASTER_WORKSPACE(false), PIXEL_WORKSPACE(false), PIXEL_PLANE(false), INBOUND_WORKSPACE(false), INBOUND_QUARANTINE(true);
+        SCANNER_SCRATCH(false), METADATA(false), TRANSFER_SCRATCH(false), RASTER_WORKSPACE(false), PIXEL_WORKSPACE(false), PIXEL_PLANE(false), INBOUND_WORKSPACE(false), INBOUND_QUARANTINE(true), GENERIC_FILE(true);
         final boolean payload;
         Kind(boolean payload) { this.payload = payload; }
     }
@@ -181,6 +188,17 @@ final class OwnedContentLedger {
         }
     }
 
+    private int policyVersion=OwnedContentJournal.GENERIC_SERVICE;
+    void configureProfile(int version) { policyVersion=version; }
+    private long maximumPending() {return policyVersion>=OwnedContentJournal.CONFIG_SERVICE ? GENERAL_PENDING_LIMIT : PENDING_LIMIT;}
+    private long controlBytes() {return workingBytes(policyVersion)+INBOUND_WRITER_BYTES;}
+    private void roomPending(Kind kind,long additional) {
+        room(pendingBytes,additional,maximumPending());
+        if(policyVersion>=OwnedContentJournal.CONFIG_SERVICE && !transferKind(kind)) {
+            long ordinary=0;for(final var a:allocations)if(!a.kept && !transferKind(a.kind))ordinary+=a.charged;
+            room(ordinary,additional,PENDING_LIMIT);
+        }
+    }
     private final Epoch epoch = new Epoch();
     private Set<Allocation> allocations = new LinkedHashSet<>();
     private boolean ownerAlive = true, recoveryBlocked, cleanClosed;
@@ -205,9 +223,9 @@ final class OwnedContentLedger {
         require(kind != Kind.TRANSFER_SCRATCH && kind != Kind.INBOUND_WORKSPACE
                 && kind != Kind.INBOUND_QUARANTINE, Reason.INVALID); // Only atomic transfer admission creates this pin.
         require(maximum > 0, Reason.INVALID);
-        require(maximum <= (kind.payload ? ITEM_LIMIT : PENDING_LIMIT), Reason.LIMIT);
+        require(maximum <= (kind.payload ? payloadLimit(kind,policyVersion) : (transferKind(kind)?maximumPending():PENDING_LIMIT)), Reason.LIMIT);
         require(allocations.size() < ALLOCATION_LIMIT, Reason.LIMIT);
-        room(pendingBytes, maximum, PENDING_LIMIT);
+        roomPending(kind,maximum);
         if (kind == Kind.THUMBNAIL) room(thumbnailBytes, maximum, THUMBNAIL_LIMIT);
         final var allocation = new Allocation(this, operation, kind, maximum, mint());
         allocations.add(allocation); pendingBytes += maximum;
@@ -231,7 +249,7 @@ final class OwnedContentLedger {
         mutable(allocation); current(allocation.operation);
         require(allocation.kind == Kind.PIXEL_WORKSPACE && !allocation.writerClaimed && !allocation.sealed
                 && !workerPins(allocation) && maximum >= allocation.charged, Reason.INVALID);
-        room(pendingBytes, maximum - allocation.charged, PENDING_LIMIT);
+        roomPending(allocation.kind,maximum-allocation.charged);
         pendingBytes += maximum - allocation.charged; allocation.charged = maximum; checkpoint();
     }
     synchronized WorkerToken spawnPixels(Operation action, Allocation source, Allocation copy, Allocation output,
@@ -316,7 +334,12 @@ final class OwnedContentLedger {
         knownWrite(write);
         final var allocation = write.writer.allocation;
         allocation.pendingWrite = null; write.finished = true;
-        allocation.uncertainWrite = true; allocation.tombstone = true; checkpoint();
+        allocation.uncertainWrite = true; allocation.tombstone = true;
+        // The journal requires inbound output/control tombstones to agree with
+        // the worker's cancelled state in this SAME durable checkpoint.
+        if(worker!=null && worker.kind==OwnedContentJournal.WorkerKind.INBOUND && worker.output==allocation.id)
+            retireWorkerState(worker);
+        checkpoint();
     }
     private void knownWrite(Write write) {
         require(write != null && write.ledger == this && !write.finished, Reason.STALE);
@@ -422,15 +445,15 @@ final class OwnedContentLedger {
         current(action);require(worker==null,Reason.BUSY);
         require(boot!=null && boot.version()==4 && boot.variant()==2,Reason.INVALID);
         require(allocations.size()<ALLOCATION_LIMIT && nextIdentity<Long.MAX_VALUE-2,Reason.LIMIT);
-        room(pendingBytes,INBOUND_CONTROL_BYTES,PENDING_LIMIT);
-        final var control=new Allocation(this,action,Kind.INBOUND_WORKSPACE,INBOUND_CONTROL_BYTES,nextIdentity);
+        roomPending(Kind.INBOUND_WORKSPACE,controlBytes());
+        final var control=new Allocation(this,action,Kind.INBOUND_WORKSPACE,controlBytes(),nextIdentity);
         final var admitted=new LinkedHashSet<>(allocations);admitted.add(control);
         final var next=new OwnedContentJournal.Worker(OwnedContentJournal.WorkerKind.INBOUND,nextIdentity+1,
                 action.id,action.generation,0,control.id,0,0,new byte[32],OwnedContentJournal.WorkerPhase.SPAWN_PENDING,
                 false,java.util.UUID.randomUUID(),new java.util.UUID(0,0),boot,0,0)
                 .inbound(OwnedContentJournal.InboundStage.CONTROL,0,0,new byte[32]);
         final var reservation=new InboundReservation(new WorkerToken(this,next.id),control);
-        allocations=admitted;pendingBytes+=INBOUND_CONTROL_BYTES;nextIdentity+=2;worker=next;checkpoint();return reservation;
+        allocations=admitted;pendingBytes+=controlBytes();nextIdentity+=2;worker=next;checkpoint();return reservation;
     }
     private Allocation inboundAllocation(long id) {
         for(final var a:allocations) if(a.id==id) return a;
@@ -453,19 +476,19 @@ final class OwnedContentLedger {
     static final long INBOUND_STORAGE_FIXED_BYTES=2L*INBOUND_WRITER_BYTES+32768;
     synchronized void reserveInboundStorageProfile(WorkerToken token) {
         final var w=registeredInboundControl(token);final var control=inboundAllocation(w.copy);
-        require(control.charged==INBOUND_CONTROL_BYTES,Reason.STALE);
-        room(pendingBytes,INBOUND_STORAGE_FIXED_BYTES,PENDING_LIMIT);
+        require(control.charged==controlBytes(),Reason.STALE);
+        roomPending(Kind.INBOUND_WORKSPACE,INBOUND_STORAGE_FIXED_BYTES);
         control.charged+=INBOUND_STORAGE_FIXED_BYTES;pendingBytes+=INBOUND_STORAGE_FIXED_BYTES;checkpoint();
     }
     synchronized OwnedContentJournal.Worker currentInboundWorker(WorkerToken token) {return registeredInbound(token);}
     synchronized Allocation acceptInboundStorage(WorkerToken token,long declared) {
         final var w=registeredInboundControl(token);final var control=inboundAllocation(w.copy);
-        require(control.charged==INBOUND_CONTROL_BYTES+INBOUND_STORAGE_FIXED_BYTES,Reason.STALE);
-        require(declared>=0 && declared<=ITEM_LIMIT,Reason.LIMIT);
+        require(control.charged==controlBytes()+INBOUND_STORAGE_FIXED_BYTES,Reason.STALE);
+        require(declared>=0 && declared<=payloadLimit(Kind.INBOUND_QUARANTINE,policyVersion),Reason.LIMIT);
         require(allocations.size()<ALLOCATION_LIMIT && nextIdentity<Long.MAX_VALUE-1,Reason.LIMIT);
         final long chunks=(declared+INBOUND_WRITER_BYTES-1)/INBOUND_WRITER_BYTES;
         final long copies=2*chunks*INBOUND_WRITER_BYTES+1024*chunks;
-        room(pendingBytes,declared+copies,PENDING_LIMIT);
+        roomPending(Kind.INBOUND_QUARANTINE,declared+copies);
         final var output=new Allocation(this,control.operation,Kind.INBOUND_QUARANTINE,declared,nextIdentity);
         final var admitted=new LinkedHashSet<>(allocations);admitted.add(output);
         final var next=w.inbound(OwnedContentJournal.InboundStage.ACCEPTED,output.id,declared,new byte[32]);
@@ -474,9 +497,9 @@ final class OwnedContentLedger {
     synchronized Allocation acceptInbound(WorkerToken token,long declared) {
         final var w=registeredInbound(token);
         require(w.inboundStage==OwnedContentJournal.InboundStage.CONTROL,Reason.STALE);
-        require(declared>=0 && declared<=ITEM_LIMIT,Reason.LIMIT);
+        require(declared>=0 && declared<=payloadLimit(Kind.INBOUND_QUARANTINE,policyVersion),Reason.LIMIT);
         require(allocations.size()<ALLOCATION_LIMIT && nextIdentity<Long.MAX_VALUE-1,Reason.LIMIT);
-        room(pendingBytes,declared,PENDING_LIMIT);
+        roomPending(Kind.INBOUND_QUARANTINE,declared);
         final var control=inboundAllocation(w.copy);
         final var output=new Allocation(this,control.operation,Kind.INBOUND_QUARANTINE,declared,nextIdentity);
         final var admitted=new LinkedHashSet<>(allocations);admitted.add(output);
@@ -532,14 +555,14 @@ final class OwnedContentLedger {
         current(action); mutable(source); require(worker == null, Reason.BUSY);
         require(action != source.operation && source.scopes.isEmpty() && source.pendingWrite == null
                 && source.cleanup == null, Reason.BUSY);
-        require((source.kind == Kind.SELECTED_POST || source.kind == Kind.RAW_PAGE)
+        require((source.kind == Kind.SELECTED_POST || source.kind == Kind.RAW_PAGE || source.kind == Kind.GENERIC_FILE || source.kind == Kind.INBOUND_QUARANTINE)
                 && source.sealed && source.fileOpened && !source.uncertainWrite
-                && source.actual <= ITEM_LIMIT, Reason.INVALID);
+                && source.actual <= payloadLimit(source.kind,policyVersion), Reason.INVALID);
         require(boot != null && boot.version() == 4 && boot.variant() == 2, Reason.INVALID);
         require(allocations.size() <= ALLOCATION_LIMIT - 2 && nextIdentity < Long.MAX_VALUE - 3, Reason.LIMIT);
         final long copyBytes = Math.max(1, source.actual); // Explicit empty-source reservation sentinel.
-        final long scratchBytes = copyBytes + TRANSFER_WORKING_BYTES;
-        room(pendingBytes, copyBytes + scratchBytes, PENDING_LIMIT);
+        final long scratchBytes = copyBytes + workingBytes(policyVersion);
+        roomPending(Kind.TRANSFER_COPY,copyBytes+scratchBytes);
         // Prepare bounded metadata before mutating any admitted state, including ID exhaustion/allocation failures.
         final var copy = new Allocation(this, action, Kind.TRANSFER_COPY, copyBytes, nextIdentity);
         final var scratch = new Allocation(this, action, Kind.TRANSFER_SCRATCH, scratchBytes, nextIdentity + 1);
@@ -638,11 +661,13 @@ final class OwnedContentLedger {
     synchronized void retiringWorker(WorkerToken token) {
         admit(); final var w = worker(token);
         require(w.phase != OwnedContentJournal.WorkerPhase.RETIRED, Reason.STALE);
+        retireWorkerState(w);checkpoint();
+    }
+    private void retireWorkerState(OwnedContentJournal.Worker w) {
         worker = w.change(OwnedContentJournal.WorkerPhase.RETIRING, true, w.incarnation, w.pid, w.startTicks);
         for (final var a : allocations) if (a.operation.id == w.operation) {
             a.operation.cancelled = true; if (!a.kept && !a.infrastructure) a.tombstone = true;
         }
-        checkpoint();
     }
     /** Store only, after its trusted independent retirement observation; no callback/close shortcut. */
     synchronized void workerRetired(WorkerToken token) {
@@ -819,8 +844,9 @@ final class OwnedContentLedger {
         return new OwnedContentJournal.State(nextIdentity, (ownerAlive ? 1 : 0) | (recoveryBlocked ? 2 : 0) | (cleanClosed ? 4 : 0), entries, actors, worker);
     }
     /** Decode is validated by the journal; this restores charges, NEVER old byte authority. */
-    static OwnedContentLedger restoreBlocked(OwnedContentJournal.State state) {
-        final var ledger = new OwnedContentLedger();
+    static OwnedContentLedger restoreBlocked(OwnedContentJournal.State state) {return restoreBlocked(state,OwnedContentJournal.GENERIC_SERVICE);}
+    static OwnedContentLedger restoreBlocked(OwnedContentJournal.State state,int version) {
+        final var ledger = new OwnedContentLedger();ledger.configureProfile(version);
         ledger.worker = state.worker;
         ledger.nextIdentity = state.nextIdentity; ledger.ownerAlive = false; ledger.recoveryBlocked = true;
         final var operations = new HashMap<Long, Operation>();
@@ -853,9 +879,10 @@ final class OwnedContentLedger {
         return ledger;
     }
     /** Only Store invokes this after its trusted confined-files adapter reconciles the old owner. */
-    static OwnedContentLedger restoreConfined(OwnedContentJournal.State state) {
+    static OwnedContentLedger restoreConfined(OwnedContentJournal.State state) {return restoreConfined(state,OwnedContentJournal.GENERIC_SERVICE);}
+    static OwnedContentLedger restoreConfined(OwnedContentJournal.State state,int version) {
         if (!state.actors.isEmpty() || state.worker != null || state.flags != 1) throw new IllegalArgumentException("Unreconciled state");
-        final var ledger = restoreBlocked(state);
+        final var ledger = restoreBlocked(state,version);
         ledger.ownerAlive = true; ledger.recoveryBlocked = false;
         for (final var a : ledger.allocations) a.blocked = false;
         return ledger;
@@ -865,7 +892,7 @@ final class OwnedContentLedger {
         admit(); require(worker == null && scopeCount == 0, Reason.INVALID);
         for (final var a : allocations) if (a.infrastructure) {
             require(capacity >= a.charged, Reason.INVALID);
-            room(pendingBytes, capacity - a.charged, PENDING_LIMIT);
+            roomPending(a.kind,capacity-a.charged);
             pendingBytes += capacity - a.charged; a.charged = capacity; if(journal!=null)checkpoint(); return;
         }
         throw new IllegalArgumentException("Missing infrastructure");
@@ -884,6 +911,11 @@ final class OwnedContentLedger {
         journal = null; // Terminal old callbacks/cancellation must never overwrite a successor generation.
     }
     synchronized Status status() { return new Status(this); }
+    synchronized boolean batchFileWrites(Allocation allocation) {
+        known(allocation);
+        return policyVersion>=OwnedContentJournal.CONFIG_SERVICE
+                && (allocation.kind==Kind.GENERIC_FILE || allocation.kind==Kind.INBOUND_QUARANTINE);
+    }
     synchronized Usage usage(Allocation allocation) { known(allocation); return new Usage(allocation); }
     private void known(Allocation allocation) {
         require(allocation != null && allocation.ledger == this && allocations.contains(allocation), Reason.STALE);

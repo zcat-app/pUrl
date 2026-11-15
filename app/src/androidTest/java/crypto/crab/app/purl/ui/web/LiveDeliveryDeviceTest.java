@@ -34,6 +34,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withId;
 @IsolatedTorProbe
 @RunWith(AndroidJUnit4.class)
 public final class LiveDeliveryDeviceTest {
+    private static final long LARGE_TOR_WAIT_MS=35*60_000L;
     private final android.content.Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
     private final ArrayList<File> ownedControls=new ArrayList<>();
     private interface Check {boolean get() throws Exception;}
@@ -53,18 +54,33 @@ public final class LiveDeliveryDeviceTest {
         if(view instanceof ViewGroup group)for(int i=0;i<group.getChildCount();i++){final var found=find(group.getChildAt(i),id);if(found!=null)return found;}return null;
     }
     private static void tap(ActivityScenario<PrivateLibraryActivity> screen,int id)throws Exception {
-        BoundedActivityAction.onActivity(screen,a->{if(!LibraryControlViews.pinned(id) || LibraryControlViews.inline(a,id)){final RecyclerView rows=a.findViewById(R.id.library_rows);rows.scrollToPosition(LibraryControlViews.inline(a,id)?rows.getAdapter().getItemCount()-1:0);}});
-        await(()->{final var found=new java.util.concurrent.atomic.AtomicBoolean();BoundedActivityAction.onActivity(screen,a->{final var v=find(LibraryControlViews.scope(a,id),id);
+        // Opaque Send shares Save's pinned/inline decision container. Post Send remains in its header.
+        final int container=id==R.id.live_send && read(screen,s->s.state==PrivateLibrarySession.State.OPAQUE)?R.id.live_save:id;
+        BoundedActivityAction.onActivity(screen,a->{if(!LibraryControlViews.pinned(container) || LibraryControlViews.inline(a,container)){final RecyclerView rows=a.findViewById(R.id.library_rows);rows.scrollToPosition(LibraryControlViews.inline(a,container)?rows.getAdapter().getItemCount()-1:0);}});
+        await(()->{final var found=new java.util.concurrent.atomic.AtomicBoolean();BoundedActivityAction.onActivity(screen,a->{final var v=find(LibraryControlViews.scope(a,container),id);
             if(v!=null){v.requestRectangleOnScreen(new android.graphics.Rect(0,0,v.getWidth(),v.getHeight()),true);found.set(v.isShown());}});return found.get();},10000,"Live control reachable: "+id+"; "+read(screen,s->s.state+" / "+s.notice));
         onView(withId(id)).perform(click());
     }
     private static void state(ActivityScenario<PrivateLibraryActivity> screen,PrivateLibrarySession.State value)throws Exception {
-        await(()->read(screen,s->!s.busy && s.state==value),120000,"Expected private content state "+value);
+        final long wait=read(screen,s->s.item!=null && s.item.length()>16L*1024*1024)?600000:120000;
+        await(()->read(screen,s->!s.busy && (s.state==value || s.state==PrivateLibrarySession.State.UNAVAILABLE)),wait,"Expected private content state "+value);
+        assertEquals(read(screen,s->s.notice.toString()),value,read(screen,s->s.state));
     }
     private ActivityScenario<PrivateLibraryActivity> open()throws Exception {
+        // Host build/install can outlast the guest screen timeout. Keep-screen-on
+        // only applies after launch; it cannot wake an already sleeping display.
+        for(String command:new String[]{"input keyevent KEYCODE_WAKEUP","wm dismiss-keyguard"}) {
+            try(final var input=new android.os.ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command))) {final var bytes=new byte[256];while(input.read(bytes)!=-1){}}
+        }
+        assertTrue("Owned guest display is interactive",((android.os.PowerManager)context.getSystemService(android.content.Context.POWER_SERVICE)).isInteractive());
         final var result=ActivityScenario.launch(PrivateLibraryActivity.class);
+        try {
         BoundedActivityAction.onActivity(result,a->a.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
-        state(result,PrivateLibrarySession.State.LIBRARY);return result;
+        state(result,PrivateLibrarySession.State.LIBRARY);
+        await(()->read(result,s->!s.busy),10000,"Library owner ready");
+        final var focused=new java.util.concurrent.atomic.AtomicBoolean();
+        await(()->{BoundedActivityAction.onActivity(result,a->focused.set(a.hasWindowFocus()));return focused.get();},10000,"Original Activity owns window focus");return result;
+        }catch(Exception|Error failed){try{BoundedActivityAction.onActivity(result,Activity::finish);result.close();}catch(Exception|Error close){failed.addSuppressed(close);}throw failed;}
     }
     private String peer(String mode,String kind,int size,String code)throws Exception {
         final String nonce=UUID.randomUUID().toString().replace("-","");
@@ -81,13 +97,19 @@ public final class LiveDeliveryDeviceTest {
             assertFalse("Original synthetic peer retired before "+field+"; setup="+json.optString("setup_failure_kind","unrecorded")
                     +" sockets="+json.optInt("sockets",-1)+" closed="+json.optInt("closed",-1),json.optBoolean("done"));
         }catch(org.json.JSONException|java.io.IOException partial){}return false;},350000,"Original synthetic peer "+field);
-        assertTrue(file.delete());return result.get();
+        assertTrue(file.delete());
+        if(field.equals("done"))assertPeerRetired(result.get());
+        return result.get();
     }
     private static void start(ActivityScenario<PrivateLibraryActivity> screen)throws Exception {
         tap(screen,R.id.live_consent);tap(screen,R.id.live_start);onView(withId(android.R.id.button1)).perform(click());
     }
     private void receive(ActivityScenario<PrivateLibraryActivity> screen,String kind,int size,boolean tor,boolean delete)throws Exception {
+        receive(screen,kind,size,tor,delete,false);
+    }
+    private void receive(ActivityScenario<PrivateLibraryActivity> screen,String kind,int size,boolean tor,boolean delete,boolean general)throws Exception {
         tap(screen,R.id.live_receive);
+        if(read(screen,s->s.liveFileOnly)!=general)tap(screen,R.id.live_file_only);
         route(screen,tor); // Prepare the route before starting the synthetic sender's finite lifetime.
         final String nonce=peer("send",kind,size,"");final String code=response(nonce,"code").getString("code");
         BoundedActivityAction.onActivity(screen,a->{final var input=(EditText)find(a.findViewById(R.id.library_rows),R.id.live_code);assertNotNull(input);assertFalse(input.isSaveEnabled());input.setText(code);});
@@ -95,14 +117,21 @@ public final class LiveDeliveryDeviceTest {
         await(()->read(screen,s->!s.liveOffer.isEmpty() || !s.liveRunning),90000,"Offer or explicit failure");
         assertFalse("Original inert offer is visible",read(screen,s->s.liveOffer.isEmpty()));
         tap(screen,R.id.live_accept);
-        await(()->read(screen,s->!s.liveRunning && !s.busy),180000,"Original receive transport/storage retirement");
-        final var expected=kind.startsWith("post")?PrivateLibrarySession.State.POST:kind.startsWith("raw")?PrivateLibrarySession.State.RAW:PrivateLibrarySession.State.OPAQUE;
+        final long[] lastDiagnostic={0};
+        await(()->{
+            final long now=SystemClock.uptimeMillis();
+            if(now-lastDiagnostic[0]>=15000){lastDiagnostic[0]=now;android.util.Log.i("GeneralFileProbe",read(screen,s->"receive bytes="+s.liveProgress+" total="+s.liveTotal+" running="+s.liveRunning+" busy="+s.busy+" state="+s.state+" end="+s.liveEnd));}
+            return read(screen,s->!s.liveRunning && !s.busy);
+        },size>16*1024*1024?(tor?LARGE_TOR_WAIT_MS:600000):180000,"Original receive transport/storage retirement");
+        final var expected=general?PrivateLibrarySession.State.OPAQUE:kind.startsWith("post")?PrivateLibrarySession.State.POST:kind.startsWith("raw")?PrivateLibrarySession.State.RAW:PrivateLibrarySession.State.OPAQUE;
         assertEquals(read(screen,s->s.notice.toString()),expected,read(screen,s->s.state));
-        final var host=response(nonce,"done");assertTrue(host.optString("error"),host.getBoolean("ack"));assertEquals(host.getInt("sockets"),host.getInt("closed"));
+        if(expected==PrivateLibrarySession.State.OPAQUE)assertOpaqueOrigin(screen,false);
+        final var host=response(nonce,"done");assertTrue(host.optString("error"),host.getBoolean("ack"));assertPeerRetired(host);
+        if(general)assertEquals(host.has("independent_peer")?"synthetic.bin":"unverified-file.bin",read(screen,s->s.liveFileName));
         assertEquals(host.getLong("length"),(long)read(screen,s->s.item.length()));
         assertEquals(host.getString("sha256"),crypto.crab.app.purl.DeviceTestDigest.hex(read(screen,s->s.item.digest())));
         assertFalse(read(screen,s->s.kept));
-        if(kind.equals("postmax")) {
+        if(kind.equals("postmax") && !general) {
             assertEquals(6,(int)read(screen,s->s.description.records().size()));assertNotNull(read(screen,s->s.picture));
             BoundedActivityAction.onActivity(screen,a->{final RecyclerView rows=a.findViewById(R.id.library_rows);rows.scrollToPosition(1);});
             await(()->{final var present=new java.util.concurrent.atomic.AtomicBoolean();BoundedActivityAction.onActivity(screen,a->{final var v=find(a.findViewById(R.id.library_rows),R.id.library_image);present.set(v instanceof android.widget.ImageView && v.isShown());});return present.get();},10000,"First complete received image is displayed");
@@ -112,19 +141,114 @@ public final class LiveDeliveryDeviceTest {
         }
         if(delete){tap(screen,R.id.library_delete);state(screen,PrivateLibrarySession.State.LIBRARY);}
     }
+    private static void assertOpaqueOrigin(ActivityScenario<PrivateLibraryActivity> screen,boolean local)throws Exception {
+        assertEquals(local,read(screen,s->s.localFile()));
+        onView(withId(R.id.library_title)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                androidx.test.espresso.matcher.ViewMatchers.withText(local?R.string.live_local_file_ready:R.string.library_title_received)));
+        BoundedActivityAction.onActivity(screen,a->((RecyclerView)a.findViewById(R.id.library_rows)).scrollToPosition(0));
+        onView(org.hamcrest.Matchers.allOf(androidx.test.espresso.matcher.ViewMatchers.withText(local?R.string.live_local_file_ready:R.string.live_received),
+                org.hamcrest.Matchers.not(withId(R.id.library_title))))
+            .check(androidx.test.espresso.assertion.ViewAssertions.matches(androidx.test.espresso.matcher.ViewMatchers.isDisplayed()));
+        onView(androidx.test.espresso.matcher.ViewMatchers.withText(local?R.string.live_received:R.string.live_local_file_ready))
+            .check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist());
+    }
+    private void rejectNonDocumentFileResults(ActivityScenario<PrivateLibraryActivity> screen)throws Exception {
+        ordinaryProvider("reset");
+        final var secret=new File(context.getCacheDir(),"p060-private-uri-"+UUID.randomUUID());
+        Files.writeString(secret.toPath(),"synthetic private bytes",StandardCharsets.UTF_8);
+        try {
+            final long before=read(screen,s->s.status.pending());
+            for(final var uri:new android.net.Uri[]{android.net.Uri.fromFile(secret),
+                    android.net.Uri.parse(ArchiveTransferProvider.uri("generic-empty")+"?long="+"a".repeat(8192))}) {
+                BoundedActivityAction.onActivity(screen,a->session(a).importFile(uri));
+                assertFalse(read(screen,s->s.busy));assertEquals(PrivateLibrarySession.State.LIBRARY,read(screen,s->s.state));
+                assertEquals(PrivateLibrarySession.Notice.PROVIDER,read(screen,s->s.notice));
+                assertNull(read(screen,s->s.item));assertFalse(read(screen,s->s.liveRunning));assertTrue(read(screen,s->s.liveCode.isEmpty()));
+                assertEquals(before,(long)read(screen,s->s.status.pending()));
+                assertEquals(0,ordinaryProvider("status").getInt("queried"));assertEquals(0,ordinaryProvider("status").getInt("opened"));
+            }
+            assertEquals("synthetic private bytes",Files.readString(secret.toPath()));
+        }finally{assertTrue(secret.delete());}
+    }
+    private static void beginLiveLimitSave(ActivityScenario<PrivateLibraryActivity> screen,int mib)throws Exception {
+        tap(screen,R.id.live_limit);
+        onView(withId(R.id.live_limit_value)).perform(androidx.test.espresso.action.ViewActions.replaceText(Integer.toString(mib)),androidx.test.espresso.action.ViewActions.closeSoftKeyboard());
+        onView(withId(android.R.id.button1)).perform(click());
+    }
+    private void settingCommitPreservesPreparedFile(ActivityScenario<PrivateLibraryActivity> screen)throws Exception {
+        final long id=read(screen,s->s.item.id());final byte[] digest=read(screen,s->s.item.digest());
+        final var field=crypto.crab.app.purl.live.LiveFileSettings.class.getDeclaredField("LOCK");field.setAccessible(true);final Object lock=field.get(null);
+        final var held=new java.util.concurrent.CountDownLatch(1);final var release=new java.util.concurrent.CountDownLatch(1);
+        final var failure=new AtomicReference<Throwable>();
+        final var holder=new Thread(()->{try{synchronized(lock){held.countDown();assertTrue(release.await(60,java.util.concurrent.TimeUnit.SECONDS));}}catch(Throwable problem){failure.set(problem);}},"held-file-limit-commit");
+        holder.setDaemon(true);holder.start();
+        try {
+            assertTrue(held.await(5,java.util.concurrent.TimeUnit.SECONDS));beginLiveLimitSave(screen,64);
+            assertTrue(read(screen,s->s.busy && s.committing()));
+            onView(withId(R.id.library_cancel)).check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist());
+            androidx.test.espresso.Espresso.pressBack();
+            assertTrue(read(screen,s->s.busy && s.committing()));assertFalse(read(screen,s->s.cancelling()));
+            assertEquals(id,(long)read(screen,s->s.item.id()));assertArrayEquals(digest,read(screen,s->s.item.digest()));
+            assertFalse(read(screen,s->s.liveRunning));
+        }finally{release.countDown();holder.join(5000);}
+        assertFalse(holder.isAlive());if(failure.get()!=null)throw new AssertionError(failure.get());
+        state(screen,PrivateLibrarySession.State.LIVE);
+        assertEquals(id,(long)read(screen,s->s.item.id()));assertArrayEquals(digest,read(screen,s->s.item.digest()));
+        assertEquals(64,(int)read(screen,s->s.liveLimitMiB));assertEquals(64,crypto.crab.app.purl.live.LiveFileSettings.read(context));
+        beginLiveLimitSave(screen,128);state(screen,PrivateLibrarySession.State.LIVE);
+        assertEquals(128,(int)read(screen,s->s.liveLimitMiB));assertEquals(128,crypto.crab.app.purl.live.LiveFileSettings.read(context));
+    }
+    private void setFileLimit(ActivityScenario<PrivateLibraryActivity> screen,int mib)throws Exception {
+        tap(screen,R.id.library_send_kept);onView(withId(android.R.id.button3)).perform(click());
+        onView(withId(R.id.live_limit_value)).perform(androidx.test.espresso.action.ViewActions.replaceText(Integer.toString(mib)),androidx.test.espresso.action.ViewActions.closeSoftKeyboard());
+        onView(withId(android.R.id.button1)).perform(click());state(screen,PrivateLibrarySession.State.LIBRARY);
+        assertEquals(mib,(int)read(screen,s->s.liveLimitMiB));assertEquals(mib,crypto.crab.app.purl.live.LiveFileSettings.read(context));assertFalse(read(screen,s->s.liveRunning));
+    }
+    private static void assertPeerRetired(JSONObject result)throws Exception {
+        assertEquals("A process observation is not a terminal transfer receipt",Boolean.TRUE,result.opt("done"));
+        assertTrue("Terminal receipt requires an explicit Boolean ACK",result.opt("ack") instanceof Boolean);
+        if(result.has("independent_peer")) {
+            assertEquals("magic-wormhole 0.24.0",result.getString("independent_peer"));assertEquals(Boolean.TRUE,result.opt("process_exited"));
+        }else {
+            assertTrue("Admitted socket count must be nonnegative",result.getInt("sockets")>=0);
+            assertEquals(result.getInt("sockets"),result.getInt("closed"));
+        }
+    }
     private void route(ActivityScenario<PrivateLibraryActivity> screen,boolean tor)throws Exception {
         if(read(screen,s->s.liveTor)!=tor)tap(screen,R.id.live_tor);
         if(tor) {
             final var controller=crypto.crab.app.purl.tor.TorController.get(context);
             tap(screen,R.id.live_start_tor);
-            try {await(()->controller.snapshot().state!=crypto.crab.app.purl.tor.TorController.State.STARTING,110000,"Native Tor startup settled");}
-            catch(AssertionError failure) {
-                throw new AssertionError("Native Tor startup did not settle; "+torFailureObservation(screen,controller,controller.snapshot()),failure);
+            awaitTorSettled(screen,controller);
+            final var first=controller.snapshot();
+            if(first.state==crypto.crab.app.purl.tor.TorController.State.FAILED
+                    && first.failure==crypto.crab.app.purl.tor.TorController.Failure.TIMEOUT) {
+                // Match the existing isolated readiness probe: one visible Retry, never a hidden transfer replay.
+                android.util.Log.i("P053NativeTorLiveCell","explicitRetryAfterTimeout; "+torFailureObservation(screen,controller,first));
+                final var original=read(screen,s->s.item);final String input=read(screen,s->s.liveCode);
+                final var backend=torField(controller,"backend");final var service=torField(backend,"service");
+                assertFalse(read(screen,s->s.liveRunning));assertTrue(read(screen,s->s.liveOffer.isEmpty()));
+                onView(withId(R.id.live_start_tor)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                        androidx.test.espresso.matcher.ViewMatchers.withText(R.string.tor_retry)));
+                tap(screen,R.id.live_start_tor);awaitTorSettled(screen,controller);
+                assertTrue(controller.snapshot().generation>first.generation);
+                assertSame(backend,torField(controller,"backend"));
+                if(service!=null)assertSame(service,torField(backend,"service"));
+                assertSame(original,read(screen,s->s.item));assertEquals(input,read(screen,s->s.liveCode));
+                assertFalse(read(screen,s->s.liveRunning));assertTrue(read(screen,s->s.liveOffer.isEmpty()));
             }
             final var snapshot=controller.snapshot();
             final String observation=snapshot.state==crypto.crab.app.purl.tor.TorController.State.READY?""
                     :"; "+torFailureObservation(screen,controller,snapshot);
             assertEquals("Actual native Tor readiness"+observation,crypto.crab.app.purl.tor.TorController.State.READY,snapshot.state);
+        }
+    }
+
+    private static void awaitTorSettled(ActivityScenario<PrivateLibraryActivity> screen,
+            crypto.crab.app.purl.tor.TorController controller)throws Exception {
+        try {await(()->controller.snapshot().state!=crypto.crab.app.purl.tor.TorController.State.STARTING,110000,"Native Tor startup settled");}
+        catch(AssertionError failure) {
+            throw new AssertionError("Native Tor startup did not settle; "+torFailureObservation(screen,controller,controller.snapshot()),failure);
         }
     }
 
@@ -181,7 +305,7 @@ public final class LiveDeliveryDeviceTest {
         assertEquals(read(screen,s->s.notice.toString()),PrivateLibrarySession.LiveEnd.ACK,read(screen,s->s.liveEnd));
         assertTrue(read(screen,s->s.liveCode.isEmpty()));final var host=response(nonce,"done");
         assertTrue(host.optString("error"),host.getBoolean("ack"));assertEquals(length,host.getLong("length"));assertEquals(digest,host.getString("sha256"));
-        assertEquals(host.getInt("sockets"),host.getInt("closed"));tap(screen,R.id.live_back);
+        assertPeerRetired(host);tap(screen,R.id.live_back);
         await(()->read(screen,s->!s.busy && (s.state==PrivateLibrarySession.State.POST || s.state==PrivateLibrarySession.State.RAW)),30000,"Original review retained after ACK");
     }
     private void decisionsAtPollBoundary(ActivityScenario<PrivateLibraryActivity> screen)throws Exception {
@@ -241,7 +365,11 @@ public final class LiveDeliveryDeviceTest {
                 final String nonce=peer(decision==1?"send-cancel":decision==2 || decision==4?"send-expire":"send",decision==3?"malformed":"opaque",32769,"");final String allocated=response(nonce,"code").getString("code");
                 final String code=decision==4?allocated.substring(0,allocated.lastIndexOf('-')+1)+(allocated.endsWith("aardvark")?"absurd":"aardvark"):allocated;
                 tap(screen,R.id.live_receive);BoundedActivityAction.onActivity(screen,a->((EditText)find(a.findViewById(R.id.library_rows),R.id.live_code)).setText(code));route(screen,false);start(screen);
-                await(()->read(screen,s->!s.liveOffer.isEmpty() || !s.liveRunning),90000,"Inert original offer or wrong-code refusal");if(decision!=4)assertFalse(read(screen,s->s.liveOffer.isEmpty()));
+                try{await(()->read(screen,s->!s.liveOffer.isEmpty() || !s.liveRunning),90000,"Inert original offer or wrong-code refusal; case="+decision);}
+                catch(AssertionError failure){throw new AssertionError("Original negative transfer case="+decision+"; "+read(screen,s->
+                        "state="+s.state+",notice="+s.notice+",end="+s.liveEnd+",running="+s.liveRunning+",busy="+s.busy
+                        +",progress="+s.liveProgress+",total="+s.liveTotal+",offerDecided="+s.liveOfferDecided),failure);}
+                if(decision!=4)assertFalse(read(screen,s->s.liveOffer.isEmpty()));
                 if(decision==0)tap(screen,R.id.live_decline);
                 if(decision==1)tap(screen,R.id.library_cancel);
                 if(decision==3)tap(screen,R.id.live_accept);
@@ -268,8 +396,7 @@ public final class LiveDeliveryDeviceTest {
             try{command.get(5,java.util.concurrent.TimeUnit.SECONDS);}finally{if(!command.isDone())command.cancel(true);}
         }finally{context.unbindService(connection);}
     }
-    @NativeTorLiveCase
-    @Test public void torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt()throws Exception {
+    private void requireNativeTorCell()throws Exception {
         final String selectedSdk=InstrumentationRegistry.getArguments().getString("purlNativeTorLiveExpectedSdk");
         if(selectedSdk!=null) {
             assertTrue("Owned native-Tor live cell is SDK30 or36","30".equals(selectedSdk)||"36".equals(selectedSdk));
@@ -282,24 +409,62 @@ public final class LiveDeliveryDeviceTest {
         android.util.Log.i("P053NativeTorLiveCell","sdk="+android.os.Build.VERSION.SDK_INT+",abi="+android.os.Build.SUPPORTED_ABIS[0]
                 +",is64Bit="+android.os.Process.is64Bit()+",page="+android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE)
                 +",hardware="+android.os.Build.HARDWARE);
+    }
+    private void torReceiptLossLifecycle(ActivityScenario<PrivateLibraryActivity> screen)throws Exception {
         boolean disabled=false;
-        try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
-            receive(screen,"post",0,true,false);send(screen,true);tap(screen,R.id.library_delete);state(screen,PrivateLibrarySession.State.LIBRARY);
-            receive(screen,"opaque",16*1024*1024,true,true);
+        try {
+            tap(screen,R.id.live_receive);route(screen,true);
             final String nonce=peer("send-expire","opaque",32769,"");final String code=response(nonce,"code").getString("code");
-            tap(screen,R.id.live_receive);BoundedActivityAction.onActivity(screen,a->((EditText)find(a.findViewById(R.id.library_rows),R.id.live_code)).setText(code));route(screen,true);start(screen);
+            BoundedActivityAction.onActivity(screen,a->((EditText)find(a.findViewById(R.id.library_rows),R.id.live_code)).setText(code));start(screen);
             await(()->read(screen,s->!s.liveOffer.isEmpty() || !s.liveRunning),90000,"Original Tor offer");assertFalse(read(screen,s->s.liveOffer.isEmpty()));
             nativeNetwork(false);disabled=true;
             await(()->read(screen,s->!s.liveRunning && !s.busy),60000,"Pre-receipt route loss retires original owner");
             assertEquals(PrivateLibrarySession.LiveEnd.ROUTE_LOST,read(screen,s->s.liveEnd));assertNull(read(screen,s->s.item));
-            assertFalse(response(nonce,"done").optBoolean("ack"));tap(screen,R.id.live_back);state(screen,PrivateLibrarySession.State.LIBRARY);
+            assertEquals(PrivateLibrarySession.State.LIVE,read(screen,s->s.state));
+            assertFalse(response(nonce,"done").getBoolean("ack"));tap(screen,R.id.live_back);state(screen,PrivateLibrarySession.State.LIBRARY);
             nativeNetwork(true);disabled=false;
+            SystemClock.sleep(1000);
+            assertFalse("Route restoration cannot replay a transfer",read(screen,s->s.liveRunning));
+            assertTrue(read(screen,s->s.liveCode.isEmpty()));assertNull(read(screen,s->s.item));
             // route() invokes the visible explicit Retry; native recovery alone grants no restart.
             receive(screen,"post",0,true,false);final long local=read(screen,s->s.item.id());
-            nativeNetwork(false);disabled=true;SystemClock.sleep(6000);
+            final byte[] digest=read(screen,s->s.item.digest()).clone();
+            final var receivedRoute=read(screen,s->s.liveReady);assertNotNull(receivedRoute);assertTrue(receivedRoute.isCurrent());
+            assertTrue(read(screen,s->s.liveTransportRetired));
+            nativeNetwork(false);disabled=true;
+            await(()->!receivedRoute.isCurrent(),15000,"Original received route becomes unavailable");
             assertEquals(PrivateLibrarySession.State.POST,read(screen,s->s.state));assertEquals(local,(long)read(screen,s->s.item.id()));
+            assertArrayEquals(digest,read(screen,s->s.item.digest()));
             assertFalse(read(screen,s->s.liveRunning));tap(screen,R.id.library_delete);state(screen,PrivateLibrarySession.State.LIBRARY);
         }finally{if(disabled)nativeNetwork(true);}
+    }
+    @NativeTorLiveCase
+    @Test public void torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt()throws Exception {
+        requireNativeTorCell();
+        try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
+            receive(screen,"post",0,true,false);send(screen,true);tap(screen,R.id.library_delete);state(screen,PrivateLibrarySession.State.LIBRARY);
+            receive(screen,"opaque",16*1024*1024,true,true);
+            torReceiptLossLifecycle(screen);
+        }
+    }
+    @NativeTorLiveCase @TorLifecycleLiveCase
+    @Test public void torLossBeforeAndAfterReceiptRetiresAndPreservesOriginalDecision()throws Exception {
+        assertNotNull("Targeted lifecycle requires an owned native-Tor cell",InstrumentationRegistry.getArguments().getString("purlNativeTorLiveExpectedSdk"));
+        requireNativeTorCell();
+        for(int status:new int[]{0,7}) {
+            final var exited=new JSONObject().put("done",true).put("process_exited",true).put("process_exit_status",status);
+            assertThrows(AssertionError.class,()->assertPeerRetired(exited));
+        }
+        final var genuine=new JSONObject().put("done",true).put("ack",false).put("sockets",2).put("closed",2);
+        assertPeerRetired(genuine);
+        assertThrows(AssertionError.class,()->assertPeerRetired(new JSONObject(genuine.toString()).put("done",false)));
+        assertThrows(AssertionError.class,()->assertPeerRetired(new JSONObject(genuine.toString()).put("done","true")));
+        assertThrows(AssertionError.class,()->assertPeerRetired(new JSONObject(genuine.toString()).put("ack","false")));
+        assertThrows(AssertionError.class,()->assertPeerRetired(new JSONObject(genuine.toString()).put("closed",1)));
+        android.util.Log.i("P060PeerReceiptProbe","Missing/coerced outcomes and mismatched closure rejected; genuine negative receipt accepted");
+        try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
+            torReceiptLossLifecycle(screen);
+        }
     }
     @Test public void directSelectedPostUsesActualEntryOfferClosedReceiptAndNativePreview()throws Exception {
         try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
@@ -345,7 +510,7 @@ public final class LiveDeliveryDeviceTest {
                 await(()->read(screen,s->!s.liveRunning && !s.busy),340000,"Original transport deadline and retirement");
                 final long elapsed=SystemClock.elapsedRealtime()-connected;
                 assertEquals(read(screen,s->s.notice.toString()),PrivateLibrarySession.State.LIVE,read(screen,s->s.state));assertNull(read(screen,s->s.item));assertTrue(read(screen,s->s.liveCode.isEmpty()));
-                final var host=response(nonce,"done");assertFalse(host.optString("error"),host.optBoolean("ack"));assertEquals(host.getInt("sockets"),host.getInt("closed"));
+                final var host=response(nonce,"done");assertFalse(host.optString("error"),host.optBoolean("ack"));assertPeerRetired(host);
                 if(mode.equals("send-slow")) {
                     assertTrue("Actual positive payload writes continued",host.getInt("payload_writes")>=10);
                     assertTrue("Actual received payload progress",read(screen,s->s.liveProgress)>0);
@@ -381,19 +546,108 @@ public final class LiveDeliveryDeviceTest {
         try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
             receive(screen,"opaque",32769,false,false);final long original=read(screen,s->s.item.id());
             final String digest=crypto.crab.app.purl.DeviceTestDigest.hex(read(screen,s->s.item.digest()));
-            save(screen,false);state(screen,PrivateLibrarySession.State.OPAQUE);assertEquals(0,exportProvider("status").getInt("created"));assertFalse(read(screen,s->s.opaqueSaved));
+            save(screen,false);state(screen,PrivateLibrarySession.State.OPAQUE);assertEquals(0,exportProvider("status").getInt("created"));assertFalse(read(screen,s->s.opaqueSaved()));
             exportProvider("fail");save(screen,true);state(screen,PrivateLibrarySession.State.OPAQUE);
-            assertFalse(read(screen,s->s.opaqueSaved));assertEquals(original,(long)read(screen,s->s.item.id()));
+            assertFalse(read(screen,s->s.opaqueSaved()));assertEquals(original,(long)read(screen,s->s.item.id()));
             exportProvider("reset");exportProvider("block");save(screen,true);
             await(()->exportProvider("status").getInt("opened")==1,10000,"Actual provider open entered");
-            tap(screen,R.id.library_cancel);assertFalse(read(screen,s->s.opaqueSaved));exportProvider("release");state(screen,PrivateLibrarySession.State.OPAQUE);
-            assertEquals(original,(long)read(screen,s->s.item.id()));assertFalse(read(screen,s->s.opaqueSaved));
+            tap(screen,R.id.library_cancel);assertFalse(read(screen,s->s.opaqueSaved()));exportProvider("release");state(screen,PrivateLibrarySession.State.OPAQUE);
+            assertEquals(original,(long)read(screen,s->s.item.id()));assertFalse(read(screen,s->s.opaqueSaved()));
             await(()->exportProvider("status").getInt("closed")==1,10000,"Cancelled destination actually closed");
-            exportProvider("reset");save(screen,true);state(screen,PrivateLibrarySession.State.OPAQUE);assertTrue(read(screen,s->s.opaqueSaved));
+            exportProvider("reset");save(screen,true);state(screen,PrivateLibrarySession.State.OPAQUE);assertTrue(read(screen,s->s.opaqueSaved()));
             await(()->exportProvider("status").getInt("closed")==1,10000,"Original export destination closed");
             final var result=exportProvider("status");assertEquals(1,result.getInt("created"));assertEquals(32769,result.getLong("length"));assertEquals(digest,result.getString("sha256"));
             assertEquals(original,(long)read(screen,s->s.item.id()));assertFalse(read(screen,s->s.kept));tap(screen,R.id.library_delete);state(screen,PrivateLibrarySession.State.LIBRARY);
+            chooseFile(screen,"generic-empty");state(screen,PrivateLibrarySession.State.LIVE);tap(screen,R.id.live_back);state(screen,PrivateLibrarySession.State.OPAQUE);
+            assertOpaqueOrigin(screen,true);assertFalse(read(screen,s->s.opaqueSaved()));
+            onView(androidx.test.espresso.matcher.ViewMatchers.withText(R.string.live_saved)).check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist());
+            tap(screen,R.id.library_delete);state(screen,PrivateLibrarySession.State.LIBRARY);
         }finally{try{exportProvider("release");exportProvider("reset");}finally{ordinaryProvider("revoke-live-export");}}
+    }
+    @GeneralFileLiveCase
+    @Test public void generalFileReceiveAndMaximumExportPreserveEveryByteWithoutPreview()throws Exception {
+        ordinaryProvider("grant-live-export");exportProvider("reset");
+        try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
+            setFileLimit(screen,64);setFileLimit(screen,1);
+            tap(screen,R.id.live_receive);if(!read(screen,s->s.liveFileOnly))tap(screen,R.id.live_file_only);route(screen,false);
+            final String refusedNonce=peer("send","opaque",1024*1024+1,"");final String refusedCode=response(refusedNonce,"code").getString("code");
+            BoundedActivityAction.onActivity(screen,a->((EditText)find(a.findViewById(R.id.library_rows),R.id.live_code)).setText(refusedCode));start(screen);
+            await(()->read(screen,s->!s.liveOffer.isEmpty() || !s.liveRunning),90000,"Offer above captured local limit");
+            assertEquals(1024*1024+1,(long)read(screen,s->s.liveTotal));
+            onView(withId(R.id.live_accept)).check(androidx.test.espresso.assertion.ViewAssertions.matches(org.hamcrest.Matchers.not(androidx.test.espresso.matcher.ViewMatchers.isEnabled())));
+            BoundedActivityAction.onActivity(screen,a->session(a).decideLive(2));assertFalse(read(screen,s->s.liveOffer.isEmpty()));assertEquals(PrivateLibrarySession.Notice.LIMIT,read(screen,s->s.notice));
+            tap(screen,R.id.live_decline);await(()->read(screen,s->!s.liveRunning && !s.busy),60000,"Over-limit offer declined without payload admission");
+            final var refused=response(refusedNonce,"done");assertFalse(refused.getBoolean("ack"));assertPeerRetired(refused);assertNull(read(screen,s->s.item));
+            tap(screen,R.id.live_back);state(screen,PrivateLibrarySession.State.LIBRARY);setFileLimit(screen,128);
+            for(String kind:new String[]{"opaque","malformed","post"}) {
+                receive(screen,kind,kind.equals("opaque")?0:32769,false,false,true);
+                assertNull(read(screen,s->s.review));assertFalse(read(screen,s->s.kept));
+                final long receivedLength=read(screen,s->s.item.length());final String receivedDigest=crypto.crab.app.purl.DeviceTestDigest.hex(read(screen,s->s.item.digest()));
+                exportProvider("reset");save(screen,true);state(screen,PrivateLibrarySession.State.OPAQUE);assertTrue(read(screen,s->s.opaqueSaved()));
+                assertEquals(receivedLength,exportProvider("status").getLong("length"));assertEquals(receivedDigest,exportProvider("status").getString("sha256"));
+                tap(screen,R.id.library_delete);state(screen,PrivateLibrarySession.State.LIBRARY);
+            }
+            for(int length:new int[]{16*1024*1024+1,128*1024*1024}) {
+                receive(screen,"opaque",length,false,false,true);
+                final long id=read(screen,s->s.item.id());final String digest=crypto.crab.app.purl.DeviceTestDigest.hex(read(screen,s->s.item.digest()));
+                exportProvider("reset");save(screen,true);state(screen,PrivateLibrarySession.State.OPAQUE);assertTrue(read(screen,s->s.opaqueSaved()));
+                final var saved=exportProvider("status");assertEquals(length,saved.getLong("length"));assertEquals(digest,saved.getString("sha256"));assertEquals(id,(long)read(screen,s->s.item.id()));
+                tap(screen,R.id.library_delete);state(screen,PrivateLibrarySession.State.LIBRARY);
+            }
+        }finally{try{exportProvider("reset");}finally{ordinaryProvider("revoke-live-export");}}
+    }
+    private static void chooseFile(ActivityScenario<PrivateLibraryActivity> screen,String path)throws Exception {
+            final var instrumentation=InstrumentationRegistry.getInstrumentation();
+            final var filter=new android.content.IntentFilter(Intent.ACTION_OPEN_DOCUMENT);filter.addCategory(Intent.CATEGORY_OPENABLE);filter.addDataType("*/*");
+            final var monitor=instrumentation.addMonitor(filter,
+                new android.app.Instrumentation.ActivityResult(Activity.RESULT_OK,new Intent().setData(ArchiveTransferProvider.uri(path)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)),true);
+            try{tap(screen,R.id.library_send_kept);onView(withId(android.R.id.button1)).perform(click());assertEquals(1,monitor.getHits());}
+            finally{instrumentation.removeMonitor(monitor);}
+    }
+    @GeneralFileLiveCase
+    @Test public void documentPickerSendsEmptyAndMaximumFilesWithoutLibraryReview()throws Exception {
+        try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
+            rejectNonDocumentFileResults(screen);
+            setFileLimit(screen,1);chooseFile(screen,"generic-max");state(screen,PrivateLibrarySession.State.LIBRARY);
+            assertEquals(PrivateLibrarySession.Notice.FILE_LIMIT,read(screen,s->s.notice));assertFalse(read(screen,s->s.liveRunning));assertNull(read(screen,s->s.item));
+            onView(withId(R.id.library_info)).check(androidx.test.espresso.assertion.ViewAssertions.matches(androidx.test.espresso.matcher.ViewMatchers.withText(org.hamcrest.Matchers.containsString(crypto.crab.app.purl.utils.DisplayBreaks.text(context.getString(R.string.live_file_limit_error,1))))));
+            setFileLimit(screen,128);
+            for(String path:new String[]{"generic-empty","generic-max"}) {
+            chooseFile(screen,path);
+            await(()->read(screen,s->!s.busy),180000,"Generic snapshot preparation finishes");
+            assertEquals(read(screen,s->s.state+" / "+s.notice),PrivateLibrarySession.State.LIVE,read(screen,s->s.state));
+            assertNull(read(screen,s->s.review));assertEquals("shared-file.bin",read(screen,s->s.liveFileName));
+            if(path.equals("generic-empty"))settingCommitPreservesPreparedFile(screen);
+            tap(screen,R.id.live_back);state(screen,PrivateLibrarySession.State.OPAQUE);assertOpaqueOrigin(screen,true);
+            assertFalse(read(screen,s->s.opaqueSaved()));assertTrue(read(screen,s->s.liveCode.isEmpty()));
+            tap(screen,R.id.live_send);state(screen,PrivateLibrarySession.State.LIVE);
+            final long length=read(screen,s->s.item.length());final String digest=crypto.crab.app.purl.DeviceTestDigest.hex(read(screen,s->s.item.digest()));
+            assertEquals(path.equals("generic-empty")?0:128L*1024*1024,length);
+            route(screen,false);start(screen);await(()->read(screen,s->!s.liveCode.isEmpty() || !s.liveRunning),60000,"Generic sender code or failure");
+            final String code=read(screen,s->s.liveCode);assertFalse(code.isEmpty());final String nonce=peer("receive","opaque",(int)length,code);
+            final long[] sendDiagnostic={0};
+            await(()->{final long now=SystemClock.uptimeMillis();if(now-sendDiagnostic[0]>=15000){sendDiagnostic[0]=now;android.util.Log.i("GeneralFileProbe",read(screen,s->"send bytes="+s.liveProgress+" total="+s.liveTotal+" running="+s.liveRunning+" busy="+s.busy+" state="+s.state+" end="+s.liveEnd));}return read(screen,s->!s.liveRunning && !s.busy);},length>16L*1024*1024?600000:240000,"Generic sender retires");
+            assertEquals(read(screen,s->s.state+" / "+s.notice+" / bytes="+s.liveProgress),PrivateLibrarySession.LiveEnd.ACK,read(screen,s->s.liveEnd));final var peer=response(nonce,"done");
+            assertTrue(peer.optString("error"),peer.getBoolean("ack"));assertPeerRetired(peer);if(peer.has("filename"))assertEquals("shared-file.bin",peer.getString("filename"));assertEquals(length,peer.getLong("length"));assertEquals(digest,peer.getString("sha256"));
+            tap(screen,R.id.live_back);state(screen,PrivateLibrarySession.State.OPAQUE);assertOpaqueOrigin(screen,true);
+            tap(screen,R.id.library_delete);state(screen,PrivateLibrarySession.State.LIBRARY);
+        }
+    }
+    }
+    @NativeTorLiveCase
+    @Test public void generalTorMaximumReceiptAndSendRemainBoundToTheOriginalRoute()throws Exception {
+        try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
+            setFileLimit(screen,128);
+            receive(screen,"opaque",128*1024*1024,true,false,true);
+            final long length=read(screen,s->s.item.length());final String digest=crypto.crab.app.purl.DeviceTestDigest.hex(read(screen,s->s.item.digest()));
+            tap(screen,R.id.live_send);route(screen,true);start(screen);
+            await(()->read(screen,s->!s.liveCode.isEmpty() || !s.liveRunning),60000,"Original Tor generic sender code");
+            final String code=read(screen,s->s.liveCode);assertFalse(code.isEmpty());final String nonce=peer("receive","opaque",(int)length,code);
+            await(()->read(screen,s->!s.liveRunning && !s.busy),LARGE_TOR_WAIT_MS,"Original Tor generic sender retirement");
+            assertEquals(PrivateLibrarySession.LiveEnd.ACK,read(screen,s->s.liveEnd));final var host=response(nonce,"done");
+            assertTrue(host.optString("error"),host.getBoolean("ack"));assertPeerRetired(host);assertEquals(length,host.getLong("length"));assertEquals(digest,host.getString("sha256"));
+            tap(screen,R.id.live_back);state(screen,PrivateLibrarySession.State.OPAQUE);tap(screen,R.id.library_delete);state(screen,PrivateLibrarySession.State.LIBRARY);
+        }
     }
     @After public void cleanup()throws Exception {
         try{await(()->{final var f=PrivateLibrarySession.class.getDeclaredField("active");f.setAccessible(true);return f.get(null)==null;},30000,"Original library owner retired");}

@@ -26,7 +26,7 @@
     <string name="library_cleanup_error">Úklid není dokončen. Data se stále započítávají do limitu a nová práce nemusí být dostupná.</string>
     <string name="library_cancelled">Čekající akce byla zrušena. Úklid může ještě pokračovat.</string>
     <string name="library_lost">Předchozí výběr již není dostupný. Pro nový výběr soubor znovu importujte. Uchované položky se zobrazí po obnově.</string>
-    <string name="library_quota">Čekající: %1$,d bajtů / 64 MiB. Uchováno: %2$,d bajtů / 256 MiB, %3$d / 128 položek.</string>
+    <string name="library_quota">Rezervováno: %1$,d bajtů. Uchováno: %2$,d bajtů / 256 MiB, %3$d / 128 položek.</string>
     <string name="library_pending_cleanup">Skryté položky čekající na fyzický úklid: %1$d</string>
     <string name="library_empty">Žádné uchované položky.</string>
     <string name="library_choose_post">Vybrat obsah příspěvku</string>

@@ -57,7 +57,16 @@ public final class OwnedSourceAdapterModelTest {
     }
     private static OwnedSourceState state() throws Exception {
         final var state = new OwnedSourceState(FACTS, hash());
-        state.bind(NATIVE, FACTS[2], FACTS[5]); state.leave(); return state;
+        state.bind(NATIVE, FACTS[2], FACTS[5]); state.verifiedStep(0); state.leave(); return state;
+    }
+
+    @Test public void verificationMustCompleteBeforeFirstPayloadAndCannotReplay()throws Exception {
+        final var facts=FACTS.clone();facts[5]=OwnedSourceReceipt.VERIFY_STEP+1;
+        final var state=new OwnedSourceState(facts,hash());state.bind(NATIVE,3,facts[5]);state.leave();
+        refused(()->state.readRequest(0,1));refused(()->state.verificationRequest(1));
+        state.verifiedStep(0);refused(()->state.readRequest(0,1));refused(()->state.verifiedStep(0));
+        state.verifiedStep(OwnedSourceReceipt.VERIFY_STEP);state.readRequest(0,1);
+        refused(()->state.verificationRequest(facts[5]));
     }
 
     @Test public void exactAlignedReplyAuthenticatesEveryLineageWithoutAliasing() throws Exception {
@@ -184,7 +193,7 @@ public final class OwnedSourceAdapterModelTest {
     }
     @Test public void emptySourceStillRequiresTerminalObservationAndClose() throws Exception {
         final var facts = FACTS.clone(); facts[5] = 0;
-        final var state = new OwnedSourceState(facts, hash()); state.bind(NATIVE, 3, 0); state.leave();
+        final var state = new OwnedSourceState(facts, hash()); state.bind(NATIVE, 3, 0); state.verifiedStep(0); state.leave();
         refused(() -> state.finishRequest(0, hash())); state.readReturned(0, 1, 0);
         state.finishRequest(0, hash()); assertFalse(state.retired()); state.closeObserved(); assertTrue(state.retired());
     }

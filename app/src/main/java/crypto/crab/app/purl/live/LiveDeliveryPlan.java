@@ -13,7 +13,7 @@ import crypto.crab.app.purl.utils.SharingServerConfig;
 public final class LiveDeliveryPlan {
     public enum Direction { SEND, RECEIVE }
     public enum Route { DIRECT, TOR }
-    public enum Content { SELECTED_POST, RAW_PAGE, NOT_YET_RECEIVED }
+    public enum Content { SELECTED_POST, RAW_PAGE, GENERIC_FILE, NOT_YET_RECEIVED }
     static final long FILE_LIMIT = 16L * 1024 * 1024;
     interface ConfigurationSource { SharingServerConfig read() throws IOException; }
 
@@ -47,7 +47,7 @@ public final class LiveDeliveryPlan {
     static LiveDeliveryPlan captureSend(ConfigurationSource source, Content content, long bytes,
             long generation, Route route, TorController.ReadyRoute tor) throws IOException {
         if (source == null || content == null || content == Content.NOT_YET_RECEIVED
-                || bytes <= 0 || bytes > FILE_LIMIT || generation <= 0) throw new IOException("Invalid source metadata");
+                || bytes < 0 || bytes == 0 && content != Content.GENERIC_FILE || bytes > (content==Content.GENERIC_FILE?LiveFilePolicy.MAX_BYTES:FILE_LIMIT) || generation <= 0) throw new IOException("Invalid source metadata");
         return new LiveDeliveryPlan(source.read(), Direction.SEND, route, content, bytes, generation, tor);
     }
     static LiveDeliveryPlan captureReceive(ConfigurationSource source, Route route,

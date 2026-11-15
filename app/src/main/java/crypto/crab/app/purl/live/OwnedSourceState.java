@@ -7,8 +7,8 @@ import java.security.MessageDigest;
 final class OwnedSourceState {
     final long[] facts;
     final byte[] digest;
-    private long nativeId, offset, copied;
-    private boolean bound, fenced, eof, closed, terminalIssued;
+    private long nativeId, offset, copied, verifiedBytes;
+    private boolean bound, fenced, eof, closed, terminalIssued, verified;
     private int bodies = 1, transactions; // Factory body owns the original reader until return.
     OwnedSourceState(long[] facts, byte[] digest) {
         if (facts == null || facts.length != 6 || digest == null || digest.length != 32)
@@ -40,8 +40,16 @@ final class OwnedSourceState {
     synchronized boolean live() { return bound && !fenced && !closed; }
     synchronized boolean bound() { return bound; }
     synchronized boolean currentOwner() { return bound && !fenced; }
+    synchronized void verificationRequest(long position) throws IOException {
+        if(!live() || verified || offset!=0 || copied!=0 || position!=verifiedBytes)throw OwnedSourceReceipt.refused();
+    }
+    synchronized void verifiedStep(long position) throws IOException {
+        verificationRequest(position);
+        verifiedBytes+=Math.min(OwnedSourceReceipt.VERIFY_STEP,facts[5]-verifiedBytes);
+        if(verifiedBytes==facts[5])verified=true;
+    }
     synchronized void readRequest(long position, int maximum) throws IOException {
-        if (!live() || position != offset || maximum < 1 || maximum > OwnedSourceReceipt.CHUNK) throw OwnedSourceReceipt.refused();
+        if (!live() || !verified || position != offset || maximum < 1 || maximum > OwnedSourceReceipt.CHUNK) throw OwnedSourceReceipt.refused();
     }
     synchronized void chargeReply(int count) throws IOException {
         if (count < 0 || copied > facts[5] - count) { fenced = true; throw OwnedSourceReceipt.refused(); }

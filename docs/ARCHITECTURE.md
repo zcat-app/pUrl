@@ -1343,12 +1343,34 @@ runs the existing relay-only file-v1 Go/JNI transport. The public legacy
 UI execution path. Private sender/receiver factories consume the original claims.
 No peer hint authorizes a destination, fallback, protocol mode or retry.
 
-Java source/control/Tor metadata occupies at most1MiB of the unchanged2MiB cumulative
-working owner; at most96 controls precharged4KiB each, plus one native retirement command,
-fit five-minute transport plus30-second preparation/drain at4-second observations. Sender and receiver have direction-specific finite relay-wire
-budgets derived only from the consumed original workspace. This admits standard
-16MiB framing while preserving small opposite-direction control limits and finite
-adversarial-record bounds. File16MiB and common pending64MiB caps are unchanged.
+P-060 appends GENERIC_FILE without changing existing kind IDs and stages arbitrary
+provider bytes once into a sealed snapshot. The private sender streams the original
+source through one32 KiB buffer, verifying exact EOF/digest/close before ACK success.
+A persistent local File limit selects1–2047 MiB (recommended128 MiB); preparation
+and confirmation capture it. Storage admission enforces that captured value and
+available space before payload production. The2 GiB−1 native guard preserves
+32-bit dependency fields; it is not a Wormhole protocol maximum.
+
+P-060 source publication additionally requires bounded preflight of the complete
+original owned allocation before native code or an external destination is created.
+The storage source pool owns two32KiB frames, a maximum2MiB per-chunk SHA-256
+manifest and fixed metadata backing. Its original action retains the verified
+read/EOF/close receipt while a second owned read authenticates every chunk before
+reply serialization. No failed/unknown close authorizes that second read; no
+provider is reopened and no complete-file UI/native array is required. A private
+SOURCE_VERIFY step consumes at most1MiB, and native Source.Verify steps precede
+the protocol. Ordinary final digest/close/actor retirement remains necessary.
+
+Journal v12 separates ordinary64 MiB pending accounting from an8 GiB total including
+transfer staging, conservative copy/IPC charges and128 MiB working admission.
+Earlier journal versions preserve their original limits during recovery. Java
+source/control/Tor metadata has a64 MiB cumulative allowance within the128 MiB
+native working owner. At most2048 controls precharged4 KiB each, plus one native
+retirement command, cover the maximum two-hour operation at4-second observations.
+These logical budgets do not allocate corresponding full-file or heap arrays.
+Sender and receiver retain direction-specific finite relay-wire budgets derived
+only from the consumed original workspace and small opposite-direction controls.
+Archive/package decoding and library Keep retain16 MiB bounds.
 
 Receive presents the authenticated but unverified display-safe filename/size as an
 inert offer and requires Receive or Decline. Cancel uses an immediate one-way
@@ -1367,18 +1389,19 @@ retirement. Older unknown same-boot transfer records remain conservative. The
 inbound actor observer checks only the original worker's pinned allocations and
 writer/arena, preserving unrelated live P-048 UI memory actors.
 
-Only the exact closed physical length/SHA/EOF receipt reaches
-`ReceivedContentClassifier` and P-048 validation. A typed copy is separately reserved,
+Only the exact closed physical length/SHA/EOF receipt reaches local admission. General-file receive mode, captured before Connect, preserves that same quarantine without parsing, preview or Keep, including malformed specialized-looking bytes. Specialized mode separately sends the receipt to `ReceivedContentClassifier` and P-048 validation. A typed copy is separately reserved,
 streamed, sealed and checked before original quarantine removal. Malformed identified
 PURLPOST cannot fall back to opaque. Selected-post and Raw preview reuse the existing
 full native/fixed-policy presentation and explicit Keep/Delete decision. An ACK never
-creates a library entry. Opaque bytes retain their original quarantine with only
-Delete or explicit warned Save to Downloads: a user-selected tree receives a new
+creates a library entry. Opaque bytes retain their original quarantine with
+Delete, explicit Send live or warned Save to Downloads: a user-selected tree receives a new
 random-name document, no overwrite/open/install. Failed/canceled writes preserve the
-pending decision and never report success; copy buffers are scrubbed after closure.
+pending decision and never report success; export uses bounded owned-reader chunks
+through destination flush/close and scrubs copy buffers after closure.
 Scanning remains optional/deferred (P-047), with **Not scanned** disclosed.
 
-The independent review and actual runtime evidence are recorded in
+The P-060 implementation and validation status are recorded in
+[the slice record](slices/P-060-general-file-transfer.md). Earlier independent review and runtime evidence are recorded in
 [P-051](plan/tickets/P-051-live-transfer-feasibility.md). The existing resource-aware
 `--live-delivery` runner uses an explicit synthetic Linux counterpart built from the
 same pinned file-v1 dependency, only during the selected ordinary-package UI tests.

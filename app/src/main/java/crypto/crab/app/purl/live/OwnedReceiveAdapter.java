@@ -95,7 +95,7 @@ final class OwnedReceiveAdapter {
     }
     private void nativeReserve(long operation, long generation, long length, long charged) throws IOException {
         tags(operation, generation, false);
-        if (length < 0 || length > 16L * 1024 * 1024) throw refused();
+        if (length < 0 || length > LiveFilePolicy.MAX_BYTES) throw refused();
         final long calls = (length + 32767) / 32768;
         if (charged != length + 2L * 32768 * calls + 1024 * calls) throw refused();
         synchronized (this) { if (declared != -1) throw refused(); }

@@ -33,7 +33,9 @@ public final class LiveExportProvider extends DocumentsProvider {
         if("block".equals(method))gate=new CountDownLatch(1);
         if("release".equals(method))release();
         final var result=new Bundle();result.putInt("created",created);result.putInt("opened",opened);result.putInt("closed",closed);
-        try{if(current!=null && current.exists()){final var bytes=Files.readAllBytes(current.toPath());result.putLong("length",bytes.length);result.putString("sha256",crypto.crab.app.purl.DeviceTestDigest.hex(MessageDigest.getInstance("SHA-256").digest(bytes)));}}
+        try{if(current!=null && current.exists()){final var hash=MessageDigest.getInstance("SHA-256");long length=0;final var block=new byte[32768];
+            try(final var input=new java.io.FileInputStream(current)){int count;while((count=input.read(block))!=-1){hash.update(block,0,count);length+=count;}}
+            result.putLong("length",length);result.putString("sha256",crypto.crab.app.purl.DeviceTestDigest.hex(hash.digest()));}}
         catch(Exception e){throw new IllegalStateException("Synthetic output unavailable");}return result;
     }
     private void release(){final var original=gate;if(original!=null)original.countDown();gate=null;}

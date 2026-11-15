@@ -20,7 +20,7 @@ import static crypto.crab.app.purl.model.OwnedContentLedger.*;
 
 /** Complete bounded accounting generations. No payload strings, paths or admission receipts. */
 final class OwnedContentJournal {
-    static final int LEGACY_MAIN = 1, UNCAPPED_SERVICE = 2, CAPPED_SERVICE = 3, WORKER_SERVICE = 4, TRANSFER_SERVICE = 5, PIXEL_SERVICE = 6, INBOUND_SERVICE = 7, LIBRARY_SERVICE = 8, UI_SERVICE = 9, LIVE_SERVICE = 10;
+    static final int LEGACY_MAIN = 1, UNCAPPED_SERVICE = 2, CAPPED_SERVICE = 3, WORKER_SERVICE = 4, TRANSFER_SERVICE = 5, PIXEL_SERVICE = 6, INBOUND_SERVICE = 7, LIBRARY_SERVICE = 8, UI_SERVICE = 9, LIVE_SERVICE = 10, GENERIC_SERVICE = 11, CONFIG_SERVICE = 12;
     // Same v9 holder framing; renderer copies need a different recovery proof from filtered main-only copies.
     static final long UI_RENDERER_POLICY=0x10009L;
     static boolean uiPolicy(long value){return value==UI_SERVICE || value==UI_RENDERER_POLICY;}
@@ -249,7 +249,7 @@ final class OwnedContentJournal {
                 Arrays.copyOfRange(bytes, bodyLength, bytes.length)));
         final var in = new DataInputStream(new ByteArrayInputStream(bytes, 0, bodyLength));
         require(in.readLong() == MAGIC);
-        final int version = in.readInt(); require(version == LEGACY_MAIN || version == UNCAPPED_SERVICE || version == CAPPED_SERVICE || version == WORKER_SERVICE || version == TRANSFER_SERVICE || version == PIXEL_SERVICE || version == INBOUND_SERVICE || version == LIBRARY_SERVICE || version == UI_SERVICE || version == LIVE_SERVICE);
+        final int version = in.readInt(); require(version == LEGACY_MAIN || version == UNCAPPED_SERVICE || version == CAPPED_SERVICE || version == WORKER_SERVICE || version == TRANSFER_SERVICE || version == PIXEL_SERVICE || version == INBOUND_SERVICE || version == LIBRARY_SERVICE || version == UI_SERVICE || version == LIVE_SERVICE || version == GENERIC_SERVICE || version == CONFIG_SERVICE);
         final var owner = uuid(in); final var process = uuid(in);
         final var kernel = new ProcessIdentity(uuid(in), in.readLong(), in.readLong());
         final long sequence = in.readLong();
@@ -310,7 +310,7 @@ final class OwnedContentJournal {
     }
     private static void validate(Generation g) throws IOException {
         require(g != null && (g.version == LEGACY_MAIN || g.version == UNCAPPED_SERVICE || g.version == CAPPED_SERVICE
-                || g.version == WORKER_SERVICE || g.version == TRANSFER_SERVICE || g.version == PIXEL_SERVICE || g.version == INBOUND_SERVICE || g.version == LIBRARY_SERVICE || g.version == UI_SERVICE || g.version == LIVE_SERVICE)
+                || g.version == WORKER_SERVICE || g.version == TRANSFER_SERVICE || g.version == PIXEL_SERVICE || g.version == INBOUND_SERVICE || g.version == LIBRARY_SERVICE || g.version == UI_SERVICE || g.version == LIVE_SERVICE || g.version == GENERIC_SERVICE || g.version == CONFIG_SERVICE)
                 && g.owner != null && g.process != null && g.sequence > 0);
         require(g.kernel != null && g.kernel.boot != null && g.kernel.pid > 0 && g.kernel.startTicks > 0);
         final var s = g.state;
@@ -322,7 +322,7 @@ final class OwnedContentJournal {
         final var operations = new HashMap<Long, String>();
         final var entries = new HashMap<Long, Entry>();
         final var groups = new HashMap<Long, List<Entry>>();
-        long pending = 0, kept = 0, thumbs = 0;
+        long pending = 0, kept = 0, thumbs = 0, ordinary = 0;
         int infrastructure = 0;
         for (final var e : s.entries) {
             identity(ids, e.id, "allocation", s.nextIdentity, false);
@@ -331,7 +331,8 @@ final class OwnedContentJournal {
             require(e.charged >= 0 && e.actual >= 0 && e.actual <= e.charged && e.digest.length == DIGEST_BYTES);
             final var kind = Kind.values()[e.kind];
             require(g.version >= TRANSFER_SERVICE || kind != Kind.TRANSFER_SCRATCH);
-            require(e.charged <= (kind.payload ? ITEM_LIMIT : PENDING_LIMIT));
+            require(g.version>=GENERIC_SERVICE || kind!=Kind.GENERIC_FILE);
+            require(e.charged <= (kind.payload ? payloadLimit(kind,g.version) : (g.version>=CONFIG_SERVICE && transferKind(kind)?GENERAL_PENDING_LIMIT:PENDING_LIMIT)));
             require(g.version>=PIXEL_SERVICE || (kind!=Kind.RASTER_WORKSPACE && kind!=Kind.PIXEL_WORKSPACE && kind!=Kind.PIXEL_PLANE));
             require(g.version>=INBOUND_SERVICE || (kind!=Kind.INBOUND_WORKSPACE && kind!=Kind.INBOUND_QUARANTINE));
             require(e.pendingMaximum >= 0 && e.pendingMaximum <= e.charged - e.actual);
@@ -360,7 +361,8 @@ final class OwnedContentJournal {
                 groups.computeIfAbsent(e.group, key -> new ArrayList<>()).add(e);
                 kept = add(kept, e.charged, KEPT_LIMIT);
             } else {
-                pending = add(pending, e.charged, PENDING_LIMIT);
+                pending = add(pending, e.charged, g.version>=CONFIG_SERVICE?GENERAL_PENDING_LIMIT:PENDING_LIMIT);
+                if(g.version>=CONFIG_SERVICE && !transferKind(kind))ordinary=add(ordinary,e.charged,PENDING_LIMIT);
                 if (kind == Kind.THUMBNAIL) thumbs = add(thumbs, e.charged, THUMBNAIL_LIMIT);
             }
             entries.put(e.id, e);
@@ -406,7 +408,7 @@ final class OwnedContentJournal {
             require(w.boot != null && w.boot.equals(g.kernel.boot) && w.boot.version() == 4 && w.boot.variant() == 2);
             require(w.kind != null && (g.version >= TRANSFER_SERVICE || w.kind == WorkerKind.RASTER));
             require(w.incarnation != null && w.digest.length == DIGEST_BYTES && w.length >= 0
-                    && w.length <= (w.kind == WorkerKind.RASTER ? 4L * 1024 * 1024 : ITEM_LIMIT));
+                    && w.length <= (w.kind == WorkerKind.RASTER ? 4L * 1024 * 1024 : payloadLimit(Kind.GENERIC_FILE,g.version)));
             if(w.kind==WorkerKind.INBOUND) validateInbound(g,w,entries);
             else {
             require(w.inboundStage==InboundStage.NONE);
@@ -438,11 +440,11 @@ final class OwnedContentJournal {
                 for(final var e:new Entry[]{copy,output}) require(e.actual==0 && e.pendingMaximum==0 && (e.flags&(1|2|16|512))==0);
             } else {
                 require(source.operation != w.operation && (source.kind == Kind.SELECTED_POST.ordinal()
-                        || source.kind == Kind.RAW_PAGE.ordinal()));
+                        || source.kind == Kind.RAW_PAGE.ordinal() || g.version>=GENERIC_SERVICE && (source.kind==Kind.GENERIC_FILE.ordinal() || source.kind==Kind.INBOUND_QUARANTINE.ordinal())));
                 require((source.flags & 16) == 0 && (source.flags & 512) != 0);
                 require(copy.kind == Kind.TRANSFER_COPY.ordinal() && output.kind == Kind.TRANSFER_SCRATCH.ordinal());
                 require(copy.charged == Math.max(1, w.length)
-                        && output.charged == Math.max(1, w.length) + TRANSFER_WORKING_BYTES);
+                        && output.charged == Math.max(1, w.length) + workingBytes(g.version));
                 require(w.cancelled || (source.flags & 8) == 0);
                 for (final var e : new Entry[]{copy, output})
                     require(e.actual == 0 && e.pendingMaximum == 0 && (e.flags & (1 | 2 | 16 | 512)) == 0
@@ -466,7 +468,7 @@ final class OwnedContentJournal {
         final var control=entries.get(w.copy);
         require(control!=null && control.kind==Kind.INBOUND_WORKSPACE.ordinal()
                 && control.operation==w.operation && control.generation==w.generation
-                && control.charged>=INBOUND_CONTROL_BYTES && control.actual==0 && control.pendingMaximum==0
+                && control.charged>=workingBytes(g.version)+INBOUND_WRITER_BYTES && control.actual==0 && control.pendingMaximum==0
                 && (control.flags&(1|2|4|16|256|512|1024))==0 && ((control.flags&8)!=0)==w.cancelled);
         if(w.inboundStage==InboundStage.CONTROL) {
             require(w.output==0 && w.length==0 && MessageDigest.isEqual(w.digest,new byte[32]));

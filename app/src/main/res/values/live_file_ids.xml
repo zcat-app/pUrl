@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="live_file_only" type="id"/>
+    <item name="live_limit" type="id"/>
+    <item name="live_limit_value" type="id"/>
+</resources>

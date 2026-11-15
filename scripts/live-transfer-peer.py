@@ -2,9 +2,11 @@
 """One explicit emulator-test counterpart; codes stay in private pipes/temporary app cache.
 No product code, settings, APK source overlay, alternate transport or retry is provided.
 """
-import argparse,json,pathlib,re,subprocess,time,signal,shlex
+import argparse,json,pathlib,re,subprocess,time,signal,shlex,sys
+from live_transfer_budget import PeerBudget
 signal.signal(signal.SIGTERM,lambda *_:(_ for _ in ()).throw(SystemExit(0)))
-p=argparse.ArgumentParser();p.add_argument('--nonce',required=True);p.add_argument('--adb',required=True);p.add_argument('--serial',required=True);p.add_argument('--peer',required=True);p.add_argument('--output',required=True);a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--nonce',required=True);p.add_argument('--adb',required=True);p.add_argument('--serial',required=True);p.add_argument('--peer',required=True);p.add_argument('--output',required=True);p.add_argument('--python-wormhole');p.add_argument('--session-seconds',type=int,default=3600);a=p.parse_args()
+budget=PeerBudget(a.session_seconds)
 out=pathlib.Path(a.output);out.mkdir()
 package='crypto.crab.app.purl'
 assert re.fullmatch('[a-f0-9]{32}',a.nonce)
@@ -18,29 +20,30 @@ def publish(name,body):
  result=adb('dd','of=cache/'+name,'bs=1','count='+str(len(data)),data=data);assert result.returncode==0
 def await_code_consumption(name):
  assert re.fullmatch(r'live-response-[a-f0-9]{32}',name)
- deadline=min(end,time.monotonic()+30)
- while time.monotonic()<deadline:
+ deadline=budget.handoff_deadline()
+ while budget.before(deadline):
   # Fixed command and validated nonce only. Failed/unknown observations cannot
   # acknowledge the code; the app removes this file after reading its field.
   query="if [ -e cache/"+name+" ]; then printf 'present\\n'; else printf 'absent\\n'; fi"
   result=adb('sh','-c',query)
-  if time.monotonic()>=deadline:raise TimeoutError('Original code consumption observation arrived after its handoff deadline')
+  if not budget.before(deadline):raise TimeoutError('Original code consumption observation arrived after its handoff deadline')
   assert result.returncode==0,'Original code consumption observation failed'
   if result.stdout==b'absent\n':return
   assert result.stdout==b'present\n','Original code consumption observation unknown'
   time.sleep(.1)
  raise TimeoutError('Original code file was not consumed within its fixed handoff deadline')
-end=time.monotonic()+1500
-while time.monotonic()<end:
+while budget.accepting():
  row=adb('cat',request_name)
  if row.returncode:time.sleep(.25);continue
  try:request=json.loads(row.stdout)
  except (ValueError,UnicodeError):time.sleep(.1);continue
  nonce=request.pop('nonce');assert re.fullmatch('[a-f0-9]{32}',nonce)
  assert request['Mode'] in ('send','send-cancel','send-expire','send-stall','send-slow','receive','decline') and request.get('Kind','opaque') in ('opaque','post','raw','postmax','malformed')
- assert 0<=request.get('Size',0)<=16777216
+ # Bound the synthetic generator separately from the product receive ceiling.
+ assert 0<=request.get('Size',0)<=256*1024*1024
  adb('rm',request_name)
- peer=subprocess.Popen([a.peer],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True)
+ command=[sys.executable,str(pathlib.Path(__file__).with_name('live-transfer-python-peer.py')),'--cli',a.python_wormhole] if a.python_wormhole else [a.peer]
+ peer=subprocess.Popen(command,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True)
  try:
   peer.stdin.write(json.dumps(request));peer.stdin.close()
   for line in peer.stdout:

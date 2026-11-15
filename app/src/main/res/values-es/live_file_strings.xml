@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_file">Archivo</string>
+    <string name="live_choose_file">Elegir un archivo</string>
+    <string name="live_choose_source">Elige cualquier archivo para enviarlo o revisa un elemento guardado de pURL abajo.</string>
+    <string name="live_file_only">Recibir como archivo, sin vista previa</string>
+    <string name="live_file_limit">Límite por archivo: %1$d MiB. Las vistas previas web mantienen su límite de 16 MiB.</string>
+    <string name="live_limit_title">Límite de archivo</string>
+    <string name="live_limit_action">Límite: %1$d MiB</string>
+    <string name="live_limit_help">Tamaño máximo en MiB. Recomendado: 128 MiB. Elige de 1 a 2047 MiB. El almacenamiento disponible puede exigir un valor menor. El cambio se aplica a la próxima preparación o conexión. Las sesiones con archivos grandes pueden durar dos horas; 60 segundos sin progreso finalizan la transferencia.</string>
+    <string name="live_limit_invalid">Introduce un entero entre 1 y 2047.</string>
+    <string name="live_limit_read_error">No se pudo leer el límite. Guarda un nuevo valor para continuar.</string>
+    <string name="live_offer_over_limit">La oferta supera el límite actual de recepción de %1$d MiB. Recházala y vuelve a conectarte tras cambiar el límite o el modo de recepción.</string>
+    <string name="live_file_limit_error">El archivo supera el límite de %1$d MiB. Aumenta el Límite de archivo antes de elegirlo o enviarlo de nuevo.</string>
+    <string name="live_local_file_ready">Archivo listo para enviar</string>
+    <string name="live_local_file_notice">Elegiste este archivo para enviarlo. No se ha analizado.</string>
+</resources>

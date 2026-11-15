@@ -21,6 +21,7 @@ final class OwnedInboundStorageEndpoint extends Binder {
     private final OwnedTransferBinding binding;
     private final OwnedContentJournal.Worker original;
     private final Executor worker;
+    private final long maximum;
     private final Thread ownerThread=Thread.currentThread();
     private final Semaphore admission=new Semaphore(1);
     private final byte[] ingress,finishHash;
@@ -33,12 +34,17 @@ final class OwnedInboundStorageEndpoint extends Binder {
 
     static OwnedInboundStorageEndpoint create(OwnedContentStore store,OwnedContentLedger.Operation action,
             OwnedContentLedger.InboundReservation reservation,OwnedTransferBinding binding,Executor worker) {
+        return create(store,action,reservation,binding,worker,16L*1024*1024);
+    }
+    static OwnedInboundStorageEndpoint create(OwnedContentStore store,OwnedContentLedger.Operation action,
+            OwnedContentLedger.InboundReservation reservation,OwnedTransferBinding binding,Executor worker,long maximum) {
+        if(maximum<0 || maximum>crypto.crab.app.purl.live.LiveFilePolicy.MAX_BYTES)throw new IllegalArgumentException("Invalid original receive limit");
         store.reserveInboundStorageProfile(reservation.worker); // Before Binder/token/arrays/endpoint producers.
-        return new OwnedInboundStorageEndpoint(store,action,reservation,binding,worker);
+        return new OwnedInboundStorageEndpoint(store,action,reservation,binding,worker,maximum);
     }
     private OwnedInboundStorageEndpoint(OwnedContentStore store,OwnedContentLedger.Operation action,
-            OwnedContentLedger.InboundReservation reservation,OwnedTransferBinding binding,Executor worker) {
-        this.store=store;this.action=action;this.reservation=reservation;this.binding=binding;this.worker=worker;
+            OwnedContentLedger.InboundReservation reservation,OwnedTransferBinding binding,Executor worker,long maximum) {
+        this.maximum=maximum;this.store=store;this.action=action;this.reservation=reservation;this.binding=binding;this.worker=worker;
         original=store.incomingControlWorker(reservation.worker);ownerEpoch=store.incomingOwnerEpoch();
         if(original.operation!=action.id || original.generation!=action.generation || !binding.matches(original))
             throw new IllegalArgumentException("Different original incoming owner");
@@ -96,7 +102,7 @@ final class OwnedInboundStorageEndpoint extends Binder {
             if(fenced || !binding.incomingStorageCurrent(store,reservation.worker))throw new IOException("Original prepared incoming owner absent");
             switch(command) {
                 case STORAGE_ACCEPT:
-                    if(declared!=-1 || value<0 || value>OwnedContentLedger.ITEM_LIMIT)throw new IOException("Incoming acceptance bounds");
+                    if(declared!=-1 || value<0 || value>maximum)throw new IOException("Incoming acceptance bounds");
                     store.acceptInboundStorage(reservation.worker,value); // All disk/copies/metadata before writer or payload.
                     try {writer=store.inboundWriter(reservation.worker);}
                     catch(Exception | LinkageError failure){writer=store.originalInboundActor(reservation.worker);throw failure;}

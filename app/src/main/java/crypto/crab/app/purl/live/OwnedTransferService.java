@@ -24,7 +24,7 @@ import deliverycore.SendOperation;
 
 /** One original private native transfer owner, with bounded explicit live controls. */
 public final class OwnedTransferService extends Service {
-    public static final int MAX_LIVE_CONTROLS=96,LIVE_CONTROL_BACKING=4096;
+    public static final int MAX_LIVE_CONTROLS=2048,LIVE_CONTROL_BACKING=4096;
     public static final int MAGIC = 0x50544c31, IDENTIFY = IBinder.FIRST_CALL_TRANSACTION,
             PREPARE = IDENTIFY + 1, CANCEL = IDENTIFY + 2, OBSERVE = IDENTIFY + 3,
             WORKSPACE = IDENTIFY + 4, // Reverse witness only; not an incoming execution RPC.
@@ -67,7 +67,7 @@ public final class OwnedTransferService extends Service {
                 long length,byte[] digest,boolean incoming) throws IOException {
             if (!uuid(job) || !uuid(boot) || worker <= 0 || operation <= 0 || generation <= 0 || (!incoming && source <= 0)
                     || (incoming && (source != 0 || length != 0 || !zeroDigest(digest)))
-                    || length < 0 || length > 16L * 1024 * 1024 || digest == null || digest.length != 32)
+                    || length < 0 || length > LiveFilePolicy.MAX_BYTES || digest == null || digest.length != 32)
                 throw new IOException("Transfer identity refused");
             this.job=job; this.boot=boot; this.worker=worker; this.operation=operation;
             this.generation=generation; this.source=source; this.length=length; this.digest=digest.clone(); this.incoming=incoming;
@@ -198,7 +198,7 @@ public final class OwnedTransferService extends Service {
         @Override public int code(long id,String code,int remaining) throws Exception {
             tag(id);
             synchronized(this){
-                if(fenced || codeSeen || !codeShape(code) || remaining<=0 || remaining>300000)throw refused();
+                if(fenced || codeSeen || !codeShape(code) || remaining<=0 || remaining>LiveFilePolicy.MAX_SESSION_MS)throw refused();
                 codeSeen=true;allocatedCode=code;remainingMillis=remaining;codeDeadline=android.os.SystemClock.elapsedRealtime()+remaining;
             }
             return 1; // Bounded private retention only; no UI, automatic clipboard or transmission.
@@ -449,7 +449,7 @@ public final class OwnedTransferService extends Service {
                                 && (capturedRoute==null || capturedRoute.current(generation))?1:0,trust);
                 if(client==null || client.routeGeneration()!=job.generation) throw new IOException("Native policy refused");
                 nativeWorkspaceOwner=client.claimPlatformWorkspace(job.job.toString(),job.worker,job.operation,job.generation,
-                        job.source,job.length,2L*1024*1024);
+                        job.source,job.length,LiveFilePolicy.WORKING_BYTES);
                 if(nativeWorkspaceOwner<=0 || fenced) throw new IOException("Native workspace refused");
                 confirmWorkspace(); // Actual original owner proof precedes the first Source_OPEN callback.
                 if(fenced) throw new IOException("Native workspace cancelled");
@@ -486,7 +486,7 @@ public final class OwnedTransferService extends Service {
                                 && (capturedRoute==null || capturedRoute.current(generation))?1:0,trust);
                 if(client==null || client.routeGeneration()!=job.generation)throw new IOException("Incoming native policy refused");
                 nativeWorkspaceOwner=client.claimPlatformReceiveWorkspace(job.job.toString(),job.worker,
-                        job.operation,job.generation,2L*1024*1024);
+                        job.operation,job.generation,LiveFilePolicy.WORKING_BYTES);
                 if(nativeWorkspaceOwner<=0 || fenced)throw new IOException("Incoming native workspace refused");
                 confirmWorkspace(); // Original native control owner; NOT a consumed operation/sink receipt.
                 if(storage!=null)incomingStorage=new OwnedInboundStorageAdapter(storage,storageToken,storageOwner,job,incarnation,

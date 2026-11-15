@@ -26,7 +26,7 @@
     <string name="library_cleanup_error">La limpieza está incompleta. Los datos siguen contando para el límite y las nuevas operaciones pueden estar bloqueadas.</string>
     <string name="library_cancelled">La operación pendiente se canceló. La limpieza puede seguir pendiente.</string>
     <string name="library_lost">La selección anterior ya no está disponible. Importa de nuevo para crear otra selección. Los elementos guardados aparecerán tras la recuperación.</string>
-    <string name="library_quota">Pendiente: %1$,d bytes / 64 MiB. Conservado: %2$,d bytes / 256 MiB, %3$d / 128 elementos.</string>
+    <string name="library_quota">Reservado: %1$,d bytes. Conservado: %2$,d bytes / 256 MiB, %3$d / 128 elementos.</string>
     <string name="library_pending_cleanup">Elementos ocultos pendientes de limpieza física: %1$d</string>
     <string name="library_empty">No hay elementos conservados.</string>
     <string name="library_choose_post">Seleccionar contenido</string>

@@ -51,6 +51,7 @@ final class ArchiveTransferWorker {
         }
     }
 
+    static final class LimitExceeded extends IOException {LimitExceeded(){super("Source exceeds admitted size");}}
     interface Input { InputStream open() throws IOException; }
     interface Output { OutputStream open() throws IOException; }
 
@@ -72,7 +73,7 @@ final class ArchiveTransferWorker {
                 count = input.read(buffer);
                 operation.check();
                 if (count == -1) break;
-                if (count > limit - copied) throw new IOException("Archive input exceeds limit");
+                if (count > limit - copied) throw new LimitExceeded();
                 if (count != 0) output.write(buffer, 0, count);
                 copied += count;
             }

@@ -7,8 +7,8 @@ import java.util.UUID;
 
 /** Bounded v2 parsing only. Its model inputs/values grant no Binder, JNI or content authority. */
 final class OwnedSourceReceipt {
-    static final int MAGIC = 0x504f5332, OPEN = 8, READ = 9, FINISH = 10, CANCEL = 11;
-    static final int CHUNK = 32768, ENVELOPE = 204;
+    static final int MAGIC = 0x504f5332, OPEN = 8, READ = 9, FINISH = 10, CANCEL = 11, VERIFY = 12;
+    static final int CHUNK = 32768, VERIFY_STEP = 1024*1024, ENVELOPE = 204;
     interface ReplyBudget { void charge(int count) throws IOException; }
     interface Input {
         int size();
@@ -34,7 +34,7 @@ final class OwnedSourceReceipt {
     }
     static OwnedSourceReceipt decode(Input input, int command, int maximum, int version, ReplyBudget budget) throws IOException {
         if (version != 2 && version != 3) throw refused();
-        if (input == null || command < OPEN || command > CANCEL || maximum < 0 || maximum > CHUNK
+        if (input == null || command < OPEN || command > VERIFY || maximum < 0 || maximum > CHUNK
                 || input.hasDescriptors() || input.size() < ENVELOPE
                 || input.size() > ENVELOPE + ((maximum + 3) & ~3)) throw refused();
         if (input.integer() != MAGIC || input.integer() != version || input.integer() != command) throw refused();
@@ -67,7 +67,7 @@ final class OwnedSourceReceipt {
         checkStatus(status, high, low, pid, sequence);
         if (facts[0] != allocation || allocation <= 0 || status[10] != allocation
                 || facts[1] <= 0 || facts[2] <= 0 || facts[3] <= 0 || facts[4] <= 0
-                || facts[5] != length || length < 0 || length > 16L * 1024 * 1024
+                || facts[5] != length || length < 0 || length > LiveFilePolicy.MAX_BYTES
                 || expectedDigest == null || expectedDigest.length != 32
                 || !MessageDigest.isEqual(digest, expectedDigest)
                 || expectedFacts != null && !Arrays.equals(facts, expectedFacts)) throw refused();

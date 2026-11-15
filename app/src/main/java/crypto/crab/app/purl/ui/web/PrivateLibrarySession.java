@@ -24,10 +24,15 @@ import java.util.concurrent.TimeUnit;
  * No Activity/provider URI enters saved state; a blocked original job admits no replacement. */
 final class PrivateLibrarySession {
     enum State { OPENING, LIBRARY, CHOICE, SELECT, POST, RAW, WORKING, CLOSING, UNAVAILABLE, LIVE, OPAQUE }
-    enum Notice { NONE, CANCELLED, FORMAT, SOURCE, LIMIT, PROVIDER, STORAGE, CAPABILITY, CLEANUP }
+    enum Notice { NONE, CANCELLED, FORMAT, SOURCE, LIMIT, PROVIDER, STORAGE, CAPABILITY, CLEANUP, FILE_LIMIT }
     private static final class SourceUnavailable extends IOException {SourceUnavailable(IOException cause){super("Saved source unavailable",cause);}}
     private static final class ProjectionCleanupFailure extends IOException {ProjectionCleanupFailure(Exception cause){super("Source label memory retirement unproved",cause);}}
     private static final class ProviderUnavailable extends IOException {ProviderUnavailable(Exception cause){super("Saved provider unavailable",cause);}}
+    private static final class FileTooLarge extends IOException {
+        final int limitMiB;
+        FileTooLarge(long maximum,IOException cause){super("File exceeds captured limit",cause);limitMiB=(int)(maximum/(1024*1024));}
+    }
+    int fileLimitNoticeMiB;
     private static final long MIB=1024L*1024;
     private static PrivateLibrarySession active;
     static synchronized PrivateLibrarySession acquire(Context context,PrivateLibrarySession retained) {
@@ -70,8 +75,26 @@ final class PrivateLibrarySession {
     RawSavedPage raw;
     boolean rawReady,rawDisplayRequested;
     final boolean rawTor;
-    boolean liveReceive,liveTor,liveRunning,liveDone,liveAcknowledged,liveConsent,liveRouteUnavailable,opaqueSaved;
-    String liveCode="",liveOffer="";
+    boolean liveReceive,liveTor,liveRunning,liveDone,liveAcknowledged,liveConsent,liveRouteUnavailable;
+    private long localFileId,savedFileId;
+    boolean localFile(){return item!=null && item.kind()==OwnedLibraryClient.Kind.OPAQUE && item.id()==localFileId;}
+    boolean opaqueSaved(){return item!=null && item.kind()==OwnedLibraryClient.Kind.OPAQUE && item.id()==savedFileId;}
+    String liveCode="",liveOffer="",liveFileName="shared-file.bin";
+    boolean liveFileOnly;
+    int liveLimitMiB=crypto.crab.app.purl.live.LiveFilePolicy.RECOMMENDED_MIB;
+    boolean liveLimitAvailable=true;
+    long fileMaximum(){return crypto.crab.app.purl.live.LiveFilePolicy.configuredBytes(liveLimitMiB);}
+    long receiveMaximum(){return liveFileOnly?fileMaximum():Math.min(fileMaximum(),16L*1024*1024);}
+    void updateFileLimit(int mib) {
+        requireMain();if(liveRunning || busy || closing || state==State.UNAVAILABLE)return;
+        crypto.crab.app.purl.live.LiveFilePolicy.configuredBytes(mib);
+        final State previous=state;commit=true; // Save is one atomic preference commit, not cancellation of the pending file.
+        start(previous,false,token->{
+            try{crypto.crab.app.purl.live.LiveFileSettings.save(context,mib);liveLimitMiB=mib;liveLimitAvailable=true;state=previous;}
+            catch(IOException|RuntimeException failure){liveLimitAvailable=false;throw failure;}
+        });
+    }
+    private boolean importedForSend;
     long liveProgress,liveTotal,liveDeadline,liveAbsoluteDeadline;
     enum LiveEnd { NONE, ACK, DECLINED, CANCELLED, EXPIRED, ROUTE_LOST, REFUSED, FAILED }
     LiveEnd liveEnd=LiveEnd.NONE;
@@ -92,7 +115,7 @@ final class PrivateLibrarySession {
             final var t=new Thread(task,"private-library");t.setDaemon(true);ownerThread=t;return t;
         });
         worker.execute(()->{
-            try{client=new OwnedLibraryClient(context);refresh();finish(State.LIBRARY,Notice.NONE);}
+            try{client=new OwnedLibraryClient(context);try{liveLimitMiB=crypto.crab.app.purl.live.LiveFileSettings.read(context);}catch(IOException unavailable){liveLimitAvailable=false;}refresh();finish(State.LIBRARY,Notice.NONE);}
             catch(Exception|Error failure){
                 Thread.interrupted();
                 if(cancelled && !closing && failure instanceof IOException && !(failure instanceof ProjectionCleanupFailure)
@@ -133,6 +156,8 @@ final class PrivateLibrarySession {
                 projectionCleanupFailed=failure instanceof ProjectionCleanupFailure;
                 result=failure instanceof OwnedLibraryClient.Refused r && r.code==5?Notice.LIMIT:Notice.STORAGE;
                 if(failure instanceof SourceUnavailable)result=Notice.SOURCE;
+                if(failure instanceof ArchiveTransferWorker.LimitExceeded)result=Notice.LIMIT;
+                if(failure instanceof FileTooLarge tooLarge){fileLimitNoticeMiB=tooLarge.limitMiB;result=Notice.FILE_LIMIT;}
                 if(failure instanceof OwnedLibraryClient.Refused r && r.code==OwnedLibraryClient.FORMAT_REFUSED)result=Notice.SOURCE;
                 if(failure instanceof ProviderUnavailable)result=Notice.PROVIDER;
                 if(cancelled)result=Notice.CANCELLED;
@@ -143,7 +168,7 @@ final class PrivateLibrarySession {
                 provider=null;commit=false;Thread.interrupted();
                 if(closing){cleanupAndClose();return;}
                 if(cancelled && !projectionCleanupFailed) {
-                    try{if(fallback==State.OPAQUE){next=State.OPAQUE;opaqueSaved=false;}else{clearPending();refresh();next=State.LIBRARY;}}
+                    try{if(fallback==State.OPAQUE){next=State.OPAQUE;savedFileId=0;}else{clearPending();refresh();next=State.LIBRARY;}}
                     catch(Exception failure){next=State.UNAVAILABLE;result=Notice.CLEANUP;}
                 }
                 finish(next,result);
@@ -153,7 +178,9 @@ final class PrivateLibrarySession {
     private void finish(State next,Notice result) {
         main.post(()->{
             if(closing){worker.execute(this::cleanupAndClose);return;}
-            state=next;notice=result;busy=false;notifyUi();
+            state=next;notice=result;busy=false;
+            if(importedForSend){importedForSend=false;if(result==Notice.NONE && next==State.OPAQUE && !cancelled){openLive(false);return;}}
+            notifyUi();
         });
     }
     private void refresh() throws IOException {refresh(false);}
@@ -254,6 +281,38 @@ final class PrivateLibrarySession {
                 original=saved;item=null;kept=false;reedit=null;source="";author="";date="";state=State.CHOICE;
             } catch(Exception failure) {
                 try{client.discard(id);pending.remove(id);}catch(Exception retained){failure.addSuppressed(retained);}throw failure;
+            }
+        });
+    }
+    void importFile(Uri uri) {
+        requireMain();if(uri==null || busy || closing || state!=State.LIBRARY)return;
+        if(!"content".equals(uri.getScheme()) || uri.toString().length()>8192){notice=Notice.PROVIDER;notifyUi();return;}
+        start(State.LIBRARY,token->{
+            if(!liveLimitAvailable)throw new IOException("File limit unavailable");clearPending();
+            final long maximum=fileMaximum();
+            final long id=client.begin(OwnedLibraryClient.Kind.OPAQUE,maximum);
+            try(final var memory=client.reserveMemory(128*1024)) {
+                String display=null;
+                try(final var cursor=context.getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)) {
+                    if(cursor!=null && cursor.moveToFirst())display=cursor.getString(0);
+                }catch(RuntimeException ignored){ /* Metadata is optional and never a pathname. */ }
+                final String name=crypto.crab.app.purl.live.LiveFilePolicy.offeredName(display);
+                final var operation=new ArchiveTransferWorker.Operation();provider=operation;
+                ArchiveTransferWorker.copy(operation,()->{
+                    check(token);final var input=context.getContentResolver().openInputStream(uri);
+                    if(input==null)throw new IOException("File source unavailable");return input;
+                },()->new OutputStream(){
+                    @Override public void write(int value)throws IOException{write(new byte[]{(byte)value},0,1);}
+                    @Override public void write(byte[] bytes,int offset,int count)throws IOException{check(token);client.write(id,bytes,offset,count);}
+                },maximum);
+                check(token);final var exact=client.finish(id);check(token);pending.put(id,exact);
+                item=exact;localFileId=exact.id();savedFileId=0;kept=false;liveFileName=name;state=State.OPAQUE;
+                importedForSend=true;
+            }catch(Exception failure){
+                boolean discarded=false;
+                try{client.discard(id);pending.remove(id);discarded=true;}catch(Exception retained){failure.addSuppressed(retained);}
+                if(discarded && failure instanceof ArchiveTransferWorker.LimitExceeded tooLarge)throw new FileTooLarge(maximum,tooLarge);
+                throw failure;
             }
         });
     }
@@ -477,11 +536,11 @@ final class PrivateLibrarySession {
         for(final var owned:new ArrayList<>(pending.values())){client.discard(owned.id());pending.remove(owned.id());}
         original=null;item=null;reedit=null;textEdits.clear();actualSize=false;
         if(mementoMemory!=null){mementoMemory.close();mementoMemory=null;}
-        source="";author="";date="";kept=false;
+        source="";author="";date="";kept=false;liveFileName="shared-file.bin";localFileId=savedFileId=0;
     }
     void openLive(boolean receive) {
         requireMain();
-        if(busy || closing || receive && state!=State.LIBRARY || !receive && !(state==State.POST || state==State.RAW) || !receive && review==null)return;
+        if(busy || closing || receive && state!=State.LIBRARY || !receive && !(state==State.POST || state==State.RAW || state==State.OPAQUE) || !receive && state!=State.OPAQUE && review==null)return;
         liveReturn=state;liveEnd=LiveEnd.NONE;liveOfferDecided=false;liveReceive=receive;liveCode="";liveOffer="";liveProgress=0;liveTotal=receive?0:item.length();
         liveDone=liveAcknowledged=liveRunning=liveConsent=liveRouteUnavailable=false;liveTor=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseTor(context);notice=Notice.NONE;
         try{liveServers=crypto.crab.app.purl.utils.SharedPreferencesUtils.getSharingServerConfig(context);state=State.LIVE;}
@@ -490,6 +549,7 @@ final class PrivateLibrarySession {
     }
     void decideLive(int decision) {
         requireMain();if(!liveRunning || liveOffer.isEmpty() || liveOfferDecided || (decision!=2 && decision!=3))return;
+        if(decision==2 && liveTotal>receiveMaximum()){notice=Notice.LIMIT;notifyUi();return;}
         liveOfferDecided=true;liveOffer="";liveDecision.set(decision);if(decision==3)liveEnd=LiveEnd.DECLINED;notifyUi();
     }
     int nextLiveAction() {
@@ -505,16 +565,19 @@ final class PrivateLibrarySession {
     }
     void startLive() {
         requireMain();if(state!=State.LIVE || liveRunning || liveDone || liveServers==null)return;
-        final String code=liveCode;final boolean receive=liveReceive,tor=liveTor;
+        if(!liveLimitAvailable){notice=Notice.LIMIT;notifyUi();return;}
+        if(!liveReceive && item.length()>fileMaximum()){fileLimitNoticeMiB=liveLimitMiB;notice=Notice.FILE_LIMIT;notifyUi();return;}
+        final long maximum=fileMaximum();
+        final String code=liveCode;final boolean receive=liveReceive,tor=liveTor,fileOnly=liveFileOnly;final String offered=liveFileName;final var file=!receive && item!=null && item.kind()==OwnedLibraryClient.Kind.OPAQUE?item:null;
         final var servers=liveServers;final var exact=receive?null:review;
         liveRunning=true;liveCancel=liveTransportRetired=false;liveDecision.set(0);cancelled=false;busy=true;notice=Notice.NONE;
-        liveDeadline=liveAbsoluteDeadline=receive?android.os.SystemClock.elapsedRealtime()+300000:0;
+        liveDeadline=liveAbsoluteDeadline=receive?android.os.SystemClock.elapsedRealtime()+(fileOnly?crypto.crab.app.purl.live.LiveFilePolicy.MAX_SESSION_MS:300000):0;
         final long token=++generation;if(receive)scheduleLiveExpiry(token);notifyUi();
         worker.execute(()->{
             boolean finished=false,reserved=false;
             try {
                 retirePicture();releaseRaw();releaseExtraction();
-                final var reservation=client.reserveLive(exact,tor,servers);reserved=true;
+                final var reservation=client.reserveLive(exact,file,offered,fileOnly,tor,servers,maximum);reserved=true;
                 if(tor) {
                     final var ready=new java.util.concurrent.CountDownLatch(1);
                     main.post(()->{try{if(!closing && !liveCancel)liveRoute=crypto.crab.app.purl.live.OwnedReceiveRouteLease.captureLive(context,reservation,liveReady);}
@@ -530,7 +593,9 @@ final class PrivateLibrarySession {
                     final var facts=client.liveControl(action,"");
                     if(!facts.code().isEmpty()){liveCode=facts.code();liveAbsoluteDeadline=facts.deadline();main.post(()->scheduleLiveExpiry(token));}
                     if(facts.deadline()>0)liveDeadline=facts.deadline();
-                    if(!liveOfferDecided)liveOffer=facts.name();liveProgress=facts.progress();liveTotal=facts.total();
+                    if(!liveOfferDecided)liveOffer=facts.name();
+                    if(receive && !facts.name().isEmpty())liveFileName=crypto.crab.app.purl.live.LiveFilePolicy.offeredName(facts.name());
+                    liveProgress=facts.progress();liveTotal=facts.total();
                     if(facts.received()!=0) {
                         finished=liveTransportRetired=true; // Original storage/native/process retirement precedes this reply.
                         if(facts.received()==-2)liveEnd=LiveEnd.REFUSED;
@@ -610,19 +675,21 @@ final class PrivateLibrarySession {
     }
     void exportOpaque(Uri tree) {
         if(state!=State.OPAQUE || item==null || item.kind()!=OwnedLibraryClient.Kind.OPAQUE || busy || tree==null)return;
-        opaqueSaved=false;
+        final var exact=item;savedFileId=0;
         start(State.OPAQUE,false,token->{
-            final var memory=client.reserveMemory(2*item.length()+256*1024);byte[] bytes=null;Uri created=null;
+            final var memory=client.reserveMemory(128*1024);
             try {
-                bytes=client.read(item,memory);check(token);
-                final var parent=android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,android.provider.DocumentsContract.getTreeDocumentId(tree));
-                created=android.provider.DocumentsContract.createDocument(context.getContentResolver(),parent,"application/octet-stream","received-"+java.util.UUID.randomUUID()+".bin");
-                if(created==null)throw new IOException("New document unavailable");check(token);
-                final var operation=new ArchiveTransferWorker.Operation();provider=operation;final var exact=bytes;final var destination=created;
-                ArchiveTransferWorker.copy(operation,()->new java.io.ByteArrayInputStream(exact),()->{
-                    final var stream=context.getContentResolver().openOutputStream(destination,"w");if(stream==null)throw new IOException("New destination unavailable");return stream;
-                },item.length());check(token);opaqueSaved=true;state=State.OPAQUE;
-            }finally{if(bytes!=null)Arrays.fill(bytes,(byte)0);memory.close();}
+                final var operation=new ArchiveTransferWorker.Operation();provider=operation;
+                client.copyTo(exact,()->{
+                    check(token);operation.check();
+                    final var parent=android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,android.provider.DocumentsContract.getTreeDocumentId(tree));
+                    final var created=android.provider.DocumentsContract.createDocument(context.getContentResolver(),parent,"application/octet-stream","received-"+java.util.UUID.randomUUID()+".bin");
+                    if(created==null)throw new IOException("New document unavailable");check(token);operation.check();
+                    // copyTo owns the returned stream, including cancellation immediately after open.
+                    return context.getContentResolver().openOutputStream(created,"w");
+                },memory,()->!current(token) || operation.isCancelled());
+                check(token);savedFileId=exact.id();state=State.OPAQUE;
+            }finally{memory.close();}
         });
     }
     void close() {

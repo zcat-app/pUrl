@@ -39,7 +39,7 @@ final class OwnedSourceAdapter implements Source {
             long length, byte[] digest, String suggestedName, Events events) throws IOException {
         worker();
         if (connection == null || client == null || digest == null || digest.length != 32
-                || allocation <= 0 || length < 0 || length > 16L * 1024 * 1024) throw OwnedSourceReceipt.refused();
+                || allocation <= 0 || length < 0 || length > LiveFilePolicy.MAX_BYTES) throw OwnedSourceReceipt.refused();
         final OwnedSourceAdapter result;
         synchronized (connection.rpc) {
             connection.current();
@@ -95,6 +95,18 @@ final class OwnedSourceAdapter implements Source {
     boolean readerRetired() { return state.retired(); } // Not native/JNI/pool/common-budget retirement.
     private static void worker() {
         if (Looper.myLooper() == Looper.getMainLooper()) throw new IllegalStateException("Owned source requires a worker");
+    }
+    @Override public int verify(long operation,long generation,long offset)throws Exception {
+        worker();state.enter(operation,generation,false);
+        try {
+            synchronized(connection.rpc) {
+                state.verificationRequest(offset);connection.working.sourceCall();
+                final var reply=connection.source(OwnedSourceReceipt.VERIFY,
+                        body(OwnedSourceReceipt.VERIFY,state.facts[3],state.facts[4],offset),0,state);
+                check(reply);state.verifiedStep(offset);return 1;
+            }
+        }catch(IOException|RuntimeException failure){state.fence();throw OwnedSourceReceipt.refused();}
+        finally{state.leave();}
     }
     @Override public byte[] read(long operation, long generation, long offset, int maximum) throws Exception {
         worker(); state.enter(operation, generation, false);

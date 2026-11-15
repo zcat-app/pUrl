@@ -437,6 +437,57 @@ public class OwnedContentReaderTest {
         assertTrue(f.store.status().recoveryBlocked); assertEquals(1, f.store.usage(f.allocation).chargedBytes);
         refuse(Reason.RECOVERY_BLOCKED, () -> f.store.cleanup(f.allocation));
     }
+    private static OwnedContentStore.VerifiedReader publication(Fixture f,Operation action)throws Exception {
+        return f.store.verifiedReader(f.allocation,action,new byte[OwnedContentStore.SOURCE_AUTH_CHUNK],new byte[OwnedContentStore.SOURCE_AUTH_CHUNK],new byte[OwnedContentStore.SOURCE_HASH_BYTES]);
+    }
+    @Test public void publicationWaitsForCompleteVerifiedClosedSourceAndStreamsShortReads()throws Exception {
+        final var bytes=new byte[OwnedContentStore.SOURCE_VERIFY_STEP+17];for(int n=0;n<bytes.length;n++)bytes[n]=(byte)(n*31+7);
+        final var f=new Fixture(bytes);f.disk.shortRead=997;
+        final var reader=publication(f,f.store.operation());final var frame=new byte[OwnedContentStore.SOURCE_AUTH_CHUNK];
+        assertThrows(IOException.class,()->reader.readFullyInto(0,frame,0,1));
+        reader.verifyStep(0);assertFalse(reader.ready());assertEquals(1,f.disk.openCalls);assertEquals(0,f.disk.closeCalls);
+        assertThrows(IOException.class,()->reader.readFullyInto(0,frame,0,1));
+        reader.verifyStep(OwnedContentStore.SOURCE_VERIFY_STEP);assertTrue(reader.ready());
+        assertEquals(2,f.disk.openCalls);assertEquals(1,f.disk.closeCalls);assertEquals(1,f.disk.node(f.allocation).handles);
+        final var copied=new ByteArrayOutputStream();
+        for(long offset=0;offset<bytes.length;){final int count=reader.readFullyInto(offset,frame,0,(int)Math.min(frame.length,bytes.length-offset));copied.write(frame,0,count);offset+=count;}
+        assertArrayEquals(bytes,copied.toByteArray());assertArrayEquals(OwnedContentJournal.sha256().digest(bytes),reader.finish().sha256());
+        assertFalse(reader.ready());assertEquals(2,f.disk.closeCalls);assertEquals(0,f.disk.node(f.allocation).handles);assertEquals(0,f.store.status().scopes);
+    }
+    @Test public void changedStoredBytesCannotAuthorizeAnyPublicationOrReplacementReader()throws Exception {
+        final var f=new Fixture(new byte[]{1,2,3});f.disk.node(f.allocation).bytes[1]=99;
+        final var reader=publication(f,f.store.operation());final var output=new byte[]{77,77,77};
+        assertThrows(IOException.class,()->reader.verifyStep(0));assertFalse(reader.ready());
+        assertThrows(IOException.class,()->reader.readFullyInto(0,output,0,3));assertArrayEquals(new byte[]{77,77,77},output);
+        assertEquals(1,f.disk.openCalls);reader.close();f.assertBlockedClosed();
+    }
+    @Test public void uncertainPreflightCloseCannotReopenOrAuthorizeOutput()throws Exception {
+        final var f=new Fixture(new byte[]{1,2,3});final var reader=publication(f,f.store.operation());f.disk.failClose=true;
+        assertThrows(IOException.class,()->reader.verifyStep(0));assertFalse(reader.ready());assertEquals(1,f.disk.openCalls);
+        assertEquals(1,f.disk.closeCalls);assertEquals(1,f.disk.node(f.allocation).handles);assertTrue(f.store.status().recoveryBlocked);
+        assertThrows(IOException.class,reader::close);assertEquals(1,f.disk.closeCalls);assertEquals(3,f.store.usage(f.allocation).chargedBytes);
+    }
+    @Test public void mutationAfterVerifiedCloseIsRefusedBeforeCopyingItsFirstChunk()throws Exception {
+        final var f=new Fixture(new byte[OwnedContentStore.SOURCE_AUTH_CHUNK+1]);final var reader=publication(f,f.store.operation());
+        f.disk.onClose=()->{if(f.disk.closeCalls==1)f.disk.node(f.allocation).bytes[7]=99;};
+        reader.verifyStep(0);assertTrue(reader.ready());final var output=new byte[OwnedContentStore.SOURCE_AUTH_CHUNK];Arrays.fill(output,(byte)77);
+        assertThrows(IOException.class,()->reader.readFullyInto(0,output,0,output.length));
+        for(byte value:output)assertEquals(77,value);reader.close();f.assertBlockedClosed();
+    }
+    @Test public void changedLaterChunkNeverEscapesAfterAnAuthenticatedPrefix()throws Exception {
+        final var bytes=new byte[2*OwnedContentStore.SOURCE_AUTH_CHUNK];Arrays.fill(bytes,(byte)7);final var f=new Fixture(bytes);
+        final var reader=publication(f,f.store.operation());reader.verifyStep(0);final var output=new byte[OwnedContentStore.SOURCE_AUTH_CHUNK];
+        assertEquals(output.length,reader.readFullyInto(0,output,0,output.length));for(byte value:output)assertEquals(7,value);
+        f.disk.node(f.allocation).bytes[OwnedContentStore.SOURCE_AUTH_CHUNK+11]=99;Arrays.fill(output,(byte)77);
+        assertThrows(IOException.class,()->reader.readFullyInto(OwnedContentStore.SOURCE_AUTH_CHUNK,output,0,output.length));
+        for(byte value:output)assertEquals(77,value);reader.close();f.assertBlockedClosed();
+    }
+    @Test public void cancelBetweenVerificationStepsCannotPublishOrReopen()throws Exception {
+        final var f=new Fixture(new byte[OwnedContentStore.SOURCE_VERIFY_STEP+1]);final var action=f.store.operation();
+        final var reader=publication(f,action);reader.verifyStep(0);f.store.cancel(action);
+        assertThrows(Refused.class,()->reader.verifyStep(OwnedContentStore.SOURCE_VERIFY_STEP));assertFalse(reader.ready());
+        assertEquals(1,f.disk.openCalls);reader.close();assertEquals(0,f.store.status().scopes);assertEquals(0,f.disk.node(f.allocation).handles);
+    }
     private static int READ_LIMIT() { return OwnedContentStore.READ_CHUNK_LIMIT; }
     private static void refuse(Reason reason, Throwing action) {
         assertEquals(reason, assertThrows(Refused.class, action::run).reason);

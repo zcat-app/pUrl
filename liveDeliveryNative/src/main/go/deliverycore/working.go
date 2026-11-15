@@ -5,11 +5,11 @@ import (
 	"sync"
 )
 
-const privateWorkingLimit int64 = 2097152
+const privateWorkingLimit int64 = 128 << 20
 const privateRecordBytes int64 = 196668
 
 // Retained Java metadata producer slice, separate from cumulative <=L chunks.
-const privateJavaMetadataBytes int64 = 1048576
+const privateJavaMetadataBytes int64 = 64 << 20
 
 // One mailbox: fixed HTTP/WebSocket buffers and finite endpoint/SOCKS/factory
 // backing. Engine/provider objects are operational, not an all-heap assertion.

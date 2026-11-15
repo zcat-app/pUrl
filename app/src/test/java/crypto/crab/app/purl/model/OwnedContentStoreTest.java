@@ -17,6 +17,18 @@ import static org.junit.Assert.*;
 
 /** Deterministic file-operation failures and persisted recovery. No OS death/durability claims. */
 public class OwnedContentStoreTest {
+    @Test public void failedFinalBatchCheckpointStillClosesOriginalGenericHandle()throws Exception {
+        for(String fault:new String[]{"next.force","rename","directory.force"}) {
+            final var disk=new Disk(OwnedContentJournal.CONFIG_SERVICE);final var store=new OwnedContentStore(disk);
+            final var file=store.reserve(store.operation(),Kind.GENERIC_FILE,1024*1024);final var writer=store.writer(file);
+            writer.write(new byte[32768],0,32768);final long charged=store.status().pendingBytes;disk.fail=fault;
+            assertThrows(OwnedContentStore.Failed.class,writer::close);
+            assertEquals("Original payload closes even when its final journal checkpoint fails",0,disk.openPayloads());
+            assertTrue(store.status().recoveryBlocked);assertEquals(charged,store.status().pendingBytes);assertFalse(store.usage(file).sealed);
+            final long closes=disk.events.stream().filter("payload.close"::equals).count();assertEquals(1,closes);
+            writer.close();assertEquals(closes,disk.events.stream().filter("payload.close"::equals).count());
+        }
+    }
     @Test public void firstAuthorityPrechargesBothMetadataGenerations() throws Exception {
         final var disk = new Disk(); final var store = new OwnedContentStore(disk);
         assertEquals(41096, OwnedContentJournal.MAX_BYTES);
@@ -114,10 +126,13 @@ public class OwnedContentStoreTest {
         assertEquals(OwnedContentJournal.PIXEL_SERVICE, snapshot(disk).version);
         final var genericKinds = java.util.Arrays.stream(Kind.values())
                 .filter(kind -> kind != Kind.TRANSFER_SCRATCH && kind != Kind.INBOUND_WORKSPACE
-                        && kind != Kind.INBOUND_QUARANTINE).toList();
+                        && kind != Kind.INBOUND_QUARANTINE && kind != Kind.GENERIC_FILE).toList();
         refuse(Reason.INVALID, () -> store.reserve(store.operation(), Kind.TRANSFER_SCRATCH, 1));
         refuse(Reason.INVALID, () -> store.reserve(store.operation(), Kind.INBOUND_WORKSPACE, 1));
         refuse(Reason.INVALID, () -> store.reserve(store.operation(), Kind.INBOUND_QUARANTINE, 1));
+        final byte[] original=OwnedContentJournal.encode(snapshot(disk));
+        assertThrows(IllegalArgumentException.class,()->store.reserve(store.operation(),Kind.GENERIC_FILE,1));
+        assertArrayEquals(original,OwnedContentJournal.encode(snapshot(disk)));
         long remaining = PENDING_LIMIT - OwnedContentJournal.PIXEL_CAPACITY;
         for (final var kind : genericKinds) { store.reserve(store.operation(), kind, 1); remaining--; }
         store.reserve(store.operation(), Kind.SCANNER_SCRATCH, remaining);

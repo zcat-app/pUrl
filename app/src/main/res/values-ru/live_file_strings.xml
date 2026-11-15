@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_file">Файл</string>
+    <string name="live_choose_file">Выбрать файл</string>
+    <string name="live_choose_source">Выберите любой файл для отправки или просмотрите сохранённый элемент pURL ниже.</string>
+    <string name="live_file_only">Принять как файл без предпросмотра</string>
+    <string name="live_file_limit">Предел файла: %1$d МиБ. Для предпросмотра веб-архивов сохраняется предел 16 МиБ.</string>
+    <string name="live_limit_title">Предел файла</string>
+    <string name="live_limit_action">Предел: %1$d МиБ</string>
+    <string name="live_limit_help">Максимальный размер в МиБ. Рекомендуется 128 МиБ. Выберите от 1 до 2047 МиБ. Свободное место может потребовать меньшего значения. Изменение применяется к следующей подготовке или подключению. Сеанс большого файла может длиться до двух часов; 60 секунд без продвижения завершают передачу.</string>
+    <string name="live_limit_invalid">Введите целое число от 1 до 2047.</string>
+    <string name="live_limit_read_error">Не удалось прочитать предел. Сохраните новое значение.</string>
+    <string name="live_offer_over_limit">Предложение превышает текущий лимит приёма %1$d МиБ. Отклоните его и подключитесь снова после изменения лимита файла или режима приёма.</string>
+    <string name="live_file_limit_error">Файл превышает лимит %1$d МиБ. Увеличьте Лимит файла, прежде чем выбрать или отправить его снова.</string>
+    <string name="live_local_file_ready">Файл готов к отправке</string>
+    <string name="live_local_file_notice">Вы выбрали этот файл для отправки. Он не проверен.</string>
+</resources>

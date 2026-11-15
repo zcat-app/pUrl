@@ -17,7 +17,7 @@ const privateTLSRecords = 2048
 // messages + finite per-record framing/auth overhead. This operational ceiling
 // admits the ordinary one-file graph and refuses fragmentation/control floods.
 const privateTLSWireBytes int64 = 262144 + 16384 + 64*65536 + privateTLSRecords*(5+256)
-const privateSocketLife = 6 * time.Minute // initial60s + existing code lifetime<=5min
+const privateSocketLife = 121 * time.Minute // initial60s + maximum configured large-file session<=2h
 
 // One original connection, no reset/refund/reconnect. The five-byte header is
 // held before delivering ANY record bytes to TLS; a refused length/count/total

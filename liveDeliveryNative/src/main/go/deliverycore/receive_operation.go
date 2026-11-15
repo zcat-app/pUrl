@@ -201,7 +201,7 @@ func (o *ReceiveOperation) connect(elapsedDeadline int64) error {
 	remaining := 5 * time.Minute
 	if elapsedDeadline != 0 {
 		now, err := o.elapsedNow()
-		if err != nil || now < 0 || elapsedDeadline <= now || elapsedDeadline-now > 300000 {
+		if err != nil || now < 0 || elapsedDeadline <= now || elapsedDeadline-now > 7200000 {
 			l.owner.sendMu.Unlock()
 			return errors.New("connect_deadline_refused")
 		}

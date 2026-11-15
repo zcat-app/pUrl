@@ -47,12 +47,12 @@ public final class OwnedContentService extends Service {
     public static final int TOR_CAPTURE=1,TOR_COMPLETE=2,TOR_CANCEL=3;
     /** Version2 is a source-only reply protocol. V1 status framing remains unchanged. */
     public static final int SOURCE_TRANSACTION = IBinder.FIRST_CALL_TRANSACTION + 1;
-    public static final int SOURCE_OPEN = 8, SOURCE_READ = 9, SOURCE_FINISH = 10, SOURCE_CANCEL = 11;
-    public static final int MAX_SOURCE_REQUEST = 60, MAX_SOURCE_CHUNK = 32768;
+    public static final int SOURCE_OPEN = 8, SOURCE_READ = 9, SOURCE_FINISH = 10, SOURCE_CANCEL = 11, SOURCE_VERIFY = 12;
+    public static final int MAX_SOURCE_REQUEST = 60, MAX_SOURCE_CHUNK = OwnedContentStore.SOURCE_AUTH_CHUNK;
     public static final int SOURCE_REPLY_ENVELOPE = 204;
     // Actual reusable payload plus conservative per-call coexistence allowance. This does NOT
     // establish cumulative Java/Binder/JNI heap bounds or full D-4 operation admission.
-    static final long SOURCE_POOL_RESERVATION = 65536;
+    static final long SOURCE_POOL_RESERVATION = 2L*MAX_SOURCE_CHUNK + OwnedContentStore.SOURCE_HASH_BYTES + 4096;
     // Native TF_ACCEPT_FDS is transport willingness, not permission to accept any actual FD.
     // Synchronous framework AppOps bookkeeping is 0x2. Keep hasFileDescriptors independent.
     static boolean synchronousFlags(int flags) {
@@ -107,12 +107,21 @@ public final class OwnedContentService extends Service {
         private volatile IncomingIntent incoming; // Retained even after uncertain bind/dispatch; no replacement.
         private boolean openFailed;
         private OwnedContentLedger.Allocation sourcePool;
-        private byte[] sourceBuffer;
+        private byte[] sourceBuffer, sourceAuthenticationFrame, sourceHashes;
         private Source source;
         private final HashMap<Long, OwnedContentLedger.Allocation> allocations = new HashMap<>();
         private final HashMap<Long, OwnedContentStore.Writer> writers = new HashMap<>();
 
         Coordinator(Context context) { this.context = context; }
+        private void ensureSourcePool() {
+            if(sourcePool==null) {
+                sourcePool=store.reserve(store.operation(),OwnedContentLedger.Kind.TRANSFER_COPY,SOURCE_POOL_RESERVATION);
+                sourceBuffer=new byte[MAX_SOURCE_CHUNK];sourceAuthenticationFrame=new byte[MAX_SOURCE_CHUNK];
+                sourceHashes=new byte[OwnedContentStore.SOURCE_HASH_BYTES];
+            }
+            if(sourceBuffer==null || sourceAuthenticationFrame==null || sourceHashes==null)
+                throw new IllegalStateException("Original source pool allocation incomplete");
+        }
         synchronized long attach() {
             if (nextBinding == Long.MAX_VALUE) throw new IllegalStateException("Binding identities exhausted");
             final var old = client; if (old != null) old.binderDied();
@@ -415,7 +424,7 @@ public final class OwnedContentService extends Service {
                     case LIBRARY_BEGIN -> {
                         final int kind=in.readInt();final long capacity=in.readLong();end(in);
                         if(kind!=OwnedContentLedger.Kind.RAW_PAGE.ordinal() && kind!=OwnedContentLedger.Kind.SELECTED_POST.ordinal()
-                                && kind!=OwnedContentLedger.Kind.SOURCE_RASTER.ordinal())throw new IOException("Unsupported content kind");
+                                && kind!=OwnedContentLedger.Kind.SOURCE_RASTER.ordinal() && kind!=OwnedContentLedger.Kind.GENERIC_FILE.ordinal())throw new IOException("Unsupported content kind");
                         if(kind==OwnedContentLedger.Kind.SOURCE_RASTER.ordinal() && (capacity<1 || capacity>4L*1024*1024))
                             throw new IOException("Source raster capacity");
                         final var a=store.reserve(store.operation(),OwnedContentLedger.Kind.values()[kind],capacity);
@@ -508,7 +517,8 @@ public final class OwnedContentService extends Service {
             c.lastLibraryReply=encoded.toByteArray();return c.lastLibraryReply.clone();
         }
         private crypto.crab.app.purl.utils.SharingServerConfig liveServers;
-        private boolean liveTor,liveBound;
+        private boolean liveTor,liveBound,liveFileOnly;
+        private long liveMaximum;
         private int liveControlCalls;
         private volatile Client liveOwner;
         private volatile crypto.crab.app.purl.live.OwnedTransferService.Job liveJob;
@@ -539,27 +549,38 @@ public final class OwnedContentService extends Service {
         }
         private void liveReserve(Client c,int callerPid,DataInputStream in,java.io.DataOutputStream out) throws Exception {
             if(lease!=null || incoming!=null || liveOwner!=null || !mainLibraryCaller(callerPid))throw new IOException("Live owner busy");
-            final boolean receive=in.readBoolean();liveTor=in.readBoolean();
+            final int mode=in.readUnsignedByte();if(mode>3)throw new IOException("Invalid live direction");
+            final boolean receive=mode==1 || mode==3;liveFileOnly=mode==3;liveTor=in.readBoolean();liveMaximum=in.readLong();
+            if(liveMaximum<1024*1024 || liveMaximum>crypto.crab.app.purl.live.LiveFilePolicy.configuredBytes(2047) || liveMaximum%(1024*1024)!=0)throw new IOException("Invalid live limit snapshot");
             final var servers=crypto.crab.app.purl.utils.SharingServerConfig.custom(in.readUTF(),in.readUTF(),in.readUTF()).requireRoute(liveTor);
-            final OwnedLibrary.Decision exact=receive?null:libraryDecision(in);end(in);
+            final OwnedLibrary.Decision exact=mode==0?libraryDecision(in):null;
+            OwnedContentLedger.Allocation generic=null;String offered=null;
+            if(mode==2) {
+                generic=libraryAllocation(in.readLong());final long length=in.readLong();final var hash=new byte[32];in.readFully(hash);offered=in.readUTF();
+                final var identity=store.storedIdentity(generic,store.operation());
+                if((identity.kind!=OwnedContentLedger.Kind.GENERIC_FILE && identity.kind!=OwnedContentLedger.Kind.INBOUND_QUARANTINE) || identity.length!=length || !java.security.MessageDigest.isEqual(identity.digest(),hash)
+                        || !offered.equals(crypto.crab.app.purl.live.LiveFilePolicy.offeredName(offered)))throw new IOException("Generic source confirmation changed");
+            }
+            end(in);
             final var action=store.operation();
             liveOwner=c;liveServers=servers;liveBound=false;liveControlCalls=0;liveReceived=null;livePhase=new OwnedLiveTransportPhase();
             if(receive) {
                 final var reservation=store.reserveInbound(action);incoming=new IncomingIntent(action,reservation);
                 store.registerWorker(reservation.worker);final var registered=store.incomingControlWorker(reservation.worker);
                 incoming.binding=files.transfer(registered);
-                incoming.storage=OwnedInboundStorageEndpoint.create(store,action,reservation,incoming.binding,worker);
+                incoming.storage=OwnedInboundStorageEndpoint.create(store,action,reservation,incoming.binding,worker,liveFileOnly?liveMaximum:Math.min(liveMaximum,16L*1024*1024));
                 if(liveTor)incoming.binding.reserveReceiveRoute();
                 liveJob=incoming.binding.liveJob();incoming.binding.liveIdentity(out);
             } else {
-                exact.receipt.checkCurrent();final var allocation=exact.allocation;
+                if(exact!=null)exact.receipt.checkCurrent();final var allocation=mode==2?generic:exact.allocation;
                 final var identity=store.storedIdentity(allocation,action);
-                liveName=identity.kind==OwnedContentLedger.Kind.SELECTED_POST?"selected-post.purlpost":"raw-saved-page.mht";
-                if(sourcePool==null){sourcePool=store.reserve(store.operation(),OwnedContentLedger.Kind.TRANSFER_COPY,SOURCE_POOL_RESERVATION);sourceBuffer=new byte[MAX_SOURCE_CHUNK];}
+                OwnedContentLedger.requirePayloadLength(identity.length,liveMaximum);
+                liveName=mode==2?offered:identity.kind==OwnedContentLedger.Kind.SELECTED_POST?"selected-post.purlpost":"raw-saved-page.mht";
+                ensureSourcePool();
                 final var reservation=store.reserveTransfer(action,allocation);
                 lease=new TransferLease(c,allocation,action,identity,reservation);store.registerWorker(reservation.worker);
                 final var registered=store.handoffWorker(reservation.worker);
-                lease.observer=crypto.crab.app.purl.live.OwnedProcessObserver.forRole(context.getPackageName(),(int)registered.pid,Process.myUid(),":live_transfer",registered.boot,registered.startTicks);
+                lease.observer=crypto.crab.app.purl.live.OwnedProcessObserver.forSource(context.getPackageName(),(int)registered.pid,Process.myUid(),registered.boot,registered.startTicks,registered.length);
                 lease.registered=registered;lease.binding=files.transfer(registered);lease.pid=(int)registered.pid;
                 if(liveTor)lease.binding.reserveReceiveRoute();liveJob=lease.binding.liveJob();lease.binding.liveIdentity(out);
             }
@@ -595,7 +616,7 @@ public final class OwnedContentService extends Service {
                         store.completeWorker(token);original.storage.retireAfterWorker();
                         // Only actual original native/physical/process retirement precedes scratch cleanup.
                         final var control=store.find(original.reservation.control.id);store.discard(control);store.cleanup(control);
-                        try{liveReceived=store.admitIncoming(receipt);received=liveReceived.id;allocations.put(received,liveReceived);}
+                        try{liveReceived=store.admitIncoming(receipt,liveFileOnly);received=liveReceived.id;allocations.put(received,liveReceived);}
                         catch(ReceivedContentClassifier.Refused refused){
                             final var quarantine=store.find(receipt.allocationId());store.discard(quarantine);store.cleanup(quarantine);received=-2;
                         }
@@ -675,19 +696,15 @@ public final class OwnedContentService extends Service {
                 // Refuse caller-classified bytes; only the actual future producer can supply these kinds.
                 if(identity.kind!=OwnedContentLedger.Kind.SELECTED_POST && identity.kind!=OwnedContentLedger.Kind.RAW_PAGE)
                     throw new IOException("Source class unavailable");
-                files.requireTransferWorkspace(OwnedContentLedger.TRANSFER_WORKING_BYTES);
-                if(sourcePool==null) {
-                    // Full common admission includes the permanent Service pool before any bind.
-                    sourcePool=store.reserve(store.operation(),OwnedContentLedger.Kind.TRANSFER_COPY,SOURCE_POOL_RESERVATION);
-                    sourceBuffer=new byte[MAX_SOURCE_CHUNK];
-                }
+                files.requireTransferWorkspace(crypto.crab.app.purl.live.LiveFilePolicy.WORKING_BYTES);
+                ensureSourcePool(); // Permanent process-owned verification and reply producers precede bind.
                 // The reviewed atomic reservation still revalidates workspace/source/capacity before worker authority.
                 final var reservation=store.reserveTransfer(action,allocation);
                 lease=new TransferLease(c,allocation,action,identity,reservation);
                 store.registerWorker(reservation.worker); // Exact Binder calling-PID proof, durable before source authority.
                 final var registered=store.handoffWorker(reservation.worker);
-                lease.observer=crypto.crab.app.purl.live.OwnedProcessObserver.forRole(context.getPackageName(),
-                        (int)registered.pid,Process.myUid(),":live_transfer",registered.boot,registered.startTicks);
+                lease.observer=crypto.crab.app.purl.live.OwnedProcessObserver.forSource(context.getPackageName(),
+                        (int)registered.pid,Process.myUid(),registered.boot,registered.startTicks,registered.length);
                 lease.registered=registered; lease.binding=files.transfer(registered); lease.pid=(int)registered.pid;
                 lease.binding.prepare(lease.endpoint,lease.consumerToken,high,low,Process.myPid(),
                         servers.mailboxUrl(),servers.fileRelay().host(),Integer.toString(servers.fileRelay().port()),name);
@@ -736,7 +753,7 @@ public final class OwnedContentService extends Service {
                     incoming.routeRetirementQueued=new java.util.concurrent.atomic.AtomicBoolean();
                     if(c.dead || !incoming.binding.routeMetadataCurrent(registered))throw new IOException("Original route precharge lost");
                 }
-                incoming.storage=OwnedInboundStorageEndpoint.create(store,action,reservation,incoming.binding,worker);
+                incoming.storage=OwnedInboundStorageEndpoint.create(store,action,reservation,incoming.binding,worker,liveFileOnly?liveMaximum:Math.min(liveMaximum,16L*1024*1024));
                 if(version==5) {
                     if(c.dead || !incoming.routeAdmission.live())throw new IOException("Original route owner lost");
                     incoming.routeControl=routeControl(incoming); // Issued only AFTER actual original fixed admission.
@@ -906,11 +923,14 @@ public final class OwnedContentService extends Service {
                         if(!binding.matches(registered) || id!=allocation.id || length!=identity.length
                                 || !java.security.MessageDigest.isEqual(digest,identity.digest())) throw new IOException("Consumer source changed");
                         if(sourcePool==null || sourceBuffer==null) throw new IOException("Missing admitted Source pool");
-                        selected=new Source(allocation,action,identity,store.reader(allocation,action));
+                        selected=new Source(allocation,action,identity,store.verifiedReader(allocation,action,sourceBuffer,sourceAuthenticationFrame,sourceHashes));
                     } else {
                         if(selected==null || selected.retired || in.available()<16 || in.readLong()!=action.id || in.readLong()!=action.generation)
                             throw new IOException("Stale consumer source");
-                        if(command==SOURCE_READ) {
+                        if(command==SOURCE_VERIFY) {
+                            if(in.available()!=8)throw new IOException("Consumer verification bounds");
+                            selected.reader.verifyStep(in.readLong());
+                        } else if(command==SOURCE_READ) {
                             if(in.available()!=12) throw new IOException("Consumer read bounds");
                             final long offset=in.readLong(); final int maximum=in.readInt();
                             if(maximum<1 || maximum>MAX_SOURCE_CHUNK) throw new IOException("Consumer chunk bound");
@@ -990,10 +1010,10 @@ public final class OwnedContentService extends Service {
             final OwnedContentLedger.Allocation allocation;
             final OwnedContentLedger.Operation action;
             final OwnedContentLedger.StoredIdentity identity;
-            final OwnedContentStore.Reader reader;
+            final OwnedContentStore.VerifiedReader reader;
             boolean retired;
             Source(OwnedContentLedger.Allocation allocation, OwnedContentLedger.Operation action,
-                    OwnedContentLedger.StoredIdentity identity, OwnedContentStore.Reader reader) {
+                    OwnedContentLedger.StoredIdentity identity, OwnedContentStore.VerifiedReader reader) {
                 this.allocation = allocation; this.action = action; this.identity = identity; this.reader = reader;
             }
         }
@@ -1045,14 +1065,15 @@ public final class OwnedContentService extends Service {
                         final var identity = store.storedIdentity(allocation, action);
                         if (identity.length != length || !java.security.MessageDigest.isEqual(identity.digest(), digest))
                             throw new IOException("Source assertion mismatch");
-                        if (sourcePool == null) {
-                            // Reserve before the only reusable source payload allocation. Never
-                            // put this process-owned pool in the client's discard/cleanup maps.
-                            sourcePool = store.reserve(store.operation(), OwnedContentLedger.Kind.TRANSFER_COPY, SOURCE_POOL_RESERVATION);
-                            sourceBuffer = new byte[MAX_SOURCE_CHUNK];
-                        }
-                        final var reader = store.reader(allocation, action);
+                        ensureSourcePool();
+                        final var reader = store.verifiedReader(allocation,action,sourceBuffer,sourceAuthenticationFrame,sourceHashes);
                         source = selected = new Source(allocation, action, identity, reader);
+                        break;
+                    }
+                    case SOURCE_VERIFY: {
+                        if(in.available()!=24)throw new IOException("Invalid source verification");
+                        selected=currentSource(in.readLong(),in.readLong());
+                        selected.reader.verifyStep(in.readLong());
                         break;
                     }
                     case SOURCE_READ: {

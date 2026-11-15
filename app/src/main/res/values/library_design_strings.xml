@@ -31,5 +31,5 @@
     <string name="library_working_import_waits">Import turns on when the current work has finished or was cancelled.</string>
     <string name="library_meter_bytes">Kept bytes: %1$,d of 256 MiB</string>
     <string name="library_meter_items">Kept items: %1$d of 128</string>
-    <string name="library_pending_bytes">Pending: %1$,d bytes / 64 MiB</string>
+    <string name="library_pending_bytes">Reserved: %1$,d bytes</string>
 </resources>

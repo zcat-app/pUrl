@@ -62,7 +62,7 @@ public class OwnedContentLedgerTest {
                 Kind.EXPORT_COPY, Kind.TRANSFER_COPY}) {
             final var ledger = new OwnedContentLedger(); final var op = operation(ledger);
             ledger.reserve(op, kind, 16 * MIB);
-            refuse(Reason.LIMIT, () -> ledger.reserve(op, kind, 16 * MIB + 1));
+            refuse(Reason.LIMIT, () -> ledger.reserve(op, kind, payloadLimit(kind) + 1));
             refuse(Reason.LIMIT, () -> ledger.reserve(op, kind, Long.MAX_VALUE));
             refuse(Reason.INVALID, () -> ledger.reserve(op, kind, Long.MIN_VALUE));
             refuse(Reason.INVALID, () -> ledger.reserve(op, kind, 0));

@@ -201,7 +201,14 @@ The runner checks memory before work and again before emulator launch. At least
 It refuses an already attached ADB device to avoid testing on an unintended phone
 or emulator. Close/disconnect other test devices first; it never stops them for you.
 
-After boot, a single MENU input command has a45second startup bound; a failed
+For --live-delivery on the two owned API30/36 guests, the existing read-only
+health check first waits up to45seconds for a responsive focused application
+window before any input. These images expose their native modern responsiveness
+facts without a probe. This avoids sending MENU while the launcher has no focused
+window, as observed in the P-060 failed API30 startup. It adds a prerequisite;
+it does not dismiss an ANR, relax the original classifier or establish a test pass.
+After that precondition (or directly after boot for other profiles), a single
+MENU input command has a45second startup bound; a failed
 command still refuses instrumentation. This accommodates fresh-image Java/input
 startup without injecting replacement commands. Then a read-only health gate waits at most45
 seconds for enabled, unfrozen input dispatch and a responsive application window
@@ -778,29 +785,63 @@ Stop coverage remains in that exact method.
 synthetic Linux counterpart before starting its owned emulator. Export
 `ORG_GRADLE_PROJECT_purlGoPath` as the same pinned Go1.26.9 SDK root used by the native
 build. The profile requires public network access to the official mailbox/transit
-servers and real native Tor for its Tor cases. It selects exactly the six
-`LiveDeliveryDeviceTest` methods, excludes no failure/skip, and allows25 minutes for
-the combined functional/deadline cases, including the actual five-minute held-main
-case. Its total build/boot/test scope is35 minutes; memory/CPU/lock guards and
-individual product deadlines remain unchanged.
-For P-053's two owned API30/36 AVDs, `PURL_TEST_READ_ONLY=1` also selects the
-existing read-only emulator flag in this exact profile; its six-method selection
-and synthetic-peer/Go preflight stay authoritative. Foreign AVDs refuse this
-opt-in. Ordinary read-only runs still require their focused method/class.
-`PURL_LIVE_DIRECT_ONLY=1` with `--live-delivery` selects the exact five Direct
-methods through the test's method marker and exact-name XML verification. It
-omits the independent real-native-Tor method before discovery, with no skipped
-pass; a passing subset never establishes the full six-method/Tor matrix. This
-allows changed Direct UI/compatibility work to proceed while retaining a failed
-native Tor result. Default remains all six; no other profile accepts this flag.
-`PURL_LIVE_TOR_ONLY=1` selects only the existing native-Tor method through
-`NativeTorLiveCase`; it requires --live-delivery, read-only mode and an owned
-API30/36 AVD, and conflicts with Direct-only. The profile owns/forwards its SDK
-argument, while the method verifies actual SDK/64-bit ABI/page/hardware and the
-production NativeBackend. Exact XML still requires the single original method
-and zero failures/errors/skips; the default six and Direct-only five matrices
-remain distinct. Go/peer/nonce, native readiness, transfer/ACK, route loss and
-retirement checks remain unchanged. A passing subset establishes only its scope.
+servers and real native Tor for its Tor cases. It selects exactly nine
+`LiveDeliveryDeviceTest` methods and accepts no failure/error/skip. The expanded
+matrix includes128 MiB document-picker sends, general receive/export and native-Tor
+receive/resend, in addition to the original byte/preview/refusal/retirement and
+five-minute deadline checks. It allows90 minutes for instrumentation and120 minutes
+for the total build/boot/test scope and the original host peer. Recorded component
+methods total48m19s before the original Tor route-loss method, and one repeated
+Tor receive progressed only about45 MiB during the former10-minute fixture wait.
+Large Tor fixture waits therefore allow35 minutes per transfer and their Go
+counterpart40 minutes. Direct large-file waits remain10 minutes. These finite
+test budgets do not change the product deadlines or establish a minimum public
+Tor throughput. Component timings are not a combined-run pass. Each code retains
+its separate30-second handoff bound; memory/CPU/lock/ANR guards stay intact.
+
+For the two owned API30/36 AVDs, `PURL_TEST_READ_ONLY=1` selects the existing read-only
+emulator flag in this profile. Foreign AVDs refuse the opt-in. Ordinary read-only
+runs still require their focused method/class. API36 may use its explicit
+`PURL_TEST_GUEST_PROFILE=3072x4`; this changes no host resource cap.
+
+`PURL_LIVE_DIRECT_ONLY=1` selects exactly seven Direct methods through markers and
+exact-name XML verification, omitting native-Tor methods before discovery.
+It establishes only the selected scope. Adding `PURL_LIVE_GENERAL_ONLY=1` selects
+exactly the two general-file Direct methods; that option requires Direct-only.
+`PURL_LIVE_PYTHON_CLIENT` may identify an executable unmodified magic-wormhole0.24.0
+client only for that exact general-only Direct selection. The runner verifies the
+version and uses the independent-client adapter; no Python package becomes a
+production dependency. Without it, the pinned Go counterpart remains in use.
+
+`PURL_LIVE_TOR_ONLY=1` selects exactly two `NativeTorLiveCase` methods, including
+128 MiB general receive/resend. It requires --live-delivery, read-only mode and an
+owned API30/36 AVD, and conflicts with Direct-only. The profile owns/forwards its
+SDK argument; tests verify actual SDK/64-bit ABI/page/hardware and the production
+NativeBackend. Exact fresh XML must contain both required names and zero
+failures/errors/skips. Default remains all nine methods. Go/peer/nonce, actual
+native readiness, bytes/hash/ACK, original route/loss and retirement checks apply;
+a passing subset establishes only that scope.
+
+Add `PURL_LIVE_TOR_LIFECYCLE_ONLY=1` to that owned Tor-only selection for exactly
+`torLossBeforeAndAfterReceiptRetiresAndPreservesOriginalDecision`. This opt-in uses
+small offers and a small Selected-post receipt to check Tor loss before receipt,
+explicit recovery without replay, and preservation of the exact item/digest after
+receipt. It also rejects missing/coerced peer outcomes and unmatched socket closure.
+It does not repeat the16/128MiB transfers. Its fresh XML must contain only that
+method with no failures/errors/skips. The original two-method/default matrices
+exclude its marker and retain their existing cases and exact-result guards.
+Behavior-specific evidence on the same product APK can be combined; a failed
+combined profile remains failed and is retained. Re-run affected cases or a
+specific unresolved assertion, not the complete matrix after a fixture-only edit.
+
+If native startup reaches its unchanged90-second TIMEOUT, the fixture records
+that first failure and permits one actual tap on the existing visible Retry.
+It verifies that the same backend, any already-published service, pending item and entered code remain,
+with no transfer running or offer published, then requires actual READY before
+proceeding. Other failures still fail immediately. This follows the existing
+isolated native-readiness probe; it changes no product deadline, starts no hidden
+transfer and makes no cold-bootstrap timing claim. Original byte/hash/route-loss
+and retirement assertions remain required.
 
 The temporary counterpart exists only during that run. Codes remain in private
 pipes and transient app-cache controls; retained host results contain synthetic

@@ -12,30 +12,28 @@ import (
 
 const SendAcknowledged int32 = 1
 const SendFailed int32 = 2
-const maxPayload int64 = 16 << 20
+const maxPayload int64 = (1 << 31) - 1
 
 // SendOperation reserves this Client only. It neither grants Android storage or
 // scanner admission nor releases any quota. Metadata and callback references are
 // fixed before first entry. Its only execution entry is package-private.
 type SendOperation struct {
-	owner                                          *Client
-	id, sourceGeneration, length                   int64
-	name                                           string
-	source                                         Source
-	events                                         Events
-	ctx                                            context.Context
-	cancel                                         context.CancelFunc
-	done, wake                                     chan struct{}
-	now                                            func() time.Time // Android boot clock; private logical-clock tests
-	suspendClock, clockFailed                      bool
-	started, cancelled, settled, retired, retiring bool
-	verifiedClose, sourceRetired, coreRetired      bool
-	workers, callbacks, sockets                    int
-	core                                           *wormhole.Client
-	payload                                        []byte
-	payloadCapacity                                int64
-	idle, absolute                                 time.Time
-	outcome                                        int32
+	owner                                                     *Client
+	id, sourceGeneration, length                              int64
+	name                                                      string
+	source                                                    Source
+	events                                                    Events
+	ctx                                                       context.Context
+	cancel                                                    context.CancelFunc
+	done, wake                                                chan struct{}
+	now                                                       func() time.Time // Android boot clock; private logical-clock tests
+	suspendClock, clockFailed                                 bool
+	started, cancelled, settled, retired, retiring            bool
+	verifiedClose, sourceRetired, coreRetired, sourceVerified bool
+	workers, callbacks, sockets                               int
+	core                                                      *wormhole.Client
+	idle, absolute                                            time.Time
+	outcome                                                   int32
 }
 
 // NewSend captures metadata and reserves one dormant operation; it starts no
@@ -211,9 +209,8 @@ func (o *SendOperation) workerDone() {
 	defer o.owner.sendMu.Unlock()
 	o.workers--
 	if o.settled && o.sourceRetired && o.coreRetired && o.workers == 0 && o.callbacks == 0 && o.sockets == 0 && !o.retired {
-		// Only positively retired actors permit dropping the owned payload reference.
+		// Only positively retired actors permit releasing the original source ownership.
 		// This is NOT an Android quota/charged-copy release receipt.
-		o.payload = nil
 		o.retired = true
 		o.owner.activeSend = nil
 		close(o.done)
@@ -261,7 +258,11 @@ func (o *SendOperation) allocated(code string) error {
 		o.owner.sendMu.Unlock()
 		return errors.New("code_refused")
 	}
-	o.absolute = o.now().Add(5 * time.Minute)
+	duration := 5 * time.Minute
+	if o.length > 16<<20 {
+		duration = 2 * time.Hour
+	}
+	o.absolute = o.now().Add(duration)
 	o.owner.sendMu.Unlock()
 	o.signal()
 	if !o.owner.currentWith(o.ctx, operationGate{o}) {
@@ -312,13 +313,17 @@ func (o *SendOperation) run() {
 		o.Cancel()
 		o.workerDone()
 	}()
-	if o.collect() != nil || !o.live() {
+	if !o.live() {
 		return
 	}
-	payload, err := o.ownedPayload()
-	if err != nil {
+	if !o.verifySource() {
 		return
 	}
+	reader := o.sourceReader()
+	if reader == nil {
+		return
+	}
+	defer clear(reader.buffer[:])
 	core, err := o.owner.protocolWith(o.ctx, operationGate{o}, operationTrust{o}, o.dial)
 	if err != nil {
 		return
@@ -326,7 +331,7 @@ func (o *SendOperation) run() {
 	o.owner.sendMu.Lock()
 	o.core = core
 	o.owner.sendMu.Unlock()
-	_, results, err := core.PURLSendOwnedSnapshot(o.ctx, o.name, payload, wormhole.WithPURLCodeAllocated(o.allocated), wormhole.WithProgress(o.progress))
+	_, results, err := core.PURLSendOwnedReader(o.ctx, o.name, o.length, reader, wormhole.WithPURLCodeAllocated(o.allocated), wormhole.WithProgress(o.progress))
 	if err != nil {
 		return
 	}
@@ -334,21 +339,12 @@ func (o *SendOperation) run() {
 	for result := range results {
 		success = result.OK && result.Error == nil
 	}
-	if success && o.live() && o.owner.currentWith(o.ctx, operationGate{o}) {
+	o.owner.sendMu.Lock()
+	verified := o.verifiedClose
+	o.owner.sendMu.Unlock()
+	if success && verified && o.live() && o.owner.currentWith(o.ctx, operationGate{o}) {
 		status = SendAcknowledged
 	}
-}
-
-// ownedPayload lends only the same verified private collector allocation to the
-// internal core bridge. The original worker/core/callback/socket ownership still
-// retains it; this is not a quota/GC/Android retirement receipt.
-func (o *SendOperation) ownedPayload() ([]byte, error) {
-	o.owner.sendMu.Lock()
-	defer o.owner.sendMu.Unlock()
-	if !o.liveLocked() || !o.started || o.workers < 1 || !o.verifiedClose || o.payload == nil || o.length < 0 || o.length > maxPayload || int64(len(o.payload)) != o.length || int64(cap(o.payload)) != o.length || o.payloadCapacity != o.length {
-		return nil, errors.New("owned_snapshot_refused")
-	}
-	return o.payload, nil
 }
 
 // One retirement actor per original operation; it remains owned if any callback

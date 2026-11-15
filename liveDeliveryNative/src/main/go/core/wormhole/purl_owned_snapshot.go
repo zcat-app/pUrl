@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 )
 
 // purlOwnedSnapshot borrows an already-private exact-capacity allocation. This
@@ -34,6 +35,17 @@ func (c *Client) PURLSendOwnedSnapshot(ctx context.Context, fileName string, pay
 	reader, err := purlOwnedSnapshot(payload)
 	if err != nil {
 		return "", nil, err
+	}
+	return c.PURLSendOwnedReader(ctx, fileName, int64(len(payload)), reader, opts...)
+}
+
+// PURLSendOwnedReader is the private cross-package bridge for an original sealed
+// storage source. The owner retains its claim/read/retirement authority; the reader
+// must verify exact EOF/digest/physical close before returning EOF. No Java API or
+// arbitrary provider is admitted by this internal bridge.
+func (c *Client) PURLSendOwnedReader(ctx context.Context, fileName string, length int64, reader io.Reader, opts ...SendOption) (string, chan SendResult, error) {
+	if c == nil || c.relayOnly == nil || ctx == nil || reader == nil || length < 0 || length > purlMaxPayload || len(fileName) > 255 {
+		return "", nil, errors.New("invalid owned source")
 	}
 	snapshot, admissionErr := c.enterPURL(ctx)
 	if admissionErr != nil {
@@ -67,7 +79,7 @@ func (c *Client) PURLSendOwnedSnapshot(ctx context.Context, fileName string, pay
 	if err := ctx.Err(); err != nil {
 		return "", nil, err
 	}
-	offer := &offerMsg{File: &offerFile{FileName: fileName, FileSize: int64(len(payload))}}
+	offer := &offerMsg{File: &offerFile{FileName: fileName, FileSize: length}}
 	code, ch, err := c.sendFileDirectory(ctx, offer, reader, opts...)
 	if err == nil {
 		async = true

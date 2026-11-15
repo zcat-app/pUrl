@@ -26,7 +26,7 @@
     <string name="library_cleanup_error">Очистка не завершена. Данные по-прежнему учитываются в лимите; новые операции могут быть недоступны.</string>
     <string name="library_cancelled">Ожидающая операция отменена. Очистка может ещё продолжаться.</string>
     <string name="library_lost">Предыдущий выбор больше недоступен. Повторите импорт для нового выбора. Сохранённые элементы появятся после восстановления.</string>
-    <string name="library_quota">Ожидает: %1$,d байт / 64 МиБ. Сохранено: %2$,d байт / 256 МиБ, %3$d / 128 элементов.</string>
+    <string name="library_quota">Зарезервировано: %1$,d байт. Сохранено: %2$,d байт / 256 МиБ, %3$d / 128 элементов.</string>
     <string name="library_pending_cleanup">Скрытые элементы, ожидающие физической очистки: %1$d</string>
     <string name="library_empty">Нет сохранённых элементов.</string>
     <string name="library_choose_post">Выбрать содержимое</string>

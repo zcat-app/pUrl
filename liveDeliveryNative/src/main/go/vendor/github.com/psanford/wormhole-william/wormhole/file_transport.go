@@ -50,7 +50,7 @@ func (tt TransferType) String() string {
 // PURL diagnostic wire bounds: 24-byte nonce + 16-byte tag + 64 KiB plaintext.
 const purlMaxPlaintext = 64 << 10
 const purlMaxRecord = crypto.NonceSize + secretbox.Overhead + purlMaxPlaintext
-const purlMaxPayload = 16 << 20
+const purlMaxPayload = (1 << 31) - 1
 
 type transportCryptor struct {
 	conn           net.Conn

@@ -16,6 +16,15 @@ public final class OwnedTransferMetadataTest {
   try { owner.charge(-1);fail(); } catch(java.io.IOException expected) { }
   assertEquals(previous,owner.charged());
  }
+ @Test public void representationalCeilingFitsSourceMetadataAndAllLiveControls() throws Exception {
+  final var owner=new OwnedTransferMetadata();owner.control();owner.control();
+  owner.charge(OwnedTransferMetadata.SEND_OWNER+65536);
+  final long reads=(LiveFilePolicy.MAX_BYTES+32767)/32768;
+  final long verification=(LiveFilePolicy.MAX_BYTES+1048575)/1048576;
+  for(long i=0;i<reads+verification+4;i++)owner.sourceCall();
+  for(int i=0;i<OwnedTransferService.MAX_LIVE_CONTROLS+1;i++)owner.charge(OwnedTransferService.LIVE_CONTROL_BACKING);
+  assertTrue(owner.charged()<OwnedTransferMetadata.LIMIT);
+ }
  @Test public void originalSendOwnerFitsOnlyPrechargedRemainder() throws Exception {
   final var owner=new OwnedTransferMetadata();owner.control();owner.control();
   owner.charge(OwnedTransferMetadata.SEND_OWNER); // Before fixed owner and one bounded code producers.

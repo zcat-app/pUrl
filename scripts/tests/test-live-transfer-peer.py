@@ -31,7 +31,9 @@ def cache(name):
  p=root/name;assert p.parent==root/'cache';return p
 if op=='cat':
  p=cache(args[1])
- if not p.exists():sys.exit(1)
+ if not p.exists():
+  (root/'idle-request-observed').write_text('observed')
+  sys.exit(1)
  sys.stdout.buffer.write(p.read_bytes())
 elif op=='rm':cache(args[1]).unlink(missing_ok=True)
 elif op=='dd':
@@ -62,13 +64,15 @@ else:raise AssertionError('Unexpected fake ADB operation: '+op)
             self.process.communicate(timeout=5)
         self.temp.cleanup()
 
-    def start(self, code=True, hold=False):
+    def start(self, code=True, hold=False, exit_status=None):
         body = "import json,sys,os,time\nfrom pathlib import Path\njson.load(sys.stdin)\n"
         body += "Path(os.environ['PURL_PEER_IPC_FIXTURE']+'/peer-pid').write_text(str(os.getpid()))\n"
         if code:
             body += 'print(json.dumps({"code":' + repr(CODE) + '}),flush=True)\n'
         if hold:
             body += 'time.sleep(30)\n'
+        if exit_status is not None:
+            body += 'sys.exit(' + str(exit_status) + ')\n'
         body += 'print(json.dumps({"done":True,"ack":False,"setup_failure_kind":"fixture_terminal"}),flush=True)\n'
         self.peer.write_text('#!' + sys.executable + '\n' + body)
         self.peer.chmod(0o700)
@@ -97,8 +101,26 @@ else:raise AssertionError('Unexpected fake ADB operation: '+op)
         self.assertEqual({'code': CODE}, json.loads(self.response.read_text()))
         self.response.unlink()  # The original app consumer acknowledges this exact nonce.
         self.wait(lambda: (self.root / 'terminal-publish-attempt').exists() and self.response.exists())
-        self.assertTrue(json.loads(self.response.read_text())['done'])
+        self.assertEqual({'done': True, 'ack': False, 'setup_failure_kind': 'fixture_terminal'},
+                         json.loads(self.response.read_text()))
         self.assertNotIn(CODE, ''.join(p.read_text() for p in (self.root / 'output').glob('*.json')))
+
+    def assert_exit_without_receipt(self, status):
+        self.start(exit_status=status)
+        self.wait(lambda: (self.root / 'consumption-wait-observed').exists())
+        self.assertEqual({'code': CODE}, json.loads(self.response.read_text()))
+        self.response.unlink()
+        self.wait(lambda: (self.root / 'idle-request-observed').exists())
+        self.assertFalse((self.root / 'terminal-publish-attempt').exists(),
+                         'Process exit fabricated a terminal transfer receipt')
+        self.assertFalse(self.response.exists())
+        self.assertFalse(list((self.root / 'output').glob('*.json')))
+
+    def test_unsuccessful_exit_without_receipt_cannot_fabricate_terminal(self):
+        self.assert_exit_without_receipt(7)
+
+    def test_successful_exit_without_receipt_cannot_fabricate_terminal(self):
+        self.assert_exit_without_receipt(0)
 
     def test_preallocation_terminal_is_published_without_fabricated_code(self):
         self.start(code=False)

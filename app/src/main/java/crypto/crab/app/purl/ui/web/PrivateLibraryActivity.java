@@ -41,7 +41,7 @@ import java.util.function.Consumer;
 
 /** Native library, explicit saved selection and inert complete selected-post review. */
 public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
-    private static final int IMPORT=480,EXPORT_OPAQUE=481;
+    private static final int IMPORT=480,EXPORT_OPAQUE=481,IMPORT_FILE=482;
     // Three minimum touch targets and a small separation keep the list usable.
     private static final int MIN_CONTENT_VIEWPORT_DP=3*48+16;
     public static final String RECEIVE_LIVE="crypto.crab.app.purl.RECEIVE_LIVE";
@@ -150,8 +150,33 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             .putExtra(Intent.EXTRA_LOCAL_ONLY,true);
         try{startActivityForResult(intent,IMPORT);}catch(android.content.ActivityNotFoundException failure){session.picker=false;session.notice=PrivateLibrarySession.Notice.PROVIDER;render();}
     }
+    private void showFileLimit(){
+        if(session.busy || session.liveRunning || !isSafeContext(this))return;
+        dismissConfirmation();
+        final var input=new android.widget.EditText(this);input.setId(R.id.live_limit_value);input.setSingleLine(true);input.setInputType(InputType.TYPE_CLASS_NUMBER);input.setText(Integer.toString(session.liveLimitMiB));
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});input.setContentDescription(getString(R.string.live_limit_title));
+        final var content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(20),dp(8),dp(20),dp(8));
+        content.addView(LibraryViews.line(this,getString(R.string.live_limit_help),14,false,true));content.addView(input);
+        final var dialog=dialogBuilder().setTitle(R.string.live_limit_title).setView(content).setPositiveButton(R.string.save,(d,w)->{}).setNegativeButton(android.R.string.cancel,null).create();
+        confirmation=dialog;dialog.setOnDismissListener(d->{if(d==confirmation)confirmation=null;});ScreenCapturePolicy.showDialog(dialog,this);
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(dialog!=confirmation || session.busy || session.liveRunning || !isSafeContext(this))return;
+            try{final int mib=Integer.parseInt(input.getText().toString());crypto.crab.app.purl.live.LiveFilePolicy.configuredBytes(mib);
+                confirmation=null;dialog.dismiss();session.updateFileLimit(mib);
+            }catch(IllegalArgumentException invalid){input.setError(getString(R.string.live_limit_invalid));}
+        });
+    }
+    private void filePicker(){
+        if(!session.liveLimitAvailable){showFileLimit();return;}
+        if(session.busy || session.picker || session.state!=PrivateLibrarySession.State.LIBRARY)return;
+        dismissConfirmation();session.picker=true;lost=false;
+        try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),IMPORT_FILE);}
+        catch(android.content.ActivityNotFoundException failure){session.picker=false;session.notice=PrivateLibrarySession.Notice.PROVIDER;render();}
+    }
     @Override protected void onActivityResult(int request,int result,@Nullable Intent data){
         super.onActivityResult(request,result,data);
+        if(request==IMPORT_FILE && session!=null && session.picker){session.picker=false;
+            if(result==RESULT_OK && data!=null && data.getData()!=null)session.importFile(data.getData());else render();return;}
         if(request==EXPORT_OPAQUE && session!=null && session.picker){session.picker=false;
             if(result==RESULT_OK && data!=null && data.getData()!=null)session.exportOpaque(data.getData());else render();return;}
         if(request!=IMPORT || session==null || !session.picker)return;
@@ -181,7 +206,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             case SELECT->name=R.string.library_choose_post;
             case POST->name=R.string.library_selected_post;
             case RAW->{name=R.string.library_raw_page;if(zorro)sub=getString(R.string.library_sub_pending,getString(R.string.destination_offline_snapshot));}
-            case OPAQUE->name=R.string.library_title_received;
+            case OPAQUE->name=session.localFile()?R.string.live_local_file_ready:R.string.library_title_received;
             case LIVE->{if(zorro){name=R.string.live_title;sub=getString(R.string.live_subtitle);}else name=session.liveReceive?R.string.live_receive:R.string.live_send;}
             default->{}
         }
@@ -378,12 +403,12 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         final var summary=LibrarySummary.summary(session.summaryRows,item);
         return summary==null?meta:meta+"\n"+summaryText(summary);
     }
-    private String kind(OwnedLibraryClient.Item item){return getString(item.kind()==OwnedLibraryClient.Kind.SELECTED_POST?R.string.library_selected_post:R.string.library_raw_page);}
+    private String kind(OwnedLibraryClient.Item item){return getString(item.kind()==OwnedLibraryClient.Kind.OPAQUE?R.string.live_file:item.kind()==OwnedLibraryClient.Kind.SELECTED_POST?R.string.library_selected_post:R.string.library_raw_page);}
     private String notice(){
         final var actual=switch(session.notice){
             case NONE->"";case FORMAT->getString(R.string.library_format_error);
             case SOURCE->getString(R.string.library_source_error);case PROVIDER->getString(R.string.library_provider_error);
-            case LIMIT->getString(R.string.library_limit_error);case CANCELLED->getString(R.string.library_cancelled);
+            case LIMIT->getString(R.string.library_limit_error);case FILE_LIMIT->getString(R.string.live_file_limit_error,session.fileLimitNoticeMiB);case CANCELLED->getString(R.string.library_cancelled);
             case CLEANUP->getString(R.string.library_cleanup_error);case CAPABILITY->getString(R.string.library_capability);
             case STORAGE->getString(R.string.library_storage_error);
         };
@@ -499,9 +524,9 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
                 case RAW->{rawKeep=button(R.id.library_keep,session.kept?R.string.library_kept:R.string.library_keep,session::keep);
                     setActionEnabled(rawKeep,!session.kept && session.rawReady,session.kept?DisabledActionStyle.Kind.DONE:DisabledActionStyle.Kind.LATER);views.add(rawKeep);
                     views.add(button(R.id.library_delete,session.kept?R.string.library_delete:R.string.library_delete_pending,PrivateLibraryActivity.this::delete));}
-                case OPAQUE->{views.add(button(R.id.live_save,R.string.live_save,PrivateLibraryActivity.this::exportOpaque));views.add(button(R.id.library_delete,R.string.library_delete_pending,session::delete));}
+                case OPAQUE->{views.add(button(R.id.live_send,R.string.live_send,()->session.openLive(false)));views.add(button(R.id.live_save,R.string.live_save,PrivateLibraryActivity.this::exportOpaque));views.add(button(R.id.library_delete,R.string.library_delete_pending,session::delete));}
                 case LIVE->{if(session.liveRunning && !session.liveOffer.isEmpty()){title=R.string.live_pinned_offer;
-                    views.add(button(R.id.live_accept,R.string.live_accept,()->session.decideLive(2)));views.add(button(R.id.live_decline,R.string.live_decline,()->session.decideLive(3)));}}
+                    final var accept=button(R.id.live_accept,R.string.live_accept,()->session.decideLive(2));setActionEnabled(accept,session.liveTotal<=session.receiveMaximum(),DisabledActionStyle.Kind.LATER);views.add(accept);views.add(button(R.id.live_decline,R.string.live_decline,()->session.decideLive(3)));}}
                 default->{}
             }
             return title;
@@ -544,9 +569,8 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             final List<Object[]> defs=new ArrayList<>();
             defs.add(new Object[]{R.id.library_import,R.string.library_import,icon(R.drawable.b_ic_upload,R.drawable.e_ic_upload),(Runnable)PrivateLibraryActivity.this::picker});
             defs.add(new Object[]{R.id.live_receive,R.string.live_receive,icon(R.drawable.b_ic_download,R.drawable.e_ic_download),(Runnable)()->session.openLive(true)});
-            // Clear's design adds "Send a kept item". It only guides the user to the existing explicit item review;
-            // Send itself stays on the reviewed POST/RAW screen, so nothing is selected or sent from this list.
-            if(!zorro())defs.add(new Object[]{R.id.library_send_kept,R.string.library_send_kept,icon(R.drawable.b_ic_send,R.drawable.e_ic_send),(Runnable)this::sendKeptGuide});
+            // Both designs offer the explicit source chooser: a new file or an existing kept item.
+            defs.add(new Object[]{R.id.library_send_kept,R.string.live_send,icon(R.drawable.b_ic_send,R.drawable.e_ic_send),(Runnable)this::sendKeptGuide});
             // Zorro's Refresh is the named header icon (bound in bindHeader); Clear keeps its tile.
             if(!zorro())defs.add(new Object[]{R.id.library_refresh,R.string.library_refresh,icon(R.drawable.b_ic_refresh,R.drawable.e_ic_refresh),(Runnable)()->{lost=false;session.reload();}});
             final int perRow=stacked?1:2;
@@ -625,10 +649,11 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
                     h.add(follow);}
                 case RAW->rawHeader(h);
                 case LIVE->liveHeader(h);
-                case OPAQUE->{h.add(LibraryViews.directionHeader(PrivateLibraryActivity.this,icon(R.drawable.b_ic_download,R.drawable.e_ic_download),getString(R.string.live_received)));
-                    h.note(R.string.live_opaque,true);
-                    final var box=LibraryViews.metadata(PrivateLibraryActivity.this);box.addView(LibraryViews.line(PrivateLibraryActivity.this,getString(R.string.live_bytes,session.item.length()),15,false,false));h.add(box);
-                    if(session.opaqueSaved)h.text(R.string.live_saved);}
+                case OPAQUE->{final boolean local=session.localFile();
+                    h.add(LibraryViews.directionHeader(PrivateLibraryActivity.this,local?icon(R.drawable.b_ic_send,R.drawable.e_ic_send):icon(R.drawable.b_ic_download,R.drawable.e_ic_download),getString(local?R.string.live_local_file_ready:R.string.live_received)));
+                    h.note(local?R.string.live_local_file_notice:R.string.live_opaque,true);
+                    final var box=LibraryViews.metadata(PrivateLibraryActivity.this);box.addView(LibraryViews.line(PrivateLibraryActivity.this,session.liveFileName,15,false,false));box.addView(LibraryViews.line(PrivateLibraryActivity.this,getString(R.string.live_bytes,session.item.length()),15,false,false));h.add(box);
+                    if(session.opaqueSaved())h.text(R.string.live_saved);}
                 default->{}
             }
         }
@@ -761,6 +786,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
     }
     private void addSendItem(Rows.Holder h){
         final var box=LibraryViews.metadata(this);box.addView(LibraryViews.line(this,kind(session.item),15,true,false));
+        if(session.item.kind()==OwnedLibraryClient.Kind.OPAQUE)box.addView(LibraryViews.line(this,session.liveFileName,15,false,false));
         box.addView(LibraryViews.line(this,getString(R.string.live_bytes,session.liveTotal),15,false,false));h.add(box);
     }
     private void sharingServersRow(Rows.Holder h){
@@ -818,6 +844,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
                 else card.addView(LibraryViews.statusLine(this,LibraryViews.icon(this,R.drawable.b_ic_file,R.drawable.e_ic_file),getString(R.string.live_offer_title)));
                 final var box=LibraryViews.metadata(this);box.addView(LibraryViews.line(this,getString(R.string.live_offer,session.liveOffer,session.liveTotal),15,false,false));
                 card.addView(box);
+                if(session.liveTotal>session.receiveMaximum())card.addView(LibraryViews.line(this,getString(R.string.live_offer_over_limit,session.receiveMaximum()/1048576),14,true,false));
                 // The not-scanned warning sits inside the offer, where the receiver decides.
                 final var scanned=LibraryViews.line(this,getString(R.string.live_opaque),14,false,false);scanned.setId(R.id.live_offer_not_scanned);card.addView(scanned);
                 if(!expiry.isEmpty()){final var left=LibraryViews.line(this,expiry,14,true,false);left.setId(R.id.live_expiry);card.addView(left);}
@@ -833,6 +860,10 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         if(!session.liveReceive){if(!itemShown)addSendItem(h);
             if(session.item.kind()==OwnedLibraryClient.Kind.RAW_PAGE)h.note(R.string.library_raw_notice,true);}
         if(session.liveReceive) {
+            final var fileOnly=new android.widget.CheckBox(this);fileOnly.setId(R.id.live_file_only);fileOnly.setText(R.string.live_file_only);fileOnly.setMinHeight(dp(48));fileOnly.setChecked(session.liveFileOnly);
+            fileOnly.setOnCheckedChangeListener((button,value)->{if(!rendering)session.liveFileOnly=value;});h.add(fileOnly);
+            h.text(getString(R.string.live_file_limit,session.liveLimitMiB));
+            if(!session.liveLimitAvailable)h.note(R.string.live_limit_read_error,true);
             final var code=edit(R.id.live_code,R.string.live_code,session.liveCode,255,v->session.liveCode=v);
             code.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             code.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);code.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
@@ -857,21 +888,21 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         consent.setChecked(session.liveConsent);consent.setOnCheckedChangeListener((button,value)->{if(!rendering)session.liveConsent=value;});place.accept(consent);
         h.action(R.id.live_start,session.liveReceive?R.string.live_connect:R.string.live_create,PrivateLibraryActivity.this::confirmLive);
         final var later=button(R.id.live_later,R.string.live_later,()->{});setActionEnabled(later,false,DisabledActionStyle.Kind.LATER);h.add(later);h.note(R.string.live_later_notice,false);
+        final var limit=button(R.id.live_limit,R.string.live_limit_title,this::showFileLimit);limit.setText(getString(R.string.live_limit_action,session.liveLimitMiB));h.add(limit);
         sharingServersRow(h);
         h.action(R.id.live_back,R.string.close,session::leaveLive);
     }
     /**
-     * Explicit kept-item chooser for the Send path. Choosing a row runs exactly the existing row command,
-     * {@code session.open(item)}, which reviews that exact item into POST/RAW; the unchanged reviewed screen then
-     * offers Send behind its own raw-readiness and confirmation. Nothing is selected for the user or sent from here.
+     * Explicit source chooser for Send. A new file opens the document picker; a kept-item row
+     * runs {@code session.open(item)} into its existing POST/RAW review before separate Send confirmation.
      */
     private void showSendChooser() {
         if (rendering || !isSafeContext(this) || session.busy || session.state != PrivateLibrarySession.State.LIBRARY) return;
         dismissConfirmation();
-        final var builder = dialogBuilder().setTitle(R.string.library_send_kept).setNegativeButton(android.R.string.cancel, null);
+        final var builder = dialogBuilder().setTitle(R.string.live_send).setPositiveButton(R.string.live_choose_file,(d,w)->filePicker()).setNeutralButton(R.string.live_limit_title,(d,w)->showFileLimit()).setNegativeButton(android.R.string.cancel, null);
         final List<OwnedLibraryClient.Item> items = new ArrayList<>(session.items);
         AlertDialog[] holder = new AlertDialog[1];
-        if (items.isEmpty()) builder.setMessage(R.string.library_send_kept_none);
+        if (items.isEmpty()) builder.setMessage(R.string.live_choose_source);
         else {
             final var column = new LinearLayout(this);
             column.setOrientation(LinearLayout.VERTICAL);
@@ -904,13 +935,13 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         if(session.busy || !session.liveConsent || session.state!=PrivateLibrarySession.State.LIVE)return;
         try{session.liveServers.requireRoute(session.liveTor);if(session.liveTor)session.liveReady=crypto.crab.app.purl.tor.TorController.get(this).requireReadyRoute();}
         catch(Exception missing){session.liveRouteUnavailable=true;render();return;}
-        final boolean tor=session.liveTor;final String code=session.liveCode;final long generation=session.actionGeneration();final var servers=session.liveServers;
+        final boolean tor=session.liveTor,fileOnly=session.liveFileOnly;final int limit=session.liveLimitMiB;final String code=session.liveCode;final long generation=session.actionGeneration();final var servers=session.liveServers;
         final String message=getString(R.string.live_servers,servers.mailboxUrl(),(servers.fileRelay().host().contains(":")?"["+servers.fileRelay().host()+"]":servers.fileRelay().host()),servers.fileRelay().port())+"\n"
-            +getString(tor?R.string.live_tor:R.string.live_direct)+"\n"+getString(R.string.live_bytes,session.liveTotal)+"\n"+getString(R.string.library_not_scanned)
-            +(session.liveReceive?"":"\n"+kind(session.item));
+            +getString(tor?R.string.live_tor:R.string.live_direct)+"\n"+getString(R.string.live_limit_action,limit)+"\n"+getString(R.string.live_bytes,session.liveTotal)+"\n"+getString(R.string.library_not_scanned)
+            +(session.liveReceive?"":"\n"+kind(session.item)+(session.item.kind()==OwnedLibraryClient.Kind.OPAQUE?"\n"+session.liveFileName:""));
         final var dialog=dialogBuilder().setMessage(DisplayBreaks.text(message)).setPositiveButton(session.liveReceive?R.string.live_connect:R.string.live_create,(d,w)->{
             if(d!=confirmation || !confirmation.isShowing() || !isSafeContext(this) || session.busy || generation!=session.actionGeneration()
-                    || session.liveTor!=tor || !session.liveCode.equals(code) || session.liveServers!=servers)return;
+                    || session.liveTor!=tor || session.liveFileOnly!=fileOnly || session.liveLimitMiB!=limit || !session.liveCode.equals(code) || session.liveServers!=servers)return;
             confirmation=null;session.startLive();
         }).setNegativeButton(android.R.string.cancel,null).create();
         dismissConfirmation();confirmation=dialog;dialog.setOnDismissListener(d->{if(d==confirmation)confirmation=null;});ScreenCapturePolicy.showDialog(dialog,this);

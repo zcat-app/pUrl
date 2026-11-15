@@ -30,7 +30,7 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
     private volatile AndroidOwnedRasterWorker raster;
     private volatile java.util.function.BooleanSupplier rasterOwner=()->true;
     private android.os.IBinder rasterReleaseWitness;
-    private int recoveredDomain = OwnedContentJournal.LIVE_SERVICE;
+    private int recoveredDomain = OwnedContentJournal.CONFIG_SERVICE;
     // Deliberate lifetime retention: no close-on-Activity/owner-loss shortcut.
     private FileChannel mutexChannel;
     private FileLock mutex;
@@ -78,7 +78,7 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
             throw new IOException("Unknown owner task incarnation", failure);
         }
     }
-    @Override public int ownershipVersion() { return OwnedContentJournal.LIVE_SERVICE; }
+    @Override public int ownershipVersion() { return OwnedContentJournal.CONFIG_SERVICE; }
     @Override public OwnedContentJournal.State reconcile(OwnedContentJournal.Generation old,
             OwnedContentJournal.ProcessIdentity current) throws IOException {
         OwnedContentFdGuard.requireAdmitted();
@@ -88,7 +88,7 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
         OwnedContentRecovery.requirePixelMemoryRetirement(old,actual);
         if ((old.version != OwnedContentJournal.CAPPED_SERVICE && old.version != OwnedContentJournal.WORKER_SERVICE
                 && old.version != OwnedContentJournal.TRANSFER_SERVICE && old.version != OwnedContentJournal.INBOUND_SERVICE
-                && old.version != OwnedContentJournal.LIBRARY_SERVICE && old.version != OwnedContentJournal.UI_SERVICE && old.version != OwnedContentJournal.LIVE_SERVICE)
+                && old.version != OwnedContentJournal.LIBRARY_SERVICE && old.version != OwnedContentJournal.UI_SERVICE && old.version != OwnedContentJournal.LIVE_SERVICE && old.version != OwnedContentJournal.GENERIC_SERVICE && old.version != OwnedContentJournal.CONFIG_SERVICE)
                 || old.state.worker != null || old.kernel.boot.version() != 4 || old.kernel.boot.variant() != 2)
             throw new IOException("Unknown prior service provenance or boot identity");
         if ((old.state.flags & 4) == 0 && old.kernel.boot.equals(current.boot)) {
@@ -147,10 +147,16 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
         raster.requireExact(exact);return raster;
     }
     /** Eligibility only: durable full reservation and the later native witness still precede Source_OPEN. */
+    @Override public void requireFileSpace(long maximum)throws IOException {
+        checkRoot();
+        if(maximum<0 || maximum>crypto.crab.app.purl.live.LiveFilePolicy.MAX_BYTES)throw new IOException("Invalid file reservation");
+        try {if(new android.os.StatFs(root.getPath()).getAvailableBytes()<Math.addExact(maximum,32L*1024*1024))throw new IOException("Insufficient free storage for file reservation");}
+        catch(IllegalArgumentException failure){throw new IOException("Free storage unavailable",failure);}
+    }
     @Override public void requireTransferWorkspace(long maximum) throws IOException {
         OwnedContentFdGuard.requireAdmitted();
         processIdentity();
-        if(maximum!=OwnedContentLedger.TRANSFER_WORKING_BYTES || transfer!=null)
+        if(maximum!=crypto.crab.app.purl.live.LiveFilePolicy.WORKING_BYTES || transfer!=null)
             throw new IOException("Transfer producer profile unavailable");
     }
     OwnedTransferBinding transfer(OwnedContentJournal.Worker exact) throws IOException {
@@ -175,7 +181,7 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
                 || worker.boot.version()!=4 || worker.boot.variant()!=2)
             throw new IOException("Retirement context mismatch");
         if(!actual.boot.equals(worker.boot))return; // Positively changed actual kernel retires all old actors.
-        if(recoveredDomain==OwnedContentJournal.LIVE_SERVICE &&
+        if(recoveredDomain>=OwnedContentJournal.LIVE_SERVICE &&
                 (worker.kind==OwnedContentJournal.WorkerKind.TRANSFER || worker.kind==OwnedContentJournal.WorkerKind.INBOUND)) {
             if(worker.pid<1 || worker.pid>Integer.MAX_VALUE || worker.startTicks<1)
                 throw new IOException("Unresolved transfer spawn");
@@ -183,7 +189,7 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
             catch(ErrnoException observed){if(observed.errno!=OsConstants.ESRCH)throw io(observed);}
             transfer=null;return;
         }
-        if((recoveredDomain!=OwnedContentJournal.LIBRARY_SERVICE && recoveredDomain!=OwnedContentJournal.UI_SERVICE && recoveredDomain!=OwnedContentJournal.LIVE_SERVICE)
+        if((recoveredDomain!=OwnedContentJournal.LIBRARY_SERVICE && recoveredDomain!=OwnedContentJournal.UI_SERVICE && recoveredDomain!=OwnedContentJournal.LIVE_SERVICE && recoveredDomain!=OwnedContentJournal.GENERIC_SERVICE && recoveredDomain!=OwnedContentJournal.CONFIG_SERVICE)
                 || (worker.kind!=OwnedContentJournal.WorkerKind.RASTER && worker.kind!=OwnedContentJournal.WorkerKind.PIXELS))
             throw new IOException("External worker retirement unknown");
         if(raster!=null) {
@@ -308,13 +314,17 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
         checkRoot();
         try {
             Os.rename(new File(root,"next").getPath(),new File(root,"current").getPath());
-            recoveredDomain=OwnedContentJournal.LIVE_SERVICE;
+            recoveredDomain=OwnedContentJournal.CONFIG_SERVICE;
         }
         catch (ErrnoException failure) { throw io(failure); }
     }
     @Override public void forceDirectory() throws IOException { checkRoot(); force(root); }
     @Override public OwnedContentStore.Handle createPayload(long allocation) throws IOException {
-        checkRoot(); return create(member(allocation), OwnedContentLedger.PENDING_LIMIT);
+        return createPayload(allocation,OwnedContentLedger.PENDING_LIMIT);
+    }
+    @Override public OwnedContentStore.Handle createPayload(long allocation,long maximum)throws IOException {
+        if(maximum<0 || maximum>crypto.crab.app.purl.live.LiveFilePolicy.MAX_BYTES)throw new IOException("Invalid journaled payload ceiling");
+        checkRoot();return create(member(allocation),maximum);
     }
     @Override public OwnedContentStore.ReadHandle openPayload(long allocation) throws IOException {
         checkRoot(); final var file = member(allocation);

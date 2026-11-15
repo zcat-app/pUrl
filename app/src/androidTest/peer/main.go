@@ -163,7 +163,7 @@ func payload(r request) ([]byte, error) {
 	case "malformed":
 		return []byte("PURLPOSTmalformed"), nil
 	case "opaque":
-		if r.Size < 0 || r.Size > 16*1024*1024 {
+		if r.Size < 0 || r.Size > 256*1024*1024 {
 			return nil, errors.New("size")
 		}
 		b := make([]byte, r.Size)
@@ -206,7 +206,11 @@ func run() error {
 	if r.Mode == "send-slow" && (r.Kind != "opaque" || r.Size != 16*1024*1024) {
 		return errors.New("partial slow fixture only")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 350*time.Second)
+	duration := 350 * time.Second
+	if r.Size > 16*1024*1024 {
+		duration = 40 * time.Minute
+	} // Large counterparts cover the bounded slow-Tor test window.
+	ctx, cancel := context.WithTimeout(context.Background(), duration)
 	defer cancel()
 	var admitted, closed, payloadWrites atomic.Int32
 	var codeMu sync.Mutex
@@ -266,6 +270,7 @@ func run() error {
 	enc := json.NewEncoder(os.Stdout)
 	var length int64
 	var digest string
+	var offeredName string
 	ack := false
 	var locallyCancelled, codeAllocated atomic.Bool
 	setupFailure := "none"
@@ -279,13 +284,11 @@ func run() error {
 		digest = hex.EncodeToString(d[:])
 		_, status, e := client.SendFile(ctx, "unverified-file.bin", bytes.NewReader(data), wormhole.WithPURLCodeAllocated(func(code string) error {
 			codeAllocated.Store(true)
-			if r.Mode == "send-cancel" || r.Mode == "send-expire" {
-				delay := 10 * time.Second
-				if r.Mode == "send-expire" {
-					delay = 90 * time.Second
-				}
-				time.AfterFunc(delay, func() { locallyCancelled.Store(true); cancel() })
+			if r.Mode == "send-cancel" {
+				time.AfterFunc(10*time.Second, func() { locallyCancelled.Store(true); cancel() })
 			}
+			// Expiry belongs to the app's original offer/operation, not a competing
+			// 90-second peer timer. The finite350-second context still bounds this fixture.
 			codeMu.Lock()
 			codeAt = time.Now()
 			codeMu.Unlock()
@@ -306,10 +309,11 @@ func run() error {
 		if e != nil || incoming == nil {
 			return errors.New("receive")
 		}
-		if incoming.Type != wormhole.TransferFile || incoming.TransferBytes64 < 0 || incoming.TransferBytes64 > 16*1024*1024 {
+		if incoming.Type != wormhole.TransferFile || incoming.TransferBytes64 < 0 || incoming.TransferBytes64 > (1<<31)-1 {
 			_ = incoming.Reject()
 			return errors.New("offer")
 		}
+		offeredName = incoming.Name
 		if r.Mode == "decline" {
 			_ = incoming.Reject()
 		} else {
@@ -343,7 +347,7 @@ func run() error {
 	case <-time.After(time.Second):
 		return errors.New("peer observer retained")
 	}
-	return enc.Encode(map[string]any{"done": true, "code_allocated": codeAllocated.Load(), "setup_failure_kind": setupFailure, "ack": ack, "locally_cancelled": locallyCancelled.Load(), "length": length, "sha256": digest, "sockets": admitted.Load(), "closed": closed.Load(), "payload_writes": payloadWrites.Load(), "peer_close_after_code_ms": peerCloseAfterCode.Load(), "unexpected_peer_bytes": unexpectedPeerBytes.Load(), "cancelled_after_observed_peer_close": cancelledAfterPeerClose.Load()})
+	return enc.Encode(map[string]any{"done": true, "code_allocated": codeAllocated.Load(), "setup_failure_kind": setupFailure, "ack": ack, "locally_cancelled": locallyCancelled.Load(), "length": length, "sha256": digest, "filename": offeredName, "sockets": admitted.Load(), "closed": closed.Load(), "payload_writes": payloadWrites.Load(), "peer_close_after_code_ms": peerCloseAfterCode.Load(), "unexpected_peer_bytes": unexpectedPeerBytes.Load(), "cancelled_after_observed_peer_close": cancelledAfterPeerClose.Load()})
 }
 func main() {
 	if run() != nil {

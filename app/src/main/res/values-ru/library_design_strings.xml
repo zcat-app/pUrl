@@ -33,5 +33,5 @@
     <string name="library_working_import_waits">Импорт включится, когда текущая работа завершится или будет отменена.</string>
     <string name="library_meter_bytes">Сохранено байт: %1$,d из 256 МиБ</string>
     <string name="library_meter_items">Сохранено элементов: %1$d из 128</string>
-    <string name="library_pending_bytes">Ожидает: %1$,d байт / 64 МиБ</string>
+    <string name="library_pending_bytes">Зарезервировано: %1$,d байт</string>
 </resources>

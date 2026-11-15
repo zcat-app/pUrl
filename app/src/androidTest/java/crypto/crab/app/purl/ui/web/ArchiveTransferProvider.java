@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class ArchiveTransferProvider extends ContentProvider {
     static final String AUTHORITY = "crypto.crab.app.purl.test.archive_transfer";
     private volatile CountDownLatch gate = new CountDownLatch(1);
-    private final AtomicInteger opened = new AtomicInteger(), closed = new AtomicInteger();
+    private final AtomicInteger opened = new AtomicInteger(), closed = new AtomicInteger(), queried = new AtomicInteger();
     public static Uri uri(String path) { return Uri.parse("content://" + AUTHORITY + "/" + path); }
     @Override public boolean onCreate() { return true; }
     private String path(Uri uri) {
@@ -31,7 +31,7 @@ public final class ArchiveTransferProvider extends ContentProvider {
         if (!"import".equals(path) && !"blocked".equals(path) && !"export".equals(path)
                 && !"fail-export".equals(path) && !"post".equals(path) && !"raw-links".equals(path)
                 && !"empty".equals(path) && !"ambiguous".equals(path) && !"bad-format".equals(path)
-                && !"raw-i2p-links".equals(path) && !"post-large".equals(path) && !"raw-http".equals(path) && !"post-jpeg".equals(path)) throw new IllegalArgumentException();
+                && !"raw-i2p-links".equals(path) && !"post-large".equals(path) && !"raw-http".equals(path) && !"post-jpeg".equals(path) && !"generic-max".equals(path) && !"generic-empty".equals(path)) throw new IllegalArgumentException();
         return path;
     }
     @Override public Bundle call(String method, String arg, Bundle extras) {
@@ -44,15 +44,15 @@ public final class ArchiveTransferProvider extends ContentProvider {
 
         if ("release".equals(method)) gate.countDown();
         if ("reset".equals(method)) {
-            gate.countDown(); gate = new CountDownLatch(1); opened.set(0); closed.set(0);
+            gate.countDown(); gate = new CountDownLatch(1); opened.set(0); closed.set(0); queried.set(0);
             new File(getContext().getCacheDir(), "transfer-output.mht").delete();
         }
-        result.putInt("opened", opened.get()); result.putInt("closed", closed.get());
+        result.putInt("opened", opened.get()); result.putInt("closed", closed.get()); result.putInt("queried",queried.get());
         return result;
     }
     @Override public String getType(Uri uri) { path(uri); return "application/x-mimearchive"; }
     @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String order) {
-        path(uri);
+        queried.incrementAndGet();path(uri);
         String[] columns = projection == null ? new String[]{OpenableColumns.DISPLAY_NAME} : projection;
         MatrixCursor cursor = new MatrixCursor(columns); var row = cursor.newRow();
         for (String column : columns) row.add(OpenableColumns.DISPLAY_NAME.equals(column) ? "../outside.mht" : null);
@@ -69,7 +69,12 @@ public final class ArchiveTransferProvider extends ContentProvider {
         }
         try {
             File file = new File(getContext().getCacheDir(), "export".equals(path) ? "transfer-output.mht" : "transfer-input.mht");
-            if (!"export".equals(path)) Files.write(file.toPath(),switch(path){
+            if(path.startsWith("generic-")) {
+                try(final var output=new java.io.FileOutputStream(file)) {
+                    final var chunk=new byte[32768];int length=path.equals("generic-empty")?0:128*1024*1024;
+                    for(int offset=0;offset<length;offset+=chunk.length){for(int i=0;i<chunk.length;i++)chunk[i]=(byte)((offset+i)*31+7);output.write(chunk,0,Math.min(chunk.length,length-offset));}
+                }
+            } else if (!"export".equals(path)) Files.write(file.toPath(),switch(path){
                 case "post"->post();
                 case "post-large"->post(true);
                 case "post-jpeg"->orientedPost(uri);

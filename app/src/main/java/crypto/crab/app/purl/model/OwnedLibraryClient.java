@@ -149,13 +149,25 @@ public final class OwnedLibraryClient implements AutoCloseable {
     }
     private volatile LiveReservation live;
     public LiveReservation reserveLive(Review exact,boolean tor,crypto.crab.app.purl.utils.SharingServerConfig servers) throws IOException {
+        return reserveLive(exact,null,null,false,tor,servers,crypto.crab.app.purl.live.LiveFilePolicy.configuredBytes(128));
+    }
+    public LiveReservation reserveLiveFile(Item exact,String name,boolean tor,crypto.crab.app.purl.utils.SharingServerConfig servers) throws IOException {
+        if(exact==null || exact.kind()!=Kind.OPAQUE)throw new IOException("Generic source absent");
+        return reserveLive(null,exact,name,false,tor,servers,crypto.crab.app.purl.live.LiveFilePolicy.configuredBytes(128));
+    }
+    public LiveReservation reserveLiveReceive(boolean fileOnly,boolean tor,crypto.crab.app.purl.utils.SharingServerConfig servers) throws IOException {
+        return reserveLive(null,null,null,fileOnly,tor,servers,crypto.crab.app.purl.live.LiveFilePolicy.configuredBytes(128));
+    }
+    public LiveReservation reserveLive(Review exact,Item file,String name,boolean fileOnly,boolean tor,crypto.crab.app.purl.utils.SharingServerConfig servers,long maximum) throws IOException {
         current();if(live!=null)throw new IOException("Live operation already owned");servers.requireRoute(tor);
+        if(maximum<1024*1024 || maximum>crypto.crab.app.purl.live.LiveFilePolicy.configuredBytes(2047) || maximum%(1024*1024)!=0)throw new IOException("Invalid file limit snapshot");
         final var memory=reserveMemory(65536);
         try {
             final var in=rpc(out->{
-                out.writeInt(OwnedContentService.LIVE_RESERVE);out.writeBoolean(exact==null);out.writeBoolean(tor);
+                out.writeInt(OwnedContentService.LIVE_RESERVE);out.writeByte(file!=null?2:exact!=null?0:fileOnly?3:1);out.writeBoolean(tor);out.writeLong(maximum);
                 out.writeUTF(servers.mailboxUrl());out.writeUTF(servers.fileRelay().host());out.writeUTF(Integer.toString(servers.fileRelay().port()));
                 if(exact!=null)decision(out,exact);
+                if(file!=null){out.writeLong(file.id());out.writeLong(file.length());out.write(file.digest());out.writeUTF(name);}
             });
             return live=new LiveReservation(in,servers,memory);
         }catch(IOException|RuntimeException failure){memory.close();throw failure;}
@@ -302,11 +314,11 @@ public final class OwnedLibraryClient implements AutoCloseable {
         }
         return new SelectedPostCodec.Description(source,author,date,records);
     }
-    private static int kind(Kind kind){return switch(kind){case SELECTED_POST->0;case RAW_PAGE->1;case SOURCE_RASTER->4;case DERIVATIVE->5;case OPAQUE->16;};}
+    private static int kind(Kind kind){return switch(kind){case SELECTED_POST->0;case RAW_PAGE->1;case SOURCE_RASTER->4;case DERIVATIVE->5;case OPAQUE->17;};}
     static Item item(DataInputStream in) throws IOException {
         final long id=in.readLong();final int kind=in.readInt();final long length=in.readLong();final var digest=new byte[32];in.readFully(digest);
-        final Kind type=switch(kind){case 0->Kind.SELECTED_POST;case 1->Kind.RAW_PAGE;case 4->Kind.SOURCE_RASTER;case 5->Kind.DERIVATIVE;case 16->Kind.OPAQUE;default->throw new IOException("Unsupported content class");};
-        if(id<1 || length<0 || length==0 && type!=Kind.OPAQUE || length>16L*1024*1024)throw new IOException("Content item bounds");return new Item(id,type,length,digest);
+        final Kind type=switch(kind){case 0->Kind.SELECTED_POST;case 1->Kind.RAW_PAGE;case 4->Kind.SOURCE_RASTER;case 5->Kind.DERIVATIVE;case 16,17->Kind.OPAQUE;default->throw new IOException("Unsupported content class");};
+        if(id<1 || length<0 || length==0 && type!=Kind.OPAQUE || length>(type==Kind.OPAQUE?crypto.crab.app.purl.live.LiveFilePolicy.MAX_BYTES:16L*1024*1024))throw new IOException("Content item bounds");return new Item(id,type,length,digest);
     }
     public long begin(Kind kind,long maximum) throws IOException {
         final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_BEGIN);out.writeInt(kind(kind));out.writeLong(maximum);});
@@ -384,6 +396,17 @@ public final class OwnedLibraryClient implements AutoCloseable {
             if(r.dataAvail()!=0 || digest.length!=32)throw new IOException("Source reply shape");status(s);return new Source(facts,digest,data);
         }finally{p.recycle();r.recycle();}
     }
+    private void verifySource(Item exact,Source opened,java.util.function.BooleanSupplier cancelled)throws IOException {
+        long offset=0;
+        do {
+            if(cancelled.getAsBoolean())throw new IOException("Source verification cancelled");final long at=offset;
+            final var verified=source(out->{out.writeInt(OwnedContentService.SOURCE_VERIFY);out.writeLong(opened.facts()[3]);out.writeLong(opened.facts()[4]);out.writeLong(at);});
+            if(!java.util.Arrays.equals(verified.facts(),opened.facts()) || !MessageDigest.isEqual(verified.digest(),exact.digest())
+                    || verified.bytes().length!=0)throw new IOException("Original source verification changed");
+            offset+=Math.min(OwnedContentStore.SOURCE_VERIFY_STEP,exact.length()-offset);
+        }while(offset<exact.length());
+        if(cancelled.getAsBoolean())throw new IOException("Source verification cancelled");
+    }
     /** Bounded original-source copy into an already reserved own producer. No complete
      * raster/package array is created in the UI process. Failure leaves the target pending. */
     public void copyToWriter(Item exact,long target,Memory memory,java.util.function.BooleanSupplier cancelled) throws IOException {
@@ -397,6 +420,7 @@ public final class OwnedLibraryClient implements AutoCloseable {
         try{digest=java.security.MessageDigest.getInstance("SHA-256");}catch(java.security.NoSuchAlgorithmException impossible){throw new IOException(impossible);}
         byte[] chunk=null;
         try {
+            verifySource(exact,open,cancelled);
             long offset=0;
             while(offset<exact.length()) {
                 if(cancelled.getAsBoolean())throw new IOException("Copy cancelled");final long at=offset;
@@ -426,6 +450,7 @@ public final class OwnedLibraryClient implements AutoCloseable {
                 || open.bytes().length!=0 || !MessageDigest.isEqual(open.digest(),exact.digest()))throw new IOException("Source identity changed");
         final long action=open.facts()[3],generation=open.facts()[4];final var bytes=new byte[Math.toIntExact(exact.length())];
         try{
+            verifySource(exact,open,()->false);
             int offset=0;while(offset<bytes.length){final int at=offset;
                 final var chunk=source(out->{out.writeInt(OwnedContentService.SOURCE_READ);out.writeLong(action);out.writeLong(generation);out.writeLong(at);out.writeInt(Math.min(32768,bytes.length-at));});
                 if(!java.util.Arrays.equals(chunk.facts(),open.facts()) || !MessageDigest.isEqual(chunk.digest(),exact.digest())
@@ -443,6 +468,44 @@ public final class OwnedLibraryClient implements AutoCloseable {
             try{source(out->{out.writeInt(OwnedContentService.SOURCE_CANCEL);out.writeLong(action);out.writeLong(generation);});}
             catch(IOException|RuntimeException retained){failed.addSuppressed(retained);}throw failed;
         }
+    }
+
+    @FunctionalInterface public interface FileDestination {java.io.OutputStream open()throws IOException;}
+    /** Verify the complete source before creating a destination; stream only authenticated chunks. */
+    public void copyTo(Item exact,FileDestination destination,Memory memory,java.util.function.BooleanSupplier cancelled) throws IOException {
+        memory.require(128L*1024);
+        if(exact.length()<0 || exact.length()>crypto.crab.app.purl.live.LiveFilePolicy.MAX_BYTES)throw new IOException("File copy bounds");
+        final var open=source(out->{out.writeInt(OwnedContentService.SOURCE_OPEN);out.writeLong(exact.id());out.writeLong(exact.length());out.write(exact.digest());});
+        if(open.facts()[0]!=exact.id() || open.facts()[5]!=exact.length() || open.facts()[3]<1 || open.facts()[4]<1
+                || open.bytes().length!=0 || !MessageDigest.isEqual(open.digest(),exact.digest()))throw new IOException("File source identity changed");
+        final long action=open.facts()[3],generation=open.facts()[4];byte[] chunk=null;boolean sourceClosed=false;
+        try {
+            verifySource(exact,open,cancelled);
+            final var digest=MessageDigest.getInstance("SHA-256");
+            if(cancelled.getAsBoolean())throw new IOException("File copy cancelled");
+            try(final var output=destination.open()) {
+                if(output==null)throw new IOException("New destination unavailable");
+                for(long offset=0;offset<exact.length();) {
+                    if(cancelled.getAsBoolean())throw new IOException("File copy cancelled");final long at=offset;
+                    final var part=source(out->{out.writeInt(OwnedContentService.SOURCE_READ);out.writeLong(action);out.writeLong(generation);out.writeLong(at);out.writeInt((int)Math.min(32768,exact.length()-at));});
+                    chunk=part.bytes();
+                    if(!java.util.Arrays.equals(part.facts(),open.facts()) || !MessageDigest.isEqual(part.digest(),exact.digest())
+                            || chunk.length!=Math.min(32768,exact.length()-offset))throw new IOException("File source sequence changed");
+                    if(cancelled.getAsBoolean())throw new IOException("File copy cancelled");
+                    output.write(chunk);digest.update(chunk);offset+=chunk.length;java.util.Arrays.fill(chunk,(byte)0);chunk=null;
+                }
+                final var finish=source(out->{out.writeInt(OwnedContentService.SOURCE_FINISH);out.writeLong(action);out.writeLong(generation);out.writeLong(exact.length());out.write(exact.digest());});
+                if(!java.util.Arrays.equals(finish.facts(),open.facts()) || !MessageDigest.isEqual(finish.digest(),exact.digest())
+                        || finish.bytes().length!=0)throw new IOException("File source finish changed");
+                sourceClosed=true;
+                if(!MessageDigest.isEqual(digest.digest(),exact.digest()) || cancelled.getAsBoolean())throw new IOException("File copy finish changed");
+                output.flush();
+            }
+            if(cancelled.getAsBoolean())throw new IOException("File copy cancelled");
+        }catch(java.security.NoSuchAlgorithmException impossible){throw new AssertionError(impossible);}
+        catch(IOException|RuntimeException|Error failure){
+            if(!sourceClosed)try{source(out->{out.writeInt(OwnedContentService.SOURCE_CANCEL);out.writeLong(action);out.writeLong(generation);});}catch(IOException|RuntimeException|Error retained){failure.addSuppressed(retained);}throw failure;
+        }finally{if(chunk!=null)java.util.Arrays.fill(chunk,(byte)0);}
     }
     @Override public void close(){
         if(closed)return;

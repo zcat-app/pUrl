@@ -26,7 +26,7 @@
     <string name="library_cleanup_error">Cleanup is incomplete. Bytes remain counted and new work may be unavailable.</string>
     <string name="library_cancelled">The pending action was cancelled. Cleanup can remain pending.</string>
     <string name="library_lost">The previous selection is no longer available. Import again to make a new selection. Kept items appear after recovery.</string>
-    <string name="library_quota">Pending: %1$,d bytes / 64 MiB. Kept: %2$,d bytes / 256 MiB, %3$d / 128 items.</string>
+    <string name="library_quota">Reserved: %1$,d bytes. Kept: %2$,d bytes / 256 MiB, %3$d / 128 items.</string>
     <string name="library_pending_cleanup">Hidden items awaiting physical cleanup: %1$d</string>
     <string name="library_empty">No kept items.</string>
     <string name="library_choose_post">Select post content</string>

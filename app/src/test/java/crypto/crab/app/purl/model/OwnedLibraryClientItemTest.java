@@ -11,6 +11,8 @@ public final class OwnedLibraryClientItemTest {
         final var item=OwnedLibraryClient.item(new DataInputStream(new ByteArrayInputStream(frame(16,0))));
         assertEquals(OwnedLibraryClient.Kind.OPAQUE,item.kind());assertEquals(0,item.length());assertEquals(17,item.id());
         for(final int kind:new int[]{0,1,4,5})try {OwnedLibraryClient.item(new DataInputStream(new ByteArrayInputStream(frame(kind,0))));fail("Empty typed preview");}catch(IOException expected){}
-        for(final long length:new long[]{-1,16777217})try {OwnedLibraryClient.item(new DataInputStream(new ByteArrayInputStream(frame(16,length))));fail("Opaque bounds");}catch(IOException expected){}
+        assertEquals(16777217,OwnedLibraryClient.item(new DataInputStream(new ByteArrayInputStream(frame(16,16777217)))).length());
+        assertEquals(OwnedLibraryClient.Kind.OPAQUE,OwnedLibraryClient.item(new DataInputStream(new ByteArrayInputStream(frame(17,0)))).kind());
+        for(final long length:new long[]{-1,crypto.crab.app.purl.live.LiveFilePolicy.MAX_BYTES+1})try {OwnedLibraryClient.item(new DataInputStream(new ByteArrayInputStream(frame(16,length))));fail("Opaque bounds");}catch(IOException expected){}
     }
 }

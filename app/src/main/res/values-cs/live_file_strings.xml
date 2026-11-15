@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_file">Soubor</string>
+    <string name="live_choose_file">Vybrat soubor</string>
+    <string name="live_choose_source">Vyberte libovolný soubor k odeslání nebo si níže prohlédněte uloženou položku pURL.</string>
+    <string name="live_file_only">Přijmout jako soubor bez náhledu</string>
+    <string name="live_file_limit">Limit souboru: %1$d MiB. Pro náhledy archivů dál platí samostatný limit 16 MiB.</string>
+    <string name="live_limit_title">Limit souboru</string>
+    <string name="live_limit_action">Limit souboru: %1$d MiB</string>
+    <string name="live_limit_help">Největší velikost souboru v MiB. Doporučeno: 128 MiB. Zvolte 1–2047 MiB. Dostupné úložiště může vyžadovat nižší hodnotu. Změna platí pro další přípravu nebo připojení. Přenos velkého souboru může trvat až dvě hodiny; po 60 sekundách bez postupu skončí.</string>
+    <string name="live_limit_invalid">Zadejte celé číslo od 1 do 2047.</string>
+    <string name="live_limit_read_error">Limit souboru se nepodařilo načíst. Uložte novou hodnotu.</string>
+    <string name="live_offer_over_limit">Nabídka překračuje aktuální limit příjmu %1$d MiB. Odmítněte ji a po změně limitu souboru nebo režimu příjmu se znovu připojte.</string>
+    <string name="live_file_limit_error">Soubor překračuje limit %1$d MiB. Před dalším výběrem nebo odesláním zvyšte Limit souboru.</string>
+    <string name="live_local_file_ready">Soubor je připraven k odeslání</string>
+    <string name="live_local_file_notice">Tento soubor jste vybrali k odeslání. Nebyl zkontrolován.</string>
+</resources>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nym_route_name" translatable="false">Nym</string>
+    <string name="nym_confirm_start">Destination: %1$s\n%2$s</string>
+    <string name="nym_requester_resolution_details">The selected public Nym requester resolves destination names after you choose Load.</string>
+    <string name="nym_managed_resolution_details">After you choose Load, pURL sends DNS queries through Nym to %1$s. That resolver can see destination names. pURL checks the returned addresses and trusts the public Nym requester to connect to the chosen address.</string>
+    <string name="nym_route_details">This visit uses Nym while the viewer is in the foreground on a validated, unmetered network. Nym can use data while idle. Browser DNS hints used the system resolver in prototype tests. Routing of Safe Browsing and other platform traffic remains unverified. Another app can deliberately use the local Nym listener.</string>
+    <string name="nym_start">Start Nym</string>
+    <string name="nym_load">Load page</string>
+    <string name="nym_stop">Stop Nym</string>
+    <string name="nym_requester_unavailable">Nym unavailable. A verified public requester is required.</string>
+    <string name="nym_destination_unavailable">Nym requires an HTTPS address on port 443 with a public hostname.</string>
+    <string name="nym_start_unavailable">Nym unavailable for this visit.</string>
+    <string name="nym_not_started">Nym is off for this visit.</string>
+    <string name="nym_starting">Starting Nym…</string>
+    <string name="nym_preparing">Nym · Preparing</string>
+    <string name="nym_ready">Nym ready.</string>
+    <string name="nym_stopping">Stopping Nym…</string>
+    <string name="nym_stopped">Nym stopped.</string>
+    <string name="nym_retirement_unproved">Nym blocked. The previous session could still be stopping.</string>
+    <string name="nym_open">Open with Nym</string>
+    <string name="nym_start_timeout">Nym startup timed out.</string>
+    <string name="nym_load_timeout">The Nym Load request timed out.</string>
+    <string name="nym_route_lost">The Nym connection was lost.</string>
+    <string name="nym_route_choice_description">Nym for this visit. Requires a public HTTPS address.</string>
+    <item type="id" name="archive_child_nym" />
+    <string name="nym_javascript_warning_title">JavaScript with Nym</string>
+    <string name="nym_javascript_warning">JavaScript can expose identifying information and browser or system network paths. We recommend leaving it off. Your choice applies to this viewer only. Scripts wait for a ready Nym route and document-start WebRTC removal. Routing of system DNS hints and Safe Browsing remains unverified. When WebView handles a request itself, it may use embedded sign-in information without another prompt.</string>
+    <string name="nym_javascript_unverified">JavaScript stays off on Nym until native browser requests are verified for this WebView.</string>
+    <string name="nym_javascript_reduced_protection">JavaScript is on for this Nym viewer. Websites can still collect identifying information.</string>
+    <string name="nym_javascript_next_document">JavaScript will start on the next page you explicitly load through Nym. The current page keeps scripts off.</string>
+    <string name="nym_javascript_off_notice">JavaScript is off for this Nym viewer (recommended).</string>
+    <string name="nym_sign_in_title">Open this link?</string>
+    <string name="nym_sign_in_clean">Clean</string>
+    <string name="nym_sign_in_continue">Continue</string>
+    <string name="nym_sign_in_message">This link contains sign-in info.</string>
+    <string name="nym_sign_in_password">Sign-in info includes a password.</string>
+    <string name="nym_sign_in_actions">“%1$s” removes it. “%2$s” keeps it.</string>
+    <string name="nym_sign_in_clean_detail">Remove sign-in info (recommended).</string>
+    <string name="nym_sign_in_continue_detail">Open the original link with its sign-in info.</string>
+    <string name="nym_sign_in_cancel_detail">Leave the link closed.</string>
+    <string name="nym_native_sign_in_disclosure">When WebView handles a request itself, it may use embedded sign-in information without another prompt.</string>
+    <string name="nym_javascript_network_risk">JavaScript with Nym can expose identifying information.</string>
+    <string name="nym_script_help_state">JavaScript is off. We recommend keeping it off.</string>
+    <string name="nym_script_help_action">If the site needs it, use the “%1$s” button in the viewer.</string>
+    <string name="nym_script_help_details">A site may use JavaScript to open a menu or check a form before you submit it.\n\nA malicious site can use JavaScript to collect details about your device and recognize you across visits.\n\nWith JavaScript on, pURL can show the data sent in supported requests.\n\nFor some requests, Android may use sign-in information from a link without asking again.\n\nYour choice applies only to this viewer. Scripts can run on the next page you load through Nym. Video calls that use WebRTC may be unavailable in this viewer.</string>
+</resources>

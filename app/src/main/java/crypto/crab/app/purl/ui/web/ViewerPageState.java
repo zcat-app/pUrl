@@ -94,6 +94,7 @@ final class ViewerPageState {
     }
     private boolean matches(String url) { return address != null && address.equals(normalize(url)); }
     synchronized Outcome outcome() { return outcome; }
+    synchronized boolean isLoadedAt(String url) { return url != null && outcome == Outcome.LOADED && matches(url); }
     synchronized int failureMessage() { return failureMessage; }
     synchronized int httpStatus() { return httpStatus; }
     private static String normalize(String url) {

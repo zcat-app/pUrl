@@ -30,7 +30,7 @@ import okio.BufferedSource;
 /** Scopes redirected credentials and referrers, optionally accepting original-site page cookies. */
 public final class RedirectCookieUtils {
     /** Manual traversal policy is separate from the executing client's disabled follow-up engine. */
-    public enum RedirectPolicy { SELECTED_CLIENT, ADMITTED_HTTP_HTTPS }
+    public enum RedirectPolicy { SELECTED_CLIENT, ADMITTED_HTTP_HTTPS, ADMITTED_NYM_HTTPS }
     public static Call createCall(final OkHttpClient selectedClient, final Request original) {
         return createCall(selectedClient, original, () -> { });
     }
@@ -290,11 +290,17 @@ public final class RedirectCookieUtils {
         final var location = response.header("Location");
         if (location == null) return null;
         final var previous = response.request();
-        final var target = previous.url().resolve(location);
+        final var confirmed = policy == RedirectPolicy.ADMITTED_NYM_HTTPS
+                ? previous.tag(NymDestinationPolicy.CredentialLink.class) : null;
+        // Relative Location values inherit their base authority. Drop the initial
+        // link's user information before resolution. Explicit userinfo still fails raw admission.
+        final var base = confirmed == null ? previous.url() : HttpUrl.get(confirmed.clean());
+        final var target = base.resolve(location);
         if (target == null || policy == RedirectPolicy.SELECTED_CLIENT && !selectedClient.followSslRedirects()
                 && !previous.url().scheme().equals(target.scheme())) return null;
-        validateRawRedirect(previous.url(), location, target);
+        validateRawRedirect(base, location, target, policy);
         final var builder = previous.newBuilder().url(target);
+        if (confirmed != null) builder.tag(NymDestinationPolicy.CredentialLink.class, null).removeHeader("Authorization");
         final var method = previous.method();
         if (!method.equals("GET") && !method.equals("HEAD")) {
             final boolean toGet = code == 303 ? !method.equals("PROPFIND")
@@ -308,13 +314,23 @@ public final class RedirectCookieUtils {
         return builder.build();
     }
 
-    /** Validate spelling before HttpUrl normalization can erase special-host ambiguity. */
+    /** Validate the original spelling, including empty user information erased by HttpUrl. */
     private static void validateRawRedirect(final HttpUrl previous, final String location,
-                                            final HttpUrl canonicalTarget) throws ProtocolException {
+                                            final HttpUrl canonicalTarget,
+                                            final RedirectPolicy policy) throws ProtocolException {
         try {
-            final var raw = new URI(previous.toString()).resolve(new URI(location)).toString();
-            if (ViewerDestination.classifyUrl(raw).kind() == ViewerDestination.Kind.INVALID
-                    || !HttpUrl.get(raw).host().equals(canonicalTarget.host())) {
+            final var reference = new URI(location);
+            // URI treats an empty network-path authority as an absolute path. HttpUrl
+            // can treat a later segment as the authority, even if the host matches.
+            if (policy == RedirectPolicy.ADMITTED_NYM_HTTPS
+                    && location.startsWith("//") && reference.getRawAuthority() == null) {
+                throw new ProtocolException("Ambiguous redirect destination refused");
+            }
+            final var raw = new URI(previous.toString()).resolve(reference).toString();
+            final boolean permitted = policy == RedirectPolicy.ADMITTED_NYM_HTTPS
+                    ? NymDestinationPolicy.permitsUrl(raw)
+                    : ViewerDestination.classifyUrl(raw).kind() != ViewerDestination.Kind.INVALID;
+            if (!permitted || !HttpUrl.get(raw).host().equals(canonicalTarget.host())) {
                 throw new ProtocolException("Ambiguous redirect destination refused");
             }
             // URI is used only for raw authority/scheme admission. Its query-only

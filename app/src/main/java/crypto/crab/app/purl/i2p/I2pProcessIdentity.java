@@ -44,10 +44,13 @@ public final class I2pProcessIdentity {
     }
 
     /** Reconstitutes bounded retained fields only; never establishes life or retirement. */
-    static Snapshot retained(int pid, int uid, long ticks) throws IOException {
+    public static Snapshot retained(int pid, int uid, long ticks) throws IOException {
         if (pid <= 0 || uid < 10000 || ticks <= 0) throw new IOException("Invalid retained process identity");
         return new Snapshot(pid, uid, ticks);
     }
+
+    /** The validated kernel identity scopes retained process start ticks. */
+    public static String bootId() throws IOException { return I2pPreparationProtocol.boot(); }
 
     /** Handles spaces/parentheses in comm; field22 is starttime, never a substring PID match. */
     public static Snapshot parseStat(String text, int pid, int uid) throws IOException {

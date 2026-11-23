@@ -1,0 +1,17 @@
+<resources>
+    <string name="nym_exit_title">Výstup Nym</string>
+    <string name="nym_exit_automatic">Automaticky</string>
+    <string name="nym_exit_search_hint">Hledat výstupy</string>
+    <string name="nym_exit_no_matches">Žádné odpovídající výstupy</string>
+    <string name="nym_exit_unknown_location">Neznámá poloha</string>
+    <string name="nym_exit_unnamed">Výstup bez názvu</string>
+    <string name="nym_exit_id">ID %1$s</string>
+    <string name="nym_exit_summary">Výstup · %1$s</string>
+    <string name="nym_exit_default_scope">Pro nové relace</string>
+    <string name="nym_exit_session_scope">Pro tuto relaci</string>
+    <string name="nym_exit_apply">Použít</string>
+    <string name="nym_exit_change">Změnit</string>
+    <string name="nym_exit_change_description">Změnit výstup Nym</string>
+    <string name="nym_exit_unavailable">Uložený výstup není dostupný</string>
+    <string name="nym_exit_city_and_id">%1$s · %2$s</string>
+</resources>

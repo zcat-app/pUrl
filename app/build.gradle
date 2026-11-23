@@ -92,6 +92,7 @@ dependencies {
     implementation libs.constraintlayout
 
     implementation libs.okhttp
+    implementation libs.dnsjava
     implementation libs.bouncycastle
     implementation libs.bundles.i2p
 
@@ -129,3 +130,5 @@ if (providers.gradleProperty('purlAppearanceHost').orNull == 'true') {
         testImplementation 'androidx.test:core:1.7.0'
     }
 }
+
+apply from: rootProject.file('gradle/nym-native.gradle')

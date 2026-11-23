@@ -45,6 +45,8 @@
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
 
         <activity android:name=".ui.web.ExplicitVisitActivity" android:exported="false" android:configChanges="uiMode" />
+        <activity android:name=".nym.NymMixnetSettingsActivity" android:exported="false" android:configChanges="uiMode" />
+        <activity android:name=".nym.NymVisitActivity" android:exported="false" android:configChanges="uiMode" />
         <activity android:name=".ui.VisitActivity" android:exported="false" android:configChanges="uiMode" />
 
         <!--    Homescreen with menu    -->
@@ -167,6 +169,8 @@
             android:process=":owned_content" android:exported="false" />
         <service android:name=".i2p.I2pPreparationService"
             android:process=":i2p_prepare" android:exported="false" />
+        <service android:name=".nym.NymWorkerService"
+            android:process=":nym_worker" android:exported="false" />
         <service android:name=".model.OwnedRasterService"
             android:exported="false" android:isolatedProcess="true"
             android:process=":post_raster" android:stopWithTask="false" />

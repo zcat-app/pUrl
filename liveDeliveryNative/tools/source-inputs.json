@@ -359,7 +359,7 @@
   "src/main/go/vendor/salsa.debian.org/vasudev/gospake2/groups/groups.go": "8420adfeb69bede5fbec748e3176a0736d1ae1e7c3f47ea4089e18280620b831",
   "src/main/go/vendor/salsa.debian.org/vasudev/gospake2/spakeerror.go": "ae0180368ea5bda8ec6b7658c0ca3bf52496b3e58ed23f0c15e5e3db061517b9",
   "src/main/go/vendor/salsa.debian.org/vasudev/gospake2/types.go": "26a1c072473019428bcdd12ac9057b4a43cf2572b5635a18042e670c2a5add46",
-  "tools/build.py": "98e68aee95ec9fc72bf5a8d579883d48175c8cb0492f0363e0f2ad409fb5ce25",
+  "tools/build.py": "46161656c4caf2309768135b731a51153b11a575c7d49179156f3909ca0a0996",
   "tools/checks/test_build_guards.py": "7c53082de1fac3c12b4d6bac3dc3f6b011b2761a1c793c4f6c84b1ca346ba9f3",
   "tools/go/go.mod": "15b65982d21b342d65d5f17c95626b683b137083c8d81d662cd48c72abf43cfa",
   "tools/go/go.sum": "f418a5ef05b654c135c777e682ac8f65722c44578130d4f8cf4582777ef58065",
@@ -494,5 +494,5 @@
   "tools/region/region.c.inc": "4207a9af57a50c9671e2c94464bfbe55e73d102d8795ee24b71cfc4e362a75a5",
   "tools/region/region.h.inc": "a660f1647feefd150a074b9f1edc83579a295b50825b3fa1e8871bf579210824",
   "tools/runtime-packages.json": "6d6af29557a70bf5555f5682bcea70b664498015d1c695153f743d49fed97e9e",
-  "tools/source-origins.json": "a294f162e60268fb56e0fc5fc5e51810b05f374a343061bc7d8b9f94927edf36"
+  "tools/source-origins.json": "f672562ed0d790a9593460f26111e1244c73c90aa79045f515a40d960730e724"
 }

@@ -1,0 +1,233 @@
+package crypto.crab.app.purl.nym;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.LongSupplier;
+
+import okhttp3.HttpUrl;
+
+/** Current evidence for exact public requester and resolution-mode pairs. */
+final class NymRequesterPolicy {
+    enum Resolver {
+        REQUESTER(null, null),
+        QUAD9_SECURE("https://dns.quad9.net/dns-query", new byte[]{9, 9, 9, 9}),
+        CLOUDFLARE_STANDARD("https://cloudflare-dns.com/dns-query", new byte[]{1, 1, 1, 1});
+
+        final HttpUrl endpoint;
+        private final byte[] bootstrap;
+
+        Resolver(String url, byte[] bootstrap) {
+            endpoint = url == null ? null : HttpUrl.get(url);
+            this.bootstrap = bootstrap;
+        }
+
+        byte[] bootstrap() { return bootstrap == null ? null : bootstrap.clone(); }
+    }
+
+    /** Published location of the gateway, for display and search only. */
+    record Location(String countryCode, String region, String city) {
+        Location {
+            if (countryCode == null || !countryCode.matches("[A-Z]{2}") || region == null || city == null)
+                throw new IllegalArgumentException("Invalid Nym gateway location");
+        }
+    }
+
+    record Profile(String evidenceId, String requester, Resolver resolver, DiagnosticWindow diagnosticWindow,
+                   Location location) {
+        Profile {
+            if (evidenceId == null || evidenceId.isBlank() || requester == null || requester.isBlank() || resolver == null)
+                throw new IllegalArgumentException("Incomplete Nym qualification");
+        }
+
+        Profile(String evidenceId, String requester, Resolver resolver) {
+            this(evidenceId, requester, resolver, null, null);
+        }
+
+        Profile(String evidenceId, String requester, Resolver resolver, Location location) {
+            this(evidenceId, requester, resolver, null, location);
+        }
+
+        Profile(String evidenceId, String requester, Resolver resolver, long validFromEpochMs, long expiresAtEpochMs) {
+            this(evidenceId, requester, resolver, new DiagnosticWindow(validFromEpochMs, expiresAtEpochMs), null);
+        }
+
+        boolean covers(long wallTimeMs) {
+            return diagnosticWindow == null
+                    || wallTimeMs >= diagnosticWindow.validFromEpochMs() && wallTimeMs < diagnosticWindow.expiresAtEpochMs();
+        }
+
+        long remaining(long wallTimeMs) {
+            return diagnosticWindow == null ? Long.MAX_VALUE : diagnosticWindow.expiresAtEpochMs() - wallTimeMs;
+        }
+    }
+
+    private record DiagnosticWindow(long validFromEpochMs, long expiresAtEpochMs) {
+        DiagnosticWindow {
+            if (validFromEpochMs <= 0 || expiresAtEpochMs <= validFromEpochMs)
+                throw new IllegalArgumentException("Invalid Nym diagnostic window");
+        }
+    }
+
+    /** One owner's admission. Once lost, time changes cannot revive this generation. */
+    static final class Qualification {
+        private final Profile profile;
+        private final LongSupplier wallClock;
+        private final LongSupplier elapsedClock;
+        private final long acceptedElapsedMs;
+        private final long remainingAtStartMs;
+        private boolean expired;
+
+        private Qualification(Profile profile, LongSupplier wallClock, LongSupplier elapsedClock,
+                              long acceptedElapsedMs, long remainingAtStartMs) {
+            this.profile = profile;
+            this.wallClock = wallClock;
+            this.elapsedClock = elapsedClock;
+            this.acceptedElapsedMs = acceptedElapsedMs;
+            this.remainingAtStartMs = remainingAtStartMs;
+        }
+
+        Profile profile() { return profile; }
+        long deadlineElapsedMs() { return acceptedElapsedMs + remainingAtStartMs; }
+
+        synchronized boolean isCurrent() {
+            if (expired) return false;
+            final long nowElapsedMs = elapsedClock.getAsLong();
+            expired = nowElapsedMs < acceptedElapsedMs
+                    || nowElapsedMs - acceptedElapsedMs >= remainingAtStartMs
+                    || !profile.covers(wallClock.getAsLong());
+            return !expired;
+        }
+    }
+
+    // Preset publication does not qualify a public requester/resolver pair under B-1.
+    static final Resolver DEFAULT_RESOLVER = Resolver.QUAD9_SECURE;
+    static final NymRequesterPolicy PRODUCTION = new NymRequesterPolicy(List.of(
+            new Profile("p063-quad9-directory-start", "7jfmoMEfp5Knd3YLSg8JE4SdGvhaqHvas3LLmgxvv65u.9yAjzjYsBNGTkYEh9dULdj1RgqaLBFV2fgMZRrcaHvK7@Du9HzfWBLBYA4KsKTEGVPqjRMeLRAfd4jygSV3QDhu1X", DEFAULT_RESOLVER, new Location("BG", "Sofia-Capital", "Sofia")),
+            new Profile("p063-quad9-directory-start-second", "9jBcGHTpiFUX6Bw2BU5nRbKTyQgF7CSvYfsUESCjZ7sF.G97EE51LqYN3NQ4omWVBcxmJwBdxMYkvN4gRDNECRv57@8JwwKuuTKixx2pGah96PiinJZHd3EvHvgG84nF8Mpusr", DEFAULT_RESOLVER, new Location("FR", "Hauts-de-France", "Lille"))));
+
+    private final Map<Resolver, Map<String, Profile>> byResolver;
+    private final Map<String, Profile> byEvidenceId;
+    private final LongSupplier wallClock;
+
+    NymRequesterPolicy(List<Profile> qualified) {
+        this(qualified, System::currentTimeMillis);
+    }
+
+    NymRequesterPolicy(List<Profile> qualified, LongSupplier wallClock) {
+        this.wallClock = wallClock;
+        final var resolvers = new EnumMap<Resolver, Map<String, Profile>>(Resolver.class);
+        final var ids = new HashMap<String, Profile>();
+        for (var profile : qualified) {
+            final var requesters = resolvers.computeIfAbsent(profile.resolver(), ignored -> new LinkedHashMap<>());
+            if (requesters.putIfAbsent(profile.requester(), profile) != null
+                    || ids.putIfAbsent(profile.evidenceId(), profile) != null) {
+                throw new IllegalArgumentException("Ambiguous Nym qualification");
+            }
+        }
+        resolvers.replaceAll((resolver, requesters) -> Collections.unmodifiableMap(requesters));
+        byResolver = Map.copyOf(resolvers);
+        byEvidenceId = Map.copyOf(ids);
+    }
+
+    /** A current profile for availability and resolution-mode display. */
+    Profile select(Resolver requested) {
+        final var eligible = eligibleProfiles(requested);
+        return eligible.isEmpty() ? null : eligible.get(0);
+    }
+
+    Profile select(Resolver requested, String exactRequester) {
+        if (requested == null || exactRequester == null) return null;
+        final var profile = byResolver.getOrDefault(requested, Map.of()).get(exactRequester);
+        return profile != null && profile.covers(wallClock.getAsLong()) ? profile : null;
+    }
+
+    List<Profile> eligibleProfiles(Resolver requested) {
+        if (requested == null) return List.of();
+        final long now = wallClock.getAsLong();
+        final var eligible = new ArrayList<Profile>();
+        for (var profile : byResolver.getOrDefault(requested, Map.of()).values()) {
+            if (profile.covers(now)) eligible.add(profile);
+        }
+        return List.copyOf(eligible);
+    }
+
+    List<Profile> configuredProfiles(Resolver resolver) {
+        return List.copyOf(byResolver.getOrDefault(resolver, Map.of()).values());
+    }
+
+    /** Use the shortest distinguishing prefix of at least six digits within this resolver. */
+    String shortDisplayId(Profile profile) {
+        final var configured = byResolver.getOrDefault(profile.resolver(), Map.of());
+        if (configured.get(profile.requester()) != profile) {
+            throw new IllegalArgumentException("Profile is not configured by this policy");
+        }
+        final String fingerprint = fingerprint(profile.requester());
+        int length = 6;
+        // Compare every configured profile so temporary ineligibility never changes the ID.
+        for (String requester : configured.keySet()) {
+            if (requester.equals(profile.requester())) continue;
+            final String other = fingerprint(requester);
+            final int mismatch = commonPrefixLength(fingerprint, other);
+            if (mismatch == fingerprint.length()) return profile.requester();
+            length = Math.max(length, mismatch + 1);
+        }
+        return fingerprint.substring(0, length);
+    }
+
+    static int commonPrefixLength(String first, String second) {
+        int length = 0;
+        while (length < first.length() && first.charAt(length) == second.charAt(length)) {
+            length++;
+        }
+        return length;
+    }
+
+    static String fingerprint(String requester) {
+        try {
+            final byte[] hash = MessageDigest.getInstance("SHA-256")
+                    .digest(requester.getBytes(StandardCharsets.UTF_8));
+            final var hex = new StringBuilder(hash.length * 2);
+            for (byte value : hash) {
+                hex.append(Character.forDigit((value >>> 4) & 15, 16));
+                hex.append(Character.forDigit(value & 15, 16));
+            }
+            return hex.toString().toUpperCase(Locale.ROOT);
+        } catch (NoSuchAlgorithmException unavailable) {
+            throw new IllegalStateException("SHA-256 unavailable", unavailable);
+        }
+    }
+
+    /** Select once for the Start confirmation. Revalidate the exact choice on acceptance. */
+    Profile chooseForStart(Resolver requested) {
+        final var eligible = eligibleProfiles(requested);
+        return eligible.isEmpty() ? null : eligible.get(ThreadLocalRandom.current().nextInt(eligible.size()));
+    }
+
+    Qualification forStart(String evidenceId, LongSupplier elapsedClock, long parentDeadlineElapsedMs) {
+        return authorize(evidenceId == null ? null : byEvidenceId.get(evidenceId), elapsedClock,
+                parentDeadlineElapsedMs);
+    }
+
+    Qualification authorize(Profile profile, LongSupplier elapsedClock) {
+        return authorize(profile, elapsedClock, Long.MAX_VALUE);
+    }
+
+    private Qualification authorize(Profile profile, LongSupplier elapsedClock, long deadlineElapsedMs) {
+        if (profile == null || byEvidenceId.get(profile.evidenceId()) != profile) return null;
+        final long elapsed = elapsedClock.getAsLong();
+        final long now = wallClock.getAsLong();
+        if (elapsed < 0 || elapsed >= deadlineElapsedMs || !profile.covers(now)) return null;
+        final long remaining = Math.min(profile.remaining(now), deadlineElapsedMs - elapsed);
+        return new Qualification(profile, wallClock, elapsedClock, elapsed, remaining);
+    }
+}

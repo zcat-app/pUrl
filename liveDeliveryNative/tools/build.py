@@ -147,8 +147,10 @@ def main():
  system=platform.system();host={'Linux':'linux-x86_64','Darwin':'darwin-x86_64'}.get(system)
  require(host is not None,'Build host currently requires Linux or macOS; no untested fallback')
  llvm=ndk/'toolchains/llvm/prebuilt'/host/'bin'
+ # The source inventory verifies provenance. Git stamping can misidentify an ancestor
+ # repository when this generated module is built from a linked worktree.
  env=dict(os.environ,GOROOT=str(args.go_root.resolve()),GOTOOLCHAIN='local',GOPROXY='off',GOSUMDB='off',GOWORK='off',
-          GOFLAGS='-mod=vendor -p=1',GOENV='off',GOEXPERIMENT='',GOAMD64='v1',CGO_ENABLED='0',
+          GOFLAGS='-mod=vendor -p=1 -buildvcs=false',GOENV='off',GOEXPERIMENT='',GOAMD64='v1',CGO_ENABLED='0',
           GOMAXPROCS='2',GOTELEMETRY='off',GOPACKAGESDRIVER='off',GOVCS='*:off',
           GOPRIVATE='',GOINSECURE='',GONOPROXY='none',GONOSUMDB='none')
  for key in ['GOOS','GOARCH','GOARM','GO386','GOARM64','GO_EXTLINK_ENABLED','GOCACHEPROG','CC','CXX',

@@ -44,12 +44,14 @@ final class RequestDebugger {
         final boolean sent;
         final long pausedAt;
         final Admission admission;
+        final DebugRequestDetails details;
         private final BooleanSupplier current;
         private Decision decision;
 
         private Pause(final long request, final String label, final boolean sent, final long pausedAt,
-                      final BooleanSupplier current, final Admission admission) {
+                      final BooleanSupplier current, final Admission admission, DebugRequestDetails details) {
             this.admission = admission;
+            this.details = details;
             this.request = request;
             this.label = label;
             this.sent = sent;
@@ -105,7 +107,7 @@ final class RequestDebugger {
     Decision awaitAdmitted(final Admission admission, final String label, final boolean sent, final long now,
                            final BooleanSupplier current, final boolean pauseAvailable) throws InterruptedException {
         Objects.requireNonNull(admission);
-        return await(admission, label, sent, now, current, admission, pauseAvailable);
+        return await(admission, label, sent, now, current, admission, pauseAvailable, null);
     }
 
     /**
@@ -116,11 +118,17 @@ final class RequestDebugger {
     Decision await(final Object owner, final String label, final boolean sent, final long now,
                    final BooleanSupplier current)
             throws InterruptedException {
-        return await(owner, label, sent, now, current, null, true);
+        return await(owner, label, sent, now, current, null);
+    }
+
+    Decision await(Object owner, String label, boolean sent, long now, BooleanSupplier current,
+                   DebugRequestDetails details) throws InterruptedException {
+        return await(owner, label, sent, now, current, null, true, details);
     }
 
     private Decision await(final Object owner, final String label, final boolean sent, final long now,
-                           final BooleanSupplier current, final Admission admission, final boolean pauseAvailable) throws InterruptedException {
+                           final BooleanSupplier current, final Admission admission, final boolean pauseAvailable,
+                           DebugRequestDetails details) throws InterruptedException {
         final Pause pause;
         synchronized (lock) {
             if (admission != null) {
@@ -135,7 +143,7 @@ final class RequestDebugger {
                 order = nextRequest++;
                 requestOrder.put(owner, order);
             }
-            pause = new Pause(order, label, sent, now, current, admission);
+            pause = new Pause(order, label, sent, now, current, admission, details);
             if (admission != null && sent) admission.responseInspected = true;
             int index = 0;
             while (index < paused.size() && paused.get(index).request <= order) index++;

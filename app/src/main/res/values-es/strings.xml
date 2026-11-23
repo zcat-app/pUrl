@@ -546,7 +546,7 @@
     <!-- P-052: observational viewer network and main-page presentation. -->
     <string name="viewer_route_direct">◎ Directa</string>
     <string name="viewer_tor_connecting">◌ Tor: Conectando</string>
-    <string name="viewer_tor_preparing">◌ Tor: Preparando ruta del visor</string>
+    <string name="viewer_tor_preparing">◌ Tor · Preparando</string>
     <string name="viewer_tor_ready">✓ Tor: Listo</string>
     <string name="viewer_tor_retiring">↻ Tor: Retirando ruta del visor</string>
     <string name="viewer_tor_blocked">! Tor: Bloqueado</string>

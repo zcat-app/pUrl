@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nym_confirm_start">Адрес: %1$s\n%2$s</string>
+    <string name="nym_requester_resolution_details">После нажатия «Загрузить» выбранный общедоступный выходной узел Nym разрешает имена сайтов.</string>
+    <string name="nym_managed_resolution_details">После нажатия «Загрузить» pURL отправляет запросы DNS через Nym на %1$s. Этот резолвер видит имена сайтов. pURL проверяет полученные адреса и полагается на то, что общедоступный выходной узел Nym подключится к выбранному адресу.</string>
+    <string name="nym_route_details">Этот просмотр использует Nym, пока окно активно и есть проверенное безлимитное подключение. Nym может передавать данные в режиме ожидания. В прототипе подсказки DNS браузера использовали системный резолвер. Маршрутизация безопасного просмотра и другого системного трафика ещё не проверена. Другое приложение может намеренно подключиться к локальному порту Nym.</string>
+    <string name="nym_start">Запустить Nym</string>
+    <string name="nym_load">Загрузить страницу</string>
+    <string name="nym_stop">Остановить Nym</string>
+    <string name="nym_requester_unavailable">Nym недоступен. Требуется проверенный общедоступный выходной узел.</string>
+    <string name="nym_destination_unavailable">Для Nym нужен адрес HTTPS на порту 443 с общедоступным именем узла.</string>
+    <string name="nym_start_unavailable">Nym недоступен для этого просмотра.</string>
+    <string name="nym_not_started">Nym выключен для этого просмотра.</string>
+    <string name="nym_starting">Запуск Nym…</string>
+    <string name="nym_preparing">Nym · Подготовка</string>
+    <string name="nym_ready">Nym готов.</string>
+    <string name="nym_stopping">Остановка Nym…</string>
+    <string name="nym_stopped">Nym остановлен.</string>
+    <string name="nym_retirement_unproved">Nym заблокирован. Предыдущий сеанс, возможно, ещё завершается.</string>
+    <string name="nym_open">Открыть через Nym</string>
+    <string name="nym_start_timeout">Время запуска Nym истекло.</string>
+    <string name="nym_load_timeout">Время ожидания загрузки через Nym истекло.</string>
+    <string name="nym_route_lost">Соединение с Nym потеряно.</string>
+    <string name="nym_route_choice_description">Nym для этого просмотра. Требуется общедоступный адрес HTTPS.</string>
+    <string name="nym_javascript_warning_title">JavaScript с Nym</string>
+    <string name="nym_javascript_warning">JavaScript может раскрывать идентифицирующие данные и другие сетевые пути браузера или системы. Рекомендуем оставить его выключенным. Выбор действует только в этом окне. Скрипты ждут готовности маршрута Nym и удаления WebRTC в начале документа. Маршрутизация системных подсказок DNS и безопасного просмотра пока не проверена. Если WebView обрабатывает запрос самостоятельно, он может использовать данные для входа из ссылки без дополнительного подтверждения.</string>
+    <string name="nym_javascript_unverified">JavaScript в Nym остаётся выключенным до проверки собственных запросов браузера в этой версии WebView.</string>
+    <string name="nym_javascript_reduced_protection">JavaScript включён в этом окне Nym. Сайты по-прежнему могут собирать идентифицирующие данные.</string>
+    <string name="nym_javascript_next_document">JavaScript запустится на следующей странице, которую вы явно загрузите через Nym. На текущей странице скрипты остаются выключенными.</string>
+    <string name="nym_javascript_off_notice">JavaScript выключен в этом окне Nym (рекомендуется).</string>
+    <string name="nym_sign_in_title">Открыть эту ссылку?</string>
+    <string name="nym_sign_in_clean">Очистить</string>
+    <string name="nym_sign_in_continue">Продолжить</string>
+    <string name="nym_sign_in_message">В ссылке есть данные для входа.</string>
+    <string name="nym_sign_in_password">Данные для входа включают пароль.</string>
+    <string name="nym_sign_in_actions">Нажмите «%1$s», чтобы удалить данные, или «%2$s», чтобы сохранить их.</string>
+    <string name="nym_sign_in_clean_detail">Удалить данные для входа (рекомендуем).</string>
+    <string name="nym_sign_in_continue_detail">Открыть исходную ссылку с данными для входа.</string>
+    <string name="nym_sign_in_cancel_detail">Оставить ссылку закрытой.</string>
+    <string name="nym_native_sign_in_disclosure">Если WebView обрабатывает запрос самостоятельно, он может использовать данные для входа из ссылки без дополнительного подтверждения.</string>
+    <string name="nym_javascript_network_risk">JavaScript с Nym может раскрывать идентифицирующие данные.</string>
+    <string name="nym_script_help_state">JavaScript отключён. Рекомендуем оставить его выключенным.</string>
+    <string name="nym_script_help_action">Если сайту нужен JavaScript, нажмите кнопку «%1$s» в окне просмотра.</string>
+    <string name="nym_script_help_details">Сайт может использовать JavaScript, чтобы открыть меню или проверить форму перед отправкой.\n\nВредоносный сайт может использовать JavaScript, чтобы собрать сведения о вашем устройстве и узнавать вас при следующих посещениях.\n\nЕсли JavaScript включён, pURL может показывать данные, отправленные в поддерживаемых запросах.\n\nПри обработке некоторых запросов Android может использовать данные для входа из ссылки без дополнительного подтверждения.\n\nВыбор действует только в этом окне просмотра. Скрипты могут запуститься на следующей странице, которую вы загрузите через Nym. Видеозвонки с WebRTC здесь могут быть недоступны.</string>
+</resources>

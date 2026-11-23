@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="id" name="nym_sign_in_host" />
+    <item type="id" name="nym_sign_in_mascot" />
+    <item type="id" name="nym_sign_in_details" />
+    <item type="id" name="nym_start_destination" />
+    <item type="id" name="nym_start_exit_summary" />
+    <item type="id" name="nym_start_change_exit" />
+    <item type="id" name="nym_start_disclosure" />
+    <item name="nym_start_entry_summary" type="id" />
+    <item name="nym_start_change_entry" type="id" />
+    <item name="nym_viewer_status_strip" type="id" />
+    <item name="nym_viewer_status_requests" type="id" />
+    <item name="nym_viewer_page_reason" type="id" />
+    <item name="nym_viewer_tools" type="id" />
+    <item name="nym_debug_view_switch" type="id" />
+    <item name="nym_debug_commands" type="id" />
+    <item name="nym_debug_next" type="id" />
+    <item name="nym_debug_inspect_request" type="id" />
+    <item name="nym_network_connection" type="id" />
+    <item name="nym_network_leaks" type="id" />
+    <item name="nym_network_address" type="id" />
+    <item name="nym_console_find" type="id" />
+    <item name="nym_console_query" type="id" />
+    <item name="nym_console_phase" type="id" />
+    <item name="nym_console_expand" type="id" />
+    <item name="nym_console_previous" type="id" />
+    <item name="nym_console_next" type="id" />
+    <item name="nym_console_matches" type="id" />
+    <item name="nym_viewer_guidance" type="id" />
+    <item name="nym_preview_script_info" type="id" />
+    <item name="nym_floating_script_info" type="id" />
+</resources>

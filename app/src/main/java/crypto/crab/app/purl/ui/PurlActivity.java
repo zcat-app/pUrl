@@ -45,6 +45,7 @@ import crypto.crab.app.purl.ui.cleaning.CleaningSession;
 import crypto.crab.app.purl.url.Parameter;
 import crypto.crab.app.purl.url.UrlWithParams;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
+import crypto.crab.app.purl.utils.NymDestinationPolicy;
 import crypto.crab.app.purl.utils.ViewerDestination;
 
 public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
@@ -93,6 +94,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private View pinnedBar;
     /** The explanation or route sheet while it is open. Sheets are transient: recreation dismisses them and nothing is replayed. */
     private android.app.Dialog openSheet;
+    private final NymOpenConfirmation nymOpen = new NymOpenConfirmation(this);
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -398,7 +400,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private Boolean visitTor;
     private void initTor() {
         final View route = findViewById(R.id.editor_route);
-        if (route != null) route.setOnClickListener(view -> showRouteChoice(false));
+        if (route != null) route.setOnClickListener(view -> showRouteChoice(OpenTarget.NONE));
         final var group = (com.google.android.material.button.MaterialButtonToggleGroup) findViewById(R.id.route_toggle_group);
         if (group != null) group.addOnButtonCheckedListener((owner, id, checked) -> {
             if (checked && !rendering) { session.closeField(); visitTor = id == R.id.route_toggle_tor; updateRoute(); }
@@ -504,11 +506,14 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     }
 
     /** The pinned route caption always provides context for the short confirmation. */
-    private void bindOpenConfirmation(final View sheet, final TextView confirm, final boolean i2p, final boolean tor) {
+    private void bindOpenConfirmation(final View sheet, final TextView confirm, final boolean i2p,
+                                      final boolean tor, final boolean nym) {
         confirm.setText(R.string.appearance_open);
-        confirm.setContentDescription(openLabel(i2p, tor));
+        confirm.setContentDescription(nym ? getString(R.string.nym_open) : openLabel(i2p, tor));
         final var note = (TextView) sheet.findViewById(R.id.route_sheet_open_route);
-        note.setText(getString(R.string.design_open_route_caption, getString(i2p ? R.string.design_route_i2p : tor ? R.string.archive_route_tor : R.string.archive_route_direct)));
+        final int route = nym ? R.string.nym_route_name : i2p ? R.string.design_route_i2p
+                : tor ? R.string.archive_route_tor : R.string.archive_route_direct;
+        note.setText(getString(R.string.design_open_route_caption, getString(route)));
         note.setVisibility(VISIBLE);
     }
 
@@ -526,17 +531,15 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     }
     private enum OpenTarget { NONE, VIEWER, BROWSER }
 
-    /** Zorro's Open is a per-visit sheet on phones; Clear's Route control edits the global default. */
-    private void showRouteChoice(final boolean openAfter) {
-        showRouteChoice(openAfter ? OpenTarget.VIEWER : OpenTarget.NONE);
-    }
-
     private void showRouteChoice(final OpenTarget target) {
+        nymOpen.dismiss();
         session.closeField();
-        final boolean perVisit = zorro();
+        final boolean zorro = zorro();
+        final boolean viewer = target == OpenTarget.VIEWER;
+        final boolean perVisit = zorro || viewer;
         final boolean forced = forcedRoute();
         final var dialog = new com.google.android.material.bottomsheet.BottomSheetDialog(this);
-        final View sheet = LayoutInflater.from(this).inflate(perVisit ? R.layout.e_route_sheet : R.layout.route_sheet, null);
+        final View sheet = LayoutInflater.from(this).inflate(zorro ? R.layout.e_route_sheet : R.layout.route_sheet, null);
         dialog.setContentView(sheet);
         dialog.setOnShowListener(d -> {
             final View frame = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
@@ -545,9 +548,17 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
                     .setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
         });
         final boolean globalTor = SharedPreferencesUtils.isAppUseTor(this);
-        final var choice = new boolean[]{effectiveTor()};
+        final var choices = (android.widget.RadioGroup) sheet.findViewById(R.id.route_sheet_group);
         final var tor = (android.widget.RadioButton) sheet.findViewById(R.id.route_choice_tor);
         final var direct = (android.widget.RadioButton) sheet.findViewById(R.id.route_choice_direct);
+        final var nym = (android.widget.RadioButton) sheet.findViewById(R.id.route_choice_nym);
+        final boolean nymEligible = viewer && !forced && NymDestinationPolicy.permitsExplicitVisit(resultUrl);
+        nym.setVisibility(viewer ? VISIBLE : GONE);
+        nym.setEnabled(nymEligible);
+        nym.setAlpha(nymEligible ? 1f : 0.5f);
+        final var nymDescription = (TextView) sheet.findViewById(R.id.route_nym_desc);
+        nymDescription.setVisibility(viewer && !forced ? VISIBLE : GONE);
+        if (!nymEligible) nymDescription.setText(R.string.nym_destination_unavailable);
         final var confirm = (TextView) sheet.findViewById(R.id.route_sheet_confirm);
         ((TextView) sheet.findViewById(R.id.route_sheet_scope)).setText(perVisit
                 ? getString(R.string.design_sheet_route_global, getString(globalTor ? R.string.archive_route_tor : R.string.archive_route_direct))
@@ -559,56 +570,61 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         }
         tor.setText(globalTor ? getString(R.string.design_route_default_suffix, getString(R.string.archive_route_tor)) : getString(R.string.archive_route_tor));
         direct.setText(!globalTor ? getString(R.string.design_route_default_suffix, getString(R.string.archive_route_direct)) : getString(R.string.archive_route_direct));
-        final boolean[] shownI2p = {false}, shownTor = {choice[0]};
-        final Runnable fitConfirm = () -> {
-            bindOpenConfirmation(sheet, confirm, shownI2p[0], shownTor[0]);
-            if (target == OpenTarget.BROWSER) confirm.setContentDescription(getString(
-                    R.string.cleaning_browser_action_description, openLabel(shownI2p[0], shownTor[0])));
-        };
         final Runnable bind = () -> {
-            tor.setChecked(choice[0]); direct.setChecked(!choice[0]);
             // Settle the check drawables so a checked option never draws as an empty ring.
-            tor.jumpDrawablesToCurrentState(); direct.jumpDrawablesToCurrentState();
+            tor.jumpDrawablesToCurrentState(); direct.jumpDrawablesToCurrentState(); nym.jumpDrawablesToCurrentState();
             if (perVisit) {
-                shownI2p[0] = false; shownTor[0] = choice[0];
-                fitConfirm.run();
-                if (confirm instanceof com.google.android.material.button.MaterialButton button) button.setIconResource(routeIcon(false, choice[0]));
+                final int selected = choices.getCheckedRadioButtonId();
+                final boolean shownI2p = forced && isI2pDestination();
+                final boolean shownTor = forced ? effectiveTor() : selected == R.id.route_choice_tor;
+                final boolean shownNym = nymEligible && selected == R.id.route_choice_nym;
+                bindOpenConfirmation(sheet, confirm, shownI2p, shownTor, shownNym);
+                if (target == OpenTarget.BROWSER) confirm.setContentDescription(getString(
+                        R.string.cleaning_browser_action_description, openLabel(shownI2p, shownTor)));
+                if (zorro && confirm instanceof com.google.android.material.button.MaterialButton button)
+                    button.setIconResource(shownNym ? R.drawable.ic_nym_mixnet : routeIcon(shownI2p, shownTor));
             }
         };
-        bind.run();
         if (forced) {
-            tor.setEnabled(false); direct.setEnabled(false);
-            // The route is fixed by the destination, so neither option reads as the selection and both labels read as unavailable.
-            tor.setChecked(false); direct.setChecked(false);
-            tor.jumpDrawablesToCurrentState(); direct.jumpDrawablesToCurrentState();
-            tor.setAlpha(0.5f); direct.setAlpha(0.5f);
+            choices.clearCheck();
+            for (final var option : new android.widget.RadioButton[]{tor, direct, nym}) {
+                option.setEnabled(false);
+                option.setAlpha(0.5f);
+            }
             ((TextView) sheet.findViewById(R.id.route_sheet_note)).setText(
                     ViewerDestination.classifyUrl(resultUrl).kind() == ViewerDestination.Kind.ONION
                             ? R.string.design_route_forced_onion : R.string.design_route_forced_i2p);
-            if (perVisit) {
-                shownI2p[0] = isI2pDestination(); shownTor[0] = effectiveTor();
-                fitConfirm.run();
-                if (confirm instanceof com.google.android.material.button.MaterialButton button) button.setIconResource(routeIcon(isI2pDestination(), effectiveTor()));
-            }
         } else {
-            tor.setOnClickListener(v -> { choice[0] = true; bind.run(); });
-            direct.setOnClickListener(v -> { choice[0] = false; bind.run(); });
+            choices.check(effectiveTor() ? R.id.route_choice_tor : R.id.route_choice_direct);
+            choices.setOnCheckedChangeListener((group, selected) -> bind.run());
         }
+        bind.run();
         // Two actions that would squeeze a word stack at full width instead.
         if (confirm.getParent() instanceof LinearLayout actions && confirm instanceof com.google.android.material.button.MaterialButton ok
                 && sheet.findViewById(R.id.route_sheet_cancel) instanceof com.google.android.material.button.MaterialButton cancel)
             stackWhenAWordWouldSplit(actions, getResources().getDisplayMetrics().density, ok, cancel);
         sheet.findViewById(R.id.route_sheet_cancel).setOnClickListener(v -> dialog.dismiss());
         confirm.setOnClickListener(v -> {
-            if (!forced) {
-                if (perVisit) visitTor = choice[0];
-                else if (!SharedPreferencesUtils.setAppUseTor(this, choice[0])) {
+            final int selected = choices.getCheckedRadioButtonId();
+            final boolean useNym = selected == R.id.route_choice_nym;
+            if (useNym && (!nymEligible || !NymDestinationPolicy.permitsExplicitVisit(resultUrl))) {
+                Toast.makeText(this, R.string.nym_destination_unavailable, Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (!forced && !useNym && selected != R.id.route_choice_direct && selected != R.id.route_choice_tor) return;
+            final boolean useTor = forced ? effectiveTor() : selected == R.id.route_choice_tor;
+            if (!forced && !useNym) {
+                if (zorro) visitTor = useTor;
+                else if (!viewer && !SharedPreferencesUtils.setAppUseTor(this, useTor)) {
                     Toast.makeText(this, R.string.appearance_failed, Toast.LENGTH_LONG).show(); return;
                 }
             }
             dialog.dismiss();
             updateRoute();
-            if (target == OpenTarget.VIEWER) openViewer();
+            if (viewer && useNym) {
+                final String targetUrl = resultUrl;
+                nymOpen.open(targetUrl, zorro, () -> targetUrl.equals(resultUrl) && !isFinishing());
+            } else if (viewer) openViewer(useTor);
             else if (target == OpenTarget.BROWSER) dispatchBrowser();
         });
         trackSheet(dialog);
@@ -801,6 +817,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         rendering = true;
         final var state = session.state();
         originalUrl = state.source;
+        if (!java.util.Objects.equals(resultUrl, state.output)) nymOpen.dismiss();
         resultUrl = state.output;
         urlWithParams = state.parsed();
         if (!originalUrlEditText.getText().toString().equals(originalUrl)) originalUrlEditText.setText(originalUrl);
@@ -1206,9 +1223,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
                 showError(R.string.error_empty_url);
                 return;
             }
-            // Zorro phones (and a wide pane's already-clean link, E clean_clean) choose the route in the Open sheet; otherwise wide panes show the selector inline.
-            if (zorro() && !(findViewById(R.id.route_inline) instanceof View inline && inline.getVisibility() == VISIBLE)) showRouteChoice(true);
-            else openViewer();
+            showRouteChoice(OpenTarget.VIEWER);
         });
         findViewById(R.id.action_open_link).setOnClickListener(view -> {
             session.closeField();
@@ -1292,6 +1307,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             final var state = session.state();
             final var restored = state.occurrences.get(occurrence - 1);
             parameter.shouldBeAdded = restored.selected;
+            if (!java.util.Objects.equals(resultUrl, state.output)) nymOpen.dismiss();
             resultUrl = state.output;
             rendering = true;
             editedURLEditText.setText(resultUrl);
@@ -1593,12 +1609,9 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     }
 
     // -------------------------------------Preview--------------------------------------------
-    private void openViewer() {
-        if (isSafeContext(context)) {
-            var intent = visitTor == null ? crypto.crab.app.purl.utils.RequestUtils.viewerIntent(this, resultUrl)
-                    : crypto.crab.app.purl.utils.RequestUtils.viewerIntent(this, resultUrl, visitTor);
-            startActivity(intent);
-        }
+    private void openViewer(boolean tor) {
+        if (isSafeContext(context))
+            startActivity(crypto.crab.app.purl.utils.RequestUtils.viewerIntent(this, resultUrl, tor));
     }
 
     /** Browser discovery is explicit and local; the shared dispatcher retains special-route gates. */
@@ -1687,6 +1700,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     @Override
     protected void onPause() {
+        nymOpen.dismiss();
         super.onPause();
 
     }

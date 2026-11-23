@@ -14,7 +14,7 @@ public final class ArchiveChildRouteTest {
             assertFalse(ArchiveChildRoute.permits(url, I2P_ONLY));
         }
     }
-    @Test public void confirmedOrdinaryChoiceAdmitsOnlyDirectOrTorWithoutSpecialHostDowngrades() {
+    @Test public void directAndTorChoicesRefuseSpecialHostDowngrades() {
         // The confirmation now passes a frozen policy instead of rereading the global preference.
         for (String url : new String[]{"https://example.com/", "http://example.com/?next=demo.i2p"}) {
             assertTrue(ArchiveChildRoute.permits(url, DIRECT_HTTP));
@@ -28,6 +28,16 @@ public final class ArchiveChildRouteTest {
         for (var policy : crypto.crab.app.purl.ui.web.NativeRouteIdentity.Policy.values()) {
             assertFalse(ArchiveChildRoute.permits("http://demo.i2p:81/", policy));
             assertFalse(ArchiveChildRoute.permits("file:///example.com/", policy));
+        }
+    }
+    @Test public void nymIsAnExplicitChoiceOnlyForEligibleHttpsDestinations() {
+        final String eligible = "https://book.example:443/page?q=1#section";
+        assertEquals(DIRECT_HTTP, ArchiveChildRoute.select(eligible, false));
+        assertEquals(TOR_HTTP_AND_ONION, ArchiveChildRoute.select(eligible, true));
+        assertTrue(ArchiveChildRoute.permits(eligible, NYM_HTTPS));
+        for (final String refused : new String[]{"http://book.example/", "https://book.example:444/",
+                "https://user@book.example/", "https://127.0.0.1/", ONION, "https://book.i2p/"}) {
+            assertFalse(refused, ArchiveChildRoute.permits(refused, NYM_HTTPS));
         }
     }
     @Test public void onionRequiresTorRegardlessOfPreference() {

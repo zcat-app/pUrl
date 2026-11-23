@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bottom sheet: top-rounded comic panel with a thick ink top edge. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><solid android:color="@color/e_outline" /><corners android:topLeftRadius="24dp" android:topRightRadius="24dp" /></shape></item>
+    <item android:top="3dp" android:left="3dp" android:right="3dp"><shape><solid android:color="@color/nym_viewer_network_sheet_face" /><corners android:topLeftRadius="21dp" android:topRightRadius="21dp" /></shape></item>
+</layer-list>

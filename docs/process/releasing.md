@@ -67,7 +67,9 @@ reviewed procedure, across the supported API30-and-newer range.
 3. Build a fresh **ordinary unsigned** release without any init script or probe
    property. Root schedules the heavy resource slot. From `pUrl/`, use the wrapper
    and JDK 25 to clean and assemble `:app:assembleRelease` under the documented
-   runner-equivalent resource limits. Check the ordinary test APK inventory after
+   runner-equivalent resource limits. A candidate that includes Nym uses the
+   three pinned, local [Nym native build inputs](../plan/tickets/P-063-nym-viewer-integration.md#native-build-transition).
+   Check the ordinary test APK inventory after
    optional suites if that APK is included in validation evidence. Do not run an
    unbounded raw Gradle build alongside an emulator.
 4. Stage the unsigned APK in a new ignored/local directory. Verify package
@@ -108,8 +110,13 @@ Build Tools providing `aapt2`, `apksigner` and `zipalign -P 16`.
 python3 scripts/release-verify.py --apk PATH/purl-VERSION.apk --build-tools SDK/build-tools/36.0.0 --version-code CODE --version-name VERSION --cert-sha256 TRUSTED_CERT_SHA256 --apk-sha256 FROZEN_APK_SHA256 --source-commit FULL_COMMIT --out-dir NEW_RECEIPT_DIRECTORY
 ```
 
-It copies a bounded snapshot, checks identity/flags/signature/signer/alignment and
-all eight current native files, and confirms the original hash did not change.
+It copies a bounded snapshot, checks identity, flags, signature, signer,
+alignment and the exact native library inventory, and confirms the original
+hash did not change. It expects 32 baseline libraries across the four ABIs.
+For a candidate that includes the Nym library, pass `--with-nym-native`
+to require `lib/arm64-v8a/libpurl_nym_native.so` as the 33rd library. This verifies
+packaging. The Nym route's runtime qualification is recorded separately under
+[SPEC B-13](../SPEC.md#b-13-shared-viewer-route-and-network-status).
 It retains full manifest-range signature verification and independently checks
 the authenticated API-30 signer using `--min-sdk-version 30 --max-sdk-version 30`.
 Both must match the independently trusted certificate. This refuses rotated keys

@@ -11,6 +11,7 @@ import androidx.appcompat.app.AlertDialog;
 import java.util.function.BooleanSupplier;
 import java.util.function.BiConsumer;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.nym.NymVisitActivity;
 import crypto.crab.app.purl.utils.ViewerDestination;
 import crypto.crab.app.purl.utils.DestinationLabels;
 
@@ -106,11 +107,7 @@ final class ArchiveLinksController {
             return;
         }
         final long token = generation;
-        final String route = activity.getString(policy == NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION ? R.string.archive_route_tor : R.string.archive_route_direct);
-        String confirmation = policy == NativeRouteIdentity.Policy.I2P_ONLY
-                ? activity.getString(R.string.archive_i2p_confirmation, destination,
-                        activity.getString(R.string.i2p_visit_start), activity.getString(R.string.load_page))
-                : activity.getString(R.string.archive_online_confirmation, destination, route);
+        String confirmation = confirmationFor(destination, policy);
         if (classification.kind() == ViewerDestination.Kind.ONION
                 && !crypto.crab.app.purl.tor.TorController.get(activity.getApplicationContext()).hasStarted())
             confirmation += "\n\n" + activity.getString(R.string.onion_route_confirmation_message, destination)
@@ -124,9 +121,7 @@ final class ArchiveLinksController {
         // The exact canonical confirmation stays the message; the template's label and destination well only frame it, and the route glyph is
         // drawn in the margin of its own Route paragraph (no second route row).
         final var content = ViewerPresentation.archiveConfirmation(activity, zorro, messageText, DestinationLabels.destination(activity, destination));
-        ViewerPresentation.styleArchiveMessage(messageText, confirmation, destination, policy == NativeRouteIdentity.Policy.I2P_ONLY
-                ? ViewerPresentation.i2pGlyph(activity, zorro)
-                : ViewerPresentation.routeGlyph(activity, zorro, policy == NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION));
+        ViewerPresentation.styleArchiveMessage(messageText, confirmation, destination, glyphFor(policy, zorro));
         if (classification.kind() == ViewerDestination.Kind.ORDINARY) {
             final var choices = new android.widget.RadioGroup(activity);
             final var direct = new com.google.android.material.radiobutton.MaterialRadioButton(activity);
@@ -134,12 +129,20 @@ final class ArchiveLinksController {
             final var privateRoute = new com.google.android.material.radiobutton.MaterialRadioButton(activity);
             privateRoute.setId(R.id.archive_child_tor); privateRoute.setText(R.string.archive_route_tor);
             choices.addView(direct); choices.addView(privateRoute);
+            if (ArchiveChildRoute.permits(destination, NativeRouteIdentity.Policy.NYM_HTTPS)
+                    && NymVisitActivity.archiveEntryAvailable(activity)) {
+                final var nym = new com.google.android.material.radiobutton.MaterialRadioButton(activity);
+                nym.setId(R.id.archive_child_nym); nym.setText(R.string.nym_route_name);
+                choices.addView(nym);
+            }
             choices.check(policy == NativeRouteIdentity.Policy.DIRECT_HTTP ? direct.getId() : privateRoute.getId());
             choices.setOnCheckedChangeListener((group, id) -> {
-                chosen[0] = id == direct.getId() ? NativeRouteIdentity.Policy.DIRECT_HTTP : NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION;
-                final String chosenRoute = activity.getString(chosen[0] == NativeRouteIdentity.Policy.DIRECT_HTTP ? R.string.archive_route_direct : R.string.archive_route_tor);
-                ViewerPresentation.styleArchiveMessage(messageText, activity.getString(R.string.archive_online_confirmation, destination, chosenRoute), destination,
-                        ViewerPresentation.routeGlyph(activity, zorro, chosen[0] != NativeRouteIdentity.Policy.DIRECT_HTTP));
+                if (id == direct.getId()) chosen[0] = NativeRouteIdentity.Policy.DIRECT_HTTP;
+                else if (id == privateRoute.getId()) chosen[0] = NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION;
+                else if (id == R.id.archive_child_nym) chosen[0] = NativeRouteIdentity.Policy.NYM_HTTPS;
+                else return;
+                ViewerPresentation.styleArchiveMessage(messageText, confirmationFor(destination, chosen[0]),
+                        destination, glyphFor(chosen[0], zorro));
             });
             final var choiceParams = new android.widget.LinearLayout.LayoutParams(-1, -2);
             choiceParams.topMargin = Math.round(8 * activity.getResources().getDisplayMetrics().density);
@@ -152,6 +155,10 @@ final class ArchiveLinksController {
                 .setPositiveButton(R.string.archive_open_online, (source, which) -> {
                     if (source != dialog || token != generation || document != selected || !interactive.getAsBoolean()) return;
                     dismiss(); // Consume authorization before launching; duplicate callbacks are stale.
+                    if (chosen[0] == NativeRouteIdentity.Policy.NYM_HTTPS && !NymVisitActivity.archiveEntryAvailable(activity)) {
+                        Toast.makeText(activity, R.string.nym_start_unavailable, Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     if (ArchiveChildRoute.permits(destination, chosen[0])) open.accept(destination, chosen[0]);
                 })
                 .setNegativeButton(android.R.string.cancel, (source, which) -> { if (source == dialog) dismiss(); })
@@ -167,6 +174,27 @@ final class ArchiveLinksController {
         ViewerPresentation.compactArchiveDecision(dialog, content);
         TextView message = dialog.findViewById(android.R.id.message);
         if (message != null) { message.setTextDirection(View.TEXT_DIRECTION_LTR); message.setTextIsSelectable(true); }
+    }
+
+    private String confirmationFor(String destination, NativeRouteIdentity.Policy policy) {
+        return switch (policy) {
+            case I2P_ONLY -> activity.getString(R.string.archive_i2p_confirmation, destination,
+                    activity.getString(R.string.i2p_visit_start), activity.getString(R.string.load_page));
+            case NYM_HTTPS -> activity.getString(R.string.archive_nym_confirmation, destination,
+                    activity.getString(R.string.nym_start), activity.getString(R.string.nym_load));
+            case DIRECT_HTTP, TOR_HTTP_AND_ONION -> activity.getString(R.string.archive_online_confirmation,
+                    destination, activity.getString(policy == NativeRouteIdentity.Policy.DIRECT_HTTP
+                            ? R.string.archive_route_direct : R.string.archive_route_tor));
+        };
+    }
+
+    private android.graphics.drawable.Drawable glyphFor(NativeRouteIdentity.Policy policy, boolean zorro) {
+        return switch (policy) {
+            case I2P_ONLY -> ViewerPresentation.i2pGlyph(activity, zorro);
+            case NYM_HTTPS -> ViewerPresentation.nymGlyph(activity, zorro);
+            case DIRECT_HTTP, TOR_HTTP_AND_ONION -> ViewerPresentation.routeGlyph(activity, zorro,
+                    policy == NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION);
+        };
     }
 
 }

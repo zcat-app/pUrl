@@ -203,7 +203,7 @@ public final class I2pController {
                 observationTimeoutPosted, observationFailed, nativeCleanupFailed, protocolConflict, tickPosted, runRequested, firstReadySent;
         volatile boolean processAbsent, engineReadyObserved;
         ReadyRoute readyRoute;
-        NativeFormProxyCoordinator.I2pCohort nativeCohort;
+        NativeFormProxyCoordinator.PrivateCohort nativeCohort;
         final IdentityHashMap<WebView, RendererRoute> renderers = new IdentityHashMap<>();
         String runRefusal, observedStage;
         int brokerPort;
@@ -347,7 +347,7 @@ public final class I2pController {
         if (session == null) throw new IOException("I2P owner retired");
         final var renderer = new RendererRoute(value, view, session, callback, visibleOwner, activity);
         value.renderers.put(view, renderer);
-        value.registry.acquireI2p(view, value.nativeCohort, new NativeFormProxyCoordinator.RouteCallback() {
+        value.registry.acquirePrivate(view, value.nativeCohort, new NativeFormProxyCoordinator.RouteCallback() {
             @Override public void acquired(NativeFormProxyCoordinator.RouteLease lease) {
                 if (renderer.retired || value != active || !value.admission.current(visibleOwner, activity)
                         || !value.readyRoute.isCurrent() || !lease.isCurrent()
@@ -984,7 +984,7 @@ public final class I2pController {
         if (state.cause != null) {
             value.prepared = false; value.engineReadyObserved = false;
             if (value.nativeCohort != null) {
-                value.registry.retireI2p(value.nativeCohort); // Revoke before STOP or renderer callbacks.
+                value.registry.retirePrivate(value.nativeCohort); // Revoke before STOP or renderer callbacks.
                 for (final var renderer : new ArrayList<>(value.renderers.values())) {
                     if (renderer.retired) continue;
                     try { renderer.callback.refused(NativeFormProxyCoordinator.Failure.STALE); }
@@ -1115,8 +1115,8 @@ public final class I2pController {
             catch (RuntimeException uncertain) { value.nativeCleanupFailed = true; value.owner.nativeClearFailed(value.cohort); return; }
         }
         if (value.nativeCohort != null) {
-            value.registry.checkI2pRetirement(value.nativeCohort);
-            final var proof = value.registry.releaseI2p(value.owner.epoch(), value.nativeCohort);
+            value.registry.checkPrivateRetirement(value.nativeCohort);
+            final var proof = value.registry.releasePrivate(value.owner.epoch(), value.nativeCohort);
             if (proof != null && proof.matches(value.reservation)) value.owner.nativeCleared(value.cohort);
             else if (value.registry.availability() == NativeFormProxyCoordinator.Availability.QUARANTINED
                     || value.registry.availability() == NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED) {

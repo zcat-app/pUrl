@@ -1,0 +1,26 @@
+[package]
+name = "purl-nym-native"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+nym-client-core = "=1.21.6"
+nym-sdk = "=1.21.6"
+tokio = { version = "=1.52.3", features = ["rt-multi-thread", "sync", "time"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "=0.22.4"
+rustls-platform-verifier = "=0.7.1"
+
+[profile.release]
+opt-level = "s"
+debug = 0
+strip = "debuginfo"
+
+[patch.crates-io]
+nym-sdk = { path = "nym-sdk-1.21.6" }
+nym-socks5-client-core = { path = "nym-socks5-client-core-1.21.6" }

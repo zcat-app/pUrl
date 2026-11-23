@@ -86,8 +86,9 @@ final class NativeRouteRuntime {
                 }, new ThreadPoolExecutor.AbortPolicy());
         worker.allowCoreThreadTimeOut(true);
         return new NativeRouteRuntime(main, worker, (identity, current, closed) -> {
-            if (identity.policy() == NativeRouteIdentity.Policy.I2P_ONLY)
-                throw new IOException("I2P requires authenticated private broker adoption");
+            if (identity.policy() != NativeRouteIdentity.Policy.DIRECT_HTTP
+                    && identity.policy() != NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION)
+                throw new IOException("Private route requires authenticated worker adoption");
             final boolean tor = identity.policy() == NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION;
             return new NativeRouteBroker(tor, current,
                     tor ? NativeRouteConnector.tor(identity.upstream()) : NativeRouteConnector.direct(), closed);
@@ -108,7 +109,9 @@ final class NativeRouteRuntime {
         main.assertMainThread();
         Objects.requireNonNull(identity);
         Objects.requireNonNull(transportCurrent);
-        if (identity.policy() == NativeRouteIdentity.Policy.I2P_ONLY || state != State.EMPTY || inFlight) return false;
+        if ((identity.policy() != NativeRouteIdentity.Policy.DIRECT_HTTP
+                && identity.policy() != NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION)
+                || state != State.EMPTY || inFlight) return false;
         final var starting = new Token(identity, transportCurrent);
         if (!starting.isCurrent()) { failure = Failure.STALE; changed(); return false; }
         token = starting;
@@ -150,7 +153,7 @@ final class NativeRouteRuntime {
     boolean adoptPrivate(NativeRouteIdentity identity, BooleanSupplier current, BooleanSupplier retired) {
         main.assertMainThread();
         Objects.requireNonNull(current); Objects.requireNonNull(retired);
-        if (identity == null || identity.policy() != NativeRouteIdentity.Policy.I2P_ONLY
+        if (identity == null || !identity.ownsPrivateBroker()
                 || state != State.EMPTY || inFlight) return false;
         final var adopted = new Token(identity, current);
         if (!adopted.isCurrent()) return false;

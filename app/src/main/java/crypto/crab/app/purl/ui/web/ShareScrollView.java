@@ -18,6 +18,7 @@ public final class ShareScrollView extends ScrollView {
     private float share = 0.4f;
     private int minimumPx;
     private boolean snap;
+    private boolean collapseWhenEmpty;
 
     public ShareScrollView(Context context) { super(context); }
     public ShareScrollView(Context context, AttributeSet attributes) { super(context, attributes); }
@@ -35,7 +36,18 @@ public final class ShareScrollView extends ScrollView {
         snap = value; requestLayout();
     }
 
+    /** Keep measuring the viewport so a notice can reappear when a child becomes visible. */
+    void setCollapseWhenEmpty(boolean value) {
+        if (value == collapseWhenEmpty) return;
+        collapseWhenEmpty = value;
+        requestLayout();
+    }
+
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
+        if (collapseWhenEmpty && !hasVisibleContent(this)) {
+            super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY));
+            return;
+        }
         final int mode = MeasureSpec.getMode(heightSpec);
         final int offered = MeasureSpec.getSize(heightSpec);
         if (mode != MeasureSpec.UNSPECIFIED && offered > 0) {
@@ -55,6 +67,14 @@ public final class ShareScrollView extends ScrollView {
         }
         // A window that ends on a notice boundary needs no fade over its last line (the always-drawn scrollbar says more follows).
         if (isVerticalFadingEdgeEnabled() == clean) setVerticalFadingEdgeEnabled(!clean);
+    }
+
+    private static boolean hasVisibleContent(View view) {
+        if (view.getVisibility() != View.VISIBLE) return false;
+        if (!(view instanceof ViewGroup group)) return true;
+        for (int i = 0; i < group.getChildCount(); i++)
+            if (hasVisibleContent(group.getChildAt(i))) return true;
+        return false;
     }
 
     /**

@@ -9,10 +9,13 @@
         <TextView android:id="@+id/route_tor_desc" style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="36dp" android:text="@string/design_route_tor_desc" />
         <RadioButton android:id="@+id/route_choice_direct" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="8dp" android:textSize="17sp" android:textColor="@color/b_radio_text" android:buttonTint="@color/b_radio_tint" android:text="@string/archive_route_direct" />
         <TextView android:id="@+id/route_direct_desc" style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="36dp" android:text="@string/design_route_direct_desc" />
+        <RadioButton android:id="@+id/route_choice_nym" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:visibility="gone" android:layout_marginTop="8dp" android:textSize="17sp" android:textColor="@color/b_radio_text" android:buttonTint="@color/b_radio_tint" android:text="@string/nym_route_name" />
+        <TextView android:id="@+id/route_nym_desc" style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:paddingStart="36dp" android:text="@string/nym_route_choice_description" />
       </RadioGroup>
       <TextView android:id="@+id/route_sheet_note" style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/design_route_sheet_note" />
     </LinearLayout>
   </androidx.core.widget.NestedScrollView>
+  <TextView android:id="@+id/route_sheet_open_route" style="@style/B.Text.Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:visibility="gone" />
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:orientation="horizontal" android:gravity="end">
     <com.google.android.material.button.MaterialButton android:id="@+id/route_sheet_cancel" style="@style/B.Btn.Text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@android:string/cancel" />
     <com.google.android.material.button.MaterialButton android:id="@+id/route_sheet_confirm" style="@style/B.Btn.Filled" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@android:string/ok" />

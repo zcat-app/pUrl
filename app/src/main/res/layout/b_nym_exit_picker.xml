@@ -1,0 +1,42 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/b_bg" android:id="@+id/nym_exit_root">
+<androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout android:layout_width="0dp" app:layout_constraintWidth_max="@dimen/b_column_max" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" android:layout_height="wrap_content" android:minHeight="64dp" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false" android:paddingStart="4dp" android:paddingEnd="4dp">
+      <ImageButton style="@style/B.IconBtn" android:id="@+id/nym_exit_back" android:src="@drawable/b_ic_arrow_back" app:tint="@color/b_on_surface_variant" android:contentDescription="@string/back" />
+      <TextView style="@style/B.Text.AppTitle" android:id="@+id/nym_exit_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="@string/nym_exit_title" android:accessibilityHeading="true" />
+        </LinearLayout>
+  </androidx.constraintlayout.widget.ConstraintLayout>
+
+  <androidx.constraintlayout.widget.ConstraintLayout
+      android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+    <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="match_parent"
+        android:paddingStart="@dimen/b_gutter" android:paddingEnd="@dimen/b_gutter"
+        app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent" app:layout_constraintWidth_max="@dimen/b_column_max">
+      <TextView style="@style/B.Text.Secondary" android:id="@+id/nym_exit_scope"
+          android:layout_width="match_parent" android:layout_height="wrap_content"
+          android:layout_marginTop="4dp" android:layout_marginBottom="6dp" />
+      <EditText android:id="@+id/nym_exit_search" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:layout_marginTop="4dp" android:padding="14dp" android:inputType="text|textNoSuggestions" android:importantForAutofill="no" android:imeOptions="actionSearch" android:maxLines="1" android:ellipsize="end" android:hint="@string/nym_exit_search_hint" android:background="@drawable/b_bg_round16_outline" android:drawableStart="@drawable/b_ic_search" android:drawablePadding="12dp" android:drawableTint="@color/b_on_surface_variant" android:textColor="@color/b_on_bg" android:textSize="16sp" android:textColorHint="@color/b_on_surface_variant" />
+      <TextView style="@style/B.Text.Secondary" android:id="@+id/nym_picker_notice"
+          android:layout_width="match_parent" android:layout_height="wrap_content"
+          android:layout_marginTop="8dp" android:accessibilityLiveRegion="polite" android:visibility="gone" />
+      <FrameLayout android:layout_width="match_parent" android:layout_height="0dp"
+          android:layout_weight="1" android:layout_marginTop="12dp">
+        <com.google.android.material.card.MaterialCardView style="@style/B.Card"
+            android:id="@+id/nym_picker_panel" android:layout_width="match_parent"
+            android:layout_height="wrap_content" app:contentPadding="0dp">
+          <ListView android:id="@+id/nym_exit_list"
+              android:layout_width="match_parent" android:layout_height="wrap_content"
+              android:paddingStart="@dimen/b_card_pad" android:paddingEnd="@dimen/b_card_pad"
+              android:choiceMode="singleChoice" android:divider="@null" />
+        </com.google.android.material.card.MaterialCardView>
+        <TextView style="@style/B.Text.Secondary" android:id="@+id/nym_exit_empty"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:accessibilityLiveRegion="polite"
+            android:text="@string/nym_exit_no_matches" android:visibility="gone" />
+      </FrameLayout>
+      <com.google.android.material.button.MaterialButton style="@style/B.Btn.Filled"
+          android:id="@+id/nym_exit_apply" android:layout_width="match_parent"
+          android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_marginBottom="12dp" />
+    </LinearLayout>
+  </androidx.constraintlayout.widget.ConstraintLayout>
+</LinearLayout>

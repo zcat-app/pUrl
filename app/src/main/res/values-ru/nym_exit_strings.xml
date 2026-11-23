@@ -1,0 +1,17 @@
+<resources>
+    <string name="nym_exit_title">Выход Nym</string>
+    <string name="nym_exit_automatic">Автоматически</string>
+    <string name="nym_exit_search_hint">Поиск выходов</string>
+    <string name="nym_exit_no_matches">Подходящих выходов нет</string>
+    <string name="nym_exit_unknown_location">Местоположение неизвестно</string>
+    <string name="nym_exit_unnamed">Выход без названия</string>
+    <string name="nym_exit_id">ID %1$s</string>
+    <string name="nym_exit_summary">Выход · %1$s</string>
+    <string name="nym_exit_default_scope">Для новых сеансов</string>
+    <string name="nym_exit_session_scope">Для этого сеанса</string>
+    <string name="nym_exit_apply">Применить</string>
+    <string name="nym_exit_change">Изменить</string>
+    <string name="nym_exit_change_description">Изменить выход Nym</string>
+    <string name="nym_exit_unavailable">Сохранённый выход недоступен</string>
+    <string name="nym_exit_city_and_id">%1$s · %2$s</string>
+</resources>

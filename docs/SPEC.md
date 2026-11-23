@@ -102,8 +102,9 @@ path may be used, with an in-app direct fallback. The external browser controls
 its own settings and networking.
 
 An explicit app opening control may select Direct or Tor for the next ordinary
-HTTP(S) visit without changing the saved global preference. Label whether a control
-changes the global default or only the next visit. B's global route control retains
+HTTP(S) visit, or Nym for an eligible visit, without changing the saved global
+preference. Label whether a control changes the global default or only the next
+visit. B's global route control retains
 its stated scope; E's Open route sheet is a next-visit choice. A next-visit choice
 creates a separate fixed-route viewer and cannot change an existing viewer's route.
 It starts no route or request until the user completes the existing explicit Open
@@ -151,14 +152,118 @@ ordinary URLs retain the ordinary Direct/Tor preference. The first I2P contract
 does not offer clearnet over I2P or onion over I2P. Saving, copying, cleaning,
 editing, exporting and importing bookmark URLs remain local and start no router.
 
-Each in-app online viewer has a fixed Direct, Tor or I2P route for its lifetime
+Each in-app online viewer has a fixed Direct, Tor, I2P or Nym route for its lifetime
 and recreation. Direct permits ordinary HTTP(S); Tor permits ordinary HTTP(S)
 and supported onion targets; I2P permits only the supported I2P destinations,
-schemes and ports. Refuse wrong-network redirects, resources, forms and
-in-document navigation before their app-controlled connection. Refusal never
+schemes and ports. Nym permits the web destinations defined below. Refuse
+wrong-network redirects, resources, forms and in-document navigation before
+their app-controlled connection. Refusal never
 switches routes, opens an external browser, starts another visit or replays the
 action. A separate explicit app visit can authorize another fixed-route viewer.
 Changing the address or global setting does not change an existing viewer's route.
+
+Nym is an explicit choice for one in-app visit. Each online viewer has exactly
+one fixed route, Direct, Tor, I2P or Nym. Selecting Nym keeps the existing
+Direct/Tor default, ordinary Browser and About dispatch, bookmark records and
+live-transfer route settings. Offer the Nym choice in the in-app Open/Visit
+flow in both skins. Existing default-only entry points keep their current
+dispatch. An explicit Nym choice always targets the in-app viewer.
+Unsupported destinations require a separate user choice of another eligible
+route. Preserve existing required Tor and I2P handling for their destinations.
+
+Admit HTTPS on port 443, including an omitted port, at ordinary public
+web hostnames. Secure WebSockets use the same hostname and port rules.
+At each URL-aware boundary check the scheme, authority, URL user
+information and port. Use the existing local parser and a Nym-specific
+policy for canonical DNS hostnames. Refuse IP literals, single-label
+names, recognized local/private names, and onion and I2P destinations.
+Ordinary credentials entered into a website remain subject to the
+viewer's existing controls.
+
+When the user explicitly selects Nym in Visit or Cleaning for an
+otherwise eligible URL with embedded sign-in information, show the
+canonical destination hostname and offer **Clean**, **Continue** and
+**Cancel**. Keep the embedded information out of the dialog. Recommend
+Clean. **Clean** removes the user information and its authority
+separator, preserves the rest of the URL, and opens a fixed Nym viewer.
+**Continue** opens a fixed Nym viewer with the exact original URL.
+**Cancel** or dismissal ends the opening. Bind the decision to the exact
+supplied URL, selected Nym route and originating screen. A change to
+the URL or route, or recreation of the originating screen, requires
+a fresh decision. Either opening action creates at most one viewer.
+Network work still requires the viewer's separate **Start** and **Load**
+actions. The decision applies only to that viewer's first explicit
+load. B-4 Archive Links and Raw Links keep their existing admission
+and confirmation rules.
+
+Refuse embedded user information wherever pURL receives the URL,
+including in adapter redirects and before a native POST handoff. The
+sole exception is the initial navigation for the exact original link
+confirmed with Continue. Its permission does not carry over to later
+navigations, redirects, subresources or forms. When Android WebView
+handles a native request without exposing its URL to pURL, the provider
+applies its normal URL authentication rules. The Nym form and
+JavaScript confirmations explain that WebView may use embedded sign-in
+information on those requests without another prompt.
+
+At the native policy proxy check the hostname and port and require the
+current Nym generation. For HTTPS and WSS require ordinary platform TLS
+hostname and certificate verification, including refusal of cleartext
+on port 443. Enable a native capability only on providers with evidence
+of valid TLS delivery and applicable same-port downgrade and
+invalid-certificate refusal. Preserve public-address admission, no
+direct fallback, B-13 qualification and B-3 and B-6 through B-8's
+distinction between adapter restrictions and consented native cookie
+and redirect handling.
+
+Before Start, select one destination resolution mode and disclose it. Keep
+that mode and the selected public requester fixed for the generation.
+Require current evidence for the selected mode. Refuse Start if evidence is
+missing. Close admission if the evidence becomes invalid, without changing
+resolution mode or requester within that generation.
+
+For requester-managed destination resolution, pass permitted hostnames
+unresolved to Nym. Before admitting destination
+traffic for each generation, verify that the selected requester is covered by
+evidence of public-address enforcement at the actual destination dial after
+resolution. The evidence may cover an individual requester or a class subject
+to a verified common policy. A change in requester or invalidation of that
+evidence closes admission until the selected requester qualifies. Verify
+requester changes and disallowed resolved addresses, including changed and mixed
+answers, without using phone-side destination DNS. Local syntax establishes
+neither requester behavior nor reachability. If the required enforcement
+cannot be established, the Nym route stays unavailable.
+
+This option applies only to the public HTTPS and WSS destinations already
+admitted by B-1. Onion addresses still require Tor, and I2P destinations
+still require I2P. For a Nym generation using pURL-managed destination
+resolution, send its destination queries through the same current Nym
+generation to an explicitly identified, authenticated resolver. Begin
+those queries only after explicit Load. Bootstrap the resolver through the
+same Nym generation at a separately validated public numeric address and
+authenticate its declared name. Disclose the resolver and its visibility of
+destination DNS queries before Start. Use no phone-side resolver for these
+destination queries. Keep the URL hostname and Android hostname and
+certificate verification for each HTTPS or WSS request.
+
+For each new connection attempt, including retries and redirects requiring
+a new connection, send only an exact validated numeric address and port
+for the request's canonical hostname, from a current authenticated answer.
+Refuse disallowed, mixed public and nonpublic, or otherwise unproved answers.
+Recheck authority before dispatch. End admission when the original worker,
+lease, or resolution authority becomes stale. Verify the exact encoded
+target and corresponding socket dial in a controlled requester for each
+enabled address family. The selected public requester is trusted to honor
+the numeric target. This mode does not attest the actual socket dial in
+the public deployment. Qualify the HTTP adapter and each enabled native
+capability separately under the existing URL and provider rules.
+
+Before starting a Nym visit, show the exact destination, the fixed Nym route,
+the foreground and unmetered conditions, and the DNS and data-use limitations.
+Dismissing the confirmation before Start starts neither the worker nor a
+destination request. Confirm the route explicitly before Start. After Start
+establishes readiness, an explicit Load authorizes a fresh GET. Preserve this
+distinction on retry.
 
 ### B-2 No direct fallback from Tor
 
@@ -230,6 +335,43 @@ Do not claim complete anonymity, all-process offline behavior, an isolated brows
 profile or exceptional security. A failed required path blocks exposure; disclosure
 alone cannot convert a failed routing requirement into success.
 
+Use one embedded Nym generation in a private pURL worker for one foreground
+viewer. Start requires a currently validated, unmetered app-default network.
+If Android reports a VPN, apply the same eligibility and ownership checks
+to the app's effective network. pURL leaves the user's VPN and system network
+settings under their existing owners. An ephemeral identity belongs to the
+generation. If a public requester or usable access is unavailable, show a
+visible failure and allow an explicit retry after retirement.
+
+Require the original worker's successful SOCKS listener bind and continuing
+listener authority before sending destination traffic. Both the HTTP adapter
+and native browser TCP presented to the policy proxy use that exact current
+generation. The viewer also needs its matching native proxy lease. Close
+admission when original authority is absent, stale or lost. A conflicting
+viewer waits or fails visibly while the prior renderer and its lease retire.
+Failed proxy clearing retains its quarantine. Refusal or failure cannot switch
+routes, launch an external browser, or replay a request.
+
+Stop Nym, startup cancellation, closing the viewer, genuine app backgrounding,
+configuration recreation including rotation, loss or replacement of the
+captured default network, loss of its required capabilities and owner loss
+close admission and request retirement. An in-app dialog or transient Activity
+pause by itself does not establish owner loss or backgrounding. Cancel the
+original work and release its native lease only after renderer destruction.
+The worker handles parent death, including
+abandoned startup. Verify retirement of the original worker and resources
+before admitting a successor. Startup and retirement are bounded and visibly
+interruptible. Set and verify finite connection and response limits before
+enabling the route. Explain failure or an unproved retirement and leave the
+route unavailable. The recreated logical viewer can retain its URL and Nym
+choice and its existing B-3 consent decisions. A new logical viewer requires
+its own consents. No recreated viewer inherits authority from the retired Nym
+generation. Reopening, returning to the foreground, regaining a network and
+process restart never start Nym or load a page automatically. Recovery requires
+an explicit new Start and Load. Verify recreation during startup and after
+Ready, including restored same-viewer consent, a fresh viewer's consent and
+the absence of replay.
+
 ### B-3 Viewer controls
 
 The in-app viewer must honor the selected JavaScript and Safe Browsing settings.
@@ -286,6 +428,15 @@ exception or trust derived from a local name mapping is allowed. If the supporte
 HTTPS path cannot be validated, it remains unavailable with visible explanation;
 HTTP success must not be reported as completion of the full HTTP(S) goal.
 
+Apply the existing B-3 controls and B-6 through B-8 request and redirect
+rules to Nym. Begin with scripts off. Enabling scripts requires the same
+informed per-viewer decision and document-start WebRTC removal required for
+I2P. If removal is unavailable, keep scripts off and explain the reason.
+Preserve the existing Safe Browsing setting, debugger, capture refusal,
+request inspector, redirect controls and separately confirmed scripts-off
+native forms. Native forms must use the current Nym generation and lease.
+Starting the route, granting consent or retrying never reloads or resends.
+
 ### B-4 URL and archive entry modes
 
 Opening the viewer with a URL selects browsing. Opening it without a URL selects
@@ -319,8 +470,9 @@ Label that and show Open online? with the resolved exact URL, confirmed route,
 Open online and Cancel. Freeze the archive's ordinary Direct/Tor preference from
 its viewer session, independently of source metadata or any child route. An explicit
 Open online? confirmation may select Direct or Tor for an ordinary HTTP(S)
-destination, initially showing the parent's frozen preference. The choice authorizes
-only a fresh separate online child with that fixed route. It changes neither the
+destination, or Nym for an eligible destination, initially showing the parent's
+frozen preference. The choice authorizes only a fresh separate online child with
+that fixed route. It changes neither the
 saved global preference, the offline parent's policy nor an existing child's route.
 Required parent/renderer/reader retirement barriers complete before the selected
 child launches. Opening or cancelling the chooser starts no router or request.
@@ -346,8 +498,9 @@ Preserve exact archive bytes and existing formats; save no historical browsing
 settings or consent for this feature and do not automatically Keep an export.
 
 Show destination categories on native Links entries using each resolved URL's
-actual parsed hostname. Web follows the frozen ordinary preference, Onion requires
-Tor and supported I2P requires its fixed viewer. Before starting a required engine,
+actual parsed hostname. Web initially follows the frozen ordinary preference and
+allows explicit Nym selection for an eligible link. Onion requires Tor and supported
+I2P requires its fixed viewer. Before starting a required engine,
 use B-1/B-12's confirmation and current admission, naming and consent flow.
 Listing, selection, cancellation and offline reopening start no router or request.
 
@@ -414,6 +567,27 @@ ordinary browsing cookies. The URL fragment is not part of the HTTP request, but
 may be available to scripts allowed in the browsing viewer. Confirmation is not
 a safety or anonymity claim.
 
+An eligible web link in an offline archive, including a Raw saved page, may
+select Nym explicitly in the existing Open online confirmation. The initial
+choice follows the parent's frozen Direct/Tor preference. The exact destination
+and chosen route authorize one separate child after the existing parent
+retirement checks. The child still requires Nym Start and Load. Listing links,
+opening or cancelling confirmation, importing or reopening the snapshot and
+returning from the child are local operations. After child failure or retirement,
+offer explicit local recovery of the exact original bytes while the parent
+retains its snapshot authority. If an ordinary import lost its process-local
+receipt, offer Import again under B-4. Preserve the existing ownership rules for
+kept Raw items. Neither recovery path automatically reopens a provider, starts
+Nym or replays the visit. Verify recovery with a retained receipt separately
+from recovery after parent-process loss.
+
+Saving a Nym page follows the existing B-4 capture and export rules. Capture
+requires the original active page and route. Once local capture completes,
+explicitly requested export uses the same owned bytes across document-picker
+handoffs. Offline source categories continue to describe the destination.
+Enable Nym capture/export and Nym archive-child visits only after their
+respective ownership, retirement and offline roundtrip checks pass.
+
 ### B-5 Routine network logging
 
 Routine diagnostics from pURL's HTTP clients and viewer must not write full URLs,
@@ -425,6 +599,10 @@ This covers normal supported browsing and application request-failure paths. It 
 not a guarantee of browser-wide log silence: page console output, WebView/OS
 logging, and dependency diagnostics for malformed JavaScript bridge input remain
 outside the verified boundary. See the [viewer design](design/browsing.md).
+
+These diagnostic restrictions apply to routine Nym startup, request and
+failure paths in both the main app and Nym worker in debug and release.
+Preserve the existing in-app inspection surface.
 
 ### B-5a Console copy
 
@@ -899,7 +1077,7 @@ scanner admission, remain independent; this amendment does not enable them or wa
 
 ### B-13 Shared viewer route and network status
 
-Every in-app online viewer names its fixed selected route — Direct, Tor or I2P — with accessible text and symbols. This is a status display, not a route switch: changing preferences does not mutate an existing viewer's route. Explain Direct as “pURL is not using Tor or I2P for this viewer”; an external system VPN may still apply. External-browser visits remain outside this viewer status and pURL's traffic controls.
+Every in-app online viewer names its fixed selected route — Direct, Tor, I2P or Nym — with accessible text and symbols. This is a status display, not a route switch: changing preferences does not mutate an existing viewer's route. Explain that a Direct viewer uses the app’s ordinary network route, which may include a system VPN. External-browser visits remain outside this viewer status and pURL's traffic controls.
 
 **Direct / clearnet presentation.** The compact Direct display has three checks: **VPN**, **DNS leak**, and **WebRTC leak**, each with a short text result and distinct accessible symbol. VPN is a passive Android observation; DNS leak and WebRTC leak initially both show **Not tested**. Do not present a combined green “Protected” result or a shield implying that these checks establish safety or anonymity. The collapsed Direct UI has no routine connection/bootstrap steps or Preparing/Ready/Ending sequence. Details may explain existing route admission, without creating a new readiness state machine or a mandatory Prepare step for ordinary Direct visits.
 
@@ -924,6 +1102,37 @@ Active DNS or WebRTC tests are separate capabilities, unavailable until explicit
 A future result identifies only the actually exercised route/mechanism, timestamp and applicable route/network generation. Network/VPN/route change marks it stale. A blocked or unexercised mechanism, including a script-disabled or candidate-free WebRTC attempt, yields Inconclusive or Unavailable as applicable, not “No leaks”. Address equality or VPN presence alone does not identify DNS handling or WebRTC transport coverage. No result claims leak freedom for all pURL/WebView mechanisms, the VPN, other apps or the device.
 
 **Enablement.** Require controlled presentation checks for Direct's three initial results and absence of routine stages, visible Direct lease refusal, truthful Tor/I2P observed stages, stale callbacks/network replacement, VPN/non-VPN/no-default/unknown states, absent test mechanisms, localized/large-text accessible controls, page failure with a ready route, I2P retirement ambiguity and Tor viewer closure while its service stays alive. The display consumes existing authoritative route/engine state; it cannot grant admission or own a second readiness state machine. UI checks establish no VPN traffic coverage, DNS containment or WebRTC leak guarantee. Active-test feasibility and validation remain separately gated.
+
+Show Nym and its observed state using the existing route and separate page
+status rules. Ready requires the present viewer's matching native lease and
+original verified Nym generation. Show actual refusal and retirement state.
+Show unavailable when qualification for the selected B-1 resolution mode
+is missing and blocked when worker termination or proxy retirement is
+unconfirmed. For pURL-managed resolution, identify the resolver and disclose
+that the public requester is trusted to honor the numeric target. Keep the
+existing DNS-hint and other platform-traffic limitations visible.
+Closing the viewer requests retirement. Report completion after its resources
+and required proxy barriers retire.
+
+Before Start and in route details, explain that Nym can use data while a page
+is idle, that browser DNS hints have used the system resolver in the prototype,
+and that routing of Safe Browsing and other platform traffic has not been
+established. Preserve the passive VPN observation and the Not tested status
+for live DNS/WebRTC checks. A ready route or successful page does not establish
+complete DNS containment or anonymity. pURL never changes other apps'
+ordinary routing. The tested SDK's local listener permits deliberate use by
+a peer app. Exclusive listener access is outside this first-release promise.
+
+Enable Nym initially on verified ARM64 release configurations. Preserve pURL's
+current minimum Android version and ABI support for the other routes and local
+features. On unverified configurations, show Nym as unavailable and keep all
+other eligible routes available. Qualify the ordinary release build on the
+selected Android, page-size and WebView configurations before enabling Nym
+there. Require integrated adapter/native traffic, refusal, stop/recovery,
+cross-process logging and compatibility evidence. Preserve the accepted
+scripts, forms, debugger and archive behavior at their respective milestones.
+Publish scoped DNS and idle-data observations and the measured battery cost
+or its unavailability. Missing required route evidence prevents exposure.
 
 ## Saved data and presentation
 

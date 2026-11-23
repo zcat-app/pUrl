@@ -20,7 +20,9 @@ import java.lang.reflect.Field;
 import java.util.concurrent.atomic.AtomicReference;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ui.web.ViewerPresentation;
 import crypto.crab.app.purl.ui.web.WebActivity;
+import crypto.crab.app.purl.utils.Appearance;
 import crypto.crab.app.purl.utils.RequestUtils;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
@@ -173,12 +175,7 @@ public final class I2pVisitActivityTest {
                 assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
                 assertFalse(activity.findViewById(R.id.i2p_visit_cancel).isEnabled());
                 assertFalse(activity.findViewById(R.id.i2p_visit_stop).isEnabled());
-                // Status omits its decorative glyph; at large text Clear combines route and page facts.
-                String expectedStatus = activity.getString(R.string.i2p_visit_not_started).substring(2);
-                if (activity.presentation().skin() == crypto.crab.app.purl.utils.Appearance.Skin.CLEAR
-                        && activity.getResources().getConfiguration().fontScale >= 1.5f)
-                    expectedStatus += " · " + activity.getString(R.string.viewer_page_not_loaded).substring(2);
-                assertEquals(expectedStatus, ((TextView) activity.findViewById(R.id.viewer_route_summary)).getText().toString());
+                assertUnloadedRouteStatus(activity, R.string.i2p_visit_not_started);
             });
             scenario.recreate();
             BoundedActivityAction.onActivity(scenario, activity -> {
@@ -277,7 +274,7 @@ public final class I2pVisitActivityTest {
             assertTrue("Local naming refusal completes", finished.get());
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertSame(before.get(), active()); assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
-                assertEquals(activity.getString(R.string.i2p_visit_blocked), ((TextView) activity.findViewById(R.id.viewer_route_summary)).getText().toString());
+                assertUnloadedRouteStatus(activity, R.string.i2p_visit_blocked);
                 assertFalse(((TextView) activity.findViewById(R.id.viewer_route_reason)).getText().toString().isEmpty());
             });
         }
@@ -343,8 +340,7 @@ public final class I2pVisitActivityTest {
                 } while (SystemClock.elapsedRealtime() < namingDeadline);
                 assertTrue("Local naming admission completes", namingFinished.get());
                 BoundedActivityAction.onActivity(scenario, activity -> {
-                    assertEquals(activity.getString(R.string.i2p_visit_blocked),
-                            ((TextView) activity.findViewById(R.id.viewer_route_summary)).getText().toString());
+                    assertUnloadedRouteStatus(activity, R.string.i2p_visit_blocked);
                     assertSame(preparation.get(), active()); assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
                 });
                 assertFalse("Inherited start/resume/recreation never starts actual Tor", started.getBoolean(controller));
@@ -369,8 +365,7 @@ public final class I2pVisitActivityTest {
                 assertSame(before.get(), active());
                 assertEquals("0", ((TextView) activity.findViewById(R.id.request_counter_value)).getText().toString());
                 assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
-                assertEquals(activity.getString(R.string.i2p_visit_not_started),
-                        ((TextView) activity.findViewById(R.id.viewer_route_summary)).getText().toString());
+                assertUnloadedRouteStatus(activity, R.string.i2p_visit_not_started);
             });
             scenario.recreate();
             BoundedActivityAction.onActivity(scenario, activity -> {
@@ -381,6 +376,17 @@ public final class I2pVisitActivityTest {
             });
         }
     }
+    private static void assertUnloadedRouteStatus(I2pVisitActivity activity, int status) {
+        // These status resources lead with a decorative glyph drawn separately by the presenter.
+        String expected = activity.getString(status).substring(2);
+        if (activity.presentation().skin() == Appearance.Skin.CLEAR
+                && activity.getResources().getConfiguration().fontScale >= ViewerPresentation.LARGEST_TEXT) {
+            expected += " · " + activity.getString(R.string.viewer_page_not_loaded).substring(2);
+        }
+        final TextView label = activity.findViewById(R.id.viewer_route_summary);
+        assertEquals(expected, label.getText().toString());
+    }
+
     @Test public void i2pDetailsUsesSharedToggleWithoutAnotherRouteStrip() {
         try (final var scenario = launch(); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
             BoundedActivityAction.onActivity(scenario, activity -> {

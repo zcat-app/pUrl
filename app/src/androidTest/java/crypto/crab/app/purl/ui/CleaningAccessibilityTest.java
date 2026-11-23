@@ -204,13 +204,9 @@ public class CleaningAccessibilityTest {
             prepareRow(scenario, 0);
             touch(scenario, activity -> parameterAction(activity, 0), true); awaitOutput(scenario, BASE + "?a=1");
             touch(scenario, activity -> activity.findViewById(R.id.action_preview), false);
-            if (read(scenario, activity -> activity.presentation().skin() == crypto.crab.app.purl.utils.Appearance.Skin.ZORRO
-                    && activity.getResources().getConfiguration().screenWidthDp < 600)) {
-                // The designed next-visit sheet needs a separate explicit confirmation; creating
-                // or inspecting the sheet is not permission to launch a viewer.
-                try (final var target = new NodeHandle(node(context.getResources().getResourceName(R.id.route_sheet_confirm), true))) {
-                    assertTrue(target.node.performAction(AccessibilityNodeInfo.ACTION_CLICK));
-                }
+            // The in-app chooser requires explicit confirmation in both skins.
+            try (final var target = new NodeHandle(node(context.getResources().getResourceName(R.id.route_sheet_confirm), true))) {
+                assertTrue(target.node.performAction(AccessibilityNodeInfo.ACTION_CLICK));
             }
             await(() -> captured.get() != null, "Preview explicit intent");
             assertEquals(BASE + "?a=1", captured.getAndSet(null).getStringExtra(URL_TO_LOAD_IN_WEBVIEW));

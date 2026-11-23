@@ -1,0 +1,18 @@
+<resources>
+    <string name="nym_mixnet_title">Nym Mixnet</string>
+    <string name="nym_mixnet_defaults">Výchozí vstup a výstup</string>
+    <string name="nym_mixnet_intro">Vstup je místo, kde se pURL připojí k síti Nym. Výstup je místo, odkud provoz pokračuje k webu.</string>
+    <string name="nym_mixnet_entry">Vstup</string>
+    <string name="nym_mixnet_exit">Výstup</string>
+    <string name="nym_entry_title">Vstup do sítě Nym</string>
+    <string name="nym_entry_search_hint">Hledat vstupy</string>
+    <string name="nym_entry_no_matches">Žádné odpovídající vstupy</string>
+    <string name="nym_entry_change_description">Změnit vstup do sítě Nym</string>
+    <string name="nym_entry_loading">Načítání vstupů…</string>
+    <string name="nym_entry_load_failed">Vstupy se nepodařilo načíst.</string>
+    <string name="nym_entry_empty">Žádné dostupné vstupy.</string>
+    <string name="nym_entry_unavailable">Zvolený vstup do sítě Nym není dostupný.</string>
+    <string name="nym_entry_gateway">Brána</string>
+    <string name="nym_entry_unnamed">Vstup bez názvu</string>
+    <string name="nym_entry_summary">Vstup · %1$s</string>
+</resources>

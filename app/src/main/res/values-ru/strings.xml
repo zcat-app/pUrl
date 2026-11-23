@@ -548,7 +548,7 @@ sear
     <!-- P-052: observational viewer network and main-page presentation. -->
     <string name="viewer_route_direct">◎ Напрямую</string>
     <string name="viewer_tor_connecting">◌ Tor: Подключение</string>
-    <string name="viewer_tor_preparing">◌ Tor: Подготовка маршрута просмотра</string>
+    <string name="viewer_tor_preparing">◌ Tor · Подготовка</string>
     <string name="viewer_tor_ready">✓ Tor: Готов</string>
     <string name="viewer_tor_retiring">↻ Tor: Завершение маршрута просмотра</string>
     <string name="viewer_tor_blocked">! Tor: Заблокирован</string>

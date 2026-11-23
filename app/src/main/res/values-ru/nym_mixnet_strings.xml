@@ -1,0 +1,18 @@
+<resources>
+    <string name="nym_mixnet_title">Nym Mixnet</string>
+    <string name="nym_mixnet_defaults">Вход и выход по умолчанию</string>
+    <string name="nym_mixnet_intro">Вход — узел, через который pURL подключается к Nym. Через выход трафик покидает Nym и идёт к сайту.</string>
+    <string name="nym_mixnet_entry">Вход</string>
+    <string name="nym_mixnet_exit">Выход</string>
+    <string name="nym_entry_title">Вход в Nym</string>
+    <string name="nym_entry_search_hint">Поиск входов</string>
+    <string name="nym_entry_no_matches">Подходящих входов нет</string>
+    <string name="nym_entry_change_description">Изменить вход в Nym</string>
+    <string name="nym_entry_loading">Загрузка входов…</string>
+    <string name="nym_entry_load_failed">Не удалось загрузить входы.</string>
+    <string name="nym_entry_empty">Нет доступных входов.</string>
+    <string name="nym_entry_unavailable">Выбранный вход в Nym недоступен.</string>
+    <string name="nym_entry_gateway">Шлюз</string>
+    <string name="nym_entry_unnamed">Вход без названия</string>
+    <string name="nym_entry_summary">Вход · %1$s</string>
+</resources>

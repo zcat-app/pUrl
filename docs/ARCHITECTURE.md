@@ -219,7 +219,9 @@ and may be absent in a fresh clone. The product-background links illustrate the 
 | "Private library": import/selection/review, Keep/Delete, explicit Send live/Receive live, code/offer/Cancel and opaque warned Save | `PrivateLibraryActivity` |
 | "Sharing servers": Official Magic Wormhole servers / Custom servers, mailbox WSS URL, file-relay host/port, canonical pair, Save / Restore | `SharingServersActivity` |
 | "I2P trusted names": local names, Add / Replace / Delete and exact confirmations | `I2pNamesActivity` |
-| "Settings": Protect screen content / TOR / JavaScript / Safe Browsing switches + Sharing servers + I2P trusted names + four language flags | `SettingsActivity` |
+| "Mixnet Settings": saved Entry and Exit choices | `NymMixnetSettingsActivity` |
+| Nym viewer: explicit Start and Load, Preview and Debug Info, Tools and Network | `NymVisitActivity` |
+| "Settings": Protect screen content / TOR / JavaScript / Safe Browsing switches + Sharing servers + I2P trusted names + Mixnet Settings + four language flags | `SettingsActivity` |
 
 Notes the screenshots make concrete: `MainActivity`'s OPEN ARCHIVE launches the *same* `WebActivity`
 in import mode, showing an upload drop-zone instead of a page. Archive export goes through the
@@ -307,8 +309,28 @@ establish DNS/Safe Browsing containment.
   Native broker CONNECT and adapter redirect admission
   check destination/route before connection. Failure never authorizes Direct fallback.
   Providers without required native proxy support cannot open an online in-app
-  viewer. The domain-only network-security configuration permits onion HTTP while
-  retaining the measured ordinary defaults on API26 and API36.
+  viewer. The domain-only network-security configuration permits HTTP for onion
+  and I2P with their applicable route policies. It also carries five exact public
+  host exceptions for the Nym SDK's directory certificate-revocation lookups.
+  These public exceptions exclude subdomains and leave the default Android policy
+  in effect for other public hosts.
+- **Nym viewer (P-063).** An explicit Visit or viewer route choice opens
+  `NymVisitActivity` with one fixed Nym route. `NymVisitController` owns one
+  confirmed Start and watches its original default network. A private
+  `NymWorkerService` owns the embedded SDK and its proved listener and broker.
+  An unarmed renderer holds no destination authority. The separate explicit
+  Load activates the original route and matching renderer lease after the
+  worker acknowledgement. A transient pause drops an interrupted navigation
+  while the session remains Ready. Actual Stop, backgrounding, configuration
+  recreation and network loss revoke admission and retire the original worker
+  and renderer. A later visit requires explicit actions.
+  The Nym destination relay accepts TLS openings on the admitted public
+  host and port. WebView and OkHttp still verify the server name and certificate.
+  SDK certificate-revocation fetches operate independently of the viewer broker.
+  The ordinary release registry currently admits only a non-debuggable ARM64
+  API 34 process with 4 KiB pages and Google WebView version code 810305003,
+  with the shipped Nym library present. See [P-063](plan/tickets/P-063-nym-viewer-integration.md)
+  for the exact measured configuration, capability gates and platform limits.
 - **Renderer lifetime (P-049).** Each actual WebView owns fresh matcher, request
   scope, retained redirects, cookie notices, route lease and snapshot readers.
   Retirement cancels work and blocks/stops the view before actual destruction;

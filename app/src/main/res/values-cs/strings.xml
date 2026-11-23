@@ -550,7 +550,7 @@
     <!-- P-052: observational viewer network and main-page presentation. -->
     <string name="viewer_route_direct">◎ Přímo</string>
     <string name="viewer_tor_connecting">◌ Tor: Připojování</string>
-    <string name="viewer_tor_preparing">◌ Tor: Příprava trasy prohlížeče</string>
+    <string name="viewer_tor_preparing">◌ Tor · Příprava</string>
     <string name="viewer_tor_ready">✓ Tor: Připraveno</string>
     <string name="viewer_tor_retiring">↻ Tor: Ukončování trasy prohlížeče</string>
     <string name="viewer_tor_blocked">! Tor: Blokováno</string>

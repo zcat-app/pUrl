@@ -1,0 +1,17 @@
+<resources>
+    <string name="nym_exit_title">Nym exit</string>
+    <string name="nym_exit_automatic">Automatic</string>
+    <string name="nym_exit_search_hint">Search exits</string>
+    <string name="nym_exit_no_matches">No matching exits</string>
+    <string name="nym_exit_unknown_location">Location unknown</string>
+    <string name="nym_exit_unnamed">Unnamed exit</string>
+    <string name="nym_exit_id">ID %1$s</string>
+    <string name="nym_exit_summary">Exit · %1$s</string>
+    <string name="nym_exit_default_scope">Used for new sessions</string>
+    <string name="nym_exit_session_scope">For this session</string>
+    <string name="nym_exit_apply">Apply</string>
+    <string name="nym_exit_change">Change</string>
+    <string name="nym_exit_change_description">Change Nym exit</string>
+    <string name="nym_exit_unavailable">Saved exit unavailable</string>
+    <string name="nym_exit_city_and_id">%1$s · %2$s</string>
+</resources>

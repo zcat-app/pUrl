@@ -1,0 +1,10 @@
+<resources>
+    <string name="probe_name">pURL Nym probe</string>
+    <string name="phone_title">Nym phone test</string>
+    <string name="phone_caption">Temporary diagnostic</string>
+    <string name="phone_initial">Preparing the test…</string>
+    <string name="phone_instruction">Keep this screen open. Wi-Fi and VPN changes will be requested separately.</string>
+    <string name="phone_wait_network">Wi-Fi lost. Waiting for Wi-Fi to return. The test will not reload a page automatically.</string>
+    <string name="phone_measurement">Measuring traffic and battery counters</string>
+    <string name="phone_done">Measurement complete. You can reconnect the USB cable.</string>
+</resources>

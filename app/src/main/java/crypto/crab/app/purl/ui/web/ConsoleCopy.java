@@ -10,6 +10,7 @@ import android.widget.Toast;
 
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 import crypto.crab.app.purl.R;
 
@@ -89,11 +90,15 @@ final class ConsoleCopy {
 
     /** Wires the existing console button: enabled state follows the rows, a tap runs {@link #copy} once and reports the outcome. */
     static void bind(View button, List<WebConsoleItem> rows, BooleanSupplier contextValid, ClipSink sink) {
+        bind(button, () -> rows, contextValid, sink);
+    }
+
+    static void bind(View button, Supplier<List<WebConsoleItem>> displayedRows, BooleanSupplier contextValid, ClipSink sink) {
         if (button == null) return;
         button.setOnClickListener(v -> {
             if (!contextValid.getAsBoolean()) return; // no clipboard call and no message without a valid context
             final Context context = v.getContext();
-            final Outcome outcome = copy(rows, context.getString(R.string.console_copy_clip_label), Build.VERSION.SDK_INT, sink);
+            final Outcome outcome = copy(displayedRows.get(), context.getString(R.string.console_copy_clip_label), Build.VERSION.SDK_INT, sink);
             final int message = switch (outcome) {
                 case COPIED -> R.string.console_copied;
                 case TOO_LONG -> R.string.console_copy_too_long;
@@ -102,7 +107,7 @@ final class ConsoleCopy {
             };
             Toast.makeText(context, message, Toast.LENGTH_LONG).show();
         });
-        refresh(button, rows);
+        refresh(button, displayedRows.get());
     }
 
     /** Enabled exactly while at least one row exists; the console's own empty text states the reason. */

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nym_confirm_start">Destino: %1$s\n%2$s</string>
+    <string name="nym_requester_resolution_details">Tras elegir Cargar, el nodo de salida público de Nym seleccionado resuelve los nombres de destino.</string>
+    <string name="nym_managed_resolution_details">Tras elegir Cargar, pURL envía consultas DNS por Nym a %1$s. Ese resolvedor puede ver los nombres de destino. pURL comprueba las direcciones devueltas y confía en que el nodo de salida público de Nym se conecte a la dirección elegida.</string>
+    <string name="nym_route_details">Esta visita usa Nym mientras el visor está en primer plano y la red está validada y sin medición. Nym puede consumir datos en reposo. En el prototipo, las sugerencias DNS del navegador usaron el resolvedor del sistema. Falta verificar el enrutamiento de Navegación segura y del resto del tráfico de la plataforma. Otra aplicación puede usar deliberadamente el puerto local de Nym.</string>
+    <string name="nym_start">Iniciar Nym</string>
+    <string name="nym_load">Cargar página</string>
+    <string name="nym_stop">Detener Nym</string>
+    <string name="nym_requester_unavailable">Nym no está disponible. Se requiere un nodo de salida público verificado.</string>
+    <string name="nym_destination_unavailable">Nym requiere una dirección HTTPS en el puerto 443 con un nombre de host público.</string>
+    <string name="nym_start_unavailable">Nym no está disponible para esta visita.</string>
+    <string name="nym_not_started">Nym está desactivado para esta visita.</string>
+    <string name="nym_starting">Iniciando Nym…</string>
+    <string name="nym_preparing">Nym · Preparando</string>
+    <string name="nym_ready">Nym está listo.</string>
+    <string name="nym_stopping">Deteniendo Nym…</string>
+    <string name="nym_stopped">Nym se ha detenido.</string>
+    <string name="nym_retirement_unproved">Nym está bloqueado. Es posible que la sesión anterior aún se esté cerrando.</string>
+    <string name="nym_open">Abrir con Nym</string>
+    <string name="nym_start_timeout">Se agotó el tiempo de inicio de Nym.</string>
+    <string name="nym_load_timeout">Se agotó el tiempo de carga mediante Nym.</string>
+    <string name="nym_route_lost">Se perdió la conexión con Nym.</string>
+    <string name="nym_route_choice_description">Nym para esta visita. Requiere una dirección HTTPS pública.</string>
+    <string name="nym_javascript_warning_title">JavaScript con Nym</string>
+    <string name="nym_javascript_warning">JavaScript puede revelar datos identificativos y otras rutas de red del navegador o del sistema. Recomendamos dejarlo desactivado. La elección solo se aplica a este visor. Los scripts esperan a que la ruta Nym esté lista y se elimine WebRTC al iniciar el documento. Sigue sin verificarse el enrutamiento de las sugerencias DNS del sistema y de Navegación segura. Cuando WebView gestiona una solicitud por su cuenta, puede usar los datos de inicio de sesión del enlace sin volver a preguntar.</string>
+    <string name="nym_javascript_unverified">JavaScript permanece desactivado en Nym hasta que se verifiquen las solicitudes nativas del navegador en este WebView.</string>
+    <string name="nym_javascript_reduced_protection">JavaScript está activado en este visor Nym. Los sitios aún pueden recopilar datos identificativos.</string>
+    <string name="nym_javascript_next_document">JavaScript se ejecutará en la próxima página que cargues explícitamente a través de Nym. La página actual mantiene los scripts desactivados.</string>
+    <string name="nym_javascript_off_notice">JavaScript está desactivado en este visor Nym (recomendado).</string>
+    <string name="nym_sign_in_title">¿Abrir este enlace?</string>
+    <string name="nym_sign_in_clean">Limpiar</string>
+    <string name="nym_sign_in_continue">Continuar</string>
+    <string name="nym_sign_in_message">El enlace contiene datos de acceso.</string>
+    <string name="nym_sign_in_password">Los datos de acceso incluyen una contraseña.</string>
+    <string name="nym_sign_in_actions">Elige «%1$s» para quitarlos o «%2$s» para conservarlos.</string>
+    <string name="nym_sign_in_clean_detail">Quitar los datos de acceso (recomendado).</string>
+    <string name="nym_sign_in_continue_detail">Abrir el enlace original con los datos de acceso.</string>
+    <string name="nym_sign_in_cancel_detail">Dejar el enlace cerrado.</string>
+    <string name="nym_native_sign_in_disclosure">Cuando WebView gestiona una solicitud por su cuenta, puede usar los datos de inicio de sesión del enlace sin volver a preguntar.</string>
+    <string name="nym_javascript_network_risk">JavaScript con Nym puede revelar datos identificativos.</string>
+    <string name="nym_script_help_state">JavaScript está desactivado. Recomendamos dejarlo así.</string>
+    <string name="nym_script_help_action">Si el sitio lo necesita, pulsa el botón «%1$s» en el visor.</string>
+    <string name="nym_script_help_details">Un sitio puede usar JavaScript para abrir un menú o comprobar un formulario antes de que lo envíes.\n\nUn sitio malicioso puede usar JavaScript para recopilar datos de tu dispositivo y reconocerte en distintas visitas.\n\nCon JavaScript activado, pURL puede mostrar los datos enviados en las solicitudes compatibles.\n\nEn algunas solicitudes, Android puede usar los datos de inicio de sesión de un enlace sin volver a preguntar.\n\nTu elección solo se aplica a este visor. Los scripts pueden ejecutarse en la próxima página que cargues a través de Nym. Es posible que las videollamadas que usan WebRTC no funcionen en este visor.</string>
+</resources>

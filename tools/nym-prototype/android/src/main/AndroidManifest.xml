@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <application android:allowBackup="false" android:usesCleartextTraffic="false">
+        <activity android:name=".NymPhoneActivity" android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="@string/probe_name" />
+        <service android:name=".NymLifecycleService" android:exported="false"
+            android:process=":nymLifecycle" />
+    </application>
+    <instrumentation android:name=".NymProbe" android:targetPackage="crypto.crab.app.purl.nymprobe" />
+    <instrumentation android:name=".NymLifecycleProbe" android:targetPackage="crypto.crab.app.purl.nymprobe" />
+    <instrumentation android:name=".NymViewerProbe" android:targetPackage="crypto.crab.app.purl.nymprobe" />
+    <instrumentation android:name=".NymPhoneProbe" android:targetPackage="crypto.crab.app.purl.nymprobe" />
+</manifest>

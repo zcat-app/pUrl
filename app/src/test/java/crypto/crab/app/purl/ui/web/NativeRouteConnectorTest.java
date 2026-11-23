@@ -11,6 +11,8 @@ import java.net.Socket;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -143,6 +145,55 @@ public class NativeRouteConnectorTest {
             }
         })) {
             assertThrows(IOException.class, () -> NativeRouteConnector.tor(fixture.endpoint()).connect(ONION, 80, owner));
+            assertTrue(owner.socket.isClosed());
+        }
+    }
+
+    @Test public void nymDeliversCanonicalUnresolvedNameAndRetainsSocketOwnership() throws Exception {
+        final var owner = new Owner();
+        try (var fixture = new Fixture(socket -> {
+            assertArrayEquals(new byte[]{5, 1, 0}, read(socket, 3));
+            socket.getOutputStream().write(new byte[]{5, 0});
+            assertArrayEquals(new byte[]{5, 1, 0, 3}, read(socket, 4));
+            final int length = socket.getInputStream().read();
+            assertEquals("example.org", new String(read(socket, length), StandardCharsets.US_ASCII));
+            assertArrayEquals(new byte[]{1, (byte) 187}, read(socket, 2));
+            socket.getOutputStream().write(new byte[]{5, 0, 0, 1, 0, 0, 0, 0, 0, 0, 42});
+        }); var upstream = NativeRouteConnector.nym(fixture.endpoint()).connect("EXAMPLE.ORG.", 443, owner)) {
+            assertSame(owner.socket, upstream);
+            upstream.setSoTimeout(1000);
+            assertEquals(42, upstream.getInputStream().read());
+        }
+    }
+
+    @Test public void nymDenialsNeverAcquireASocketOrUseDirectRouting() throws Exception {
+        final var endpoint = new InetSocketAddress("127.0.0.1", 9);
+        for (String host : new String[]{"127.0.0.1", "8.8.8.8", "host.local", "site.i2p", ONION}) {
+            final var owner = new Owner();
+            assertThrows(IOException.class, () -> NativeRouteConnector.nym(endpoint).connect(host, 443, owner));
+            assertNull(owner.socket);
+        }
+        final var owner = new Owner();
+        assertThrows(IOException.class, () -> NativeRouteConnector.nym(endpoint).connect("example.org", 80, owner));
+        assertNull(owner.socket);
+        assertThrows(IllegalArgumentException.class, () -> NativeRouteConnector.nym(null));
+        assertThrows(IllegalArgumentException.class,
+                () -> NativeRouteConnector.nym(InetSocketAddress.createUnresolved("localhost", 1080)));
+    }
+
+    @Test public void expiredNymAnswerCannotSendTheTargetWhileTheSocksGreetingIsPending() throws Exception {
+        final var owner = new Owner();
+        try (var fixture = new Fixture(socket -> {
+            assertArrayEquals(new byte[]{5, 1, 0}, read(socket, 3));
+            socket.getOutputStream().write(5);
+            // Missing the method byte holds the original greeting open through DNS expiry.
+            assertEquals(-1, socket.getInputStream().read());
+        })) {
+            final var connector = NativeRouteConnector.nymManaged(fixture.endpoint(), new byte[]{1, 1, 1, 1},
+                    (name, resolver, deadline) -> new NativeRouteConnector.ResolvedAddresses(name,
+                            List.of(new byte[]{8, 8, 4, 4}),
+                            System.nanoTime() + TimeUnit.SECONDS.toNanos(1)), 4000);
+            assertThrows(SocketTimeoutException.class, () -> connector.connect("example.org", 443, owner));
             assertTrue(owner.socket.isClosed());
         }
     }

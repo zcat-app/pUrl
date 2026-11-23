@@ -99,6 +99,12 @@ public final class RequestUtils {
                 .putExtra(crypto.crab.app.purl.ui.web.ExplicitVisitActivity.WITH_TOR, ordinaryTor);
     }
 
+    /** Explicit in-app Nym entry. The fixed viewer owns destination refusal and both consent actions. */
+    public static Intent nymViewerIntent(final Context context, final String url) {
+        return new Intent(context, crypto.crab.app.purl.nym.NymVisitActivity.class)
+                .putExtra(URL_TO_LOAD_IN_WEBVIEW, url);
+    }
+
     private RequestUtils() {
         //private
     }

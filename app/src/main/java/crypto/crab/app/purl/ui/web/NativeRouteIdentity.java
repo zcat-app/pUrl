@@ -5,7 +5,7 @@ import java.util.Objects;
 
 /** Fixed destination policy and controller generation, independent of a broker's listening port. */
 public final class NativeRouteIdentity {
-    public enum Policy { DIRECT_HTTP, TOR_HTTP_AND_ONION, I2P_ONLY }
+    public enum Policy { DIRECT_HTTP, TOR_HTTP_AND_ONION, I2P_ONLY, NYM_HTTPS }
 
     private final Policy policy;
     private final long generation;
@@ -45,7 +45,17 @@ public final class NativeRouteIdentity {
                 NativeRouteRuntime.numericLoopback(broker), false, ownerEpoch);
     }
 
-    boolean belongsTo(Object epoch) { return policy == Policy.I2P_ONLY && ownerEpoch == epoch; }
+    /** Epoch and generation identify a worker, without granting readiness. */
+    public static NativeRouteIdentity nym(Object ownerEpoch, long generation, InetSocketAddress upstream) {
+        if (ownerEpoch == null || generation < 1)
+            throw new IllegalArgumentException("Owned Nym generation required");
+        return new NativeRouteIdentity(Policy.NYM_HTTPS, generation,
+                NativeRouteRuntime.numericLoopback(upstream), false, ownerEpoch);
+    }
+
+    boolean ownsPrivateBroker() { return policy == Policy.I2P_ONLY || policy == Policy.NYM_HTTPS; }
+
+    boolean belongsTo(Object epoch) { return epoch != null && ownsPrivateBroker() && ownerEpoch == epoch; }
 
     /** Existing callers retain their old cohort until the complete fixed-route integration. */
     static NativeRouteIdentity legacy(InetSocketAddress endpoint) {

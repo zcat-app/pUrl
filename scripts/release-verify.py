@@ -15,7 +15,12 @@ import zipfile
 
 PACKAGE = "crypto.crab.app.purl"
 ABIS = {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}
-LIBRARIES = {"librealm-jni.so", "libtor.so"}
+LIBRARIES = {
+    "libgojni.so", "libpurl_i2p_fd_guard.so", "libpurl_owned_fd_guard.so",
+    "libpurl_owned_raster.so", "libpurl_owned_transfer.so", "libpurl_owned_ui.so",
+    "librealm-jni.so", "libtor.so",
+}
+NYM_NATIVE = "lib/arm64-v8a/libpurl_nym_native.so"
 MAX_APK_BYTES = 256 * 1024 * 1024
 
 
@@ -124,13 +129,15 @@ def elf_alignment(blob):
     return min(loads)
 
 
-def native_libraries(apk):
+def native_libraries(apk, *, with_nym_native=False):
     with zipfile.ZipFile(apk) as archive:
         entries = archive.infolist()
         require(len({entry.filename for entry in entries}) == len(entries), "APK contains duplicate ZIP names.")
         native = [entry for entry in entries if entry.filename.startswith("lib/") and entry.filename.endswith(".so")]
         expected = {f"lib/{abi}/{library}" for abi in ABIS for library in LIBRARIES}
-        require({entry.filename for entry in native} == expected, "APK native libraries differ from the current universal ABI/library set.")
+        if with_nym_native:
+            expected.add(NYM_NATIVE)
+        require({entry.filename for entry in native} == expected, "APK native libraries differ from the selected universal ABI/library set.")
         result = {}
         for entry in native:
             require(entry.compress_type == zipfile.ZIP_STORED, "A native library is compressed despite extractNativeLibs=false.")
@@ -180,7 +187,7 @@ def verify(args):
         api30_cert = signer(api30_signature, expected_cert)
         require(api30_cert == actual_cert, "API 30 and current APK signer identities differ; rotated signing needs a separate reviewed flow.")
         run(tools["zipalign"], "-c", "-P", "16", "4", snapshot)
-        libraries = native_libraries(snapshot)
+        libraries = native_libraries(snapshot, with_nym_native=args.with_nym_native)
         require(digest(snapshot) == expected_apk and digest(apk) == expected_apk, "APK bytes changed during verification.")
     receipt = {"format": 1, "artifact_checks": "passed", "publication_authorized": False,
                "source_commit": args.source_commit, "source_to_binary_reproducibility": "not established",
@@ -211,6 +218,7 @@ def main():
     parser.add_argument("--cert-sha256", required=True, help="Independently trusted signer, never inferred from this APK")
     parser.add_argument("--apk-sha256", required=True, help="Frozen final APK bytes")
     parser.add_argument("--source-commit", required=True, help="Recorded build source, not a reproducibility claim")
+    parser.add_argument("--with-nym-native", action="store_true", help="Require the optional ARM64 Nym library in the release inventory")
     parser.add_argument("--out-dir", type=Path, help="New explicit public receipt/checksum directory; optional")
     args = parser.parse_args()
     try:

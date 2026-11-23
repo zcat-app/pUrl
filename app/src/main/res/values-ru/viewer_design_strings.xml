@@ -18,4 +18,5 @@
   <string name="viewer_url_state">Адрес</string>
   <string name="archive_links_short">Ссылки</string>
   <string name="archive_snapshot_brief">Скрипты, формы и сетевые ресурсы заблокированы.</string>
+  <string name="nym_scripts_off_forms_limited">Скрипты выключены · Ограниченная проверка форм</string>
 </resources>

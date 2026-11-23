@@ -95,6 +95,30 @@ class PureChecks(unittest.TestCase):
                 with self.subTest(mutation=mutation), self.assertRaises(verifier.Refusal):
                     verifier.native_libraries(apk)
 
+    def test_nym_inventory_requires_exact_arm64_entry_in_selected_mode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for nym_entry in (None, verifier.NYM_NATIVE, "lib/x86_64/libpurl_nym_native.so"):
+                apk = Path(directory) / "candidate.apk"
+                with zipfile.ZipFile(apk, "w") as archive:
+                    for abi in sorted(verifier.ABIS):
+                        for library in sorted(verifier.LIBRARIES):
+                            archive.writestr(f"lib/{abi}/{library}", elf(abi))
+                    if nym_entry:
+                        archive.writestr(nym_entry, elf(nym_entry.split("/")[1]))
+                with self.subTest(nym_entry=nym_entry):
+                    if nym_entry is None:
+                        self.assertEqual(len(verifier.native_libraries(apk)), 32)
+                    else:
+                        with self.assertRaises(verifier.Refusal):
+                            verifier.native_libraries(apk)
+                    if nym_entry == verifier.NYM_NATIVE:
+                        libraries = verifier.native_libraries(apk, with_nym_native=True)
+                        self.assertEqual(len(libraries), 33)
+                        self.assertEqual(libraries[nym_entry]["elf_load_alignment"], 16384)
+                    else:
+                        with self.assertRaises(verifier.Refusal):
+                            verifier.native_libraries(apk, with_nym_native=True)
+
 
 class FlowChecks(unittest.TestCase):
     def setUp(self):
@@ -113,7 +137,7 @@ class FlowChecks(unittest.TestCase):
             path.chmod(0o700)
         self.args = argparse.Namespace(apk=apk, build_tools=tools, version_code=10, version_name="1.2.0",
                                        cert_sha256=CERT, apk_sha256=verifier.digest(apk), source_commit="c" * 40,
-                                       out_dir=self.directory / "public")
+                                       out_dir=self.directory / "public", with_nym_native=False)
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -137,7 +161,7 @@ class FlowChecks(unittest.TestCase):
             receipt = verifier.verify(self.args)
         self.assertEqual(receipt["apk_sha256"], self.args.apk_sha256)
         self.assertFalse(receipt["publication_authorized"])
-        self.assertEqual(len(receipt["native_libraries"]), 8)
+        self.assertEqual(len(receipt["native_libraries"]), 32)
         self.assertEqual(receipt["api30_certificate_sha256"], CERT)
         self.assertEqual(json.loads((self.args.out_dir / "verification.json").read_text()), receipt)
         self.assertEqual((self.args.out_dir / "SHA256SUMS").read_text(), f"{self.args.apk_sha256}  purl-1.2.0.apk\n")

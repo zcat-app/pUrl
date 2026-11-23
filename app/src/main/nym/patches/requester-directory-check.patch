@@ -1,0 +1,83 @@
+--- a/nym-sdk-1.21.6/src/mixnet/socks5_discovery.rs
++++ b/nym-sdk-1.21.6/src/mixnet/socks5_discovery.rs
+@@ -87,6 +87,23 @@
+             Self::InCountries(countries) => discover(countries).await,
+         }
+     }
++
++    /// Confirm that the directory still advertises this exact requester.
++    /// Check the entire recipient address and leave selection unchanged.
++    pub async fn require_directory_listing(&self) -> Result<(), Error> {
++        let Self::Exact(expected) = self else {
++            return Err(Error::NoGatewayAvailable);
++        };
++        let requesters = retrieve_network_requesters_with_performance(mainnet_directory()?).await?;
++        if !is_listed(expected, &requesters) {
++            return Err(Error::NoGatewayAvailable);
++        }
++        Ok(())
++    }
++}
++
++fn is_listed(expected: &Recipient, requesters: &[NetworkRequesterWithPerformance]) -> bool {
++    requesters.iter().any(|requester| &requester.address == expected)
+ }
+ 
+ /// Query the mainnet directory for network requesters and pick one weighted by
+@@ -96,14 +113,15 @@
+ /// described-node payload carries both, so this reads `network_requester` where
+ /// that reads `ip_packet_router`, and location rides along for country filtering.
+ async fn discover(countries: &[Country]) -> Result<Recipient, Error> {
++    get_best_network_requester_in(mainnet_directory()?, countries).await
++}
++
++fn mainnet_directory() -> Result<nym_http_api_client::Client, Error> {
+     let nym_api_urls = NymNetworkDetails::new_mainnet().nym_api_urls();
+-
+     if nym_api_urls.is_empty() {
+         return Err(Error::NoNymAPIUrl);
+     }
+-
+-    let client = create_nym_api_client(nym_api_urls)?;
+-    get_best_network_requester_in(client, countries).await
++    Ok(create_nym_api_client(nym_api_urls)?)
+ }
+ 
+ /// A network requester on an exit gateway and the metadata the directory reports for it.
+@@ -224,3 +242,36 @@
+ 
+     Ok(selected.address)
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn directory_check_requires_the_entire_recipient_address() {
++        let expected: Recipient = concat!(
++            "DguTcdkWWtDyUFLvQxRdcA8qZhardhE1ZXy1YCC7Zfmq.",
++            "Dxreouj5RhQqMb3ZaAxgXFdGkmfbDKwk457FdeHGKmQQ@",
++            "4kjgWmFU1tcGAZYRZR57yFuVAexjLbJ5M7jvo3X5Hkcf"
++        )
++        .parse()
++        .unwrap();
++        let different_requester = Recipient::new(
++            expected.gateway(),
++            expected.encryption_key().clone(),
++            expected.gateway(),
++        );
++        let candidate = |address: Recipient| NetworkRequesterWithPerformance {
++            identity: address.gateway(),
++            address,
++            performance: 100,
++            country: None,
++        };
++        assert!(!is_listed(&expected, &[]));
++        assert!(!is_listed(&expected, &[candidate(different_requester)]));
++        assert!(is_listed(
++            &expected,
++            &[candidate(different_requester), candidate(expected)]
++        ));
++    }
++}

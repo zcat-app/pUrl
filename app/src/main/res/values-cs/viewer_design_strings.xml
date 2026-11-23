@@ -18,4 +18,5 @@
   <string name="viewer_url_state">Adresa</string>
   <string name="archive_links_short">Odkazy</string>
   <string name="archive_snapshot_brief">Skripty, formuláře a síťové zdroje jsou blokovány.</string>
+  <string name="nym_scripts_off_forms_limited">Skripty vypnuty · Omezená kontrola formulářů</string>
 </resources>

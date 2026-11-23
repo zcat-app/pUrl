@@ -29,6 +29,8 @@ import java.util.function.BooleanSupplier;
  * changes; repeated local checks cannot atomically freeze an external controller.
  */
 public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntime.Broker {
+    public static final long NYM_CONNECTION_LIFETIME_MS = TimeUnit.MINUTES.toMillis(15);
+
     /** The sole upstream operation. Register one fresh socket BEFORE resolve/connect/handshake
      * I/O, abort if registration refuses, and return that connected raw socket. Close it on
      * failure. All I/O must have bounded deadlines; closing cannot interrupt every resolver.
@@ -86,6 +88,8 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
     private final Object lock = new Object();
     private final Set<Session> sessions = new HashSet<>();
     private final boolean tor;
+    private final boolean nym;
+    private final boolean managedNymResolution;
     private final BooleanSupplier generationCurrent;
     private final BooleanSupplier destinationCurrent;
     private final StreamConnector connector;
@@ -120,6 +124,28 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
     NativeRouteBroker(final boolean tor, final BooleanSupplier generationCurrent,
                       final Connector connector, final Limits limits, final Runnable onClosed) throws IOException {
         this(tor, null, generationCurrent, generationCurrent, socketAdapter(connector), limits, onClosed, false);
+    }
+
+    /** Worker policy seam. This bind grants no SDK or requester readiness. */
+    public static NativeRouteBroker nym(final BooleanSupplier lifetimeCurrent,
+                                       final BooleanSupplier destinationCurrent, final Connector connector,
+                                       final Runnable terminal) throws IOException {
+        return new NativeRouteBroker(false, null, lifetimeCurrent, destinationCurrent, socketAdapter(connector),
+                new Limits(16, 5000, 60000, NYM_CONNECTION_LIFETIME_MS, 16 * 1024),
+                terminal, true, true);
+    }
+
+    /** The app-owned resolver and destination use one occupied session and the original SDK listener. */
+    public static NativeRouteBroker nymManaged(final BooleanSupplier lifetimeCurrent,
+                                               final BooleanSupplier destinationCurrent,
+                                               final InetSocketAddress sdkEndpoint, final byte[] resolverBootstrap,
+                                               final NativeRouteConnector.NymResolver resolver,
+                                               final Runnable terminal) throws IOException {
+        final var limits = new Limits(16, 5000, 60000, NYM_CONNECTION_LIFETIME_MS, 16 * 1024);
+        final var connector = NativeRouteConnector.nymManaged(sdkEndpoint, resolverBootstrap, resolver,
+                limits.acquisitionMs);
+        return new NativeRouteBroker(false, null, lifetimeCurrent, destinationCurrent, socketAdapter(connector),
+                limits, terminal, true, true, true);
     }
 
     /** Unwired transport seam. This does not grant router readiness or a renderer lease. */
@@ -177,10 +203,29 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
                               final BooleanSupplier generationCurrent, final BooleanSupplier destinationCurrent,
                               final StreamConnector connector, final Limits limits, final Runnable onClosed,
                               final boolean terminalBeforeCleanup) throws IOException {
+        this(tor, i2pPolicy, generationCurrent, destinationCurrent, connector, limits,
+                onClosed, terminalBeforeCleanup, false);
+    }
+
+    private NativeRouteBroker(final boolean tor, final I2pRoutePolicy i2pPolicy,
+                              final BooleanSupplier generationCurrent, final BooleanSupplier destinationCurrent,
+                              final StreamConnector connector, final Limits limits, final Runnable onClosed,
+                              final boolean terminalBeforeCleanup, final boolean nym) throws IOException {
+        this(tor, i2pPolicy, generationCurrent, destinationCurrent, connector, limits,
+                onClosed, terminalBeforeCleanup, nym, false);
+    }
+
+    private NativeRouteBroker(final boolean tor, final I2pRoutePolicy i2pPolicy,
+                              final BooleanSupplier generationCurrent, final BooleanSupplier destinationCurrent,
+                              final StreamConnector connector, final Limits limits, final Runnable onClosed,
+                              final boolean terminalBeforeCleanup, final boolean nym,
+                              final boolean managedNymResolution) throws IOException {
         if (generationCurrent == null || destinationCurrent == null || connector == null || limits == null || onClosed == null) {
             throw new IllegalArgumentException("Fixed policy, generation and connector required");
         }
         this.tor = tor;
+        this.nym = nym;
+        this.managedNymResolution = managedNymResolution;
         this.i2pPolicy = i2pPolicy;
         this.generationCurrent = generationCurrent;
         this.destinationCurrent = destinationCurrent;
@@ -290,14 +335,15 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
             if (command != 1) { reply(session, 7); return; }
             final var destination = ViewerDestination.classifyHost(host);
             final String admitted = i2pPolicy == null
-                    ? (destination.permits(tor) ? destination.host() : null)
+                    ? ((nym ? crypto.crab.app.purl.utils.NymDestinationPolicy.permitsHost(host, port)
+                            : destination.permits(tor)) ? destination.host() : null)
                     : (type == 3 ? i2pPolicy.admit(host, port) : null);
             if (admitted == null) { reply(session, 2); return; }
             admittedRequest = true;
             // Admission is linearized under the lock. Network work never holds that lock.
             synchronized (lock) {
                 if (!session.current()) return;
-                if (i2pPolicy != null) {
+                if (i2pPolicy != null || managedNymResolution) {
                     session.phase = 1;
                     session.phaseDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(limits.acquisitionMs);
                 }
@@ -315,11 +361,12 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
                 }
             }
             if (!usable) { abort(upstream); return; }
+            successReplyStarted = true;
+            reply(session, 0);
+            if (nym) forwardTlsOpening(session, input, upstream);
             // Watchdog owns idle/absolute expiration; per-direction read timeouts would
             // wrongly kill a half-closed upload while its response direction stays active.
             session.client.setSoTimeout(0);
-            successReplyStarted = true;
-            reply(session, 0);
             downstream = pumps.submit(() -> relay(session, upstream, new NativeRouteUpstream.SocketStream(session.client)));
             relay(session, new NativeRouteUpstream.SocketStream(session.client), upstream);
             // EOF only half-closes the destination. Let its remaining response finish.
@@ -349,8 +396,29 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
         }
     }
 
+    /** Reject non-TLS openings before relaying browser bytes. The client still authenticates TLS. */
+    private void forwardTlsOpening(Session session, InputStream input, NativeRouteUpstream upstream)
+            throws IOException, BadFrame {
+        final long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(limits.framingMs);
+        final byte[] opening = new byte[6]; // TLSPlaintext header followed by the handshake type.
+        final int handshake = 22;
+        final int clientHello = 1;
+        opening[0] = (byte) octet(session, input, deadline);
+        if (opening[0] != handshake) throw new BadFrame();
+        for (int i = 1; i < opening.length; i++) opening[i] = (byte) octet(session, input, deadline);
+        final int recordLength = Byte.toUnsignedInt(opening[3]) * 256 + Byte.toUnsignedInt(opening[4]);
+        if (opening[1] != 3 || opening[2] < 1 || opening[2] > 3
+                || recordLength == 0 || recordLength > 16 * 1024 || opening[5] != clientHello
+                || !session.isCurrent()) throw new BadFrame();
+        upstream.output().write(opening);
+    }
+
     private int octet(final Session session, final InputStream input) throws IOException {
-        final long remaining = Math.min(session.handshakeDeadline, session.deadline) - System.nanoTime();
+        return octet(session, input, session.handshakeDeadline);
+    }
+
+    private int octet(final Session session, final InputStream input, final long framingDeadline) throws IOException {
+        final long remaining = Math.min(framingDeadline, session.deadline) - System.nanoTime();
         if (remaining <= 0) throw new SocketTimeoutException("Native framing expired");
         session.client.setSoTimeout((int) Math.max(1, Math.min(Integer.MAX_VALUE,
                 TimeUnit.NANOSECONDS.toMillis(remaining))));
@@ -513,7 +581,7 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
         final long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(limits.lifetimeMs);
         volatile long lastActivity = System.nanoTime();
         NativeRouteUpstream upstream; // guarded by broker lock; pending or connected
-        int phase; // 0=framing/legacy connect, 1=I2P lookup, 2=I2P connect, 3=relay
+        int phase; // 0=framing/legacy connect, 1=lookup or Nym acquisition, 2=I2P connect, 3=relay
         long phaseDeadline;
         boolean retired; // guarded by broker lock
         long observedIncarnation; // broker lock; assigned only by read-only timer lookup
@@ -543,7 +611,9 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
         @Override public boolean own(final NativeRouteUpstream stream) {
             final boolean accepted;
             synchronized (lock) {
-                accepted = stream != null && current() && (upstream == null || upstream == stream);
+                final boolean closedResolverSocket = managedNymResolution && phase == 1
+                        && upstream instanceof NativeRouteUpstream.SocketStream prior && prior.socket.isClosed();
+                accepted = stream != null && current() && (upstream == null || upstream == stream || closedResolverSocket);
                 if (accepted) upstream = stream;
             }
             if (!accepted) abort(stream);

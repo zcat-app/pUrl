@@ -57,6 +57,7 @@ public class App extends Application {
             // Filter precedes any owned native authority.
             return;
         }
+        if (crypto.crab.app.purl.nym.NymWorkerService.isWorkerProcess(getPackageName())) return;
         if (!isMainProcess()) throw new IllegalStateException("Unknown application process");
         crypto.crab.app.purl.i2p.I2pController.install(this);
         final var context = getApplicationContext();

@@ -17,6 +17,8 @@ import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -27,7 +29,252 @@ import java.util.function.BooleanSupplier;
 
 /** Owned numeric-loopback wire tests. No DNS, Tor bootstrap or external destination. */
 public final class NativeRouteBrokerTest {
+    // A framing fixture. Real TLS is verified separately by NymDohResolverTest.
+    private static final byte[] TLS_OPENING = {22, 3, 1, 0, 1, 1};
     private static final String ONION = "pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion";
+
+    @Test public void nymBrokerRefusesWrongNativeDestinationsBeforeCallingConnector() throws Exception {
+        final var calls = new AtomicInteger();
+        try (var broker = NativeRouteBroker.nym(() -> true, () -> true, (host, port, owner) -> {
+            calls.incrementAndGet(); throw new IOException("Unexpected connector");
+        }, () -> { })) {
+            for (String host : new String[]{"127.0.0.1", "8.8.8.8", "host.local", "site.i2p", ONION}) {
+                try (var client = client(broker)) {
+                    greet(client); domain(client, 1, host, 443);
+                    assertEquals(host, 2, read(client, 10)[1]);
+                }
+            }
+            try (var client = client(broker)) {
+                greet(client); domain(client, 1, "example.org", 80);
+                assertEquals(2, read(client, 10)[1]);
+            }
+            for (byte[] address : new byte[][]{
+                    {1, 8, 8, 8, 8},
+                    {4, 0x20, 1, 0x48, 0x60, 0x48, 0x60, 0, 0, 0, 0, 0, 0, 0, 0, (byte) 0x88, (byte) 0x88}}) {
+                try (var client = client(broker)) {
+                    greet(client);
+                    client.getOutputStream().write(new byte[]{5, 1, 0});
+                    client.getOutputStream().write(address);
+                    client.getOutputStream().write(new byte[]{1, (byte) 187});
+                    assertEquals(2, read(client, 10)[1]);
+                }
+            }
+            assertEquals(0, calls.get());
+            stopped(broker);
+        }
+    }
+
+    @Test public void nymBrokerKeepsItsListenerButWaitsForLoadBeforeConnecting() throws Exception {
+        try (var fixture = server()) {
+            final var seen = new CompletableFuture<String>();
+            final var loadArmed = new AtomicBoolean();
+            try (var broker = NativeRouteBroker.nym(() -> true, loadArmed::get, (host, port, owner) -> {
+                seen.complete(host); assertEquals(443, port); return connect(fixture, owner);
+            }, () -> { })) {
+                try (var beforeLoad = client(broker)) {
+                    assertEquals(-1, beforeLoad.getInputStream().read());
+                    assertFalse(seen.isDone());
+                }
+                loadArmed.set(true);
+                try (var client = client(broker)) {
+                    greet(client); domain(client, 1, "EXAMPLE.ORG.", 443);
+                    assertEquals(0, read(client, 10)[1]);
+                    try (var upstream = fixture.accept()) {
+                        assertEquals("example.org", seen.get(1, TimeUnit.SECONDS));
+                        stopped(broker);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test public void managedNymUsesOwnedNumericBootstrapAndFreshNumericDestinationForBothFamilies() throws Exception {
+        final byte[] bootstrap = {1, 1, 1, 1};
+        final byte[] ipv4 = {8, 8, 4, 4};
+        final byte[] ipv6 = HexFormat.of().parseHex("26064700470000000000000000001111");
+        final var loaded = new AtomicBoolean();
+        final var resolutionCount = new AtomicInteger();
+        try (var fixture = server();
+             var broker = NativeRouteBroker.nymManaged(() -> true, loaded::get,
+                     (InetSocketAddress) fixture.getLocalSocketAddress(), bootstrap, (name, dial, deadline) -> {
+                         assertEquals("example.org", name);
+                         final var answers = resolutionCount.getAndIncrement() == 0
+                                 ? List.of(ipv4, ipv6) : List.of(ipv6);
+                         try (var resolver = dial.connect()) {
+                             resolver.setSoTimeout(1000);
+                             assertEquals(29, resolver.getInputStream().read());
+                         }
+                         return new NativeRouteConnector.ResolvedAddresses(name, answers,
+                                 System.nanoTime() + TimeUnit.SECONDS.toNanos(4));
+                     }, () -> { })) {
+            try (var beforeLoad = client(broker)) {
+                assertEquals(-1, beforeLoad.getInputStream().read());
+            }
+            assertEquals(0, resolutionCount.get());
+            loaded.set(true);
+            for (byte[] target : new byte[][]{ipv4, ipv6}) {
+                try (var client = client(broker)) {
+                    greet(client);
+                    domain(client, 1, "EXAMPLE.ORG.", 443);
+                    try (var resolver = fixture.accept()) {
+                        expectNumericNymConnect(resolver, bootstrap);
+                        resolver.getOutputStream().write(29);
+                        assertEquals(-1, resolver.getInputStream().read());
+                    }
+                    try (var destination = fixture.accept()) {
+                        expectNumericNymConnect(destination, target);
+                        assertEquals(0, read(client, 10)[1]);
+                        client.getOutputStream().write(TLS_OPENING);
+                        assertArrayEquals(TLS_OPENING, read(destination, TLS_OPENING.length));
+                        client.getOutputStream().write(73);
+                        assertEquals(73, destination.getInputStream().read());
+                        destination.getOutputStream().write(74);
+                        assertEquals(74, client.getInputStream().read());
+                    }
+                }
+            }
+            assertEquals(2, resolutionCount.get());
+            stopped(broker);
+        }
+    }
+
+    @Test public void managedNymRefusesMixedWrongNameAndExpiredAnswersBeforeDestinationConnect() throws Exception {
+        final byte[] bootstrap = {1, 1, 1, 1};
+        final byte[] publicAnswer = {8, 8, 4, 4};
+        final var answerIndex = new AtomicInteger();
+        try (var fixture = server();
+             var broker = NativeRouteBroker.nymManaged(() -> true, () -> true,
+                     (InetSocketAddress) fixture.getLocalSocketAddress(), bootstrap, (name, dial, deadline) -> {
+                         try (var resolver = dial.connect()) {
+                             resolver.setSoTimeout(1000);
+                             assertEquals(29, resolver.getInputStream().read());
+                         }
+                         final long expiry = System.nanoTime() + TimeUnit.SECONDS.toNanos(4);
+                         return switch (answerIndex.getAndIncrement()) {
+                             case 0 -> new NativeRouteConnector.ResolvedAddresses(name,
+                                     List.of(publicAnswer, new byte[]{10, 0, 0, 1}), expiry);
+                             case 1 -> new NativeRouteConnector.ResolvedAddresses("different.example", List.of(publicAnswer), expiry);
+                             default -> new NativeRouteConnector.ResolvedAddresses(name, List.of(publicAnswer), System.nanoTime() - 1);
+                         };
+                     }, () -> { })) {
+            for (int answer = 0; answer < 3; answer++) {
+                try (var client = client(broker)) {
+                    greet(client);
+                    domain(client, 1, "example.org", 443);
+                    try (var resolver = fixture.accept()) {
+                        expectNumericNymConnect(resolver, bootstrap);
+                        resolver.getOutputStream().write(29);
+                        assertEquals(-1, resolver.getInputStream().read());
+                    }
+                    assertEquals(-1, client.getInputStream().read());
+                }
+            }
+            assertEquals(3, answerIndex.get());
+            fixture.setSoTimeout(100);
+            assertThrows(java.net.SocketTimeoutException.class, fixture::accept);
+            stopped(broker);
+        }
+    }
+
+    @Test public void managedNymBrokerCloseRetiresAnActiveRelay() throws Exception {
+        final byte[] address = {8, 8, 4, 4};
+        try (var fixture = server();
+             var broker = NativeRouteBroker.nymManaged(() -> true, () -> true,
+                     (InetSocketAddress) fixture.getLocalSocketAddress(), new byte[]{9, 9, 9, 9},
+                     (name, dial, deadline) -> new NativeRouteConnector.ResolvedAddresses(name, List.of(address), deadline),
+                     () -> { });
+             var client = client(broker)) {
+            greet(client);
+            domain(client, 1, "example.org", 443);
+            try (var upstream = fixture.accept()) {
+                expectNumericNymConnect(upstream, address);
+                assertEquals(0, read(client, 10)[1]);
+                client.getOutputStream().write(TLS_OPENING, 0, 2);
+                upstream.setSoTimeout(100);
+                assertThrows(java.net.SocketTimeoutException.class, upstream.getInputStream()::read);
+                client.getOutputStream().write(TLS_OPENING, 2, TLS_OPENING.length - 2);
+                upstream.setSoTimeout(1000);
+                assertArrayEquals(TLS_OPENING, read(upstream, TLS_OPENING.length));
+                client.getOutputStream().write(41);
+                assertEquals(41, upstream.getInputStream().read());
+                upstream.getOutputStream().write(42);
+                assertEquals(42, client.getInputStream().read());
+
+                stopped(broker);
+                assertEquals(-1, client.getInputStream().read());
+                assertEquals(-1, upstream.getInputStream().read());
+            }
+        }
+    }
+
+    @Test public void nymRelayRefusesNonTlsBytesWithoutForwardingThem() throws Exception {
+        try (var destination = server();
+             var broker = NativeRouteBroker.nym(() -> true, () -> true,
+                     (host, port, owner) -> connect(destination, owner), () -> { });
+             var client = client(broker)) {
+            greet(client);
+            domain(client, 1, "example.org", 443);
+            assertEquals(0, read(client, 10)[1]);
+            try (var upstream = destination.accept()) {
+                upstream.setSoTimeout(1000);
+                client.getOutputStream().write('X');
+                assertEquals(-1, upstream.getInputStream().read());
+                assertEquals(-1, client.getInputStream().read());
+            }
+            stopped(broker);
+        }
+    }
+
+    @Test public void nymStopClosesBothSidesWhileAwaitingAnIncompleteTlsOpening() throws Exception {
+        try (var destination = server();
+             var broker = NativeRouteBroker.nym(() -> true, () -> true,
+                     (host, port, owner) -> connect(destination, owner), () -> { });
+             var client = client(broker)) {
+            greet(client);
+            domain(client, 1, "example.org", 443);
+            assertEquals(0, read(client, 10)[1]);
+            try (var upstream = destination.accept()) {
+                upstream.setSoTimeout(1000);
+                client.getOutputStream().write(TLS_OPENING, 0, 2);
+                stopped(broker);
+                assertEquals(-1, upstream.getInputStream().read());
+            }
+        }
+    }
+
+    @Test public void managedNymRetirementClosesAResolverSocketAndRefusesTheLateAnswer() throws Exception {
+        final byte[] bootstrap = {1, 1, 1, 1};
+        final var readStarted = new CountDownLatch(1);
+        final var resolverRetired = new CompletableFuture<Boolean>();
+        try (var fixture = server();
+             var broker = NativeRouteBroker.nymManaged(() -> true, () -> true,
+                     (InetSocketAddress) fixture.getLocalSocketAddress(), bootstrap, (name, dial, deadline) -> {
+                         try (var resolver = dial.connect()) {
+                             readStarted.countDown();
+                             try {
+                                 resolverRetired.complete(resolver.getInputStream().read() == -1);
+                             } catch (SocketException retired) {
+                                 resolverRetired.complete(resolver.isClosed());
+                             }
+                         }
+                         return new NativeRouteConnector.ResolvedAddresses(name, List.of(new byte[]{8, 8, 4, 4}),
+                                 System.nanoTime() + TimeUnit.SECONDS.toNanos(4));
+                     }, () -> { });
+             var client = client(broker)) {
+            greet(client);
+            domain(client, 1, "example.org", 443);
+            try (var resolver = fixture.accept()) {
+                expectNumericNymConnect(resolver, bootstrap);
+                assertTrue(readStarted.await(1, TimeUnit.SECONDS));
+                stopped(broker);
+                assertEquals(-1, resolver.getInputStream().read());
+                assertTrue(resolverRetired.get(1, TimeUnit.SECONDS));
+                assertEquals(-1, client.getInputStream().read());
+            }
+            fixture.setSoTimeout(100);
+            assertThrows(java.net.SocketTimeoutException.class, fixture::accept);
+        }
+    }
 
     @Test public void forwardsExactRequestResponseAndPreservesClientHalfClose() throws Exception {
         try (final var fixture = server()) {
@@ -714,6 +961,15 @@ public final class NativeRouteBrokerTest {
     }
     private static void greet(final Socket socket) throws IOException {
         socket.getOutputStream().write(new byte[]{5, 1, 0}); assertArrayEquals(new byte[]{5, 0}, read(socket, 2));
+    }
+    private static void expectNumericNymConnect(Socket socket, byte[] address) throws IOException {
+        socket.setSoTimeout(2000);
+        assertArrayEquals(new byte[]{5, 1, 0}, read(socket, 3));
+        socket.getOutputStream().write(new byte[]{5, 0});
+        assertArrayEquals(new byte[]{5, 1, 0, (byte) (address.length == 4 ? 1 : 4)}, read(socket, 4));
+        assertArrayEquals(address, read(socket, address.length));
+        assertArrayEquals(new byte[]{1, (byte) 187}, read(socket, 2));
+        socket.getOutputStream().write(new byte[]{5, 0, 0, 1, 0, 0, 0, 0, 0, 0});
     }
     private static void domain(final Socket socket, final int command, final String host, final int port) throws IOException {
         final var bytes = new ByteArrayOutputStream(); final byte[] name = host.getBytes(StandardCharsets.US_ASCII);

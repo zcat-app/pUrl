@@ -4822,24 +4822,28 @@
     "sha256": "aba5de1a519dd85ff0d0f2dfff253d266d67ea6af6b72b163c801600e7e7f178"
   },
   {
-    "bytes": 15836,
+    "bytes": 16012,
     "origin": {
-      "scope": "P-060 implementation review rework: bounded source preflight callback before publication, authenticated streaming source prerequisites and safe offer-name handling; Go/model checks passed, Android and independent re-review pending",
       "previous_origin": {
+        "scope": "P-060 implementation review rework: bounded source preflight callback before publication, authenticated streaming source prerequisites and safe offer-name handling; Go/model checks passed, Android and independent re-review pending",
         "previous_origin": {
-          "candidate_manifest": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/manifest.json",
-          "candidate_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
-          "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/leaves/liveDeliveryNative/tools/build.py",
-          "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
-          "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified"
+          "previous_origin": {
+            "candidate_manifest": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/manifest.json",
+            "candidate_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
+            "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/leaves/liveDeliveryNative/tools/build.py",
+            "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
+            "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified"
+          },
+          "previous_sha256": "d0697937c6208c6313b1a788a969aa062d565b9a50fbedb19be78744d3996ac1",
+          "scope": "P-060: bounded sealed-source reader and resource-derived generic file ceiling; original crypto/protocol/relay ownership preserved; verification recorded in slice evidence"
         },
-        "previous_sha256": "d0697937c6208c6313b1a788a969aa062d565b9a50fbedb19be78744d3996ac1",
-        "scope": "P-060: bounded sealed-source reader and resource-derived generic file ceiling; original crypto/protocol/relay ownership preserved; verification recorded in slice evidence"
+        "previous_source_sha256": "b6a9f9523522ac7eb6b1339086f4fc76cae6e629e35f096b9967117aa8230c16"
       },
-      "previous_source_sha256": "b6a9f9523522ac7eb6b1339086f4fc76cae6e629e35f096b9967117aa8230c16"
+      "previous_sha256": "98e68aee95ec9fc72bf5a8d579883d48175c8cb0492f0363e0f2ad409fb5ce25",
+      "scope": "P-063 host build repair: disable optional Git stamping in the pinned Go build environment."
     },
     "path": "liveDeliveryNative/tools/build.py",
-    "sha256": "98e68aee95ec9fc72bf5a8d579883d48175c8cb0492f0363e0f2ad409fb5ce25"
+    "sha256": "46161656c4caf2309768135b731a51153b11a575c7d49179156f3909ca0a0996"
   },
   {
     "bytes": 11424,

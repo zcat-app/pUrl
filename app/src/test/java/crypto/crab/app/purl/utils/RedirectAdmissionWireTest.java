@@ -40,6 +40,7 @@ import javax.net.ssl.X509TrustManager;
 
 import okhttp3.Call;
 import okhttp3.Cookie;
+import okhttp3.HttpUrl;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -535,6 +536,29 @@ public class RedirectAdmissionWireTest {
             assertEquals(List.of("a.purl.invalid"), dns);
             assertEquals(1, first.requests.size()); assertEquals(0, forbidden.connections.get());
             assertTrue(forbidden.requests.isEmpty());
+        }
+    }
+
+    @Test public void nymRejectsEmptyUserInfoBeforeCanonicalRedirectAdmission() throws Exception {
+        for (final var authority : List.of("@b.example.org", ":@b.example.org")) {
+            final var target = "https://" + authority + "/end";
+            assertFalse(NymDestinationPolicy.permitsUrl(target));
+            assertTrue(NymDestinationPolicy.permitsUrl(HttpUrl.get(target).toString()));
+            try (final var first = new Wire(true, request -> reply(302, target))) {
+                final var dns = new ArrayList<String>();
+                final var selected = trusted(client(dns)).newBuilder().followRedirects(false).build();
+                final var admitted = new ArrayList<String>();
+                final var call = RedirectCookieUtils.createCall(selected,
+                        request(first.url("a.purl.invalid", "/start")), false, () -> { }, () -> { },
+                        hop -> {
+                            admitted.add(hop.url().host());
+                            if (admitted.size() > 1) throw new IOException("Unexpected second admission");
+                        }, () -> { }, new Cookies(), RedirectCookieUtils.RedirectPolicy.ADMITTED_NYM_HTTPS);
+                expectIo(call, "Ambiguous redirect destination refused");
+                assertEquals(List.of("a.purl.invalid"), admitted);
+                assertEquals(List.of("a.purl.invalid"), dns);
+                assertEquals(1, first.requests.size());
+            }
         }
     }
 

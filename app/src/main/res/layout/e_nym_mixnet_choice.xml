@@ -1,0 +1,7 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"  android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp" android:paddingBottom="10dp" android:clickable="true" android:focusable="true" android:minHeight="56dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+<LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="8dp" android:layout_height="wrap_content">
+<TextView style="@style/E.Purl.Text.Body" android:id="@+id/nym_mixnet_choice_title" android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content" />
+<TextView style="@style/E.Purl.Text.BodySoft" android:id="@+id/nym_mixnet_choice_value" android:layout_width="match_parent" android:layout_height="wrap_content" />
+</LinearLayout>
+<ImageView android:src="@drawable/e_ic_chevron_right" android:layout_marginTop="2dp" android:layout_width="@dimen/e_icon_row" android:layout_height="@dimen/e_icon_row" android:importantForAccessibility="no" app:tint="@color/e_ink" />
+</LinearLayout>

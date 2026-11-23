@@ -141,7 +141,7 @@ public class ViewerNetworkDisplayDeviceTest {
         try (final var scenario = launch(false); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
             await(scenario, a -> backend.held != null, "Delayed native admission");
             BoundedActivityAction.onActivity(scenario, a -> {
-                assertEquals(a.getString(R.string.viewer_route_direct), text(a, R.id.viewer_route_summary));
+                assertEquals(statusLabel(a, R.string.viewer_route_direct), text(a, R.id.viewer_route_summary));
                 assertEquals(a.getString(R.string.viewer_dns_not_tested), text(a, R.id.viewer_dns_compact));
                 assertEquals(a.getString(R.string.viewer_webrtc_not_tested), text(a, R.id.viewer_webrtc_compact));
                 assertFalse(a.findViewById(R.id.tor_connection_message).isShown());
@@ -152,14 +152,14 @@ public class ViewerNetworkDisplayDeviceTest {
             await(scenario, a -> a.findViewById(R.id.tor_load_page).isEnabled(), "Admitted empty Direct viewer");
             assertEquals("Cancel and delayed grant do not send GET", 0, requests.get());
             click(scenario, R.id.tor_load_page);
-            await(scenario, a -> text(a, R.id.viewer_page_summary).equals(a.getString(R.string.viewer_page_loaded)), "Explicit Direct load");
+            await(scenario, a -> text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)), "Explicit Direct load");
             assertEquals(1, requests.get());
         }
     }
 
     @Test public void rejectedOldMarkerAndOvertakenRefusalCannotFailNewSameAddressPage() throws Exception {
         try (final var scenario = launch(false); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
-            await(scenario, a -> text(a, R.id.viewer_page_summary).equals(a.getString(R.string.viewer_page_loaded)), "Initial owned page");
+            await(scenario, a -> text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)), "Initial owned page");
             final var registry = new AtomicReference<RedirectHandoffRegistry<Object>>();
             final var old = new AtomicReference<RedirectHandoffRegistry.Ticket>();
             BoundedActivityAction.onActivity(scenario, a -> {
@@ -168,7 +168,7 @@ public class ViewerNetworkDisplayDeviceTest {
                 assertNotNull(old.get());
             });
             click(scenario, R.id.tor_load_page);
-            await(scenario, a -> requests.get() == 2 && text(a, R.id.viewer_page_summary).equals(a.getString(R.string.viewer_page_loaded)), "New same-address page after old ticket invalidation");
+            await(scenario, a -> requests.get() == 2 && text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)), "New same-address page after old ticket invalidation");
             final var ownedWeb = new AtomicReference<WebView>();
             final var callback = new AtomicReference<android.webkit.WebViewClient>();
             BoundedActivityAction.onActivity(scenario, a -> {
@@ -185,7 +185,7 @@ public class ViewerNetworkDisplayDeviceTest {
             assertEquals(RedirectHandoffRegistry.Outcome.REJECT, overtaken.outcome);
             assertTrue(registry.get().isCurrent(overtaken));
             click(scenario, R.id.tor_load_page);
-            await(scenario, a -> requests.get() == 3 && text(a, R.id.viewer_page_summary).equals(a.getString(R.string.viewer_page_loaded)), "Third explicit same-address page");
+            await(scenario, a -> requests.get() == 3 && text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)), "Third explicit same-address page");
             assertFalse("Load invalidates the captured refusal decision", registry.get().isCurrent(overtaken));
             final var activity = new AtomicReference<WebActivity>(); final var renderer = new AtomicReference<Object>();
             BoundedActivityAction.onActivity(scenario, a -> { activity.set(a); renderer.set(field(a, "renderer")); });
@@ -210,7 +210,7 @@ public class ViewerNetworkDisplayDeviceTest {
                 final var page = (ViewerPageState) field(a, "displayedPage");
                 assertEquals(ViewerPageState.Outcome.LOADED, page.outcome());
                 assertEquals(0, page.failureMessage()); assertEquals(0, page.httpStatus());
-                assertEquals(a.getString(R.string.viewer_page_loaded), text(a, R.id.viewer_page_summary));
+                assertEquals(statusLabel(a, R.string.viewer_page_loaded), text(a, R.id.viewer_page_summary));
             });
             assertEquals("Old marker/overtaken decision sends no extra request: " + requestReceipts, count, requests.get());
             SystemClock.sleep(25);
@@ -230,7 +230,7 @@ public class ViewerNetworkDisplayDeviceTest {
     @Test public void torEngineReadyWithPendingLeaseIsPreparingAndDetailsSendsNothing() throws Exception {
         backend.stall = true;
         try (final var scenario = launch(true); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
-            await(scenario, a -> backend.held != null && text(a, R.id.viewer_route_summary).equals(a.getString(R.string.viewer_tor_preparing)), "Engine-ready/lease-pending display");
+            await(scenario, a -> backend.held != null && text(a, R.id.viewer_route_summary).equals(statusLabel(a, R.string.viewer_tor_preparing)), "Engine-ready/lease-pending display");
             BoundedActivityAction.onActivity(scenario, a -> {
                 assertEquals(View.GONE, a.findViewById(R.id.viewer_direct_checks).getVisibility());
                 assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, a.findViewById(R.id.viewer_route_summary).getAccessibilityLiveRegion());
@@ -238,8 +238,8 @@ public class ViewerNetworkDisplayDeviceTest {
             assertEquals(0, requests.get()); click(scenario, R.id.viewer_network_details_toggle);
             assertEquals("Details is a local action", 0, requests.get());
             onMain(backend::release);
-            await(scenario, a -> text(a, R.id.viewer_route_summary).equals(a.getString(R.string.viewer_tor_ready))
-                    && text(a, R.id.viewer_page_summary).equals(a.getString(R.string.viewer_page_loaded)), "Matching actual fixture lease plus completed page");
+            await(scenario, a -> text(a, R.id.viewer_route_summary).equals(statusLabel(a, R.string.viewer_tor_ready))
+                    && text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)), "Matching actual fixture lease plus completed page");
             assertEquals(1, requests.get());
         }
     }
@@ -252,7 +252,7 @@ public class ViewerNetworkDisplayDeviceTest {
                 assertTrue(a.findViewById(R.id.viewer_direct_checks).isShown());
                 assertTrue(a.findViewById(R.id.tor_retry).isShown());
                 assertFalse(a.hasRendererForTests());
-                assertEquals(a.getString(R.string.viewer_page_not_loaded), text(a, R.id.viewer_page_summary));
+                assertEquals(statusLabel(a, R.string.viewer_page_not_loaded), text(a, R.id.viewer_page_summary));
             });
             click(scenario, R.id.viewer_network_details_toggle); assertEquals(0, requests.get());
         }
@@ -264,9 +264,9 @@ public class ViewerNetworkDisplayDeviceTest {
             await(scenario, a -> text(a, R.id.viewer_page_summary).contains(a.getString(R.string.viewer_page_http_error, 503)), "Owned main HTTP failure");
             await(scenario, a -> ((WebView) a.findViewById(R.id.activity_web_view)).getProgress() == 100, "Provider finish of error page");
             BoundedActivityAction.onActivity(scenario, a -> {
-                assertEquals(a.getString(R.string.viewer_tor_ready), text(a, R.id.viewer_route_summary));
+                assertEquals(statusLabel(a, R.string.viewer_tor_ready), text(a, R.id.viewer_route_summary));
                 assertTrue("A healthy Tor route keeps explicit Load reachable", a.findViewById(R.id.tor_load_page).isShown());
-                assertTrue(text(a, R.id.viewer_page_summary).startsWith(a.getString(R.string.viewer_page_failed)));
+                assertTrue(text(a, R.id.viewer_page_summary).startsWith(statusLabel(a, R.string.viewer_page_failed)));
             });
             assertEquals(1, requests.get()); scenario.recreate();
             await(scenario, a -> a.findViewById(R.id.tor_load_page).isShown()
@@ -292,7 +292,7 @@ public class ViewerNetworkDisplayDeviceTest {
             await(scenario, a -> a.findViewById(R.id.tor_load_page).isShown()
                     && a.findViewById(R.id.tor_load_page).isEnabled(), "Recreated/retried empty viewer requires explicit Load");
             BoundedActivityAction.onActivity(scenario, a ->
-                    assertEquals(a.getString(R.string.viewer_tor_ready), text(a, R.id.viewer_route_summary)));
+                    assertEquals(statusLabel(a, R.string.viewer_tor_ready), text(a, R.id.viewer_route_summary)));
             assertEquals(1, requests.get());
         }
     }
@@ -303,7 +303,7 @@ public class ViewerNetworkDisplayDeviceTest {
             await(scenario, a -> text(a, R.id.viewer_page_summary).contains(a.getString(R.string.viewer_page_tls_error)), "Owned TLS request failure");
             await(scenario, a -> ((WebView) a.findViewById(R.id.activity_web_view)).getProgress() == 100, "Browser completion of refused request");
             BoundedActivityAction.onActivity(scenario, a -> {
-                assertEquals(a.getString(R.string.viewer_route_direct), text(a, R.id.viewer_route_summary));
+                assertEquals(statusLabel(a, R.string.viewer_route_direct), text(a, R.id.viewer_route_summary));
                 assertTrue(text(a, R.id.viewer_page_summary).contains(a.getString(R.string.viewer_page_tls_error)));
                 assertFalse("Adapter refusal must not invent destination HTTP 502",
                         text(a, R.id.viewer_page_summary).contains(a.getString(R.string.viewer_page_http_error, 502)));
@@ -446,7 +446,7 @@ public class ViewerNetworkDisplayDeviceTest {
                         });
                         assertEquals("Status and keyboard Details send no request", beforePresentation, requests.get());
                         BoundedActivityAction.onActivity(scenario, a -> {
-                            assertEquals(a.getString(R.string.viewer_page_not_loaded), text(a, R.id.viewer_page_summary));
+                            assertEquals(statusLabel(a, R.string.viewer_page_not_loaded), text(a, R.id.viewer_page_summary));
                             assertEquals("Empty route admission has no page load to cancel", View.GONE,
                                     a.findViewById(R.id.viewer_cancel_loading).getVisibility());
                         });
@@ -456,7 +456,7 @@ public class ViewerNetworkDisplayDeviceTest {
                         final var gate = new PageGate(); pageGate = gate;
                         revealControl(scenario, R.id.tor_load_page); keyboardActivate(scenario, R.id.tor_load_page);
                         await(scenario, a -> gate.entered.getCount() == 0
-                                && text(a, R.id.viewer_page_summary).equals(a.getString(R.string.viewer_page_loading))
+                                && text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loading))
                                 && a.findViewById(R.id.viewer_cancel_loading).isShown(), "Owned actual page Loading offers Cancel");
                         assertEquals("Explicit first Load sends exactly one GET", beforePresentation + 1, requests.get());
                         revealControl(scenario, R.id.viewer_cancel_loading);
@@ -464,11 +464,11 @@ public class ViewerNetworkDisplayDeviceTest {
                                 .performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null)));
                         releasePageGate();
                         await(scenario, a -> a.findViewById(R.id.tor_load_page).isEnabled()
-                                && text(a, R.id.viewer_page_summary).equals(a.getString(R.string.viewer_page_not_loaded)),
+                                && text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_not_loaded)),
                                 "Cancelled response cannot complete the retired page observation");
                         assertEquals("Cancel and released response do not replay", beforePresentation + 1, requests.get());
                         revealControl(scenario, R.id.tor_load_page); keyboardActivate(scenario, R.id.tor_load_page);
-                        await(scenario, a -> text(a, R.id.viewer_page_summary).equals(a.getString(R.string.viewer_page_loaded)), "Keyboard Load is explicit fresh GET");
+                        await(scenario, a -> text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)), "Keyboard Load is explicit fresh GET");
                         assertEquals("Only separate fresh Load adds one GET", beforePresentation + 2, requests.get());
                         revealControl(scenario, R.id.viewer_close);
                         // Restore the per-Activity orientation request and finish in this same short UI action;
@@ -550,6 +550,10 @@ public class ViewerNetworkDisplayDeviceTest {
     private void click(ActivityScenario<WebActivity> scenario, int id) {
         BoundedActivityAction.onActivity(scenario, a -> assertTrue(a.findViewById(id).performClick()));
     }
+    private static String statusLabel(WebActivity activity, int id) {
+        return ViewerPresentation.plain(activity.getString(id));
+    }
+
     private String text(WebActivity activity, int id) { return ((TextView) activity.findViewById(id)).getText().toString(); }
     private void await(ActivityScenario<WebActivity> scenario, Predicate<WebActivity> condition, String description) {
         await(scenario, condition, description, 0);

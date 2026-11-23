@@ -88,6 +88,7 @@
                 </LinearLayout>
                 <ImageView android:layout_width="24sp" android:layout_height="24sp" android:scaleType="fitCenter" android:src="@drawable/b_ic_chevron_right" app:tint="@color/b_on_surface_variant" android:importantForAccessibility="no" android:layout_marginStart="8dp" />
               </LinearLayout>
+              <include layout="@layout/b_nym_settings_row" />
             </LinearLayout>
           </com.google.android.material.card.MaterialCardView>
           <TextView style="@style/B.Text.Section" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/appearance_title" android:accessibilityHeading="true" />

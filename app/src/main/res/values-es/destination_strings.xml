@@ -9,4 +9,5 @@
     <string name="destination_source_declared">Origen: %1$s (declarado por la página guardada; sin verificar)</string>
     <string name="destination_offline_snapshot">Copia sin conexión</string>
     <string name="archive_i2p_confirmation">%1$s\n\nRuta: I2P\n\nAbre el visor I2P. Solo se conecta tras confirmar «%2$s». Elige «%3$s» para cargar una página nueva.\n\nSe pueden enviar cookies de navegación. Los scripts activados pueden leer el fragmento de la URL. No se garantiza seguridad ni anonimato.</string>
+    <string name="archive_nym_confirmation">%1$s\n\nRuta: Nym\n\nAbre el visor Nym. Solo se conecta tras confirmar «%2$s». Elige «%3$s» para cargar una página nueva.\n\nSe pueden enviar cookies de navegación. Los scripts activados pueden leer el fragmento de la URL. No se garantiza seguridad ni anonimato.</string>
 </resources>

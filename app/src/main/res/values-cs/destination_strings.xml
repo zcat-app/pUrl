@@ -9,4 +9,5 @@
     <string name="destination_source_declared">Zdroj: %1$s (uvedený uloženou stránkou; neověřený)</string>
     <string name="destination_offline_snapshot">Offline snímek</string>
     <string name="archive_i2p_confirmation">%1$s\n\nTrasa: I2P\n\nOtevře prohlížeč I2P. Připojí se až po potvrzení „%2$s“. Volbou „%3$s“ načtete čerstvou stránku.\n\nMohou se odeslat běžné cookies. Povolené skripty mohou číst fragment URL. Bezpečnost ani anonymita nejsou zaručeny.</string>
+    <string name="archive_nym_confirmation">%1$s\n\nTrasa: Nym\n\nOtevře prohlížeč Nym. Připojí se až po potvrzení „%2$s“. Volbou „%3$s“ načtete čerstvou stránku.\n\nMohou se odeslat běžné cookies. Povolené skripty mohou číst fragment URL. Bezpečnost ani anonymita nejsou zaručeny.</string>
 </resources>

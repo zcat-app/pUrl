@@ -1,0 +1,32 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:orientation="vertical" android:layout_height="match_parent" android:background="@color/e_paper" android:layout_width="match_parent" android:id="@+id/nym_mixnet_root">
+<LinearLayout android:orientation="horizontal" android:background="@drawable/e_bg_header" android:gravity="center_vertical" android:minHeight="60dp" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="4dp" android:paddingBottom="9dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+  <ImageButton style="@style/E.Purl.IconButton.Bar" android:id="@+id/nym_mixnet_back" android:src="@drawable/e_ic_arrow_back" android:contentDescription="@string/back" />
+  <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_marginEnd="8dp" android:minHeight="48dp" android:gravity="center_vertical" android:layout_height="wrap_content">
+    <TextView style="@style/E.Purl.Text.BarTitle" android:id="@+id/nym_mixnet_heading" android:text="@string/nym_mixnet_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" />
+  </LinearLayout>
+</LinearLayout>
+
+  <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+    <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+      <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical"
+          android:paddingStart="@dimen/e_gutter" android:paddingEnd="@dimen/e_gutter"
+          android:paddingTop="10dp" android:paddingBottom="20dp"
+          app:layout_constraintWidth_max="@dimen/e_column_max"
+          app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
+          app:layout_constraintTop_toTopOf="parent">
+        <include layout="@layout/e_nym_mixnet_guidance" />
+        <LinearLayout style="@style/E.Purl.Panel" android:id="@+id/nym_mixnet_defaults_panel"
+            android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="18dp">
+          <include layout="@layout/e_nym_mixnet_choice" android:id="@+id/nym_mixnet_entry_open"
+              android:layout_width="match_parent" android:layout_height="wrap_content" />
+          <View android:id="@+id/nym_mixnet_defaults_divider" android:layout_width="match_parent"
+              android:layout_height="1.5dp" android:layout_marginTop="4dp" android:layout_marginBottom="4dp"
+              android:background="@drawable/e_bg_divider" android:importantForAccessibility="no" />
+          <include layout="@layout/e_nym_mixnet_choice" android:id="@+id/nym_mixnet_exit_open"
+              android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </LinearLayout>
+      </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+  </ScrollView>
+</LinearLayout>

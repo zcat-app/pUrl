@@ -1,0 +1,498 @@
+package crypto.crab.app.purl.nym;
+
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.TrafficStats;
+import android.os.Bundle;
+import android.os.Process;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.webkit.WebView;
+import android.widget.PopupWindow;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.Assume;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.lang.reflect.Field;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
+
+import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.tor.IsolatedTorProbe;
+import crypto.crab.app.purl.ui.web.WebActivity;
+import crypto.crab.app.purl.utils.RequestUtils;
+
+import static org.junit.Assert.*;
+
+/** Public-network acceptance check for the ordinary Nym viewer and private worker. */
+@RunWith(AndroidJUnit4.class)
+@IsolatedTorProbe
+public final class NymBrowsingDeviceTest {
+    private static final String PACKAGE = "crypto.crab.app.purl.nymacceptance";
+    private static final String URL = "https://zecsite.org/";
+    private static final long STOPPED_WINDOW_MS = 120_000;
+    private static final long READY_WINDOW_MS = 180_000;
+
+    @Test public void quad9PublicPageRequiresStartAndLoadAndStopRetires() throws Exception {
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        Assume.assumeTrue("Explicit Nym network acceptance required", "true".equals(
+                InstrumentationRegistry.getArguments().getString("purlNymBrowsing")));
+        final Context context = instrumentation.getTargetContext();
+        assertEquals("A separate acceptance installation is required", PACKAGE, context.getPackageName());
+        final var profile = NymRequesterPolicy.PRODUCTION.select(NymRequesterPolicy.Resolver.QUAD9_SECURE);
+        assertNotNull("Build the exact Quad9 requester profile under test", profile);
+
+        try (final var scenario = ActivityScenario.<NymVisitActivity>launch(RequestUtils.nymViewerIntent(context, URL));
+             final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitStartAction(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertEquals(activity.getString(R.string.nym_viewer_route_off), text(activity.findViewById(R.id.viewer_route_summary)));
+                assertNotLoaded(activity);
+                assertNull(controller(activity));
+                assertTrue(activity.findViewById(R.id.nym_visit_start).performClick());
+                final var confirmation = confirmation(activity);
+                final String disclosure = text(confirmation.findViewById(R.id.nym_start_disclosure));
+                assertTrue(text(confirmation.findViewById(R.id.nym_start_destination)).contains(URL));
+                assertTrue(disclosure.contains(profile.resolver().endpoint.host()));
+                assertNull(controller(activity));
+                assertTrue(confirmation.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
+            });
+            startReady(scenario, profile);
+            loadPublicPage(scenario);
+            stopLoaded(scenario);
+
+            final var result = new Bundle();
+            result.putString("p063_nym_browser", "quad9, scripts off, Start/Load/Stop, API "
+                    + android.os.Build.VERSION.SDK_INT + ", " + android.os.Build.SUPPORTED_ABIS[0]);
+            instrumentation.sendStatus(2, result);
+        }
+    }
+
+    @Test public void quad9PublicPageRequiresFreshStartAfterActualWifiLoss() throws Exception {
+        Assume.assumeTrue("Explicit live Wi-Fi recovery acceptance required", "true".equals(
+                InstrumentationRegistry.getArguments().getString("purlNymWifiRecovery")));
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final Context context = instrumentation.getTargetContext();
+        assertEquals(PACKAGE, context.getPackageName());
+        final var profile = NymRequesterPolicy.PRODUCTION.select(NymRequesterPolicy.Resolver.QUAD9_SECURE);
+        assertNotNull(profile);
+        final var connectivity = context.getSystemService(ConnectivityManager.class);
+        assertNotNull(connectivity);
+        assertNotNull("Validated, unmetered Wi-Fi without a VPN is required",
+                activeWifi(connectivity));
+
+        try (final var scenario = ActivityScenario.<NymVisitActivity>launch(RequestUtils.nymViewerIntent(context, URL));
+             final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            startReady(scenario, profile);
+            loadPublicPage(scenario);
+            final var original = new AtomicReference<NymVisitController>();
+            final var oldRoute = new AtomicReference<NymVisitController.RendererRoute>();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                original.set(controller(activity));
+                oldRoute.set(loadedRoute(activity));
+            });
+            final var selected = selectedNetwork(original.get());
+            assertEquals(selected, activeWifi(connectivity));
+
+            final var disconnected = new CountDownLatch(1);
+            final var watch = new ConnectivityManager.NetworkCallback() {
+                @Override public void onLost(Network network) {
+                    if (selected.equals(network)) disconnected.countDown();
+                }
+            };
+            connectivity.registerDefaultNetworkCallback(watch);
+            try {
+                assertEquals(selected, activeWifi(connectivity));
+                assertTrue(oldRoute.get().permitsRequests());
+                stage("WIFI_CHANGE_READY");
+                assertTrue("The original app-default network must disconnect",
+                        disconnected.await(150, TimeUnit.SECONDS));
+            } finally {
+                connectivity.unregisterNetworkCallback(watch);
+            }
+            await(scenario, activity -> {
+                assertSame(original.get(), controller(activity));
+                return original.get().state() == NymVisitController.State.STOPPED;
+            }, 20_000, "Retirement of the original worker and renderer lease after Wi-Fi loss");
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertEquals(NymVisitController.Failure.ROUTE_LOST, original.get().failure());
+                assertFalse(activity.findViewById(R.id.nym_visit_load).isEnabled());
+                assertNull(webView(activity));
+            });
+            assertFalse(oldRoute.get().permitsRequests());
+            stage("ORIGINAL_RETIRED");
+
+            final var restored = awaitWifi(connectivity);
+            awaitStartAction(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertSame(original.get(), controller(activity));
+                assertEquals(NymVisitController.State.STOPPED, original.get().state());
+                assertFalse(activity.findViewById(R.id.nym_visit_load).isEnabled());
+                assertNull(webView(activity));
+            });
+
+            startReady(scenario, profile);
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertNotSame(original.get(), controller(activity));
+                assertEquals(restored, selectedNetwork(controller(activity)));
+                assertFalse(oldRoute.get().isCurrent());
+            });
+            loadPublicPage(scenario);
+            stopLoaded(scenario);
+            stage("RECOVERED_START_LOAD_STOP");
+        }
+    }
+
+    @Test public void quad9ReadyIdleDataUsesTheOriginalViewerAndOwnUid() {
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        Assume.assumeTrue("Explicit data-only idle measurement required", "true".equals(
+                InstrumentationRegistry.getArguments().getString("purlNymIdleData")));
+        assertEquals("Select only the idle measurement method",
+                NymBrowsingDeviceTest.class.getName() + "#quad9ReadyIdleDataUsesTheOriginalViewerAndOwnUid",
+                InstrumentationRegistry.getArguments().getString("class"));
+        final Context context = instrumentation.getTargetContext();
+        assertEquals(PACKAGE, context.getPackageName());
+        assertEquals("Measure the disposable pURL app's UID", context.getApplicationInfo().uid, Process.myUid());
+        final var profile = NymRequesterPolicy.PRODUCTION.select(NymRequesterPolicy.Resolver.QUAD9_SECURE);
+        assertNotNull(profile);
+        final var connectivity = context.getSystemService(ConnectivityManager.class);
+        assertNotNull(connectivity);
+        final var network = activeWifi(connectivity);
+        assertNotNull("Validated, unmetered Wi-Fi without a VPN is required", network);
+        final var networkChanged = new AtomicBoolean();
+        final var watch = new NymDefaultNetworkWatch(network, () -> networkChanged.set(true));
+        connectivity.registerDefaultNetworkCallback(watch);
+        try (final var scenario = ActivityScenario.<NymVisitActivity>launch(RequestUtils.nymViewerIntent(context, URL));
+             final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitStartAction(scenario);
+            final Runnable sameNetwork = () -> {
+                assertFalse("The original default network must remain eligible", networkChanged.get());
+                assertEquals(network, activeWifi(connectivity));
+            };
+            final var before = measureUidTraffic(STOPPED_WINDOW_MS, () -> {
+                sameNetwork.run();
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    assertTrue(activity.hasWindowFocus());
+                    assertNotLoaded(activity);
+                    assertNull(controller(activity));
+                    assertNull(activity.nymRendererRoute(webView(activity)));
+                });
+            });
+
+            startReady(scenario, profile);
+            final var owner = new AtomicReference<NymVisitController>();
+            final var renderer = new AtomicReference<NymVisitController.RendererRoute>();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                owner.set(controller(activity));
+                assertEquals(network, selectedNetwork(owner.get()));
+                renderer.set(activity.nymRendererRoute(webView(activity)));
+                assertNotNull(renderer.get());
+            });
+            final var idle = measureUidTraffic(READY_WINDOW_MS, () -> {
+                sameNetwork.run();
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    assertTrue(activity.hasWindowFocus());
+                    assertNotLoaded(activity);
+                    assertSame(owner.get(), controller(activity));
+                    assertEquals(NymVisitController.State.WORKER_READY, owner.get().state());
+                    assertSame(renderer.get(), activity.nymRendererRoute(webView(activity)));
+                    assertTrue(renderer.get().isCurrent());
+                    assertFalse(renderer.get().permitsRequests());
+                });
+            });
+
+            loadPublicPage(scenario);
+            sameNetwork.run();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertSame(owner.get(), controller(activity));
+                assertSame(renderer.get(), loadedRoute(activity));
+            });
+            stopLoaded(scenario);
+            final var after = measureUidTraffic(STOPPED_WINDOW_MS, () -> {
+                sameNetwork.run();
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    assertTrue(activity.hasWindowFocus());
+                    assertSame(owner.get(), controller(activity));
+                    assertEquals(NymVisitController.State.STOPPED, owner.get().state());
+                    assertNull(webView(activity));
+                    assertFalse(renderer.get().isCurrent());
+                    assertFalse(renderer.get().permitsRequests());
+                });
+            });
+
+            final var result = new Bundle();
+            result.putString("p063_nym_idle_before", before.summary());
+            result.putString("p063_nym_idle_ready_without_load", idle.summary());
+            result.putString("p063_nym_idle_after", after.summary());
+            result.putString("p063_nym_idle_battery", "Unavailable in this data-only measurement");
+            instrumentation.sendStatus(2, result);
+        } finally {
+            connectivity.unregisterNetworkCallback(watch);
+        }
+    }
+
+    private record UidTraffic(long milliseconds, long received, long sent) {
+        static UidTraffic sample() {
+            final int uid = Process.myUid();
+            final long received = TrafficStats.getUidRxBytes(uid);
+            final long sent = TrafficStats.getUidTxBytes(uid);
+            assertTrue("Own-UID traffic counters must be supported", received >= 0 && sent >= 0);
+            return new UidTraffic(SystemClock.elapsedRealtime(), received, sent);
+        }
+
+        String summary() {
+            return milliseconds + " ms, " + received + " RX bytes, " + sent + " TX bytes";
+        }
+    }
+
+    private static UidTraffic measureUidTraffic(long duration, Runnable verifyWindow) {
+        verifyWindow.run();
+        final var first = UidTraffic.sample();
+        var current = first;
+        final long deadline = first.milliseconds() + duration;
+        while (current.milliseconds() < deadline) {
+            SystemClock.sleep(Math.min(1_000, deadline - current.milliseconds()));
+            verifyWindow.run();
+            final var next = UidTraffic.sample();
+            assertTrue("Own-UID receive counter must be monotonic", next.received() >= current.received());
+            assertTrue("Own-UID send counter must be monotonic", next.sent() >= current.sent());
+            current = next;
+        }
+        return new UidTraffic(current.milliseconds() - first.milliseconds(),
+                current.received() - first.received(), current.sent() - first.sent());
+    }
+
+    private static Network selectedNetwork(NymVisitController controller) {
+        return readField(NymVisitController.class, controller, "network", Network.class);
+    }
+
+    private static Network activeWifi(ConnectivityManager connectivity) {
+        final var network = connectivity.getActiveNetwork();
+        if (network == null) return null;
+        final var capabilities = connectivity.getNetworkCapabilities(network);
+        return NymWorkerService.eligible(capabilities)
+                && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) ? network : null;
+    }
+
+    private static Network awaitWifi(ConnectivityManager connectivity) {
+        final long deadline = SystemClock.elapsedRealtime() + 150_000;
+        do {
+            final var network = activeWifi(connectivity);
+            if (network != null) return network;
+            SystemClock.sleep(250);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        throw new AssertionError("The app-default Wi-Fi did not return in the test window");
+    }
+
+    private static void stage(String value) {
+        final var result = new Bundle();
+        result.putString("p063_nym_wifi", value);
+        InstrumentationRegistry.getInstrumentation().sendStatus(2, result);
+    }
+
+    private static void startReady(ActivityScenario<NymVisitActivity> scenario,
+                                   NymRequesterPolicy.Profile profile) {
+        awaitStartAction(scenario);
+        final var previous = new AtomicReference<NymVisitController>();
+        final var confirmed = new AtomicReference<NymRequesterPolicy.Profile>();
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            previous.set(controller(activity));
+            if (previous.get() != null) assertEquals(NymVisitController.State.STOPPED, previous.get().state());
+            assertTrue(activity.findViewById(R.id.nym_visit_start).performClick());
+            final var pending = readField(NymVisitActivity.class, activity, "pendingStart", Object.class);
+            assertNotNull(pending);
+            final var selected = readField(pending.getClass(), pending, "profile", NymRequesterPolicy.Profile.class);
+            assertNotNull(selected);
+            assertEquals(profile.resolver(), selected.resolver());
+            assertSame(NymRequesterPolicy.PRODUCTION.select(profile.resolver(), selected.requester()), selected);
+            final var start = confirmation(activity);
+            final String requested = readField(pending.getClass(), pending, "requester", String.class);
+            assertEquals(NymExitPicker.summary(activity, requested, selected),
+                    text(start.findViewById(R.id.nym_start_exit_summary)));
+            confirmed.set(selected);
+            assertTrue(start.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
+        });
+        await(scenario, activity -> controller(activity) != null && controller(activity) != previous.get(),
+                5_000, "Confirmed Start creates a fresh controller");
+
+        final var firstFailure = new AtomicLong();
+        await(scenario, activity -> {
+            final var owner = controller(activity);
+            if (owner.failure() != NymVisitController.Failure.NONE) {
+                final long now = SystemClock.elapsedRealtime();
+                firstFailure.compareAndSet(0, now);
+                final var stage = acceptanceStage(owner);
+                if (stage == null && now - firstFailure.get() < 2_000) return false;
+                fail("Nym startup failed: " + owner.failure() + ", stage " + stage);
+            }
+            return activity.findViewById(R.id.nym_visit_load).isEnabled();
+        }, 105_000, "Original listener and matching renderer lease");
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            assertNotLoaded(activity);
+            assertEquals(NymVisitController.State.WORKER_READY, controller(activity).state());
+            assertSame(confirmed.get(), controller(activity).profile());
+            final var route = activity.nymRendererRoute(webView(activity));
+            assertNotNull(route);
+            assertTrue(route.isCurrent());
+            assertFalse(route.permitsRequests());
+        });
+    }
+
+    private static void loadPublicPage(ActivityScenario<NymVisitActivity> scenario) {
+        BoundedActivityAction.onActivity(scenario, activity ->
+                assertTrue(activity.findViewById(R.id.nym_visit_load).performClick()));
+        await(scenario, activity -> {
+            failIfRouteFailed(activity);
+            final var outcome = pageOutcome(activity);
+            assertFalse("Viewer page failure: " + text(activity.findViewById(R.id.viewer_page_summary)),
+                    "FAILED".equals(outcome));
+            return "LOADED".equals(outcome);
+        }, 100_000, "Public HTTPS success rendered through the Nym HTTP adapter");
+        BoundedActivityAction.onActivity(scenario, NymBrowsingDeviceTest::loadedRoute);
+    }
+
+    private static NymVisitController.RendererRoute loadedRoute(NymVisitActivity activity) {
+        final var view = webView(activity);
+        assertNotNull(view);
+        assertEquals(URL, view.getUrl());
+        assertNotNull(view.getTitle());
+        assertFalse(view.getTitle().isBlank());
+        assertTrue(view.getSettings().getBlockNetworkLoads());
+        assertFalse(view.getSettings().getJavaScriptEnabled());
+        final var route = activity.nymRendererRoute(view);
+        assertNotNull(route);
+        assertTrue(route.permitsRequests());
+        return route;
+    }
+
+    private static void stopLoaded(ActivityScenario<NymVisitActivity> scenario) {
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            loadedRoute(activity);
+            final var view = webView(activity);
+            final View tools = activity.findViewById(R.id.nym_viewer_tools);
+            assertTrue(tools.isShown());
+            assertTrue(tools.performClick());
+            final var layout = readField(WebActivity.class, activity, "nymViewerLayout", Object.class);
+            final var popup = readField(layout.getClass(), layout, "menu", PopupWindow.class);
+            assertTrue(popup.isShowing());
+            final var items = (ViewGroup) popup.getContentView();
+            final var stop = (TextView) items.getChildAt(0);
+            assertEquals(activity.getString(R.string.nym_stop), text(stop));
+            assertTrue(stop.isShown() && stop.isEnabled());
+            assertTrue(stop.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null));
+            assertFalse(activity.findViewById(R.id.nym_visit_load).isEnabled());
+            assertNull(activity.nymRendererRoute(view));
+        });
+        await(scenario, activity -> controller(activity).state() == NymVisitController.State.STOPPED,
+                20_000, "Original worker death and renderer/proxy retirement");
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            assertEquals(NymVisitController.Failure.NONE, controller(activity).failure());
+            assertFalse(activity.findViewById(R.id.nym_visit_load).isEnabled());
+        });
+    }
+
+    private static void assertNotLoaded(NymVisitActivity activity) {
+        assertEquals("0", text(activity.findViewById(R.id.request_counter_value)));
+        assertEquals("NOT_LOADED", pageOutcome(activity));
+        final var view = webView(activity);
+        if (view != null) {
+            assertNull(view.getUrl());
+            assertTrue(view.getSettings().getBlockNetworkLoads());
+            assertFalse(view.getSettings().getJavaScriptEnabled());
+        }
+    }
+
+    private static void failIfRouteFailed(NymVisitActivity activity) {
+        final var owner = controller(activity);
+        assertNotNull(owner);
+        assertEquals("Route summary " + text(activity.findViewById(R.id.viewer_route_summary)),
+                NymVisitController.Failure.NONE, owner.failure());
+    }
+
+    private static void awaitStartAction(ActivityScenario<NymVisitActivity> scenario) {
+        await(scenario, activity -> {
+            final View start = activity.findViewById(R.id.nym_visit_start);
+            return activity.hasWindowFocus() && pendingConfirmation(activity) == null
+                    && start.isShown() && start.isEnabled();
+        }, 20_000, "Foreground viewer with enabled Start and no pending confirmation");
+    }
+
+    private static String text(TextView view) { return view.getText().toString(); }
+
+    private static String pageOutcome(NymVisitActivity activity) {
+        final Object outcome = activity.findViewById(R.id.viewer_page_summary).getTag(R.id.viewer_page_summary);
+        assertTrue("The page status must have a viewer observation", outcome instanceof Enum<?>);
+        return ((Enum<?>) outcome).name();
+    }
+
+    private static void await(ActivityScenario<NymVisitActivity> scenario, Predicate<NymVisitActivity> ready,
+                              long timeout, String stage) {
+        final long deadline = SystemClock.elapsedRealtime() + timeout;
+        final var observed = new AtomicBoolean();
+        do {
+            BoundedActivityAction.onActivity(scenario, activity -> observed.set(ready.test(activity)));
+            if (observed.get()) return;
+            SystemClock.sleep(200);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        fail(stage + " did not complete");
+    }
+
+    private static NymVisitController controller(NymVisitActivity activity) {
+        return readField(NymVisitActivity.class, activity, "controller", NymVisitController.class);
+    }
+
+    private static AlertDialog confirmation(NymVisitActivity activity) {
+        final var dialog = pendingConfirmation(activity);
+        assertNotNull(dialog);
+        assertTrue(dialog.isShowing());
+        return dialog;
+    }
+
+    private static AlertDialog pendingConfirmation(NymVisitActivity activity) {
+        return readField(NymVisitActivity.class, activity, "confirmation", AlertDialog.class);
+    }
+
+    private static WebView webView(NymVisitActivity activity) {
+        return readField(WebActivity.class, activity, "webView", WebView.class);
+    }
+
+    /** The separately built acceptance copy can include a fixed, redacted Binder receipt. */
+    private static String acceptanceStage(NymVisitController controller) {
+        try {
+            final var field = NymVisitController.class.getDeclaredField("acceptanceStage");
+            field.setAccessible(true);
+            return (String) field.get(controller);
+        } catch (NoSuchFieldException ordinaryArtifact) {
+            return null;
+        } catch (IllegalAccessException inaccessible) {
+            throw new AssertionError("Acceptance receipt inaccessible", inaccessible);
+        }
+    }
+
+    private static <T> T readField(Class<?> owner, Object target, String name, Class<T> type) {
+        try {
+            final Field field = owner.getDeclaredField(name);
+            field.setAccessible(true);
+            return type.cast(field.get(target));
+        } catch (ReflectiveOperationException failure) {
+            throw new AssertionError(name + " unavailable", failure);
+        }
+    }
+}

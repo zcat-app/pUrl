@@ -1,0 +1,48 @@
+--- a/nym-sdk-1.21.6/src/mixnet/client.rs
++++ b/nym-sdk-1.21.6/src/mixnet/client.rs
+@@ -634,5 +634,5 @@
+ 
+     /// Attempt to retrieve list of all gateways available for registration
+-    async fn available_gateways(&mut self) -> Result<Vec<RoutingNode>, ClientCoreError> {
++    pub(crate) async fn available_gateways(&mut self) -> Result<Vec<RoutingNode>, ClientCoreError> {
+         if let Some(ref mut custom_provider) = self.custom_topology_provider {
+             if let Some(topology) = custom_provider.get_new_topology().await {
+--- a/nym-sdk-1.21.6/src/mixnet/socks5_discovery.rs
++++ b/nym-sdk-1.21.6/src/mixnet/socks5_discovery.rs
+@@ -123,4 +123,26 @@
+     }
+     Ok(create_nym_api_client(nym_api_urls)?)
++}
++
++/// The current entry candidates used by the SDK for a fresh client, with optional country.
++pub(crate) async fn entry_gateway_catalog() -> Result<Vec<(String, Option<String>)>, Error> {
++    let mut client = super::MixnetClientBuilder::new_ephemeral().build()?;
++    let gateways = client.available_gateways().await?;
++    // An unavailable node description must not turn an entry-capable node into a refusal.
++    let descriptions = match mainnet_directory() {
++        Ok(directory) => tokio::time::timeout(
++            std::time::Duration::from_secs(5),
++            directory.get_all_described_nodes_v2(),
++        ).await.ok().and_then(Result::ok).unwrap_or_default(),
++        Err(_) => Vec::new(),
++    };
++    let countries: HashMap<_, _> = descriptions.into_iter().filter_map(|node| {
++        node.description.auxiliary_details.location
++            .map(|country| (node.ed25519_identity_key(), country.alpha2.to_ascii_uppercase()))
++    }).collect();
++    Ok(gateways.into_iter().filter(|gateway| gateway.entry.is_some()).map(|gateway| {
++        let country = countries.get(&gateway.identity_key).cloned();
++        (gateway.identity_key.to_base58_string(), country)
++    }).collect())
+ }
+ 
+--- a/nym-sdk-1.21.6/src/mixnet.rs
++++ b/nym-sdk-1.21.6/src/mixnet.rs
+@@ -96,4 +96,7 @@
+ pub use socks5_client::Socks5MixnetClient;
+ pub use socks5_discovery::NetworkRequesterSelector;
++pub async fn entry_gateway_catalog() -> crate::Result<Vec<(String, Option<String>)>> {
++    socks5_discovery::entry_gateway_catalog().await
++}
+ pub use stream::{MixnetListener, MixnetStream, StreamId};
+ pub use traits::MixnetMessageSender;

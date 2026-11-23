@@ -1,0 +1,6 @@
+/native/target/
+/android/build/
+/android/src/main/jniLibs/
+/android/libs/
+/__pycache__/
+/peer/build/

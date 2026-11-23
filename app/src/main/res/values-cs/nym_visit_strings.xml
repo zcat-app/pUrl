@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nym_confirm_start">Cíl: %1$s\n%2$s</string>
+    <string name="nym_requester_resolution_details">Vybraný veřejný výstupní uzel Nym překládá názvy cílových serverů po volbě Načíst.</string>
+    <string name="nym_managed_resolution_details">Po volbě Načíst posílá pURL dotazy DNS přes Nym na %1$s. Tento resolver vidí názvy cílových serverů. pURL kontroluje vrácené adresy a spoléhá na to, že se veřejný výstupní uzel Nym připojí k vybrané adrese.</string>
+    <string name="nym_route_details">Tato návštěva používá Nym, když je prohlížeč v popředí a má ověřené připojení bez měření dat. Nym může přenášet data i v nečinnosti. Při testování prototypu používaly DNS nápovědy prohlížeče systémový resolver. Směrování služby Bezpečné prohlížení a dalšího systémového provozu zatím nebylo ověřeno. Jiná aplikace může místní rozhraní Nym použít záměrně.</string>
+    <string name="nym_start">Spustit Nym</string>
+    <string name="nym_load">Načíst stránku</string>
+    <string name="nym_stop">Zastavit Nym</string>
+    <string name="nym_requester_unavailable">Nym není dostupný. Je potřeba ověřený veřejný výstupní uzel.</string>
+    <string name="nym_destination_unavailable">Nym vyžaduje adresu HTTPS na portu 443 s veřejným názvem hostitele.</string>
+    <string name="nym_start_unavailable">Nym pro tuto návštěvu není dostupný.</string>
+    <string name="nym_not_started">Nym je pro tuto návštěvu vypnutý.</string>
+    <string name="nym_starting">Spouštění Nym…</string>
+    <string name="nym_preparing">Nym · Příprava</string>
+    <string name="nym_ready">Nym je připravený.</string>
+    <string name="nym_stopping">Zastavování Nym…</string>
+    <string name="nym_stopped">Nym byl zastaven.</string>
+    <string name="nym_retirement_unproved">Nym je zablokovaný. Předchozí relace se možná ještě ukončuje.</string>
+    <string name="nym_open">Otevřít přes Nym</string>
+    <string name="nym_start_timeout">Vypršel čas pro spuštění Nym.</string>
+    <string name="nym_load_timeout">Vypršel čas pro načtení přes Nym.</string>
+    <string name="nym_route_lost">Připojení přes Nym bylo přerušeno.</string>
+    <string name="nym_route_choice_description">Nym jen pro tuto návštěvu. Vyžaduje veřejnou adresu HTTPS.</string>
+    <string name="nym_javascript_warning_title">JavaScript s Nym</string>
+    <string name="nym_javascript_warning">JavaScript může odhalit identifikační údaje a další síťové cesty prohlížeče nebo systému. Doporučujeme ho nechat vypnutý. Volba platí pouze pro tento prohlížeč. Skripty čekají na připravenou trasu Nym a odstranění WebRTC při zahájení dokumentu. Směrování systémových podnětů DNS a Bezpečného prohlížení není ověřené. Když WebView zpracuje požadavek samo, může použít přihlašovací údaje z odkazu bez dalšího dotazu.</string>
+    <string name="nym_javascript_unverified">JavaScript zůstává pro Nym vypnutý, dokud tento WebView nemá ověřené nativní požadavky prohlížeče.</string>
+    <string name="nym_javascript_reduced_protection">JavaScript je v tomto prohlížeči Nym zapnutý. Weby mohou stále shromažďovat identifikační údaje.</string>
+    <string name="nym_javascript_next_document">JavaScript se spustí na další stránce, kterou výslovně načtete přes Nym. Na aktuální stránce zůstává vypnutý.</string>
+    <string name="nym_javascript_off_notice">JavaScript je pro tento prohlížeč Nym vypnutý (doporučeno).</string>
+    <string name="nym_sign_in_title">Otevřít tento odkaz?</string>
+    <string name="nym_sign_in_clean">Vyčistit</string>
+    <string name="nym_sign_in_continue">Pokračovat</string>
+    <string name="nym_sign_in_message">Odkaz obsahuje přihlašovací údaje.</string>
+    <string name="nym_sign_in_password">Přihlašovací údaje zahrnují heslo.</string>
+    <string name="nym_sign_in_actions">Volbou „%1$s“ údaje odstraníte, volbou „%2$s“ je ponecháte.</string>
+    <string name="nym_sign_in_clean_detail">Odstranit přihlašovací údaje (doporučeno).</string>
+    <string name="nym_sign_in_continue_detail">Otevřít původní odkaz s přihlašovacími údaji.</string>
+    <string name="nym_sign_in_cancel_detail">Odkaz neotevírat.</string>
+    <string name="nym_native_sign_in_disclosure">Když WebView zpracuje požadavek samo, může použít přihlašovací údaje z odkazu bez dalšího dotazu.</string>
+    <string name="nym_javascript_network_risk">JavaScript s Nym může odhalit identifikační údaje.</string>
+    <string name="nym_script_help_state">JavaScript je vypnutý. Doporučujeme ho nechat vypnutý.</string>
+    <string name="nym_script_help_action">Pokud ho web potřebuje, použijte v prohlížeči tlačítko „%1$s“.</string>
+    <string name="nym_script_help_details">Web může pomocí JavaScriptu otevřít nabídku nebo zkontrolovat formulář před odesláním.\n\nŠkodlivý web může pomocí JavaScriptu sbírat údaje o vašem zařízení a poznat vás při dalších návštěvách.\n\nKdyž je JavaScript zapnutý, pURL může zobrazit data odeslaná v podporovaných požadavcích.\n\nU některých požadavků může Android použít přihlašovací údaje z odkazu bez dalšího dotazu.\n\nVolba platí jen pro tento prohlížeč. Skripty mohou běžet na další stránce, kterou načtete přes Nym. Videohovory využívající WebRTC tu nemusí fungovat.</string>
+</resources>

@@ -33,14 +33,14 @@ public final class I2pVisitActivity extends WebActivity {
     private I2pController.Preparation preparation;
     private I2pPreparationAdmission.Owner ownership;
     private boolean archiveEntryRequired;
-    private ArchiveOnlineActivity.I2pEntry archiveEntry;
+    private ArchiveOnlineActivity.PrivateEntry archiveEntry;
     private static final class RetainedOwner {
         final I2pController.Preparation preparation;
         final I2pPreparationAdmission.Owner owner;
         final Object archive;
-        final ArchiveOnlineActivity.I2pEntry entry;
+        final ArchiveOnlineActivity.PrivateEntry entry;
         RetainedOwner(I2pController.Preparation preparation, I2pPreparationAdmission.Owner owner, Object archive,
-                      ArchiveOnlineActivity.I2pEntry entry) {
+                      ArchiveOnlineActivity.PrivateEntry entry) {
             this.preparation = preparation; this.owner = owner; this.archive = archive; this.entry = entry;
         }
     }

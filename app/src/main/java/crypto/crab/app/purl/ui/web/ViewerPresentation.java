@@ -11,6 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.constraintlayout.helper.widget.Flow;
 
 import crypto.crab.app.purl.R;
 
@@ -46,6 +47,7 @@ public final class ViewerPresentation {
 
     /** A side pane needs room for a useful page beside it; otherwise use the existing phone-style overlay. */
     static void arrangeDetailsPane(View root) {
+        if (root.findViewById(R.id.nym_debug_view_switch) != null) return;
         final View stage = root.findViewById(R.id.viewer_stage), sheet = root.findViewById(R.id.viewer_details_sheet);
         if (stage == null || sheet == null || !(stage.getLayoutParams() instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams page)
                 || !(sheet.getLayoutParams() instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams panel)) return;
@@ -282,6 +284,7 @@ public final class ViewerPresentation {
      * untouched; visibility stays the Activity's) is carried by the notices scroller there instead. Idempotent.
      */
     static void placeNetworkPanel(View root) {
+        if (root.findViewById(R.id.nym_viewer_status_strip) != null) return;
         final View panel = root.findViewById(R.id.viewer_network_panel);
         if (panel == null || !(panel.getParent() instanceof android.view.ViewGroup now)) return;
         final boolean zorro = zorro(root);
@@ -378,8 +381,28 @@ public final class ViewerPresentation {
                 root.getContext().getString(open ? R.string.viewer_network_details_hide : R.string.viewer_network_details), null);
     }
 
+    /** Keep the Tor and Nym route, page, and script statuses visible as peers, including at large text. */
+    static void alignIndependentStatuses(View root) {
+        if (independentStatuses(root)) return;
+        final Flow flow = root.findViewById(R.id.viewer_status_flow);
+        root.setTag(R.id.viewer_status_flow, Boolean.TRUE);
+        flow.setVerticalAlign(Flow.VERTICAL_ALIGN_BASELINE);
+        if (!zorro(root)) {
+            final int inset = Math.round(6 * root.getResources().getDisplayMetrics().density);
+            for (final int id : new int[]{R.id.viewer_route_summary, R.id.viewer_page_summary, R.id.viewer_scripts_pill}) {
+                final View label = root.findViewById(id);
+                label.setPaddingRelative(inset, label.getPaddingTop(), inset, label.getPaddingBottom());
+            }
+        }
+    }
+
+    private static boolean independentStatuses(View root) {
+        return Boolean.TRUE.equals(root.getTag(R.id.viewer_status_flow));
+    }
+
     /**
-     * Zorro's large-text variant (template {@code screen_viewer_largetext}): the masthead status is the route line, ending in the
+     * Zorro's large-text variant keeps the route shortcut to Details. Outside the Tor and Nym layouts,
+     * the template's masthead status is the route line, ending in the
      * template's chevron to the existing Network details. The page status is not dropped: its text stays in the view, and the route
      * line's description and polite live region carry route and page ("route, page"). The scripts pill stays drawn beside the route line
      * (it is a second entry to the guarded Enable JavaScript command and, at large text, the forms notice is usually below the first
@@ -387,6 +410,7 @@ public final class ViewerPresentation {
      * change recreates the viewer, so no inverse is needed.
      */
     static void arrangeStatusBand(View root) {
+        if (root.findViewById(R.id.nym_viewer_status_strip) != null) return;
         trimSeparators(root);
         if (!zorro(root) || root.getResources().getConfiguration().fontScale < LARGEST_TEXT
                 || !(root.findViewById(R.id.viewer_route_summary) instanceof TextView route)
@@ -396,21 +420,22 @@ public final class ViewerPresentation {
         // (and the reason lines beneath the band): the visible text, not only the spoken description, must say the page failed.
         final Object outcome = page.getTag(R.id.viewer_page_summary);
         final boolean fold = outcome == ViewerPageState.Outcome.LOADED || outcome == ViewerPageState.Outcome.NOT_LOADED;
-        if (!fold) {
-            if (Boolean.TRUE.equals(page.getTag(R.id.viewer_sep1))) {
-                for (final int id : new int[] {R.id.viewer_page_summary, R.id.viewer_sep1, R.id.viewer_sep2}) setVisible(root.findViewById(id), true);
-                page.setTag(R.id.viewer_sep1, null);
-                route.setContentDescription(null);
-            }
-            return;
+        final boolean hidePage = fold && !independentStatuses(root);
+        if (!hidePage && Boolean.TRUE.equals(page.getTag(R.id.viewer_sep1))) {
+            for (final int id : new int[] {R.id.viewer_page_summary, R.id.viewer_sep1, R.id.viewer_sep2}) setVisible(root.findViewById(id), true);
+            page.setTag(R.id.viewer_sep1, null);
+            route.setContentDescription(null);
         }
+        if (!fold) return;
         // The scripts pill, the guarded dialog's other entry, stays drawn: at large text the forms notice (and its Enable JavaScript)
         // is usually below the first frame of a loaded page, and the pill shares the route line's row.
-        page.setTag(R.id.viewer_sep1, Boolean.TRUE);
-        for (final int id : new int[] {R.id.viewer_page_summary, R.id.viewer_sep1, R.id.viewer_sep2})
-            setVisible(root.findViewById(id), false);
-        final String full = route.getText().toString().replace('\n', ' ') + ", " + page.getText();
-        if (!full.contentEquals(route.getContentDescription() == null ? "" : route.getContentDescription())) route.setContentDescription(full);
+        if (hidePage) {
+            page.setTag(R.id.viewer_sep1, Boolean.TRUE);
+            for (final int id : new int[] {R.id.viewer_page_summary, R.id.viewer_sep1, R.id.viewer_sep2})
+                setVisible(root.findViewById(id), false);
+            final String full = route.getText().toString().replace('\n', ' ') + ", " + page.getText();
+            if (!full.contentEquals(route.getContentDescription() == null ? "" : route.getContentDescription())) route.setContentDescription(full);
+        }
         final View toggle = root.findViewById(R.id.viewer_network_details_toggle);
         final boolean details = toggle != null && toggle.getVisibility() == View.VISIBLE;
         route.setClickable(details);
@@ -767,36 +792,43 @@ public final class ViewerPresentation {
         final boolean blocked = shown(root, R.id.tor_connection_panel) && retry != null && retry.getVisibility() == View.VISIBLE;
         final boolean zorro = zorro(root);
         final Context c = root.getContext();
-        if (message.getTag(R.id.tor_connection_message) == null)
-            message.setTag(R.id.tor_connection_message, new Object[] {message.getTextColors(), message.getPaddingLeft()});
-        if (blocked) {
-            final int pad = Math.round(12 * c.getResources().getDisplayMetrics().density);
-            message.setBackgroundResource(zorro ? R.drawable.e_bg_bubble_banner_stop : R.drawable.b_bg_round12);
-            if (!zorro) message.setBackgroundTintList(ColorStateList.valueOf(c.getColor(R.color.b_error_container)));
-            message.setTextColor(c.getColor(zorro ? R.color.e_on_bubble : R.color.b_on_error_container));
-            message.setPadding(pad, pad, pad, pad);
-            if (!zorro) {
-                final Drawable icon = c.getDrawable(R.drawable.b_ic_error);
-                if (icon != null) {
-                    final Drawable tinted = icon.mutate();
-                    tinted.setTint(c.getColor(R.color.b_on_error_container));
-                    final boolean rtl = c.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-                    message.setCompoundDrawablesWithIntrinsicBounds(rtl ? null : tinted, null, rtl ? tinted : null, null);
-                    message.setCompoundDrawablePadding(pad);
+        // The drawable setters request layout, so apply them only when the decoration changes.
+        final var previous = (RouteMessageDecoration) message.getTag(R.id.tor_connection_message);
+        if (previous == null || previous.blocked() != blocked) {
+            final var original = previous == null
+                    ? new RouteMessageDecoration(message.getTextColors(), message.getPaddingLeft(), blocked)
+                    : new RouteMessageDecoration(previous.textColors(), previous.padding(), blocked);
+            message.setTag(R.id.tor_connection_message, original);
+            if (blocked) {
+                final int pad = Math.round(12 * c.getResources().getDisplayMetrics().density);
+                message.setBackgroundResource(zorro ? R.drawable.e_bg_bubble_banner_stop : R.drawable.b_bg_round12);
+                if (!zorro) message.setBackgroundTintList(ColorStateList.valueOf(c.getColor(R.color.b_error_container)));
+                message.setTextColor(c.getColor(zorro ? R.color.e_on_bubble : R.color.b_on_error_container));
+                message.setPadding(pad, pad, pad, pad);
+                if (!zorro) {
+                    final Drawable icon = c.getDrawable(R.drawable.b_ic_error);
+                    if (icon != null) {
+                        final Drawable tinted = icon.mutate();
+                        tinted.setTint(c.getColor(R.color.b_on_error_container));
+                        final boolean rtl = c.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+                        message.setCompoundDrawablesWithIntrinsicBounds(rtl ? null : tinted, null, rtl ? tinted : null, null);
+                        message.setCompoundDrawablePadding(pad);
+                    }
                 }
+            } else {
+                message.setBackground(null);
+                message.setBackgroundTintList(null);
+                message.setTextColor(original.textColors());
+                message.setPadding(original.padding(), 0, original.padding(), 0);
+                message.setCompoundDrawables(null, null, null, null);
             }
-        } else {
-            final Object[] original = (Object[]) message.getTag(R.id.tor_connection_message);
-            message.setBackground(null);
-            message.setBackgroundTintList(null);
-            message.setTextColor((ColorStateList) original[0]);
-            message.setPadding((int) original[1], 0, (int) original[1], 0);
-            message.setCompoundDrawables(null, null, null, null);
         }
         setVisible(root.findViewById(R.id.viewer_state_title), blocked && plan.scene() == Scene.STATE);
         setVisible(root.findViewById(R.id.viewer_state_footnote), blocked && plan.scene() == Scene.STATE);
         setVisible(root.findViewById(R.id.viewer_state_mascot), blocked && plan.scene() == Scene.STATE && !dense(c));
     }
+
+    private record RouteMessageDecoration(ColorStateList textColors, int padding, boolean blocked) { }
 
     private static void setVisible(View view, boolean visible) {
         if (view != null && (view.getVisibility() == View.VISIBLE) != visible) view.setVisibility(visible ? View.VISIBLE : View.GONE);
@@ -805,6 +837,13 @@ public final class ViewerPresentation {
     /** Route and scripts write: live-region-safe text plus the Clear tonal severity; Zorro keeps its masthead line. */
     public static void showStatus(View root, boolean zorro, String routeText, ViewerNetworkDisplay.Stage stage,
             String scriptsText, boolean scriptsOn) {
+        final var strip = NymViewerStatusStrip.find(root);
+        if (strip != null) {
+            strip.showRoute(routeText, stage);
+            strip.showScripts(scriptsText, scriptsOn);
+            scriptsChevron(root);
+            return;
+        }
         if (zorro) {
             // One severity icon replaces the text glyph prefixes ("! ", "✓ ", "— "), as in the template's masthead line.
             changed(root.findViewById(R.id.viewer_route_summary), plain(routeText));
@@ -850,7 +889,9 @@ public final class ViewerPresentation {
                 : stage == ViewerNetworkDisplay.Stage.BLOCKED ? R.drawable.b_ic_error_s
                 : stage == ViewerNetworkDisplay.Stage.NOT_STARTED || stage == ViewerNetworkDisplay.Stage.OFF ? R.drawable.b_ic_remove_circle_s
                 : R.drawable.b_ic_hourglass_s, routeInk);
-        pillIcon(root.findViewById(R.id.viewer_scripts_pill), R.drawable.b_ic_code_s,
+        final TextView scripts = root.findViewById(R.id.viewer_scripts_pill);
+        if (independentStatuses(root) && !scriptsOn) clearStatusIcon(scripts);
+        else pillIcon(scripts, R.drawable.b_ic_code_s,
                 c.getColor(scriptsOn ? R.color.b_on_warn_container : R.color.b_on_bg));
         tint(c, root.findViewById(R.id.viewer_scripts_pill), scriptsOn ? R.color.b_warn_container : R.color.b_surface_high,
                 scriptsOn ? R.color.b_on_warn_container : R.color.b_on_bg);
@@ -877,7 +918,8 @@ public final class ViewerPresentation {
                 || !(root.findViewById(R.id.viewer_page_summary) instanceof TextView page)
                 || !(route.getTag(R.id.viewer_scripts_pill) instanceof String base)) return;
         final Object outcome = page.getTag(R.id.viewer_page_summary);
-        final boolean combine = root.getResources().getConfiguration().fontScale >= LARGEST_TEXT && base.indexOf('\n') < 0
+        final boolean combine = !independentStatuses(root)
+                && root.getResources().getConfiguration().fontScale >= LARGEST_TEXT && base.indexOf('\n') < 0
                 && (outcome == ViewerPageState.Outcome.LOADED || outcome == ViewerPageState.Outcome.NOT_LOADED);
         changed(route, combine ? base + " · " + page.getText() : base);
         final boolean hidden = Boolean.TRUE.equals(page.getTag(R.id.viewer_state_bar));
@@ -893,6 +935,9 @@ public final class ViewerPresentation {
     public static void scriptsAction(View root, boolean actionable) {
         final View pill = root.findViewById(R.id.viewer_scripts_pill);
         if (pill == null) return;
+        final var strip = NymViewerStatusStrip.find(root);
+        if (strip != null)
+            strip.scriptAction(actionable);
         pill.setClickable(actionable);
         pill.setFocusable(actionable);
         pill.setTag(R.id.viewer_scripts_pill, actionable ? Boolean.TRUE : null);
@@ -918,10 +963,17 @@ public final class ViewerPresentation {
     /** Page write: text plus the Clear tonal severity of the page outcome. */
     static void showPage(View root, boolean zorro, String pageText, ViewerPageState.Outcome outcome) {
         if (root.findViewById(R.id.viewer_page_summary) != null) root.findViewById(R.id.viewer_page_summary).setTag(R.id.viewer_page_summary, outcome);
+        final var strip = NymViewerStatusStrip.find(root);
+        if (strip != null) {
+            strip.showPage(pageText, outcome);
+            return;
+        }
         if (zorro) { changed(root.findViewById(R.id.viewer_page_summary), plain(pageText)); arrangeStatusBand(root); return; }
         changed(root.findViewById(R.id.viewer_page_summary), plain(pageText));
         combineStatus(root);
-        pillIcon(root.findViewById(R.id.viewer_page_summary), outcome == ViewerPageState.Outcome.LOADED ? R.drawable.b_ic_check_circle_s
+        final TextView page = root.findViewById(R.id.viewer_page_summary);
+        if (independentStatuses(root) && outcome == ViewerPageState.Outcome.NOT_LOADED) clearStatusIcon(page);
+        else pillIcon(page, outcome == ViewerPageState.Outcome.LOADED ? R.drawable.b_ic_check_circle_s
                 : outcome == ViewerPageState.Outcome.FAILED ? R.drawable.b_ic_error_s
                 : outcome == ViewerPageState.Outcome.LOADING ? R.drawable.b_ic_hourglass_s : R.drawable.b_ic_remove_circle_s,
                 root.getContext().getColor(outcome == ViewerPageState.Outcome.LOADED ? R.color.b_on_ok_container
@@ -947,6 +999,11 @@ public final class ViewerPresentation {
         if (text.length() > 2 && text.charAt(1) == ' ' && !Character.isLetterOrDigit(text.charAt(0))) return text.substring(2);
         if (text.length() > 3 && text.charAt(2) == ' ' && Character.isSurrogate(text.charAt(0)) ) return text.substring(3);
         return text;
+    }
+
+    private static void clearStatusIcon(TextView label) {
+        final boolean rtl = label.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        if (label.getCompoundDrawables()[rtl ? 2 : 0] != null) startIcon(label, null);
     }
 
     private static void pillIcon(TextView pill, int drawable, int tintColor) {
@@ -999,6 +1056,23 @@ public final class ViewerPresentation {
             final String hostText = title != null ? title : hostOf(ViewerUrlBreaks.canonicalOf(url));
             // Details also carries the complete address (B and E designs), mirrored from the same canonical value.
             if (root.findViewById(R.id.viewer_details_url) instanceof TextView details && !ViewerUrlBreaks.canonicalOf(url).equals(ViewerUrlBreaks.canonicalOf(details))) details.setText(ViewerUrlBreaks.canonicalOf(url));
+            if (root.findViewById(R.id.nym_viewer_tools) != null) {
+                final String pathText = displayPath(ViewerUrlBreaks.canonicalOf(url));
+                final float room = host.getWidth() - host.getCompoundPaddingStart() - host.getCompoundPaddingEnd()
+                        - host.getPaint().measureText(hostText);
+                final CharSequence suffix = room > 0 && !dense(root.getContext())
+                        && root.getResources().getConfiguration().fontScale < LARGEST_TEXT
+                        ? android.text.TextUtils.ellipsize(pathText, host.getPaint(), room, android.text.TextUtils.TruncateAt.END) : "";
+                ViewerUrlBreaks.show(host, hostText + suffix, ViewerUrlBreaks.Kind.HOST, false);
+                box.setClickable(false);
+                box.setFocusable(false);
+                box.setStateDescription(null);
+                box.setContentDescription(null);
+                setVisible(path, false);
+                setVisible(chevron, false);
+                syncOverline(root);
+                return;
+            }
             // The host/file name is shown with the viewer's break rule; the description below and the Activity use the canonical text.
             ViewerUrlBreaks.show(host, hostText, ViewerUrlBreaks.Kind.HOST, false);
             final boolean open = url.getVisibility() == View.VISIBLE;
@@ -1024,6 +1098,10 @@ public final class ViewerPresentation {
             syncOverline(root);
         };
         box.setTag(R.id.viewer_header_text, sync);
+        if (NymViewerStatusStrip.find(root) != null)
+            host.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+                if (r - l != oldR - oldL) sync.run();
+            });
         url.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
@@ -1045,6 +1123,10 @@ public final class ViewerPresentation {
     private static void syncOverline(View root) {
         final View overline = root.findViewById(R.id.label), box = root.findViewById(R.id.viewer_header_text);
         if (overline == null) return;
+        if (root.findViewById(R.id.nym_viewer_tools) != null) {
+            setVisible(overline, false);
+            return;
+        }
         final boolean empty = box != null && box.getTag(R.id.viewer_host_title) instanceof String;
         setVisible(overline, !empty && !dense(root.getContext()) && root.getResources().getConfiguration().fontScale < LARGEST_TEXT);
     }
@@ -1537,21 +1619,25 @@ public final class ViewerPresentation {
      * original views with their ids and listeners; Reload forwards to the dock's Reload command and copies its enabled look. Idempotent.
      */
     public static void syncInspectorBar(View root) {
+        final boolean nym = root.findViewById(R.id.nym_debug_commands) != null;
         for (int[] item : new int[][] {{R.id.action_step, R.string.viewer_step_description}, {R.id.action_drop, R.string.viewer_drop_description},
                 {R.id.action_run, R.string.viewer_run_description}, {R.id.debug_prompt_step, R.string.viewer_step_description},
                 {R.id.debug_prompt_drop, R.string.debug_prompt_drop_description}, {R.id.debug_prompt_run, R.string.viewer_run_description},
-                {R.id.action_reload_command, R.string.viewer_load_description}, {R.id.action_reload, R.string.viewer_load_description}}) {
+                {R.id.action_reload_command, nym ? R.string.nym_viewer_reload_description : R.string.viewer_load_description},
+                {R.id.action_reload, R.string.viewer_load_description}}) {
             final View action = root.findViewById(item[0]);
             if (action != null) { action.setContentDescription(root.getContext().getString(item[1])); androidx.core.view.ViewCompat.setTooltipText(action, root.getContext().getString(item[1])); }
         }
         final View bar = root.findViewById(R.id.inspector_command_bar);
-        if (bar == null) return;
-        pillCommands(bar);
-        arrangeInspectorBar(bar);
-        final View prompt = root.findViewById(R.id.debug_prompt_panel);
-        final boolean show = shown(root, R.id.advanced_layout) && (prompt == null || prompt.getVisibility() != View.VISIBLE);
-        setVisible(bar, show);
-        setVisible(root.findViewById(R.id.inspector_command_divider), show);
+        if (bar == null && !nym) return;
+        if (bar != null && !nym) {
+            pillCommands(bar);
+            arrangeInspectorBar(bar);
+            final View prompt = root.findViewById(R.id.debug_prompt_panel);
+            final boolean show = shown(root, R.id.advanced_layout) && (prompt == null || prompt.getVisibility() != View.VISIBLE);
+            setVisible(bar, show);
+            setVisible(root.findViewById(R.id.inspector_command_divider), show);
+        }
         final View dock = root.findViewById(R.id.action_reload), command = root.findViewById(R.id.action_reload_command);
         if (dock != null && command != null) {
             if (command.isEnabled() != dock.isEnabled()) command.setEnabled(dock.isEnabled());
@@ -1664,6 +1750,7 @@ public final class ViewerPresentation {
      */
     public static void showRequestCount(View root, int count, int routeName) {
         showRequestCount(root, count);
+        if (root.findViewById(R.id.nym_viewer_tools) != null) return;
         if (root.findViewById(R.id.viewer_details_subtitle) instanceof TextView subtitle) {
             final Context c = root.getContext();
             final String text = c.getString(routeName) + " · " + c.getResources().getQuantityString(R.plurals.viewer_requests_count, count, count);
@@ -1674,6 +1761,9 @@ public final class ViewerPresentation {
 
     public static void showRequestCount(View root, int count) {
         final Context c = root.getContext();
+        final var strip = NymViewerStatusStrip.find(root);
+        if (strip != null)
+            strip.showRequests(count);
         final String label = c.getResources().getQuantityString(R.plurals.viewer_requests_count, count, count);
         changed(root.findViewById(R.id.request_counter_value), String.valueOf(count));
         changed(root.findViewById(R.id.viewer_requests_summary), label);
@@ -1971,13 +2061,34 @@ public final class ViewerPresentation {
      * original sentence stays as the view's spoken description; consent behaviour and wording are unchanged.
      */
     public static View nativeFormsConsentView(Context context, boolean zorro) {
-        // E (viewer_form_consent): one continuous prose body, the lead followed by the same three facts in order (no icon rows)
-        if (zorro) return consentFacts(context, true, R.string.native_forms_warning, context.getString(R.string.native_forms_lead) + " " + context.getString(R.string.native_forms_fact_inspection)
-                + " " + context.getString(R.string.native_forms_fact_rules) + " " + context.getString(R.string.native_forms_fact_future), new int[0], new int[0]);
-        return consentFacts(context, zorro, R.string.native_forms_warning, context.getString(R.string.native_forms_lead),
-                new int[] {zorro ? R.drawable.e_ic_search : R.drawable.b_ic_visibility_s, zorro ? R.drawable.e_ic_link : R.drawable.b_ic_link_s,
-                        zorro ? R.drawable.e_ic_lock : R.drawable.b_ic_schedule_s},
-                new int[] {R.string.native_forms_fact_inspection, R.string.native_forms_fact_rules, R.string.native_forms_fact_future});
+        return nativeFormsConsentView(context, zorro, false);
+    }
+
+    public static View nativeFormsConsentView(Context context, boolean zorro, boolean nym) {
+        final String disclosure = nym ? " " + context.getString(R.string.nym_native_sign_in_disclosure) : "";
+        final String lead = context.getString(R.string.native_forms_lead);
+        final int summary = R.string.native_forms_warning;
+        final View body;
+        if (zorro) {
+            body = consentFacts(context, true, summary, lead + " " + context.getString(R.string.native_forms_fact_inspection)
+                    + " " + context.getString(R.string.native_forms_fact_rules) + " "
+                    + context.getString(R.string.native_forms_fact_future) + disclosure, new int[0], new int[0]);
+        } else {
+            final int[] icons = {R.drawable.b_ic_visibility_s, R.drawable.b_ic_link_s, R.drawable.b_ic_schedule_s};
+            final int[] facts = {R.string.native_forms_fact_inspection, R.string.native_forms_fact_rules,
+                    R.string.native_forms_fact_future};
+            if (nym) {
+                final int[] nymIcons = java.util.Arrays.copyOf(icons, icons.length + 1);
+                final int[] nymFacts = java.util.Arrays.copyOf(facts, facts.length + 1);
+                nymIcons[icons.length] = R.drawable.b_ic_warning_s;
+                nymFacts[facts.length] = R.string.nym_native_sign_in_disclosure;
+                body = consentFacts(context, false, summary, lead, nymIcons, nymFacts);
+            } else {
+                body = consentFacts(context, false, summary, lead, icons, facts);
+            }
+        }
+        if (nym) body.setContentDescription(context.getString(summary) + disclosure);
+        return body;
     }
 
     /** Enable JavaScript consent: the existing explanation as a lead, plus its Tor/I2P warning as a fact when the viewer is private. */
@@ -2306,6 +2417,14 @@ public final class ViewerPresentation {
         return tinted;
     }
 
+    static Drawable nymGlyph(Context context, boolean zorro) {
+        final Drawable glyph = context.getDrawable(R.drawable.ic_nym_mixnet);
+        if (glyph == null) return null;
+        final Drawable tinted = glyph.mutate();
+        tinted.setTint(context.getColor(zorro ? R.color.e_ink : R.color.b_on_bg));
+        return tinted;
+    }
+
     public static Drawable routeGlyph(Context context, boolean zorro, boolean torRoute) {
         final Drawable glyph = context.getDrawable(torRoute ? (zorro ? R.drawable.e_ic_tor : R.drawable.b_ic_tor)
                 : (zorro ? R.drawable.e_ic_direct : R.drawable.b_ic_globe));
@@ -2490,14 +2609,33 @@ public final class ViewerPresentation {
     public static AlertDialog jsChoiceDialog(Context context, boolean i2p, android.content.DialogInterface.OnClickListener keepOff,
             android.content.DialogInterface.OnClickListener turnOn, android.content.DialogInterface.OnClickListener cancel,
             android.content.DialogInterface.OnCancelListener onCancel) {
-        final int title = i2p ? R.string.i2p_javascript_warning_title : R.string.tor_javascript_warning_title;
+        return jsChoiceDialog(context, i2p ? "I2P" : "Tor",
+                i2p ? R.string.i2p_javascript_warning_title : R.string.tor_javascript_warning_title,
+                i2p ? R.string.js_compact_risk_i2p : R.string.js_compact_risk_tor,
+                i2p ? R.string.i2p_javascript_warning : R.string.tor_javascript_warning,
+                keepOff, turnOn, cancel, onCancel);
+    }
+
+    static AlertDialog nymJsChoiceDialog(Context context, android.content.DialogInterface.OnClickListener keepOff,
+            android.content.DialogInterface.OnClickListener turnOn, android.content.DialogInterface.OnClickListener cancel,
+            android.content.DialogInterface.OnCancelListener onCancel) {
+        return jsChoiceDialog(context, context.getString(R.string.nym_route_name),
+                R.string.nym_javascript_warning_title, R.string.nym_javascript_network_risk,
+                R.string.nym_javascript_warning, keepOff, turnOn, cancel, onCancel);
+    }
+
+    private static AlertDialog jsChoiceDialog(Context context, String route, int title, int riskText, int warningText,
+            android.content.DialogInterface.OnClickListener keepOff, android.content.DialogInterface.OnClickListener turnOn,
+            android.content.DialogInterface.OnClickListener cancel, android.content.DialogInterface.OnCancelListener onCancel) {
         final var builder = new AlertDialog.Builder(context)
                 .setTitle(title)
                 .setPositiveButton(R.string.tor_javascript_choose_off, keepOff)
                 .setNegativeButton(R.string.tor_javascript_continue, turnOn)
                 .setNeutralButton(android.R.string.cancel, cancel)
                 .setOnCancelListener(onCancel);
-        final String risk = context.getString(i2p ? R.string.js_compact_risk_i2p : R.string.js_compact_risk_tor), advice = context.getString(R.string.js_compact_recommend);
+        final String risk = context.getString(riskText) + (warningText == R.string.nym_javascript_warning
+                ? " " + context.getString(R.string.nym_native_sign_in_disclosure) : "");
+        final String advice = context.getString(R.string.js_compact_recommend);
         // Zorro: its prose message is the lead (the risk, then the recommendation) with the Details link under it. Clear: the recommendation is the lead, then
         // the link, and the risk is the template's warning box (consentBody pins it directly above the decisions).
         final View link;
@@ -2508,9 +2646,9 @@ public final class ViewerPresentation {
             link = body.findViewById(R.id.consent_details);
         }
         final AlertDialog dialog = builder.create();
-        ((View) link.getParent()).setTag(R.id.consent_choice_label, context.getString(R.string.js_scope) + (i2p ? " · I2P" : " · Tor"));
+        ((View) link.getParent()).setTag(R.id.consent_choice_label, context.getString(R.string.js_scope) + " · " + route);
         link.setOnClickListener(v -> openScriptDetails(dialog, context, context.getText(title),
-                context.getString(i2p ? R.string.i2p_javascript_warning : R.string.tor_javascript_warning), Consent.JS_CHOICE));
+                context.getString(warningText), Consent.JS_CHOICE));
         return dialog;
     }
 
@@ -2572,7 +2710,7 @@ public final class ViewerPresentation {
      * The visible disclosure of a JavaScript dialog: "Details" with the skin's chevron (as the compact DNS notice opens its details), a 48dp target read as a
      * button. Its click is set by the factory and only opens {@link #openScriptDetails}.
      */
-    static TextView detailsLink(Context context, boolean zorro) {
+    public static TextView detailsLink(Context context, boolean zorro) {
         final float density = context.getResources().getDisplayMetrics().density;
         final TextView link = new TextView(context);
         link.setId(R.id.consent_details);
@@ -2617,11 +2755,23 @@ public final class ViewerPresentation {
      * dialog is shown in a live Activity, one at a time, and closes with that dialog's window (a decision, or the Activity dismissing its dialogs on pause).
      */
     static void openScriptDetails(AlertDialog pending, Context context, CharSequence title, CharSequence text, Consent kind) {
+        openScriptDetails(pending, context, title, text, kind, false);
+    }
+
+    private static void openScriptDetails(AlertDialog pending, Context context, CharSequence title, CharSequence text,
+            Consent kind, boolean nymHelp) {
         final android.app.Activity activity = activityOf(context);
         if (activity == null || activity.isFinishing() || activity.isDestroyed() || !pending.isShowing() || pending.getWindow() == null) return;
         final View anchor = pending.getWindow().getDecorView();
         if (!anchor.isAttachedToWindow() || (anchor.getTag(R.id.consent_details) instanceof android.app.Dialog open && open.isShowing())) return;
-        final AlertDialog details = new AlertDialog.Builder(context).setTitle(title).setMessage(text).setPositiveButton(android.R.string.ok, null).create();
+        final boolean zorro = crypto.crab.app.purl.ui.AppearanceActivity.isZorro(context);
+        final boolean speech = nymHelp && zorro;
+        final var builder = new AlertDialog.Builder(context, speech ? R.style.E_Dialog_Pinned : 0)
+                .setTitle(title).setPositiveButton(android.R.string.ok, null);
+        if (speech) builder.setView(zorroScriptBubble(context, text));
+        else builder.setMessage(text);
+        if (zorro) builder.setIcon(R.drawable.e_mascot_alert);
+        final AlertDialog details = builder.create();
         final View.OnAttachStateChangeListener closeWithChoice = new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View view) { }
             @Override public void onViewDetachedFromWindow(View view) { view.removeOnAttachStateChangeListener(this); details.dismiss(); }
@@ -2634,12 +2784,17 @@ public final class ViewerPresentation {
         anchor.addOnAttachStateChangeListener(closeWithChoice);
         crypto.crab.app.purl.utils.ScreenCapturePolicy.showDialog(details, activity);
         adaptDialog(details, context);
-        if (crypto.crab.app.purl.ui.AppearanceActivity.isZorro(context)) {
-            actionsDivider(details);
-            if (details.findViewById(R.id.alertTitle) instanceof TextView heading) heading.setGravity(android.view.Gravity.START);
-            if (details.findViewById(R.id.title_template) instanceof LinearLayout head) head.setGravity(android.view.Gravity.START);
+        if (speech) {
+            styleZorroScriptSpeech(details);
+        } else {
+            if (zorro) {
+                styleZorroWarningPortrait(details, R.drawable.e_deco_spot_alert);
+                actionsDivider(details);
+                if (details.findViewById(R.id.alertTitle) instanceof TextView heading) heading.setGravity(android.view.Gravity.START);
+                if (details.findViewById(R.id.title_template) instanceof LinearLayout head) head.setGravity(android.view.Gravity.START);
+            }
+            pinActions(details, null);
         }
-        pinActions(details, null);
         keepScriptWords(details, kind);
     }
 
@@ -2647,6 +2802,121 @@ public final class ViewerPresentation {
         for (Context c = context; c != null; c = c instanceof android.content.ContextWrapper wrapper ? wrapper.getBaseContext() : null)
             if (c instanceof android.app.Activity activity) return activity;
         return null;
+    }
+
+    private static AlertDialog nymScriptHelpDialog(Context context, boolean zorro) {
+        final String introduction = context.getString(R.string.nym_script_help_state) + "\n"
+                + context.getString(R.string.nym_script_help_action, context.getString(R.string.native_forms_javascript));
+        final View body;
+        final TextView disclosure;
+        if (zorro) {
+            body = zorroScriptBubble(context, introduction);
+            disclosure = detailsLink(context, true);
+            body.setTag(R.id.consent_details, disclosure);
+        } else {
+            final LinearLayout panel = scriptBody(context, false, introduction, null);
+            styleWarningText((TextView) panel.getChildAt(0), context, false);
+            body = panel;
+            disclosure = panel.findViewById(R.id.consent_details);
+        }
+        final var dialog = new AlertDialog.Builder(context, zorro ? R.style.E_Dialog_Pinned : 0)
+                .setTitle(R.string.nym_javascript_warning_title)
+                .setView(body)
+                .setPositiveButton(R.string.close, null)
+                .create();
+        disclosure.setOnClickListener(view -> openScriptDetails(dialog, context,
+                context.getText(R.string.nym_javascript_warning_title), context.getText(R.string.nym_script_help_details),
+                Consent.SCRIPT_EXPLANATION, true));
+        return dialog;
+    }
+
+    static void showNymScriptHelp(AlertDialog dialog, android.app.Activity activity, boolean zorro) {
+        if (zorro) dialog.setIcon(R.drawable.e_mascot_alert);
+        else warnIcon(dialog, activity, false);
+        crypto.crab.app.purl.utils.ScreenCapturePolicy.showDialog(dialog, activity);
+        adaptDialog(dialog, activity);
+        if (zorro) {
+            styleZorroScriptSpeech(dialog);
+            final View body = dialog.findViewById(R.id.consent_body);
+            final LinearLayout footer = dialog.findViewById(R.id.buttonPanel);
+            footer.addView((View) body.getTag(R.id.consent_details), 0, new LinearLayout.LayoutParams(-2, -2));
+        } else {
+            pinActions(dialog, null);
+        }
+        keepScriptWords(dialog, Consent.SCRIPT_EXPLANATION);
+    }
+
+    static AlertDialog.Builder scriptInfoDialog(Context context, boolean zorro, int title, CharSequence detail) {
+        final View body;
+        if (zorro) {
+            body = zorroScriptBubble(context, detail);
+        } else {
+            final var scroll = new android.widget.ScrollView(context);
+            final var message = scriptParagraph(context, false, detail);
+            final int pad = Math.round(14 * context.getResources().getDisplayMetrics().density);
+            message.setPaddingRelative(pad, pad, pad, pad);
+            message.setBackgroundResource(R.drawable.b_bg_round16_outline);
+            scroll.addView(message, new android.widget.FrameLayout.LayoutParams(-1, -2));
+            body = scroll;
+        }
+        return new AlertDialog.Builder(context, zorro ? R.style.E_Dialog_Pinned : R.style.B_Dialog_Pinned)
+                .setTitle(title)
+                .setView(body)
+                .setPositiveButton(R.string.close, null);
+    }
+
+    static void showScriptCompatibilityDialog(AlertDialog dialog, android.app.Activity activity, boolean zorro) {
+        if (zorro) dialog.setIcon(R.drawable.e_mascot_alert);
+        else warnIcon(dialog, activity, false);
+        crypto.crab.app.purl.utils.ScreenCapturePolicy.showDialog(dialog, activity);
+        adaptDialog(dialog, activity);
+        if (zorro) styleZorroScriptSpeech(dialog);
+        else pinActions(dialog, null);
+    }
+
+    private static android.widget.ScrollView zorroScriptBubble(Context context, CharSequence text) {
+        final float density = context.getResources().getDisplayMetrics().density;
+        final var bubble = new android.widget.ScrollView(context);
+        bubble.setId(R.id.consent_body);
+        bubble.setBackgroundResource(R.drawable.e_bg_bubble_limit_top);
+        bubble.setPaddingRelative(Math.round(12 * density), Math.round(22 * density),
+                Math.round(12 * density), Math.round(12 * density));
+        bubble.setScrollBarStyle(View.SCROLLBARS_INSIDE_INSET);
+        final String copy = text.toString();
+        final var paragraphs = new android.text.SpannableString(copy);
+        final int gapHeight = Math.round(8 * density);
+        for (int gap = copy.indexOf("\n\n"); gap >= 0; gap = copy.indexOf("\n\n", gap + 2)) {
+            paragraphs.setSpan(new CompactParagraphGap(gapHeight), gap + 1, gap + 2,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        final TextView message = scriptParagraph(context, true, paragraphs);
+        message.setLineSpacing(0, 1.15f);
+        message.setTextColor(context.getColor(R.color.e_on_bubble));
+        bubble.addView(message, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        return bubble;
+    }
+
+    private static void styleZorroScriptSpeech(AlertDialog dialog) {
+        styleZorroWarningPortrait(dialog, R.drawable.e_deco_spot_script_warning);
+        final LinearLayout heading = dialog.findViewById(R.id.title_template);
+        final View portrait = dialog.findViewById(android.R.id.icon);
+        final var position = (LinearLayout.LayoutParams) portrait.getLayoutParams();
+        position.topMargin = position.bottomMargin;
+        position.bottomMargin = 0;
+        portrait.setLayoutParams(position);
+        heading.bringChildToFront(portrait);
+        actionsDivider(dialog);
+    }
+
+    private static void styleZorroWarningPortrait(AlertDialog dialog, int backdrop) {
+        if (dialog.findViewById(android.R.id.icon) instanceof android.widget.ImageView portrait) {
+            final int size = Math.round(56 * portrait.getResources().getDisplayMetrics().density);
+            final var params = portrait.getLayoutParams();
+            params.width = size;
+            params.height = size;
+            portrait.setLayoutParams(params);
+            portrait.setBackgroundResource(backdrop);
+        }
     }
 
     /**
@@ -2659,15 +2929,26 @@ public final class ViewerPresentation {
     public static AlertDialog nativeScriptDialog(Context context, boolean zorro, int privateWarning, boolean enableChoice,
             android.content.DialogInterface.OnClickListener enable) {
         final boolean i2p = privateWarning == R.string.i2p_javascript_warning;
-        final String advice = context.getString(R.string.js_compact_recommend), risk = context.getString(privateWarning == 0 ? R.string.js_compact_native_direct
-                : i2p ? R.string.js_compact_native_i2p : R.string.js_compact_native_tor);
+        final boolean nym = privateWarning == R.string.nym_javascript_warning;
+        if (nym && !enableChoice) return nymScriptHelpDialog(context, zorro);
+        final String advice = context.getString(R.string.js_compact_recommend);
+        final String risk = nym ? context.getString(R.string.nym_javascript_network_risk) + " "
+                + context.getString(R.string.nym_native_sign_in_disclosure)
+                : context.getString(privateWarning == 0 ? R.string.js_compact_native_direct
+                    : i2p ? R.string.js_compact_native_i2p : R.string.js_compact_native_tor);
         final boolean banner = !zorro && privateWarning != 0;
         final LinearLayout body = scriptBody(context, zorro, banner ? advice : risk + " " + advice, banner ? risk : null);
         final var builder = new AlertDialog.Builder(context).setTitle(R.string.native_forms_javascript).setView(body);
         if (enableChoice) builder.setPositiveButton(R.string.native_forms_javascript_enable, enable).setNegativeButton(android.R.string.cancel, null);
-        else builder.setPositiveButton(android.R.string.ok, null);
+        else {
+            builder.setPositiveButton(android.R.string.ok, null);
+            if (zorro) builder.setIcon(R.drawable.e_mascot_alert);
+        }
         final AlertDialog dialog = builder.create();
-        body.setTag(R.id.consent_choice_label, context.getString(R.string.js_scope) + (privateWarning == 0 ? "" : i2p ? " · I2P" : " · Tor"));
+        if (!enableChoice && !zorro) warnIcon(dialog, context, false);
+        final String scope = context.getString(R.string.js_scope);
+        final String route = nym ? context.getString(R.string.nym_route_name) : i2p ? "I2P" : "Tor";
+        body.setTag(R.id.consent_choice_label, privateWarning == 0 ? scope : scope + " · " + route);
         final StringBuilder full = new StringBuilder(context.getString(i2p ? R.string.js_recommend_i2p : R.string.js_recommend))
                 .append("\n\n").append(context.getString(R.string.native_forms_javascript_explanation));
         if (privateWarning != 0) full.append("\n\n").append(warningWithoutRecommendation(context, privateWarning));
@@ -2766,7 +3047,14 @@ public final class ViewerPresentation {
         }, R.id.consent_choice_label);
         switch (kind) {
             case JS_CHOICE -> buttonIcon(dialog, android.app.Dialog.BUTTON_POSITIVE, R.drawable.e_ic_check);
-            case SCRIPT_EXPLANATION -> buttonIcon(dialog, android.app.Dialog.BUTTON_POSITIVE, R.drawable.e_ic_code);
+            case SCRIPT_EXPLANATION -> {
+                if (dialog.getButton(android.app.Dialog.BUTTON_NEGATIVE) instanceof android.widget.Button cancel
+                        && cancel.getVisibility() == View.VISIBLE) {
+                    buttonIcon(dialog, android.app.Dialog.BUTTON_POSITIVE, R.drawable.e_ic_code);
+                } else {
+                    styleZorroWarningPortrait(dialog, R.drawable.e_deco_spot_alert);
+                }
+            }
             case ONION -> buttonIcon(dialog, android.app.Dialog.BUTTON_POSITIVE, R.drawable.e_ic_tor);
             case FORMS -> { }
         }
@@ -2932,7 +3220,7 @@ public final class ViewerPresentation {
     }
 
     /** A dialog action drawn as the template's text action (no outline, no fill); its click owner is unchanged. */
-    static void textAction(com.google.android.material.button.MaterialButton button, Context context) {
+    public static void textAction(com.google.android.material.button.MaterialButton button, Context context) {
         button.setStrokeWidth(0);
         button.setBackgroundTintList(ColorStateList.valueOf(android.graphics.Color.TRANSPARENT));
         button.setTextColor(context.getColor(R.color.b_primary));
@@ -3176,7 +3464,10 @@ public final class ViewerPresentation {
 
     public static void warnBody(AlertDialog dialog, Context context, boolean zorro) {
         adaptDialog(dialog, context);
-        if (!(dialog.findViewById(android.R.id.message) instanceof TextView message)) return;
+        if (dialog.findViewById(android.R.id.message) instanceof TextView message) styleWarningText(message, context, zorro);
+    }
+
+    private static void styleWarningText(TextView message, Context context, boolean zorro) {
         final float density = context.getResources().getDisplayMetrics().density;
         final int pad = Math.round(12 * density);
         message.setBackgroundResource(zorro ? R.drawable.e_bg_bubble_banner_limit : R.drawable.b_bg_round12);

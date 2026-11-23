@@ -19,12 +19,14 @@ import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.utils.DestinationLabels;
 import crypto.crab.app.purl.utils.ViewerDestination;
 import crypto.crab.app.purl.i2p.I2pVisitActivity;
+import crypto.crab.app.purl.nym.NymVisitActivity;
 
 /** Non-exported, fixed-route viewer. Only a current process-local confirmation authorizes startup GET. */
 public final class ArchiveOnlineActivity extends WebActivity {
     private static final String ROUTE = "crypto.crab.app.purl.archive.ROUTE_TOR";
     private static final String RECEIPT = "crypto.crab.app.purl.archive.LAUNCH_RECEIPT";
     private static final String I2P_ENTRY = "crypto.crab.app.purl.archive.I2P_ENTRY";
+    private static final String NYM_ENTRY = "crypto.crab.app.purl.archive.NYM_ENTRY";
     private static final int LIMIT = 16;
     private static final long TTL = 30_000;
     private static final Map<String, Grant> grants = new HashMap<>();
@@ -46,27 +48,37 @@ public final class ArchiveOnlineActivity extends WebActivity {
     }
     /** Consumed local entry only. Never a ready route, Start permission or pending GET.
      * Retained as an object through configuration change, never serialized. */
-    public static final class I2pEntry {
-        private final String token, destination;
+    public static final class PrivateEntry {
+        private final String token, destination, key;
         private final ComponentName target;
-        private I2pEntry(String token, Grant grant) {
-            this.token = token; destination = grant.destination; target = grant.target;
+        private PrivateEntry(String token, Grant grant, String key) {
+            this.token = token; destination = grant.destination; target = grant.target; this.key = key;
         }
         public boolean matches(Intent intent) {
-            return intent != null && target.equals(intent.getComponent()) && intent.getBooleanExtra(I2P_ENTRY, false)
+            return intent != null && target.equals(intent.getComponent()) && intent.getBooleanExtra(key, false)
+                    && !intent.hasExtra(key.equals(I2P_ENTRY) ? NYM_ENTRY : I2P_ENTRY)
                     && !intent.hasExtra(ROUTE) && token.equals(intent.getStringExtra(RECEIPT))
                     && destination.equals(intent.getStringExtra(URL_TO_LOAD_IN_WEBVIEW));
         }
     }
     public static boolean isArchiveEntry(Intent intent) {
-        return intent != null && (intent.hasExtra(RECEIPT) || intent.hasExtra(ROUTE) || intent.hasExtra(I2P_ENTRY));
+        return intent != null && (intent.hasExtra(RECEIPT) || intent.hasExtra(ROUTE) || hasPrivateEntry(intent));
     }
-    public static I2pEntry consumeI2pEntry(Intent intent) {
+    private static boolean hasPrivateEntry(Intent intent) {
+        return intent.hasExtra(I2P_ENTRY) || intent.hasExtra(NYM_ENTRY);
+    }
+    public static PrivateEntry consumeI2pEntry(Intent intent) {
+        return consumePrivateEntry(intent, NativeRouteIdentity.Policy.I2P_ONLY, I2P_ENTRY);
+    }
+    public static PrivateEntry consumeNymEntry(Intent intent) {
+        return consumePrivateEntry(intent, NativeRouteIdentity.Policy.NYM_HTTPS, NYM_ENTRY);
+    }
+    private static PrivateEntry consumePrivateEntry(Intent intent, NativeRouteIdentity.Policy policy, String key) {
         mainThread(); expire();
         final String token = intent == null ? null : intent.getStringExtra(RECEIPT);
         final Grant selected = grants.remove(token); expire();
-        if (selected == null || !selected.current() || selected.policy != NativeRouteIdentity.Policy.I2P_ONLY) return null;
-        final var entry = new I2pEntry(token, selected);
+        if (selected == null || !selected.current() || selected.policy != policy) return null;
+        final var entry = new PrivateEntry(token, selected, key);
         return entry.matches(intent) ? entry : null;
     }
     private static void mainThread() { if (Looper.myLooper() != Looper.getMainLooper()) throw new IllegalStateException("Main thread required"); }
@@ -87,13 +99,20 @@ public final class ArchiveOnlineActivity extends WebActivity {
     static Intent intent(Context context, String destination, NativeRouteIdentity.Policy policy, TorController.ReadyRoute transport) throws IOException {
         mainThread(); expire();
         final boolean tor = policy == NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION;
-        if (!ArchiveChildRoute.permits(destination, policy) || tor && (transport == null || !transport.isCurrent()))
+        if (!ArchiveChildRoute.permits(destination, policy) || tor && (transport == null || !transport.isCurrent())
+                || policy == NativeRouteIdentity.Policy.NYM_HTTPS && !NymVisitActivity.archiveEntryAvailable(context))
             throw new IOException("Child destination or transport retired");
         if (grants.size() >= LIMIT) throw new IOException("Child confirmation capacity reached");
         final String token = UUID.randomUUID().toString();
-        final var intent = new Intent(context, policy == NativeRouteIdentity.Policy.I2P_ONLY ? I2pVisitActivity.class : ArchiveOnlineActivity.class)
+        final var target = switch (policy) {
+            case I2P_ONLY -> I2pVisitActivity.class;
+            case NYM_HTTPS -> NymVisitActivity.class;
+            case DIRECT_HTTP, TOR_HTTP_AND_ONION -> ArchiveOnlineActivity.class;
+        };
+        final var intent = new Intent(context, target)
                 .putExtra(URL_TO_LOAD_IN_WEBVIEW, destination).putExtra(RECEIPT, token);
         if (policy == NativeRouteIdentity.Policy.I2P_ONLY) intent.putExtra(I2P_ENTRY, true);
+        else if (policy == NativeRouteIdentity.Policy.NYM_HTTPS) intent.putExtra(NYM_ENTRY, true);
         else intent.putExtra(ROUTE, tor);
         grants.put(token, new Grant(destination, policy, transport, intent.getComponent())); expire();
         return intent;
@@ -129,13 +148,13 @@ public final class ArchiveOnlineActivity extends WebActivity {
         recreation = state != null;
         if (!recreation) {
             mainThread(); expire(); grant = grants.remove(getIntent().getStringExtra(RECEIPT)); expire();
-            if (grant != null && (!grant.current() || !grant.target.equals(getIntent().getComponent()) || getIntent().hasExtra(I2P_ENTRY)
+            if (grant != null && (!grant.current() || !grant.target.equals(getIntent().getComponent()) || hasPrivateEntry(getIntent())
                     || grant.policy != (getIntent().getBooleanExtra(ROUTE, true) ? NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION : NativeRouteIdentity.Policy.DIRECT_HTTP)
                     || !grant.destination.equals(getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW)))) grant = null;
         }
         super.onCreate(state);
         bindDestinationCaption(findViewById(R.id.main), this, url);
-        if (!getIntent().hasExtra(ROUTE) || getIntent().hasExtra(I2P_ENTRY) || !ViewerDestination.classifyUrl(getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW))
+        if (!getIntent().hasExtra(ROUTE) || hasPrivateEntry(getIntent()) || !ViewerDestination.classifyUrl(getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW))
                 .permits(getIntent().getBooleanExtra(ROUTE, true)) || !recreation && grant == null) finish();
     }
 }

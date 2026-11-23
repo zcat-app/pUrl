@@ -60,6 +60,7 @@
             </LinearLayout>
             <ImageView android:src="@drawable/e_ic_chevron_right" android:layout_marginTop="2dp" android:layout_width="@dimen/e_icon_row" android:layout_height="@dimen/e_icon_row" android:importantForAccessibility="no" app:tint="@color/e_ink" />
           </LinearLayout>
+          <include layout="@layout/e_nym_settings_row" />
         </LinearLayout>
         <LinearLayout android:orientation="vertical" style="@style/E.Purl.Panel" android:layout_marginTop="14dp" android:layout_width="match_parent" android:layout_height="wrap_content">
           <TextView style="@style/E.Purl.Text.Section" android:text="@string/appearance_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" />

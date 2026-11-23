@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="color" name="nym_viewer_network_sheet_face">@color/e_surface_alt</item>
+    <color name="nym_viewer_clear_next_face">#EFF3FF</color>
+    <color name="nym_viewer_clear_next_edge">#D5D8E2</color>
+    <color name="nym_viewer_zorro_next_face">#F9E6AE</color>
+    <color name="nym_viewer_zorro_next_edge">#8B7560</color>
+    <color name="nym_console_clear_match_face">#F6E3B3</color>
+    <color name="nym_console_zorro_match_face">#F0DBAF</color>
+    <color name="nym_console_zorro_phase_ink">#31526A</color>
+    <color name="nym_viewer_zorro_drop_caption">#8D270B</color>
+</resources>

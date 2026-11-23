@@ -17,6 +17,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.i2p.AndroidI2pNamingSession;
 import crypto.crab.app.purl.i2p.I2pNamingSession;
+import crypto.crab.app.purl.nym.NymMixnetSettingsActivity;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
 /**
@@ -65,6 +66,7 @@ public class SettingsActivity extends crypto.crab.app.purl.ui.AppearanceActivity
 
         findViewById(R.id.sharing_servers_open).setOnClickListener(view -> startActivity(new Intent(this, SharingServersActivity.class)));
         findViewById(R.id.i2p_names_open).setOnClickListener(view -> startActivity(new Intent(this, I2pNamesActivity.class)));
+        findViewById(R.id.nym_settings_open).setOnClickListener(view -> startActivity(new Intent(this, NymMixnetSettingsActivity.class)));
 
         czech = findViewById(R.id.czech);
         czech.setOnClickListener(v -> {

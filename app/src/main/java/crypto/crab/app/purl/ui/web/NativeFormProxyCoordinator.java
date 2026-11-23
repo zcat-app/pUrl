@@ -54,7 +54,7 @@ public final class NativeFormProxyCoordinator {
 
     private final Backend backend;
     private PreparationReservation preparation;
-    private I2pCohort i2pCohort;
+    private PrivateCohort privateCohort;
 
     /** An exact registry claim with no renderer, broker or proxy application. Not a route lease. */
     public static final class PreparationReservation {
@@ -93,20 +93,21 @@ public final class NativeFormProxyCoordinator {
     public PreparationRetired releasePreparation(Object owner, PreparationReservation expected) {
         backend.assertMainThread();
         if (expected == null || expected != preparation || expected.coordinator != this
-                || expected.owner != owner || (i2pCohort != null && i2pCohort.reservation == expected)) return null;
+                || expected.owner != owner || (privateCohort != null && privateCohort.reservation == expected)) return null;
         expected.current.set(false); preparation = null;
         notifyAvailability();
         return new PreparationRetired(expected);
     }
     /** Exact conversion receipt. Construction is private; it cannot be recreated from a port. */
-    public static final class I2pCohort {
+    public static final class PrivateCohort {
         private final NativeFormProxyCoordinator coordinator;
         private final PreparationReservation reservation;
         private final NativeRouteIdentity identity;
         private final NativeRouteRuntime.Token token;
         private final BooleanSupplier workerRetired;
         private volatile boolean finished;
-        private I2pCohort(NativeFormProxyCoordinator coordinator, PreparationReservation reservation,
+        private Object nymRenderer; // Main-thread only, for the life of the original worker.
+        private PrivateCohort(NativeFormProxyCoordinator coordinator, PreparationReservation reservation,
                           NativeRouteIdentity identity, NativeRouteRuntime.Token token, BooleanSupplier workerRetired) {
             this.coordinator = coordinator; this.reservation = reservation; this.identity = identity;
             this.token = token; this.workerRetired = workerRetired;
@@ -117,12 +118,12 @@ public final class NativeFormProxyCoordinator {
     }
 
     /** Atomic no-idle-gap conversion. Same Controller owns currentness and worker retirement facts. */
-    public I2pCohort convertPreparation(Object owner, PreparationReservation expected,
+    public PrivateCohort convertPreparation(Object owner, PreparationReservation expected,
                                        NativeRouteIdentity identity, BooleanSupplier engineCurrent,
                                        BooleanSupplier workerRetired) {
         backend.assertMainThread();
         if (expected == null || preparation != expected || expected.coordinator != this
-                || expected.owner != owner || !expected.isCurrent() || i2pCohort != null
+                || expected.owner != owner || !expected.isCurrent() || privateCohort != null
                 || identity == null || !identity.belongsTo(owner) || engineCurrent == null || workerRetired == null
                 || state != State.IDLE || fixedMode || !members.isEmpty()
                 || runtime.state() != NativeRouteRuntime.State.EMPTY) return null;
@@ -133,16 +134,23 @@ public final class NativeFormProxyCoordinator {
         fixedMode = true; fixedRetired = false; proxyCleared = true; draining = false;
         routeIdentity = identity; runtimeToken = runtime.token(); route = runtimeToken.endpoint();
         state = State.STARTING;
-        i2pCohort = new I2pCohort(this, expected, identity, runtimeToken, workerRetired);
+        privateCohort = new PrivateCohort(this, expected, identity, runtimeToken, workerRetired);
         notifyAvailability();
-        return i2pCohort;
+        return privateCohort;
     }
 
-    public void acquireI2p(Object renderer, I2pCohort expected, RouteCallback callback) {
+    public void acquirePrivate(Object renderer, PrivateCohort expected, RouteCallback callback) {
         backend.assertMainThread(); Objects.requireNonNull(renderer); Objects.requireNonNull(callback);
-        if (expected == null || expected != i2pCohort || expected.coordinator != this
+        if (expected == null || expected != privateCohort || expected.coordinator != this
                 || !fixedMode || fixedRetired || !expected.isCurrent()) {
             routeFail(callback, Failure.STALE); return;
+        }
+        if (expected.identity.policy() == NativeRouteIdentity.Policy.NYM_HTTPS) {
+            if (expected.nymRenderer != null && expected.nymRenderer != renderer) {
+                routeFail(callback, Failure.BUSY);
+                return;
+            }
+            expected.nymRenderer = renderer;
         }
         final var member = members.computeIfAbsent(renderer, ignored -> new Member());
         setRouteCallback(member, callback);
@@ -152,15 +160,15 @@ public final class NativeFormProxyCoordinator {
     }
 
     /** Close admission before the Controller sends STOP. Does not claim worker death or renderer destruction. */
-    public void retireI2p(I2pCohort expected) {
+    public void retirePrivate(PrivateCohort expected) {
         backend.assertMainThread();
-        if (expected == i2pCohort && expected != null && expected.coordinator == this) retireFixed(Failure.STALE);
+        if (expected == privateCohort && expected != null && expected.coordinator == this) retireFixed(Failure.STALE);
     }
 
     /** Explicit retained-worker check; never starts or replaces a broker. */
-    public void checkI2pRetirement(I2pCohort expected) {
+    public void checkPrivateRetirement(PrivateCohort expected) {
         backend.assertMainThread();
-        if (expected == null || expected != i2pCohort || expected.coordinator != this || expected.finished) return;
+        if (expected == null || expected != privateCohort || expected.coordinator != this || expected.finished) return;
         if (!expected.isCurrent()) retireFixed(Failure.STALE);
         if (fixedRetired) {
             try { if (expected.workerRetired.getAsBoolean()) runtime.checkRetirement(); }
@@ -170,14 +178,14 @@ public final class NativeFormProxyCoordinator {
     }
 
     /** One-use final proof; no renderer/proxy/private-worker barrier can be bypassed. */
-    public PreparationRetired releaseI2p(Object owner, I2pCohort expected) {
+    public PreparationRetired releasePrivate(Object owner, PrivateCohort expected) {
         backend.assertMainThread();
         if (expected == null || expected.coordinator != this || expected.reservation != preparation
                 || expected.reservation.owner != owner || !expected.finished || !members.isEmpty()
                 || fixedMode || state != State.IDLE || runtime.state() != NativeRouteRuntime.State.EMPTY) return null;
         try { if (!expected.workerRetired.getAsBoolean()) return null; }
         catch (RuntimeException unavailable) { return null; }
-        expected.reservation.current.set(false); preparation = null; i2pCohort = null;
+        expected.reservation.current.set(false); preparation = null; privateCohort = null;
         notifyAvailability();
         return new PreparationRetired(expected.reservation);
     }
@@ -253,7 +261,10 @@ public final class NativeFormProxyCoordinator {
     private void acquireLegacy(Object owner, NativeRouteIdentity identity, InetSocketAddress endpoint, Callback callback) {
         backend.assertMainThread();
         Objects.requireNonNull(identity, "route identity");
-        if (identity.policy() == NativeRouteIdentity.Policy.I2P_ONLY) { fail(callback, Failure.STALE); return; }
+        if (identity.policy() != NativeRouteIdentity.Policy.DIRECT_HTTP
+                && identity.policy() != NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION) {
+            fail(callback, Failure.STALE); return;
+        }
         Objects.requireNonNull(owner);
         Objects.requireNonNull(callback);
         if (preparation != null) { fail(callback, Failure.BUSY); return; }
@@ -334,9 +345,10 @@ public final class NativeFormProxyCoordinator {
         removed.version++;
         if (!members.isEmpty()) return;
         if (fixedMode) {
-            // The Controller owns I2P last-session/configuration-gap policy. An empty renderer
-            // cohort alone cannot retire its private worker or lose the retained proxy claim.
-            if (i2pCohort == null || fixedRetired) {
+            // I2P may retain its worker across a configuration gap. Nym has one renderer
+            // for the life of the worker, with no configuration gap.
+            if (privateCohort == null || fixedRetired
+                    || privateCohort.identity.policy() == NativeRouteIdentity.Policy.NYM_HTTPS) {
                 retireFixed(Failure.STALE);
                 drainFixed();
             }
@@ -377,7 +389,7 @@ public final class NativeFormProxyCoordinator {
         backend.assertMainThread();
         if (state != State.APPLYING || token != operation) return;
         if (fixedMode) {
-            if (draining || fixedRetired || (members.isEmpty() && i2pCohort == null)
+            if (draining || fixedRetired || (members.isEmpty() && privateCohort == null)
                     || runtimeToken == null || !runtimeToken.isCurrent()) {
                 retireFixed(Failure.STALE);
                 state = State.RETIRED;
@@ -506,7 +518,9 @@ public final class NativeFormProxyCoordinator {
     public NativeRouteIdentity readyIdentity(NativeRouteIdentity.Policy policy) throws IOException {
         backend.assertMainThread();
         Objects.requireNonNull(policy);
-        if (policy == NativeRouteIdentity.Policy.I2P_ONLY) throw new IOException("I2P requires private conversion receipt");
+        if (policy != NativeRouteIdentity.Policy.DIRECT_HTTP
+                && policy != NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION)
+            throw new IOException("Private route requires worker receipt");
         if (policy == NativeRouteIdentity.Policy.DIRECT_HTTP) return NativeRouteIdentity.direct();
         if (source == null) throw new IOException("Tor controller dependency unavailable");
         return source.readyIdentity();
@@ -518,7 +532,10 @@ public final class NativeFormProxyCoordinator {
         Objects.requireNonNull(owner);
         Objects.requireNonNull(expected);
         Objects.requireNonNull(callback);
-        if (expected.policy() == NativeRouteIdentity.Policy.I2P_ONLY) { routeFail(callback, Failure.STALE); return; }
+        if (expected.policy() != NativeRouteIdentity.Policy.DIRECT_HTTP
+                && expected.policy() != NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION) {
+            routeFail(callback, Failure.STALE); return;
+        }
         if (preparation != null) { routeFail(callback, Failure.BUSY); return; }
         if (state == State.CLEAR_FAILED) { routeFail(callback, Failure.CONFIG); return; }
         if (fixedMode) {
@@ -598,8 +615,8 @@ public final class NativeFormProxyCoordinator {
 
     public Availability availability() {
         backend.assertMainThread();
-        if (preparation != null && i2pCohort == null) return Availability.PREPARING;
-        if (i2pCohort != null && i2pCohort.finished) return Availability.RETIRING;
+        if (preparation != null && privateCohort == null) return Availability.PREPARING;
+        if (privateCohort != null && privateCohort.finished) return Availability.RETIRING;
         if (state == State.CLEAR_FAILED) return Availability.QUARANTINED;
         if (fixedMode && runtime.state() == NativeRouteRuntime.State.BLOCKED) return Availability.RETIREMENT_BLOCKED;
         if (state == State.CLEARING) return Availability.CLEARING;
@@ -728,7 +745,7 @@ public final class NativeFormProxyCoordinator {
         if (!fixedMode || !fixedRetired || !members.isEmpty() || !proxyCleared
                 || runtime.state() != NativeRouteRuntime.State.EMPTY
                 || state == State.APPLYING || state == State.CLEARING || state == State.CLEAR_FAILED) return;
-        if (i2pCohort != null) i2pCohort.finished = true;
+        if (privateCohort != null) privateCohort.finished = true;
         runtimeToken = null;
         routeIdentity = null;
         route = null;

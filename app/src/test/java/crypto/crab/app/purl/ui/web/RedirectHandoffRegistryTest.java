@@ -16,6 +16,29 @@ import java.util.concurrent.atomic.AtomicReference;
 public class RedirectHandoffRegistryTest {
     private static final String TARGET = "https://example.test/final";
 
+    @Test public void nymInitialPermissionRequiresItsOwnMarkedNonredirectMainFrameGet() {
+        final var registry = new RedirectHandoffRegistry<String>(ignored -> { });
+        final var link = crypto.crab.app.purl.utils.NymDestinationPolicy.credentialLink(
+                "https://synthetic:fixture@example.org/path?q=a%40b#fragment");
+        assertNotNull(link);
+        final var ticket = registry.authorizeNymInitial(link, 0);
+        final var marker = Map.of(RedirectHandoffRegistry.HEADER, ticket.nonce);
+        assertEquals(REJECT, registry.claim(Map.of(), link.original(), true, "GET", 1, true).outcome);
+        assertEquals(REJECT, registry.claim(Map.of(), link.clean(), true, "GET", 1, true).outcome);
+        assertEquals(REJECT, registry.claim(marker, link.original(), false, "GET", 1, true).outcome);
+        assertEquals(REJECT, registry.claim(marker, link.original(), true, "POST", 1, true).outcome);
+        assertEquals(REJECT, registry.claim(marker, link.original(), true, "GET", 1, false).outcome);
+        assertEquals(REJECT, registry.claim(marker, "https://other@example.org/path?q=a%40b", true, "GET", 1, true).outcome);
+        final var initial = registry.claim(marker, link.clean(), true, "GET", 2, true);
+        assertEquals(FETCH, initial.outcome);
+        assertSame(link, initial.initialLink);
+        assertTrue(registry.isCurrent(initial));
+        assertEquals(REJECT, registry.claim(marker, link.original(), true, "GET", 3, true).outcome);
+        assertNull(registry.claim(Map.of(), "https://example.org/ordinary", true, "GET", 3, true).initialLink);
+        registry.invalidate();
+        assertFalse(registry.isCurrent(initial));
+    }
+
     @Test public void retainedResponseHasExactlyOneClaimAndMarkerNeverAuthorizesFetch() {
         final var disposed = new ArrayList<String>();
         final var registry = new RedirectHandoffRegistry<String>(disposed::add);

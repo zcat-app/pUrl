@@ -19,6 +19,24 @@ public class NativeRouteCoordinatorTest {
     private static final InetSocketAddress BROKER = new InetSocketAddress("127.0.0.1", 12345);
     private static final NativeRouteIdentity TOR = NativeRouteIdentity.tor(1, UPSTREAM);
 
+    @Test public void nymCannotAcquireTorOrDirectAuthorityThroughLegacyOrFixedEntry() throws Exception {
+        final var h = new Harness();
+        final var identity = NativeRouteIdentity.nym(new Object(), 1, BROKER);
+        assertThrows(IOException.class,
+                () -> h.coordinator.readyIdentity(NativeRouteIdentity.Policy.NYM_HTTPS));
+        assertEquals(List.of("failed:STALE"), h.acquireAndFlush(new Object(), identity).events);
+        final var outcomes = new ArrayList<String>();
+        h.coordinator.acquire(new Object(), identity, BROKER, new NativeFormProxyCoordinator.Callback() {
+            public void acquired() { outcomes.add("acquired"); }
+            public void failed(NativeFormProxyCoordinator.Failure reason) { outcomes.add(reason.name()); }
+        });
+        h.backend.flush();
+        assertEquals(List.of("STALE"), outcomes);
+        assertTrue(h.worker.tasks.isEmpty());
+        assertTrue(h.backend.calls.isEmpty());
+        assertTrue(h.brokers.isEmpty());
+    }
+
     @Test public void preparationReservationExcludesBothFacadesWithoutProxyOrBrokerEffects() {
         final var h = new Harness(); final Object epoch = new Object();
         final var reservation = h.coordinator.reservePreparation(epoch); assertNotNull(reservation);
@@ -400,18 +418,57 @@ public class NativeRouteCoordinatorTest {
         assertEquals(List.of("failed:STALE"), h.acquireAndFlush(new Object(), identity).events);
         assertTrue(cohort.isCurrent());
         final var renderer = new Object(); final var capture = new Capture();
-        h.coordinator.acquireI2p(renderer, cohort, capture);
+        h.coordinator.acquirePrivate(renderer, cohort, capture);
         assertEquals(1, h.backend.calls.size()); assertEquals(BROKER, h.backend.calls.get(0).endpoint);
         assertNull(capture.lease); h.backend.complete(0); h.backend.flush();
         assertTrue(h.coordinator.isRouteReady(renderer, capture.lease));
-        h.coordinator.retireI2p(cohort); assertFalse(capture.lease.isCurrent());
+        h.coordinator.retirePrivate(cohort); assertFalse(capture.lease.isCurrent());
         retired.set(true); h.worker.run(); h.backend.flush();
-        assertNull(h.coordinator.releaseI2p(epoch, cohort)); // Renderer still physically owns proxy.
+        assertNull(h.coordinator.releasePrivate(epoch, cohort)); // Renderer still physically owns proxy.
         h.coordinator.releaseAfterDestroy(renderer); h.backend.complete(1); h.backend.flush();
-        final var proof = h.coordinator.releaseI2p(epoch, cohort);
+        final var proof = h.coordinator.releasePrivate(epoch, cohort);
         assertNotNull(proof); assertTrue(proof.matches(reservation));
-        assertNull(h.coordinator.releaseI2p(epoch, cohort));
+        assertNull(h.coordinator.releasePrivate(epoch, cohort));
         assertTrue(h.brokers.isEmpty());
+    }
+
+    @Test public void nymNeedsOriginalPreparationAndRetirementAndNeverReusesADestroyedRenderer() {
+        final var h = new Harness();
+        final var owner = new Object();
+        final var reservation = h.coordinator.reservePreparation(owner);
+        final var identity = NativeRouteIdentity.nym(owner, 1, BROKER);
+        final var retired = new java.util.concurrent.atomic.AtomicBoolean();
+        assertNull(h.coordinator.convertPreparation(new Object(), reservation, identity, () -> true, retired::get));
+        assertNull(h.coordinator.convertPreparation(owner, reservation, identity, () -> false, retired::get));
+        final var cohort = h.coordinator.convertPreparation(owner, reservation, identity, () -> true, retired::get);
+        assertNotNull(cohort);
+
+        final var renderer = new Object();
+        final var original = new Capture();
+        final var other = new Capture();
+        h.coordinator.acquirePrivate(renderer, cohort, original);
+        h.coordinator.acquirePrivate(new Object(), cohort, other);
+        h.backend.complete(0); h.backend.flush();
+        assertEquals(List.of("failed:BUSY"), other.events);
+        assertTrue(h.coordinator.isRouteReady(renderer, original.lease));
+        assertEquals(identity, original.lease.identity());
+        assertTrue("Worker's broker is adopted, not created through the Direct or Tor factory", h.brokers.isEmpty());
+
+        h.coordinator.releaseAfterDestroy(renderer);
+        assertFalse(original.lease.isCurrent());
+        final var replacement = new Capture();
+        h.coordinator.acquirePrivate(new Object(), cohort, replacement);
+        h.worker.run(); h.backend.flush();
+        assertEquals(List.of("failed:STALE"), replacement.events);
+        assertNull(h.coordinator.releasePrivate(owner, cohort));
+        h.backend.complete(1); h.backend.flush();
+        assertNull(h.coordinator.reservePreparation(new Object()));
+        retired.set(true);
+        h.coordinator.checkPrivateRetirement(cohort); h.worker.run(); h.backend.flush();
+        final var proof = h.coordinator.releasePrivate(owner, cohort);
+        assertNotNull(proof);
+        assertTrue(proof.matches(reservation));
+        assertNotNull(h.coordinator.reservePreparation(new Object()));
     }
 
     @Test public void i2pRecreationRetainsCohortButRevokesDestroyedRendererAndNeverReapplies() {
@@ -421,20 +478,83 @@ public class NativeRouteCoordinatorTest {
         final var cohort = h.coordinator.convertPreparation(epoch, reservation,
                 NativeRouteIdentity.i2p(epoch, 1, BROKER), () -> true, retired::get);
         final var first = new Object(); final var a = new Capture();
-        h.coordinator.acquireI2p(first, cohort, a); h.backend.complete(0); h.backend.flush();
+        h.coordinator.acquirePrivate(first, cohort, a); h.backend.complete(0); h.backend.flush();
         h.coordinator.releaseAfterDestroy(first);
         assertFalse(a.lease.isCurrent()); assertTrue(cohort.isCurrent());
         assertEquals(1, h.backend.calls.size()); assertTrue(h.worker.tasks.isEmpty());
         final var second = new Object(); final var b = new Capture();
-        h.coordinator.acquireI2p(second, cohort, b); h.backend.flush();
+        h.coordinator.acquirePrivate(second, cohort, b); h.backend.flush();
         assertTrue(h.coordinator.isRouteReady(second, b.lease)); assertNotSame(a.lease, b.lease);
         assertEquals(1, h.backend.calls.size());
-        h.coordinator.retireI2p(cohort); h.coordinator.releaseAfterDestroy(second);
+        h.coordinator.retirePrivate(cohort); h.coordinator.releaseAfterDestroy(second);
         h.backend.complete(1); h.worker.run(); h.backend.flush();
-        assertNull(h.coordinator.releaseI2p(epoch, cohort)); // Port closure / cleared proxy is not worker death.
+        assertNull(h.coordinator.releasePrivate(epoch, cohort)); // Port closure / cleared proxy is not worker death.
         assertEquals(NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED, h.coordinator.availability());
-        retired.set(true); h.coordinator.checkI2pRetirement(cohort); h.worker.run(); h.backend.flush();
-        assertTrue(h.coordinator.releaseI2p(epoch, cohort).matches(reservation));
+        retired.set(true); h.coordinator.checkPrivateRetirement(cohort); h.worker.run(); h.backend.flush();
+        assertTrue(h.coordinator.releasePrivate(epoch, cohort).matches(reservation));
+    }
+
+    @Test public void nymAndI2pCannotInheritTheSameEndpointBeforeOriginalRetirement() {
+        for (final boolean nymFirst : new boolean[]{true, false}) {
+            final var h = new Harness();
+            final var owner = new Object();
+            final var successor = new Object();
+            final var first = nymFirst ? NativeRouteIdentity.nym(owner, 1, BROKER)
+                    : NativeRouteIdentity.i2p(owner, 1, BROKER);
+            final var second = nymFirst ? NativeRouteIdentity.i2p(successor, 1, BROKER)
+                    : NativeRouteIdentity.nym(successor, 1, BROKER);
+            final var retired = new java.util.concurrent.atomic.AtomicBoolean();
+            final var reservation = h.coordinator.reservePreparation(owner);
+            assertNull(h.coordinator.reservePreparation(successor));
+            assertNull(h.coordinator.convertPreparation(successor, reservation, second, () -> true, () -> false));
+            final var cohort = h.coordinator.convertPreparation(owner, reservation, first, () -> true, retired::get);
+            assertNotNull(cohort);
+
+            final var renderer = new Object();
+            final var capture = new Capture();
+            h.coordinator.acquirePrivate(renderer, cohort, capture);
+            h.backend.complete(0);
+            h.backend.flush();
+            assertTrue(h.coordinator.isRouteReady(renderer, capture.lease));
+            assertEquals(first, capture.lease.identity());
+            assertNull(h.coordinator.reservePreparation(successor));
+            assertEquals(List.of("failed:BUSY"), h.acquireAndFlush(new Object(), DIRECT).events);
+            assertEquals(List.of("failed:BUSY"), h.acquireAndFlush(new Object(), TOR).events);
+            assertEquals(1, h.backend.calls.size());
+
+            h.coordinator.retirePrivate(cohort);
+            assertFalse(capture.lease.isCurrent());
+            assertNull(h.coordinator.reservePreparation(successor));
+            h.coordinator.releaseAfterDestroy(renderer);
+            assertNull(h.coordinator.reservePreparation(successor));
+            h.backend.complete(1);
+            h.worker.run();
+            h.backend.flush();
+            assertNull(h.coordinator.releasePrivate(owner, cohort));
+            assertNull(h.coordinator.reservePreparation(successor));
+            retired.set(true);
+            h.coordinator.checkPrivateRetirement(cohort);
+            h.worker.run();
+            h.backend.flush();
+            assertTrue(h.coordinator.releasePrivate(owner, cohort).matches(reservation));
+
+            final var newReservation = h.coordinator.reservePreparation(successor);
+            final var newCohort = h.coordinator.convertPreparation(successor, newReservation, second, () -> true, () -> false);
+            assertNotNull(newCohort);
+            final var newRenderer = new Object();
+            final var newCapture = new Capture();
+            h.coordinator.acquirePrivate(newRenderer, newCohort, newCapture);
+            final var stale = new Capture();
+            h.coordinator.acquirePrivate(renderer, cohort, stale);
+            h.backend.complete(2);
+            h.backend.flush();
+            assertEquals(List.of("failed:STALE"), stale.events);
+            assertTrue(h.coordinator.isRouteReady(newRenderer, newCapture.lease));
+            assertEquals(second, newCapture.lease.identity());
+            assertEquals(capture.lease.endpoint(), newCapture.lease.endpoint());
+            assertFalse(capture.lease.isCurrent());
+            assertTrue(h.brokers.isEmpty());
+        }
     }
 
     @Test public void i2pRetirementOrdersRequireEveryOriginalBarrierBeforeOneUseRelease() {
@@ -449,14 +569,14 @@ public class NativeRouteCoordinatorTest {
                 final var cohort = h.coordinator.convertPreparation(epoch, reservation,
                         NativeRouteIdentity.i2p(epoch, 1, BROKER), () -> true, retired::get);
                 final var renderer = new Object(); final var capture = new Capture();
-                h.coordinator.acquireI2p(renderer, cohort, capture);
+                h.coordinator.acquirePrivate(renderer, cohort, capture);
                 h.backend.complete(0); h.backend.flush();
                 assertTrue(label, h.coordinator.isRouteReady(renderer, capture.lease));
-                h.coordinator.retireI2p(cohort);
+                h.coordinator.retirePrivate(cohort);
                 assertFalse(label, capture.lease.isCurrent());
                 if (destroyBeforeProbe) h.coordinator.releaseAfterDestroy(renderer);
                 if (clearBeforeProbe) { h.backend.complete(1); h.backend.flush(); }
-                assertNull(label, h.coordinator.releaseI2p(epoch, cohort));
+                assertNull(label, h.coordinator.releasePrivate(epoch, cohort));
                 assertTrue(label, reservation.isCurrent());
                 assertNull(label, h.coordinator.releasePreparation(epoch, reservation));
                 assertEquals(label, List.of("failed:BUSY"), h.acquireAndFlush(new Object(), DIRECT).events);
@@ -464,23 +584,23 @@ public class NativeRouteCoordinatorTest {
                 if (retiredBeforeProbe) retired.set(true);
                 h.worker.run(); h.backend.flush();
                 if (!destroyBeforeProbe) {
-                    assertNull(label, h.coordinator.releaseI2p(epoch, cohort));
+                    assertNull(label, h.coordinator.releasePrivate(epoch, cohort));
                     h.coordinator.releaseAfterDestroy(renderer);
                 }
                 if (!retiredBeforeProbe) {
-                    assertNull(label, h.coordinator.releaseI2p(epoch, cohort));
+                    assertNull(label, h.coordinator.releasePrivate(epoch, cohort));
                     retired.set(true);
-                    h.coordinator.checkI2pRetirement(cohort); // Rechecks only the retained private object.
+                    h.coordinator.checkPrivateRetirement(cohort); // Rechecks only the retained private object.
                     h.worker.run(); h.backend.flush();
                 }
                 if (!clearBeforeProbe) {
-                    assertNull(label, h.coordinator.releaseI2p(epoch, cohort));
+                    assertNull(label, h.coordinator.releasePrivate(epoch, cohort));
                     h.backend.complete(1); h.backend.flush();
                 }
-                final var proof = h.coordinator.releaseI2p(epoch, cohort);
+                final var proof = h.coordinator.releasePrivate(epoch, cohort);
                 assertNotNull(label, proof); assertTrue(label, proof.matches(reservation));
                 assertFalse(label, reservation.isCurrent());
-                assertNull(label, h.coordinator.releaseI2p(epoch, cohort));
+                assertNull(label, h.coordinator.releasePrivate(epoch, cohort));
                 assertNull(label, h.coordinator.preparationFailure());
                 assertEquals(label, List.of("apply", "clear"), h.backend.calls.stream().map(call -> call.kind).toList());
                 assertEquals(label, 1, capture.events.stream().filter("ready"::equals).count());
@@ -509,11 +629,11 @@ public class NativeRouteCoordinatorTest {
         final var cohort = h.coordinator.convertPreparation(epoch, reservation,
                 NativeRouteIdentity.i2p(epoch, 1, BROKER), () -> true, () -> false);
         final var renderer = new Object(); final var capture = new Capture();
-        h.coordinator.acquireI2p(renderer, cohort, capture); h.backend.complete(0); h.backend.flush();
+        h.coordinator.acquirePrivate(renderer, cohort, capture); h.backend.complete(0); h.backend.flush();
         h.backend.throwClear = true;
-        h.coordinator.retireI2p(cohort); h.coordinator.releaseAfterDestroy(renderer); h.worker.run(); h.backend.flush();
+        h.coordinator.retirePrivate(cohort); h.coordinator.releaseAfterDestroy(renderer); h.worker.run(); h.backend.flush();
         assertEquals(NativeFormProxyCoordinator.Availability.QUARANTINED, h.coordinator.availability());
-        assertNull(h.coordinator.releaseI2p(epoch, cohort));
+        assertNull(h.coordinator.releasePrivate(epoch, cohort));
         assertNull(h.coordinator.releasePreparation(epoch, reservation));
         assertEquals(List.of("failed:BUSY"), h.acquireAndFlush(new Object(), DIRECT).events);
     }

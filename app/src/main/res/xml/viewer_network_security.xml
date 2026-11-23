@@ -5,4 +5,12 @@
         <!-- Supported I2P targets additionally require the exact app/native route policy. -->
         <domain includeSubdomains="true">i2p</domain>
     </domain-config>
+    <!-- Certificate revocation lists used when the embedded Nym SDK validates its directory. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">ye2.c.lencr.org</domain>
+        <domain includeSubdomains="false">ye.c.lencr.org</domain>
+        <domain includeSubdomains="false">x1.c.lencr.org</domain>
+        <domain includeSubdomains="false">x2.c.lencr.org</domain>
+        <domain includeSubdomains="false">crl.globalsign.com</domain>
+    </domain-config>
 </network-security-config>

@@ -9,6 +9,8 @@
         <TextView android:id="@+id/route_tor_desc" style="@style/E.Purl.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="40dp" android:textColor="@color/e_ink_soft" android:text="@string/design_route_tor_desc" />
         <RadioButton android:id="@+id/route_choice_direct" style="@style/E.Widget.Purl.Radio" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="8dp" android:text="@string/archive_route_direct" />
         <TextView android:id="@+id/route_direct_desc" style="@style/E.Purl.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="40dp" android:textColor="@color/e_ink_soft" android:text="@string/design_route_direct_desc" />
+        <RadioButton android:id="@+id/route_choice_nym" style="@style/E.Widget.Purl.Radio" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:visibility="gone" android:layout_marginTop="8dp" android:text="@string/nym_route_name" />
+        <TextView android:id="@+id/route_nym_desc" style="@style/E.Purl.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:paddingStart="40dp" android:textColor="@color/e_ink_soft" android:text="@string/nym_route_choice_description" />
       </RadioGroup>
       <TextView android:id="@+id/route_sheet_note" style="@style/E.Purl.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/design_route_sheet_note" />
     </LinearLayout>

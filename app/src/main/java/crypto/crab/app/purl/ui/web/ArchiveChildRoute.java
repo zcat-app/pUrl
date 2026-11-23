@@ -2,6 +2,7 @@ package crypto.crab.app.purl.ui.web;
 
 import crypto.crab.app.purl.i2p.I2pBrowsingCapabilities;
 import crypto.crab.app.purl.i2p.I2pVisitDestination;
+import crypto.crab.app.purl.utils.NymDestinationPolicy;
 import crypto.crab.app.purl.utils.ViewerDestination;
 
 /** Local fixed-route choice only; grants no engine, naming, readiness or GET authority. */
@@ -20,6 +21,7 @@ final class ArchiveChildRoute {
 
     static boolean permits(String destination, NativeRouteIdentity.Policy policy) {
         if (policy == null) return false;
+        if (policy == NativeRouteIdentity.Policy.NYM_HTTPS) return NymDestinationPolicy.permitsUrl(destination);
         if (policy == NativeRouteIdentity.Policy.I2P_ONLY) {
             final var parsed = I2pVisitDestination.parse(destination);
             return parsed != null && I2pBrowsingCapabilities.supportsPort(parsed.port);

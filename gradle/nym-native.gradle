@@ -1,0 +1,63 @@
+// Optional host build while P-063's ARM64 worker remains in qualification.
+def registry = providers.gradleProperty('purlNymRegistryArchives')
+def verifier = providers.gradleProperty('purlNymVerifierAar')
+def rustBin = providers.gradleProperty('purlNymRustBin')
+def buildNative = registry.isPresent() && verifier.isPresent() && rustBin.isPresent()
+if (!buildNative && (registry.isPresent() || verifier.isPresent() || rustBin.isPresent())) {
+    throw new GradleException('Set all three Nym build inputs: purlNymRegistryArchives, purlNymVerifierAar and purlNymRustBin')
+}
+
+def nymSources = layout.projectDirectory.dir('src/main/nym')
+def nymOutput = layout.buildDirectory.dir('purlNymNative')
+def registryDir = buildNative ? file(registry.get()) : null
+def verifierFile = buildNative ? file(verifier.get()) : null
+def rustDirectory = buildNative ? file(rustBin.get()) : null
+def configuredNdk = providers.gradleProperty('purlNdkPath')
+
+abstract class BuildPurlNym extends DefaultTask {
+    @org.gradle.api.tasks.OutputDirectory
+    abstract org.gradle.api.file.DirectoryProperty getJniDirectory()
+
+    @javax.inject.Inject
+    abstract org.gradle.process.ExecOperations getExecOperations()
+}
+
+// Keep the input directory and JAR registered in both modes so AGP sees removal
+// of their contents when an incremental build switches away from native Nym.
+def buildNym = tasks.register('buildPurlNym', BuildPurlNym) {
+    jniDirectory.set(nymOutput.map { it.dir('jni') })
+    inputs.property('buildNative', buildNative)
+    if (buildNative) {
+        inputs.dir(nymSources)
+        inputs.file(rootProject.file('tools/nym-prototype/native/Cargo.lock'))
+        inputs.files(fileTree(registryDir) { include 'nym-sdk-1.21.6.crate', 'nym-socks5-client-core-1.21.6.crate' })
+        inputs.file(verifierFile)
+        inputs.files(new File(rustDirectory, 'cargo'), new File(rustDirectory, 'rustc'))
+        inputs.property('configuredNdk', configuredNdk.orElse('sdk-default'))
+    }
+    outputs.dir(nymOutput)
+    doLast {
+        delete(nymOutput)
+        if (!buildNative) {
+            mkdir(jniDirectory.get().asFile)
+            def emptyJar = nymOutput.get().file('verifier.jar').asFile
+            new java.util.jar.JarOutputStream(emptyJar.newOutputStream()).close()
+            return
+        }
+
+        def sdk = androidComponents.sdkComponents.sdkDirectory.get().asFile
+        def ndk = configuredNdk.isPresent()
+                ? project.file(configuredNdk.get()) : new File(sdk, 'ndk/29.0.14206865')
+        execOperations.exec {
+            environment 'PATH', rustDirectory.absolutePath + File.pathSeparator + System.getenv('PATH')
+            commandLine 'bash', nymSources.file('build-native.sh').asFile, registryDir, ndk,
+                    verifierFile, nymOutput.get().asFile
+        }
+    }
+}
+
+dependencies.add('implementation', files(nymOutput.map { it.file('verifier.jar') }).builtBy(buildNym))
+androidComponents.onVariants(androidComponents.selector().all(), { variant ->
+    variant.sources.jniLibs.addGeneratedSourceDirectory(buildNym,
+            { task -> task.jniDirectory } as kotlin.jvm.functions.Function1)
+} as org.gradle.api.Action)

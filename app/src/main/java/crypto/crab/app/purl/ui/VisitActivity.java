@@ -7,6 +7,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
@@ -19,12 +20,16 @@ import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.textfield.TextInputLayout;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.utils.BookmarkUrlValidator;
+import crypto.crab.app.purl.utils.NymDestinationPolicy;
 import crypto.crab.app.purl.utils.RequestUtils;
 import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
+import crypto.crab.app.purl.utils.ViewerDestination;
 
 /** Local navigation destination; only the explicit Open action enters the existing viewer flow. */
 public final class VisitActivity extends AppearanceActivity {
+    private static final int[] ROUTE_OPTIONS = {R.id.visit_route_direct, R.id.visit_route_tor, R.id.visit_route_nym};
+    private final NymOpenConfirmation nymOpen = new NymOpenConfirmation(this);
     private EditText input;
     private MaterialButtonToggleGroup routes;
     private boolean zorro;
@@ -58,18 +63,22 @@ public final class VisitActivity extends AppearanceActivity {
                 if (input.getWidth() != hintBasis || right - left != oldRight - oldLeft) fitHint(layout);
             });
         }
-        // Per-visit route choice (approved B-1): starts from the saved default, never edits it, and has no effect on
-        // .onion (always Tor) or .i2p (always the I2P visit), which RequestUtils routes itself.
+        // Start with the saved Direct/Tor default. This choice belongs to the current visit.
         routes = findViewById(R.id.visit_route_group);
         routes.check(SharedPreferencesUtils.isAppUseTor(this) ? R.id.visit_route_tor : R.id.visit_route_direct);
-        routes.addOnButtonCheckedListener((group, id, checked) -> { if (checked) renderRoute(); });
+        routes.addOnButtonCheckedListener((group, id, checked) -> {
+            nymOpen.dismiss();
+            if (checked) renderRoute();
+        });
+        routes.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> fitRouteOptions());
         input.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence text, int start, int before, int count) { }
             @Override public void afterTextChanged(android.text.Editable text) {
+                nymOpen.dismiss();
                 // A shown reason belongs to the text it judged: editing clears it rather than leaving a stale error.
                 if (urlErrorShown) renderUrlError(false);
-                renderOpenLabel();
+                renderDestination();
             }
         });
         input.setOnEditorActionListener((view, action, event) -> {
@@ -117,6 +126,11 @@ public final class VisitActivity extends AppearanceActivity {
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putBoolean(STATE_URL_ERROR, urlErrorShown);
+    }
+
+    @Override protected void onPause() {
+        nymOpen.dismiss();
+        super.onPause();
     }
 
     @Override protected void onResume() {
@@ -238,17 +252,50 @@ public final class VisitActivity extends AppearanceActivity {
         if (!hint.contentEquals(layout.getHint() == null ? "" : layout.getHint())) layout.setHint(hint);
     }
 
-    /** E names the route the Open button will take for the typed link, from the same local classification the dispatcher uses. */
-    private void renderOpenLabel() {
-        if (!zorro || routes == null) return;
+    private static int requiredRouteDescription(ViewerDestination.Kind kind) {
+        return switch (kind) {
+            case ONION -> R.string.design_route_forced_onion;
+            case UNSUPPORTED_I2P -> R.string.design_route_forced_i2p;
+            default -> 0;
+        };
+    }
+
+    /** Display the same Nym destination admission the fixed viewer enforces. */
+    private void renderDestination() {
+        if (routes == null) return;
         final String typed = input.getText().toString();
-        final var kind = crypto.crab.app.purl.utils.ViewerDestination.classifyUrl(typed).kind();
-        final boolean tor = kind == crypto.crab.app.purl.utils.ViewerDestination.Kind.ONION
-                || kind != crypto.crab.app.purl.utils.ViewerDestination.Kind.UNSUPPORTED_I2P && routes.getCheckedButtonId() == R.id.visit_route_tor;
-        final boolean i2p = kind == crypto.crab.app.purl.utils.ViewerDestination.Kind.UNSUPPORTED_I2P;
+        final var kind = ViewerDestination.classifyUrl(typed).kind();
+        final int requiredDescription = requiredRouteDescription(kind);
+        final var nymOption = findViewById(R.id.visit_route_nym);
+        final boolean nymEligible = NymDestinationPolicy.permitsExplicitVisit(typed);
+        nymOption.setEnabled(nymEligible);
+        nymOption.setAlpha(nymEligible ? 1f : 0.5f);
+        final int nymDescription = requiredDescription != 0 ? requiredDescription : R.string.nym_destination_unavailable;
+        ViewCompat.setStateDescription(nymOption, nymEligible ? null : getString(nymDescription));
+        final int selected = routes.getCheckedButtonId();
+        final boolean nym = selected == R.id.visit_route_nym;
+        final int description = requiredDescription != 0 ? requiredDescription
+                : nym ? (nymEligible ? R.string.nym_route_choice_description : nymDescription)
+                : selected == R.id.visit_route_tor ? R.string.design_route_tor_desc : R.string.design_route_direct_desc;
+        ((TextView) findViewById(R.id.visit_route_desc)).setText(description);
+        findViewById(R.id.visit_route_note).setVisibility(nym ? View.GONE : View.VISIBLE);
+
         final var open = (com.google.android.material.button.MaterialButton) findViewById(R.id.visit_open);
+        open.setEnabled(!nym || nymOption.isEnabled());
+        if (nym) {
+            open.setText(R.string.nym_open);
+            open.setIconResource(R.drawable.ic_nym_mixnet);
+            return;
+        }
+        if (!zorro) {
+            open.setText(R.string.design_sheet_route_title);
+            open.setIconResource(R.drawable.b_ic_open);
+            return;
+        }
+        final boolean i2p = kind == ViewerDestination.Kind.UNSUPPORTED_I2P;
+        final boolean tor = kind == ViewerDestination.Kind.ONION || !i2p && selected == R.id.visit_route_tor;
         // A link the field admits but the dispatcher refuses (e.g. an .onion with a bad identity) goes to no route, so no route is named.
-        final boolean refused = kind == crypto.crab.app.purl.utils.ViewerDestination.Kind.INVALID && BookmarkUrlValidator.isValid(typed);
+        final boolean refused = kind == ViewerDestination.Kind.INVALID && BookmarkUrlValidator.isValid(typed);
         open.setText(refused ? R.string.design_sheet_route_title : i2p ? R.string.design_open_via_i2p : tor ? R.string.design_open_via_tor : R.string.design_open_via_direct);
         open.setIconResource(refused ? R.drawable.e_ic_open : i2p ? R.drawable.e_ic_i2p : tor ? R.drawable.e_ic_tor : R.drawable.e_ic_direct);
     }
@@ -265,7 +312,13 @@ public final class VisitActivity extends AppearanceActivity {
             return;
         }
         renderUrlError(false);
-        startActivity(RequestUtils.viewerIntent(this, url, routes.getCheckedButtonId() == R.id.visit_route_tor));
+        final int selected = routes.getCheckedButtonId();
+        if (selected == R.id.visit_route_nym) {
+            nymOpen.open(url, zorro, () -> routes.getCheckedButtonId() == R.id.visit_route_nym
+                    && url.contentEquals(input.getText()) && !isFinishing());
+        } else if (selected == R.id.visit_route_direct || selected == R.id.visit_route_tor) {
+            startActivity(RequestUtils.viewerIntent(this, url, selected == R.id.visit_route_tor));
+        }
     }
 
     private void renderUrlError(final boolean error) {
@@ -295,22 +348,45 @@ public final class VisitActivity extends AppearanceActivity {
     /** Next-visit scope and the selected route's own meaning; the saved default is only read, never written. */
     private void renderRoute() {
         if (routes == null) return;
-        final boolean tor = routes.getCheckedButtonId() == R.id.visit_route_tor;
         final boolean globalTor = SharedPreferencesUtils.isAppUseTor(this);
         ((TextView) findViewById(R.id.visit_route_scope)).setText(getString(R.string.design_sheet_route_global,
                 getString(globalTor ? R.string.archive_route_tor : R.string.archive_route_direct)));
-        ((TextView) findViewById(R.id.visit_route_desc)).setText(tor ? R.string.design_route_tor_desc : R.string.design_route_direct_desc);
         if (!zorro) {
             // The chosen Clear segment is outlined (2dp primary, medium weight); the other keeps the thin neutral outline.
             final float density = getResources().getDisplayMetrics().density;
-            for (int id : new int[]{R.id.visit_route_direct, R.id.visit_route_tor}) {
+            for (int id : ROUTE_OPTIONS) {
                 final var segment = (com.google.android.material.button.MaterialButton) findViewById(id);
                 final boolean checked = routes.getCheckedButtonId() == id;
                 segment.setStrokeWidth(Math.round((checked ? 2 : 1) * density));
                 segment.setTypeface(checked ? android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) : android.graphics.Typeface.DEFAULT);
             }
         }
-        renderOpenLabel();
+        renderDestination();
+        fitRouteOptions();
+    }
+
+    private void fitRouteOptions() {
+        final int width = routes.getWidth();
+        if (width == 0) return;
+        int widest = 0;
+        for (int id : ROUTE_OPTIONS) {
+            final var button = (com.google.android.material.button.MaterialButton) findViewById(id);
+            final int icon = button.getIcon() == null ? 0 : button.getIconPadding()
+                    + (button.getIconSize() > 0 ? button.getIconSize() : button.getIcon().getIntrinsicWidth());
+            final int label = (int) Math.ceil(android.text.Layout.getDesiredWidth(button.getText(), button.getPaint()));
+            widest = Math.max(widest, label + button.getPaddingStart() + button.getPaddingEnd() + icon);
+        }
+        final boolean stack = widest * ROUTE_OPTIONS.length > width;
+        final int orientation = stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL;
+        if (routes.getOrientation() == orientation) return;
+        routes.setOrientation(orientation);
+        for (int id : ROUTE_OPTIONS) {
+            final var button = findViewById(id);
+            final var params = (LinearLayout.LayoutParams) button.getLayoutParams();
+            params.width = stack ? LinearLayout.LayoutParams.MATCH_PARENT : 0;
+            params.weight = stack ? 0f : 1f;
+            button.setLayoutParams(params);
+        }
     }
 
     /** A clickable row is announced as a button. */

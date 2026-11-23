@@ -27,6 +27,23 @@ public class NativeRouteRuntimeTest {
     private static final NativeRouteIdentity TOR = NativeRouteIdentity.tor(1, new InetSocketAddress("127.0.0.1", 9050));
     private static final InetSocketAddress ENDPOINT = new InetSocketAddress("127.0.0.1", 12345);
 
+    @Test public void nymIdentityCannotBecomeDirectOrTorThroughOrdinaryPreparation() {
+        final var h = new Harness();
+        final var epoch = new Object();
+        final var identity = NativeRouteIdentity.nym(epoch, 1, ENDPOINT);
+        assertEquals(NativeRouteIdentity.Policy.NYM_HTTPS, identity.policy());
+        assertEquals(identity, NativeRouteIdentity.nym(epoch, 1, ENDPOINT));
+        assertNotEquals(identity, NativeRouteIdentity.nym(new Object(), 1, ENDPOINT));
+        assertNotEquals(identity, NativeRouteIdentity.nym(epoch, 2, ENDPOINT));
+        assertNotEquals(identity, NativeRouteIdentity.tor(1, ENDPOINT));
+        assertFalse(h.runtime.prepare(identity, () -> true));
+        assertTrue(h.worker.tasks.isEmpty());
+        assertTrue(h.brokers.isEmpty());
+        assertNull(h.runtime.token());
+        assertThrows(IllegalArgumentException.class, () -> NativeRouteIdentity.nym(null, 1, ENDPOINT));
+        assertThrows(IllegalArgumentException.class, () -> NativeRouteIdentity.nym(epoch, 0, ENDPOINT));
+    }
+
     @Test public void privateI2pAdoptionCannotUseFactoryAndRequiresActualControllerRetirement() {
         final var h = new Harness();
         final var identity = NativeRouteIdentity.i2p(new Object(), 1, ENDPOINT);

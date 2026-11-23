@@ -24,9 +24,11 @@ states, not an indication that an agent is currently running.
 
 None.
 
-### In progress (0)
+### In progress (1)
 
-None.
+| Topic | Scope |
+| --- | --- |
+| [P-061](tickets/P-061-embedded-nym-phone-prototype.md) | Investigate an embedded Nym route for the pURL viewer on Android (in-review) |
 
 ### Paused (2)
 
@@ -35,7 +37,7 @@ None.
 | [P-047](tickets/P-047-local-archive-scanning-feasibility.md) | Establish a bounded local scanner and definition policy for private archives |
 | [P-055](tickets/P-055-additional-c-d-skins.md) | Add Route first and Comic Ninja as later selectable skins |
 
-### Completed (57)
+### Completed (58)
 
 | Topic | Scope |
 | --- | --- |
@@ -96,6 +98,7 @@ None.
 | [P-057](tickets/P-057-mobile-copy.md) | Make all app text short and clear |
 | [P-058](tickets/P-058-trusted-names-reading-gate.md) | Fix the trusted-name reading gate presentation race |
 | [P-059](tickets/P-059-i2p-initial-viewport.md) | Fix I2P compact causes and contextual action labels |
+| [P-063](tickets/P-063-nym-viewer-integration.md) | Integrate Nym as an independent clearnet viewer route |
 
 <!-- topic-board:end -->
 

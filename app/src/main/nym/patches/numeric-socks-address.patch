@@ -1,0 +1,19 @@
+--- a/nym-socks5-client-core-1.21.6/src/socks/request.rs
++++ b/nym-socks5-client-core-1.21.6/src/socks/request.rs
+@@ -161,10 +161,14 @@
+     }
+ 
+     /// Print out the address and port to a String.
+-    /// This might return domain:port, ipv6:port, or ipv4:port.
++    /// This might return domain:port, [ipv6]:port, or ipv4:port.
+     pub fn address_string(&self) -> String {
+         let address = socks_utils::pretty_print_addr(&self.addr_type, &self.addr);
+-        format!("{}:{}", address, self.port)
++        match self.addr_type {
++            // The requester parses the numeric address and port as one socket address.
++            AddrType::V6 => format!("[{address}]:{}", self.port),
++            _ => format!("{address}:{}", self.port),
++        }
+     }
+ }
+ 

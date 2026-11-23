@@ -18,4 +18,5 @@
   <string name="viewer_url_state">Address</string>
   <string name="archive_links_short">Links</string>
   <string name="archive_snapshot_brief">Scripts, forms and network resources are blocked.</string>
+  <string name="nym_scripts_off_forms_limited">Scripts off · Limited form inspection</string>
 </resources>

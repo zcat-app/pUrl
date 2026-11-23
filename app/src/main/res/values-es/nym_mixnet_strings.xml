@@ -1,0 +1,18 @@
+<resources>
+    <string name="nym_mixnet_title">Nym Mixnet</string>
+    <string name="nym_mixnet_defaults">Entrada y salida predeterminadas</string>
+    <string name="nym_mixnet_intro">La entrada es donde pURL se conecta a Nym. La salida es donde el tráfico deja Nym para llegar al sitio web.</string>
+    <string name="nym_mixnet_entry">Entrada</string>
+    <string name="nym_mixnet_exit">Salida</string>
+    <string name="nym_entry_title">Entrada a Nym</string>
+    <string name="nym_entry_search_hint">Buscar entradas</string>
+    <string name="nym_entry_no_matches">No hay entradas que coincidan</string>
+    <string name="nym_entry_change_description">Cambiar entrada a Nym</string>
+    <string name="nym_entry_loading">Cargando entradas…</string>
+    <string name="nym_entry_load_failed">No se pudieron cargar las entradas.</string>
+    <string name="nym_entry_empty">No hay entradas disponibles.</string>
+    <string name="nym_entry_unavailable">La entrada a Nym seleccionada no está disponible.</string>
+    <string name="nym_entry_gateway">Puerta de enlace</string>
+    <string name="nym_entry_unnamed">Entrada sin nombre</string>
+    <string name="nym_entry_summary">Entrada · %1$s</string>
+</resources>

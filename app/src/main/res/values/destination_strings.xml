@@ -9,4 +9,5 @@
     <string name="destination_source_declared">Source: %1$s (declared by saved page; unverified)</string>
     <string name="destination_offline_snapshot">Offline snapshot</string>
     <string name="archive_i2p_confirmation">%1$s\n\nRoute: I2P\n\nOpen the I2P viewer. It connects only after you confirm “%2$s”. Choose “%3$s” to load a fresh page.\n\nBrowsing cookies may be sent. Enabled scripts may read the URL fragment. Safety and anonymity are not guaranteed.</string>
+    <string name="archive_nym_confirmation">%1$s\n\nRoute: Nym\n\nOpen the Nym viewer. It connects only after you confirm “%2$s”. Choose “%3$s” to load a fresh page.\n\nBrowsing cookies may be sent. Enabled scripts may read the URL fragment. Safety and anonymity are not guaranteed.</string>
 </resources>

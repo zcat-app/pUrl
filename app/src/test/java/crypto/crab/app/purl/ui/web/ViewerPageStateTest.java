@@ -47,6 +47,23 @@ public class ViewerPageStateTest {
         page.finished(URL + "#same-document"); assertEquals(ViewerPageState.Outcome.LOADED, page.outcome());
     }
 
+    @Test public void captureRequiresTheLoadedAddressAndLosesAdmissionOnReplacementOrFailure() {
+        final var cookies = cookies(); final var page = new ViewerPageState();
+        final var token = navigation(cookies, URL); page.request(token, URL);
+        page.response(token, 200);
+        assertFalse(page.isLoadedAt(URL));
+        page.finished(URL);
+        assertTrue(page.isLoadedAt(URL + "#section"));
+        assertFalse(page.isLoadedAt("https://purl.invalid/other"));
+        assertFalse(page.isLoadedAt(null));
+        page.providerFailure(URL, 123, 0);
+        assertFalse(page.isLoadedAt(URL));
+        page.prepare();
+        final var fresh = navigation(cookies, URL); page.request(fresh, URL);
+        page.finished(URL);
+        assertFalse(page.isLoadedAt(URL));
+    }
+
     @Test public void nativeForwardedFormUsesOnlyScopedBrowserCompletionObservation() {
         final var cookies = cookies(); final var page = new ViewerPageState();
         final var token = navigation(cookies, URL); page.request(token, URL);

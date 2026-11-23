@@ -1,7 +1,7 @@
 ---
 id: P-064
 title: Update the Android Nym and Tor native dependencies
-status: in-review
+status: done
 kind: defect
 blocked_by: []
 spec_refs:

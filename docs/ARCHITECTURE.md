@@ -254,9 +254,10 @@ establish DNS/Safe Browsing containment.
   refuses requests when readiness is stale or failed.
   P-036 selects published tor-android 0.4.9.13.2 to replace its control-socket
   observer's API-29 File constructor with the API-1 String constructor. Native
-  security maintenance now selects published 0.4.9.14; static inspection preserves
-  that constructor and the public service/binder API. The rebuilt native libraries
-  require fresh runtime evidence; the existing service
+  security maintenance selects published 0.4.9.17. The AAR requires compile SDK
+  37.2 and packages Tor for ARM64, ARMv7 and x86-64. The app uses those three
+  ABIs. Static inspection preserves the public service and binder API. The native
+  libraries require fresh runtime evidence. The existing service
   ownership and readiness/routing policy apply. See the P-036 ticket and verification.
 - **TorActivity** subscribes only between `onStart` and `onStop`; state updates do
   not themselves navigate. The viewer retains its selected routing across

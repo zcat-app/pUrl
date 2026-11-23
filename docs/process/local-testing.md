@@ -412,8 +412,9 @@ summary. The actual renderer and RAM adjustment are recorded in
 emulator rejects this mode, update and verify the runner instead of silently falling
 back to software. KVM acceleration must be usable.
 
-The upgraded build needs SDK platform `android-37.1`. The P-053 minimum-cell
-work uses an additional owned API30 Google APIs/x86_64 image revision16 and a
+The app build needs SDK platform `android-37.2`. Install `android-37.1` for
+modules still compiled against it. The P-053 minimum-cell work uses an additional
+owned API30 Google APIs/x86_64 image revision16 and a
 separate AVD; current-Android checks retain their actual API36 cell. Keep
 generated AVD data and SDK paths out of Git. Tests run without a visible window; this does not replace
 manual layout/accessibility checks or checks on other Android versions.

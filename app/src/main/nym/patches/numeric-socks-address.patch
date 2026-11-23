@@ -1,5 +1,5 @@
---- a/nym-socks5-client-core-1.21.6/src/socks/request.rs
-+++ b/nym-socks5-client-core-1.21.6/src/socks/request.rs
+--- a/nym-socks5-client-core-3.0.0/src/socks/request.rs
++++ b/nym-socks5-client-core-3.0.0/src/socks/request.rs
 @@ -161,10 +161,14 @@
      }
  

@@ -24,11 +24,12 @@ states, not an indication that an agent is currently running.
 
 None.
 
-### In progress (1)
+### In progress (2)
 
 | Topic | Scope |
 | --- | --- |
 | [P-061](tickets/P-061-embedded-nym-phone-prototype.md) | Investigate an embedded Nym route for the pURL viewer on Android (in-review) |
+| [P-064](tickets/P-064-native-network-dependency-upgrade.md) | Update the Android Nym and Tor native dependencies (in-review) |
 
 ### Paused (2)
 

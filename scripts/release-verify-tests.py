@@ -80,18 +80,20 @@ class PureChecks(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(verifier.Refusal):
                 verifier.elf_alignment(value)
 
-    def test_native_missing_compressed_or_wrong_machine_refused(self):
+    def test_native_missing_retired_abi_compressed_or_wrong_machine_refused(self):
         with tempfile.TemporaryDirectory() as directory:
-            for mutation in ("missing", "compressed", "wrong_machine"):
+            for mutation in ("missing", "retired_abi", "compressed", "wrong_machine"):
                 apk = Path(directory) / (mutation + ".apk")
                 with zipfile.ZipFile(apk, "w") as archive:
                     for abi in sorted(verifier.ABIS):
                         for library in sorted(verifier.LIBRARIES):
-                            if mutation == "missing" and abi == "x86":
+                            if mutation == "missing" and abi == "armeabi-v7a":
                                 continue
-                            blob = elf("x86" if mutation == "wrong_machine" and abi == "arm64-v8a" else abi)
+                            blob = elf("x86_64" if mutation == "wrong_machine" and abi == "arm64-v8a" else abi)
                             archive.writestr(f"lib/{abi}/{library}", blob,
                                              compress_type=zipfile.ZIP_DEFLATED if mutation == "compressed" else zipfile.ZIP_STORED)
+                    if mutation == "retired_abi":
+                        archive.writestr("lib/x86/libtor.so", elf("x86"))
                 with self.subTest(mutation=mutation), self.assertRaises(verifier.Refusal):
                     verifier.native_libraries(apk)
 
@@ -107,13 +109,13 @@ class PureChecks(unittest.TestCase):
                         archive.writestr(nym_entry, elf(nym_entry.split("/")[1]))
                 with self.subTest(nym_entry=nym_entry):
                     if nym_entry is None:
-                        self.assertEqual(len(verifier.native_libraries(apk)), 32)
+                        self.assertEqual(len(verifier.native_libraries(apk)), 24)
                     else:
                         with self.assertRaises(verifier.Refusal):
                             verifier.native_libraries(apk)
                     if nym_entry == verifier.NYM_NATIVE:
                         libraries = verifier.native_libraries(apk, with_nym_native=True)
-                        self.assertEqual(len(libraries), 33)
+                        self.assertEqual(len(libraries), 25)
                         self.assertEqual(libraries[nym_entry]["elf_load_alignment"], 16384)
                     else:
                         with self.assertRaises(verifier.Refusal):
@@ -161,7 +163,7 @@ class FlowChecks(unittest.TestCase):
             receipt = verifier.verify(self.args)
         self.assertEqual(receipt["apk_sha256"], self.args.apk_sha256)
         self.assertFalse(receipt["publication_authorized"])
-        self.assertEqual(len(receipt["native_libraries"]), 32)
+        self.assertEqual(len(receipt["native_libraries"]), 24)
         self.assertEqual(receipt["api30_certificate_sha256"], CERT)
         self.assertEqual(json.loads((self.args.out_dir / "verification.json").read_text()), receipt)
         self.assertEqual((self.args.out_dir / "SHA256SUMS").read_text(), f"{self.args.apk_sha256}  purl-1.2.0.apk\n")

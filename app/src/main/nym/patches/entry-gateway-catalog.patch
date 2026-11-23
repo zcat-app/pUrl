@@ -1,5 +1,5 @@
---- a/nym-sdk-1.21.6/src/mixnet/client.rs
-+++ b/nym-sdk-1.21.6/src/mixnet/client.rs
+--- a/nym-sdk-3.0.0/src/mixnet/client.rs
++++ b/nym-sdk-3.0.0/src/mixnet/client.rs
 @@ -634,5 +634,5 @@
  
      /// Attempt to retrieve list of all gateways available for registration
@@ -7,8 +7,8 @@
 +    pub(crate) async fn available_gateways(&mut self) -> Result<Vec<RoutingNode>, ClientCoreError> {
          if let Some(ref mut custom_provider) = self.custom_topology_provider {
              if let Some(topology) = custom_provider.get_new_topology().await {
---- a/nym-sdk-1.21.6/src/mixnet/socks5_discovery.rs
-+++ b/nym-sdk-1.21.6/src/mixnet/socks5_discovery.rs
+--- a/nym-sdk-3.0.0/src/mixnet/socks5_discovery.rs
++++ b/nym-sdk-3.0.0/src/mixnet/socks5_discovery.rs
 @@ -123,4 +123,26 @@
      }
      Ok(create_nym_api_client(nym_api_urls)?)
@@ -36,13 +36,14 @@
 +    }).collect())
  }
  
---- a/nym-sdk-1.21.6/src/mixnet.rs
-+++ b/nym-sdk-1.21.6/src/mixnet.rs
-@@ -96,4 +96,7 @@
- pub use socks5_client::Socks5MixnetClient;
+--- a/nym-sdk-3.0.0/src/mixnet.rs
++++ b/nym-sdk-3.0.0/src/mixnet.rs
+@@ -109,4 +109,8 @@
+ #[cfg(feature = "socks5")]
  pub use socks5_discovery::NetworkRequesterSelector;
++#[cfg(feature = "socks5")]
 +pub async fn entry_gateway_catalog() -> crate::Result<Vec<(String, Option<String>)>> {
 +    socks5_discovery::entry_gateway_catalog().await
 +}
+ #[cfg(feature = "stream")]
  pub use stream::{MixnetListener, MixnetStream, StreamId};
- pub use traits::MixnetMessageSender;

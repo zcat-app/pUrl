@@ -1,42 +1,35 @@
 #!/usr/bin/env python3
-"""Prepare the P-063 native sources from P-061's verified registry archives."""
+"""Prepare the ordinary Android library from verified Nym crate archives."""
+
 import argparse
 import hashlib
 from pathlib import Path
 import shutil
 import subprocess
 import tarfile
-import tomllib
 
 
-CRATES = ("nym-sdk-1.21.6", "nym-socks5-client-core-1.21.6")
+CRATE_ARCHIVES = {
+    "nym-sdk-3.0.0": "e88ba7a03d988766b50cf9f702f8596f320c7c6a2bf30b878aab8d4a6393dbce",
+    "nym-socks5-client-core-3.0.0": "4c18fc3e4be108d0cc612bc1977f677078f887b3737ba4109f22eccec863a37d",
+}
 ROOT = Path(__file__).resolve().parent
-P061_LOCK = ROOT.parents[3] / "tools/nym-prototype/native/Cargo.lock"
-P061_LOCK_SHA256 = "891ee582b76db3534df651e4b6efc1f647f7517a95d0121235959c804439d5db"
 
 
 def prepare(cache, output):
-    source_lock = P061_LOCK.read_bytes()
-    if hashlib.sha256(source_lock).hexdigest() != P061_LOCK_SHA256:
-        raise ValueError("P-061 Cargo lock changed")
-    lock = tomllib.loads(source_lock.decode("utf-8"))
-    for crate in CRATES:
-        name, version = crate.rsplit("-", 1)
-        packages = [p for p in lock["package"] if p["name"] == name and p["version"] == version]
-        if len(packages) != 1:
-            raise ValueError(f"Expected one locked package for {crate}")
+    for crate, checksum in CRATE_ARCHIVES.items():
         archive = cache / f"{crate}.crate"
-        if hashlib.sha256(archive.read_bytes()).hexdigest() != packages[0]["checksum"]:
+        if hashlib.sha256(archive.read_bytes()).hexdigest() != checksum:
             raise ValueError(f"Checksum mismatch for {crate}")
         with tarfile.open(archive, "r:gz") as source:
             source.extractall(output, filter="data")
 
-    (output / "Cargo.lock").write_bytes(source_lock)
-    for patch in ("cargo-lock.patch", "listener-receipt.patch", "numeric-socks-address.patch",
+    for patch in ("listener-receipt.patch", "numeric-socks-address.patch",
                   "requester-directory-check.patch", "entry-gateway-catalog.patch"):
         subprocess.run(["patch", "--batch", "--forward", "--fuzz=0", "-p1", "-i",
                         str(ROOT / "patches" / patch)], cwd=output, check=True)
-    shutil.copyfile(ROOT / "Cargo.toml", output / "Cargo.toml")
+    for name in ("Cargo.toml", "Cargo.lock"):
+        shutil.copyfile(ROOT / name, output / name)
     shutil.copytree(ROOT / "src", output / "src")
 
 

@@ -29,8 +29,7 @@ def buildNym = tasks.register('buildPurlNym', BuildPurlNym) {
     inputs.property('buildNative', buildNative)
     if (buildNative) {
         inputs.dir(nymSources)
-        inputs.file(rootProject.file('tools/nym-prototype/native/Cargo.lock'))
-        inputs.files(fileTree(registryDir) { include 'nym-sdk-1.21.6.crate', 'nym-socks5-client-core-1.21.6.crate' })
+        inputs.files(fileTree(registryDir) { include 'nym-sdk-3.0.0.crate', 'nym-socks5-client-core-3.0.0.crate' })
         inputs.file(verifierFile)
         inputs.files(new File(rustDirectory, 'cargo'), new File(rustDirectory, 'rustc'))
         inputs.property('configuredNdk', configuredNdk.orElse('sdk-default'))

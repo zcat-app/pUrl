@@ -14,7 +14,7 @@ import tempfile
 import zipfile
 
 PACKAGE = "crypto.crab.app.purl"
-ABIS = {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}
+ABIS = {"arm64-v8a", "armeabi-v7a", "x86_64"}
 LIBRARIES = {
     "libgojni.so", "libpurl_i2p_fd_guard.so", "libpurl_owned_fd_guard.so",
     "libpurl_owned_raster.so", "libpurl_owned_transfer.so", "libpurl_owned_ui.so",
@@ -145,7 +145,7 @@ def native_libraries(apk, *, with_nym_native=False):
             blob = archive.read(entry)
             abi = entry.filename.split("/")[1]
             expected_class, expected_machine = {"arm64-v8a": (2, 183), "armeabi-v7a": (1, 40),
-                                                "x86": (1, 3), "x86_64": (2, 62)}[abi]
+                                                "x86_64": (2, 62)}[abi]
             require(len(blob) >= 20 and blob[:6] == b"\x7fELF" + bytes((expected_class, 1))
                     and struct.unpack_from("<H", blob, 18)[0] == expected_machine,
                     "Native ELF class/machine does not match its declared ABI.")

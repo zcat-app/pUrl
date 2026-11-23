@@ -1,5 +1,5 @@
---- a/nym-sdk-1.21.6/src/mixnet/socks5_discovery.rs
-+++ b/nym-sdk-1.21.6/src/mixnet/socks5_discovery.rs
+--- a/nym-sdk-3.0.0/src/mixnet/socks5_discovery.rs
++++ b/nym-sdk-3.0.0/src/mixnet/socks5_discovery.rs
 @@ -87,6 +87,23 @@
              Self::InCountries(countries) => discover(countries).await,
          }

@@ -70,13 +70,14 @@ explicitly changes it.
 ## Build and validation
 
 Use the checked-in Gradle wrapper from the repository root. Current configuration:
-Gradle 9.8.1, AGP 9.4.1, Java 25 source/target, compile SDK 37.1, target SDK 36,
+Gradle 9.8.1, AGP 9.4.1, Java 25 source/target, compile SDK 37.2, target SDK 36,
 minimum SDK 30 (Android11), approved during P-053. Historical API26 results do not
 establish the new minimum cell; actual API30/current-Android checks remain required.
 Java source compatibility is separate from the JDK that runs Gradle.
 
 Use JDK 25 for Gradle, with an Android SDK configured through `ANDROID_HOME` or an
-untracked `local.properties`; install platform `android-37.1`. The workstation JDK
+untracked `local.properties`. Install platform `android-37.2` for the app and
+`android-37.1` for modules that still compile against it. The workstation JDK
 is `/usr/lib/jvm/java-25-openjdk-amd64`; use your own installation path elsewhere.
 Gradle 9.8.1 supports this JDK. The small owned-storage native guard additionally
 requires Android NDK `29.0.14206865` (r29), built with its bundled ndk-build; no

@@ -2,7 +2,7 @@
 
 Use this lightweight loop for selected improvements:
 
-`proposal → triage → reproduce/investigate → acceptance + implementation analysis/plan → implement → verify/review → merge → done`
+`proposal → triage → reproduce/investigate → acceptance + implementation analysis/plan → implement → verify → independent review → merge → done`
 
 [AGENTS.md](../../AGENTS.md) owns shared engineering rules;
 [SPEC.md](../SPEC.md) owns product commitments. Design notes propose approaches.
@@ -44,10 +44,17 @@ to the change; a list of files to edit or commands to run is not sufficient anal
   State why the chosen approach addresses the cause and what tradeoffs it introduces.
 - **What can break:** identify preserved contracts, adjacent behaviors, failure paths,
   user-visible claims and applicable privacy/data controls. Make assumptions explicit.
-- **Implementation and tests:** give ordered steps and map acceptance and risks to
-  meaningful checks, including negative cases and real UI reachability where relevant.
-  Choose a focused check that distinguishes the proposed cause from competing causes;
-  plan broader validation after the implementation and focused checks settle.
+- **Coverage before coding:** for each changed behavior and each existing contract
+  at risk, identify the real entry point, its owner, the expected result and the
+  check that will observe it. For stateful changes, cover the relevant orderings
+  around asynchronous updates, repeated recreation, cancellation or user actions
+  that supersede pending work, and failure recovery. Include adjacent callers that
+  share the changed owner. Choose the cases that distinguish outcomes and leave
+  cases with the same behavior grouped.
+- **Implementation and tests:** give ordered steps, identify the existing checks
+  affected by the change, and name the required host and runtime runs. Choose a
+  focused check that distinguishes the proposed cause from competing causes. Use
+  real user entry points where behavior depends on touch, keyboard or accessibility.
 
 Share the diagnosis, chosen approach, main risks and validation sequence before coding
 so the user can see and steer the plan. This is not an additional approval gate for
@@ -67,13 +74,32 @@ Keep changes traceable to acceptance, preserve controls on replaced paths, and a
 meaningful regression coverage. Fixing an implementation must not weaken a test to
 hide a failure; legitimate changed expectations follow the agreed behavior.
 
-Before independent review, make a brief correction check of the finished diff against
-the plan and recorded test results: obvious mistakes, unsupported claims, omissions
-and unintended changes. This is not a second full review or an exhaustive repeat of
-the implementation analysis. State/transition, control-reachability and failure-case
-analysis belongs in planning and test design; Astra performs the independent review.
-Do not run a separate pre-review agent, regardless of model. A newly discovered
-contradiction in the diagnosis still triggers the reassessment rule below.
+### Collect verification before submission
+
+Run the planned checks on one candidate and collect all independent results
+before starting a correction batch. Use failure-collecting runner options where
+available. If a runner stops on the first failure, run the remaining independent
+checks separately. Preserve device serialization and resource, health and cleanup
+guards. For example, stop a cell when the guest loses input ownership, record
+which checks are blocked, and continue independent cells on healthy guests.
+
+Group reproducible failures by cause and distinguish product defects, test defects
+and environment failures. Fix the verified in-scope issues together. Re-run the
+affected checks and finish any missing required checks. Reuse passing results when
+the tested artifact and environment match, or explain from the relevant inputs and
+dependencies why the correction leaves those results applicable. Repeat a larger
+suite when a shared change invalidates its evidence or acceptance requires it.
+
+Before independent review, the implementer briefly reconciles the actual candidate
+diff with the plan and the results with the coverage recorded before coding. Check
+for missed paths, callers, transitions and failure cases. Update the plan and close
+new gaps before submitting. Every required check must have passing evidence for
+the candidate. Report a missing gate when the evidence is unavailable. Do not start
+a separate pre-review agent. Obtain the required UI preview approval before review.
+An explicitly authorized diagnostic review may investigate a known blocker. Record
+its limited scope and keep the approval gate pending.
+
+### Complete the independent review
 
 Review the full diff against acceptance, cited spec, test adequacy, and privacy
 boundaries. Substantive changes should receive an independent human or fresh-context
@@ -85,23 +111,34 @@ is unavailable, report the missing gate rather than silently substituting anothe
 model. A self-review is not independent review. Use an
 adversarial lens on Tor, networking, imported content, logging, and saved-data changes;
 an additional broad privacy review is useful before release. Findings need concrete
-reachable evidence and a check of plausible counterexamples.
+reachable evidence and a check of plausible counterexamples. Reviewers independently
+check both the complete candidate diff and the behavior coverage. Review each changed
+path and trace the affected behavior through its callers, owners and tests. Continue
+both checks after finding a blocker and report the actionable findings together.
+The same scope applies on re-review. Use prior hashes and evidence to carry forward
+verified unchanged work, and check how it interacts with the correction.
 
 If evidence disproves the premise, a privacy/data control would be removed, or the
 required behavior changes, report the finding with a recommended resolution. Refine,
 split, investigate, defer, or amend the spec as appropriate. Correct routine in-scope
-defects directly. Repeated review disagreement needs a clear decision, not an
-unbounded loop or automatic acceptance after a fixed number of attempts.
+defects together after receiving the complete review report. A round limit never
+substitutes for an approval verdict.
 
-## Reassess after repeated failure
+## Review limit and reassessment
 
-After **three consecutive substantive review rounds requiring rework on the same
-task**, stop patching and re-evaluate the initial approach before another correction
-or review submission. Count rounds, not individual findings; a passing test run or a
-different reviewer does not reset the sequence. Reassess earlier when a finding
-contradicts the diagnosis or repeated test failures expose the same misunderstanding.
-An unavailable reviewer or a host/resource failure is not a substantive rejection of
-the design; diagnose that limitation separately instead of treating it as code evidence.
+The default allowance for a ticket is **one independent review and one independent
+re-review**. Re-review follows a consolidated correction and verification pass.
+Respect a user-specified review scope or named stopping round. If the last
+authorized review leaves work unresolved, report the result and preserve the
+candidate. Each further round requires the user's explicit authorization for that
+round. A general request to resume or finish the ticket leaves the recorded
+allowance in place. Preserve the count across sessions and reviewer changes.
+
+After a second or later substantive REWORK on the same ticket, stop correction work and
+reassess before asking to continue. Reassess sooner if a finding contradicts the
+diagnosis or repeated failures expose the same misunderstanding. Track a completed
+verdict separately from a launch, interruption or infrastructure blocker. Diagnose
+an interrupted or blocked attempt before retrying. Honor any user pause.
 
 Write a short reassessment in the ticket and summarize it to the user:
 
@@ -116,11 +153,10 @@ Write a short reassessment in the ticket and summarize it to the user:
    plan, and which existing changes remain justified. Preserve the work for comparison;
    do not discard it automatically or defend it because time has already been spent.
 
-The outcome may retain the original approach, but must explain why the accumulated
-evidence supports it. Resume within authorized scope only after this reassessment;
-ask the user when it exposes a product decision or when the user has explicitly
-required a stop. Record subsequent review outcomes against the revised plan. This is
-a mandatory change in reasoning, not another pre-review agent or permission ceremony.
+Explain which parts of the original approach the evidence still supports. Present
+the revised scope, remaining checks and next review cost to the user. Continue
+correction work or launch a further reviewer only within the user's decision.
+Record the outcome against the revised plan.
 
 ## Verification
 

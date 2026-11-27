@@ -35,11 +35,13 @@ Name what can break, preserved controls, dependencies and out-of-scope behavior.
 
 ## Implementation and test plan
 
-Ordered implementation steps, expected affected components and risk-to-test mapping.
-Include a focused check that distinguishes the suspected cause from alternatives,
-applicable failure cases and real user actions, then broader validation. Summarize
-the diagnosis, approach, risks and plan to the user before coding. Update this plan
-when evidence changes the understanding; expected files are not a hard limit.
+Before coding, map each changed behavior or existing contract at risk to its real
+entry point, owner, expected result and check. For stateful behavior, include the
+relevant timings, repeated lifecycle events, superseding user actions and failure
+recovery. Identify affected existing checks and required host and device runs.
+Give ordered implementation steps and a focused check that distinguishes the
+suspected cause from alternatives. Summarize the diagnosis, risks and plan to the
+user before coding. Update the map when the actual diff or evidence reveals a gap.
 
 ## Acceptance
 
@@ -50,19 +52,23 @@ when evidence changes the understanding; expected files are not a hard limit.
 
 Map acceptance to tests or repeatable steps, including required device checks.
 Record commands/steps, environment, expected and actual results, and evidence when
-run. Distinguish planned, passed, failed, and unavailable checks. Use synthetic or
-sanitized URLs, traffic, archives, and database fixtures.
+run. Gather independent failures before correcting them. Record each failure's
+cause or the blocked check, then link the correction, affected rechecks and any
+passing evidence reused for the same relevant inputs. Use synthetic or sanitized
+URLs, traffic, archives, and database fixtures.
 
 ## Review and completion
 
-Record reviewer, findings and disposition, remaining limitations, and integration
-reference when available. Do not mark done while required validation or integration
-is pending. For deferred/abandoned work, record the reason and any replacement.
+Record candidate identity, full path and behavior coverage, reviewer, completed
+verdicts, findings and disposition, remaining limitations, and integration reference
+when available. Keep review launches and interruptions separate from completed verdicts.
+Do not mark done while required validation, review or integration is pending. For
+deferred/abandoned work, record the reason and any replacement.
 
-After three consecutive substantive review rounds requiring rework, stop patching
-and add an approach reassessment before another correction/review. Compare all
-findings with the original diagnosis/plan, revisit root causes across component
-boundaries, evaluate alternatives and record the evidence for the revised direction
-and test plan. Reassess sooner if the premise is contradicted. See the workflow;
-an infrastructure failure alone is not evidence against the design.
+Record the review allowance and any user-specified stopping round. The default is
+one independent review and one re-review. If that allowance is exhausted, preserve
+the candidate and obtain explicit authorization for any further round. After a
+second substantive REWORK, reassess the approach before more correction work and
+present the revised scope and cost to the user. See the workflow for reassessment
+and evidence requirements.
 ```

@@ -31,17 +31,14 @@ Record the original numerical target and its actual rubric/reference, separately
 from the last candidate's scores. Do not invent a new baseline or average away a
 required defect.
 
-Before another correction, Root resolves the applicable review/reassessment history.
-After three consecutive substantive reviews requiring rework, apply the repository's
-[ticket reassessment](workflow.md#reassess-after-repeated-failure) before patching or
-submitting again. Read the actual reports: REWORK plus INCOMPLETE still requires
-rework. For an INCOMPLETE-only result, explicitly record whether the actual report
-requires rework: count it if it does; otherwise preserve the existing streak.
-Within the same plan, only a substantive PASS resets that streak. A host failure is
-not a design rejection; changing models or passing tests is not a reset. A dated,
-substantive reassessment starts tracking outcomes against its revised plan. Unknown
-history is a named prerequisite to resolve, not a reason to invent a count, repeat
-a review, or authorize a parked activity.
+Before another correction, Root resolves the applicable review history and follows
+the repository's [review limit and reassessment](workflow.md#review-limit-and-reassessment).
+Honor the user's cycle cap and stop after the second substantive REWORK to reassess
+before more correction work. Read the actual reports. Count REWORK plus INCOMPLETE
+as rework. For INCOMPLETE alone, record whether the report requires substantive
+rework. Track interrupted workers and host failures separately from reviewer
+verdicts. Carry the review count across model changes, successful tests and revised
+plans. Resolve unknown history before dispatching another reviewer.
 
 ## 2. Diagnose before adapting
 

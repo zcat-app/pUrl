@@ -1,0 +1,11 @@
+// P-065 disposable debug package. Never use this init script for distribution.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        if (project.providers.gradleProperty('purlScreenCapture').getOrElse('false') != 'true') {
+            throw new GradleException('P-065 protection init script requires -PpurlScreenCapture=true')
+        }
+        project.plugins.withId('com.android.application') {
+            project.android.buildTypes.debug.applicationIdSuffix = '.screencapture'
+        }
+    }
+}

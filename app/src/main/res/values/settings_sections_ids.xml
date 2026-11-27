@@ -1,0 +1,12 @@
+<resources>
+  <item type="id" name="settings_sections_menu" />
+  <item type="id" name="settings_browsing_open" />
+  <item type="id" name="settings_appearance_open" />
+  <item type="id" name="settings_language_open" />
+  <item type="id" name="settings_protection_open" />
+  <item type="id" name="settings_language_summary" />
+  <item type="id" name="settings_protection_summary" />
+  <item type="id" name="settings_appearance_message" />
+  <item type="id" name="sharing_selector" />
+  <item type="id" name="settings_servers_intro" />
+</resources>

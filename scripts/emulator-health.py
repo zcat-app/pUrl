@@ -169,12 +169,25 @@ def classify(anr, inputs, *, legacy_max_age_ms=45_000):
     return _legacy_ready(inputs, legacy_max_age_ms)
 
 
-def wait_ready(query, record, *, budget=45, clock=time.monotonic, sleep=time.sleep):
+def _component(text):
+    match = re.search(r"\b([\w.]+)/([\w.$]+)(?=\s|$)", text)
+    if not match:
+        return None
+    package, activity = match.groups()
+    return package, package + activity if activity.startswith('.') else activity
+
+
+def wait_ready(query, record, *, require_home=False, budget=45, clock=time.monotonic, sleep=time.sleep):
     deadline = clock() + budget
     while clock() < deadline:
         anr = query("lastanr", min(3, max(0.01, deadline - clock())))
         inputs = query("input", min(3, max(0.01, deadline - clock()))) if clock() < deadline else ""
         state, reason = classify(anr, inputs, legacy_max_age_ms=budget * 1000)
+        if state == "ready" and require_home and clock() < deadline:
+            home = _component(query("home", min(3, max(0.01, deadline - clock()))))
+            focused = _component(reason)
+            if not home or home != focused or home == ('com.android.settings', 'com.android.settings.FallbackHome'):
+                state, reason = "waiting", "the resolved launcher does not yet own the responsive input channel"
         record(state, reason)
         if state == "failed":
             return False
@@ -198,13 +211,21 @@ def classify_anr_events(text):
 
 
 def main():
-    adb, serial, directory = sys.argv[1:]
+    adb, serial, directory = sys.argv[1:4]
+    options = sys.argv[4:]
+    if options not in ([], ['--require-home']):
+        raise SystemExit('Expected only the optional --require-home flag.')
     output = Path(directory)
 
     def query(kind, timeout):
-        args = ["activity", "lastanr"] if kind == "lastanr" else ["input"]
+        args = {
+            'lastanr': ['dumpsys', 'activity', 'lastanr'],
+            'input': ['dumpsys', 'input'],
+            'home': ['cmd', 'package', 'resolve-activity', '--brief', '--user', '0',
+                     '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.HOME'],
+        }[kind]
         try:
-            result = subprocess.run([adb, "-s", serial, "shell", "dumpsys", *args],
+            result = subprocess.run([adb, "-s", serial, "shell", *args],
                                     capture_output=True, text=True, timeout=timeout)
             text = result.stdout if result.returncode == 0 else ""
             evidence = result.stdout + result.stderr
@@ -219,7 +240,7 @@ def main():
             log.write(line + "\n")
         print(line, flush=True)
 
-    return 0 if wait_ready(query, record) else 1
+    return 0 if wait_ready(query, record, require_home=bool(options)) else 1
 
 
 if __name__ == "__main__":

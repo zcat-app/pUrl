@@ -25,22 +25,35 @@ import java.util.ArrayList;
 /** Synthetic-only system screenshot evidence; no View.draw or production capture hook. */
 public final class ScreenCapturePixelProbe {
     private ScreenCapturePixelProbe() { }
-    /** Exact owned application-window label; duplicate candidates fail rather than choose a window. */
+
+    record WindowLabel(int windowId, Rect bounds) { }
+
+    /** Exact owned application-window label used by the viewer probes. */
     public static Rect exactTextBounds(Context context, String text) {
+        final WindowLabel label = exactOwnedLabel(context, text, null);
+        return label == null ? null : label.bounds();
+    }
+
+    /** Exact label in a separate owned popup; the editor itself has its own Paste button. */
+    static WindowLabel exactPopupTextBounds(Context context, String text, int editorWindow) {
+        return exactOwnedLabel(context, text, editorWindow);
+    }
+
+    private static WindowLabel exactOwnedLabel(Context context, String text, Integer excludedWindow) {
         assertTrue(context.getPackageName().endsWith(".screencapture"));
         final var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         final var info = automation.getServiceInfo(); assertNotNull(info);
         assertTrue("Interactive-window retrieval enabled",
                 (info.flags & AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS) != 0);
         final var windows = automation.getWindows();
-        Rect exact = null;
-        int exactCount = 0, exactWindow = -1, visited = 0, traced = 0;
-        final var descriptions = new ArrayList<Rect>();
-        final var descriptionWindows = new ArrayList<Integer>();
+        WindowLabel exact = null;
+        int visited = 0, traced = 0;
+        final var descriptions = new ArrayList<WindowLabel>();
         try {
             assertTrue("Bounded interactive window inventory", windows.size() <= 16);
             for (AccessibilityWindowInfo window : windows) {
-                if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION
+                        || (excludedWindow != null && window.getId() == excludedWindow)) continue;
                 final var root = window.getRoot();
                 if (root == null) continue;
                 if (!context.getPackageName().contentEquals(root.getPackageName() == null ? "" : root.getPackageName())) {
@@ -65,10 +78,12 @@ public final class ScreenCapturePixelProbe {
                                             + " bounds=" + bounds.toShortString());
                                 }
                                 if (owned && node.isVisibleToUser() && node.isEnabled() && !bounds.isEmpty()) {
+                                    final var candidate = new WindowLabel(window.getId(), bounds);
                                     if (textMatch) {
-                                        exact = bounds; exactWindow = window.getId(); exactCount++;
+                                        assertNull("Ambiguous exact text in owned interactive windows", exact);
+                                        exact = candidate;
                                     } else {
-                                        descriptions.add(bounds); descriptionWindows.add(window.getId());
+                                        descriptions.add(candidate);
                                     }
                                 }
                             }
@@ -81,12 +96,11 @@ public final class ScreenCapturePixelProbe {
                     }
                 } finally { while (!pending.isEmpty()) pending.removeFirst().recycle(); }
             }
-            assertTrue("Ambiguous exact text across owned interactive windows", exactCount <= 1);
-            if (exactCount == 1) {
+            if (exact != null) {
                 // A button may describe its single text child; unrelated description matches are ambiguous.
-                for (int index = 0; index < descriptions.size(); index++) {
+                for (WindowLabel description : descriptions) {
                     assertTrue("Exact description must enclose the same owned text label",
-                            descriptionWindows.get(index) == exactWindow && descriptions.get(index).contains(exact));
+                            description.windowId() == exact.windowId() && description.bounds().contains(exact.bounds()));
                 }
                 return exact;
             }

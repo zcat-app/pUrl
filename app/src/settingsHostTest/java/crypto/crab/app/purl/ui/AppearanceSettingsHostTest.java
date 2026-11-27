@@ -5,7 +5,7 @@ import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
 import androidx.test.core.app.ApplicationProvider;
-import com.google.android.material.button.MaterialButtonToggleGroup;
+import android.widget.RadioGroup;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -80,8 +80,8 @@ public final class AppearanceSettingsHostTest {
             assertTrue(settings.findViewById(R.id.skin_zorro).isEnabled());
             settings.findViewById(R.id.skin_zorro).performClick();
             awaitSettled(settings, Appearance.defaults());
-            assertEquals(R.id.skin_clear, ((MaterialButtonToggleGroup) settings.findViewById(R.id.appearance_skin)).getCheckedButtonId());
-            assertEquals(R.id.mode_system, ((MaterialButtonToggleGroup) settings.findViewById(R.id.appearance_mode)).getCheckedButtonId());
+            assertEquals(R.id.skin_clear, ((RadioGroup) settings.findViewById(R.id.appearance_skin)).getCheckedRadioButtonId());
+            assertEquals(R.id.mode_system, ((RadioGroup) settings.findViewById(R.id.appearance_mode)).getCheckedRadioButtonId());
             assertEquals(settings.getString(R.string.appearance_failed),
                     ((TextView) settings.findViewById(R.id.appearance_status)).getText().toString());
             assertEquals(View.GONE, settings.findViewById(R.id.appearance_pending_notice).getVisibility());
@@ -97,10 +97,10 @@ public final class AppearanceSettingsHostTest {
         settings.findViewById(control).performClick();
         awaitSettled(settings, expected);
         assertEquals(expected.skin() == Appearance.Skin.CLEAR ? R.id.skin_clear : R.id.skin_zorro,
-                ((MaterialButtonToggleGroup) settings.findViewById(R.id.appearance_skin)).getCheckedButtonId());
+                ((RadioGroup) settings.findViewById(R.id.appearance_skin)).getCheckedRadioButtonId());
         assertEquals(switch (expected.mode()) {
             case SYSTEM -> R.id.mode_system; case LIGHT -> R.id.mode_light; case DARK -> R.id.mode_dark;
-        }, ((MaterialButtonToggleGroup) settings.findViewById(R.id.appearance_mode)).getCheckedButtonId());
+        }, ((RadioGroup) settings.findViewById(R.id.appearance_mode)).getCheckedRadioButtonId());
     }
     private void awaitSettled(SettingsActivity settings, Appearance expected) throws Exception {
         final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);

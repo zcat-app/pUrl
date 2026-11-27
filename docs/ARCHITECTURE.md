@@ -221,7 +221,7 @@ and may be absent in a fresh clone. The product-background links illustrate the 
 | "I2P trusted names": local names, Add / Replace / Delete and exact confirmations | `I2pNamesActivity` |
 | "Mixnet Settings": saved Entry and Exit choices | `NymMixnetSettingsActivity` |
 | Nym viewer: explicit Start and Load, Preview and Debug Info, Tools and Network | `NymVisitActivity` |
-| "Settings": Protect screen content / TOR / JavaScript / Safe Browsing switches + Sharing servers + I2P trusted names + Mixnet Settings + four language flags | `SettingsActivity` |
+| "Settings": Connection/App landing; focused Browsing, Appearance and Screen protection pages; Language and Help menu sheets; Sharing servers / I2P addresses / Mixnet Settings destinations | `SettingsActivity`, `SettingsPresentation` |
 
 Notes the screenshots make concrete: `MainActivity`'s OPEN ARCHIVE launches the *same* `WebActivity`
 in import mode, showing an upload drop-zone instead of a page. Archive export goes through the
@@ -1513,3 +1513,55 @@ the reviewed source and canonical verification. Unfinished P-056 browser changes
 are preserved byte-for-byte in a separate checkpoint/worktree; they are not part
 of this P-054 production tree. Later P-056 integration must retain both skins and
 their existing explicit in-app opening controls while composing its browser action.
+
+
+## Approved Settings sections (P-065, review corrections)
+
+`SettingsPresentation` composes focused pages inside the original `SettingsActivity`;
+page/scroll and modal state are presentation state, separate from saved preferences.
+Restored presentation state is data: it is applied once its surface has a real
+viewport, anything the user does afterwards replaces it, and a save at any moment
+restores the same page, positions and surface. A page's saved reading position is
+applied when that page is next laid out; a hidden page has no scroll range yet, so
+a position still waiting is saved as restored until the layout that applies it. A
+restored modal, its reading position and a position restored into an open dialog are
+held the same way, as state until the modal is open or the position is applied.
+Native radio tables preserve the existing serial appearance writer and pinned
+`AppearanceSession` semantics. `AppearanceActivity` owns global-banner visibility
+on every refresh, including configuration callbacks from another Activity. Settings
+keeps pending appearance feedback in the Appearance page's own status region. Other
+Settings pages and sibling Activities use the global banner while a change is pending.
+The original screen-protection owner still applies
+its live window policy and failure/pending feedback. Complete localized protection
+warnings remain next to the switch. `SettingsSurfaces` provides scoped theme
+surfaces and protected dialogs/sheets; it has no feature or persistence authority.
+Existing Clear wide navigation and approved Nym child screens are retained.
+
+`SharingServersPresentation` reuses original bounded input controls, while
+`SharingServersActivity` retains its draft, validation, atomic Save/Restore,
+process-wide save gate and asynchronous reader/writer. The visible server selector
+changes only that draft. A selector that was open before recreation returns after
+the screen's own store read has settled; the open sheet shows the draft, and a tap
+the screen cannot accept is undone rather than displayed. A surface opened
+meanwhile replaces that waiting selector, which keeps its reading position
+while it waits. The restored surface, its reading position and the page
+position are saved as restored until each is in place. The selector sheet is
+one single-choice collection for
+accessibility. Provider/role/privacy warnings
+remain in contextual Info; Save/Restore are still explicit local operations. The
+successful Zorro summary follows the actual saved result, and Edit returns to the
+same draft.
+
+P-065's fidelity correction reparents Clear's original EditTexts with external
+labels and the Activity's existing error-row callback path. It retains their
+filters/key listeners; a scoped native accessibility delegate reports the current
+invalid state and error instead of retaining the detached Material label delegate.
+That detached Material field container still observes a reparented Clear field and
+restores its original zero minimum height whenever the line count falls; the
+screen's own text watcher, registered after it, re-applies the composition's
+minimum height.
+The server actions adapt to the measured available root height using the original
+short-window criteria; moving them changes no save/draft authority. Landing status
+captions remain within their own navigation rows, with one visible Zorro live-region
+owner for appearance feedback. Native-host captures explicitly select the owned
+Info scroller; their results do not establish installed TalkBack/device acceptance.

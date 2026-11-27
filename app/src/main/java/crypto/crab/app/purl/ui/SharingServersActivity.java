@@ -4,34 +4,18 @@ import static crypto.crab.app.purl.utils.LanguageUtils.updateBaseContextLocale;
 import static crypto.crab.app.purl.utils.ViewUtils.isSafeContext;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputType;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
 import android.text.TextWatcher;
-import android.text.style.ForegroundColorSpan;
-import android.text.style.RelativeSizeSpan;
-import android.text.style.StyleSpan;
-import android.text.style.TypefaceSpan;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.CompoundButton;
 import android.widget.EditText;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.AccessibilityDelegateCompat;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.textfield.TextInputLayout;
 
@@ -68,6 +52,7 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
     private View[] errorRows;
     private TextView[] errorTexts, fieldLabels;
     private boolean zorro, savedView;
+    private SharingServersPresentation sections;
     private boolean rendering, loading = true, saving, draftReady, loadFailed;
     private SharingServerConfig candidate;
     private SharingServerSaveGate.Watch saveWatch;
@@ -84,34 +69,12 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
         }
     });
 
-    /**
-     * Clear's wide rail is 96dp. At large text a destination label (Settings in medium weight, Сохранённое, Biblioteca) is wider than
-     * its cell and would be cut, so this screen's rail takes the width of its longest label; nothing else about it changes.
-     */
-    private void widenRailForLargeText() {
-        if (getResources().getConfiguration().screenWidthDp < 600 || findViewById(R.id.nav_settings) == null) return;
-        float longest = 0;
-        for (final int id : new int[]{R.id.nav_clean, R.id.nav_saved, R.id.nav_browse, R.id.nav_library, R.id.nav_settings})
-            if (findViewById(id) instanceof TextView label) longest = Math.max(longest, label.getPaint().measureText(label.getText().toString()));
-        final int need = Math.round(longest) + Math.round(16 * getResources().getDisplayMetrics().density) + 2;
-        View rail = findViewById(R.id.nav_settings);
-        for (int depth = 0; depth < 3 && rail.getParent() instanceof View parent; depth++) { // button -> group -> rail column
-            rail = parent;
-            if (rail.getLayoutParams() != null && rail.getLayoutParams().width > 0) break;
-        }
-        if (rail.getLayoutParams() != null && rail.getLayoutParams().width > 0 && rail.getLayoutParams().width < need) {
-            rail.getLayoutParams().width = need;
-            rail.requestLayout();
-        }
-    }
-
     @Override public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState); ScreenCapturePolicy.attachActivity(this);
-        setContentView(R.layout.sharing_servers_activity);
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.sharing_main), (view, insets) -> {
-            final Insets space = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
-            view.setPadding(space.left, space.top, space.right, space.bottom); return insets;
-        });
+        View legacy = getLayoutInflater().inflate(presentation().skin() == crypto.crab.app.purl.utils.Appearance.Skin.ZORRO
+                ? R.layout.e_sharing_servers_activity : R.layout.sharing_servers_activity, null, false);
+        sections = new SharingServersPresentation(this, legacy);
+        setContentView(sections.ui.withWideRail(sections.root));
         findViewById(R.id.sharing_back).setOnClickListener(view -> finish());
         official = findViewById(R.id.sharing_official); custom = findViewById(R.id.sharing_custom);
         officialCard = findViewById(R.id.sharing_official_card); customCard = findViewById(R.id.sharing_custom_card);
@@ -129,23 +92,15 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
         errorTexts = new TextView[]{findViewById(R.id.sharing_mailbox_error), findViewById(R.id.sharing_host_error), findViewById(R.id.sharing_port_error)};
         fieldLabels = new TextView[]{findViewById(R.id.sharing_mailbox_label), findViewById(R.id.sharing_host_label), findViewById(R.id.sharing_port_label)};
         // The official pair stays visible and selectable whichever mode is chosen (it is not part of the radio's label, so it can be copied).
-        final String officialPair = getString(R.string.sharing_effective_pair, SharingServerConfig.OFFICIAL_MAILBOX,
-                SharingServerConfig.official().mailbox().authority(), SharingServerConfig.official().fileRelay().authority());
-        officialAddresses.setAddress(zorro ? labelled(officialPair) : officialPair);
-        if (!zorro) {
-            // Clear's Custom row is a radio inside its card (RadioGroup only joins direct children): title plus its caption.
-            custom.setText(choiceText(R.string.sharing_custom, getString(R.string.sharing_custom_caption)));
-            installModeGroupSemantics();
-            placeSaveBar();
-            widenRailForLargeText();
-        }
+        officialAddresses.setAddress(sections.pair(SharingServerConfig.official()));
         official.setOnCheckedChangeListener(this::modeChecked); custom.setOnCheckedChangeListener(this::modeChecked);
         final View edit = findViewById(R.id.sharing_edit);
         if (edit != null) edit.setOnClickListener(view -> { showSaved(false); updateDraft(); });
         final var watcher = new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence text, int start, int before, int count) { if (!rendering) updateDraft(); }
-            @Override public void afterTextChanged(Editable text) { }
+            // Registered after the retired Material field container's own watcher (see SharingServersPresentation.keepFieldMinimum).
+            @Override public void afterTextChanged(Editable text) { sections.keepFieldMinimum(); }
         };
         mailbox.addTextChangedListener(watcher); host.addTextChangedListener(watcher); port.addTextChangedListener(watcher);
         findViewById(R.id.sharing_save).setOnClickListener(view -> save(false));
@@ -182,10 +137,14 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
                 updateDraft(); pendingFeedback = SharingServerSaveGate.isBusy();
                 setStatus(pendingFeedback ? R.string.sharing_save_pending : savedView ? R.string.sharing_saved
                         : result == null ? R.string.sharing_load_failed : R.string.sharing_local_notice);
+                sections.loadSettled();
             });
         }); } catch (RuntimeException refused) {
             loading = false; draftReady = true; loadFailed = true; setStatus(R.string.sharing_load_failed); updateDraft();
         }
+        sections.restore(savedInstanceState);
+        // A refused read settles before restoration runs, so a selector restored over it opens now rather than from the read's completion.
+        if (!loading) sections.loadSettled();
     }
     @Override protected void attachBaseContext(Context context) { super.attachBaseContext(updateBaseContextLocale(context)); }
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -194,6 +153,7 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
             state.putString(MAILBOX, mailbox.getText().toString()); state.putString(HOST, host.getText().toString());
             state.putString(PORT, port.getText().toString());
         }
+        sections.save(state);
         super.onSaveInstanceState(state);
     }
     @Override protected void onStart() {
@@ -205,6 +165,7 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
     }
     @Override protected void onDestroy() {
         if (saveWatch != null) saveWatch.close();
+        if (sections != null) sections.close();
         files.shutdown(); super.onDestroy();
     }
     private static boolean samePair(SharingServerConfig stored, @Nullable SharingServerConfig shown) {
@@ -247,7 +208,7 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
     private void updateDraftTexts() {
         effective.setTypeface(candidate == null ? Typeface.DEFAULT : Typeface.MONOSPACE);
         if (candidate == null) effective.setText(R.string.sharing_invalid_pair);
-        else effective.setAddress(labelled(getString(R.string.sharing_effective_pair, candidate.mailboxUrl(), candidate.mailbox().authority(), candidate.fileRelay().authority())));
+        else effective.setAddress(sections.pair(candidate));
         // Zorro's saved composition shows each address under its own label; only a valid candidate has addresses to show.
         if (zorro) {
             final String[] values = candidate == null ? new String[]{"", "", ""}
@@ -263,6 +224,7 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
     private void syncCards() {
         if (officialCard != null) officialCard.setActivated(!customMode);
         if (customCard != null) customCard.setActivated(customMode);
+        if (sections != null) sections.renderMode(customMode);
     }
     /** Mutual exclusion and the draft reaction for both skins (Zorro's RadioGroup excludes after this listener; Clear has no group). */
     private void modeChecked(CompoundButton button, boolean checked) {
@@ -281,19 +243,7 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
      */
     private void showSaved(boolean saved) {
         savedView = saved && zorro;
-        if (!zorro) return;
-        findViewById(R.id.sharing_saved_group).setVisibility(savedView ? View.VISIBLE : View.GONE);
-        findViewById(R.id.sharing_form_group).setVisibility(savedView ? View.GONE : View.VISIBLE);
-        findViewById(R.id.sharing_form_actions).setVisibility(savedView ? View.GONE : View.VISIBLE);
-        moveTo(findViewById(R.id.sharing_status_panel), findViewById(savedView ? R.id.sharing_saved_slot : R.id.sharing_form_status_slot), -1);
-        final ViewGroup savedGroup = findViewById(R.id.sharing_saved_group);
-        moveTo(findViewById(R.id.sharing_restore), savedView ? savedGroup : findViewById(R.id.sharing_restore_home), -1);
-    }
-    private static void moveTo(View view, View target, int index) {
-        final ViewGroup to = (ViewGroup) target;
-        if (view.getParent() == to) return;
-        ((ViewGroup) view.getParent()).removeView(view);
-        to.addView(view, index);
+        sections.showSaved(savedView);
     }
     private void controls() {
         final boolean enabled = !loading && !saving;
@@ -315,110 +265,19 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
         findViewById(R.id.sharing_save_reason_row).setVisibility(canSave ? View.GONE : View.VISIBLE);
         ((TextView) findViewById(R.id.sharing_save_reason)).setText(waiting ? R.string.sharing_save_reason_wait : R.string.sharing_save_reason_invalid);
         findViewById(R.id.sharing_restore).setEnabled(enabled && !SharingServerSaveGate.isBusy());
+        sections.renderMode(customMode);
     }
     /** One owner of the status line and its tone: icon and a word, never colour alone (Clear banner / Zorro note, Saved card, Problem bubble). */
     private void setStatus(int text) {
-        final boolean ok = text == R.string.sharing_saved, problem = text == R.string.sharing_load_failed || text == R.string.sharing_save_failed;
-        status.setText(text);
-        final View panel = findViewById(R.id.sharing_status_panel);
-        final ImageView icon = findViewById(R.id.sharing_status_icon);
-        final TextView kicker = findViewById(R.id.sharing_status_kicker);
-        kicker.setVisibility(ok || problem ? View.VISIBLE : View.GONE);
-        kicker.setText(ok ? R.string.sharing_state_saved : R.string.sharing_state_problem);
-        if (zorro) {
-            // The local-change notice is already the static note at the top of the form; repeating it as a status adds nothing.
-            panel.setVisibility(text == R.string.sharing_local_notice ? View.GONE : View.VISIBLE);
-            findViewById(R.id.sharing_status_head).setVisibility(ok || problem ? View.VISIBLE : View.GONE);
-            panel.setBackgroundResource(ok ? R.drawable.e_bg_panel : problem ? R.drawable.e_bg_bubble_banner_stop : 0);
-            final int pad = ok || problem ? dp(14) : dp(2);
-            panel.setPadding(pad, ok || problem ? dp(10) : 0, pad, ok || problem ? dp(10) : 0);
-            icon.setVisibility(ok || problem ? View.VISIBLE : View.GONE);
-            icon.setImageResource(ok ? R.drawable.e_ic_check : R.drawable.e_ic_warning);
-            final int tone = getColor(ok ? R.color.e_kept_text : R.color.e_label_stop);
-            icon.setImageTintList(ColorStateList.valueOf(tone)); kicker.setTextColor(tone);
-            status.setTextColor(getColor(ok || problem ? R.color.e_ink : R.color.e_ink_soft));
-        } else {
-            panel.setBackgroundTintList(ColorStateList.valueOf(getColor(ok ? R.color.b_ok_container : problem ? R.color.b_error_container : R.color.b_primary_soft)));
-            icon.setImageResource(ok ? R.drawable.b_ic_check_circle_s : problem ? R.drawable.b_ic_error_s : R.drawable.b_ic_info_s);
-        }
+        sections.status(text);
     }
     private void showFieldError(int index, @Nullable String text) {
         if (boxes[index] != null) boxes[index].setError(text);
         if (errorRows[index] == null) return;
         errorRows[index].setVisibility(text == null ? View.GONE : View.VISIBLE);
         if (text != null) errorTexts[index].setText(getString(R.string.sharing_field_error, text));
-        final EditText field = fields[index];
-        final int start = field.getPaddingStart(), top = field.getPaddingTop(), end = field.getPaddingEnd(), bottom = field.getPaddingBottom();
-        field.setBackgroundResource(text == null ? R.drawable.e_bg_field : R.drawable.e_bg_field_error);
-        field.setPaddingRelative(start, top, end, bottom);
-        fieldLabels[index].setTextColor(getColor(text == null ? R.color.e_ink : R.color.e_cut_text));
+        sections.fieldError(fields[index], fieldLabels[index], text != null);
     }
-    /** Clear's choice row: bold title, then the lines in the secondary tone at 14sp (relative, so it scales with the font setting). */
-    private CharSequence choiceText(int title, String lines) {
-        final var text = new SpannableStringBuilder(getString(title)).append('\n');
-        final int from = text.length();
-        text.append(lines);
-        text.setSpan(new TypefaceSpan("sans-serif"), from, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        text.setSpan(new RelativeSizeSpan(0.875f), from, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        text.setSpan(new ForegroundColorSpan(getColor(R.color.b_on_surface_variant)), from, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        return text;
-    }
-    /** Bold "Mailbox:" style labels in the unchanged effective-address text (copied text stays exactly the same). */
-    private static SpannableStringBuilder labelled(String pair) {
-        final var text = new SpannableStringBuilder(pair);
-        int line = 0;
-        while (line < pair.length()) {
-            int end = pair.indexOf('\n', line); if (end < 0) end = pair.length();
-            final int colon = pair.indexOf(": ", line);
-            if (colon >= 0 && colon < end) {
-                text.setSpan(new StyleSpan(Typeface.BOLD), line, colon + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                text.setSpan(new TypefaceSpan("sans-serif"), line, colon + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            }
-            line = end + 1;
-        }
-        return text;
-    }
-    /**
-     * Clear's two radios do not share a RadioGroup parent, so the grouped single-choice facts a RadioGroup reports are supplied here:
-     * the container is a 2x1 single-selection collection and each radio is its row, selected when checked (the same values the framework
-     * gives Zorro's real RadioGroup). Nothing else about arrow or focus behaviour is added.
-     */
-    private void installModeGroupSemantics() {
-        ViewCompat.setAccessibilityDelegate(findViewById(R.id.sharing_mode_group), new AccessibilityDelegateCompat() {
-            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfoCompat info) {
-                super.onInitializeAccessibilityNodeInfo(host, info);
-                info.setClassName(RadioGroup.class.getName());
-                info.setCollectionInfo(AccessibilityNodeInfoCompat.CollectionInfoCompat.obtain(2, 1, false,
-                        AccessibilityNodeInfoCompat.CollectionInfoCompat.SELECTION_MODE_SINGLE));
-            }
-        });
-        final CompoundButton[] rows = {official, custom};
-        for (int i = 0; i < rows.length; i++) {
-            final int index = i;
-            ViewCompat.setAccessibilityDelegate(rows[i], new AccessibilityDelegateCompat() {
-                @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfoCompat info) {
-                    super.onInitializeAccessibilityNodeInfo(host, info);
-                    info.setCollectionItemInfo(AccessibilityNodeInfoCompat.CollectionItemInfoCompat.obtain(index, 1, 0, 1, false, rows[index].isChecked()));
-                }
-            });
-        }
-    }
-    /**
-     * Clear pins Save in a bar below the scroll area. On a short screen or at very large text that bar would take a large part of
-     * the window, so the same Save button and reason move to the end of the scrolled content (nothing is lost; it is reached by scrolling).
-     */
-    private void placeSaveBar() {
-        final View body = findViewById(R.id.sharing_bar_body), bar = findViewById(R.id.sharing_bar);
-        final ViewGroup content = findViewById(R.id.sharing_content);
-        if (body == null || bar == null || content == null) return;
-        final var configuration = getResources().getConfiguration();
-        if (configuration.screenHeightDp >= 500 && !(configuration.fontScale >= 1.5f && configuration.screenHeightDp < 700)) return;
-        ((ViewGroup) body.getParent()).removeView(body);
-        body.setPadding(0, dp(16), 0, 0);
-        content.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        bar.setVisibility(View.GONE);
-    }
-    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private void showError(SharingServerConfig.Invalid invalid) {
         final int index = invalid.field() == SharingServerConfig.Field.MAILBOX ? 0
                 : invalid.field() == SharingServerConfig.Field.FILE_HOST ? 1 : 2;

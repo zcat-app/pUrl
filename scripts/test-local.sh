@@ -6,8 +6,9 @@ repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo_dir"
 mode=${1:---full}
 case "$mode" in
+    --sharing-servers|--screen-capture) ;;
     --check|--live-delivery|--smoke|--i2p-browsing|--i2p-archive|--i2p-owned-tls|--i2p-lifetime|--i2p-adverse|--i2p-dns|--dns-vpn|--dns-vpn-i2p-admission|--dns-vpn-i2p-bootstrap|--dns-vpn-i2p-seed|--archive-capture|--i2p-first-use|--i2p-shared-owners|--i2p-write-fault|--i2p-parent-loss|--i2p-byte-fence|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes|--i2p-feasibility|--i2p-local-startup|--i2p-process-stop|--onion-classifier|--scanner-isolation|--owned-storage) ;;
-    *) echo "Usage: $0 [--check|--live-delivery|--smoke|--i2p-browsing|--i2p-archive|--i2p-owned-tls|--i2p-lifetime|--i2p-adverse|--i2p-dns|--dns-vpn|--dns-vpn-i2p-admission|--dns-vpn-i2p-bootstrap|--dns-vpn-i2p-seed|--archive-capture|--i2p-first-use|--i2p-shared-owners|--i2p-write-fault|--i2p-parent-loss|--i2p-byte-fence|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes|--i2p-feasibility|--i2p-local-startup|--i2p-process-stop|--onion-classifier|--scanner-isolation|--owned-storage]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--check|--live-delivery|--smoke|--i2p-browsing|--i2p-archive|--i2p-owned-tls|--i2p-lifetime|--i2p-adverse|--i2p-dns|--dns-vpn|--dns-vpn-i2p-admission|--dns-vpn-i2p-bootstrap|--dns-vpn-i2p-seed|--archive-capture|--i2p-first-use|--i2p-shared-owners|--i2p-write-fault|--i2p-parent-loss|--i2p-byte-fence|--full|--release|--tor-readiness|--tor-coverage|--viewer-lab|--compatibility|--tor-compatibility|--hidden-routes|--i2p-feasibility|--i2p-local-startup|--i2p-process-stop|--onion-classifier|--scanner-isolation|--owned-storage|--sharing-servers|--screen-capture]" >&2; exit 2 ;;
 esac
 [[ $# -le 1 ]] || { echo "Only one mode is supported." >&2; exit 2; }
 seed_observation=false
@@ -24,6 +25,19 @@ fi
 
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
+p065_suffix=
+if [[ "$mode" == --sharing-servers || "$mode" == --screen-capture ]]; then
+    p065_case=${PURL_P065_CASE:-}
+    p065_sdk=${PURL_P065_SDK:-}
+    p065_suffix=$(python3 scripts/p065-device.py select "${mode#--}" "$p065_case" "$p065_sdk") || fail 'P-065 selection refused.'
+    case "$p065_sdk:${PURL_TEST_AVD:-}" in
+        30:Purl_P064_Tor_API30|36:Purl_P064_Tor_API36|30:Purl_Ux_API30|36:Purl_P066_Offline_API36) ;;
+        *) fail 'P-065 requires an existing owned AVD for the selected SDK.' ;;
+    esac
+    for key in class annotation notAnnotation package size purlSharingSdk purlSharingProfile purlCaptureSdk purlCaptureProfile purlCapturePrevious; do
+        [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "P-065 owns $key."
+    done
+fi
 provider_admission=false
 provider_sdk=
 if [[ "$focused_class" == crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest#actualProviderCapabilityControlsOnlineAdmission ]]; then
@@ -368,6 +382,7 @@ run_limit=25min
 # Keep finite90-minute instrumentation/120-minute scope and peer headroom;
 # large Tor fixture waits are35 minutes, with40-minute counterparts.
 [[ "$mode" != --live-delivery ]] || run_limit="${live_run_seconds}s"
+[[ -z "$p065_suffix" ]] || run_limit=45min
 if [[ -z ${PURL_TEST_SCOPE:-} ]]; then
     scope="purl-test-$(date +%s)-$$"
     exec systemd-run --user --scope --quiet --unit="$scope" \
@@ -513,6 +528,20 @@ cleanup() {
         fi
         wait "$emulator_pid" 2>/dev/null || true
     fi
+    if [[ -n "$p065_suffix" && -n "$emulator_pid" ]]; then
+        # ADB can list its old transport briefly after the owned emulator exits.
+        # Wait for removal before another matrix cell runs the normal device guard.
+        p065_transport_gone=false
+        for ((i=0; i<20; i++)); do
+            if devices=$(timeout 3 "$adb" devices) && ! awk -v serial="$serial" '$1==serial {found=1} END {exit !found}' <<< "$devices"; then
+                p065_transport_gone=true
+                break
+            fi
+            sleep 1
+        done
+        printf 'owned_transport_retired=%s\n' "$p065_transport_gone" > "$run_dir/p065-adb-retirement.txt"
+        [[ "$p065_transport_gone" == true ]] || result=1
+    fi
     if [[ -n "$dns_tracer_pid" ]]; then
         # The tracer owns only this run's emulator descendants. kill-on-exit
         # retires any remaining owned Netsim child, never another emulator.
@@ -547,6 +576,10 @@ cleanup() {
     if [[ -n "$monitor_pid" ]]; then
         kill "$monitor_pid" 2>/dev/null || true
         wait "$monitor_pid" 2>/dev/null || true
+    fi
+    if [[ -n "$p065_suffix" ]]; then
+        # A monitor child can briefly retain its inherited descriptor after cleanup.
+        flock -u 9 || result=1
     fi
     {
         echo "exit_code=$result"
@@ -656,7 +689,11 @@ if [[ "$mode" == --viewer-lab ]]; then
     extra_build+=(:viewerLab:assembleDebug)
 fi
 printf 'expanded_seed_observation=%s\n' "$seed_observation" > "$run_dir/dns-seed-observation-mode.txt"
-echo "Phase 1: build ($variant), JVM tests, and lint; emulator is off."
+if [[ -n "$p065_suffix" ]]; then
+    echo 'Phase 1: build disposable Debug APKs and verify a clean ordinary APK; emulator is off.'
+else
+    echo "Phase 1: build ($variant), JVM tests, and lint; emulator is off."
+fi
 overlay_clean=()
 if [[ "$mode" == --dns-vpn || "$mode" == --dns-vpn-i2p-admission || "$mode" == --dns-vpn-i2p-bootstrap || "$mode" == --dns-vpn-i2p-seed || "$mode" == --archive-capture ]]; then
     # Source-overlay transitions can otherwise retain stale diagnostic DEX.
@@ -680,8 +717,22 @@ if [[ "$owned_debugger" == true ]]; then
     fi
     lint_task=":$module:lintDebug"
 fi
-timeout --kill-after=15s 10m "${gradle[@]}" "-Dorg.gradle.jvmargs=$build_jvmargs" "${overlay_clean[@]}" ":$module:assemble$variant" ":$module:assemble${variant}AndroidTest" "${extra_build[@]}" \
-    ":$module:test${variant}UnitTest" "${unit_test_args[@]}" "$lint_task" > "$run_dir/build.log" 2>&1
+if [[ -n "$p065_suffix" ]]; then
+    p065_property=purlScreenCapture
+    [[ "$mode" != --sharing-servers ]] || p065_property=purlSharingServers
+    p065_gradle=("${gradle[@]}" --offline "-Dorg.gradle.jvmargs=$build_jvmargs")
+    timeout --kill-after=15s 12m "${p065_gradle[@]}" --init-script "scripts/test-${mode#--}.init.gradle" "-P$p065_property=true" \
+        :app:assembleDebug :app:assembleDebugAndroidTest > "$run_dir/build.log" 2>&1
+    cp app/build/outputs/apk/debug/app-debug.apk "$run_dir/app.apk"
+    cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$run_dir/test.apk"
+    timeout --kill-after=15s 12m "${p065_gradle[@]}" :app:clean :app:assembleDebug > "$run_dir/ordinary-build.log" 2>&1
+    aapt=$(find "$sdk_dir/build-tools" -mindepth 2 -maxdepth 2 -name aapt -type f | sort -V | tail -1)
+    [[ -x "$aapt" ]] || fail 'P-065 Android build-tools aapt unavailable.'
+    python3 scripts/p065-device.py artifacts "$aapt" "$run_dir" "$p065_suffix" app/build/outputs/apk/debug/app-debug.apk
+else
+    timeout --kill-after=15s 10m "${gradle[@]}" "-Dorg.gradle.jvmargs=$build_jvmargs" "${overlay_clean[@]}" ":$module:assemble$variant" ":$module:assemble${variant}AndroidTest" "${extra_build[@]}" \
+        ":$module:test${variant}UnitTest" "${unit_test_args[@]}" "$lint_task" > "$run_dir/build.log" 2>&1
+fi
 if [[ "$http_bounds" == true ]]; then
     python3 scripts/probes/p053-http-android-verify.py artifacts "$run_dir/http-bounds" > "$run_dir/http-bounds-artifacts.log" 2>&1
 fi
@@ -713,6 +764,7 @@ echo "Phase 2: start the emulator and wait for boot."
 # Emulator 37.2+ supports automatic renderer selection with -no-window.
 disposable_args=()
 [[ "${PURL_TEST_READ_ONLY:-}" != 1 ]] || disposable_args+=(-read-only)
+[[ -z "$p065_suffix" ]] || disposable_args+=(-read-only)
 if [[ "$mode" == --i2p-archive || "$mode" == --i2p-adverse || "$mode" == --i2p-owned-tls || "$mode" == --i2p-dns || "$mode" == --dns-vpn || "$mode" == --dns-vpn-i2p-admission || "$mode" == --dns-vpn-i2p-bootstrap || "$mode" == --dns-vpn-i2p-seed || "$mode" == --archive-capture || "$mode" == --i2p-first-use || "$mode" == --i2p-shared-owners || "$mode" == --i2p-write-fault || "$mode" == --i2p-parent-loss || "$mode" == --i2p-byte-fence ]]; then
     disposable_args+=(-read-only -tcpdump "$run_dir/i2p-ethernet.pcap")
 fi
@@ -770,16 +822,29 @@ done
 # These owned API30/36 images expose modern responsive-window evidence without
 # injecting input. A MENU probe before a focused window exists can itself cause
 # an input-dispatch ANR. Preserve the original post-probe and later event gates.
-if [[ "$mode" == --live-delivery && ( "$avd" == Purl_P053_API30_ReadOnly || "$avd" == Purl_P053_API36_ReadOnly ) ]]; then
+if [[ -n "$p065_suffix" || ( "$mode" == --live-delivery && ( "$avd" == Purl_P053_API30_ReadOnly || "$avd" == Purl_P053_API36_ReadOnly ) ) ]]; then
     mkdir "$run_dir/pre-input-health"
     echo "Waiting for the original responsive window before the first input."
-    python3 scripts/emulator-health.py "$adb" "$serial" "$run_dir/pre-input-health" || fail "Emulator window is unhealthy before input; device tests were not started."
+    pre_input_options=()
+    [[ -z "$p065_suffix" ]] || pre_input_options+=(--require-home)
+    python3 scripts/emulator-health.py "$adb" "$serial" "$run_dir/pre-input-health" "${pre_input_options[@]}" \
+        || fail "Emulator window is unhealthy before input; device tests were not started."
 fi
 # sys.boot_completed can precede launcher/input Java readiness on a fresh image.
 # One bounded command only; the independent responsive-window/ANR gate still follows.
 timeout 45 "$adb" -s "$serial" shell input keyevent 82
 echo "Checking current-boot ANR and foreground input health (up to 45 seconds)."
 python3 scripts/emulator-health.py "$adb" "$serial" "$run_dir" || fail "Emulator UI is unhealthy; inspect health and final diagnostics. Device tests were not started."
+if [[ -n "$p065_suffix" ]]; then
+    python3 scripts/compatibility-page-size.py "$adb" "$serial" "$run_dir" initial --expected 4096 > "$run_dir/p065-page-size.txt"
+    timeout 5 "$adb" -s "$serial" shell cmd connectivity airplane-mode enable
+    timeout 5 "$adb" -s "$serial" shell svc wifi disable
+    [[ $(timeout 5 "$adb" -s "$serial" shell settings get global airplane_mode_on | tr -d '\r') == 1 ]] || fail 'P-065 guest must be offline.'
+    echo "Phase 3: exact P-065 API $p065_sdk $p065_case instrumentation."
+    timeout --kill-after=15s 15m python3 scripts/p065-device.py run "${mode#--}" "$p065_case" "$p065_sdk" \
+        "$adb" "$serial" "$run_dir" 2>&1 | tee "$run_dir/device-tests.log"
+    exit 0
+fi
 if [[ "$http_i2p" == true || "$owned_debugger" == true ]]; then
     coordination_profile=${PURL_HTTP_I2P_PROFILE:-}
     [[ "$owned_debugger" != true ]] || coordination_profile=$PURL_I2P_DEBUGGER_PROFILE

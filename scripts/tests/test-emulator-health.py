@@ -247,14 +247,14 @@ class HealthTest(unittest.TestCase):
             with self.subTest(modern=modern):
                 self.assertEqual('waiting', health.classify(NO_ANR, modern + LEGACY_INPUT)[0])
 
-    def run_poll(self, answers):
+    def run_poll(self, answers, *, require_home=False):
         now, records, calls = [0], [], []
         def query(kind, timeout):
             calls.append((kind, timeout))
             now[0] += min(timeout, 0.1)
             return answers(kind, now[0])
         def sleep(seconds): now[0] += seconds
-        result = health.wait_ready(query, lambda *x: records.append(x), budget=4,
+        result = health.wait_ready(query, lambda *x: records.append(x), budget=4, require_home=require_home,
                                    clock=lambda: now[0], sleep=sleep)
         self.assertLessEqual(now[0], 4.0001)
         return result, records, calls
@@ -263,6 +263,25 @@ class HealthTest(unittest.TestCase):
         result, records, _ = self.run_poll(lambda kind, t: NO_ANR if kind == "lastanr" else INPUT if t > 1 else "")
         self.assertTrue(result)
         self.assertEqual(["waiting", "ready"], [r[0] for r in records])
+
+    def test_home_gate_waits_for_the_resolved_launcher_instead_of_fallback_home(self):
+        fallback = INPUT.replace('com.example.home/.Home', 'com.android.settings/.FallbackHome')
+
+        def answer(kind, elapsed):
+            if kind == 'lastanr':
+                return NO_ANR
+            if kind == 'input':
+                return fallback if elapsed < 1 else INPUT
+            if elapsed < 1:
+                return 'com.android.settings/.FallbackHome\n'
+            if elapsed < 2:
+                return 'different.home/.Launcher\n'
+            return 'priority=0 preferredOrder=0 match=0x108000 isDefault=true\ncom.example.home/com.example.home.Home\n'
+
+        result, records, calls = self.run_poll(answer, require_home=True)
+        self.assertTrue(result)
+        self.assertEqual(['waiting', 'waiting', 'ready'], [record[0] for record in records])
+        self.assertEqual(3, sum(kind == 'home' for kind, _ in calls))
 
     def test_legacy_can_become_ready_under_same_polling_deadline(self):
         fresh_legacy = LEGACY_INPUT.replace('44183.2ms', '1000.0ms')

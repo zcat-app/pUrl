@@ -6,8 +6,16 @@ import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.withDecorView;
+import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
+import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.*;
 
 import android.app.Activity;
@@ -18,7 +26,9 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.system.Os;
 import android.system.OsConstants;
+import android.view.Surface;
 import android.view.View;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.CompoundButton;
 import android.widget.TextView;
@@ -58,6 +68,16 @@ public class SharingServersDeviceTest {
                 : ((CompoundButton) activity.findViewById(R.id.sharing_custom)).isChecked() ? R.id.sharing_custom : 0;
     }
 
+    /**
+     * The screen's one status text owner. While the quiet local/draft notice is current, that view is out of the window, so
+     * {@code findViewById(R.id.sharing_status)} is null; a non-quiet status (Saving, Saved, a failure) is shown by this same view.
+     */
+    static TextView statusOwner(Activity activity) {
+        try { final var field = SharingServersActivity.class.getDeclaredField("status"); field.setAccessible(true); return (TextView) field.get(activity); }
+        catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+    }
+    static String statusText(Activity activity) { return statusOwner(activity).getText().toString(); }
+
     /** The visible error of a field in either skin: Clear's TextInputLayout error, or Zorro's Error row. Null when none is shown. */
     private static CharSequence fieldError(Activity activity, int field) {
         final int box = field == R.id.sharing_mailbox ? R.id.sharing_mailbox_layout : field == R.id.sharing_host ? R.id.sharing_host_layout : R.id.sharing_port_layout;
@@ -76,7 +96,8 @@ public class SharingServersDeviceTest {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue("Only disposable sharing Settings package", context.getPackageName().endsWith(".sharingservers"));
         final var expected = InstrumentationRegistry.getArguments().getString("purlSharingSdk", "");
-        assertTrue("Choose actual API26 or36 explicitly", expected.equals("26") || expected.equals("36"));
+        // API 26 is below the app's API 30 minimum; only the minimum and the current cell are admitted.
+        assertTrue("Choose actual API30 or36 explicitly", expected.equals("30") || expected.equals("36"));
         assertEquals(Integer.parseInt(expected), Build.VERSION.SDK_INT);
         assertEquals("x86_64", Build.SUPPORTED_64_BIT_ABIS[0]); assertEquals(4096, Os.sysconf(OsConstants._SC_PAGESIZE));
         authority = new File(context.getFilesDir(), SharedPreferencesUtils.APP_SHARING_SERVERS);
@@ -160,7 +181,7 @@ public class SharingServersDeviceTest {
     @Test public void corruptPersistedRecordIsVisibleAndOpeningDoesNotRewriteIt() throws Exception {
         final byte[] corrupt = {1, 2, 3}; Files.write(authority.toPath(), corrupt);
         final var scenario = launch(SharingServersActivity.class);
-        await(() -> read(scenario, activity -> ((TextView) activity.findViewById(R.id.sharing_status)).getText().toString()).equals(context.getString(R.string.sharing_load_failed)), "Visible load refusal");
+        await(() -> read(scenario, activity -> statusText(activity)).equals(context.getString(R.string.sharing_load_failed)), "Visible load refusal");
         assertArrayEquals(corrupt, Files.readAllBytes(authority.toPath()));
         assertEquals(R.id.sharing_custom, (int) read(scenario, activity -> checkedMode(activity)));
     }
@@ -169,7 +190,7 @@ public class SharingServersDeviceTest {
         final var pending = SharingServerStore.pending(authority); assertTrue(pending.mkdir()); Files.write(new File(pending, "blocker").toPath(), new byte[]{1});
         final var scenario = launch(SharingServersActivity.class); ready(scenario); draft(scenario, "wss://custom.example/v1", "file.example", "5001");
         onView(withId(R.id.sharing_save)).perform(revealSave(), click());
-        await(() -> read(scenario, activity -> ((TextView) activity.findViewById(R.id.sharing_status)).getText().toString()).equals(context.getString(R.string.sharing_save_failed)), "Visible failed save");
+        await(() -> read(scenario, activity -> statusText(activity)).equals(context.getString(R.string.sharing_save_failed)), "Visible failed save");
         assertArrayEquals(before, Files.readAllBytes(authority.toPath()));
         await(() -> !SharingServerSaveGate.isBusy(), "Actual failed IO worker retirement");
         Files.delete(new File(pending, "blocker").toPath()); Files.delete(pending.toPath());
@@ -183,13 +204,20 @@ public class SharingServersDeviceTest {
         assertEquals("file.example", read(scenario, activity -> ((EditText) activity.findViewById(R.id.sharing_host)).getText().toString()));
     }
     @Test public void allFourLocalesKeepCompleteLabelsHelpAndKeyboardSaveReachable() throws Exception {
-        for (final var locale : new String[]{"en", "cs", "es", "ru"}) {
+        final String[] locales = new String[]{"en", "cs", "es", "ru"};
+        for (int index = 0; index < locales.length; index++) {
+            final var locale = locales[index];
             assertTrue(SharedPreferencesUtils.setAppLanguage(context, locale));
             final var receipt = java.util.UUID.randomUUID().toString();
             final var intent = new android.content.Intent(context, SharingServersActivity.class)
                     .putExtra("purl.test.sharing.profile.receipt", receipt);
+            // Locales share one store: after the first Save every later screen starts on the saved Custom pair.
+            final boolean storedCustom;
+            try { storedCustom = SharingServerStore.read(authority).mode() == SharingServerConfig.Mode.CUSTOM; }
+            catch (java.io.IOException unreadable) { throw new AssertionError(unreadable); }
             final ActivityScenario<Activity> scenario = ActivityScenario.launch(intent); scenarios.add(scenario);
             ready(scenario); requestProfileOrientation(scenario, intent, receipt);
+            assertEquals("The screen starts on the stored pair", storedCustom, read(scenario, activity -> checkedMode(activity) == R.id.sharing_custom));
             BoundedActivityAction.onActivity(scenario, activity -> {
                 final var profile = InstrumentationRegistry.getArguments().getString("purlSharingProfile", "");
                 assertTrue(profile.equals("baseline") || profile.equals("large-portrait") || profile.equals("large-landscape"));
@@ -199,26 +227,76 @@ public class SharingServersDeviceTest {
                 for (final int id : new int[]{R.id.sharing_mailbox_label, R.id.sharing_host_label, R.id.sharing_port_label,
                         R.id.sharing_save, R.id.sharing_restore}) {
                     final TextView text = activity.findViewById(id);
-                    if (text == null) continue; // Clear names its fields with TextInputLayout hints instead of label rows
+                    assertNotNull("Both skins retain explicit field labels", text);
                     assertTrue(text.getText().length() > 0);
                     assertNull("Wrapping full labels", text.getEllipsize()); assertTrue(text.getMaxLines() > 1);
                 }
-                for (int warning : new int[]{R.string.sharing_matching_help, R.string.sharing_roles_help}) {
-                    final TextView text = AppearanceTestViews.exactVisibleText(activity, warning);
-                    assertNull("Wrapping full warning", text.getEllipsize()); assertTrue(text.getMaxLines() > 1);
-                }
-                final TextView mailboxLabel = activity.findViewById(R.id.sharing_mailbox_label);
-                if (mailboxLabel != null) assertEquals(R.id.sharing_mailbox, mailboxLabel.getLabelFor());
-                else assertTrue(((com.google.android.material.textfield.TextInputLayout) activity.findViewById(R.id.sharing_mailbox_layout)).getHint().length() > 0);
+                assertEquals(R.id.sharing_mailbox, ((TextView)activity.findViewById(R.id.sharing_mailbox_label)).getLabelFor());
             });
-            try (final var evidence = new SaveEvidence(scenario, receipt, locale, authority)) {
+            final String infoLabel=read(scenario,activity->activity.getString(R.string.settings_section_info));
+            final var modalRoot = withDecorView(hasDescendant(withTagValue(is("settings.modal.frame"))));
+            final var infoWindow = new AtomicReference<View>();
+            onView(withContentDescription(infoLabel)).perform(scrollTo(), click());
+            for (int warning : new int[]{R.string.sharing_matching_help, R.string.sharing_roles_help}) {
+                final String expected=read(scenario,activity->activity.getString(warning));
+                onView(withText(expected)).inRoot(modalRoot).check((view, error) -> {
+                    if (error != null) throw error;
+                    assertTrue(view.isShown());
+                    final TextView text = (TextView) view;
+                    assertNull("Wrapping full warning", text.getEllipsize());
+                    assertTrue(text.getMaxLines() > 1);
+                    final View previous = infoWindow.getAndSet(view.getRootView());
+                    if (previous != null) assertSame("Both warnings belong to the same Info window", previous, view.getRootView());
+                });
+            }
+            final String closeLabel=read(scenario,activity->activity.getString(R.string.close));
+            onView(withText(closeLabel)).inRoot(modalRoot).perform(click());
+            await(() -> read(scenario, activity -> activity.hasWindowFocus() && !infoWindow.get().isAttachedToWindow()),
+                    "Info closes before sharing server editing begins");
+            // Every second locale holds the screen's own worker before the tap, so the real Save waits behind the holder and
+            // Saving stays on screen until the holder is released. The other locales complete as fast as the device writes, which
+            // may reach Saved before the click returns. Both keep the same physical tap, deadline and persisted-pair assertions.
+            final boolean heldCompletion = index % 2 == 1;
+            final var release = new CountDownLatch(1); final var entered = new CountDownLatch(1);
+            java.util.concurrent.ExecutorService worker = null; java.util.concurrent.Future<?> holder = null;
+            if (heldCompletion) {
+                worker = read(scenario, activity -> executor((SharingServersActivity) activity));
+                holder = worker.submit(() -> {
+                    entered.countDown();
+                    try { assertTrue("Finite test holder released", release.await(15, TimeUnit.SECONDS)); }
+                    catch (InterruptedException stopped) { Thread.currentThread().interrupt(); throw new AssertionError(stopped); }
+                });
+                assertTrue("Real Activity worker entered holder", entered.await(3, TimeUnit.SECONDS));
+            }
+            try (final var evidence = new SaveEvidence(scenario, receipt, locale, authority, heldCompletion)) {
             try {
-            onView(withId(R.id.sharing_custom)).perform(scrollTo(), click());
-            onView(withId(R.id.sharing_port)).perform(scrollTo(), click(), replaceText("5001"));
-            BoundedActivityAction.onActivity(scenario, activity -> {
-                final EditText field = activity.findViewById(R.id.sharing_port);
-                ((android.view.inputmethod.InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(field, 0);
+            // Custom is chosen through the visible selector. Its sheet holds the stored row. For the stored row RadioGroup reports
+            // no check change, so the tap neither fires nor dismisses: that sheet is closed by its own visible Close. A new row is
+            // accepted and dismisses the sheet itself. Choosing never saves; the physical Save below is the only write.
+            onView(withId(R.id.sharing_selector)).perform(scrollTo(), click());
+            final String customLabel=read(scenario,activity->activity.getString(R.string.settings_section_custom));
+            final var customRow=allOf(withText(customLabel),isAssignableFrom(android.widget.RadioButton.class));
+            final var custom = onView(customRow).inRoot(modalRoot);
+            final var selectorWindow = new AtomicReference<View>();
+            custom.check((view, error) -> {
+                if (error != null) throw error;
+                assertTrue(view.isShown());
+                assertEquals("The sheet holds the stored row", storedCustom, ((CompoundButton) view).isChecked());
+                selectorWindow.set(view.getRootView());
             });
+            custom.perform(scrollTo(), click());
+            if (storedCustom) {
+                custom.check((view, error) -> {
+                    if (error != null) throw error;
+                    assertSame("The already-selected row keeps the same sheet open", selectorWindow.get(), view.getRootView());
+                    assertTrue(view.isShown());
+                });
+                onView(allOf(withText(closeLabel), isDisplayed())).inRoot(modalRoot).perform(click());
+            }
+            await(() -> read(scenario, activity -> activity.hasWindowFocus() && !selectorWindow.get().isAttachedToWindow()),
+                    "The selector window closes before the fields are edited");
+            assertEquals("Custom is the chosen mode",R.id.sharing_custom,(int)read(scenario,activity->checkedMode(activity)));
+            onView(withId(R.id.sharing_port)).perform(scrollTo(), replaceText("5001"), scrollTo(), click());
             if (Build.VERSION.SDK_INT >= 30) evidence.keyboardReady();
             else await(() -> read(scenario, activity -> {
                 final var insets = androidx.core.view.ViewCompat.getRootWindowInsets(activity.findViewById(R.id.sharing_main));
@@ -226,11 +304,18 @@ public class SharingServersDeviceTest {
             }), "Actual keyboard opens");
             evidence.capture("input-ready"); evidence.files("before-save");
                 onView(withId(R.id.sharing_save)).perform(revealSave(), evidence.physicalClick());
+                if (heldCompletion) {
+                    // The real Save is queued behind the holder: its Saving status is on screen now.
+                    assertTrue("Saving is shown while the real Save is held", evidence.savingShown());
+                    release.countDown(); holder.get(5, TimeUnit.SECONDS);
+                }
                 evidence.savedByDeadline();
             } catch (Exception | AssertionError failure) {
                 try { evidence.capture("failed-before-cleanup"); evidence.files("failed-before-cleanup"); }
                 catch (Exception | AssertionError captureFailure) { failure.addSuppressed(captureFailure); }
                 throw failure;
+            } finally {
+                release.countDown(); // Always release before lifecycle and fixture cleanup, even after a failing assertion.
             }
             }
             onView(withId(R.id.sharing_save)).perform(closeSoftKeyboard());
@@ -251,6 +336,17 @@ public class SharingServersDeviceTest {
         private final java.util.concurrent.atomic.AtomicBoolean savingObserved = new java.util.concurrent.atomic.AtomicBoolean();
         private int transitionCount;
         private int droppedTransitions, snapshots;
+        private final boolean held;
+        // Set when the status owner is attached to the window while it reads Saving. Espresso's click pumps the main loop after
+        // the tap, so a fast write can reach Saved before the click returns; a held write cannot.
+        private final java.util.concurrent.atomic.AtomicBoolean savingShown = new java.util.concurrent.atomic.AtomicBoolean();
+        boolean savingShown() { return savingShown.get(); }
+        private final View.OnAttachStateChangeListener attachment = new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) {
+                if (((TextView) view).getText().toString().equals(((TextView) view).getContext().getString(R.string.sharing_saving))) savingShown.set(true);
+            }
+            @Override public void onViewDetachedFromWindow(View view) { }
+        };
         private long tapReturned, deadline;
         private final android.text.TextWatcher observer = new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
@@ -262,18 +358,19 @@ public class SharingServersDeviceTest {
                     transitionCount++; emit(item);
                 } else droppedTransitions++;
                 if (value.equals(activity.getString(R.string.sharing_saving))) savingObserved.set(true);
-                if (value.equals(activity.getString(R.string.sharing_saved))) saved.countDown();
+                if (value.equals(displayedSavedText(activity))) saved.countDown();
             }
         };
         private KeyboardReadiness keyboard;
         void keyboardReady() throws Exception { keyboard.await(scenario); }
-        SaveEvidence(ActivityScenario<Activity> scenario, String receipt, String locale, File target) {
-            this.scenario = scenario; this.receipt = receipt; this.locale = locale; this.target = target;
+        SaveEvidence(ActivityScenario<Activity> scenario, String receipt, String locale, File target, boolean held) {
+            this.scenario = scenario; this.receipt = receipt; this.locale = locale; this.target = target; this.held = held;
             try {
                 BoundedActivityAction.onActivity(scenario, activity -> {
-                    exact.set(activity); status.set(activity.findViewById(R.id.sharing_status));
+                    // The quiet notice leaves the status view out of the window; hold the screen's one status owner itself.
+                    exact.set(activity); status.set(statusOwner(activity));
                     assertEquals(receipt, activity.getIntent().getStringExtra("purl.test.sharing.profile.receipt"));
-                    status.get().addTextChangedListener(observer); snapshot(activity, "orientation-ready");
+                    status.get().addTextChangedListener(observer); status.get().addOnAttachStateChangeListener(attachment); snapshot(activity, "orientation-ready");
                     if (Build.VERSION.SDK_INT >= 30) keyboard = new KeyboardReadiness(activity);
                 });
             } catch (RuntimeException | Error failure) {
@@ -295,6 +392,8 @@ public class SharingServersDeviceTest {
                     put(item, "click_event_observation", "unavailable; no accessibility listener substituted"); emit(item);
                     delegate.perform(controller, view); // Exactly the existing default physical action, once.
                     tapReturned = SystemClock.elapsedRealtime(); deadline = tapReturned + 5000;
+                    // The click pumps the main loop: a fast write may already be Saved here. Whether Saving was on screen is
+                    // recorded by the attachment listener; the snapshot below records what the window shows now.
                     snapshot(activity, "tap-returned");
                 }
             };
@@ -311,15 +410,18 @@ public class SharingServersDeviceTest {
                 assertEquals(androidx.test.runner.lifecycle.Stage.RESUMED,
                         androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getLifecycleStageOf(activity));
                 assertFalse(activity.isFinishing()); assertFalse(activity.isDestroyed());
-                currentSaved.set(((TextView) activity.findViewById(R.id.sharing_status)).getText().toString()
-                        .equals(activity.getString(R.string.sharing_saved)));
+                // Saved is shown by the same owner, back in the window.
+                assertSame("Saved is shown by the status owner", status.get(), activity.findViewById(R.id.sharing_status));
+                assertTrue(status.get().isShown());
+                currentSaved.set(statusText(activity).equals(displayedSavedText(activity)));
             }, remaining);
             final byte[] bytes = bytes(target); // An absent target's Official default cannot prove a commit.
             final var installed = bytes == null ? null : SharingServerStore.read(target);
             files("settlement-record", bytes);
             final var expected = SharingServerConfig.custom(SharingServerConfig.official().mailboxUrl(),
                     SharingServerConfig.official().fileRelay().host(), "5001");
-            assertTrue("Actual atomic save settled", currentSaved.get() && savingObserved.get());
+            assertTrue("Actual atomic save settled after the real Saving and Saved transitions on the status owner", currentSaved.get() && savingObserved.get());
+            if (held) assertTrue("A held Save showed Saving before it completed", savingShown.get());
             assertNotNull("Actual atomic target exists", installed);
             assertEquals(SharingServerConfig.Mode.CUSTOM, installed.mode());
             assertEquals(expected.mailboxUrl(), installed.mailboxUrl());
@@ -352,20 +454,29 @@ public class SharingServersDeviceTest {
             put(item, "root_width", root.getWidth()); put(item, "root_height", root.getHeight());
             put(item, "root_padding", root.getPaddingLeft()+","+root.getPaddingTop()+","+root.getPaddingRight()+","+root.getPaddingBottom());
             put(item, "scroll_height", scroll.getHeight()); put(item, "scroll_y", scroll.getScrollY());
-            final var insets = androidx.core.view.ViewCompat.getRootWindowInsets(root);
+            final View owner = ((android.view.ViewGroup) activity.findViewById(android.R.id.content)).getChildAt(0);
+            final var insets = androidx.core.view.ViewCompat.getRootWindowInsets(owner);
+            put(item, "inset_owner_padding", owner.getPaddingLeft()+","+owner.getPaddingTop()+","+owner.getPaddingRight()+","+owner.getPaddingBottom());
             put(item, "ime_visible", insets != null && insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()));
             put(item, "ime_insets", insets == null ? "unavailable" : insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).toString());
             put(item, "system_insets", insets == null ? "unavailable" : insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()).toString());
             if (keyboard != null) {
                 put(item, "keyboard_animation_observed", keyboard.animationObserved);
                 put(item, "keyboard_animation_ended", keyboard.animationEnded);
+                put(item, "keyboard_port_focused", keyboard.port.isFocused() && keyboard.port.hasWindowFocus());
+                put(item, "keyboard_port_served", keyboard.portServed);
+                put(item, "keyboard_explicit_show", keyboard.explicitShowAccepted == null ? "not requested" : keyboard.explicitShowAccepted);
                 put(item, "keyboard_active_animations", keyboard.animations.size());
                 put(item, "keyboard_stable_frames", keyboard.stableFrames);
                 put(item, "keyboard_layout_generation", keyboard.layoutGeneration);
+                put(item, "keyboard_owner_bottom_before", keyboard.ownerBottomBeforeKeyboard);
+                put(item, "keyboard_owner_bottom", keyboard.bottomOnScreen(owner));
+                put(item, "keyboard_viewport_bottom", keyboard.bottomOnScreen(scroll));
             }
-            put(item, "status", ((TextView) activity.findViewById(R.id.sharing_status)).getText().toString());
+            put(item, "status", statusText(activity));
+            put(item, "status_in_window", activity.findViewById(R.id.sharing_status) == statusOwner(activity));
             put(item, "transition_count", transitionCount); put(item, "dropped_transitions", droppedTransitions);
-            put(item, "saving_observed", savingObserved.get()); put(item, "tap_returned", tapReturned); put(item, "deadline", deadline);
+            put(item, "saving_observed", savingObserved.get()); put(item, "saving_shown", savingShown.get()); put(item, "held_completion", held); put(item, "tap_returned", tapReturned); put(item, "deadline", deadline);
             emit(item);
         }
         void files(String stage) throws Exception { files(stage, bytes(target)); }
@@ -418,26 +529,40 @@ public class SharingServersDeviceTest {
         @Override public void close() throws Exception {
             onMain(() -> {
                 if (keyboard != null) keyboard.close();
-                if (status.get() != null) status.get().removeTextChangedListener(observer);
+                if (status.get() != null) { status.get().removeTextChangedListener(observer); status.get().removeOnAttachStateChangeListener(attachment); }
             });
         }
     }
     /** Readiness evidence only; the later physical action still enforces its unchanged90% constraint. */
     private static final class KeyboardReadiness {
         private final Activity activity;
-        private final View root, scroll;
+        // The window-inset owner is the Activity's content container: AppearanceActivity applies system-bar and keyboard
+        // insets as its padding (the top inset is the status band). The screen's own root has a header and may pin the Save
+        // area, so readiness is measured as "the whole scroller viewport lies above the keyboard", not as root padding.
+        private final View owner, root, scroll;
+        private final EditText port;
+        private final InputMethodManager input;
+        private final int ownerBottomBeforeKeyboard;
+        private final int[] screenPosition = new int[2];
         private final CountDownLatch settled = new CountDownLatch(1);
         private final java.util.Set<Object> animations = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         private boolean animationObserved, animationEnded, sampling, closed;
+        private boolean portServed;
+        private Boolean explicitShowAccepted;
         private int stableFrames, layoutGeneration;
         private String previousGeometry;
         private long deadline;
         private final View.OnLayoutChangeListener layout = (view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> layoutGeneration++;
         private final Runnable frame = this::sample;
         KeyboardReadiness(Activity activity) {
-            this.activity = activity; root = activity.findViewById(R.id.sharing_main); scroll = activity.findViewById(R.id.sharing_scroll);
-            root.addOnLayoutChangeListener(layout); scroll.addOnLayoutChangeListener(layout);
-            if (Build.VERSION.SDK_INT >= 30) Api30Keyboard.observe(root, this);
+            this.activity = activity;
+            owner = ((android.view.ViewGroup) activity.findViewById(android.R.id.content)).getChildAt(0);
+            root = activity.findViewById(R.id.sharing_main); scroll = activity.findViewById(R.id.sharing_scroll);
+            port = activity.findViewById(R.id.sharing_port);
+            input = activity.getSystemService(InputMethodManager.class);
+            ownerBottomBeforeKeyboard = bottomOnScreen(owner);
+            owner.addOnLayoutChangeListener(layout); root.addOnLayoutChangeListener(layout); scroll.addOnLayoutChangeListener(layout);
+            if (Build.VERSION.SDK_INT >= 30) Api30Keyboard.observe(owner, this);
         }
         void await(ActivityScenario<Activity> scenario) throws Exception {
             deadline = SystemClock.elapsedRealtime() + 5000;
@@ -453,30 +578,49 @@ public class SharingServersDeviceTest {
             }, remaining);
         }
         private boolean ready() {
-            final var insets = androidx.core.view.ViewCompat.getRootWindowInsets(root);
-            if (insets == null || !insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
-                    || root.isLayoutRequested() || scroll.isLayoutRequested() || root.getHeight() <= 0 || scroll.getHeight() <= 0) return false;
-            if (Build.VERSION.SDK_INT >= 30) {
-                final var space = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() | androidx.core.view.WindowInsetsCompat.Type.ime());
-                if (!animationObserved || !animationEnded || !animations.isEmpty()
-                        || root.getPaddingLeft() != space.left || root.getPaddingTop() != space.top
-                        || root.getPaddingRight() != space.right || root.getPaddingBottom() != space.bottom
-                        || scroll.getHeight() != root.getHeight() - space.top - space.bottom) return false;
+            final var insets = androidx.core.view.ViewCompat.getRootWindowInsets(owner);
+            if (!portServed || !port.isFocused() || !port.hasWindowFocus()
+                    || insets == null || !insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
+                    || owner.isLayoutRequested() || root.isLayoutRequested() || scroll.isLayoutRequested()
+                    || root.getHeight() <= 0 || scroll.getHeight() <= 0 || stableFrames < 2 || !animations.isEmpty()) return false;
+            final var viewport = new android.graphics.Rect();
+            if (!scroll.getGlobalVisibleRect(viewport) || viewport.height() != scroll.getHeight()) return false;
+            if (Build.VERSION.SDK_INT == 30 && !animationObserved) {
+                // Android 11 can resize the actual window without delivering an animation or padding to the owner.
+                final int imeInset = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom;
+                final int imeTop = activity.getWindowManager().getCurrentWindowMetrics().getBounds().bottom - imeInset;
+                final int ownerBottom = bottomOnScreen(owner);
+                return imeInset > 0 && ownerBottom < ownerBottomBeforeKeyboard && ownerBottom <= imeTop
+                        && bottomOnScreen(scroll) <= imeTop;
             }
-            return stableFrames >= 2;
+            final var space = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                    | androidx.core.view.WindowInsetsCompat.Type.displayCutout() | androidx.core.view.WindowInsetsCompat.Type.ime());
+            final var frame = new android.graphics.Rect();
+            return animationObserved && animationEnded && owner.getPaddingLeft() == space.left
+                    && owner.getPaddingRight() == space.right && owner.getPaddingBottom() == space.bottom
+                    && owner.getGlobalVisibleRect(frame) && viewport.bottom <= frame.bottom - space.bottom;
+        }
+        private int bottomOnScreen(View view) {
+            view.getLocationOnScreen(screenPosition);
+            return screenPosition[1] + view.getHeight();
         }
         private void sample() {
             if (closed || !sampling || SystemClock.elapsedRealtime() >= deadline) return;
             final var insets = androidx.core.view.ViewCompat.getRootWindowInsets(root);
-            final String geometry = root.getWidth()+":"+root.getHeight()+":"+root.getPaddingLeft()+":"+root.getPaddingTop()+":"+root.getPaddingRight()+":"+root.getPaddingBottom()+":"+scroll.getWidth()+":"+scroll.getHeight()+":"+layoutGeneration+":"+(insets == null ? "missing" : insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())+":"+insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()));
+            portServed = port.hasWindowFocus() && port.isFocused() && input.isActive(port);
+            if (portServed && explicitShowAccepted == null && animations.isEmpty()
+                    && insets != null && !insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())) {
+                explicitShowAccepted = input.showSoftInput(port, 0);
+            }
+            final String geometry = owner.getHeight()+":"+owner.getPaddingLeft()+":"+owner.getPaddingRight()+":"+owner.getPaddingBottom()+":"+root.getWidth()+":"+root.getHeight()+":"+scroll.getWidth()+":"+scroll.getHeight()+":"+bottomOnScreen(owner)+":"+bottomOnScreen(scroll)+":"+layoutGeneration+":"+(insets == null ? "missing" : insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())+":"+insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()));
             stableFrames = geometry.equals(previousGeometry) ? stableFrames + 1 : 1; previousGeometry = geometry;
             if (ready()) { sampling = false; settled.countDown(); }
             else root.postOnAnimation(frame);
         }
         void close() {
             closed = true; sampling = false; root.removeCallbacks(frame);
-            root.removeOnLayoutChangeListener(layout); scroll.removeOnLayoutChangeListener(layout);
-            if (Build.VERSION.SDK_INT >= 30) Api30Keyboard.clear(root);
+            owner.removeOnLayoutChangeListener(layout); root.removeOnLayoutChangeListener(layout); scroll.removeOnLayoutChangeListener(layout);
+            if (Build.VERSION.SDK_INT >= 30) Api30Keyboard.clear(owner);
         }
     }
     @androidx.annotation.RequiresApi(30)
@@ -517,8 +661,8 @@ public class SharingServersDeviceTest {
                 synchronized (lock) {
                     physical.perform(controller, view); // Exactly one actual default physical click.
                     deadline.set(SystemClock.elapsedRealtime() + 5000);
-                    final TextView status = screen.findViewById(R.id.sharing_status);
-                    while (!status.getText().toString().equals(screen.getString(R.string.sharing_saved))) {
+                    final TextView status = statusOwner(screen);
+                    while (!status.getText().toString().equals(displayedSavedText(screen))) {
                         final long remaining = deadline.get() - SystemClock.elapsedRealtime();
                         assertTrue("Original Save deadline", remaining > 0);
                         controller.loopMainThreadForAtLeast(Math.min(25, remaining));
@@ -540,8 +684,8 @@ public class SharingServersDeviceTest {
         remaining = deadline.get() - SystemClock.elapsedRealtime(); assertTrue("Original Save deadline", remaining > 0);
         crypto.crab.app.purl.SharingServersDeadlineBridge.onActivity(scenario, activity -> {
             assertSame(screen, activity); assertFalse(SharingServerSaveGate.isBusy());
-            assertEquals("Release observer preserves own terminal Saved", activity.getString(R.string.sharing_saved),
-                    ((TextView) activity.findViewById(R.id.sharing_status)).getText().toString());
+            assertEquals("Release observer preserves own terminal Saved", displayedSavedText(activity),
+                    statusText(activity));
             assertTrue(activity.findViewById(R.id.sharing_save).isEnabled());
             assertTrue(activity.findViewById(R.id.sharing_restore).isEnabled());
         }, remaining);
@@ -633,11 +777,21 @@ public class SharingServersDeviceTest {
     private static <T> T read(ActivityScenario<Activity> scenario, Function<Activity,T> function) {
         final var result = new AtomicReference<T>(); BoundedActivityAction.onActivity(scenario, activity -> result.set(function.apply(activity))); return result.get();
     }
+    /** The screen's own single-thread worker (a private field of the real Activity), as the lifetime test reads it. */
+    private static java.util.concurrent.ExecutorService executor(SharingServersActivity activity) {
+        try { final var field = SharingServersActivity.class.getDeclaredField("files"); field.setAccessible(true); return (java.util.concurrent.ExecutorService) field.get(activity); }
+        catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+    }
     private static void ready(ActivityScenario<Activity> scenario) throws Exception {
         await(() -> read(scenario, activity -> activity.findViewById(R.id.sharing_restore).isEnabled()), "Settings load settled");
     }
+    /** The Saved text each skin shows now: Zorro's saved composition, or Clear's short result under its Saved heading. */
+    static String displayedSavedText(Activity activity) {
+        return activity.getString(((crypto.crab.app.purl.ui.AppearanceActivity)activity).presentation().skin()==Appearance.Skin.ZORRO
+                ?R.string.settings_section_server_saved:R.string.settings_section_saved_result);
+    }
     private void saved(ActivityScenario<Activity> scenario) throws Exception {
-        await(() -> read(scenario, activity -> ((TextView) activity.findViewById(R.id.sharing_status)).getText().toString().equals(activity.getString(R.string.sharing_saved))), "Actual atomic save settled");
+        await(() -> read(scenario, activity -> statusText(activity).equals(displayedSavedText(activity))), "Actual atomic save settled");
     }
     private static void draft(ActivityScenario<Activity> scenario, String url, String host, String port) {
         BoundedActivityAction.onActivity(scenario, activity -> {
@@ -716,6 +870,20 @@ public class SharingServersDeviceTest {
                 assertEquals(orientation, activity.getResources().getConfiguration().orientation);
                 assertEquals(profile.equals("baseline") ? 1.0f : 1.5f, activity.getResources().getConfiguration().fontScale, 0.02f);
             });
+            if (profile.equals("large-landscape")) {
+                await(() -> read(scenario, activity -> {
+                    final var decor = activity.getWindow().getDecorView();
+                    final var bounds = activity.getWindowManager().getCurrentWindowMetrics().getBounds();
+                    final int rotation = activity.getDisplay().getRotation();
+                    final boolean landscapeReady = activity == observed.get() && activity.hasWindowFocus()
+                            && decor.isShown() && !decor.isLayoutRequested() && decor.getHeight() > 0
+                            && decor.getWidth() > decor.getHeight() && bounds.width() > bounds.height()
+                            && (rotation == Surface.ROTATION_90 || rotation == Surface.ROTATION_270);
+                    if (landscapeReady) android.util.Log.i("PurlSharingUiProbe", "Landscape touch window ready: decor="
+                            + decor.getWidth() + "x" + decor.getHeight() + " bounds=" + bounds + " rotation=" + rotation);
+                    return landscapeReady;
+                }), "Focused landscape touch window, display rotation and layout agree");
+            }
         } finally { onMain(() -> monitor.removeLifecycleCallback(observer)); }
     }
     private static void onMain(Runnable action) throws Exception {

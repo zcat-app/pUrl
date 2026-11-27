@@ -72,6 +72,9 @@ public class ScreenCaptureRestartDeviceTest {
              BoundedActivityAction.Cleanup finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertEquals(old, ((CompoundButton) activity.findViewById(R.id.screen_capture_switch)).isChecked());
+                // Screen protection is a focused page: enter it from Home first, so the refused toggle below acts on a shown control.
+                assertTrue(activity.findViewById(R.id.settings_protection_open).performClick());
+                assertTrue(activity.findViewById(R.id.screen_capture_switch).isShown());
                 activity.findViewById(R.id.screen_capture_switch).performClick();
             });
             final long deadline = SystemClock.elapsedRealtime() + 5000;

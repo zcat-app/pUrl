@@ -10,27 +10,22 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
-import android.graphics.Typeface;
-import android.os.Looper;
 import android.text.Layout;
 import android.text.Selection;
 import android.text.Spannable;
 import android.text.Spanned;
 import android.text.style.ReplacementSpan;
-import android.util.TypedValue;
-import android.text.StaticLayout;
-import android.text.TextPaint;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.RadioButton;
-import android.widget.CompoundButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.test.core.app.ApplicationProvider;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.textfield.TextInputLayout;
 import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -58,13 +53,22 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import static org.junit.Assert.*;
+import static crypto.crab.app.purl.ui.SettingsSectionsHostTest.*;
 
 /**
- * The Sharing servers screen through the REAL {@link SharingServersActivity}: production onCreate, {@code setContentView},
- * {@code bindCommands}, the single-thread settings worker, the save gate and the real {@code SharingServerStore} on the host file
- * system. No DAO, native or storage result is faked: the load failure is a corrupt record on disk, the save failure is a pending
- * path the atomic writer cannot use, "saved" is the real atomic install, "pending" is a real gate lease. Nothing opens a network
- * connection (the Activity never does). Host pixels prove neither runtime insets, IME, TalkBack nor device storage behaviour.
+ * The Sharing servers screen through the REAL {@link SharingServersActivity}: production onCreate, the single-thread settings
+ * worker, the save gate and the real {@code SharingServerStore} on the host file system. No DAO, native or storage result is
+ * faked: the load failure is a corrupt record on disk, the save failure is a pending path the atomic writer cannot use, "saved"
+ * is the real atomic install, "pending" is a real gate lease. Nothing opens a network connection (the Activity never does).
+ * Host pixels prove neither runtime insets, IME, TalkBack nor device storage behaviour.
+ *
+ * <p>Adapted to the approved P-065 composition; the second independent review found this class still wired only into the
+ * appearance opt-in and never run. Retired here: the on-page status kicker and icon rows, Clear's floating field hints and its
+ * radio card, the combined Saved sentence, the provider statements on the page and Zorro's labelled saved slot. Each is mapped
+ * to the approved surface: the one status owner (quiet, or each skin's own Saved text), labels above the original fields, the
+ * visible Official/Custom selector sheet, contextual Info and the approved saved card. The official addresses are shown while
+ * the draft is Official; the approved Custom view shows the draft's effective addresses instead. Every validation, selection,
+ * persistence, failure, pending, recreation, limit, paste, byte-exactness and reachability check is kept.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 36, application = Application.class)
@@ -76,6 +80,12 @@ public final class ActualSharingServersHostTest {
     private static final String[] PROFILE_NAMES = {"phone", "font200", "compact320x480-font200", "wide", "wide-font200", "fold600", "fold600-font200", "short-landscape", "short-landscape-font200"};
     private static final int PHONE = 0, FONT200 = 1, COMPACT = 2, WIDE = 3, WIDE200 = 4;
     private static final Appearance.Mode LIGHT = Appearance.Mode.LIGHT, DARK = Appearance.Mode.DARK;
+    private static final int[] FIELDS = {R.id.sharing_mailbox, R.id.sharing_host, R.id.sharing_port};
+    private static final int[] LABELS = {R.id.sharing_mailbox_label, R.id.sharing_host_label, R.id.sharing_port_label};
+    private static final int[] ERROR_ROWS = {R.id.sharing_mailbox_error_row, R.id.sharing_host_error_row, R.id.sharing_port_error_row};
+    private static final int[] ERROR_TEXTS = {R.id.sharing_mailbox_error, R.id.sharing_host_error, R.id.sharing_port_error};
+    private static final int[] SAVED_VALUES = {R.id.sharing_saved_mailbox, R.id.sharing_saved_mailbox_host, R.id.sharing_saved_relay};
+    private static final int[] PAIR_LABELS = {R.string.settings_section_mailbox, R.string.settings_section_mailbox_host, R.string.settings_section_files};
 
     private enum Scene { OFFICIAL, CUSTOM, ERRORS, LOAD_FAILED, SAVED, SAVE_FAILED, PENDING }
 
@@ -114,19 +124,69 @@ public final class ActualSharingServersHostTest {
         while (System.nanoTime() < end) { pump(); if (condition.getAsBoolean()) return; Thread.sleep(10); }
         fail("timed out waiting for " + what);
     }
-    private static boolean statusIs(SharingServersActivity screen, int resource) {
-        return text(screen, R.id.sharing_status).equals(screen.getString(resource));
+    /** The screen's presentation owner (a private field of the real Activity). */
+    private static SharingServersPresentation presentation(SharingServersActivity screen) {
+        try { final Field field = SharingServersActivity.class.getDeclaredField("sections"); field.setAccessible(true); return (SharingServersPresentation) field.get(screen); }
+        catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
     }
-    /** The checked mode radio of either skin (Zorro's RadioGroup or Clear's two radios), 0 when none. */
+    /**
+     * The screen's one status text owner. A quiet notice (the local or draft note) leaves this view out of the window, so a window
+     * lookup is null; Saving, Saved and every failure are shown by this same view.
+     */
+    private static TextView statusOwner(SharingServersActivity screen) {
+        try { final Field field = SharingServersActivity.class.getDeclaredField("status"); field.setAccessible(true); return (TextView) field.get(screen); }
+        catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+    }
+    private static String statusText(SharingServersActivity screen) { return statusOwner(screen).getText().toString(); }
+    /** The Saved text this skin shows: Zorro's saved composition, or Clear's short result under its Saved heading. */
+    private static String savedText(SharingServersActivity screen) {
+        return screen.getString(zorro(screen) ? R.string.settings_section_server_saved : R.string.settings_section_saved_result);
+    }
+    private static boolean statusIs(SharingServersActivity screen, int resource) { return statusText(screen).equals(screen.getString(resource)); }
+    private static boolean statusShown(SharingServersActivity screen) { return statusOwner(screen).isShown(); }
+    /** The mode the screen itself holds (its mode radios are the owner; the user reaches them through the visible selector). */
     private static int checkedMode(SharingServersActivity screen) {
         final boolean official = ((CompoundButton) screen.findViewById(R.id.sharing_official)).isChecked(), custom = ((CompoundButton) screen.findViewById(R.id.sharing_custom)).isChecked();
         assertFalse("never both modes at once", official && custom);
         return official ? R.id.sharing_official : custom ? R.id.sharing_custom : 0;
     }
+    private static boolean draftCustom(SharingServersActivity screen) { return checkedMode(screen) == R.id.sharing_custom; }
+    private static String visibleMode(SharingServersActivity screen) { return text(screen, R.id.sharing_selector); }
+    /** The rows of the open selector sheet, or null when no selector is showing. */
+    private static RadioGroup sheet(SharingServersActivity screen) {
+        final var owner = presentation(screen);
+        return owner.ui.dialog == null ? null : findRadios(owner.ui.dialog.getWindow().getDecorView());
+    }
+    private static TextView closeButton(SharingServersActivity screen) {
+        final String label = screen.getString(R.string.close);
+        final List<View> all = new ArrayList<>(); collect(presentation(screen).ui.dialog.getWindow().getDecorView(), all);
+        for (View view : all) if (view instanceof TextView candidate && candidate.isShown() && label.contentEquals(candidate.getText())) return candidate;
+        return null;
+    }
+    /**
+     * A mode chosen the way a user chooses it: the visible selector's sheet. The tapped row is accepted and dismisses the sheet.
+     * The row that is already selected reports no change, so that sheet waits for its own Close; neither path saves anything.
+     */
+    private static void choose(SharingServersActivity screen, boolean customChosen) {
+        final boolean already = draftCustom(screen) == customChosen;
+        screen.findViewById(R.id.sharing_selector).performClick(); pump();
+        assertEquals("servers", presentation(screen).ui.modal);
+        RadioGroup rows = sheet(screen); assertNotNull(rows);
+        assertTrue("the sheet holds the draft's own row", ((CompoundButton) rows.getChildAt(customChosen == already ? 1 : 0)).isChecked());
+        rows.getChildAt(customChosen ? 1 : 0).performClick(); pump();
+        if (already) {
+            assertNotNull("the already-selected row keeps the sheet open", presentation(screen).ui.dialog);
+            TextView close = closeButton(screen); assertNotNull(close); close.performClick();
+        }
+        pump();
+        assertNull("the sheet is closed", presentation(screen).ui.dialog);
+        assertEquals("exactly the chosen mode is held", customChosen, draftCustom(screen));
+        assertEquals("the selector names the chosen mode", screen.getString(customChosen ? R.string.settings_section_custom : R.string.settings_section_official), visibleMode(screen));
+    }
     private static boolean shown(SharingServersActivity screen, int id) { final View view = screen.findViewById(id); return view != null && visible(view, content(screen)); }
     private static String text(View parent, int id) { return ((TextView) parent.findViewById(id)).getText().toString(); }
     private static String text(android.app.Activity parent, int id) { return ((TextView) parent.findViewById(id)).getText().toString(); }
-    private static boolean zorro(SharingServersActivity screen) { return screen.findViewById(R.id.sharing_mailbox_layout) == null; }
+    private static boolean zorro(SharingServersActivity screen) { return screen.presentation().skin() == Appearance.Skin.ZORRO; }
     private static void type(SharingServersActivity screen, int id, String value) { ((EditText) screen.findViewById(id)).setText(value); pump(); }
     private static void click(SharingServersActivity screen, int id) { final View view = screen.findViewById(id); assertTrue("enabled control " + id, view.isEnabled() && view.getVisibility() == View.VISIBLE); view.performClick(); pump(); }
     private static View content(SharingServersActivity screen) { return ((ViewGroup) screen.findViewById(android.R.id.content)).getChildAt(0); }
@@ -211,6 +271,14 @@ public final class ActualSharingServersHostTest {
         for (View v = view; v != root; v = (View) v.getParent()) { left += v.getLeft() - (v.getParent() instanceof ScrollView s ? s.getScrollX() : 0); top += v.getTop() - (v.getParent() instanceof ScrollView s ? s.getScrollY() : 0); }
         return new Rect(left, top, left + view.getWidth(), top + view.getHeight());
     }
+    /** The screen title: the one shown heading that names the screen. */
+    private static TextView title(SharingServersActivity screen) {
+        final String name = screen.getString(R.string.settings_section_servers);
+        TextView found = null; int count = 0;
+        for (View view : views(content(screen))) if (view instanceof TextView candidate && visible(candidate, content(screen)) && name.contentEquals(candidate.getText())) { found = candidate; count++; }
+        assertEquals("one title names the screen", 1, count);
+        return found;
+    }
     private void common(String name, SharingServersActivity screen, int w, int h, float density, int profile) {
         final View root = content(screen);
         final int dp48 = Math.round(48 * density) - 1;
@@ -232,36 +300,43 @@ public final class ActualSharingServersHostTest {
             destination.requestRectangleOnScreen(new Rect(0,0,destination.getWidth(),destination.getHeight()),true);
             final Rect rail = new Rect();
             assertTrue(name + ": rail destination reachable " + id(screen,destination),destination.getGlobalVisibleRect(rail));
-            assertTrue(name + ": complete rail target " + id(screen,destination) + " " + rail,rail.height() >= destination.getHeight()-1);
+            assertTrue(name + ": complete rail target " + id(screen, destination) + " " + rail,rail.height() >= destination.getHeight()-1);
             assertEquals(name + ": only Settings is the selected destination " + id(screen, screen.findViewById(id)), id == R.id.nav_settings, ((android.widget.RadioButton) screen.findViewById(id)).isChecked());
         }
-        // Pinned Save bar never takes more than a third of the window; otherwise the Activity moved it inline (still reachable).
-        final View bar = screen.findViewById(R.id.sharing_bar_body);
+        // The pinned Save area never takes more than a third of the window; otherwise the Activity moved it inline (still reachable).
+        final View actions = screen.findViewById(R.id.sharing_form_actions);
         final View scroll = screen.findViewById(R.id.sharing_scroll);
-        if (bar != null && visible(bar, root) && bar.getParent() instanceof View parent && !(parent == screen.findViewById(R.id.sharing_content))) {
-            assertTrue(name + ": pinned Save bar (" + bar.getHeight() + "px of " + h + ") is at most 1/3 of the window", bar.getHeight() * 3 <= h);
-            assertTrue(name + ": the pinned bar ends inside the window", bounds(bar, root).bottom <= h + 1);
+        if (actions != null && visible(actions, root) && actions.getParent() == screen.findViewById(R.id.sharing_main)) {
+            assertTrue(name + ": pinned Save area (" + actions.getHeight() + "px of " + h + ") is at most 1/3 of the window", actions.getHeight() * 3 <= h);
+            assertTrue(name + ": the pinned area ends inside the window", bounds(actions, root).bottom <= h + 1);
         }
         assertTrue(name + ": the scroll area keeps usable height (" + scroll.getHeight() + "px of " + h + ")", scroll.getHeight() * 4 >= h);
         // Everything is reachable: the scrolled content is exactly as wide as the window (no horizontal clipping or scrolling).
         final View content = ((ScrollView) scroll).getChildAt(0);
         assertTrue(name + ": scroll content is not wider than the window", content.getWidth() <= w + 1);
-        final View card = screen.findViewById(R.id.sharing_custom_card);
-        if (card != null) {
-            final Rect cardBounds = bounds(card, root);
-            for (int id : new int[]{R.id.sharing_custom, R.id.sharing_mailbox_layout, R.id.sharing_host_layout, R.id.sharing_port_layout})
-                assertTrue(name + ": the custom card encloses " + id, cardBounds.contains(bounds(screen.findViewById(id), root)));
+        // The Custom panel holds the original fields and their error rows; the mode itself is chosen through the visible selector.
+        final View panel = screen.findViewById(R.id.sharing_custom_card);
+        if (panel != null) {
+            final Rect panelBounds = bounds(panel, root);
+            if (visible(panel, root)) {
+                for (int id : concat(FIELDS, ERROR_ROWS)) if (visible(screen.findViewById(id), root))
+                    assertTrue(name + ": the custom panel encloses " + id, panelBounds.contains(bounds(screen.findViewById(id), root)));
+                assertFalse(name + ": the backing mode radios are not offered as controls", shown(screen, R.id.sharing_custom) || shown(screen, R.id.sharing_official));
+                assertTrue(name + ": the visible selector is shown with the form", shown(screen, R.id.sharing_selector));
+            }
         }
         assertAddressesReadable(name, screen, root);
         // Names and states of the controls.
         assertNotNull(name + ": back has a name", screen.findViewById(R.id.sharing_back).getContentDescription());
-        assertTrue(name + ": the title is a heading", screen.findViewById(R.id.sharing_title_text).isAccessibilityHeading());
+        assertTrue(name + ": the title is a heading", title(screen).isAccessibilityHeading());
         final View reason = screen.findViewById(R.id.sharing_save_reason_row);
         assertEquals(name + ": a disabled Save always shows its reason, an enabled one does not", !screen.findViewById(R.id.sharing_save).isEnabled(), reason.getVisibility() == View.VISIBLE);
-        if (zorro(screen)) for (int id : new int[]{R.id.sharing_mailbox, R.id.sharing_host, R.id.sharing_port})
-            assertTrue(name + ": field is labelled", labelled(screen, id));
-        else for (int id : new int[]{R.id.sharing_mailbox_layout, R.id.sharing_host_layout, R.id.sharing_port_layout})
-            assertTrue(name + ": field has a hint", ((TextInputLayout) screen.findViewById(id)).getHint().length() > 0);
+        // Every original field has its own shown label naming it, in both skins.
+        for (int id : FIELDS) if (shown(screen, id)) assertTrue(name + ": field is labelled " + id, labelled(screen, id));
+    }
+    private static int[] concat(int[] first, int[] second) {
+        final int[] out = java.util.Arrays.copyOf(first, first.length + second.length);
+        System.arraycopy(second, 0, out, first.length, second.length); return out;
     }
     private static final String BREAK_AFTER = "/?&#=._-";
     /** The pixels of the line box of an address view (the Layout wraps at this width). */
@@ -362,12 +437,13 @@ public final class ActualSharingServersHostTest {
     }
     /**
      * Address texts keep their literal characters and obey the design's break rule on the real layout, in every scene frame and profile;
-     * a violation fails the frame (nothing is excused because the unspaced run is wide). The official pair is shown in every form state,
-     * and no long text is repeated on screen (the address blocks, which legitimately show the same pair twice, are excluded by id).
+     * a violation fails the frame (nothing is excused because the unspaced run is wide). The official pair is shown while the draft is
+     * Official and the draft's pair while it is Custom (the approved compositions), and no long text is repeated on screen.
      */
     private void assertAddressesReadable(String name, SharingServersActivity screen, View root) {
         final boolean saved = zorro(screen) && shown(screen, R.id.sharing_saved_group);
-        if (!saved) assertOfficialAddresses(name, screen);
+        if (!saved && !draftCustom(screen)) assertOfficialAddresses(name, screen);
+        if (!saved && draftCustom(screen)) assertTrue(name + ": the Custom draft shows its own effective addresses", shown(screen, R.id.sharing_effective));
         for (int id : new int[]{R.id.sharing_official_addresses, R.id.sharing_effective, R.id.sharing_saved_mailbox, R.id.sharing_saved_mailbox_host, R.id.sharing_saved_relay}) {
             if (!shown(screen, id)) continue;
             final TextView tv = screen.findViewById(id);
@@ -383,9 +459,8 @@ public final class ActualSharingServersHostTest {
             assertTrue(name + ": " + id(screen, tv) + " is clipped, ellipsized or loses characters " + clip + " in " + lines, clip.isEmpty());
             assertEquals(name + ": " + id(screen, tv) + " draws nothing beyond its line box", 0, inkBeyond(tv));
         }
-        final List<View> all = new ArrayList<>(); collect(root, all);
         final java.util.Set<String> seen = new java.util.HashSet<>();
-        for (View v : all) {
+        for (View v : views(root)) {
             if (!(v instanceof TextView tv) || v instanceof EditText || !visible(v, root) || tv.getText().length() < 40) continue;
             final int vid = v.getId();
             if (vid == R.id.sharing_official_addresses || vid == R.id.sharing_effective) continue;
@@ -398,14 +473,14 @@ public final class ActualSharingServersHostTest {
     }
     private static boolean labelled(SharingServersActivity screen, int field) {
         final int label = field == R.id.sharing_mailbox ? R.id.sharing_mailbox_label : field == R.id.sharing_host ? R.id.sharing_host_label : R.id.sharing_port_label;
-        return ((TextView) screen.findViewById(label)).getLabelFor() == field && text(screen, label).length() > 0;
+        return ((TextView) screen.findViewById(label)).getLabelFor() == field && text(screen, label).length() > 0 && shown(screen, label);
     }
     private void walk(String name, SharingServersActivity screen, View root, View view, int width, int dp48, List<View> targets) {
         if (!visible(view, root)) return;
         final Rect b = bounds(view, root);
         if (view.getWidth() > 0) assertTrue(name + ": " + id(screen, view) + " lies inside the window width " + b + " of " + width, b.left >= -1 && b.right <= width + 1);
-        final boolean fieldIcon = view instanceof ImageButton && id(screen, view).startsWith("text_input_"); // the error/end icon is drawn inside its field, not a separate target
-        final boolean target = !fieldIcon && (view instanceof MaterialButton || view instanceof ImageButton || view instanceof RadioButton || view instanceof EditText);
+        // A target is a button, an icon button, a radio, a field or the visible selector; selectable address text is not a command.
+        final boolean target = view instanceof android.widget.Button || view instanceof ImageButton || view instanceof RadioButton || view instanceof EditText || view.getId() == R.id.sharing_selector;
         if (target && view.getWidth() > 0) {
             assertTrue(name + ": " + id(screen, view) + " is a full >=48dp target (" + view.getWidth() + "x" + view.getHeight() + ")", view.getWidth() >= dp48 && view.getHeight() >= dp48);
             targets.add(view);
@@ -448,50 +523,65 @@ public final class ActualSharingServersHostTest {
         try { return view.getId() == View.NO_ID ? view.getClass().getSimpleName() : screen.getResources().getResourceEntryName(view.getId()); }
         catch (Exception e) { return view.getClass().getSimpleName() + "#" + view.getId(); }
     }
+    private static void collect(View view, List<View> out) {
+        out.add(view);
+        if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) collect(group.getChildAt(i), out);
+    }
+    private static List<View> views(View root) { final List<View> out = new ArrayList<>(); collect(root, out); return out; }
 
     // ---- error / status helpers over both skins ----
+    /** The visible error of a field in either skin: its own Error row under the field. Null when none is shown. */
     private static String fieldError(SharingServersActivity screen, int field) {
-        if (zorro(screen)) {
-            final int row = field == R.id.sharing_mailbox ? R.id.sharing_mailbox_error_row : field == R.id.sharing_host ? R.id.sharing_host_error_row : R.id.sharing_port_error_row;
-            final int textId = field == R.id.sharing_mailbox ? R.id.sharing_mailbox_error : field == R.id.sharing_host ? R.id.sharing_host_error : R.id.sharing_port_error;
-            return screen.findViewById(row).getVisibility() == View.VISIBLE ? text(screen, textId) : null;
-        }
-        final int box = field == R.id.sharing_mailbox ? R.id.sharing_mailbox_layout : field == R.id.sharing_host ? R.id.sharing_host_layout : R.id.sharing_port_layout;
-        final CharSequence error = ((TextInputLayout) screen.findViewById(box)).getError();
-        return error == null ? null : error.toString();
+        int index = -1;
+        for (int i = 0; i < FIELDS.length; i++) if (FIELDS[i] == field) index = i;
+        assertTrue("a field of this screen " + field, index >= 0);
+        return screen.findViewById(ERROR_ROWS[index]).getVisibility() == View.VISIBLE ? text(screen, ERROR_TEXTS[index]) : null;
     }
     private static String expectedError(SharingServersActivity screen, int resource) {
-        return zorro(screen) ? screen.getString(R.string.sharing_field_error, screen.getString(resource)) : screen.getString(resource);
-    }
-    private static String kicker(SharingServersActivity screen) {
-        final View view = screen.findViewById(R.id.sharing_status_kicker);
-        return view.getVisibility() == View.VISIBLE ? ((TextView) view).getText().toString() : null;
+        return screen.getString(R.string.sharing_field_error, screen.getString(resource));
     }
     private static SharingServerConfig stored(Application application) throws Exception { return SharedPreferencesUtils.getSharingServerConfig(application); }
+
+    /** The approved labelled pair, written independently of the production code: each label on its own line above its value. */
+    private static String pairText(SharingServersActivity screen, SharingServerConfig config) {
+        return screen.getString(PAIR_LABELS[0]).trim() + "\n" + config.mailboxUrl() + "\n\n"
+                + screen.getString(PAIR_LABELS[1]).trim() + "\n" + config.mailbox().authority() + "\n\n"
+                + screen.getString(PAIR_LABELS[2]).trim() + "\n" + config.fileRelay().authority();
+    }
+    /** The official pair is its own visible, selectable text with the full canonical values, never part of a control's name. */
+    private static void assertOfficialAddresses(String name, SharingServersActivity screen) {
+        final TextView addresses = screen.findViewById(R.id.sharing_official_addresses);
+        assertTrue(name + ": official addresses are shown", shown(screen, R.id.sharing_official_addresses) && addresses.getWidth() > 0 && addresses.getHeight() > 0);
+        assertTrue(name + ": official addresses are selectable", addresses.isTextSelectable());
+        assertEquals(name + ": the full official values", pairText(screen, SharingServerConfig.official()), addresses.getText().toString());
+        assertFalse(name + ": not part of the selector's name", visibleMode(screen).contains(SharingServerConfig.OFFICIAL_FILE_HOST));
+    }
 
     // ---- scenes ----
     @Test public void officialPairLoadsReadOnlyWithItsAddresses() throws Exception {
         run(Scene.OFFICIAL, LOCALES, new int[]{PHONE, FONT200, COMPACT, WIDE, WIDE200}, new Appearance.Mode[]{LIGHT, DARK}, screen -> { },
                 (name, screen, application) -> {
             assertEquals(name, R.id.sharing_official, checkedMode(screen));
-            for (int id : new int[]{R.id.sharing_mailbox, R.id.sharing_host, R.id.sharing_port}) assertFalse(name + ": official pair is read only", screen.findViewById(id).isEnabled());
+            for (int id : FIELDS) assertFalse(name + ": official pair is read only", screen.findViewById(id).isEnabled());
             assertEquals(name, SharingServerConfig.OFFICIAL_MAILBOX, text(screen, R.id.sharing_mailbox));
-            assertTrue(name, text(screen, R.id.sharing_effective).contains(SharingServerConfig.OFFICIAL_MAILBOX));
-            assertTrue(name, text(screen, R.id.sharing_effective).contains(SharingServerConfig.official().fileRelay().authority()));
             assertOfficialAddresses(name, screen);
+            assertFalse(name + ": the draft's effective panel belongs to a Custom draft", shown(screen, R.id.sharing_effective));
+            assertEquals(name, screen.getString(R.string.settings_section_official), visibleMode(screen));
             assertTrue(name, statusIs(screen, R.string.sharing_local_notice));
+            assertTrue(name + ": the quiet notice is not shown as a status", !statusShown(screen));
+            assertEquals(name + ": the quiet feedback panel is hidden", View.GONE, screen.findViewById(R.id.sharing_status_panel).getVisibility());
             assertTrue(name, screen.findViewById(R.id.sharing_save).isEnabled());
-            assertNull(name, kicker(screen));
         });
     }
 
     @Test public void savedCustomPairLoadsEditable() throws Exception {
         run(Scene.CUSTOM, LOCALES, new int[]{PHONE, COMPACT}, new Appearance.Mode[]{LIGHT}, screen -> { }, (name, screen, application) -> {
             assertEquals(name, R.id.sharing_custom, checkedMode(screen));
+            assertEquals(name, screen.getString(R.string.settings_section_custom), visibleMode(screen));
             assertEquals(name, "wss://wormhole.example.org:443/v1", text(screen, R.id.sharing_mailbox));
             assertEquals(name, "4001", text(screen, R.id.sharing_port));
-            for (int id : new int[]{R.id.sharing_mailbox, R.id.sharing_host, R.id.sharing_port}) assertTrue(name, screen.findViewById(id).isEnabled());
-            assertTrue(name, text(screen, R.id.sharing_effective).contains("wormhole.example.org:443"));
+            for (int id : FIELDS) assertTrue(name, screen.findViewById(id).isEnabled());
+            assertTrue(name, shown(screen, R.id.sharing_effective) && text(screen, R.id.sharing_effective).contains("wormhole.example.org:443"));
             assertTrue(name, screen.findViewById(R.id.sharing_save).isEnabled());
         });
     }
@@ -504,9 +594,10 @@ public final class ActualSharingServersHostTest {
         }, (name, screen, application) -> {
             // updateDraft keeps only the first problem of the pair (the production candidate check); the port is the last typed field.
             // The per-field texts are exercised separately in everyFieldProblemUsesItsOwnLocalizedText.
-            final int shown = (fieldError(screen, R.id.sharing_mailbox) == null ? 0 : 1) + (fieldError(screen, R.id.sharing_host) == null ? 0 : 1) + (fieldError(screen, R.id.sharing_port) == null ? 0 : 1);
-            assertEquals(name + ": exactly the first invalid field is flagged", 1, shown);
+            final int shownErrors = (fieldError(screen, R.id.sharing_mailbox) == null ? 0 : 1) + (fieldError(screen, R.id.sharing_host) == null ? 0 : 1) + (fieldError(screen, R.id.sharing_port) == null ? 0 : 1);
+            assertEquals(name + ": exactly the first invalid field is flagged", 1, shownErrors);
             assertEquals(name, expectedError(screen, R.string.sharing_mailbox_invalid), fieldError(screen, R.id.sharing_mailbox));
+            assertTrue(name + ": the flagged field's error row is shown", screen.findViewById(R.id.sharing_mailbox_error_row).getVisibility() == View.VISIBLE);
             assertFalse(name, screen.findViewById(R.id.sharing_save).isEnabled());
             assertEquals(name, screen.getString(R.string.sharing_save_reason_invalid), text(screen, R.id.sharing_save_reason));
             assertEquals(name, screen.getString(R.string.sharing_invalid_pair), text(screen, R.id.sharing_effective));
@@ -550,8 +641,10 @@ public final class ActualSharingServersHostTest {
     @Test public void corruptRecordIsReportedKeptAndRecoverable() throws Exception {
         run(Scene.LOAD_FAILED, LOCALES, new int[]{PHONE, FONT200, COMPACT}, new Appearance.Mode[]{LIGHT, DARK}, screen -> { }, (name, screen, application) -> {
             assertTrue(name, statusIs(screen, R.string.sharing_load_failed));
-            assertEquals(name + ": a problem is a word and an icon, not colour alone", screen.getString(R.string.sharing_state_problem), kicker(screen));
+            assertTrue(name + ": the failure is shown by the status owner", statusShown(screen));
+            assertEquals(name, View.VISIBLE, screen.findViewById(R.id.sharing_status_panel).getVisibility());
             assertEquals(name, R.id.sharing_custom, checkedMode(screen));
+            assertEquals(name, screen.getString(R.string.settings_section_custom), visibleMode(screen));
             assertTrue(name + ": Restore stays available", screen.findViewById(R.id.sharing_restore).isEnabled());
             assertEquals(name + ": the unreadable record is untouched", "not a canonical sharing record", new String(Files.readAllBytes(store(application).toPath()), StandardCharsets.US_ASCII));
         });
@@ -561,49 +654,70 @@ public final class ActualSharingServersHostTest {
         run(Scene.SAVED, LOCALES, new int[]{PHONE, FONT200, COMPACT, WIDE, WIDE200}, new Appearance.Mode[]{LIGHT, DARK}, screen -> {
             type(screen, R.id.sharing_port, "4002");
             click(screen, R.id.sharing_save);
-            await("the real atomic save", () -> statusIs(screen, R.string.sharing_saved));
+            await("the real atomic save", () -> statusText(screen).equals(savedText(screen)));
         }, (name, screen, application) -> {
-            assertEquals(name + ": a saved state says Saved", screen.getString(R.string.sharing_state_saved), kicker(screen));
+            assertTrue(name + ": this skin's Saved text is shown by the status owner", statusShown(screen) && statusText(screen).equals(savedText(screen)));
             assertEquals(name, 4002, stored(application).fileRelay().port());
             assertEquals(name, SharingServerConfig.Mode.CUSTOM, stored(application).mode());
             assertEquals(name, "4002", text(screen, R.id.sharing_port));
             assertFalse(name + ": no stale pending file", new File(store(application).getPath() + ".pending").exists());
             assertTrue(name + ": Restore and Save/Edit owners are enabled", screen.findViewById(R.id.sharing_restore).isEnabled());
             if (zorro(screen)) assertSavedComposition(name, screen, "transit.example.org:4002");
-            else assertTrue(name + ": Clear keeps its form and banner", shown(screen, R.id.sharing_port) && shown(screen, R.id.sharing_save) && screen.findViewById(R.id.sharing_save).isEnabled());
+            else {
+                assertTrue(name + ": Clear keeps its form and Save", shown(screen, R.id.sharing_port) && shown(screen, R.id.sharing_save) && screen.findViewById(R.id.sharing_save).isEnabled());
+                // (Looked up inside the feedback panel: Clear's wide rail also has a "Saved" destination.)
+                TextView heading = textNamed(screen.findViewById(R.id.sharing_status_panel), screen.getString(R.string.sharing_state_saved));
+                assertTrue(name + ": Clear's Saved heading is shown above the result", heading != null && heading.isShown()
+                        && bounds(heading, content(screen)).bottom <= bounds(statusOwner(screen), content(screen)).top);
+            }
         });
     }
+    /** The one shown TextView inside {@code root} whose text is exactly {@code text}, or null. */
+    private static TextView textNamed(View root, String text) {
+        TextView found = null;
+        for (View view : views(root)) if (view instanceof TextView candidate && visible(candidate, root) && text.contentEquals(candidate.getText())) {
+            assertNull("one view carries " + text, found); found = candidate;
+        }
+        return found;
+    }
 
-    /** E's original saved composition: Saved card on top, labelled effective addresses, Edit and Restore; the form and Save are not shown. */
+    /** The approved saved composition: the saved card with labelled, selectable addresses replaces the form; Edit and Restore sit below it; the Saved speech owns the status. */
     private static void assertSavedComposition(String name, SharingServersActivity screen, String relay) {
         assertTrue(name, shown(screen, R.id.sharing_saved_group));
         assertFalse(name + ": the form is not shown in the saved composition", shown(screen, R.id.sharing_form_group));
         assertFalse(name + ": Save is not shown", shown(screen, R.id.sharing_save));
-        assertTrue(name + ": the Saved card is the status owner, in the top slot", shown(screen, R.id.sharing_status_panel) && isInside(screen.findViewById(R.id.sharing_status_panel), screen.findViewById(R.id.sharing_saved_slot)));
-        assertTrue(name + ": Restore is shown in the composition", shown(screen, R.id.sharing_restore) && isInside(screen.findViewById(R.id.sharing_restore), screen.findViewById(R.id.sharing_saved_group)));
+        assertTrue(name + ": the Saved speech is the status owner", shown(screen, R.id.sharing_status_panel) && statusShown(screen));
+        assertTrue(name + ": Restore is shown in the composition", shown(screen, R.id.sharing_restore));
         assertTrue(name, shown(screen, R.id.sharing_edit) && screen.findViewById(R.id.sharing_edit).isEnabled());
-        for (int id : new int[]{R.id.sharing_saved_mailbox, R.id.sharing_saved_mailbox_host, R.id.sharing_saved_relay})
-            assertTrue(name + ": a saved address is selectable text", ((TextView) screen.findViewById(id)).isTextSelectable());
+        for (int id : SAVED_VALUES) assertTrue(name + ": a saved address is selectable text", ((TextView) screen.findViewById(id)).isTextSelectable());
         assertEquals(name + ": the relay is exactly the canonical authority, no added characters", relay, text(screen, R.id.sharing_saved_relay));
         assertTrue(name, text(screen, R.id.sharing_saved_mailbox).startsWith("wss://") && text(screen, R.id.sharing_saved_mailbox).indexOf('\u200b') < 0);
-        // The original arrangement: each label on its own line above its mono value, left aligned (not inline, not indented under the icon).
+        // The original arrangement, kept: each label on its own line above its mono value, left aligned with it.
         final View root = content(screen);
-        final int[][] pairs = {{R.id.sharing_saved_mailbox_label, R.id.sharing_saved_mailbox}, {R.id.sharing_saved_mailbox_host_label, R.id.sharing_saved_mailbox_host}, {R.id.sharing_saved_relay_label, R.id.sharing_saved_relay}};
-        for (int[] pair : pairs) {
-            final Rect label = bounds(screen.findViewById(pair[0]), root), value = bounds(screen.findViewById(pair[1]), root);
-            assertTrue(name + ": label " + label + " is above its value " + value, label.bottom <= value.top && label.left == value.left && shown(screen, pair[0]));
+        for (int i = 0; i < SAVED_VALUES.length; i++) {
+            final View value = screen.findViewById(SAVED_VALUES[i]);
+            final ViewGroup parent = (ViewGroup) value.getParent();
+            final TextView label = (TextView) parent.getChildAt(parent.indexOfChild(value) - 1);
+            assertEquals(name + ": the label above saved value " + i, screen.getString(PAIR_LABELS[i]).trim(), label.getText().toString());
+            final Rect labelBox = bounds(label, root), valueBox = bounds(value, root);
+            assertTrue(name + ": label " + labelBox + " is above its value " + valueBox, labelBox.bottom <= valueBox.top && labelBox.left == valueBox.left && visible(label, content(screen)));
         }
-        final Rect icon = bounds(screen.findViewById(R.id.sharing_status_icon), root), message = bounds(screen.findViewById(R.id.sharing_status), root), word = bounds(screen.findViewById(R.id.sharing_status_kicker), root);
-        assertTrue(name + ": the Saved word sits on the icon row and the message starts under the icon, not indented", icon.bottom <= message.top && message.left <= icon.left && word.left >= icon.right && word.top < message.top);
-        // The TLS / onion / I2P / no-fallback and operator-visibility statements stay on screen beside the saved composition.
-        for (int resource : new int[]{R.string.sharing_roles_help, R.string.sharing_matching_help, R.string.sharing_privacy_help})
-            assertTrue(name + ": statement still shown", showsText(content(screen), screen.getString(resource), content(screen)));
-    }
-    private static boolean showsText(View view, String wanted, View root) {
-        if (!visible(view, root)) return false;
-        if (view instanceof TextView tv && tv.getText().toString().equals(wanted)) return true;
-        if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) if (showsText(group.getChildAt(i), wanted, root)) return true;
-        return false;
+        // Edit sits above Restore with the approved gap.
+        final View edit = screen.findViewById(R.id.sharing_edit), restore = screen.findViewById(R.id.sharing_restore);
+        assertTrue(name + ": Restore follows Edit below it", bounds(restore, root).top >= bounds(edit, root).bottom);
+        // The provider, privacy, matching and purpose statements stay reachable from the saved composition: in its contextual Info.
+        View info = null;
+        for (View view : views(screen.findViewById(R.id.sharing_status_panel))) if (view instanceof ImageButton button && button.isShown()) info = button;
+        assertNotNull(name + ": the Saved speech offers Info", info);
+        info.performClick(); pump();
+        final var presentation = presentation(screen); assertEquals("server-info", presentation.ui.modal);
+        dialogLayout(presentation.ui.dialog);
+        final String all = SettingsSectionsHostTest.text(presentation.ui.dialog.getWindow().getDecorView());
+        // Zorro speaks the lead sentence of the provider statement and shows the rest under its heading: every sentence must be present.
+        for (int resource : new int[]{R.string.settings_section_provider_info, R.string.sharing_privacy_help, R.string.sharing_matching_help, R.string.sharing_roles_help})
+            for (String sentence : screen.getString(resource).split("\\n|(?<=\\.) ")) assertTrue(name + ": statement is in Info: '" + sentence + "' in '" + all + "'", all.contains(sentence));
+        TextView close = closeButton(screen); assertNotNull(close); close.performClick(); pump();
+        assertNull(name + ": Close leaves Info", presentation.ui.dialog);
     }
 
     @Test public void zorroSavedCompositionKeepsEditRestoreAndSurvivesRecreation() throws Exception {
@@ -620,14 +734,14 @@ public final class ActualSharingServersHostTest {
             layOut(screen, Math.round(411 * screen.getResources().getDisplayMetrics().density), Math.round(891 * screen.getResources().getDisplayMetrics().density));
             assertTrue("opening shows the form, never the saved composition", shown(screen, R.id.sharing_form_group) && !shown(screen, R.id.sharing_saved_group));
             type(screen, R.id.sharing_port, "4002"); click(screen, R.id.sharing_save);
-            await("save", () -> statusIs(screen, R.string.sharing_saved));
+            await("save", () -> statusText(screen).equals(savedText(screen)));
             assertSavedComposition("saved", screen, "transit.example.org:4002");
             // Recreation keeps the saved composition without writing or re-reading a different pair.
             controller = controller.recreate();
             final var again = controller.get();
             await("reload", () -> !statusIs(again, R.string.sharing_loading));
             assertSavedComposition("recreated", again, "transit.example.org:4002");
-            assertTrue(statusIs(again, R.string.sharing_saved));
+            assertEquals(savedText(again), statusText(again));
             assertEquals(4002, stored(application).fileRelay().port());
             // Edit returns to the same form and draft through the existing owners; nothing is saved by it.
             click(again, R.id.sharing_edit);
@@ -637,42 +751,34 @@ public final class ActualSharingServersHostTest {
             assertTrue("Restore is back in its form position", shown(again, R.id.sharing_restore) && isInside(again.findViewById(R.id.sharing_restore), again.findViewById(R.id.sharing_restore_home)));
             // Edit, change, Save again: the composition returns with the new pair.
             type(again, R.id.sharing_port, "4003"); click(again, R.id.sharing_save);
-            await("second save", () -> statusIs(again, R.string.sharing_saved));
+            await("second save", () -> statusText(again).equals(savedText(again)));
             assertSavedComposition("second", again, "transit.example.org:4003");
             // Restore from the saved composition uses the same gate/worker and shows the official pair composition.
             click(again, R.id.sharing_restore);
-            await("restore", () -> statusIs(again, R.string.sharing_saved) && shown(again, R.id.sharing_saved_group));
+            await("restore", () -> statusText(again).equals(savedText(again)) && shown(again, R.id.sharing_saved_group));
             assertEquals(SharingServerConfig.Mode.OFFICIAL, stored(application).mode());
             assertSavedComposition("restored", again, SharingServerConfig.official().fileRelay().authority());
         } finally { controller.pause().stop().destroy(); }
     }
 
-    @Test public void clearCustomCardHoldsItsRadioAndFieldsWithMutualExclusion() throws Exception {
-        final Application application = ApplicationProvider.getApplicationContext();
-        assertTrue(SharedPreferencesUtils.setAppLanguage(application, "en"));
-        RuntimeEnvironment.setQualifiers("en-w411dp-h891dp-port-notnight-xhdpi"); RuntimeEnvironment.setFontScale(1);
-        final var selected = Appearance.defaults().select(Appearance.Skin.CLEAR).mode(LIGHT);
-        assertTrue(SharedPreferencesUtils.updateAppearance(application, old -> selected));
-        prepare(application, Scene.CUSTOM);
-        final var controller = Robolectric.buildActivity(SharingServersActivity.class, new Intent(application, SharingServersActivity.class)); controller.setup();
-        try {
-            final SharingServersActivity screen = controller.get();
-            await("load", () -> !statusIs(screen, R.string.sharing_loading));
-            final View card = screen.findViewById(R.id.sharing_custom_card);
-            for (int id : new int[]{R.id.sharing_custom, R.id.sharing_mailbox_layout, R.id.sharing_host_layout, R.id.sharing_port_layout})
-                assertTrue("custom card holds " + id, isInside(screen.findViewById(id), card));
-            assertFalse("the official row is not inside the custom card", isInside(screen.findViewById(R.id.sharing_official), card));
-            assertEquals(R.id.sharing_custom, checkedMode(screen)); assertTrue(card.isActivated());
-            click(screen, R.id.sharing_official);
-            assertEquals(R.id.sharing_official, checkedMode(screen)); assertFalse(card.isActivated());
+    /** The mode is chosen through the visible selector in both skins; the Custom panel holds the original fields; choosing never writes. */
+    @Test public void customPanelHoldsTheFieldsAndTheVisibleSelectorKeepsMutualExclusion() throws Exception {
+        inBothSkins(Scene.CUSTOM, (skin, screen, application) -> {
+            final View panel = screen.findViewById(R.id.sharing_custom_card);
+            assertTrue("the Custom panel is shown for a Custom draft", shown(screen, R.id.sharing_custom_card)); assertTrue(panel.isActivated());
+            for (int id : concat(FIELDS, ERROR_ROWS)) assertTrue("the custom panel holds " + id, isInside(screen.findViewById(id), panel));
+            assertFalse("the backing mode radios are not offered as controls", shown(screen, R.id.sharing_custom) || shown(screen, R.id.sharing_official));
+            assertEquals(R.id.sharing_custom, checkedMode(screen));
+            choose(screen, false);
+            assertEquals(R.id.sharing_official, checkedMode(screen)); assertFalse(panel.isActivated());
             assertFalse("official fields are read only", screen.findViewById(R.id.sharing_mailbox).isEnabled());
             assertEquals(SharingServerConfig.OFFICIAL_MAILBOX, text(screen, R.id.sharing_mailbox));
-            click(screen, R.id.sharing_custom);
-            assertEquals(R.id.sharing_custom, checkedMode(screen)); assertTrue(card.isActivated());
+            choose(screen, true);
+            assertEquals(R.id.sharing_custom, checkedMode(screen)); assertTrue(panel.isActivated());
             assertTrue(screen.findViewById(R.id.sharing_mailbox).isEnabled());
             assertEquals("choosing modes never writes", SharingServerConfig.Mode.CUSTOM, stored(application).mode());
             assertEquals("transit.example.org", stored(application).fileRelay().host());
-        } finally { controller.pause().stop().destroy(); }
+        });
     }
 
     /** Opens the real Activity in one skin on a fresh record and hands it to the body (both skins, light, phone, en). */
@@ -695,18 +801,18 @@ public final class ActualSharingServersHostTest {
         }
     }
 
-    /** F1: real clicks Official -> Custom -> Save with no typing install CUSTOM (the candidate follows the clicked radio in both skins). */
-    @Test public void officialThenCustomClicksThenSaveInstallsCustomInBothSkins() throws Exception {
+    /** F1: the user chooses Official -> Custom through the visible selector, then Save installs CUSTOM with the values on screen. */
+    @Test public void officialThenCustomChosenThenSaveInstallsCustomInBothSkins() throws Exception {
         inBothSkins(Scene.OFFICIAL, (skin, screen, application) -> {
             assertEquals(skin, SharingServerConfig.Mode.OFFICIAL, stored(application).mode());
             assertEquals(skin, R.id.sharing_official, checkedMode(screen));
-            click(screen, R.id.sharing_custom);
-            assertEquals(skin + ": Custom is the one checked radio", R.id.sharing_custom, checkedMode(screen));
+            choose(screen, true);
+            assertEquals(skin + ": Custom is the one held mode", R.id.sharing_custom, checkedMode(screen));
             assertTrue(skin + ": fields are editable in Custom", screen.findViewById(R.id.sharing_mailbox).isEnabled());
             assertEquals(skin + ": the fields keep the official pair text the user sees", SharingServerConfig.OFFICIAL_MAILBOX, text(screen, R.id.sharing_mailbox));
             assertTrue(skin + ": Save is enabled", screen.findViewById(R.id.sharing_save).isEnabled());
             click(screen, R.id.sharing_save);
-            await("save", () -> statusIs(screen, R.string.sharing_saved));
+            await("save", () -> statusText(screen).equals(savedText(screen)));
             final SharingServerConfig installed = stored(application);
             assertEquals(skin + ": the installed mode is what the user chose", SharingServerConfig.Mode.CUSTOM, installed.mode());
             assertEquals(skin, SharingServerConfig.OFFICIAL_MAILBOX, installed.mailboxUrl());
@@ -716,80 +822,75 @@ public final class ActualSharingServersHostTest {
     }
 
     /** F1, from a stored Custom pair: Custom -> Official -> Custom (the user's last choice wins) and the reverse direction. */
-    @Test public void everyRadioClickOrderInstallsTheLastChosenMode() throws Exception {
+    @Test public void everyChosenOrderInstallsTheLastChosenMode() throws Exception {
         inBothSkins(Scene.CUSTOM, (skin, screen, application) -> {
-            click(screen, R.id.sharing_official);
-            click(screen, R.id.sharing_custom);
+            choose(screen, false);
+            choose(screen, true);
             assertEquals(skin, R.id.sharing_custom, checkedMode(screen));
             click(screen, R.id.sharing_save);
-            await("save custom", () -> statusIs(screen, R.string.sharing_saved));
+            await("save custom", () -> statusText(screen).equals(savedText(screen)));
             assertEquals(skin, SharingServerConfig.Mode.CUSTOM, stored(application).mode());
             if (zorro(screen)) click(screen, R.id.sharing_edit);
-            click(screen, R.id.sharing_official);
+            choose(screen, false);
             assertEquals(skin, R.id.sharing_official, checkedMode(screen));
             assertFalse(skin + ": official fields are read only", screen.findViewById(R.id.sharing_mailbox).isEnabled());
             assertTrue(skin, text(screen, R.id.sharing_effective).contains(SharingServerConfig.OFFICIAL_MAILBOX));
             click(screen, R.id.sharing_save);
-            await("save official", () -> statusIs(screen, R.string.sharing_saved));
+            await("save official", () -> statusText(screen).equals(savedText(screen)));
             assertEquals(skin, SharingServerConfig.Mode.OFFICIAL, stored(application).mode());
         });
     }
 
-    private static String officialAddressText(SharingServersActivity screen) {
-        return screen.getString(R.string.sharing_effective_pair, SharingServerConfig.OFFICIAL_MAILBOX,
-                SharingServerConfig.official().mailbox().authority(), SharingServerConfig.official().fileRelay().authority());
-    }
-    /** The official pair is its own visible, selectable text (never the radio label) with the full canonical values, in every mode and state. */
-    private static void assertOfficialAddresses(String name, SharingServersActivity screen) {
-        final TextView addresses = screen.findViewById(R.id.sharing_official_addresses);
-        assertTrue(name + ": official addresses are shown", shown(screen, R.id.sharing_official_addresses) && addresses.getWidth() > 0 && addresses.getHeight() > 0);
-        assertTrue(name + ": official addresses are selectable", addresses.isTextSelectable());
-        assertEquals(name + ": the full official values", officialAddressText(screen), addresses.getText().toString());
-        assertFalse(name + ": not part of the radio's name", ((TextView) screen.findViewById(R.id.sharing_official)).getText().toString().contains(SharingServerConfig.OFFICIAL_FILE_HOST));
-    }
-
-    /** F2: while Custom is chosen or the record could not be read, the official addresses remain visible and selectable, in both skins. */
-    @Test public void officialAddressesStayVisibleAndSelectableWhileCustomOrLoadFailed() throws Exception {
+    /** F2, in the approved composition: the official pair is its own selectable text while the draft is Official (also after a failed read the draft turns Custom); a Custom draft shows its own effective addresses. */
+    @Test public void officialAddressesStayVisibleAndSelectableWhileOfficialAndACustomDraftShowsItsOwn() throws Exception {
         for (Scene scene : new Scene[]{Scene.CUSTOM, Scene.LOAD_FAILED}) inBothSkins(scene, (skin, screen, application) -> {
             final String name = skin + "/" + scene;
             layOut(screen, Math.round(411 * screen.getResources().getDisplayMetrics().density), Math.round(891 * screen.getResources().getDisplayMetrics().density));
             assertEquals(name, R.id.sharing_custom, checkedMode(screen));
+            assertTrue(name + ": a Custom draft shows its effective addresses, not the official card", shown(screen, R.id.sharing_effective) && !shown(screen, R.id.sharing_official_addresses));
             final String typed = text(screen, R.id.sharing_mailbox);
+            choose(screen, false);
             assertOfficialAddresses(name, screen);
-            assertEquals(name + ": looking at the official pair keeps the draft and Custom", R.id.sharing_custom, checkedMode(screen));
-            assertEquals(name, typed, text(screen, R.id.sharing_mailbox));
             for (String value : new String[]{"wss://relay.magic-wormhole.io:443/v1", "relay.magic-wormhole.io:443", "transit.magic-wormhole.io:4001"})
                 assertTrue(name + ": shows " + value, text(screen, R.id.sharing_official_addresses).contains(value));
+            choose(screen, true);
+            assertEquals(name + ": back on Custom", R.id.sharing_custom, checkedMode(screen));
+            assertNotEquals(name + ": choosing Official replaced the draft with the official pair", typed, text(screen, R.id.sharing_mailbox));
+            assertEquals(name + ": the fields keep the official pair the user saw", SharingServerConfig.OFFICIAL_MAILBOX, text(screen, R.id.sharing_mailbox));
         });
     }
 
-    /** F3: Clear's two radios keep grouped single-choice semantics (2x1 single-selection collection, indexed rows, selected = checked); Zorro's real RadioGroup gives the same facts. */
-    @Test public void modeRadiosExposeOneSingleChoiceGroupInBothSkins() throws Exception {
+    /** F3: the visible selector is one single-choice collection (2x1, indexed rows, selected = checked) in both skins. */
+    @Test public void theVisibleSelectorIsOneSingleChoiceGroupInBothSkins() throws Exception {
         inBothSkins(Scene.CUSTOM, (skin, screen, application) -> {
-            final View group = screen.findViewById(R.id.sharing_mode_group) != null ? screen.findViewById(R.id.sharing_mode_group) : screen.findViewById(R.id.sharing_mode);
-            assertNotNull(skin, group);
-            assertTrue(skin + ": the group is part of the accessibility tree", group.isImportantForAccessibility());
             for (boolean customChosen : new boolean[]{true, false, true}) {
-                if (customChosen != (checkedMode(screen) == R.id.sharing_custom)) click(screen, customChosen ? R.id.sharing_custom : R.id.sharing_official);
+                screen.findViewById(R.id.sharing_selector).performClick(); pump();
+                final RadioGroup group = sheet(screen); assertNotNull(skin, group);
+                assertTrue(skin + ": the group is part of the accessibility tree", group.isImportantForAccessibility());
                 final var groupInfo = group.createAccessibilityNodeInfo();
                 assertEquals(skin, android.widget.RadioGroup.class.getName(), groupInfo.getClassName().toString());
                 assertNotNull(skin, groupInfo.getCollectionInfo());
                 assertEquals(skin + ": rows", 2, groupInfo.getCollectionInfo().getRowCount());
                 assertEquals(skin + ": columns", 1, groupInfo.getCollectionInfo().getColumnCount());
                 assertEquals(skin + ": single selection", android.view.accessibility.AccessibilityNodeInfo.CollectionInfo.SELECTION_MODE_SINGLE, groupInfo.getCollectionInfo().getSelectionMode());
-                int row = 0;
-                for (int id : new int[]{R.id.sharing_official, R.id.sharing_custom}) {
-                    final var info = screen.findViewById(id).createAccessibilityNodeInfo();
+                // The sheet holds the draft's row before anything is tapped.
+                final int draftRow = draftCustom(screen) ? 1 : 0;
+                for (int row = 0; row < 2; row++) {
+                    final var info = group.getChildAt(row).createAccessibilityNodeInfo();
                     assertNotNull(skin + ": row " + row, info.getCollectionItemInfo());
                     assertEquals(skin + ": row index", row, info.getCollectionItemInfo().getRowIndex());
                     assertEquals(skin + ": column index", 0, info.getCollectionItemInfo().getColumnIndex());
                     assertEquals(skin + ": row span", 1, info.getCollectionItemInfo().getRowSpan());
-                    assertEquals(skin + ": selected = checked", id == (customChosen ? R.id.sharing_custom : R.id.sharing_official), info.getCollectionItemInfo().isSelected());
-                    assertEquals(skin + ": checked", id == (customChosen ? R.id.sharing_custom : R.id.sharing_official), info.isChecked());
+                    assertEquals(skin + ": selected = the draft's row", row == draftRow, info.getCollectionItemInfo().isSelected());
+                    assertEquals(skin + ": checked = the draft's row", row == draftRow, info.isChecked());
                     final CharSequence radioName = info.getText() != null && info.getText().length() > 0 ? info.getText() : info.getContentDescription();
-                    assertTrue(skin + ": the radio keeps its own name", radioName != null && radioName.toString().startsWith(screen.getString(id == R.id.sharing_official ? R.string.sharing_official : R.string.sharing_custom)));
-                    row++;
+                    assertTrue(skin + ": the radio keeps its own name", radioName != null && radioName.toString().startsWith(screen.getString(row == 0 ? R.string.settings_section_official : R.string.settings_section_custom)));
                 }
+                // Tapping a row applies that choice and closes the sheet.
+                group.getChildAt(customChosen ? 1 : 0).performClick(); pump();
+                if (customChosen == (draftRow == 1)) { TextView close = closeButton(screen); assertNotNull(close); close.performClick(); pump(); }
+                assertNull(skin + ": the sheet is closed", presentation(screen).ui.dialog);
+                assertEquals(skin + ": the tapped row is the held mode", customChosen, draftCustom(screen));
             }
         });
     }
@@ -807,7 +908,7 @@ public final class ActualSharingServersHostTest {
             final var screen = controller.get();
             await("load", () -> !statusIs(screen, R.string.sharing_loading));
             type(screen, R.id.sharing_port, "4002"); click(screen, R.id.sharing_save);
-            await("save", () -> statusIs(screen, R.string.sharing_saved));
+            await("save", () -> statusText(screen).equals(savedText(screen)));
             assertTrue(SharedPreferencesUtils.setSharingServerConfig(application, SharingServerConfig.custom("wss://wormhole.example.org/v1", "transit.example.org", "4003"))); // another writer
             controller = controller.recreate();
             final var again = controller.get();
@@ -833,7 +934,7 @@ public final class ActualSharingServersHostTest {
             var screen = controller.get();
             await("load", () -> !statusIs(screen, R.string.sharing_loading));
             type(screen, R.id.sharing_port, "4002"); click(screen, R.id.sharing_save);
-            await("save", () -> statusIs(screen, R.string.sharing_saved));
+            await("save", () -> statusText(screen).equals(savedText(screen)));
             assertSavedComposition("saved", screen, "transit.example.org:4002");
             // The record becomes unreadable while the screen is away.
             Files.write(store(application).toPath(), "not a canonical sharing record".getBytes(StandardCharsets.US_ASCII));
@@ -841,8 +942,7 @@ public final class ActualSharingServersHostTest {
             final var again = controller.get();
             await("failed reload", () -> !statusIs(again, R.string.sharing_loading));
             layOut(again, Math.round(411 * again.getResources().getDisplayMetrics().density), Math.round(891 * again.getResources().getDisplayMetrics().density));
-            assertTrue("the current failure is shown", statusIs(again, R.string.sharing_load_failed));
-            assertEquals(again.getString(R.string.sharing_state_problem), kicker(again));
+            assertTrue("the current failure is shown", statusIs(again, R.string.sharing_load_failed) && statusShown(again));
             assertTrue("the form with the kept draft, not Saved", shown(again, R.id.sharing_form_group) && !shown(again, R.id.sharing_saved_group) && shown(again, R.id.sharing_status_panel));
             assertEquals("4002", text(again, R.id.sharing_port));
             assertEquals(R.id.sharing_custom, checkedMode(again));
@@ -851,20 +951,24 @@ public final class ActualSharingServersHostTest {
         } finally { controller.pause().stop().destroy(); }
     }
 
-    /** N3: Zorro does not repeat the top local-change note as a status; the information appears once. */
-    @Test public void zorroShowsTheLocalChangeNoteOnce() throws Exception {
+    /** N3: the approved short local-change note is on screen exactly once; the complete statement is in Info, once; neither is a status. */
+    @Test public void theLocalChangeNoteIsShownOnce() throws Exception {
         inBothSkins(Scene.OFFICIAL, (skin, screen, application) -> {
             layOut(screen, Math.round(411 * screen.getResources().getDisplayMetrics().density), Math.round(891 * screen.getResources().getDisplayMetrics().density));
             int copies = 0;
-            final List<View> all = new ArrayList<>(); collect(content(screen), all);
-            for (View v : all) if (v instanceof TextView tv && visible(v, content(screen)) && tv.getText().toString().equals(screen.getString(R.string.sharing_local_notice))) copies++;
+            for (View v : views(content(screen))) if (v instanceof TextView tv && visible(v, content(screen)) && tv.getText().toString().equals(screen.getString(R.string.settings_section_local))) copies++;
             assertEquals(skin + ": the local-change note is on screen exactly once", 1, copies);
             assertTrue(skin, statusIs(screen, R.string.sharing_local_notice));
+            assertFalse(skin + ": the note is not repeated as a status", statusShown(screen));
+            int statements = 0;
+            for (View v : views(content(screen))) if (v instanceof TextView tv && visible(v, content(screen)) && tv.getText().toString().equals(screen.getString(R.string.sharing_local_notice))) statements++;
+            assertEquals(skin + ": the complete statement is not on the page", 0, statements);
+            presentation(screen).info(); pump(); dialogLayout(presentation(screen).ui.dialog);
+            final String all = SettingsSectionsHostTest.text(presentation(screen).ui.dialog.getWindow().getDecorView());
+            assertEquals(skin + ": the complete statement is in Info once", 1, all.split(java.util.regex.Pattern.quote(screen.getString(R.string.sharing_local_notice)), -1).length - 1);
+            TextView close = closeButton(screen); assertNotNull(close); close.performClick(); pump();
+            assertNull(presentation(screen).ui.dialog);
         });
-    }
-    private static void collect(View view, List<View> out) {
-        out.add(view);
-        if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) collect(group.getChildAt(i), out);
     }
 
     /** N4: Clear's disabled Save keeps the design's check glyph for invalid input and the hourglass only for a pending step. */
@@ -875,8 +979,8 @@ public final class ActualSharingServersHostTest {
             assertFalse(screen.findViewById(R.id.sharing_save).isEnabled());
             assertSameDrawable("invalid input shows the check", R.drawable.b_ic_check, ((MaterialButton) screen.findViewById(R.id.sharing_save)).getIcon(), screen);
             type(screen, R.id.sharing_port, "4002");
-            held = SharingServerSaveGate.tryAcquire();
-            click(screen, R.id.sharing_official); // any observer-free draft change re-evaluates the controls
+            assertTrue("a valid draft enables Save", screen.findViewById(R.id.sharing_save).isEnabled());
+            held = SharingServerSaveGate.tryAcquire(); // a real lease held elsewhere: the gate's own observer re-evaluates the controls
             await("pending", () -> statusIs(screen, R.string.sharing_save_pending));
             assertSameDrawable("a pending step shows the hourglass", R.drawable.b_ic_hourglass, ((MaterialButton) screen.findViewById(R.id.sharing_save)).getIcon(), screen);
         });
@@ -901,7 +1005,7 @@ public final class ActualSharingServersHostTest {
             click(screen, R.id.sharing_save);
             await("the failed save", () -> statusIs(screen, R.string.sharing_save_failed));
         }, (name, screen, application) -> {
-            assertEquals(name, screen.getString(R.string.sharing_state_problem), kicker(screen));
+            assertTrue(name + ": the failure is shown by the status owner", statusShown(screen));
             assertEquals(name + ": the previous atomic record is still authority", 4001, stored(application).fileRelay().port());
             assertEquals(name + ": the draft stays for retry", "4002", text(screen, R.id.sharing_port));
             assertTrue(name + ": Save is available again", screen.findViewById(R.id.sharing_save).isEnabled());
@@ -913,6 +1017,7 @@ public final class ActualSharingServersHostTest {
     @Test public void aSaveHeldByAnotherInstanceDisablesSaveAndRestoreWithAReason() throws Exception {
         run(Scene.PENDING, new String[]{"en", "ru"}, new int[]{PHONE, COMPACT}, new Appearance.Mode[]{LIGHT, DARK}, screen -> { }, (name, screen, application) -> {
             assertTrue(name, statusIs(screen, R.string.sharing_save_pending));
+            assertTrue(name + ": the pending step is shown by the status owner", statusShown(screen));
             assertFalse(name, screen.findViewById(R.id.sharing_save).isEnabled());
             assertFalse(name, screen.findViewById(R.id.sharing_restore).isEnabled());
             assertEquals(name, screen.getString(R.string.sharing_save_reason_wait), text(screen, R.id.sharing_save_reason));
@@ -942,14 +1047,14 @@ public final class ActualSharingServersHostTest {
                 final var again = controller.get();
                 await("reload after recreate", () -> !statusIs(again, R.string.sharing_loading));
                 assertEquals(skinName, "wss://draft.example/v1", text(again, R.id.sharing_mailbox));
-                // Choosing Official swaps the draft to the official pair, Custom keeps the typed fields editable; neither saves.
-                click(again, R.id.sharing_official);
+                // Choosing Official swaps the draft to the official pair; Custom keeps the fields editable; neither saves.
+                choose(again, false);
                 assertEquals(skinName, SharingServerConfig.OFFICIAL_MAILBOX, text(again, R.id.sharing_mailbox));
                 assertFalse(skinName, again.findViewById(R.id.sharing_mailbox).isEnabled());
                 assertEquals(skinName, SharingServerConfig.Mode.CUSTOM, stored(application).mode());
                 // Restore official defaults goes through the same gate and installs the official pair.
                 click(again, R.id.sharing_restore);
-                await("restore", () -> statusIs(again, R.string.sharing_saved));
+                await("restore", () -> statusText(again).equals(savedText(again)));
                 assertEquals(skinName, SharingServerConfig.Mode.OFFICIAL, stored(application).mode());
                 // Back finishes the screen.
                 click(again, R.id.sharing_back);
@@ -965,7 +1070,7 @@ public final class ActualSharingServersHostTest {
         try {
             final SettingsActivity settings = controller.get();
             settings.findViewById(R.id.sharing_servers_open).performClick();
-            final Intent started = org.robolectric.Shadows.shadowOf(settings).getNextStartedActivity();
+            final Intent started = Shadows.shadowOf(settings).getNextStartedActivity();
             assertNotNull(started);
             assertEquals(new ComponentName(settings, SharingServersActivity.class), started.getComponent());
         } finally { controller.pause().stop().destroy(); }
@@ -1016,13 +1121,16 @@ public final class ActualSharingServersHostTest {
     }
     @Test public void validLongAddressesInZorroSavedCompositionAreNeverClipped() throws Exception {
         run(Scene.SAVED, "saved-longhost", new String[]{"en", "ru"}, new int[]{PHONE, FONT200, COMPACT, WIDE, WIDE200}, new Appearance.Mode[]{LIGHT, DARK}, screen -> {
-            typeLong(screen); click(screen, R.id.sharing_save); await("the real atomic save", () -> statusIs(screen, R.string.sharing_saved));
+            typeLong(screen); click(screen, R.id.sharing_save); await("the real atomic save", () -> statusText(screen).equals(savedText(screen)));
         }, (name, screen, application) -> {
             assertEquals(name, 4001, stored(application).fileRelay().port());
             assertEquals(name, LABEL63 + ".example.org", stored(application).fileRelay().host());
-            if (!zorro(screen)) return;
+            if (!zorro(screen)) {
+                assertTrue(name + ": Clear keeps the draft's long values on screen", shown(screen, R.id.sharing_effective) && text(screen, R.id.sharing_effective).contains(LABEL63 + ".example.org:4001"));
+                return;
+            }
             assertTrue(name, shown(screen, R.id.sharing_saved_group));
-            for (int id : new int[]{R.id.sharing_saved_mailbox, R.id.sharing_saved_mailbox_host, R.id.sharing_saved_relay}) {
+            for (int id : SAVED_VALUES) {
                 final TextView value = screen.findViewById(id);
                 assertTrue(name + ": " + id(screen, value) + " has no clipped or lost characters " + clipped(value), clipped(value).isEmpty());
                 assertEquals(name + ": " + id(screen, value), 0, inkBeyond(value));
@@ -1035,17 +1143,17 @@ public final class ActualSharingServersHostTest {
     /** Canonical bytes, partial selection, Copy, Share, process-text and accessibility are unchanged when the fallback is in use. */
     @Test public void longAddressFallbackKeepsCanonicalBytesAndPartialSelection() throws Exception {
         run(Scene.SAVED, "saved-longhost-b", new String[]{"en"}, new int[]{COMPACT, PHONE}, new Appearance.Mode[]{LIGHT}, screen -> {
-            typeLong(screen); click(screen, R.id.sharing_save); await("the real atomic save", () -> statusIs(screen, R.string.sharing_saved));
+            typeLong(screen); click(screen, R.id.sharing_save); await("the real atomic save", () -> statusText(screen).equals(savedText(screen)));
         }, (name, screen, application) -> {
             final SharingServerConfig config = stored(application);
-            assertExternalBytes(name + " official", application, screen.findViewById(R.id.sharing_official_addresses), officialAddressText(screen));
             if (zorro(screen)) {
+                assertTrue(name + ": the case is real, a legal piece is wider than the box", oversizePieces(screen.findViewById(R.id.sharing_saved_mailbox)) >= 1);
                 assertExternalBytes(name + " saved mailbox", application, screen.findViewById(R.id.sharing_saved_mailbox), config.mailboxUrl(), 1);
                 assertExternalBytes(name + " saved host", application, screen.findViewById(R.id.sharing_saved_mailbox_host), config.mailbox().authority(), 1);
                 assertExternalBytes(name + " saved relay", application, screen.findViewById(R.id.sharing_saved_relay), config.fileRelay().authority(), 1);
             } else {
-                assertExternalBytes(name + " effective", application, screen.findViewById(R.id.sharing_effective),
-                        screen.getString(R.string.sharing_effective_pair, config.mailboxUrl(), config.mailbox().authority(), config.fileRelay().authority()), 1);
+                assertTrue(name + ": the case is real, a legal piece is wider than the box", oversizePieces(screen.findViewById(R.id.sharing_effective)) >= 1);
+                assertExternalBytes(name + " effective", application, screen.findViewById(R.id.sharing_effective), pairText(screen, config), 1);
             }
         });
     }
@@ -1053,7 +1161,7 @@ public final class ActualSharingServersHostTest {
     // ---- R2: the original app's input limits, IME and state attributes ----
     @Test public void fieldsKeepTheOriginalLimitsExtractUiSaveStateAndLineCounts() throws Exception {
         inBothSkins(Scene.CUSTOM, (skin, screen, application) -> {
-            final int[] ids = {R.id.sharing_mailbox, R.id.sharing_host, R.id.sharing_port};
+            final int[] ids = FIELDS;
             final int[] limits = {2050, 257, 2050};
             final android.util.SparseArray<android.os.Parcelable> saved = new android.util.SparseArray<>();
             screen.getWindow().getDecorView().saveHierarchyState(saved);
@@ -1106,6 +1214,9 @@ public final class ActualSharingServersHostTest {
                 assertEquals(what + ": still editable at the end", longer + "x", field.getText().toString());
                 // Back to one line when the value is short again.
                 field.setText("a.example"); pump(); layOut(screen, w, h);
+                // A line-count decrease must not drop the field below the composition's minimum: Material's retired field
+                // container restores its original zero minimum on that path, and the screen re-applies its own afterwards.
+                if (!zorro(screen)) assertEquals(what + ": keeps its minimum height after shrinking", Math.round(60 * screen.getResources().getDisplayMetrics().density), field.getMinimumHeight());
                 assertEquals(what + ": shrinks back to one line", 1, field.getLayout().getLineCount()); assertEquals(what + ": and to the single-line height", oneLine, field.getHeight());
                 // The bound itself: the longest value the field accepts is whole in the layout and the box stops at the 4-line cap.
                 final String capped = i == 0 ? "wss://" + "a".repeat(limits[i] - 6) : "b".repeat(limits[i]);
@@ -1136,8 +1247,9 @@ public final class ActualSharingServersHostTest {
             type(screen, R.id.sharing_port, "99999");
             assertEquals(skin + ": an invalid draft replaces it with the instruction", screen.getString(R.string.sharing_invalid_pair), effective.getText().toString());
             assertEquals(skin + ": the region survives", View.ACCESSIBILITY_LIVE_REGION_POLITE, effective.getAccessibilityLiveRegion());
-            click(screen, R.id.sharing_official);
-            assertTrue(skin + ": changing mode shows the official addresses", effective.getText().toString().contains(SharingServerConfig.OFFICIAL_MAILBOX));
+            choose(screen, false);
+            assertTrue(skin + ": the official pair is shown", text(screen, R.id.sharing_official_addresses).contains(SharingServerConfig.OFFICIAL_MAILBOX));
+            assertFalse(skin + ": the draft's effective panel is hidden for an Official draft", shown(screen, R.id.sharing_effective));
             assertEquals(skin + ": a changed property reaches the node", View.ACCESSIBILITY_LIVE_REGION_POLITE, effective.getAccessibilityLiveRegion());
         });
     }
@@ -1193,7 +1305,7 @@ public final class ActualSharingServersHostTest {
         return clip == null ? null : clip.getItemAt(0).getText().toString();
     }
     private static void assertExternalBytes(String name, Application application, TextView tv, String expected) throws Exception {
-        assertExternalBytes(name, application, tv, expected, 2);
+        assertExternalBytes(name, application, tv, expected, 0);
     }
     private static void assertExternalBytes(String name, Application application, TextView tv, String expected, int minPieces) throws Exception {
         final ClipboardManager clipboard = (ClipboardManager) application.getSystemService(Context.CLIPBOARD_SERVICE);
@@ -1260,13 +1372,18 @@ public final class ActualSharingServersHostTest {
     @Test public void addressTextLeavesTheViewByteExactThroughCopyShareProcessTextAccessibilityAndSelection() throws Exception {
         inBothSkins(Scene.CUSTOM, (skin, screen, application) -> {
             layOut(screen, Math.round(411 * screen.getResources().getDisplayMetrics().density), Math.round(891 * screen.getResources().getDisplayMetrics().density));
+            // Official first: the official card is shown while the draft is Official.
+            choose(screen, false);
+            assertExternalBytes(skin + " official", application, screen.findViewById(R.id.sharing_official_addresses), pairText(screen, SharingServerConfig.official()));
+            // Then the Custom draft the user types.
+            choose(screen, true);
+            type(screen, R.id.sharing_mailbox, "wss://wormhole.example.org/v1"); type(screen, R.id.sharing_host, "transit.example.org"); type(screen, R.id.sharing_port, "4001");
             final SharingServerConfig custom = SharingServerConfig.custom("wss://wormhole.example.org/v1", "transit.example.org", "4001");
-            assertExternalBytes(skin + " official", application, screen.findViewById(R.id.sharing_official_addresses), officialAddressText(screen));
-            assertExternalBytes(skin + " effective", application, screen.findViewById(R.id.sharing_effective),
-                    screen.getString(R.string.sharing_effective_pair, custom.mailboxUrl(), custom.mailbox().authority(), custom.fileRelay().authority()));
+            layOut(screen, Math.round(411 * screen.getResources().getDisplayMetrics().density), Math.round(891 * screen.getResources().getDisplayMetrics().density));
+            assertExternalBytes(skin + " effective", application, screen.findViewById(R.id.sharing_effective), pairText(screen, custom));
             if (zorro(screen)) {
                 click(screen, R.id.sharing_save);
-                await("the real atomic save", () -> statusIs(screen, R.string.sharing_saved));
+                await("the real atomic save", () -> statusText(screen).equals(savedText(screen)));
                 layOut(screen, Math.round(411 * screen.getResources().getDisplayMetrics().density), Math.round(891 * screen.getResources().getDisplayMetrics().density));
                 assertExternalBytes(skin + " saved mailbox", application, screen.findViewById(R.id.sharing_saved_mailbox), custom.mailboxUrl());
                 assertExternalBytes(skin + " saved host", application, screen.findViewById(R.id.sharing_saved_mailbox_host), custom.mailbox().authority());
@@ -1275,8 +1392,10 @@ public final class ActualSharingServersHostTest {
         });
     }
 
-    @Test public void clearHintsAreDrawnWholeExpandedAndCollapsed() throws Exception {
+    /** The former floating hints are retired: Clear now names each original field with a shown label above it, whole, in every locale and profile, for empty and filled fields. */
+    @Test public void clearFieldLabelsAreDrawnWholeForEmptyAndFilledFields() throws Exception {
         final Application application = ApplicationProvider.getApplicationContext();
+        final int[] words = {R.string.settings_section_wss, R.string.settings_section_host, R.string.settings_section_port};
         for (String locale : LOCALES) {
             assertTrue(SharedPreferencesUtils.setAppLanguage(application, locale));
             for (int p : new int[]{PHONE, FONT200, COMPACT, WIDE, WIDE200}) {
@@ -1291,49 +1410,27 @@ public final class ActualSharingServersHostTest {
                     await("load", () -> !statusIs(screen, R.string.sharing_loading));
                     final float density = screen.getResources().getDisplayMetrics().density;
                     final int w = Math.round(PROFILES[p][0] * density), h = Math.round(PROFILES[p][1] * density);
-                    for (int boxId : new int[]{R.id.sharing_mailbox_layout, R.id.sharing_host_layout, R.id.sharing_port_layout}) {
-                        final TextInputLayout box = screen.findViewById(boxId);
-                        box.setHintAnimationEnabled(false); // test-only: jump to the final state instead of the animation frame
-                    }
-                    for (boolean expanded : new boolean[]{false, true}) {
-                        if (expanded) { type(screen, R.id.sharing_mailbox, ""); type(screen, R.id.sharing_host, ""); type(screen, R.id.sharing_port, ""); }
+                    for (boolean filled : new boolean[]{false, true}) {
+                        if (filled) { type(screen, R.id.sharing_mailbox, "wss://relay.example/v1"); type(screen, R.id.sharing_host, "file.example"); type(screen, R.id.sharing_port, "4001"); }
+                        else for (int id : FIELDS) type(screen, id, "");
                         layOut(screen, w, 0); // measured tall: every field is laid out, nothing depends on the scroll position
-                        for (int boxId : new int[]{R.id.sharing_mailbox_layout, R.id.sharing_host_layout, R.id.sharing_port_layout})
-                            assertHintWhole(locale + "-" + PROFILE_NAMES[p] + (expanded ? "-expanded " : "-collapsed "), (TextInputLayout) screen.findViewById(boxId), expanded);
+                        for (int i = 0; i < FIELDS.length; i++) {
+                            final TextView label = screen.findViewById(LABELS[i]);
+                            final String what = locale + "-" + PROFILE_NAMES[p] + (filled ? "-filled " : "-empty ") + i;
+                            assertTrue(what + ": the label is shown above its field", shown(screen, LABELS[i]) && label.getBottom() <= screen.findViewById(FIELDS[i]).getTop());
+                            assertEquals(what + ": the approved label", screen.getString(words[i]), label.getText().toString());
+                            assertEquals(what + ": the label names its field for accessibility", FIELDS[i], label.getLabelFor());
+                            assertTrue(what + ": wraps instead of being cut", label.getEllipsize() == null && label.getMaxLines() > 1);
+                            final Layout layout = label.getLayout();
+                            for (int line = 0; line < layout.getLineCount(); line++) assertEquals(what + ": no ellipsis on line " + line, 0, layout.getEllipsisCount(line));
+                            assertEquals(what + ": every character is laid out", label.length(), layout.getLineEnd(layout.getLineCount() - 1));
+                            assertTrue(what + ": the label is not clipped vertically", layout.getHeight() + label.getCompoundPaddingTop() + label.getCompoundPaddingBottom() <= label.getHeight() + 1);
+                        }
                     }
                     layOut(screen, w, h);
                 } finally { controller.pause().stop().destroy(); }
             }
         }
-    }
-    private static Field field(Class<?> type, String name) throws Exception { final Field f = type.getDeclaredField(name); f.setAccessible(true); return f; }
-    private static void assertHintWhole(String name, TextInputLayout box, boolean expanded) throws Exception {
-        final Object helper = field(TextInputLayout.class, "collapsingTextHelper").get(box);
-        final Class<?> type = helper.getClass();
-        final Rect bounds = (Rect) field(type, expanded ? "expandedBounds" : "collapsedBounds").get(helper);
-        final float size = (float) type.getMethod(expanded ? "getExpandedTextSize" : "getCollapsedTextSize").invoke(helper);
-        final Typeface face = (Typeface) type.getMethod(expanded ? "getExpandedTypeface" : "getCollapsedTypeface").invoke(helper);
-        final CharSequence hint = box.getHint();
-        assertTrue(name + ": the hint exists", hint != null && hint.length() > 0);
-        assertEquals(name + ": the box is in the state under test", expanded, (boolean) (Boolean) isExpanded(box));
-        final TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        paint.setTextSize(size); if (face != null) paint.setTypeface(face);
-        assertTrue(name + ": hint bounds are measured (" + bounds + ")", bounds.width() > 0);
-        if (expanded) {
-            final StaticLayout layout = StaticLayout.Builder.obtain(hint, 0, hint.length(), paint, bounds.width()).build();
-            final int drawn = (int) type.getMethod("getExpandedLineCount").invoke(helper);
-            assertTrue(name + ": '" + hint + "' needs " + layout.getLineCount() + " lines but at most " + box.getHintMaxLines() + " are drawn", layout.getLineCount() <= box.getHintMaxLines());
-            assertEquals(name + ": every line of '" + hint + "' is drawn (no ellipsis)", layout.getLineCount(), drawn);
-        } else {
-            assertTrue(name + ": '" + hint + "' (" + paint.measureText(hint, 0, hint.length()) + "px) fits its collapsed width " + bounds.width() + "px without ellipsis",
-                    paint.measureText(hint, 0, hint.length()) <= bounds.width());
-        }
-        synchronized (METRICS) { METRICS.add(name + "hint '" + hint + "' bounds=" + bounds.width() + "px size=" + size); }
-    }
-    private static Object isExpanded(TextInputLayout box) throws Exception {
-        final java.lang.reflect.Method method = TextInputLayout.class.getDeclaredMethod("isHintExpanded");
-        method.setAccessible(true);
-        return method.invoke(box);
     }
 
     @Test public void intermediateAndShortWindowsKeepDraftAndFullCommands() throws Exception {

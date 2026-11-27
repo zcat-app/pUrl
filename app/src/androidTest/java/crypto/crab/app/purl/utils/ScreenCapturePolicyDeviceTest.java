@@ -1,5 +1,9 @@
 package crypto.crab.app.purl.utils;
 
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.*;
 
 import android.app.Activity;
@@ -157,8 +161,9 @@ public class ScreenCapturePolicyDeviceTest {
         BoundedActivityAction.onActivity(settings, activity -> {
             assertFalse(activity.isDestroyed()); assertFalse(activity.isFinishing());
             assertTrue(registered(activity.getWindow()));
-            activity.findViewById(R.id.screen_capture_switch).performClick();
         });
+        onView(withId(R.id.settings_protection_open)).perform(scrollTo(), click());
+        onView(withId(R.id.screen_capture_switch)).perform(scrollTo(), click());
         await(() -> read(settings, activity -> !ScreenCapturePolicy.isPending()), "Actual Settings save settles");
         assertFalse(SharedPreferencesUtils.isAppProtectScreenContent(context));
         assertFalse(read(editor, activity -> secure(activity.getWindow())));
@@ -296,6 +301,16 @@ public class ScreenCapturePolicyDeviceTest {
                 return activity.hasWindowFocus() && field.isShown() && field.isFocused()
                         && field.getLayout() != null && field.getLayout().getText().toString().equals(field.getText().toString());
             }), "Actual focused editor text layout ready for native selection");
+            final var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+            final var editorFocus = automation.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+            assertNotNull("The real editor holds input focus", editorFocus);
+            final int editorWindow;
+            try {
+                assertEquals(context.getPackageName(), String.valueOf(editorFocus.getPackageName()));
+                assertTrue("Original editor owns the focused accessibility window",
+                        String.valueOf(editorFocus.getViewIdResourceName()).endsWith(":id/original_url"));
+                editorWindow = editorFocus.getWindowId();
+            } finally { editorFocus.recycle(); }
             final float[] point = read(scenario, activity -> {
                 final EditText field = activity.findViewById(R.id.original_url);
                 assertTrue(field.isShown()); assertTrue(field.isFocused());
@@ -316,20 +331,28 @@ public class ScreenCapturePolicyDeviceTest {
                 final EditText field = activity.findViewById(R.id.original_url);
                 return field.isInTouchMode() && field.getSelectionEnd() > field.getSelectionStart();
             }), "Actual touch selects native editor text");
-            await(() -> ScreenCapturePixelProbe.exactTextBounds(context, "Paste") != null, "Actual selection/paste menu shown");
-            final android.graphics.Rect bounds = ScreenCapturePixelProbe.exactTextBounds(context, "Paste");
+            final var measured = new AtomicReference<ScreenCapturePixelProbe.WindowLabel>();
+            await(() -> {
+                measured.set(ScreenCapturePixelProbe.exactPopupTextBounds(context, "Paste", editorWindow));
+                return measured.get() != null;
+            }, "The real selection toolbar exposes Paste in a separate window");
+            final var paste = measured.get();
+            final var bounds = paste.bounds();
             final Bitmap off = ScreenCapturePixelProbe.capture(context, "selection-off");
             try {
                 final Bitmap positive = ScreenCapturePixelProbe.capture(context, "selection-off-positive");
                 try { assertTrue(ScreenCapturePixelProbe.survivingTextEdges(off, positive, bounds) > .9); }
                 finally { if (positive != null) positive.recycle(); }
                 set(true, scenario);
-                assertNotNull("Accessibility menu remains reachable under protection", ScreenCapturePixelProbe.exactTextBounds(context, "Paste"));
+                await(() -> paste.equals(ScreenCapturePixelProbe.exactPopupTextBounds(context, "Paste", editorWindow)),
+                        "The original toolbar label remains accessible at the measured bounds under protection");
                 ScreenCapturePixelProbe.awaitMatch(context, "selection-on", off, bounds, false);
+                assertEquals(paste, ScreenCapturePixelProbe.exactPopupTextBounds(context, "Paste", editorWindow));
                 assertEquals("https://example.invalid/P050_PRIVATE_SELECTION", read(scenario,
                         activity -> ((EditText) activity.findViewById(R.id.original_url)).getText().toString()));
                 set(false, scenario);
                 ScreenCapturePixelProbe.awaitMatch(context, "selection-off-restored", off, bounds, true);
+                assertEquals(paste, ScreenCapturePixelProbe.exactPopupTextBounds(context, "Paste", editorWindow));
             } finally {
                 if (off != null) off.recycle();
                 BoundedActivityAction.onActivity(scenario, this::restoreClipboard);
@@ -350,12 +373,13 @@ public class ScreenCapturePolicyDeviceTest {
         for (String language : new String[]{"en", "cs", "es", "ru"}) {
             SharedPreferencesUtils.setAppLanguage(context, language);
             final var scenario = launch(SettingsActivity.class);
+            onView(withId(R.id.settings_protection_open)).perform(scrollTo(), click());
             final File file = new File(context.getFilesDir(), SharedPreferencesUtils.APP_PROTECT_SCREEN_CONTENT);
             final long modified = file.lastModified();
             BoundedActivityAction.onActivity(scenario, activity -> {
                 final CompoundButton control = activity.findViewById(R.id.screen_capture_switch);
-                assertNotNull(AppearanceTestViews.exactVisibleText(activity, R.string.screen_capture_title));
-                assertEquals(activity.getString(R.string.screen_capture_title), control.getText().length() == 0
+                assertNotNull(AppearanceTestViews.exactVisibleText(activity, R.string.settings_section_protect_content));
+                assertEquals(activity.getString(R.string.settings_section_protect_content), control.getText().length() == 0
                         ? String.valueOf(control.getContentDescription()) : control.getText().toString());
                 assertTrue(control.isChecked()); assertTrue(control.isEnabled());
                 assertTrue(control.getHeight() >= 48 * activity.getResources().getDisplayMetrics().density);

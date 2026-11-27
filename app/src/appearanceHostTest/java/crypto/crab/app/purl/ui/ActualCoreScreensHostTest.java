@@ -152,38 +152,12 @@ public final class ActualCoreScreensHostTest {
         return bottom;
     }
     /**
-     * Clear's large-text Settings (K2, the B template): at 200% the decorative icon tiles are dropped and each title gets the row beside its
-     * switch; at ordinary text the tiles stay. Every title, description, switch and Details link stays present either way.
+     * Settings keeps every entry, title, short line and switch at every text size. The check follows the approved P-065 composition
+     * (focused pages and section widgets; Clear's decorative setting tiles and inline Details labels are retired) and lives in the
+     * Settings host source group, which this opt-in includes: {@link SettingsPagesCoverage#assertSettingsRows}.
      */
-    private static void assertSettingsRows(AppearanceActivity activity, View content, Appearance.Skin skin, String locale, int profile) {
-        final String name = skin + "-" + locale + "-" + profile;
-        final boolean large = profile == 1 || profile == 3 || profile == 5;
-        for (final int id : new int[]{R.id.tor_switch, R.id.js_switch, R.id.safe_browsing_switch, R.id.screen_capture_switch}) assertNotNull(name, activity.findViewById(id));
-        if (skin != Appearance.Skin.CLEAR) {
-            assertTrue(name + ": Zorro Settings has no Clear icon tiles", tiles(content, View.GONE) == 0);
-            return;
-        }
-        assertEquals(name + ": icon tiles are gone at large text, kept otherwise", large ? 11 : 0, tiles(content, View.GONE));
-        assertEquals(name + ": tiles drawn at ordinary text", large ? 0 : 11, tiles(content, View.VISIBLE));
-        final View title = findText(content, activity.getString(R.string.settings_tor_title));
-        assertNotNull(name, title);
-        if (large) assertTrue(name + ": the title column uses the row (" + title.getWidth() + " of " + content.getWidth() + "px)", title.getWidth() >= content.getWidth() * 0.55f);
-        final View more = activity.findViewById(R.id.tor_switch_more);
-        assertNotNull(name + ": Details label stays", more);
-        assertSame(name + ": the Details label sits in the same text column as the title, so it follows the tiles", title.getParent(), more.getParent());
-    }
-    private static int tiles(View view, int visibility) {
-        int count = "b_row_icon".equals(view.getTag()) && view.getVisibility() == visibility ? 1 : 0;
-        if (view instanceof android.view.ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) count += tiles(group.getChildAt(i), visibility);
-        return count;
-    }
-    private static View findText(View view, String text) {
-        if (view instanceof android.widget.TextView t && t.getText().toString().equals(text)) return view;
-        if (view instanceof android.view.ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) {
-            final View found = findText(group.getChildAt(i), text);
-            if (found != null) return found;
-        }
-        return null;
+    private static void assertSettingsRows(AppearanceActivity activity, View content, Appearance.Skin skin, String locale, int profile) throws Exception {
+        SettingsPagesCoverage.assertSettingsRows(activity, content, skin, locale, profile);
     }
     /**
      * The cleaned link is what Copy/Share/Save/Open act on: its label and first line must stay on screen above the Zorro

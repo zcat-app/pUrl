@@ -1,0 +1,11 @@
+// P-065 disposable debug package. Never use this init script for distribution.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        if (project.providers.gradleProperty('purlSharingServers').getOrElse('false') != 'true') {
+            throw new GradleException('P-065 sharing init script requires -PpurlSharingServers=true')
+        }
+        project.plugins.withId('com.android.application') {
+            project.android.buildTypes.debug.applicationIdSuffix = '.sharingservers'
+        }
+    }
+}

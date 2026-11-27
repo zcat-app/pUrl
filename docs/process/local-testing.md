@@ -576,6 +576,43 @@ Stop the emulator before independent review. The runner does so automatically,
 including failed test commands, and never uses a broad process-name kill. This
 workflow supplements the verification requirements in [workflow.md](workflow.md).
 
+## P-065 Settings device checks
+
+Run `scripts/test-p065-matrix.sh A` for the API 36 Sharing servers baseline and
+the narrow Screen protection smoke. `scripts/test-p065-matrix.sh B` runs the
+other approved API 30 and 36 cells. Add `--list` after the stage to print its
+cells. To resume Stage B from a failed cell, set `PURL_P065_RESUME_AT` to its
+`SDK/mode/case`, such as `30/sharing-servers/large-landscape`.
+To repeat one cell, select the existing owned AVD with `ANDROID_AVD_HOME`
+and `PURL_TEST_AVD` and use the matching `PURL_P065_SDK` and `PURL_P065_CASE`.
+
+| Runner mode | `PURL_P065_CASE` |
+| --- | --- |
+| `--sharing-servers` | `baseline`, `large-portrait`, `large-landscape` |
+| `--screen-capture` | `narrow1`, `narrow2`, `landscape2`, `wide2`, `supplemental`, `policy`, `restart-true`, `restart-false` |
+
+Each cell builds a debug-only package and test APK, then clean-builds the ordinary
+debug APK and checks its manifest and DEX for diagnostic exclusion. Tests run
+offline on a read-only guest after the normal resource and input-health checks.
+The runner measures SDK, ABI and page size, records the APK hashes and actual
+display settings, and saves raw instrumentation output with XML for each exact
+complete selection. Failures and skips fail the cell. Restart cases use one fresh installation for
+the cold check and both separately invoked phases. The runner force-stops the
+target before phase two, which checks the original PID and persisted bytes.
+The guest restores its display settings and uninstalls the disposable packages
+before shutdown.
+
+The installed TalkBack check uses the same `--sharing-servers` mode with
+`PURL_P065_CASE=talkback` and `PURL_P065_SDK=36`. It requires TalkBack to be
+installed in the owned guest and records its version. The instrumentation
+enables the service temporarily and uses stable native accessibility focus to
+target each node and real emulator touchscreen double taps to activate it.
+The P-065 ticket records the separate direct touch-exploration observation on
+the same app APK. The host maps
+screen positions to the owned touchscreen's reported absolute axes and records
+the acknowledged gestures in both coordinate systems. The instrumentation
+restores the service settings before the disposable guest shuts down.
+
 ## Opt-in viewer comparison lab
 
 `scripts/test-local.sh --viewer-lab` includes the separate module with

@@ -100,9 +100,16 @@ public abstract class AppearanceActivity extends AppCompatActivity {
         SESSION.detach(this, isChangingConfigurations());
         super.onDestroy();
     }
-    private void refreshAppearanceNotice() {
-        if (pendingNotice != null) pendingNotice.setVisibility(SESSION.pending(
-                SharedPreferencesUtils.getAppearance(this), systemDark) ? View.VISIBLE : View.GONE);
+    protected boolean usesGlobalAppearanceNotice() {
+        return true;
+    }
+
+    protected final void refreshAppearanceNotice() {
+        if (pendingNotice != null) {
+            boolean show = usesGlobalAppearanceNotice()
+                    && SESSION.pending(SharedPreferencesUtils.getAppearance(this), systemDark);
+            pendingNotice.setVisibility(show ? View.VISIBLE : View.GONE);
+        }
     }
 
     @Override public void setContentView(int layout) {

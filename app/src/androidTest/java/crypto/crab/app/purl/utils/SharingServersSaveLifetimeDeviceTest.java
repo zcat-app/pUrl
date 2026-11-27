@@ -53,7 +53,7 @@ public class SharingServersSaveLifetimeDeviceTest {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(context.getPackageName().endsWith(".sharingservers"));
         final var sdk = InstrumentationRegistry.getArguments().getString("purlSharingSdk", "");
-        assertTrue(sdk.equals("26") || sdk.equals("36")); assertEquals(Integer.parseInt(sdk), Build.VERSION.SDK_INT);
+        assertTrue("Only the API 30 minimum and the API 36 current cell are admitted", sdk.equals("30") || sdk.equals("36")); assertEquals(Integer.parseInt(sdk), Build.VERSION.SDK_INT);
         assertEquals("x86_64", Build.SUPPORTED_64_BIT_ABIS[0]); assertEquals(4096, Os.sysconf(OsConstants._SC_PAGESIZE));
     }
     @Test public void explicitQueuedSaveCompletesAfterRecreationWithoutDestroyedCallbackOrReplay() throws Exception {
@@ -75,7 +75,7 @@ public class SharingServersSaveLifetimeDeviceTest {
                 BoundedActivityAction.onActivity(first, activity -> {
                     executor((SharingServersActivity) activity).shutdown();
                     assertTrue(activity.findViewById(R.id.sharing_save).performClick());
-                    assertEquals(activity.getString(R.string.sharing_save_failed), ((TextView) activity.findViewById(R.id.sharing_status)).getText().toString());
+                    assertEquals(activity.getString(R.string.sharing_save_failed), SharingServersDeviceTest.statusText(activity));
                     assertFalse(SharingServerSaveGate.isBusy());
                 });
                 assertArrayEquals(before, Files.readAllBytes(authority.toPath()));
@@ -90,7 +90,8 @@ public class SharingServersSaveLifetimeDeviceTest {
                     ((EditText) activity.findViewById(R.id.sharing_port)).setText("5001");
                     assertTrue(activity.findViewById(R.id.sharing_save).performClick());
                 });
-                await(() -> read(next, activity -> ((TextView) activity.findViewById(R.id.sharing_status)).getText().toString()).equals(context.getString(R.string.sharing_saved)), "Actual successor save");
+                // Each skin shows its own Saved text: Zorro's saved composition, or Clear's short result under its Saved heading.
+                await(() -> read(next, SharingServersDeviceTest::statusText).equals(SharingServersDeviceTest.displayedSavedText(read(next, Function.identity()))), "Actual successor save");
                 assertEquals("after-refusal.example:5001", SharedPreferencesUtils.getSharingServerConfig(context).fileRelay().authority());
                 final var savedScreen = read(next, activity -> (SharingServersActivity) activity);
                 executor(savedScreen).submit(() -> { }).get(5, TimeUnit.SECONDS);
@@ -184,7 +185,7 @@ public class SharingServersSaveLifetimeDeviceTest {
                 assertTrue(activity.findViewById(R.id.sharing_save).performClick());
                 assertTrue(activity.findViewById(R.id.sharing_restore).performClick());
                 assertEquals("Busy Restore must not replace the edited draft", "wss://newer.example/v1", mailbox.getText().toString());
-                assertEquals(activity.getString(R.string.sharing_save_pending), ((TextView) activity.findViewById(R.id.sharing_status)).getText().toString());
+                assertEquals(activity.getString(R.string.sharing_save_pending), SharingServersDeviceTest.statusText(activity));
             });
             assertArrayEquals("No B or Restore admitted while A is held", before, Files.readAllBytes(authority.toPath()));
             await(() -> main(old.get()::isDestroyed), "Actual old Activity destruction before release");
@@ -210,8 +211,8 @@ public class SharingServersSaveLifetimeDeviceTest {
             assertEquals(old.get().getString(R.string.sharing_saving), main(() -> oldStatus.get().getText().toString()));
             BoundedActivityAction.onActivity(successor, activity -> { assertTrue(activity.findViewById(R.id.sharing_save).performClick()); });
             executor(recreated).submit(() -> { }).get(5, TimeUnit.SECONDS);
-            await(() -> read(successor, activity -> ((TextView) activity.findViewById(R.id.sharing_status)).getText().toString())
-                    .equals(recreated.getString(R.string.sharing_saved)), "B actually completes only after A retires");
+            await(() -> read(successor, activity -> SharingServersDeviceTest.statusText(activity))
+                    .equals(SharingServersDeviceTest.displayedSavedText(recreated)), "B actually completes only after A retires");
             final var newest = SharedPreferencesUtils.getSharingServerConfig(context);
             assertEquals("wss://newer.example:443/v1", newest.mailboxUrl());
             assertEquals("newer-file.example:5002", newest.fileRelay().authority());

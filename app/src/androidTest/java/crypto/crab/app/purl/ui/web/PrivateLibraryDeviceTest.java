@@ -25,9 +25,12 @@ import org.junit.runner.RunWith;
 import static org.junit.Assert.*;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.is;
 
 /** Functional ordinary-package screens. Only generated test imports/items are changed;
@@ -104,25 +107,14 @@ public class PrivateLibraryDeviceTest {
             BoundedActivityAction.onActivity(scenario,a->owner(a).delete());state(scenario,PrivateLibrarySession.State.LIBRARY);
         }
     }
-    /** The skin's own Home entry to the Library: Zorro's tool tile, or Clear's navigation destination (Clear is the default skin). The one that is actually shown. */
-    private static View libraryEntry(Activity home){
-        for(final int id:new int[]{R.id.private_library,R.id.nav_library}){
-            final View candidate=home.findViewById(id);
-            if(candidate!=null && candidate.isShown())return candidate;
-            // the wide Clear rail and the phone bar both exist; findViewById returns the first, so look for the shown one
-            if(candidate!=null){final var found=new java.util.ArrayList<View>();collect(home.findViewById(android.R.id.content),id,found);for(final View v:found)if(v.isShown())return v;}
-        }
-        return null;
-    }
-    private static void collect(View root,int id,java.util.List<View> found){
-        if(root.getId()==id)found.add(root);
-        if(root instanceof android.view.ViewGroup group)for(int i=0;i<group.getChildCount();i++)collect(group.getChildAt(i),id,found);
-    }
     @Test public void mainMenuReachesNativeLibraryWithoutAnImportOrRoute() throws Exception {
         final var instrumentation=InstrumentationRegistry.getInstrumentation();
         final var monitor=instrumentation.addMonitor(PrivateLibraryActivity.class.getName(),new android.app.Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null),true);
         try(final var main=ActivityScenario.launch(crypto.crab.app.purl.ui.MainActivity.class);final var finish=BoundedActivityAction.finishBeforeClose(main)){
-            BoundedActivityAction.onActivity(main,a->{final View button=libraryEntry(a);assertNotNull(button);assertTrue(button.isShown());assertTrue(button.performClick());});assertEquals(1,monitor.getHits());
+            onView(anyOf(withId(R.id.home_overflow), withId(R.id.home_tools))).perform(click());
+            assertEquals("Opening Home Menu does not launch Library", 0, monitor.getHits());
+            onView(withId(R.id.private_library)).inRoot(isDialog()).perform(scrollTo(), click());
+            assertEquals(1, monitor.getHits());
         }finally{instrumentation.removeMonitor(monitor);}
         try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
             assertNull(read(screen,a->owner(a).original));assertEquals(0,provider("status").getInt("opened"));

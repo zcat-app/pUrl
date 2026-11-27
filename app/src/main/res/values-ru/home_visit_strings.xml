@@ -1,0 +1,11 @@
+<resources>
+    <string name="home_visit_route_title">Маршрут для этой ссылки</string>
+    <string name="home_visit_change_route">Изменить маршрут</string>
+    <string name="home_visit_routes_expanded">Развёрнуто</string>
+    <string name="home_visit_routes_collapsed">Свёрнуто</string>
+    <string name="home_visit_via_tor">Через Tor</string>
+    <string name="home_visit_via_nym">Через Nym</string>
+    <string name="home_visit_via_i2p">Через I2P</string>
+    <string name="home_visit_nym_unavailable">Nym недоступен на этом устройстве.</string>
+    <string name="home_visit_unsupported">Этот адрес не поддерживается.</string>
+</resources>

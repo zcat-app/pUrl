@@ -167,6 +167,11 @@ public final class NymVisitActivity extends WebActivity {
 
     /** Local availability check. Entry still requires an exact one-use archive confirmation. */
     public static boolean archiveEntryAvailable(Context context) {
+        return isAvailableForVisit(context);
+    }
+
+    /** Local release/profile check for offering a route. Start repeats its own admission. */
+    public static boolean isAvailableForVisit(Context context) {
         return selectedProfile() != null && NymReleaseAdmission.permits(context);
     }
 

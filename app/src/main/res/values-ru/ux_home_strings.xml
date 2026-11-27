@@ -1,0 +1,6 @@
+<resources>
+  <string name="ux_home_tasks">Очистить или посетить</string>
+  <string name="ux_home_subtitle">Ссылки и сайты</string>
+  <string name="ux_home_transfer">Передача</string>
+  <string name="ux_home_tools">Меню</string>
+</resources>

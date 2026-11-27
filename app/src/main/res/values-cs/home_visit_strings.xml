@@ -1,0 +1,11 @@
+<resources>
+    <string name="home_visit_route_title">Trasa pro tuto návštěvu</string>
+    <string name="home_visit_change_route">Změnit trasu</string>
+    <string name="home_visit_routes_expanded">Rozbaleno</string>
+    <string name="home_visit_routes_collapsed">Sbaleno</string>
+    <string name="home_visit_via_tor">Přes Tor</string>
+    <string name="home_visit_via_nym">Přes Nym</string>
+    <string name="home_visit_via_i2p">Přes I2P</string>
+    <string name="home_visit_nym_unavailable">Na tomto zařízení není Nym dostupný.</string>
+    <string name="home_visit_unsupported">Tuto adresu nelze otevřít.</string>
+</resources>

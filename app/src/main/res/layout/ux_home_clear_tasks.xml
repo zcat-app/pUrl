@@ -1,0 +1,153 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/home_task_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/b_home_task_background" android:padding="16dp">
+ <TextView style="@style/B.Text.Secondary" android:text="@string/manual_field" android:labelFor="@id/home_field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="6dp"/>
+ <com.google.android.material.textfield.TextInputLayout android:id="@+id/home_route_field_box" style="@style/B.Field" app:hintEnabled="false" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp">
+  <com.google.android.material.textfield.TextInputEditText android:id="@+id/home_field" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:textSize="16sp" android:textColor="@color/b_on_bg" android:textColorHint="@color/b_on_surface_variant" android:hint="@string/design_https" android:inputType="textUri|textMultiLine|textNoSuggestions" android:imeOptions="actionGo|flagNoExtractUi|flagNoFullscreen" android:textDirection="ltr" android:maxLines="5" android:scrollbars="vertical"/>
+ </com.google.android.material.textfield.TextInputLayout>
+ <com.google.android.material.button.MaterialButton style="@style/B.Btn.Outlined" android:id="@+id/home_paste" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:textSize="16sp" android:includeFontPadding="false" android:gravity="center" app:icon="@null" android:text="@string/paste_clip"/>
+ <TextView
+      style="@style/B.Text.Secondary"
+      android:id="@+id/home_route_error"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginBottom="8dp"
+      android:accessibilityLiveRegion="polite"
+      android:textColor="@color/b_error"
+      android:visibility="gone" />
+  <TextView style="@style/B.Text.Secondary" android:id="@id/home_clip_note" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textSize="14sp" android:layout_marginTop="12dp" android:layout_marginBottom="16dp"/>
+ <crypto.crab.app.purl.ui.HomeActionsLayout android:id="@id/home_actions" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center">
+  <com.google.android.material.button.MaterialButton style="@style/B.Btn.Filled" android:id="@+id/manual" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="52dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:textSize="16sp" android:includeFontPadding="false" android:gravity="center" app:icon="@null" android:text="@string/home_clean_link"/>
+  <LinearLayout
+      android:id="@+id/home_visit_group"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:background="@drawable/home_visit_clear"
+      android:backgroundTint="@color/b_btn_filled_bg"
+      android:clipToOutline="true"
+      android:gravity="center_vertical"
+      android:orientation="horizontal">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/home_visit"
+        style="@style/B.Btn.Filled"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:minHeight="52dp"
+        android:minWidth="0dp"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="6dp"
+        android:text="@string/appearance_visit"
+        android:textSize="16sp"
+        app:backgroundTint="@android:color/transparent"
+        app:cornerRadius="0dp"
+        app:icon="@null"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:insetLeft="0dp"
+        android:insetRight="0dp"
+        app:strokeWidth="0dp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/home_route_toggle"
+        style="@style/B.Btn.Filled"
+        android:layout_width="48dp"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/home_visit_change_route"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:minHeight="52dp"
+        android:minWidth="0dp"
+        android:padding="0dp"
+        android:textSize="18sp"
+        android:visibility="gone"
+        app:backgroundTint="@android:color/transparent"
+        app:cornerRadius="0dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:insetLeft="0dp"
+        android:insetRight="0dp"
+        app:strokeWidth="0dp" />
+  </LinearLayout>
+ </crypto.crab.app.purl.ui.HomeActionsLayout>
+
+ <LinearLayout
+     android:id="@+id/home_route_chooser"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+     android:layout_marginTop="10dp"
+     android:orientation="vertical"
+     android:background="@drawable/home_route_chooser_clear"
+     android:paddingHorizontal="10dp"
+     android:paddingVertical="7dp"
+     android:visibility="gone">
+   <TextView
+       style="@style/B.Text.Secondary"
+       android:layout_width="match_parent"
+       android:layout_height="wrap_content"
+       android:accessibilityHeading="true"
+       android:labelFor="@id/home_route_choices"
+       android:text="@string/home_visit_route_title"
+       android:textStyle="bold" />
+   <crypto.crab.app.purl.ui.HomeRouteOptions
+       android:id="@+id/home_route_choices"
+       android:layout_width="match_parent"
+       android:layout_height="wrap_content"
+       android:orientation="vertical">
+     <androidx.appcompat.widget.AppCompatRadioButton
+         android:id="@id/visit_route_direct"
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+         android:background="?attr/selectableItemBackground"
+         android:button="@null"
+         android:drawablePadding="5dp"
+         android:gravity="center_vertical|start"
+         android:minHeight="48dp"
+         android:paddingHorizontal="4dp"
+         android:paddingVertical="4dp"
+         android:saveEnabled="false"
+         android:text="@string/design_route_direct_short"
+         android:textAllCaps="false"
+         android:textSize="16sp" />
+     <androidx.appcompat.widget.AppCompatRadioButton
+         android:id="@id/visit_route_tor"
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+         android:background="?attr/selectableItemBackground"
+         android:button="@null"
+         android:drawablePadding="5dp"
+         android:gravity="center_vertical|start"
+         android:minHeight="48dp"
+         android:paddingHorizontal="4dp"
+         android:paddingVertical="4dp"
+         android:saveEnabled="false"
+         android:text="@string/archive_route_tor"
+         android:textAllCaps="false"
+         android:textSize="16sp" />
+     <androidx.appcompat.widget.AppCompatRadioButton
+         android:id="@id/visit_route_nym"
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+         android:background="?attr/selectableItemBackground"
+         android:button="@null"
+         android:drawablePadding="5dp"
+         android:gravity="center_vertical|start"
+         android:minHeight="48dp"
+         android:paddingHorizontal="4dp"
+         android:paddingVertical="4dp"
+         android:saveEnabled="false"
+         android:text="@string/nym_route_name"
+         android:textAllCaps="false"
+         android:textSize="16sp" />
+   </crypto.crab.app.purl.ui.HomeRouteOptions>
+   <TextView
+       style="@style/B.Text.Secondary"
+       android:id="@+id/home_route_reason"
+       android:layout_width="match_parent"
+       android:layout_height="wrap_content"
+       android:layout_marginTop="4dp"
+       android:visibility="gone" />
+ </LinearLayout>
+</LinearLayout>

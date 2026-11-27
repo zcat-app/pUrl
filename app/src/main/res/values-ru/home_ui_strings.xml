@@ -1,0 +1,6 @@
+<resources>
+  <string name="home_intro_title">Что сделать со ссылкой?</string>
+  <string name="home_intro_body">Вставьте ссылку. Выберите действие.</string>
+  <string name="home_zorro_guidance">Вставьте ссылку. Очистите или откройте её.</string>
+  <string name="home_clip_summary">Только кнопка «%1$s» читает буфер обмена.</string>
+</resources>

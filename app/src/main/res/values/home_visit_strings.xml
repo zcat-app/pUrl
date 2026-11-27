@@ -1,0 +1,11 @@
+<resources>
+    <string name="home_visit_route_title">Route for this visit</string>
+    <string name="home_visit_change_route">Change route</string>
+    <string name="home_visit_routes_expanded">Expanded</string>
+    <string name="home_visit_routes_collapsed">Collapsed</string>
+    <string name="home_visit_via_tor">Via Tor</string>
+    <string name="home_visit_via_nym">Via Nym</string>
+    <string name="home_visit_via_i2p">Via I2P</string>
+    <string name="home_visit_nym_unavailable">Nym is unavailable on this device.</string>
+    <string name="home_visit_unsupported">This address is unsupported.</string>
+</resources>

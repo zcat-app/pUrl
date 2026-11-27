@@ -1,0 +1,6 @@
+<resources>
+  <string name="home_intro_title">Co s odkazem?</string>
+  <string name="home_intro_body">Vložte odkaz. Pak vyberte akci.</string>
+  <string name="home_zorro_guidance">Vložte odkaz. Pak ho vyčistěte nebo navštivte.</string>
+  <string name="home_clip_summary">Schránku čte pouze tlačítko „%1$s“.</string>
+</resources>

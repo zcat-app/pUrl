@@ -28,6 +28,15 @@ import crypto.crab.app.purl.utils.ViewerDestination;
 
 /** Local navigation destination; only the explicit Open action enters the existing viewer flow. */
 public final class VisitActivity extends AppearanceActivity {
+    private static final String HOME_ADDRESS = "visit.homeAddress";
+    private static final String HOME_ROUTE = "visit.homeRoute";
+
+    static android.content.Intent intentForHomeDraft(Context context, String exact, int route) {
+        return new android.content.Intent(context, VisitActivity.class)
+                .putExtra(HOME_ADDRESS, exact)
+                .putExtra(HOME_ROUTE, route);
+    }
+
     private static final int[] ROUTE_OPTIONS = {R.id.visit_route_direct, R.id.visit_route_tor, R.id.visit_route_nym};
     private final NymOpenConfirmation nymOpen = new NymOpenConfirmation(this);
     private EditText input;
@@ -53,6 +62,9 @@ public final class VisitActivity extends AppearanceActivity {
         // The link wraps to show the whole value but stays one logical line: Go/Enter opens, never inserts a newline.
         input.setHorizontallyScrolling(false);
         input.setMaxLines(Integer.MAX_VALUE);
+        // Android supplies a smaller single-line filter by default. Keep a Home draft exact.
+        if (getIntent().hasExtra(HOME_ADDRESS))
+            input.setFilters(new android.text.InputFilter[]{HomeDraftLimit.refuseOverlongEdits(this)});
         if (!zorro) {
             final TextInputLayout layout = findViewById(R.id.visit_url_layout);
             layout.setEndIconMode(TextInputLayout.END_ICON_CUSTOM);
@@ -115,8 +127,22 @@ public final class VisitActivity extends AppearanceActivity {
         names.setOnClickListener(view -> startActivity(new android.content.Intent(this, I2pNamesActivity.class)));
         final var back = findViewById(R.id.back_arrow);
         if (back != null) back.setOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
+        if (state == null) seedHomeDraft();
         renderRoute();
     }
+
+    private void seedHomeDraft() {
+        final String exact = getIntent().getStringExtra(HOME_ADDRESS);
+        if (exact == null || exact.length() > HomeDraftLimit.MAX_UNITS) return;
+        input.setText(exact);
+        input.setSelection(input.length());
+        final int route = getIntent().getIntExtra(HOME_ROUTE, View.NO_ID);
+        if (HomeRoutePicker.isOrdinary(exact) && (route == R.id.visit_route_direct || route == R.id.visit_route_tor
+                || route == R.id.visit_route_nym && NymDestinationPolicy.permitsExplicitVisit(exact))) {
+            routes.check(route);
+        }
+    }
+
     @Override protected void onPostCreate(Bundle state) {
         super.onPostCreate(state);
         renderRoute(); // after a restored selection

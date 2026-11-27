@@ -1,0 +1,10 @@
+<resources>
+ <dimen name="home_column_max">640dp</dimen>
+ <item type="id" name="home_group"/><item type="id" name="home_actions"/>
+ <item type="id" name="home_clip_note"/><item type="id" name="home_intro"/>
+ <item type="id" name="home_menu_icon"/><item type="id" name="home_menu_label"/>
+<!-- Stable IDs retained for historical host fixtures; the approved Home moves inline help into Guide. -->
+ <item type="id" name="tips_hide"/><item type="id" name="tips_card"/>
+ <item type="id" name="home_pane_row"/><item type="id" name="home_pane_clean_column"/>
+ <item type="id" name="home_pane_ways_column"/><item type="id" name="home_pane_ways"/><item type="id" name="home_pane_gap"/>
+</resources>

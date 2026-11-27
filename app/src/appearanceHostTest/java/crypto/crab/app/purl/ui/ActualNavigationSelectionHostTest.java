@@ -96,9 +96,14 @@ public final class ActualNavigationSelectionHostTest {
         select(Appearance.Mode.LIGHT, "en", 2);
         final var controller = launch(MainActivity.class);
         final MainActivity activity = controller.get();
-        final View clean = activity.findViewById(R.id.nav_clean);
-        clean.setSelected(false);
-        ((RadioGroup) clean.getParent()).clearCheck();
+        final var cleanCopies = copies(activity, R.id.nav_clean);
+        assertFalse(cleanCopies.isEmpty());
+        // The shared binder initializes both the visible rail and the hidden bar.
+        for (View clean : cleanCopies) {
+            clean.setSelected(false);
+            if (clean.getParent() instanceof RadioGroup group) group.clearCheck();
+            else ((CompoundButton) clean).setChecked(false);
+        }
         for (int id : new int[]{R.id.nav_saved, R.id.nav_browse, R.id.nav_library, R.id.nav_settings}) {
             final View item = shown(activity, id);
             while (shadowOf(activity).getNextStartedActivity() != null) { }

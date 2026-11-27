@@ -85,7 +85,7 @@ public final class ActualHomeHostTest {
     private static int heightOf(int profile) { return profile == 2 || profile == 7 ? 700 : profile == 8 || profile == 9 ? 411 : profile == 3 ? 480 : profile == 4 ? 2400 : 891; }
     private static float fontOf(int profile) { return profile == 1 || profile == 3 || profile == 5 || profile == 7 || profile == 9 ? 2 : profile == 6 ? 1.3f : 1; }
     private static boolean landOf(int profile) { return isWide(profile); }
-    /** States: 0 plain, 1 very long typed link, 2 focused field (collapsed hint) with Clear's tips folded, 3 field revealed by scrolling, unfocused (expanded hint). */
+    /** States: 0 plain, 1 very long typed link, 2 focused field (collapsed hint), 3 field revealed by scrolling, unfocused (expanded hint). */
     private static final int[] EXTRA_STATE_PROFILES = {0, 1, 2, 3, 5, 7, 8, 9};
 
     /** Both skins, both modes, four locales, hardest finite sizes: renders plus structural fit checks collected and reported together. */
@@ -116,10 +116,7 @@ public final class ActualHomeHostTest {
                         final View content = activity.findViewById(android.R.id.content);
                         layoutAt(content, w, h);
                         if (state == 1) field.setText(LONG_LINK + "&" + LONG_LINK); // very long typed link, many wrapped lines
-                        if (state == 2) {
-                            if (skin == Appearance.Skin.CLEAR && activity.findViewById(R.id.tips_hide) != null) activity.findViewById(R.id.tips_hide).performClick();
-                            field.requestFocus();
-                        }
+                        if (state == 2) field.requestFocus();
                         if (state == 1 || state == 2) layoutAt(content, w, h);
                         if (state == 2 || state == 3) reveal(activity, content, field);
                         settle(content);
@@ -169,7 +166,7 @@ public final class ActualHomeHostTest {
         final boolean zorro = activity.presentation().skin() == Appearance.Skin.ZORRO;
         final int w = content.getWidth();
         visit(activity, content, content, name, density, w, h, bad, notes);
-        // Every destination or command the skin places is reachable: complete content is inside EVERY scrolling pane (wide Clear has two).
+        // The complete task content must be reachable within its scroll viewport.
         int panes = 0;
         for (View candidate : allViews(content)) {
             if (!(candidate instanceof ScrollView scroll) || !shownWithin(scroll, content) || scroll.getChildCount() == 0) continue;
@@ -184,20 +181,11 @@ public final class ActualHomeHostTest {
             if (covered > 0) bad.add(name + ": the navigation band covers the lower " + covered + "px of scrolling pane " + panes + ", so its last controls are obscured");
             if (profile == 4 && column.getHeight() > scroll.getHeight()) bad.add(name + ": tall screen pane " + panes + " still needs scrolling (" + column.getHeight() + " > " + scroll.getHeight() + ")");
         }
-        if (panes == 0) bad.add(name + ": no scrolling container");
-        final boolean wide = isWide(profile);
-        if (wide && panes != (zorro || activity.findViewById(R.id.home_pane_ways) != null && activity.findViewById(R.id.home_pane_ways).getVisibility() == View.GONE ? 1 : 2)) bad.add(name + ": wide layout has " + panes + " scrolling panes");
-        final int[] must = zorro ? new int[]{R.id.home_field, R.id.manual, R.id.home_paste, R.id.address, R.id.archive, R.id.private_library, R.id.live_receive, R.id.settings, R.id.guide, R.id.about, R.id.exit, R.id.home_settings}
-                : new int[]{R.id.home_field, R.id.home_paste, R.id.manual, R.id.tips_hide, R.id.live_receive, R.id.action_info};
-        if (!zorro && activity.getResources().getIdentifier("home_overflow", "id", activity.getPackageName()) == 0) bad.add(name + ": missing command home_overflow (About/Exit entry)");
-        else if (!zorro) {
-            final View overflow = activity.findViewById(rid(activity, "home_overflow"));
-            if (overflow == null || !shownWithin(overflow, content)) bad.add(name + ": command hidden home_overflow");
-        }
-        final View card = activity.findViewById(R.id.tips_card);
-        final boolean folded = card != null && card.getVisibility() == View.GONE; // Hide folds the Receive way; Library still offers it
+        if (panes != 1) bad.add(name + ": expected one task scroll, found " + panes);
+        final int[] must = zorro
+                ? new int[]{R.id.home_field, R.id.manual, R.id.home_paste, R.id.home_visit, R.id.home_tools, R.id.home_settings}
+                : new int[]{R.id.home_field, R.id.manual, R.id.home_paste, R.id.home_visit, R.id.home_overflow};
         for (int id : must) {
-            if (folded && id == R.id.live_receive) continue;
             final View view = activity.findViewById(id);
             if (view == null) bad.add(name + ": missing command " + activity.getResources().getResourceEntryName(id));
             else if (!shownWithin(view, content)) bad.add(name + ": command hidden " + activity.getResources().getResourceEntryName(id));
@@ -327,11 +315,6 @@ public final class ActualHomeHostTest {
         f.setAccessible(true);
         return f.get(owner);
     }
-    private static int rid(Context context, String name) {
-        final int id = context.getResources().getIdentifier(name, "id", context.getPackageName());
-        assertTrue("missing id " + name, id != 0);
-        return id;
-    }
     private static String str(Context context, String name) {
         final int id = context.getResources().getIdentifier(name, "string", context.getPackageName());
         assertTrue("missing string " + name, id != 0);
@@ -344,19 +327,15 @@ public final class ActualHomeHostTest {
         select(Appearance.Skin.CLEAR, Appearance.Mode.LIGHT, "en", 411, 891, 1, false);
         final var controller = launch();
         final MainActivity activity = controller.get();
-        assertStarts(activity, R.id.action_info, UserGuideActivity.class);
         assertStarts(activity, R.id.design_settings, SettingsActivity.class);
         assertStarts(activity, R.id.nav_saved, AddressBookActivity.class);
         assertStarts(activity, R.id.nav_browse, VisitActivity.class);
         assertStarts(activity, R.id.nav_library, PrivateLibraryActivity.class);
-        final Intent live = assertStarts(activity, R.id.live_receive, PrivateLibraryActivity.class);
-        assertTrue("Receive live opens the Library's live receive entry", live.getBooleanExtra(PrivateLibraryActivity.RECEIVE_LIVE, false));
-        // the current destination is Clean: no self-launch
         activity.findViewById(R.id.nav_clean).performClick();
         assertNull(shadowOf(activity).getNextStartedActivity());
         assertTrue(((android.widget.CompoundButton) activity.findViewById(R.id.nav_clean)).isChecked());
-        // Zorro-only controls do not exist in Clear (About and Exit live in the header overflow, see clearOverflowOffersAboutAndExitAndCancel)
-        for (int id : new int[]{R.id.exit, R.id.about, R.id.address, R.id.archive, R.id.private_library}) assertNull(activity.getResources().getResourceEntryName(id), activity.findViewById(id));
+        assertNull(activity.findViewById(R.id.action_info)); // Guide moved into Menu.
+        assertMenuCommands(activity, R.id.home_overflow);
         controller.pause().stop().destroy();
     }
 
@@ -365,25 +344,53 @@ public final class ActualHomeHostTest {
         final var controller = launch();
         final MainActivity activity = controller.get();
         assertStarts(activity, R.id.home_settings, SettingsActivity.class);
-        assertStarts(activity, R.id.settings, SettingsActivity.class);
-        assertStarts(activity, R.id.address, AddressBookActivity.class);
-        final Intent archive = assertStarts(activity, R.id.archive, WebActivity.class);
-        assertNull("no URL selects the archive-import mode", archive.getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
-        assertNull(archive.getData());
-        final Intent library = assertStarts(activity, R.id.private_library, PrivateLibraryActivity.class);
-        assertFalse(library.getBooleanExtra(PrivateLibraryActivity.RECEIVE_LIVE, false));
-        // the Send-or-receive tile enters the Library's own joined Send|Receive control: one direct launch, no Home dialog
-        org.robolectric.shadows.ShadowDialog.reset();
-        final Intent entry = assertStarts(activity, R.id.live_receive, PrivateLibraryActivity.class);
-        assertTrue(entry.getBooleanExtra(PrivateLibraryActivity.RECEIVE_LIVE, false));
-        assertNull("no Home dialog stands in front of the Library's own control", org.robolectric.shadows.ShadowDialog.getLatestDialog());
-        assertStarts(activity, R.id.guide, UserGuideActivity.class);
-        assertStarts(activity, R.id.about, AboutActivity.class);
-        assertFalse(activity.isFinishing());
-        activity.findViewById(R.id.exit).performClick();
-        assertTrue("Exit finishes the Home screen as before", activity.isFinishing());
-        for (int id : new int[]{R.id.nav_clean, R.id.nav_saved, R.id.tips_hide, R.id.design_settings}) assertNull(activity.getResources().getResourceEntryName(id), activity.findViewById(id));
+        for (int id : new int[]{R.id.settings, R.id.nav_clean, R.id.nav_saved, R.id.tips_hide, R.id.design_settings})
+            assertNull(activity.getResources().getResourceEntryName(id), activity.findViewById(id));
+        assertMenuCommands(activity, R.id.home_tools);
         controller.pause().stop().destroy();
+    }
+
+    private static void assertMenuCommands(MainActivity activity, int entryId) {
+        final var menu = openHomeMenu(activity, entryId);
+        assertNull("Settings has only its original header entry", menu.findViewById(R.id.settings));
+        assertTrue(menu.findViewById(R.id.home_tools_close).performClick());
+        idle();
+        assertFalse(menu.isShowing());
+        assertNull(shadowOf(activity).getNextStartedActivity());
+
+        assertMenuStarts(activity, entryId, R.id.address, AddressBookActivity.class);
+        final Intent archive = assertMenuStarts(activity, entryId, R.id.archive, WebActivity.class);
+        assertNull("no URL selects archive-import mode", archive.getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
+        assertNull(archive.getData());
+        final Intent library = assertMenuStarts(activity, entryId, R.id.private_library, PrivateLibraryActivity.class);
+        assertFalse(library.getBooleanExtra(PrivateLibraryActivity.RECEIVE_LIVE, false));
+        final Intent live = assertMenuStarts(activity, entryId, R.id.live_receive, PrivateLibraryActivity.class);
+        assertTrue(live.getBooleanExtra(PrivateLibraryActivity.RECEIVE_LIVE, false));
+        assertEquals("only the original RECEIVE_LIVE extra", 1, live.getExtras().size());
+        assertMenuStarts(activity, entryId, R.id.guide, UserGuideActivity.class);
+        assertMenuStarts(activity, entryId, R.id.about, AboutActivity.class);
+        assertFalse(activity.isFinishing());
+        final var exitMenu = openHomeMenu(activity, entryId);
+        assertTrue(exitMenu.findViewById(R.id.exit).performClick());
+        assertTrue("Exit finishes the Home screen", activity.isFinishing());
+        assertNull(shadowOf(activity).getNextStartedActivity());
+    }
+
+    static com.google.android.material.bottomsheet.BottomSheetDialog openHomeMenu(MainActivity activity, int entryId) {
+        assertTrue(activity.findViewById(entryId).performClick());
+        final var dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertTrue(dialog instanceof com.google.android.material.bottomsheet.BottomSheetDialog);
+        assertTrue(dialog.isShowing());
+        assertNull("Menu entry itself starts no activity", shadowOf(activity).getNextStartedActivity());
+        return (com.google.android.material.bottomsheet.BottomSheetDialog) dialog;
+    }
+
+    private static Intent assertMenuStarts(MainActivity activity, int entryId, int id, Class<?> target) {
+        final var menu = openHomeMenu(activity, entryId);
+        final var result = assertStarts(activity, id, menu.findViewById(id), target);
+        idle();
+        assertFalse(menu.isShowing());
+        return result;
     }
 
     @Test public void wideClearUsesTheRailForSettingsAndDestinations() {
@@ -393,6 +400,7 @@ public final class ActualHomeHostTest {
         final View content = activity.findViewById(android.R.id.content);
         content.measure(View.MeasureSpec.makeMeasureSpec(1800, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1400, View.MeasureSpec.EXACTLY));
         content.layout(0, 0, 1800, 1400);
+        assertNull("Settings has one entry in wide Clear", activity.findViewById(R.id.design_settings));
         int shownSettings = 0;
         for (View v : allViews(content)) if (v.getId() == R.id.nav_settings && shownWithin(v, content)) { shownSettings++; v.performClick(); }
         assertEquals(1, shownSettings);
@@ -401,7 +409,10 @@ public final class ActualHomeHostTest {
     }
 
     private static Intent assertStarts(Context activity, int id, Class<?> target) {
-        final View view = ((android.app.Activity) activity).findViewById(id);
+        return assertStarts(activity, id, ((android.app.Activity) activity).findViewById(id), target);
+    }
+
+    private static Intent assertStarts(Context activity, int id, View view, Class<?> target) {
         assertNotNull(activity.getResources().getResourceEntryName(id), view);
         view.performClick();
         final Intent started = shadowOf((android.app.Activity) activity).getNextStartedActivity();
@@ -411,87 +422,67 @@ public final class ActualHomeHostTest {
         return started;
     }
 
-    /** w600dp: both skins compose two panes (Clean | ways/tools); Clear adds the original "How cleaning works" steps. */
-    @Test public void wideScreensComposeTwoPanesLikeTheirOriginals() {
+    @Test public void wideHomesKeepTheTaskInOneReadableColumn() {
         for (var skin : Appearance.Skin.values()) {
-            select(skin, Appearance.Mode.LIGHT, "en", 900, 700, 1, true);
-            final var controller = launch();
-            final MainActivity activity = controller.get();
-            final View content = activity.findViewById(android.R.id.content);
-            content.measure(View.MeasureSpec.makeMeasureSpec(1800, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1400, View.MeasureSpec.EXACTLY));
-            content.layout(0, 0, 1800, 1400);
-            final View field = activity.findViewById(R.id.home_field);
-            final View second = activity.findViewById(skin == Appearance.Skin.CLEAR ? R.id.tips_card : R.id.address);
-            assertTrue(skin + ": the clean pane is left of the ways/tools pane", leftIn(field, content) + field.getWidth() <= leftIn(second, content));
-            assertTrue(skin + ": both panes start near the top", topIn(second, content) < 700 && topIn(field, content) < 700);
-            if (skin == Appearance.Skin.CLEAR) {
-                final View how = findText(content, activity.getString(R.string.home_how));
-                assertNotNull("How cleaning works", how);
-                for (int title : new int[] {R.string.step1_t, R.string.step2_t, R.string.step3_t}) assertNotNull(activity.getString(title), findText(content, activity.getString(title)));
-                assertTrue("the steps belong to the right pane under the ways", leftIn(how, content) >= leftIn(second, content));
+            for (int textScale : new int[]{1, 2}) {
+                select(skin, Appearance.Mode.LIGHT, "cs", 900, 700, textScale, true);
+                final var controller = launch();
+                try {
+                    final MainActivity activity = controller.get();
+                    final View content = activity.findViewById(android.R.id.content);
+                    layoutAt(content, 1800, 1400);
+                    final View column = content.findViewById(R.id.home_group);
+                    final View field = column.findViewById(R.id.home_field);
+                    assertNotNull(skin + " field belongs to the task", field);
+                    assertNotNull(skin + " Visit belongs to the task", column.findViewById(R.id.home_visit));
+                    assertNotNull(skin + " Clean belongs to the task", column.findViewById(R.id.manual));
+                    final View task = content.findViewById(R.id.home_task_scroll);
+                    assertTrue(skin + " task is narrower than its viewport", column.getWidth() < task.getWidth());
+                    assertEquals(skin + " task is centred in its viewport", task.getWidth(),
+                            (leftIn(column, content) - leftIn(task, content)) * 2 + column.getWidth(), 2);
+                    final View menu = content.findViewById(skin == Appearance.Skin.ZORRO ? R.id.home_tools : R.id.home_overflow);
+                    assertFalse(skin + " Menu stays on screen while the task scrolls", isAncestor(task, menu));
+                    final EditText address = (EditText) field;
+                    final TextView clean = column.findViewById(R.id.manual);
+                    final TextView visit = column.findViewById(R.id.home_visit);
+                    final View group = column.findViewById(R.id.home_visit_group);
+                    final View toggle = column.findViewById(R.id.home_route_toggle);
+                    final float oneDp = activity.getResources().getDisplayMetrics().density;
+                    for (String url : new String[]{"https://example.org/clanek", "http://navod.i2p/"}) {
+                        address.setText(url);
+                        layoutAt(content, 1800, 1400);
+                        assertEquals(skin + " Clean label is centred", midpoint(clean, content),
+                                textMidpoint(clean, content, 0), oneDp);
+                        assertEquals(skin + " Visit label is centred in the whole action", midpoint(group, content),
+                                textMidpoint(visit, content, 0), oneDp);
+                        assertEquals(skin + " route caption is under Visit", midpoint(group, content),
+                                textMidpoint(visit, content, 1), oneDp);
+                        if (textScale == 2)
+                            assertEquals(skin + " stacked actions share a centre", midpoint(clean, content),
+                                    midpoint(group, content), oneDp);
+                        assertEquals(url.startsWith("https:") ? View.VISIBLE : View.GONE, toggle.getVisibility());
+                    }
+                } finally {
+                    controller.pause().stop().destroy();
+                }
             }
-            controller.pause().stop().destroy();
         }
-    }
-    @Test public void phoneClearKeepsOriginalPhoneCompositionWithoutTheStepsCard() {
-        select(Appearance.Skin.CLEAR, Appearance.Mode.LIGHT, "en", 411, 891, 1, false);
-        final var controller = launch();
-        assertNull(findText(controller.get().findViewById(android.R.id.content), controller.get().getString(R.string.home_how)));
-        controller.pause().stop().destroy();
-    }
-    @Test public void narrowLargeTextStacksZorroToolTilesAndKeepsEveryTile() {
-        select(Appearance.Skin.ZORRO, Appearance.Mode.LIGHT, "cs", 320, 891, 2, false);
-        final var controller = launch();
-        final MainActivity activity = controller.get();
-        final View content = activity.findViewById(android.R.id.content);
-        content.measure(View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1782, View.MeasureSpec.EXACTLY));
-        content.layout(0, 0, 640, 1782);
-        final int[] tiles = {R.id.address, R.id.archive, R.id.private_library, R.id.live_receive, R.id.settings, R.id.guide};
-        int previousTop = -1;
-        for (int id : tiles) {
-            final View tile = activity.findViewById(id);
-            assertEquals(activity.getResources().getResourceEntryName(id) + " fills a whole row", ((View) tile.getParent()).getWidth(), tile.getWidth());
-            assertTrue(topIn(tile, content) > previousTop);
-            previousTop = topIn(tile, content);
-        }
-        controller.pause().stop().destroy();
-        select(Appearance.Skin.ZORRO, Appearance.Mode.LIGHT, "en", 411, 891, 1, false);
-        final var normal = launch();
-        final View a = normal.get().findViewById(R.id.address), b = normal.get().findViewById(R.id.archive);
-        assertSame("ordinary text keeps the pairs", a.getParent(), b.getParent());
-        normal.pause().stop().destroy();
-    }
-    @Test public void wideLargeTextStacksZorroToolTilesInTheToolsPaneWithoutBreakingWords() {
-        select(Appearance.Skin.ZORRO, Appearance.Mode.LIGHT, "ru", 900, 700, 2, true);
-        final var controller = launch();
-        final MainActivity activity = controller.get();
-        final View content = activity.findViewById(android.R.id.content);
-        layoutAt(content, 1800, 1400);
-        idle();
-        layoutAt(content, 1800, 1400);
-        int previousTop = -1;
-        for (int id : new int[] {R.id.address, R.id.archive, R.id.private_library, R.id.live_receive, R.id.settings, R.id.guide}) {
-            final View tile = activity.findViewById(id);
-            assertEquals(activity.getResources().getResourceEntryName(id) + " fills its pane row", ((View) tile.getParent()).getWidth(), tile.getWidth());
-            assertTrue(topIn(tile, content) > previousTop);
-            previousTop = topIn(tile, content);
-        }
-        controller.pause().stop().destroy();
-        select(Appearance.Skin.ZORRO, Appearance.Mode.LIGHT, "en", 900, 700, 1, true);
-        final var normal = launch();
-        layoutAt(normal.get().findViewById(android.R.id.content), 1800, 1400);
-        idle();
-        assertSame("ordinary wide text keeps the pairs", normal.get().findViewById(R.id.address).getParent(), normal.get().findViewById(R.id.archive).getParent());
-        normal.pause().stop().destroy();
-    }
-    private static int leftIn(View v, View root) { int x = 0; for (View p = v; p != root; p = (View) p.getParent()) x += p.getLeft(); return x; }
-    private static int topIn(View v, View root) { int y = 0; for (View p = v; p != root; p = (View) p.getParent()) y += p.getTop(); return y; }
-    private static View findText(View view, String text) {
-        if (view instanceof TextView t && t.getText().toString().equals(text)) return view;
-        if (view instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) { final View f = findText(g.getChildAt(i), text); if (f != null) return f; }
-        return null;
     }
 
+    private static float midpoint(View view, View root) {
+        return leftIn(view, root) + view.getWidth() / 2f;
+    }
+
+    private static float textMidpoint(TextView view, View root, int line) {
+        final Layout text = view.getLayout();
+        assertNotNull(text);
+        assertTrue("expected line " + line + " in " + view.getText(), text.getLineCount() > line);
+        return leftIn(view, root) + view.getCompoundPaddingLeft()
+                + (text.getLineLeft(line) + text.getLineRight(line)) / 2f;
+    }
+
+    private static int leftIn(View v, View root) { int x = 0; for (View p = v; p != root; p = (View) p.getParent()) x += p.getLeft(); return x; }
+    private static int topIn(View v, View root) { int y = 0; for (View p = v; p != root; p = (View) p.getParent()) y += p.getTop(); return y; }
     // ---- typed link entry ----
 
     @Test public void typedLinkReachesTheEditorExactlyThroughButtonAndGoKeyInBothSkins() {
@@ -587,42 +578,20 @@ public final class ActualHomeHostTest {
         final EditText field = controller.get().findViewById(R.id.home_field);
         field.setText(LONG_LINK);
         controller.get().findViewById(R.id.home_paste).performClick();
-        controller.get().findViewById(R.id.tips_hide).performClick();
         controller.pause().stop().destroy();
         assertEquals(before, application.getSharedPreferences(application.getPackageName() + "_preferences", Context.MODE_PRIVATE).getAll());
     }
 
-    // ---- tips fold and recreation ----
-
-    @Test public void tipsFoldIsAVisitOnlyViewStateAndSurvivesRecreation() {
+    @Test public void clearGuidanceAndDraftSurviveRecreation() {
         select(Appearance.Skin.CLEAR, Appearance.Mode.LIGHT, "en", 411, 891, 1, false);
-        ActivityController<MainActivity> controller = launch();
-        MainActivity activity = controller.get();
-        final View card = activity.findViewById(R.id.tips_card);
-        final TextView toggle = activity.findViewById(R.id.tips_hide);
-        assertEquals(View.VISIBLE, card.getVisibility());
-        assertEquals(activity.getString(R.string.action_hide), toggle.getText().toString());
-        assertEquals(activity.getString(R.string.cd_hide_tips), toggle.getContentDescription().toString());
-        toggle.performClick();
-        assertEquals(View.GONE, card.getVisibility());
-        assertEquals(activity.getString(R.string.action_show), toggle.getText().toString());
-        assertEquals(activity.getString(R.string.cd_show_tips), toggle.getContentDescription().toString());
-        // the receive way is a command inside the folded card; it is simply not shown while folded
-        final EditText field = activity.findViewById(R.id.home_field);
-        field.setText("https://draft.example/?a=1");
-        final Bundle state = new Bundle();
-        controller.pause().saveInstanceState(state).stop().destroy();
-        controller = track(Robolectric.buildActivity(MainActivity.class).create(state).start().restoreInstanceState(state).resume().visible());
-        activity = controller.get();
-        assertEquals("the fold survives recreation", View.GONE, activity.findViewById(R.id.tips_card).getVisibility());
-        assertEquals(activity.getString(R.string.action_show), ((TextView) activity.findViewById(R.id.tips_hide)).getText().toString());
-        assertEquals("the typed draft survives recreation", "https://draft.example/?a=1", ((EditText) activity.findViewById(R.id.home_field)).getText().toString());
-        activity.findViewById(R.id.tips_hide).performClick();
-        assertEquals(View.VISIBLE, activity.findViewById(R.id.tips_card).getVisibility());
-        // a fresh visit is unfolded
-        controller.pause().stop().destroy();
-        controller = launch();
-        assertEquals(View.VISIBLE, controller.get().findViewById(R.id.tips_card).getVisibility());
+        final var controller = launch();
+        final String draft = "https://draft.example/?a=1";
+        controller.get().<EditText>findViewById(R.id.home_field).setText(draft);
+        controller.recreate();
+        final var activity = controller.get();
+        assertEquals(draft, activity.<EditText>findViewById(R.id.home_field).getText().toString());
+        assertEquals(activity.getString(R.string.home_intro_title),
+                activity.<TextView>findViewById(R.id.home_intro).getText().toString());
         controller.pause().stop().destroy();
     }
 
@@ -640,41 +609,26 @@ public final class ActualHomeHostTest {
 
     // ---- cycle 2: Send/Receive choice, Clear overflow, distinct text, bounded input ----
 
-    private static androidx.appcompat.app.AlertDialog latestDialog() {
-        final var dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog();
-        assertNotNull("a dialog is showing", dialog);
-        assertTrue(dialog.isShowing());
-        return (androidx.appcompat.app.AlertDialog) dialog;
-    }
-    private static List<TextView> rows(androidx.appcompat.app.AlertDialog dialog) {
-        final List<TextView> found = new ArrayList<>();
-        for (View v : allViews(dialog.getWindow().getDecorView())) if (v instanceof TextView t && "home.choice.row".equals(t.getTag())) found.add(t);
-        return found;
-    }
-    private static void choose(androidx.appcompat.app.AlertDialog dialog, int index) { rows(dialog).get(index).performClick(); }
-
     /**
-     * N-b: the Library's pre-start screen already owns the design's joined Send|Receive control (its own tests drive the Send segment to the
-     * existing kept-item chooser), so Home's Zorro tile is ONE faithful entry: exactly the original RECEIVE_LIVE launch, with no Home-made
-     * choice dialog and no second navigation extra left behind.
+     * The Library's pre-start screen owns Send/Receive. The Zorro Menu row keeps
+     * the original RECEIVE_LIVE launch with neither a second choice nor extra.
      */
-    @Test public void zorroSendOrReceiveTileIsOneDirectEntryIntoTheLibrariesJoinedControl() throws Exception {
+    @Test public void zorroSendOrReceiveMenuEntersTheLibrariesJoinedControl() {
         select(Appearance.Skin.ZORRO, Appearance.Mode.LIGHT, "en", 411, 891, 1, false);
         final var controller = launch();
         final MainActivity activity = controller.get();
-        org.robolectric.shadows.ShadowDialog.reset();
-        activity.findViewById(R.id.live_receive).performClick();
-        assertNull("no Home choice dialog", org.robolectric.shadows.ShadowDialog.getLatestDialog());
-        final Intent entry = shadowOf(activity).getNextStartedActivity();
-        assertEquals(new ComponentName(activity, PrivateLibraryActivity.class), entry.getComponent());
+        final var menu = openHomeMenu(activity, R.id.home_tools);
+        final View transfer = menu.findViewById(R.id.live_receive);
+        assertEquals(activity.getString(R.string.ux_home_transfer), findLabelIn(transfer));
+        final Intent entry = assertStarts(activity, R.id.live_receive, transfer, PrivateLibraryActivity.class);
+        idle();
+        assertFalse(menu.isShowing());
         assertTrue(entry.getBooleanExtra(PrivateLibraryActivity.RECEIVE_LIVE, false));
         assertEquals("only the original RECEIVE_LIVE extra", 1, entry.getExtras().size());
-        assertNull(shadowOf(activity).getNextStartedActivity());
         for (var f : PrivateLibraryActivity.class.getDeclaredFields())
             assertFalse("no Home-only Send navigation extra is left in the Library: " + f.getName(), f.getName().equals("SEND_KEPT") || f.getName().equals("sendEntry"));
         for (String gone : new String[] {"home_send_t", "home_send_d", "home_receive_t", "home_receive_d"})
             assertEquals("no resource kept only for a removed choice: " + gone, 0, activity.getResources().getIdentifier(gone, "string", activity.getPackageName()));
-        assertEquals("the tile keeps its design label", activity.getString(R.string.design_send_receive), findLabelIn(activity.findViewById(R.id.live_receive)));
         controller.pause().stop().destroy();
     }
     private static String findLabelIn(View tile) {
@@ -683,60 +637,51 @@ public final class ActualHomeHostTest {
         return null;
     }
 
-    @Test public void clearKeepsReceiveAsItsDirectWayAndHasNoSendTile() {
+    @Test public void clearKeepsTheDirectReceiveHandoffFromMenu() {
         select(Appearance.Skin.CLEAR, Appearance.Mode.LIGHT, "en", 411, 891, 1, false);
         final var controller = launch();
-        controller.get().findViewById(R.id.live_receive).performClick();
-        final Intent live = shadowOf(controller.get()).getNextStartedActivity();
+        final Intent live = assertMenuStarts(controller.get(), R.id.home_overflow, R.id.live_receive, PrivateLibraryActivity.class);
         assertTrue(live.getBooleanExtra(PrivateLibraryActivity.RECEIVE_LIVE, false));
         assertFalse(live.hasExtra("crypto.crab.app.purl.SEND_KEPT"));
         controller.pause().stop().destroy();
     }
 
-    @Test public void clearOverflowOffersAboutAndExitAndCancel() {
+    @Test public void clearOverflowOffersAboutAndExitAndClose() {
         select(Appearance.Skin.CLEAR, Appearance.Mode.LIGHT, "en", 411, 891, 1, false);
         var controller = launch();
         MainActivity activity = controller.get();
-        final View overflow = activity.findViewById(rid(activity, "home_overflow"));
-        assertEquals(activity.getString(R.string.address_more_actions), overflow.getContentDescription().toString());
-        overflow.performClick();
-        var dialog = latestDialog();
-        assertEquals(2, rows(dialog).size());
-        assertEquals(str(activity, "home_about"), rows(dialog).get(0).getText().toString());
-        assertEquals(activity.getString(R.string.purl_exit), rows(dialog).get(1).getText().toString());
-        dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick();
+        final View overflow = activity.findViewById(R.id.home_overflow);
+        assertEquals(activity.getString(R.string.ux_home_tools), overflow.getContentDescription().toString());
+        var menu = openHomeMenu(activity, R.id.home_overflow);
+        assertEquals(str(activity, "home_about"), findLabelIn(menu.findViewById(R.id.about)));
+        assertEquals(activity.getString(R.string.purl_exit), findLabelIn(menu.findViewById(R.id.exit)));
+        menu.findViewById(R.id.home_tools_close).performClick();
         idle();
-        assertFalse("Cancel dismisses the menu", dialog.isShowing());
+        assertFalse("Close dismisses the menu", menu.isShowing());
         assertNull(shadowOf(activity).getNextStartedActivity());
-        assertFalse("Cancel does not exit", activity.isFinishing());
-        overflow.performClick();
-        choose(latestDialog(), 0);
-        assertEquals(new ComponentName(activity, AboutActivity.class), shadowOf(activity).getNextStartedActivity().getComponent());
+        assertFalse("Close does not exit", activity.isFinishing());
+        assertMenuStarts(activity, R.id.home_overflow, R.id.about, AboutActivity.class);
         assertFalse(activity.isFinishing());
-        overflow.performClick();
-        choose(latestDialog(), 1);
-        assertTrue("Exit finishes the Home screen exactly as the original button did (finish, not finishAffinity)", activity.isFinishing());
-        controller.pause().stop().destroy();
-        // help and the rest of the header stay reachable beside it, and Zorro (About row + Exit button) gets no extra overflow
-        select(Appearance.Skin.ZORRO, Appearance.Mode.LIGHT, "en", 411, 891, 1, false);
-        controller = launch();
-        assertNull("Zorro keeps its About row and Exit button", controller.get().findViewById(rid(controller.get(), "home_overflow")));
+        menu = openHomeMenu(activity, R.id.home_overflow);
+        menu.findViewById(R.id.exit).performClick();
+        assertTrue("Exit finishes Home", activity.isFinishing());
         controller.pause().stop().destroy();
     }
 
-    @Test public void zorroTitleAndButtonAreDistinctAndCzechExitIsCzechInEveryLocale() {
+    @Test public void zorroGuidanceCleanAndExitAreLocalized() {
         final java.util.Map<String, String> exits = new java.util.HashMap<>();
         for (String locale : new String[]{"en", "cs", "es", "ru"}) {
             select(Appearance.Skin.ZORRO, Appearance.Mode.LIGHT, locale, 411, 891, 1, false);
             final var controller = launch();
             final MainActivity activity = controller.get();
-            final View content = activity.findViewById(android.R.id.content);
-            final String title = str(activity, "home_zorro_title");
-            final String button = ((TextView) activity.findViewById(R.id.manual)).getText().toString();
-            assertNotNull(locale + ": the heading is on screen", findText(content, title));
-            assertNotEquals(locale + ": heading names the purpose, the button names the command", title, button);
-            assertEquals(button, str(activity, "home_clean_link"));
-            exits.put(locale, ((TextView) activity.findViewById(R.id.exit)).getText().toString());
+            final TextView guidance = activity.findViewById(R.id.home_intro);
+            final TextView clean = activity.findViewById(R.id.manual);
+            assertTrue(locale + ": the guidance is on screen", guidance.isShown());
+            assertEquals(str(activity, "home_zorro_guidance"), guidance.getText().toString());
+            assertEquals(str(activity, "home_clean_link"), clean.getText().toString());
+            final var menu = openHomeMenu(activity, R.id.home_tools);
+            exits.put(locale, findLabelIn(menu.findViewById(R.id.exit)));
+            menu.dismiss();
             controller.pause().stop().destroy();
         }
         assertEquals("Exit", exits.get("en"));
@@ -813,149 +758,121 @@ public final class ActualHomeHostTest {
         }
     }
 
-    /**
-     * The one connected Home dialog is Clear's header overflow (About / Exit / Cancel); Zorro's About row and Exit button are in the page. Four locales,
-     * both modes and the hard profiles: the real window decor is clamped to the screen height (what a window manager does to a wrap_content dialog),
-     * drawn, and then EVERY row and Cancel is brought into the viewport through the dialog layout's single scroll container (the rows add none).
-     */
-    @Test public void clearOverflowDialogFitsAndEveryRowAndCancelIsReachableInAllLocalesModesAndProfiles() throws Exception {
+    private static final int[] MENU_COMMANDS = {R.id.address, R.id.archive, R.id.private_library,
+            R.id.live_receive, R.id.guide, R.id.about, R.id.exit};
+
+    @Test public void homeMenusFitAndEveryCommandAndCloseAreReachable() throws Exception {
         final File output = new File("build/actual-home-dialogs");
         assertTrue(output.isDirectory() || output.mkdirs());
         final List<String> violations = new ArrayList<>();
-        final List<String> notes = new ArrayList<>();
-        int captures = 0;
-        for (String locale : new String[]{"en", "cs", "es", "ru"}) for (int profile : new int[]{0, 5, 1, 3, 2, 7, 8, 9}) {
-            for (var mode : new Appearance.Mode[]{Appearance.Mode.LIGHT, Appearance.Mode.DARK}) {
-                final var skin = Appearance.Skin.CLEAR;
-                select(skin, mode, locale, widthOf(profile), heightOf(profile), fontOf(profile), landOf(profile));
-                final var controller = launch();
-                try {
-                    final MainActivity activity = controller.get();
-                    final float density = activity.getResources().getDisplayMetrics().density;
-                    activity.findViewById(rid(activity, "home_overflow")).performClick();
-                    final var dialog = latestDialog();
-                    final String name = "dialog-" + skin + "-" + mode + "-" + locale + "-p" + profile;
-                    final int screenW = Math.round(widthOf(profile) * density), screenH = Math.round(heightOf(profile) * density);
-                    final int dialogW = Math.min(screenW - Math.round(48 * density), Math.round(560 * density));
-                    final View decor = dialog.getWindow().getDecorView();
-                    for (int pass = 0; pass < 2; pass++) {
-                        decor.measure(View.MeasureSpec.makeMeasureSpec(dialogW, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(screenH, View.MeasureSpec.AT_MOST));
-                        decor.layout(0, 0, decor.getMeasuredWidth(), decor.getMeasuredHeight());
-                        idle();
+        for (String locale : new String[]{"en", "cs", "es", "ru"}) {
+            for (int profile : new int[]{0, 5, 1, 3, 2, 7, 8, 9}) {
+                for (var skin : Appearance.Skin.values()) {
+                    for (var mode : new Appearance.Mode[]{Appearance.Mode.LIGHT, Appearance.Mode.DARK}) {
+                        final String name = skin + "-" + mode + "-" + locale + "-p" + profile;
+                        auditHomeMenu(skin, mode, locale, profile, name, violations, output);
                     }
-                    final int w = decor.getWidth(), h = decor.getHeight();
-                    if (h > screenH) violations.add(name + ": the dialog is taller than the screen (" + h + " > " + screenH + ")");
-                    final var rows = rows(dialog);
-                    if (rows.size() != 2) violations.add(name + ": " + rows.size() + " rows");
-                    final View cancel = dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
-                    final List<View> targets = new ArrayList<>(rows);
-                    if (cancel == null || cancel.getVisibility() != View.VISIBLE) violations.add(name + ": Cancel missing"); else targets.add(cancel);
-                    // exactly one scroll container above the rows: the dialog layout's own (no nested scrolling inside the sheet)
-                    int containers = 0; View outer = null;
-                    for (View p = rows.isEmpty() ? null : rows.get(0); p != null && p != decor; p = p.getParent() instanceof View parent ? parent : null)
-                        if (p instanceof ScrollView || p instanceof androidx.core.widget.NestedScrollView) { containers++; outer = p; }
-                    if (containers != 1) violations.add(name + ": " + containers + " scroll containers above the rows (nested scrolling)");
-                    if (outer instanceof ScrollView sheet && sheet.getChildCount() > 0) {
-                        final View column = sheet.getChildAt(0);
-                        final int range = Math.max(0, column.getHeight() + sheet.getPaddingTop() + sheet.getPaddingBottom() - sheet.getHeight());
-                        notes.add(name + ": decor " + w + "x" + h + " sheet viewport " + sheet.getHeight() + " content " + column.getHeight() + " scroll range " + range + " screen " + screenW + "x" + screenH);
-                        for (View target : targets) {
-                            final int top = topIn(target, column), bottom = top + target.getHeight();
-                            if (bottom > column.getHeight()) violations.add(name + ": a target ends below the sheet content (" + bottom + " > " + column.getHeight() + ")");
-                            if (target.getHeight() > sheet.getHeight()) violations.add(name + ": a target is taller than the viewport");
-                            sheet.scrollTo(0, Math.min(top, range)); // as far as the sheet can scroll toward this target
-                            final int shownTop = top - sheet.getScrollY() + sheet.getPaddingTop();
-                            if (shownTop < 0 || shownTop + target.getHeight() > sheet.getHeight()) violations.add(name + ": a target cannot be scrolled fully into view (top " + shownTop + ", viewport " + sheet.getHeight() + ")");
-                        }
-                        sheet.scrollTo(0, 0);
-                    } else violations.add(name + ": the sheet is not a ScrollView");
-                    final View title = decor.findViewById(androidx.appcompat.R.id.alertTitle);
-                    for (int i = 0; i < rows.size(); i++) {
-                        final TextView row = rows.get(i);
-                        if (row.getHeight() < Math.round(48 * density) - 1) violations.add(name + ": row " + i + " smaller than 48dp (" + row.getHeight() + "px)");
-                        if (!row.isClickable() || row.getText().length() == 0) violations.add(name + ": row " + i + " is not a named target");
-                        final Layout layout = row.getLayout();
-                        if (layout != null) for (int line = 0; line < layout.getLineCount(); line++) if (layout.getEllipsisCount(line) > 0) violations.add(name + ": row " + i + " is ellipsized");
-                        if (layout != null && row.getHeight() < layout.getHeight() + row.getCompoundPaddingTop() + row.getCompoundPaddingBottom() - 1) violations.add(name + ": row " + i + " glyphs clipped");
-                        if (layout != null) HomeTextAudit.wholeText(row, name + ": row " + i, violations, new ArrayList<>());
-                        // N-d: the row's text starts where the title's text starts (one indentation, the dialog panel's)
-                        if (title != null) {
-                            final int rowText = leftIn(row, decor) + row.getCompoundPaddingLeft(), titleText = leftIn(title, decor) + ((TextView) title).getCompoundPaddingLeft();
-                            if (Math.abs(rowText - titleText) > 1) violations.add(name + ": row " + i + " text starts at " + rowText + "px but the title at " + titleText + "px (double indentation)");
-                        }
-                    }
-                    if (title instanceof TextView titleText) HomeTextAudit.wholeText(titleText, name + ": title", violations, new ArrayList<>());
-                    if (cancel instanceof TextView cancelText) HomeTextAudit.wholeText(cancelText, name + ": Cancel", violations, new ArrayList<>());
-                    if (cancel != null && cancel.getVisibility() == View.VISIBLE) {
-                        if (cancel.getHeight() < Math.round(48 * density) - 1) violations.add(name + ": Cancel smaller than 48dp");
-                        else if (((TextView) cancel).getLayout() != null && ((TextView) cancel).getLayout().getEllipsisCount(0) > 0) violations.add(name + ": Cancel is ellipsized");
-                    }
-                    final var bitmap = Bitmap.createBitmap(Math.max(1, w), Math.max(1, h), Bitmap.Config.ARGB_8888);
-                    final var canvas = new Canvas(bitmap);
-                    canvas.drawColor(AppearanceResources.color(activity, R.attr.purlBackground));
-                    decor.draw(canvas);
-                    final File image = new File(output, name + ".png");
-                    try (var stream = new FileOutputStream(image)) { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)); }
-                    finally { bitmap.recycle(); }
-                    dialog.dismiss();
-                    captures++;
-                } finally { controller.pause().stop().destroy(); }
+                }
             }
         }
         Files.write(new File(output, "violations.txt").toPath(), violations, StandardCharsets.UTF_8);
-        Files.write(new File(output, "notes.txt").toPath(), notes, StandardCharsets.UTF_8);
-        assertEquals(4 * 8 * 2, captures); // 8 profiles incl. the two landscape-phone ones
-        assertTrue("dialog violations (" + violations.size() + "): " + violations.subList(0, Math.min(violations.size(), 25)), violations.isEmpty());
+        assertTrue("Menu violations (" + violations.size() + "): "
+                + violations.subList(0, Math.min(violations.size(), 25)), violations.isEmpty());
     }
 
-    /**
-     * N-a: a window shorter than the sheet (a forced 70% of the natural height, in the hardest locale and size) really needs scrolling. The one
-     * outer sheet scroll range must then bring the title, every row and Cancel fully into the viewport; the rows add no second scroller.
-     */
-    @Test public void aWindowShorterThanTheOverflowSheetScrollsEveryRowAndCancelIntoView() {
-        for (String locale : new String[] {"ru", "cs"}) for (var mode : new Appearance.Mode[] {Appearance.Mode.LIGHT, Appearance.Mode.DARK}) {
-            select(Appearance.Skin.CLEAR, mode, locale, 320, 480, 2, false);
-            final var controller = launch();
-            try {
-                final MainActivity activity = controller.get();
-                activity.findViewById(rid(activity, "home_overflow")).performClick();
-                final var dialog = latestDialog();
-                final View decor = dialog.getWindow().getDecorView();
-                final int width = Math.round(272 * activity.getResources().getDisplayMetrics().density);
-                // A window manager limits a wrap_content dialog to the screen: here the dialog layout's own sheet (the one ScrollView above the rows)
-                // is measured at 70% of its natural height, exactly as such a clamp would measure it.
-                ScrollView sheet = null;
-                for (View v : allViews(decor)) if (v instanceof ScrollView sv && isAncestor(sv, rows(dialog).get(0))) sheet = sv;
-                assertNotNull(locale + ": the sheet scrolls", sheet);
-                decor.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(10_000, View.MeasureSpec.AT_MOST));
-                decor.layout(0, 0, decor.getMeasuredWidth(), decor.getMeasuredHeight());
-                idle(); // the window's own traversal settles first; a later idle would re-measure the shown dialog and undo the manual clamp below
-                decor.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(10_000, View.MeasureSpec.AT_MOST));
-                decor.layout(0, 0, decor.getMeasuredWidth(), decor.getMeasuredHeight());
-                final int natural = sheet.getHeight(), clamp = natural * 7 / 10;
-                assertTrue(locale + ": the sheet has a natural height", natural > 0);
-                sheet.measure(View.MeasureSpec.makeMeasureSpec(sheet.getWidth(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(clamp, View.MeasureSpec.AT_MOST));
-                sheet.layout(sheet.getLeft(), sheet.getTop(), sheet.getLeft() + sheet.getMeasuredWidth(), sheet.getTop() + sheet.getMeasuredHeight());
-                assertTrue(locale + ": the sheet is clamped (" + sheet.getHeight() + " <= " + clamp + ")", sheet.getHeight() <= clamp);
-                final View column = sheet.getChildAt(0);
-                final int range = column.getHeight() + sheet.getPaddingTop() + sheet.getPaddingBottom() - sheet.getHeight();
-                assertTrue(locale + ": a clamped sheet needs a real scroll range (" + range + ")", range > 0);
-                final List<View> targets = new ArrayList<>(rows(dialog));
-                targets.add(dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE));
-                targets.add(0, decor.findViewById(androidx.appcompat.R.id.alertTitle));
-                for (View target : targets) {
-                    final int top = topIn(target, column);
-                    sheet.scrollTo(0, Math.max(0, Math.min(top, range)));
-                    final int shownTop = top - sheet.getScrollY() + sheet.getPaddingTop();
-                    assertTrue(locale + ": target at " + top + " is fully in the viewport after scrolling (" + shownTop + ".." + (shownTop + target.getHeight()) + " of " + sheet.getHeight() + ")",
-                            shownTop >= 0 && shownTop + target.getHeight() <= sheet.getHeight());
+    private void auditHomeMenu(Appearance.Skin skin, Appearance.Mode mode, String locale, int profile,
+                               String name, List<String> violations, File output) throws Exception {
+        final int width = widthOf(profile), height = heightOf(profile);
+        select(skin, mode, locale, width, height, fontOf(profile), landOf(profile));
+        final var controller = launch();
+        try {
+            final var home = controller.get();
+            final int entry = skin == Appearance.Skin.ZORRO ? R.id.home_tools : R.id.home_overflow;
+            final var dialog = openHomeMenu(home, entry);
+            final float density = home.getResources().getDisplayMetrics().density;
+            final int w = Math.round(width * density), h = Math.round(height * density);
+            final var scroll = auditHomeMenuLayout(home, dialog, w, h, name, violations);
+            final int range = Math.max(0, scroll.getChildAt(0).getHeight() - scroll.getHeight());
+            if (profile == 3 && range == 0) violations.add(name + ": compact menu has no scroll range");
+            if (locale.equals("cs") && mode == Appearance.Mode.LIGHT
+                    && (profile == 0 || profile == 5 || profile == 2 || profile == 7)) {
+                writeMenuRender(home, dialog, w, h, new File(output, name + ".png"));
+                if (range > 0) {
+                    scroll.scrollTo(0, range);
+                    writeMenuRender(home, dialog, w, h, new File(output, name + "-scrolled.png"));
                 }
-                // the last scroll position shows Cancel's bottom edge: nothing is hidden beyond the scroll range
-                sheet.scrollTo(0, range);
-                final View cancel = dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
-                assertTrue(locale + ": Cancel's bottom is the end of the content", topIn(cancel, column) + cancel.getHeight() <= column.getHeight());
-                dialog.dismiss();
-            } finally { controller.pause().stop().destroy(); }
+            }
+            assertTrue(dialog.findViewById(R.id.home_tools_close).performClick());
+            idle();
+            assertFalse(dialog.isShowing());
+            assertNull(shadowOf(home).getNextStartedActivity());
+        } finally {
+            controller.pause().stop().destroy();
+        }
+    }
+
+    static androidx.core.widget.NestedScrollView auditHomeMenuLayout(
+            MainActivity home, com.google.android.material.bottomsheet.BottomSheetDialog dialog,
+            int w, int h, String name, List<String> violations) {
+        final View decor = dialog.getWindow().getDecorView();
+        final float density = home.getResources().getDisplayMetrics().density;
+        layoutAt(decor, w, h);
+        idle();
+        layoutAt(decor, w, h);
+        final var scroll = dialog.<androidx.core.widget.NestedScrollView>findViewById(R.id.home_tools_scroll);
+        final View rows = scroll.getChildAt(0);
+        final View title = dialog.findViewById(R.id.home_tools_title);
+        final TextView close = dialog.findViewById(R.id.home_tools_close);
+        final int minimum = Math.round(48 * density) - 1;
+        final View sheet = dialog.findViewById(R.id.home_tools_sheet);
+        if (scroll.getHeight() <= 0 || !contained(sheet, decor) || !contained(title, sheet) || !contained(close, sheet)
+                || close.getHeight() < minimum || close.getWidth() < minimum || !close.isClickable())
+            violations.add(name + ": title, scroll viewport and Close must all fit");
+        HomeTextAudit.wholeText((TextView) title, name + " title", violations, new ArrayList<>());
+        HomeTextAudit.wholeText(close, name + " Close", violations, new ArrayList<>());
+        final int range = Math.max(0, rows.getHeight() - scroll.getHeight());
+        for (int id : MENU_COMMANDS) {
+            final View command = dialog.findViewById(id);
+            assertNotNull(name + " has " + home.getResources().getResourceEntryName(id), command);
+            final TextView label = command.findViewById(R.id.home_menu_label);
+            final String key = name + " " + home.getResources().getResourceEntryName(id);
+            final int top = topIn(command, rows);
+            scroll.scrollTo(0, Math.min(top, range));
+            final int shownTop = top - scroll.getScrollY();
+            if (shownTop < 0 || shownTop + command.getHeight() > scroll.getHeight() + 1)
+                violations.add(key + ": the complete row cannot scroll into view");
+            if (!command.isClickable() || command.getHeight() < minimum || command.getWidth() < minimum
+                    || label.length() == 0 || !label.getText().toString().contentEquals(command.getContentDescription()))
+                violations.add(key + ": row is not a complete named 48dp target");
+            if (!contained(label, command)) violations.add(key + ": label leaves the row");
+            HomeTextAudit.wholeText(label, key, violations, new ArrayList<>());
+        }
+        scroll.scrollTo(0, 0);
+        return scroll;
+    }
+
+    private static boolean contained(View child, View parent) {
+        final int top = topIn(child, parent), start = leftIn(child, parent);
+        return top >= 0 && start >= 0 && top + child.getHeight() <= parent.getHeight() + 1
+                && start + child.getWidth() <= parent.getWidth() + 1;
+    }
+
+    private static void writeMenuRender(MainActivity home, android.app.Dialog dialog,
+                                        int width, int height, File file) throws Exception {
+        final View content = home.findViewById(android.R.id.content);
+        final View decor = dialog.getWindow().getDecorView();
+        layoutAt(content, width, height);
+        final var bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        try (var stream = new FileOutputStream(file)) {
+            final var canvas = new Canvas(bitmap);
+            canvas.drawColor(AppearanceResources.color(home, R.attr.purlBackground));
+            content.draw(canvas);
+            final int alpha = Math.round(dialog.getWindow().getAttributes().dimAmount * 255);
+            canvas.drawColor(android.graphics.Color.argb(alpha, 0, 0, 0));
+            decor.draw(canvas);
+            assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream));
+        } finally {
+            bitmap.recycle();
         }
     }
 
@@ -1295,8 +1212,9 @@ public final class ActualHomeHostTest {
             final var controller = launch();
             final MainActivity activity = controller.get();
             about.put(locale, str(activity, "home_about"));
-            // the About row of Zorro and the overflow row of Clear show the same Home-scoped label
-            assertNotNull(locale + ": Zorro About row", findText(activity.findViewById(android.R.id.content), about.get(locale)));
+            final var menu = openHomeMenu(activity, R.id.home_tools);
+            assertEquals(locale + ": Zorro About row", about.get(locale), findLabelIn(menu.findViewById(R.id.about)));
+            menu.dismiss();
             for (String id : HOME_COPY) {
                 final String text = str(activity, id);
                 assertFalse(locale + " " + id + " is not empty", text.trim().isEmpty());

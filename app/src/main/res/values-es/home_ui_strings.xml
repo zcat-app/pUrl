@@ -1,0 +1,6 @@
+<resources>
+  <string name="home_intro_title">¿Qué quieres hacer?</string>
+  <string name="home_intro_body">Pega un enlace. Elige una acción.</string>
+  <string name="home_zorro_guidance">Pega un enlace. Límpialo o visítalo.</string>
+  <string name="home_clip_summary">Solo el botón «%1$s» lee el portapapeles.</string>
+</resources>

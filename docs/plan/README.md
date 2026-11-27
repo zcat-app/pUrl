@@ -37,7 +37,7 @@ None.
 | [P-047](tickets/P-047-local-archive-scanning-feasibility.md) | Establish a bounded local scanner and definition policy for private archives |
 | [P-055](tickets/P-055-additional-c-d-skins.md) | Add Route first and Comic Ninja as later selectable skins |
 
-### Completed (60)
+### Completed (61)
 
 | Topic | Scope |
 | --- | --- |
@@ -101,6 +101,7 @@ None.
 | [P-063](tickets/P-063-nym-viewer-integration.md) | Integrate Nym as an independent clearnet viewer route |
 | [P-064](tickets/P-064-native-network-dependency-upgrade.md) | Update the Android Nym and Tor native dependencies |
 | [P-065](tickets/P-065-settings-approved-sections.md) | Implement the approved themed Settings sections |
+| [P-066](tickets/P-066-home-visit-routes.md) | Show address-dependent Visit routes on Home |
 
 <!-- topic-board:end -->
 

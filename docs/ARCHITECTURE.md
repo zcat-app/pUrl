@@ -168,7 +168,7 @@ acceptance, and do not resolve the separate long-URL native text-layout cost.
 
 | Trigger | Activity | Behaviour |
 | --- | --- | --- |
-| Launcher | `ui.MainActivity` | menu → Purl / AddressBook / Archive / Library / Settings / About |
+| Launcher | `ui.MainActivity` | Shared Home draft. Clean opens `PurlActivity`. Visit opens `VisitActivity` with the populated draft and its initial route. The Home Menu and navigation open their existing Activity owners. |
 | Text selection ("pURL - cut") | `ui.preprocess.ClipboardActivity` | silent clean, result straight to clipboard + toast, no UI |
 | Text selection ("pURL - edit") | `ui.preprocess.ContextActivity` | forwards to `PurlActivity` for manual editing |
 | Share sheet (`ACTION_SEND`) | `ui.ShareActivity` | forwards to `PurlActivity` |
@@ -208,7 +208,9 @@ and may be absent in a fresh clone. The product-background links illustrate the 
 
 | On screen | Class |
 | --- | --- |
-| Home: "Welcome to pURL!" + MANUAL URL / ADDRESS BOOK / OPEN ARCHIVE / PRIVATE LIBRARY / RECEIVE LIVE / SETTINGS / ABOUT / EXIT | `MainActivity` |
+| Home: link field, Paste, Clean, Visit, Settings and Menu | `MainActivity` with `HomeRoutePicker` |
+| Home Menu: Saved, offline page, Library, Transfer, Guide, About, Exit and Close | `MainActivity` |
+| Visit: link field, route controls and Open | `VisitActivity` |
 | "pURL": Original URL + Edited URL + Control Panel (TOR status, DETAIL / PREVIEW / SHARE) over the parameter rows | `PurlActivity` |
 | "Preview": URL bar, fixed route, Direct network checks / Tor stage, main-page state, Network details, Load/Retry/Cancel/Close, request count, `Advanced ▾`, Status line, WebView | `WebActivity` |
 | Preview "+" menu: ADD TO ADDRESS BOOK / DOWNLOAD MHT ARCHIVE / CLOSE | `WebViewExportActivity.createSaveDialog` |
@@ -223,9 +225,9 @@ and may be absent in a fresh clone. The product-background links illustrate the 
 | Nym viewer: explicit Start and Load, Preview and Debug Info, Tools and Network | `NymVisitActivity` |
 | "Settings": Connection/App landing; focused Browsing, Appearance and Screen protection pages; Language and Help menu sheets; Sharing servers / I2P addresses / Mixnet Settings destinations | `SettingsActivity`, `SettingsPresentation` |
 
-Notes the screenshots make concrete: `MainActivity`'s OPEN ARCHIVE launches the *same* `WebActivity`
-in import mode, showing an upload drop-zone instead of a page. Archive export goes through the
-system file picker (Download by default) with the auto-generated name
+The Home Menu’s offline-page command opens `WebActivity` in import mode, showing an
+upload drop-zone. Archive export goes through the system file picker (Download
+by default) with the auto-generated name
 `website-<host>-v_<dd-MM-yyyy_HH-mm-ss>.mht`, and the success dialog reports the app-private copy
 under `Android/data/crypto.crab.app.purl/files/SavedWebArchives/`. A dropped or failed adapter request returns a localized plain-text error with
 HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
@@ -1341,13 +1343,10 @@ form from actively navigating over a newer admitted page.
 
 ## Live sharing (P-051)
 
-`MainActivity` exposes Receive live as one direct entry that sends only
-`RECEIVE_LIVE`; Home adds no choice dialog. Home text is bounded to 65,536 UTF-16
-units: a longer paste or edit is refused whole with feedback, never truncated.
-Clear Home has a header overflow with About and Exit (`finish()`) whose dialog rows
-share the dialog layout's single scroll container. `PrivateLibraryActivity` also exposes Receive live from
-Library, and Send live from an exact P-048 Selected-post/Raw review. The retained
-`PrivateLibrarySession` owns one operation and the existing private storage client.
+The Home Menu’s Transfer command opens `PrivateLibraryActivity` with only the
+`RECEIVE_LIVE` extra. Library owns the transfer choices and also offers Receive
+live from its own screen and Send live from an exact P-048 Selected-post/Raw
+review. The retained `PrivateLibrarySession` owns one operation and the existing private storage client.
 Opening the screen does not start a transfer. Explicit consent plus confirmation
 freezes the server pair, content class/length and Direct or exact current Tor route.
 Tor is started only by its separate explicit action; started Activities observe
@@ -1490,12 +1489,28 @@ navigation at large text keeps every label that fits with readable gaps; otherwi
 the selected destination keeps its whole label beside named 48dp icon cells, and the
 wide rail's item column scrolls in a short window. The Activity, not the last tap,
 owns which Clear destination is checked: radio items follow their SELECTED state, and
-a screen without a selected destination keeps none. On Home, `MainActivity` judges the
-real laid-out text: when a word of a shown pane text is wider than its text box the
-second pane moves under the first, and when a word of the Clear tip card is too wide
-the tip rows stack their icon above the text. Views, ids, copy and click owners are
-unchanged; fitting windows keep the original arrangement. On Visit, the three
-destination rows share one `RowFlow` arrangement: all rows stack the text under the
+a screen without a selected destination keeps none.
+
+Home in both skins keeps one scrollable task column at phone and wide sizes. The
+link field and explicit Paste feed both Clean and Visit. The Clean button and
+keyboard Go send the exact draft to `PurlActivity`. The field admits up to 65,536
+UTF-16 units and refuses an oversized paste or edit whole with feedback. The Clean
+and Visit buttons sit beside each other when their labels fit and stack at large
+text. Clear opens its Menu from the header and places Settings in the wide rail
+or phone header. Zorro opens its Menu below the task scroll and keeps Settings
+in the masthead. Both Menus scroll their command rows and keep Close outside that
+scroll. Exit finishes Home.
+
+`HomeRoutePicker` shows Direct, Tor and eligible Nym for ordinary web addresses,
+with fixed Tor for onion and fixed I2P for I2P addresses. It uses the saved
+Direct/Tor preference as the ordinary default. A Home choice belongs to the next
+Visit for the exact draft. It survives recreation, clears when that draft changes
+or launches Visit, and does not write the saved route preference. Home passes the
+exact draft to `VisitActivity`, where the user still has to press Open. The
+existing route owners retain their confirmation, readiness and load controls.
+Editing, pasting or choosing a route in Home starts no request.
+
+On Visit, the three destination rows share one `RowFlow` arrangement: all rows stack the text under the
 icon (chevron kept at the end) as soon as a word would split in any row, otherwise all
 sit beside. It depends only on row width and text paint and never changes a row's
 command or target. These are presentation arrangements over existing owners.

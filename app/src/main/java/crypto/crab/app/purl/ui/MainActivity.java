@@ -22,6 +22,7 @@ import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     private String originalLanguage;
+    private HomeRoutePicker homeRoutes;
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -36,7 +37,11 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         click(R.id.manual, v -> openEditor());
         final var field = (android.widget.EditText) findViewById(R.id.home_field);
         if (field != null) {
-            field.setFilters(new android.text.InputFilter[] {this::refuseOverlongText});
+            // Bound the visible editor, never its exact native value or selection. Longer links scroll inside the field.
+            field.setHorizontallyScrolling(false);
+            field.setMaxLines(5);
+            field.setVerticalScrollBarEnabled(true);
+            field.setFilters(new android.text.InputFilter[] {HomeDraftLimit.refuseOverlongEdits(this)});
             field.setOnEditorActionListener((view, action, event) -> {
                 if (action != android.view.inputmethod.EditorInfo.IME_ACTION_GO) return false;
                 openEditor();
@@ -49,7 +54,8 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
                 return true;
             });
         }
-        stackToolTilesWhenTheirWordsDoNotFit();
+        final var clipboardNote = (android.widget.TextView) findViewById(R.id.home_clip_note);
+        if (clipboardNote != null) clipboardNote.setText(getString(R.string.home_clip_summary, getString(R.string.paste_clip)));
         stackPanesWhenTheirWordsDoNotFit();
         compactTipRowsWhenTheirWordsDoNotFit();
         // Clear's Hide only folds the tip card for this screen visit; nothing is persisted or sent.
@@ -58,6 +64,9 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             setTipsHidden(true);
 
         click(R.id.home_settings, view -> startActivity(new Intent(this, SettingsActivity.class)));
+        homeRoutes = new HomeRoutePicker(this, field);
+        click(R.id.home_visit, view -> homeRoutes.open());
+        click(R.id.home_tools, view -> showTools());
         click(R.id.home_paste, view -> paste());
         click(R.id.address, v->{
             final var intent = new Intent(this, AddressBookActivity.class);
@@ -68,7 +77,7 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             final var intent = new Intent(this, WebActivity.class);
             startActivity(intent);
         });
-        // Clear's way row and Zorro's Send-or-receive tile are one entry: the Library's own Receive screen, whose joined Send|Receive control
+        // Clear's way row and Zorro's Send-or-receive sheet row are one entry: the Library's own Receive screen, whose joined Send|Receive control
         // (Zorro) already leads to the kept-item chooser. Home adds no choice of its own.
         click(R.id.live_receive, v -> openReceive());
         click(R.id.home_overflow, v -> showOverflow());
@@ -92,59 +101,69 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     }
 
     private static final String TIPS_HIDDEN = "home.tipsHidden";
-    /** The same finite bound the viewer console copy uses: UTF-16 code units. A longer text is refused whole, never truncated. */
-    static final int MAX_TEXT = 65_536;
     private android.app.Dialog choice;
 
     private void openReceive() {
         startActivity(new Intent(this, PrivateLibraryActivity.class).putExtra(PrivateLibraryActivity.RECEIVE_LIVE, true));
     }
 
-    /** Clear's header overflow: About and Exit, the original Home commands the design's bar no longer shows. */
-    private void showOverflow() {
+    /** Both Home menu controls expose the same original destinations, through distinct skin layouts. */
+    private void showTools() {
         if (!crypto.crab.app.purl.utils.ViewUtils.isSafeContext(this)) return;
         dismissChoice();
-        final var builder = new androidx.appcompat.app.AlertDialog.Builder(this).setTitle(R.string.address_more_actions).setNegativeButton(android.R.string.cancel, null);
-        final var themed = builder.getContext();
-        final float density = getResources().getDisplayMetrics().density;
-        final var ripple = new android.util.TypedValue();
-        themed.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
-        final int[] labels = {R.string.home_about, R.string.purl_exit};
-        final Runnable[] actions = {() -> startActivity(new Intent(this, AboutActivity.class)), this::finish};
-        // Whole 48dp+ rows in a plain column. The dialog layout's own sheet is the one scroller (its title, rows and Cancel scroll together),
-        // so the rows add no nested scroll view; the rows' text starts where the title's does (the panel's padding is the only indent).
-        final var column = new android.widget.LinearLayout(themed);
-        column.setOrientation(android.widget.LinearLayout.VERTICAL);
-        column.setPadding(0, Math.round(4 * density), 0, Math.round(8 * density));
-        final var holder = new androidx.appcompat.app.AlertDialog[1];
-        for (int i = 0; i < labels.length; i++) {
-            final int which = i;
-            final var row = new android.widget.TextView(themed);
-            row.setText(labels[i]);
+        final var dialog = new com.google.android.material.bottomsheet.BottomSheetDialog(this);
+        final var sheet = getLayoutInflater().inflate(isZorro(this) ? R.layout.ux_home_zorro_tools : R.layout.ux_home_clear_tools, null);
+        dialog.setContentView(sheet);
+        androidx.core.view.ViewCompat.setAccessibilityPaneTitle(sheet, getString(R.string.ux_home_tools));
+        final int[] ids = {R.id.address, R.id.archive, R.id.private_library, R.id.live_receive, R.id.guide, R.id.about, R.id.exit};
+        final Runnable[] actions = {
+                () -> startActivity(new Intent(this, AddressBookActivity.class)),
+                () -> startActivity(new Intent(this, WebActivity.class)),
+                () -> startActivity(new Intent(this, PrivateLibraryActivity.class)),
+                this::openReceive,
+                () -> startActivity(new Intent(this, UserGuideActivity.class)),
+                () -> startActivity(new Intent(this, AboutActivity.class)),
+                this::finish};
+        for (int i = 0; i < ids.length; i++) {
+            final int index = i;
+            final var row = sheet.findViewById(ids[i]);
             row.setTag(CHOICE_ROW);
-            row.setTextSize(16);
-            row.setTextColor(crypto.crab.app.purl.utils.AppearanceResources.color(this, R.attr.purlText));
-            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            row.setMinHeight(Math.round(56 * density));
-            row.setPadding(0, Math.round(10 * density), 0, Math.round(10 * density));
-            row.setBackgroundResource(ripple.resourceId);
-            row.setClickable(true);
-            row.setFocusable(true);
-            row.setOnClickListener(v -> {
-                final var dialog = holder[0];
-                if (dialog == null || dialog != choice || !dialog.isShowing() || !crypto.crab.app.purl.utils.ViewUtils.isSafeContext(this)) return;
-                dialog.dismiss();
-                actions[which].run();
+            androidx.core.view.ViewCompat.setAccessibilityDelegate(row, new androidx.core.view.AccessibilityDelegateCompat() {
+                @Override public void onInitializeAccessibilityNodeInfo(android.view.View host,
+                        androidx.core.view.accessibility.AccessibilityNodeInfoCompat info) {
+                    super.onInitializeAccessibilityNodeInfo(host, info);
+                    info.setClassName(android.widget.Button.class.getName());
+                }
             });
-            column.addView(row, new android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+            row.setOnClickListener(view -> {
+                if (choice != dialog || !dialog.isShowing() || !crypto.crab.app.purl.utils.ViewUtils.isSafeContext(this)) return;
+                dialog.dismiss();
+                actions[index].run();
+            });
         }
-        builder.setView(column);
-        final var dialog = builder.create();
-        holder[0] = dialog;
+        sheet.findViewById(R.id.home_tools_close).setOnClickListener(view -> dialog.dismiss());
+        dialog.setOnShowListener(ignored -> {
+            final var frame = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (frame != null) {
+                frame.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                final var behavior = com.google.android.material.bottomsheet.BottomSheetBehavior.from(frame);
+                behavior.setMaxWidth(Math.round(640 * getResources().getDisplayMetrics().density));
+                behavior.setMaxHeight(Math.round(getResources().getDisplayMetrics().heightPixels * 0.9f));
+                behavior.setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
+            }
+        });
         choice = dialog;
-        dialog.setOnDismissListener(d -> { if (d == choice) choice = null; });
+        dialog.setOnDismissListener(ignored -> {
+            if (choice != dialog) return;
+            choice = null;
+            final var anchor = findViewById(isZorro(this) ? R.id.home_tools : R.id.home_overflow);
+            if (anchor != null && anchor.isAttachedToWindow()) anchor.requestFocus();
+        });
         ScreenCapturePolicy.showDialog(dialog, this);
     }
+
+    /** Clear's overflow and Zorro's labelled Menu differ only in their entry affordance and skin. */
+    private void showOverflow() { showTools(); }
 
     static final String CHOICE_ROW = "home.choice.row";
 
@@ -169,24 +188,11 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             android.widget.Toast.makeText(this, R.string.home_clip_empty, android.widget.Toast.LENGTH_SHORT).show();
             return;
         }
-        if (text.length() > MAX_TEXT) { // refused whole before it can replace the draft: setText filters against an empty text
-            tooLongFeedback();
+        if (text.length() > HomeDraftLimit.MAX_UNITS) { // refused whole before it can replace the draft: setText filters against an empty text
+            HomeDraftLimit.showRefusal(this);
             return;
         }
         ((android.widget.EditText) findViewById(R.id.home_field)).setText(text);
-    }
-
-    private void tooLongFeedback() {
-        android.widget.Toast.makeText(this, getString(R.string.home_too_long, String.format(java.util.Locale.getDefault(), "%,d", MAX_TEXT)),
-                android.widget.Toast.LENGTH_LONG).show();
-    }
-
-    /** Keeps the field, the Intent extra and the saved view state under the bound: an edit that would exceed it changes nothing. */
-    private CharSequence refuseOverlongText(final CharSequence source, final int start, final int end,
-                                            final android.text.Spanned dest, final int dstart, final int dend) {
-        if (dest.length() - (dend - dstart) + (end - start) <= MAX_TEXT) return null;
-        tooLongFeedback();
-        return dest.subSequence(dstart, dend);
     }
 
     private void setTipsHidden(final boolean hide) {
@@ -200,49 +206,22 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     protected void onSaveInstanceState(final Bundle state) {
         final var card = findViewById(R.id.tips_card);
         if (card != null) state.putBoolean(TIPS_HIDDEN, card.getVisibility() == android.view.View.GONE);
+        homeRoutes.save(state);
         super.onSaveInstanceState(state);
     }
 
     private void openEditor() {
-        final var typed = ((android.widget.EditText) findViewById(R.id.home_field)).getText().toString();
-        if (typed.length() > MAX_TEXT) { // not reachable through the field's filter; a defensive refusal, never a truncation
-            tooLongFeedback();
+        final android.widget.EditText field = findViewById(R.id.home_field);
+        final var typed = field.getText().toString();
+        if (typed.length() > HomeDraftLimit.MAX_UNITS) { // not reachable through the field's filter; a defensive refusal, never a truncation
+            HomeDraftLimit.showRefusal(this);
             return;
         }
-        startActivity(new Intent(this, PurlActivity.class).putExtra(crypto.crab.app.purl.utils.ViewUtils.URL_TYPED_ENTRY, typed));
-    }
-
-    /**
-     * Zorro's tool tiles share a row two by two. When the longest word of a tile's title or caption cannot fit its half of the row
-     * (large text on a narrow phone) the tiles stack one per row, the same tiles and ids, so no word is cut into pieces.
-     * Wide screens and fitting text keep the pairs.
-     */
-    private void stackToolTilesWhenTheirWordsDoNotFit() {
-        final var configuration = getResources().getConfiguration();
-        final var first = findViewById(R.id.address);
-        if (first == null || !(first.getParent() instanceof android.widget.LinearLayout)) return;
-        final var rows = new java.util.ArrayList<android.widget.LinearLayout>();
-        for (final int id : new int[] {R.id.address, R.id.private_library, R.id.settings})
-            if (findViewById(id) != null && findViewById(id).getParent() instanceof android.widget.LinearLayout row) rows.add(row);
-        toolRows = rows;
-        final float density = getResources().getDisplayMetrics().density;
-        if (configuration.screenWidthDp >= 600) {
-            // Wide: the tools pane's real width is only known once laid out, so decide on its first layout (a stacked pane keeps its tiles).
-            final var firstRow = rows.get(0);
-            firstRow.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-                if (toolsStacked || right - left <= 0) return;
-                final var paneRow = findViewById(R.id.home_pane_row); // a pane row that is about to stack gives the tiles a wider column: judge them afterwards
-                if (paneRow != null && !panesStacked && !everyWordFits(paneRow, true)) return;
-                if (!toolWordsFit(rows, (right - left - firstRow.getPaddingLeft() - firstRow.getPaddingRight() - 12 * density) / 2)) {
-                    toolsStacked = true;
-                    firstRow.post(() -> stackRows(rows, density));
-                }
-            });
-            return;
-        }
-        final float column = Math.min(configuration.screenWidthDp, getResources().getDimension(R.dimen.e_column_max) / density) * density
-                - 2 * getResources().getDimension(R.dimen.e_gutter);
-        if (!toolWordsFit(rows, (column - 12 * density) / 2)) stackRows(rows, density);
+        final var intent = new Intent(this, PurlActivity.class)
+                .putExtra(crypto.crab.app.purl.utils.ViewUtils.URL_TYPED_ENTRY, typed);
+        // Empty task entry resumes the existing editor and its exact draft. A typed link is a new explicit input.
+        if (typed.isEmpty()) intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        startActivity(intent);
     }
 
     private boolean panesStacked;
@@ -257,7 +236,7 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final var row = findViewById(R.id.home_pane_row);
         if (row == null) return;
         row.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-            if (panesStacked || right - left <= 0 || everyWordFits(view, true)) return;
+            if (panesStacked || right - left <= 0 || everyWordFits(view)) return;
             panesStacked = true;
             view.post(this::stackPanes);
         });
@@ -277,9 +256,9 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final var card = findViewById(R.id.tips_card);
         if (card == null) return;
         card.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-            if (tipRowsCompact || right - left <= 0 || everyWordFits(view, false)) return;
+            if (tipRowsCompact || right - left <= 0 || everyWordFits(view)) return;
             final var paneRow = findViewById(R.id.home_pane_row);
-            if (paneRow != null && !panesStacked && !everyWordFits(paneRow, true)) return; // the panes stack first and give the rows a wider column
+            if (paneRow != null && !panesStacked && !everyWordFits(paneRow)) return; // the panes stack first and give the rows a wider column
             tipRowsCompact = true;
             view.post(this::compactTipRows);
         });
@@ -323,17 +302,16 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         }
     }
 
-    /** Whether every word of the shown texts under {@code view} fits its own text box. Zorro's tool tiles have their own fallback and are left to it. */
-    private boolean everyWordFits(final android.view.View view, final boolean leaveToolTiles) {
+    /** Whether every word of the shown texts under {@code view} fits its own text box. */
+    private boolean everyWordFits(final android.view.View view) {
         if (view.getVisibility() != android.view.View.VISIBLE) return true;
-        if (leaveToolTiles && toolRows.contains(view)) return true;
         if (view instanceof android.widget.TextView text && !(text instanceof android.widget.EditText) && text.getLayout() != null && text.getWidth() > 0) {
             final var layout = text.getLayout();
             for (final var word : layout.getText().toString().split("\\s+"))
                 if (text.getPaint().measureText(word) > layout.getWidth()) return false;
         }
         if (view instanceof android.view.ViewGroup group)
-            for (int i = 0; i < group.getChildCount(); i++) if (!everyWordFits(group.getChildAt(i), leaveToolTiles)) return false;
+            for (int i = 0; i < group.getChildCount(); i++) if (!everyWordFits(group.getChildAt(i))) return false;
         return true;
     }
 
@@ -364,36 +342,6 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         if (focused != null) focused.requestFocus();
     }
 
-    private boolean toolsStacked;
-    private java.util.List<android.widget.LinearLayout> toolRows = java.util.List.of();
-
-    private static boolean toolWordsFit(final java.util.List<android.widget.LinearLayout> rows, final float share) {
-        for (final var row : rows) for (int i = 0; i < row.getChildCount(); i++) {
-            if (!(row.getChildAt(i) instanceof android.view.ViewGroup tile)) continue;
-            for (int t = 0; t < tile.getChildCount(); t++) {
-                if (!(tile.getChildAt(t) instanceof android.widget.TextView text)) continue;
-                for (final var word : text.getText().toString().split("\\s+"))
-                    if (text.getPaint().measureText(word) > share - tile.getPaddingStart() - tile.getPaddingEnd()) return false;
-            }
-        }
-        return true;
-    }
-
-    private static void stackRows(final java.util.List<android.widget.LinearLayout> rows, final float density) {
-        for (final var row : rows) {
-            row.setOrientation(android.widget.LinearLayout.VERTICAL);
-            for (int i = 0; i < row.getChildCount(); i++) {
-                final var params = (android.widget.LinearLayout.LayoutParams) row.getChildAt(i).getLayoutParams();
-                params.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT;
-                params.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
-                params.weight = 0;
-                params.setMarginStart(0);
-                params.topMargin = i == 0 ? 0 : Math.round(12 * density);
-                row.getChildAt(i).setLayoutParams(params);
-            }
-        }
-    }
-
     private void click(int id, android.view.View.OnClickListener action) {
         // Clear and Zorro compose different screens; a control the active skin does not place is absent.
         final var view = findViewById(id);
@@ -405,7 +353,14 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         super.onResume();
         if (!originalLanguage.equals(SharedPreferencesUtils.getAppLanguage(this))) {
             recreate();
+        } else {
+            homeRoutes.resume();
         }
+    }
+
+    @Override protected void onPostCreate(Bundle state) {
+        super.onPostCreate(state);
+        homeRoutes.restore(state);
     }
 
     // to enforce reloading of language after change

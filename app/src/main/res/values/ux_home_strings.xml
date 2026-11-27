@@ -1,0 +1,8 @@
+<resources>
+  <string name="ux_home_tasks">Clean or visit</string>
+  <string name="ux_home_subtitle">Links and websites</string>
+  <string name="ux_home_transfer">Transfer</string>
+  <string name="ux_home_tools">Menu</string>
+  <!-- Stable legacy duplicate-tile ID: no Settings view is rendered in the tool sheet. -->
+  <item type="id" name="settings" />
+</resources>

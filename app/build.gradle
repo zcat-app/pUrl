@@ -90,6 +90,7 @@ dependencies {
     implementation libs.appcompat
     implementation libs.material
     implementation libs.constraintlayout
+    implementation libs.swiperefreshlayout
 
     implementation libs.okhttp
     implementation libs.dnsjava

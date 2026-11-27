@@ -24,6 +24,7 @@ public final class HostNamingOwner implements AutoCloseable {
     private final I2pNamingSession session;
     private final I2pNamingSession previous;
     public int closes;
+    public boolean failClose, failSync;
 
     private static java.lang.reflect.Field field() {
         try { final var f = AndroidI2pNamingSession.class.getDeclaredField("instance"); f.setAccessible(true); return f; }
@@ -55,6 +56,8 @@ public final class HostNamingOwner implements AutoCloseable {
     /** An enrolled namespace whose record fails its integrity check (the production store classifies it CORRUPT). */
     public void corrupt(byte[] bytes) throws Exception { Files.write(enrolled, new byte[0]); Files.write(current, bytes); }
 
+    public void keepInterruptedStage() throws IOException { Files.write(next, new byte[]{1}); }
+
     @Override public void close() throws Exception {
         drain();
         synchronized (AndroidI2pNamingSession.class) { INSTANCE.set(null, previous); }
@@ -71,7 +74,12 @@ public final class HostNamingOwner implements AutoCloseable {
         @Override public void replace(I2pNamingStore.Disk expected) throws IOException {
             Files.move(next, current, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         }
-        @Override public void syncDirectory() { }
-        @Override public void close() { closes++; }
+        @Override public void syncDirectory() throws IOException {
+            if (failSync) throw new IOException("Synthetic directory sync failure");
+        }
+        @Override public void close() throws IOException {
+            closes++;
+            if (failClose) throw new IOException("Synthetic writer close failure");
+        }
     }
 }

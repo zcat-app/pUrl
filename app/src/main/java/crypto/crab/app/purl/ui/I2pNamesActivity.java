@@ -6,28 +6,29 @@ import static crypto.crab.app.purl.utils.ViewUtils.isSafeContext;
 import android.content.Context;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
-import android.graphics.Typeface;
-import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.BaseAdapter;
 import android.widget.EditText;
-import android.widget.ListView;
-import android.widget.RadioButton;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import com.google.android.material.button.MaterialButton;
-import com.google.android.material.card.MaterialCardView;
-import androidx.appcompat.app.AppCompatActivity;
+
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.view.ContentInfoCompat;
 import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
-import java.util.List;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.i2p.AndroidI2pNamingSession;
 import crypto.crab.app.purl.i2p.I2pNamingCodec;
@@ -37,314 +38,822 @@ import crypto.crab.app.purl.ui.web.I2pRoutePolicy;
 import crypto.crab.app.purl.utils.AppearanceResources;
 import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 
-// Presentation (rows, review wells, reading gate, dock, counters, scrolling, disabled looks) only: acceptance remains the existing Editor's
-// exact-candidate check; no placement or readability state here can grant, widen or replay naming authority.
+/** Local address management. The immutable candidate and writes remain owned by the naming Editor. */
+public final class I2pNamesActivity extends AppearanceActivity {
+    private enum Scene { OVERVIEW, DETAILS, EDITOR, REVIEW }
 
-/** Local trust management only. No controller, router, Visit, import, reset or network action. */
-public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
+    /** Records the original edit target's exact fields, never a reconstructed confirmation. */
+    private record DraftTarget(String name, String destination, String provenance) {
+        DraftTarget(I2pNamingCodec.Entry entry) { this(entry.name, entry.destination, entry.provenance); }
+        boolean matches(I2pNamingCodec.Entry entry) {
+            return entry != null && name.equals(entry.name) && destination.equals(entry.destination)
+                    && provenance.equals(entry.provenance);
+        }
+    }
+
     private I2pNamingSession session;
     private I2pNamingSession.Editor editor;
     private I2pNamingSession.Watch watch;
     private EditText name, destination, provenance;
-    private TextView status, confirmation, generation;
-    private TextView selected;
-    private ListView entries;
-    private ScrollView scroll;
-    private View reviewFrame, dock, selectionBlock;
+    private TextView confirmation, editorMessage, reviewMessage, savingStatus, detailMessage;
+    private MaterialButton modalRefresh;
+    private TextView heading, dockHint, reviewTitle, reviewKicker, destinationCount, derived;
+    private View menu, draftPanel, reviewFrame, dock, root;
+    private I2pNamesViews.ZorroMessage zorroEditorFeedback;
     private ViewGroup dockSlot, dockInline, oldContainer, newContainer;
-    private TextView dockHint, reviewTitle, reviewKicker, destinationCount, derived, selectedLabel;
+    private ScrollView scroll, detailScroll;
+    private LinearLayout overviewPane, details;
+    private I2pNamesOverview overview;
+    private I2pNamingCodec.Entry boundDetail;
+    private MaterialButton edit, delete;
     private Drawable dockBackground;
     private int dockPadStart, dockPadEnd;
     private Boolean dockIsInline;
     private int confirmKey = -1;
-    /** The exact immutable candidate whose wells are on screen; accept is only ever offered for this object. */
-    private I2pNamingSession.Confirmation shown;
-    private boolean zorro, gated, reviewRead, pasteInFlight, reviewPositionPending;
+    private I2pNamingSession.Confirmation shown, acceptedReview;
+    private boolean zorro, wide, gated, reviewRead, pasteInFlight, reviewPositionPending;
     private long navigationEpoch;
     private OneShotPreDrawListener reviewPosition;
-    /** Where the Destination field's text came from: only an insertion that supplied the whole field is PURE; text pasted into other text is PARTIAL. */
     private static final int PASTE_NONE = 0, PASTE_PURE = 1, PASTE_PARTIAL = 2;
     private int destinationPaste = PASTE_NONE;
-    private int fittedWidth = -1;
-    private I2pNamingCodec.Snapshot listed;
+    private I2pNamingCodec.Snapshot listed, lastSavedSnapshot;
     private String selectedName;
-    private boolean rendering, refreshRequested, emptyCommit;
-    private long draftVersion, previewVersion = -1, commitVersion = -1;
-    private final Runnable changed = () -> runOnUiThread(() -> {
+    private DraftTarget draftTarget;
+    private Scene scene = Scene.OVERVIEW, editorOrigin = Scene.OVERVIEW, reviewOrigin = Scene.OVERVIEW;
+    private boolean rendering, refreshRequested, readingRefresh, hasDraft, restoringDetails;
+    private int savedMessage, editorPosition;
+    private long draftVersion, previewVersion = -1;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final Runnable ownerUpdated = () -> {
         if (watch != null && isSafeContext(this)) render();
-    });
+    };
+    private final Runnable changed = () -> {
+        ui.removeCallbacks(ownerUpdated);
+        ui.post(ownerUpdated);
+    };
+
     @Override protected void attachBaseContext(Context context) { super.attachBaseContext(updateBaseContextLocale(context)); }
+
     @Override public void onCreate(Bundle saved) {
-        super.onCreate(saved); ScreenCapturePolicy.attachActivity(this);
-        if (Build.VERSION.SDK_INT < 30) WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        super.onCreate(saved);
+        ScreenCapturePolicy.attachActivity(this);
         setContentView(R.layout.i2p_names_activity);
-        final View root = findViewById(R.id.i2p_names_root);
+        root = findViewById(R.id.i2p_names_root);
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             final var edges = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
-            view.setPadding(edges.left, edges.top, edges.right, edges.bottom); return insets;
+            view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+            return insets;
         });
-        if (Build.VERSION.SDK_INT < 30) ViewCompat.requestApplyInsets(root);
-        name = findViewById(R.id.i2p_names_name); destination = findViewById(R.id.i2p_names_destination);
-        provenance = findViewById(R.id.i2p_names_provenance); status = findViewById(R.id.i2p_names_status);
-        for (final EditText field : new EditText[]{name, destination, provenance}) enableDraftViewportScrolling(field);
-        selected = findViewById(R.id.i2p_names_selected); selectionBlock = findViewById(R.id.i2p_names_selection_block); confirmation = findViewById(R.id.i2p_names_confirmation);
-        entries = findViewById(R.id.i2p_names_entries); generation = findViewById(R.id.i2p_names_generation);
-        scroll = findViewById(R.id.i2p_names_scroll); reviewFrame = findViewById(R.id.i2p_names_review_frame);
+        name = findViewById(R.id.i2p_names_name);
+        destination = findViewById(R.id.i2p_names_destination);
+        provenance = findViewById(R.id.i2p_names_provenance);
+        for (final EditText field : new EditText[]{name, destination, provenance}) {
+            field.setSaveEnabled(false);
+            enableDraftViewportScrolling(field);
+        }
+        confirmation = findViewById(R.id.i2p_names_confirmation);
+        scroll = findViewById(R.id.i2p_names_scroll);
+        scroll.setSaveEnabled(false);
+        draftPanel = findViewById(R.id.i2p_names_draft_panel);
+        reviewFrame = findViewById(R.id.i2p_names_review_frame);
+        heading = findViewById(R.id.i2p_names_heading);
+        heading.setFocusableInTouchMode(true);
+        menu = findViewById(R.id.i2p_names_menu);
         zorro = AppearanceActivity.isZorro(this);
-        dock = findViewById(R.id.i2p_names_dock); dockSlot = findViewById(R.id.i2p_names_dock_slot); dockInline = findViewById(R.id.i2p_names_dock_inline);
-        dockHint = findViewById(R.id.i2p_names_dock_hint); dockBackground = dock.getBackground(); dockPadStart = dock.getPaddingLeft(); dockPadEnd = dock.getPaddingRight();
-        oldContainer = findViewById(R.id.i2p_names_old_container); newContainer = findViewById(R.id.i2p_names_new_container);
-        reviewTitle = findViewById(R.id.i2p_names_review_title); reviewKicker = findViewById(R.id.i2p_names_review_kicker);
-        destinationCount = findViewById(R.id.i2p_names_destination_count); derived = findViewById(R.id.i2p_names_derived);
-        selectedLabel = findViewById(R.id.i2p_names_selected_name);
-        for (int id : new int[] {R.id.i2p_names_setup_empty, R.id.i2p_names_add_entry, R.id.i2p_names_edit_selected,
-                R.id.i2p_names_delete, R.id.i2p_names_add, R.id.i2p_names_replace, R.id.i2p_names_confirm, R.id.i2p_names_cancel}) I2pNamesButtons.remember(findViewById(id));
+        wide = getResources().getConfiguration().screenWidthDp >= 600;
+        dock = findViewById(R.id.i2p_names_dock);
+        dockSlot = findViewById(R.id.i2p_names_dock_slot);
+        dockInline = findViewById(R.id.i2p_names_dock_inline);
+        dockHint = findViewById(R.id.i2p_names_dock_hint);
+        dockBackground = dock.getBackground();
+        dockPadStart = dock.getPaddingStart();
+        dockPadEnd = dock.getPaddingEnd();
+        oldContainer = findViewById(R.id.i2p_names_old_container);
+        newContainer = findViewById(R.id.i2p_names_new_container);
+        reviewTitle = findViewById(R.id.i2p_names_review_title);
+        reviewKicker = findViewById(R.id.i2p_names_review_kicker);
+        destinationCount = findViewById(R.id.i2p_names_destination_count);
+        derived = findViewById(R.id.i2p_names_derived);
+        if (zorro) {
+            zorroEditorFeedback = new I2pNamesViews.ZorroMessage(this);
+            editorMessage = zorroEditorFeedback.body;
+            editorMessage.setId(R.id.i2p_names_editor_message);
+            editorMessage.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            ((ViewGroup) findViewById(R.id.i2p_names_editor_feedback)).addView(zorroEditorFeedback.row);
+        } else {
+            editorMessage = findViewById(R.id.i2p_names_editor_message);
+        }
+        configureEditorActions();
+        reviewMessage = findViewById(R.id.i2p_names_review_message);
+        savingStatus = findViewById(R.id.i2p_names_saving_status);
+        for (int id : new int[] {R.id.i2p_names_add, R.id.i2p_names_replace, R.id.i2p_names_confirm, R.id.i2p_names_cancel})
+            I2pNamesButtons.remember(findViewById(id));
         markVisitRail();
-        // The reading gate and the dock position only ever follow layout/scroll; they decide what is OFFERED, never what the Editor accepts.
+        createOverviewAndDetails();
         scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> updateGate());
-        scroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (b <= t) return;
-            for (final EditText field : new EditText[]{name, destination, provenance}) {
-                final int usable = (b - t) * 45 / 100 - field.getCompoundPaddingTop() - field.getCompoundPaddingBottom();
-                final int lines = Math.max(2, Math.min(field == name ? 3 : 5, usable / Math.max(1, field.getLineHeight())));
-                if (field.getMaxLines() != lines) field.setMaxLines(lines);
-            }
-        });
-        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { // only a real size change re-places the dock; the gate only reads positions
+        scroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> sizeDraftFields(b - t));
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol || b - t != ob - ot) v.post(this::placeDock);
             v.post(this::updateGate);
         });
-        // A paste is only recorded when the framework reports the clipboard as the source of the inserted text.
         ViewCompat.setOnReceiveContentListener(destination, new String[] {"text/*"}, (view, payload) -> {
-            if (payload.getSource() == ContentInfoCompat.SOURCE_CLIPBOARD) { pasteInFlight = true; view.post(() -> pasteInFlight = false); }
+            if (payload.getSource() == ContentInfoCompat.SOURCE_CLIPBOARD) {
+                pasteInFlight = true;
+                view.post(() -> pasteInFlight = false);
+            }
             return payload;
         });
-        entries.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> { if (r - l != fittedWidth || wantedListHeight() != b - t) view.post(this::fitEntries); }); // never resize from inside the layout pass
+
         session = AndroidI2pNamingSession.get(this);
         final var retained = getLastCustomNonConfigurationInstance();
-        if (retained instanceof Retained) {
-            final var value = (Retained) retained; editor = value.editor;
-            draftVersion = value.draftVersion; previewVersion = value.previewVersion; commitVersion = value.commitVersion; emptyCommit = value.emptyCommit;
-        } else editor = session.tryOpen();
-        rendering = true;
-        if (saved != null) {
-            name.setText(saved.getString("names.name", "")); destination.setText(saved.getString("names.destination", ""));
-            provenance.setText(saved.getString("names.provenance", "")); selectedName = saved.getString("names.selected");
-            destinationPaste = destination.length() > 0 ? saved.getInt("names.paste", PASTE_NONE) : PASTE_NONE;
+        if (retained instanceof Retained value) {
+            editor = value.editor;
+            draftVersion = value.draftVersion;
+            previewVersion = value.previewVersion;
+            acceptedReview = value.acceptedReview;
+            savedMessage = value.savedMessage;
+            lastSavedSnapshot = value.lastSavedSnapshot;
+            refreshRequested = value.refreshRequested;
+            readingRefresh = value.readingRefresh;
+        } else {
+            editor = session.tryOpen();
         }
-        rendering = false;
+        if (saved != null) restorePresentation(saved, retained instanceof Retained);
         final var edits = new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-                if (!rendering) {
-                    // Attributed to the clipboard only while the framework's own paste call is inserting (same message); any later edit is not a paste.
-                    // The whole field is "pasted" only when that insertion covers all of it; pasting into other text is reported as partial.
-                    if (s == destination.getText()) destinationPaste = !pasteInFlight || s.length() == 0 ? PASTE_NONE
-                            : start == 0 && count == s.length() ? PASTE_PURE : PASTE_PARTIAL;
-                    draftVersion++; if (editor != null) editor.cancelPreview(); render();
-                }
+                if (rendering) return;
+                if (s == destination.getText()) destinationPaste = !pasteInFlight || s.length() == 0 ? PASTE_NONE
+                        : start == 0 && count == s.length() ? PASTE_PURE : PASTE_PARTIAL;
+                draftVersion++;
+                hasDraft = true;
+                if (editor != null) editor.cancelPreview();
+                render();
             }
             @Override public void afterTextChanged(Editable s) { }
         };
-        name.addTextChangedListener(edits); destination.addTextChangedListener(edits); provenance.addTextChangedListener(edits);
-        entries.setChoiceMode(ListView.CHOICE_MODE_SINGLE);
-        entries.setOnItemClickListener((parent, view, position, id) -> {
-            if (listed == null || position >= listed.entries.size()) return;
-            final var value = listed.entries.get(position).name;
-            if (!value.equals(selectedName)) {
-                selectedName = value; draftVersion++;
-                if (editor != null) editor.cancelPreview();
-            }
-            refreshRows(); showSelected(); entries.post(this::fitEntries);
+        name.addTextChangedListener(edits);
+        destination.addTextChangedListener(edits);
+        provenance.addTextChangedListener(edits);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { back(); }
         });
-        findViewById(R.id.i2p_names_back).setOnClickListener(view -> finish());
-        findViewById(R.id.i2p_names_refresh).setOnClickListener(view -> {
-            refreshRequested = true;
-            if (editor != null) editor.close();
-            render();
-        });
-        findViewById(R.id.i2p_names_edit_selected).setOnClickListener(view -> {
-            if (copySelectedToDraft()) { destination.requestFocus(); revealDraft(); }
-        });
-        final var addEntry = findViewById(R.id.i2p_names_add_entry);
-        if (addEntry != null) addEntry.setOnClickListener(view -> { name.requestFocus(); revealDraft(); });
-        findViewById(R.id.i2p_names_setup_empty).setOnClickListener(view -> {
-            if (editor == null) return;
-            previewVersion = draftVersion;
-            editor.preview(I2pNamingSession.Action.INITIALIZE_EMPTY, null, "", "", "");
-            render();
-        });
-        findViewById(R.id.i2p_names_add).setOnClickListener(view -> preview(I2pNamingSession.Action.ADD));
-        findViewById(R.id.i2p_names_replace).setOnClickListener(view -> preview(I2pNamingSession.Action.REPLACE));
-        findViewById(R.id.i2p_names_delete).setOnClickListener(view -> {
-            final var entry = selectedEntry(); if (entry == null) return;
-            // Delete decision names the selected full record, never unvalidated editor text.
-            previewVersion = draftVersion;
-            editor.preview(I2pNamingSession.Action.DELETE, entry.name, entry.name, entry.destination, entry.provenance);
-            render();
-        });
-        findViewById(R.id.i2p_names_confirm).setOnClickListener(view -> {
-            // Only the candidate whose wells are displayed, and only the Editor's own exact-candidate check, can accept.
-            if (editor != null && previewVersion == draftVersion && shown != null && editor.view().confirmation == shown && (!gated || reviewRead)) {
-                final var exact = shown;
-                if (editor.accept(exact)) {
-                    commitVersion = draftVersion; emptyCommit = exact.action == I2pNamingSession.Action.INITIALIZE_EMPTY;
-                }
-            }
-            render();
-        });
-        findViewById(R.id.i2p_names_cancel).setOnClickListener(view -> { if (editor != null) editor.cancelPreview(); render(); });
+        findViewById(R.id.i2p_names_back).setOnClickListener(v -> back());
+        menu.setOnClickListener(v -> showMenu());
+        findViewById(R.id.i2p_names_add).setOnClickListener(v -> previewDraft(I2pNamingSession.Action.ADD));
+        findViewById(R.id.i2p_names_replace).setOnClickListener(v -> previewDraft(I2pNamingSession.Action.REPLACE));
+        findViewById(R.id.i2p_names_editor_cancel).setOnClickListener(v -> back());
+        findViewById(R.id.i2p_names_confirm).setOnClickListener(v -> accept());
+        findViewById(R.id.i2p_names_cancel).setOnClickListener(v -> back());
         render();
     }
-    @Override protected void onStart() { super.onStart(); watch = session.observe(changed); render(); if (reviewPositionPending) revealReview(); }
-    @Override protected void onStop() { if (watch != null) { watch.close(); watch = null; } super.onStop(); }
+
+    @Override protected void onStart() {
+        super.onStart();
+        watch = session.observe(changed);
+        render();
+        if (reviewPositionPending) revealReview();
+    }
+
+    @Override protected void onStop() {
+        if (watch != null) {
+            watch.close();
+            watch = null;
+        }
+        ui.removeCallbacks(ownerUpdated);
+        super.onStop();
+    }
+
     @Override protected void onDestroy() {
         invalidateNavigation();
         if (watch != null) watch.close();
         if (!isChangingConfigurations() && editor != null) editor.close();
         super.onDestroy();
     }
-    private static final class Retained {
-        final I2pNamingSession.Editor editor; final long draftVersion, previewVersion, commitVersion; final boolean emptyCommit;
-        Retained(I2pNamesActivity activity) { editor = activity.editor; draftVersion = activity.draftVersion;
-            previewVersion = activity.previewVersion; commitVersion = activity.commitVersion; emptyCommit = activity.emptyCommit; }
+
+    private record Retained(I2pNamingSession.Editor editor, long draftVersion, long previewVersion,
+                            I2pNamingSession.Confirmation acceptedReview, int savedMessage, I2pNamingCodec.Snapshot lastSavedSnapshot,
+                            boolean refreshRequested, boolean readingRefresh) { }
+
+    @Override public Object onRetainCustomNonConfigurationInstance() {
+        return new Retained(editor, draftVersion, previewVersion, acceptedReview, savedMessage, lastSavedSnapshot, refreshRequested, readingRefresh);
     }
-    @Override public Object onRetainCustomNonConfigurationInstance() { return new Retained(this); }
+
     @Override protected void onSaveInstanceState(Bundle out) {
-        out.putString("names.name", name.getText().toString()); out.putString("names.destination", destination.getText().toString());
-        out.putString("names.provenance", provenance.getText().toString()); out.putString("names.selected", selectedName); out.putInt("names.paste", destinationPaste);
+        out.putString("names.name", name.getText().toString());
+        out.putString("names.destination", destination.getText().toString());
+        out.putString("names.provenance", provenance.getText().toString());
+        out.putInt("names.nameCursor", name.getSelectionEnd());
+        out.putInt("names.destinationCursor", destination.getSelectionEnd());
+        out.putInt("names.provenanceCursor", provenance.getSelectionEnd());
+        out.putString("names.selected", selectedName);
+        out.putInt("names.paste", destinationPaste);
+        out.putBoolean("names.hasDraft", hasDraft);
+        if (draftTarget != null) {
+            out.putString("names.target", draftTarget.name);
+            out.putString("names.targetDestination", draftTarget.destination);
+            out.putString("names.targetProvenance", draftTarget.provenance);
+        }
+        out.putString("names.scene", scene.name());
+        out.putString("names.editorOrigin", editorOrigin.name());
+        out.putString("names.reviewOrigin", reviewOrigin.name());
+        out.putInt("names.editorPosition", scene == Scene.EDITOR ? scroll.getScrollY() : editorPosition);
+        out.putString("names.query", overview.query());
+        out.putBoolean("names.trust", overview.trustExpanded());
+        out.putParcelable("names.listPosition", overview.listPosition());
         super.onSaveInstanceState(out);
     }
-    @Override protected void onRestoreInstanceState(Bundle saved) {
+
+    @SuppressWarnings("deprecation") // The original LayoutManager state is already saved in our own Bundle.
+    private void restorePresentation(Bundle saved, boolean liveEditor) {
         rendering = true;
-        try { super.onRestoreInstanceState(saved); } finally { rendering = false; }
-        render(); // Framework field restoration is not a new user edit or a trust decision.
+        setField(name, saved, "name");
+        setField(destination, saved, "destination");
+        setField(provenance, saved, "provenance");
+        selectedName = saved.getString("names.selected");
+        destinationPaste = destination.length() > 0 ? saved.getInt("names.paste", PASTE_NONE) : PASTE_NONE;
+        hasDraft = saved.getBoolean("names.hasDraft");
+        String original = saved.getString("names.target");
+        if (original != null) draftTarget = new DraftTarget(original, saved.getString("names.targetDestination", ""),
+                saved.getString("names.targetProvenance", ""));
+        scene = readScene(saved, "names.scene");
+        editorOrigin = readScene(saved, "names.editorOrigin");
+        reviewOrigin = readScene(saved, "names.reviewOrigin");
+        scene = visibleScene(scene == Scene.REVIEW && !liveEditor ? reviewOrigin : scene);
+        restoringDetails = scene == Scene.DETAILS;
+        editorPosition = saved.getInt("names.editorPosition");
+        overview.restore(saved.getString("names.query", ""), saved.getBoolean("names.trust"),
+                saved.getParcelable("names.listPosition"));
+        rendering = false;
+        if (scene == Scene.EDITOR) restoreEditorPosition();
     }
-    private void preview(I2pNamingSession.Action action) {
-        if (editor == null) return;
-        previewVersion = draftVersion;
-        editor.preview(action, selectedName, name.getText().toString(), destination.getText().toString(), provenance.getText().toString());
-        render();
+
+    private static void setField(EditText field, Bundle saved, String key) {
+        field.setText(saved.getString("names." + key, ""));
+        if (saved.containsKey("names." + key + "Cursor"))
+            field.setSelection(Math.max(0, Math.min(field.length(), saved.getInt("names." + key + "Cursor"))));
     }
-    private I2pNamingCodec.Entry selectedEntry() {
-        if (listed != null) for (final var entry : listed.entries) if (entry.name.equals(selectedName)) return entry;
-        return null;
+
+    private static Scene readScene(Bundle saved, String key) {
+        return Scene.valueOf(saved.getString(key, Scene.OVERVIEW.name()));
     }
-    private void showSelected() {
-        final var entry = selectedEntry();
-        // The record is exactly the canonical identity text; the name and b32 only carry break opportunities (spans over characters that already exist).
-        if (entry == null) selected.setText(R.string.i2p_names_none);
-        else selected.setText(I2pNameBreaks.format(this, R.string.i2p_names_identity, I2pNameBreaks.value(entry.name), entry.destination,
-                I2pNameBreaks.value(entry.standardB32), entry.provenance), TextView.BufferType.SPANNABLE);
-        selectedLabel.setVisibility(entry == null ? View.GONE : View.VISIBLE);
-        if (entry != null) selectedLabel.setText(I2pNameBreaks.format(this, R.string.i2p_names_selected_name, I2pNameBreaks.value(entry.name)));
-    }
-    private void render() {
-        if (refreshRequested && !session.isBusy() && !session.isWriterBlocked()) {
-            refreshRequested = false; editor = session.tryOpen();
+
+    private void createOverviewAndDetails() {
+        overviewPane = findViewById(R.id.i2p_names_overview_pane);
+        overview = new I2pNamesOverview(this, zorro, wide, this::refresh, button -> startDraft(null, button),
+                this::previewSetup, this::resumeDraft, this::openDetail, this::filterChanged);
+        overviewPane.addView(overview, new LinearLayout.LayoutParams(wide ? 0 : -1, -1, wide ? 1 : 0));
+
+        detailScroll = findViewById(R.id.i2p_names_detail_scroll);
+        details = findViewById(R.id.i2p_names_selection_block);
+        detailMessage = I2pNamesViews.text(this, zorro, 0, false);
+        detailMessage.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        edit = I2pNamesViews.button(this, zorro, R.string.i2p_names_edit_selected, I2pNamesViews.Action.OUTLINE);
+        edit.setId(R.id.i2p_names_edit_selected);
+        edit.setIconResource(zorro ? R.drawable.e_ic_edit : R.drawable.b_ic_edit);
+        edit.setOnClickListener(v -> {
+            var entry = selectedEntry();
+            if (entry != null && canChange(ownerView())) startDraft(entry, v);
+        });
+        delete = I2pNamesViews.button(this, zorro, R.string.i2p_names_delete,
+                I2pNamesViews.Action.DANGER);
+        delete.setId(R.id.i2p_names_delete);
+        delete.setIconResource(zorro ? R.drawable.e_ic_delete : R.drawable.b_ic_delete);
+        delete.setOnClickListener(v -> previewDelete());
+        I2pNamesButtons.remember(edit);
+        I2pNamesButtons.remember(delete);
+        if (wide) {
+            ViewGroup parent = (ViewGroup) detailScroll.getParent();
+            parent.removeView(detailScroll);
+            var paneParams = new LinearLayout.LayoutParams(0, -1, 1);
+            paneParams.topMargin = dp(62);
+            overviewPane.addView(detailScroll, paneParams);
         }
-        final var view = editor == null ? null : editor.view();
-        final boolean available = view != null && !editor.isWorking()
+    }
+
+    private I2pNamingSession.View ownerView() { return editor == null ? null : editor.view(); }
+
+    private boolean canChange(I2pNamingSession.View view) {
+        return !refreshRequested && !session.isWriterBlocked() && view != null && !editor.isWorking()
                 && (view.phase == I2pNamingSession.Phase.READY || view.phase == I2pNamingSession.Phase.INVALID)
                 && (view.status == I2pNamingStore.Status.PRESENT || view.status == I2pNamingStore.Status.NEVER_INITIALIZED);
-        if (view != null && view.snapshot != listed) {
-            listed = view.snapshot; final List<I2pNamingCodec.Entry> rows = listed == null ? List.of() : listed.entries; int index = 0;
-            for (int i = 0; i < rows.size(); i++) if (rows.get(i).name.equals(selectedName)) index = i;
-            rendering = true;
-            fittedWidth = -1;
-            entries.setAdapter(new Rows(rows));
-            if (!rows.isEmpty()) { selectedName = rows.get(index).name; entries.setItemChecked(index, true); }
-            else selectedName = null;
-            // No accepted mapping: the bordered/carded container would be a blank bar above "None", so it is drawn only while it has rows.
-            findViewById(R.id.i2p_names_entries_frame).setVisibility(rows.isEmpty() ? View.GONE : View.VISIBLE);
-            selectionBlock.setVisibility(rows.isEmpty() ? View.GONE : View.VISIBLE); // no rows: no selected record and no selection commands to offer
-            rendering = false; showSelected(); entries.post(this::fitEntries);
-        }
-        if (view != null && view.phase == I2pNamingSession.Phase.CONFIRMING && !editor.isWorking()
-                && previewVersion != draftVersion) { editor.cancelPreview(); return; }
-        final var exact = view == null ? null : view.confirmation;
-        final boolean confirming = exact != null && previewVersion == draftVersion;
-        confirmation.setVisibility(confirming ? View.VISIBLE : View.GONE);
-        reviewFrame.setVisibility(confirming ? View.VISIBLE : View.GONE);
-        dock.setVisibility(confirming ? View.VISIBLE : View.GONE);
-        if (zorro) { // Zorro's review replaces the page (its original shows the notice and the review only); Cancel brings everything back
-            findViewById(R.id.i2p_names_section).setVisibility(confirming ? View.GONE : View.VISIBLE);
-            findViewById(R.id.i2p_names_draft_panel).setVisibility(confirming ? View.GONE : View.VISIBLE);
-        }
-        if (confirming && exact != shown) bindReview(exact);
-        if (!confirming && shown != null) { invalidateNavigation(); shown = null; gated = false; }
-        final boolean firstUse = available && view.status == I2pNamingStore.Status.NEVER_INITIALIZED;
-        findViewById(R.id.i2p_names_setup_empty).setVisibility(firstUse ? View.VISIBLE : View.GONE);
-        findViewById(R.id.i2p_names_setup_empty).setEnabled(firstUse);
-        final var acceptText = getString(!confirming ? R.string.i2p_names_confirm : exact.action == I2pNamingSession.Action.INITIALIZE_EMPTY ? R.string.i2p_names_empty_accept
-                : exact.action == I2pNamingSession.Action.DELETE ? R.string.i2p_names_delete_accept : R.string.i2p_names_confirm);
-        final var acceptView = (TextView) findViewById(R.id.i2p_names_confirm);
-        if (!acceptText.contentEquals(acceptView.getText())) acceptView.setText(acceptText);
-        final boolean chosen = selectedEntry() != null;
-        // One truthful reason per unavailable command: hourglass = turns on later, lock = not available in this storage/owner state.
-        final var blocked = why(view, confirming);
-        enable(R.id.i2p_names_add_entry, available, blocked);
-        updateDraftFacts();
-        final var mascot = findViewById(R.id.i2p_names_mascot);
-        if (mascot != null) mascot.setVisibility(firstUse || confirming && exact.action == I2pNamingSession.Action.INITIALIZE_EMPTY ? View.VISIBLE : View.GONE);
-        enable(R.id.i2p_names_add, available, blocked);
-        enable(R.id.i2p_names_replace, available && chosen, available ? DisabledActionStyle.Kind.LATER : blocked);
-        enable(R.id.i2p_names_delete, available && chosen, available ? DisabledActionStyle.Kind.LATER : blocked);
-        enable(R.id.i2p_names_edit_selected, chosen && !confirming, chosen || available ? DisabledActionStyle.Kind.LATER : blocked);
-        findViewById(R.id.i2p_names_confirm).setVisibility(confirming ? View.VISIBLE : View.GONE);
-        findViewById(R.id.i2p_names_cancel).setVisibility(confirming ? View.VISIBLE : View.GONE);
-        applyConfirmState(confirming && !editor.isWorking(), confirming && exact.action == I2pNamingSession.Action.DELETE);
-        findViewById(R.id.i2p_names_cancel).setEnabled(confirming && !editor.isWorking()); // Cancel never waits on reading
-        final boolean canRefresh = !session.isWriterBlocked()
-                && (view == null ? !session.isBusy() : !editor.isWorking() && view.phase != I2pNamingSession.Phase.CONFIRMING);
-        findViewById(R.id.i2p_names_refresh).setEnabled(canRefresh);
-        findViewById(R.id.i2p_names_refresh).setAlpha(canRefresh ? 1f : 0.45f); // The reason is the live status line below.
-        // Invalid feedback stays inline in this protected Activity; setError opens a separate framework popup.
-        final int message;
-        if (session.isWriterBlocked()) message = R.string.i2p_names_close_failed;
-        else if (view == null) message = session.isBusy() ? R.string.i2p_names_busy : R.string.i2p_names_refresh_needed;
-        else switch (view.phase) {
-            case READING: message = R.string.i2p_names_loading; break;
-            case PREPARING: message = R.string.i2p_names_loading; break;
-            case CONFIRMING: message = exact != null && exact.action == I2pNamingSession.Action.INITIALIZE_EMPTY
-                    ? R.string.i2p_names_empty_review : R.string.i2p_names_review; break;
-            case COMMITTING: message = R.string.i2p_names_saving; break;
-            case COMMITTED: message = commitVersion != draftVersion ? R.string.i2p_names_draft
-                    : emptyCommit ? R.string.i2p_names_empty_saved : R.string.i2p_names_saved; break;
-            case INVALID: message = view.invalidReason == I2pNamingSession.InvalidReason.UNCHANGED
-                    ? R.string.i2p_names_unchanged : R.string.i2p_names_invalid; break;
-            case STALE: message = R.string.i2p_names_stale; break;
-            case UNCERTAIN: message = R.string.i2p_names_uncertain; break;
-            case ROUTE_BLOCKED: message = R.string.i2p_names_route_blocked; break;
-            case CLOSE_FAILED: message = R.string.i2p_names_close_failed; break;
-            case UNAVAILABLE: message = R.string.i2p_names_unavailable; break;
-            case CLOSED: message = R.string.i2p_names_refresh_needed; break;
-            default: message = view.status == I2pNamingStore.Status.NEVER_INITIALIZED ? R.string.i2p_names_never
-                    : view.status == I2pNamingStore.Status.CORRUPT ? R.string.i2p_names_corrupt
-                    : view.status == I2pNamingStore.Status.AMBIGUOUS ? R.string.i2p_names_ambiguous
-                    : view.status == I2pNamingStore.Status.UNAVAILABLE ? R.string.i2p_names_unavailable : R.string.i2p_names_local;
-        }
-        status.setText(message);
-        generation.setVisibility(view != null && view.snapshot != null ? View.VISIBLE : View.GONE);
-        if (view != null && view.snapshot != null) generation.setText(getString(R.string.i2p_names_generation, view.snapshot.generation));
     }
-    private void enable(int id, boolean enabled, DisabledActionStyle.Kind reason) {
-        final var button = findViewById(id); if (button == null) return;
+
+    private boolean canRefresh() {
+        var view = ownerView();
+        return scene == Scene.OVERVIEW && !refreshRequested && !session.isWriterBlocked()
+                && (view == null ? !session.isBusy() : !editor.isWorking() && view.phase != I2pNamingSession.Phase.CONFIRMING);
+    }
+
+    private void refresh() {
+        if (!canRefresh()) { render(); return; }
+        savedMessage = 0;
+        lastSavedSnapshot = null;
+        listed = null;
+        refreshRequested = true;
+        readingRefresh = true;
+        if (editor != null) editor.close();
+        render();
+    }
+
+    private void showMenu() {
+        if (scene != Scene.OVERVIEW) return;
+        hideKeyboard();
+        var sheet = new I2pNamesViews.Sheet(this, zorro, R.string.i2p_names_menu);
+        var refresh = sheet.action(R.string.i2p_names_refresh, I2pNamesViews.Action.OUTLINE, this::refresh);
+        refresh.setId(R.id.i2p_names_refresh);
+        refresh.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        refresh.setIconResource(zorro ? R.drawable.e_i2p_portrait_menu : R.drawable.b_ic_refresh);
+        refresh.setIconGravity(MaterialButton.ICON_GRAVITY_START);
+        I2pNamesButtons.remember(refresh);
+        modalRefresh = refresh;
+        bindRefresh();
+        sheet.action(R.string.close, I2pNamesViews.Action.PRIMARY, null);
+        sheet.show(menu, () -> { if (modalRefresh == refresh) modalRefresh = null; });
+    }
+
+    private void bindRefresh() {
+        if (modalRefresh == null) return;
+        boolean enabled = canRefresh();
+        var reason = why(ownerView(), false);
+        modalRefresh.setEnabled(enabled);
+        I2pNamesButtons.state(modalRefresh, zorro, enabled, reason);
+        final boolean lockedPortrait = zorro && !enabled && reason == DisabledActionStyle.Kind.UNAVAILABLE;
+        final boolean portrait = zorro && (enabled || lockedPortrait);
+        if (lockedPortrait) modalRefresh.setIconResource(R.drawable.e_i2p_portrait_locked);
+        modalRefresh.setIconSize(dp(portrait ? (enabled ? 48 : 44) : 18));
+        if (zorro) {
+            modalRefresh.setMinHeight(dp(enabled ? 72 : lockedPortrait ? 66 : 52));
+            modalRefresh.setIconPadding(dp(portrait ? 14 : 8));
+            if (portrait) modalRefresh.setIconTint(null);
+        }
+    }
+
+    private void openDetail(I2pNamingCodec.Entry entry) {
+        if (scene != Scene.OVERVIEW || overview.visibleEntry(entry.name) != entry) return;
+        selectedName = entry.name;
+        hideKeyboard();
+        if (!wide) changeScene(Scene.DETAILS); else render();
+        detailScroll.scrollTo(0, 0);
+        focusDetails();
+    }
+
+    private I2pNamingCodec.Entry selectedEntry() { return overview.visibleEntry(selectedName); }
+
+    private void filterChanged() {
+        if (rendering) return;
+        if (selectedEntry() == null) selectedName = null;
+        render();
+    }
+
+    private void focusDetails() {
+        details.post(() -> {
+            if (!detailScroll.isShown() || selectedEntry() == null) return;
+            var title = details.findViewById(wide && !zorro ? R.id.i2p_names_detail_name : R.id.i2p_names_selected_name);
+            if (title != null) {
+                title.requestFocus();
+                I2pNamesViews.focusAccessibility(title);
+            }
+        });
+    }
+
+    private void startDraft(I2pNamingCodec.Entry entry, View invoker) {
+        if (!canChange(ownerView())) return;
+        final var target = entry == null ? null : new DraftTarget(entry);
+        final var origin = entry == null ? Scene.OVERVIEW : Scene.DETAILS;
+        if (hasDraft) {
+            if (java.util.Objects.equals(draftTarget, target)) { resumeDraft(origin); return; }
+            var sheet = new I2pNamesViews.Sheet(this, zorro, R.string.i2p_names_draft_conflict);
+            sheet.message(R.string.i2p_names_draft_conflict_message);
+            sheet.action(R.string.i2p_names_resume_draft, I2pNamesViews.Action.PRIMARY, () -> resumeDraft(origin));
+            sheet.action(R.string.i2p_names_discard_draft, I2pNamesViews.Action.OUTLINE, () -> {
+                if (canChange(ownerView()) && (target == null || target.matches(selectedEntry()))) openDraft(entry, origin);
+            });
+            sheet.action(R.string.i2p_names_cancel, I2pNamesViews.Action.TEXT, null);
+            sheet.show(invoker);
+            return;
+        }
+        openDraft(entry, origin);
+    }
+
+    private void openDraft(I2pNamingCodec.Entry entry, Scene origin) {
+        editorOrigin = origin;
+        draftTarget = entry == null ? null : new DraftTarget(entry);
+        hasDraft = true;
+        rendering = true;
+        name.setText(entry == null ? "" : entry.name);
+        destination.setText(entry == null ? "" : entry.destination);
+        provenance.setText(entry == null ? "" : entry.provenance);
+        rendering = false;
+        destinationPaste = PASTE_NONE;
+        draftVersion++;
+        editorPosition = 0;
+        savedMessage = 0;
+        changeScene(Scene.EDITOR);
+    }
+
+    private void resumeDraft() {
+        resumeDraft(Scene.OVERVIEW);
+    }
+
+    private void resumeDraft(Scene origin) {
+        if (!hasDraft || scene == Scene.REVIEW) return;
+        editorOrigin = origin;
+        changeScene(Scene.EDITOR);
+    }
+
+    private void previewDraft(I2pNamingSession.Action action) {
+        var state = ownerView();
+        if (scene != Scene.EDITOR || !canChange(state)) return;
+        if (action == I2pNamingSession.Action.REPLACE && !currentTarget(state)) return;
+        editorPosition = scroll.getScrollY();
+        startReview(action, action == I2pNamingSession.Action.REPLACE ? draftTarget.name : null, name.getText().toString(),
+                destination.getText().toString(), provenance.getText().toString());
+    }
+
+    private boolean currentTarget(I2pNamingSession.View state) {
+        return draftTarget != null && draftTarget.matches(ownerEntry(state, draftTarget.name));
+    }
+
+    private static I2pNamingCodec.Entry ownerEntry(I2pNamingSession.View state, String name) {
+        if (state != null && state.snapshot != null) {
+            for (var entry : state.snapshot.entries) if (entry.name.equals(name)) return entry;
+        }
+        return null;
+    }
+
+    private void previewSetup() {
+        var view = ownerView();
+        if (scene == Scene.OVERVIEW && canChange(view) && view.status == I2pNamingStore.Status.NEVER_INITIALIZED)
+            startReview(I2pNamingSession.Action.INITIALIZE_EMPTY, null, "", "", "");
+    }
+
+    private void previewDelete() {
+        var entry = selectedEntry();
+        var state = ownerView();
+        if (entry != null && canChange(state) && entry == ownerEntry(state, entry.name))
+            startReview(I2pNamingSession.Action.DELETE, entry.name, entry.name, entry.destination, entry.provenance);
+    }
+
+    private void startReview(I2pNamingSession.Action action, String original, String name, String destination, String source) {
+        reviewOrigin = action == I2pNamingSession.Action.DELETE ? Scene.DETAILS : scene;
+        previewVersion = draftVersion;
+        if (editor.preview(action, original, name, destination, source)) changeScene(Scene.REVIEW);
+        else render();
+    }
+
+    private void accept() {
+        if (scene != Scene.REVIEW || editor == null || previewVersion != draftVersion || shown == null
+                || editor.view().confirmation != shown || (gated && !reviewRead)) return;
+        final var exact = shown;
+        if (editor.accept(exact)) acceptedReview = exact;
+        render();
+    }
+
+    private void back() {
+        switch (scene) {
+            case OVERVIEW -> finish();
+            case DETAILS -> {
+                changeScene(Scene.OVERVIEW);
+                overview.restoreFocus(selectedName);
+            }
+            case EDITOR -> {
+                editorPosition = scroll.getScrollY();
+                returnTo(editorOrigin);
+                if (editorOrigin == Scene.OVERVIEW && selectedName != null) overview.restoreFocus(selectedName);
+            }
+            case REVIEW -> {
+                if (acceptedReview != null) { finish(); return; }
+                previewVersion = -1;
+                if (editor != null) editor.cancelPreview();
+                returnTo(reviewOrigin);
+            }
+        }
+    }
+
+    private Scene visibleScene(Scene origin) {
+        return wide && origin == Scene.DETAILS ? Scene.OVERVIEW : origin;
+    }
+
+    private void returnTo(Scene origin) {
+        changeScene(visibleScene(origin));
+        if (origin == Scene.DETAILS) focusDetails();
+    }
+
+    private void changeScene(Scene next) {
+        if (scene == next) return;
+        scene = next;
+        invalidateNavigation();
+        hideKeyboard();
+        scroll.scrollTo(0, 0);
+        render();
+        if (next == Scene.EDITOR) restoreEditorPosition();
+        else if (next == Scene.OVERVIEW) heading.requestFocus();
+    }
+
+    private void restoreEditorPosition() {
+        final int offset = editorPosition;
+        OneShotPreDrawListener.add(scroll, () -> {
+            if (scene == Scene.EDITOR) scroll.scrollTo(0, offset);
+        });
+    }
+
+    private void hideKeyboard() {
+        var focused = getCurrentFocus();
+        if (focused != null) focused.clearFocus();
+        WindowCompat.getInsetsController(getWindow(), root).hide(WindowInsetsCompat.Type.ime());
+    }
+
+    private void sizeDraftFields(int height) {
+        if (height <= 0) return;
+        final boolean keyboard = ViewCompat.getRootWindowInsets(root) != null
+                && ViewCompat.getRootWindowInsets(root).isVisible(WindowInsetsCompat.Type.ime());
+        for (final EditText field : new EditText[]{name, destination, provenance}) {
+            final int desired = field == destination ? addressLines() : field == name ? 3 : 5;
+            final int usable = height * 45 / 100 - field.getCompoundPaddingTop() - field.getCompoundPaddingBottom();
+            final int lines = keyboard ? Math.max(2, Math.min(desired, usable / Math.max(1, field.getLineHeight()))) : desired;
+            if (field.getMaxLines() != lines) field.setMaxLines(lines);
+        }
+    }
+
+    private int addressLines() { return getResources().getConfiguration().fontScale >= 1.8f ? 7 : 9; }
+
+    private void render() {
+        if (rendering) return;
+        var state = ownerView();
+        if (state != null && state.phase == I2pNamingSession.Phase.COMMITTED && acceptedReview != null) {
+            lastSavedSnapshot = state.snapshot;
+            savedMessage = acceptedReview.action == I2pNamingSession.Action.INITIALIZE_EMPTY
+                    ? R.string.i2p_names_empty_saved : R.string.i2p_names_saved;
+            if (reviewOrigin == Scene.EDITOR) {
+                hasDraft = false;
+                draftTarget = null;
+            }
+            acceptedReview = null;
+            scene = Scene.OVERVIEW;
+            overview.returnToStart();
+        }
+        if (!session.isBusy() && !session.isWriterBlocked()
+                && (refreshRequested || state != null && state.phase == I2pNamingSession.Phase.COMMITTED)) {
+            refreshRequested = false;
+            editor = session.tryOpen();
+            state = ownerView();
+        }
+        if (readingRefresh && !refreshRequested && (state == null || state.phase != I2pNamingSession.Phase.READING))
+            readingRefresh = false;
+        if (state != null && state.confirmation != null && (scene != Scene.REVIEW || previewVersion != draftVersion)) {
+            editor.cancelPreview();
+            state = ownerView();
+        }
+        if (scene == Scene.REVIEW && state != null) {
+            if (acceptedReview != null && state.phase != I2pNamingSession.Phase.COMMITTING) {
+                acceptedReview = null;
+                scene = Scene.OVERVIEW;
+                overview.returnToStart();
+            } else if (acceptedReview == null && state.confirmation == null
+                    && state.phase != I2pNamingSession.Phase.PREPARING) {
+                scene = visibleScene(reviewOrigin);
+                if (reviewOrigin == Scene.DETAILS) focusDetails();
+            }
+        }
+        listed = session.isWriterBlocked() || refreshRequested || state == null ? null : state.snapshot;
+        if (state != null && state.phase == I2pNamingSession.Phase.READING && savedMessage != 0 && !session.isWriterBlocked())
+            listed = lastSavedSnapshot; // Display-only until the freshly opened Editor settles.
+        if (state == null || state.phase != I2pNamingSession.Phase.READING && state.phase != I2pNamingSession.Phase.COMMITTED)
+            lastSavedSnapshot = null;
+        final boolean available = canChange(state);
+        final boolean firstUse = available && state.status == I2pNamingStore.Status.NEVER_INITIALIZED;
+        final var exact = scene == Scene.REVIEW && state != null && previewVersion == draftVersion ? state.confirmation : null;
+        final var displayed = exact == null ? acceptedReview : exact;
+        final var reason = why(state, displayed != null);
+        final int message = message(state);
+
+        overview.show(listed, selectedName, scene == Scene.OVERVIEW ? message : 0, available, firstUse,
+                hasDraft, canRefresh(), readingRefresh, reason);
+        var selection = selectedEntry();
+        if (scene == Scene.DETAILS && selection == null && (!restoringDetails || state == null || state.phase != I2pNamingSession.Phase.READING)) {
+            scene = Scene.OVERVIEW;
+            overview.show(listed, selectedName, message, available, firstUse, hasDraft, canRefresh(), readingRefresh, reason);
+        }
+        if (selection != null) restoringDetails = false;
+        bindDetails(selection);
+        enable(edit, available && selection != null, reason);
+        enable(delete, available && selection != null, reason);
+        updateMessage(detailMessage, scene == Scene.DETAILS ? message : 0);
+        overviewPane.setVisibility(scene == Scene.OVERVIEW ? View.VISIBLE : View.GONE);
+        if (wide && scene == Scene.OVERVIEW) detailScroll.setVisibility(selection == null ? View.INVISIBLE : View.VISIBLE);
+        else detailScroll.setVisibility(scene == Scene.DETAILS ? View.VISIBLE : View.GONE);
+        menu.setVisibility(scene == Scene.OVERVIEW ? View.VISIBLE : View.INVISIBLE);
+        bindRefresh();
+        final boolean editing = scene == Scene.EDITOR;
+        final boolean reviewing = scene == Scene.REVIEW;
+        updateMessage(heading, switch (scene) {
+            case OVERVIEW -> R.string.i2p_names_title;
+            case DETAILS -> R.string.i2p_names_detail_title;
+            case EDITOR -> draftTarget == null ? R.string.i2p_names_editor_add : R.string.i2p_names_editor_edit;
+            case REVIEW -> R.string.i2p_names_review_heading;
+        });
+        scroll.setVisibility(editing || reviewing ? View.VISIBLE : View.GONE);
+        draftPanel.setVisibility(editing ? View.VISIBLE : View.GONE);
+        reviewFrame.setVisibility(reviewing && displayed != null ? View.VISIBLE : View.GONE);
+        dock.setVisibility(reviewing && displayed != null ? View.VISIBLE : View.GONE);
+
+        int editorFeedback = editing ? message : 0;
+        if (editing && editorFeedback == 0 && available && draftTarget != null && !currentTarget(state))
+            editorFeedback = R.string.i2p_names_target_changed;
+        showEditorFeedback(editorFeedback);
+        boolean saving = reviewing && message == R.string.i2p_names_saving;
+        boolean savingStatusChanged = saving != (savingStatus.getVisibility() == View.VISIBLE);
+        updateMessage(reviewMessage, reviewing && !saving ? message : 0);
+        updateMessage(savingStatus, saving ? message : 0);
+        if (savingStatusChanged && zorro) root.post(this::placeDock);
+        enable(findViewById(R.id.i2p_names_add), available, reason);
+        enable(findViewById(R.id.i2p_names_replace), available && currentTarget(state),
+                available && draftTarget != null ? DisabledActionStyle.Kind.UNAVAILABLE : reason);
+        if (editing) updateDraftFacts();
+
+        if (displayed != null && displayed != shown) bindReview(displayed);
+        if (displayed == null && shown != null) {
+            invalidateNavigation();
+            shown = null;
+            gated = false;
+        }
+        final var accept = (TextView) findViewById(R.id.i2p_names_confirm);
+        if (displayed != null) {
+            final int label = switch (displayed.action) {
+                case INITIALIZE_EMPTY -> R.string.i2p_names_empty_accept;
+                case DELETE -> R.string.i2p_names_delete_accept;
+                default -> R.string.i2p_names_confirm;
+            };
+            if (!getString(label).contentEquals(accept.getText())) accept.setText(label);
+        }
+        applyConfirmState(exact != null && !editor.isWorking(),
+                displayed != null && displayed.action == I2pNamingSession.Action.DELETE);
+        findViewById(R.id.i2p_names_cancel).setEnabled(exact != null && !editor.isWorking());
+    }
+
+    private void configureEditorActions() {
+        if (zorro) return;
+        var actions = (LinearLayout) findViewById(R.id.i2p_names_editor_actions);
+        boolean stack = getResources().getConfiguration().fontScale >= 1.5f;
+        if (stack) actions.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < actions.getChildCount(); i++) {
+            var params = new LinearLayout.LayoutParams(stack ? -1 : 0, -2, stack ? 0 : 1);
+            if (i == 1) {
+                if (stack) params.topMargin = dp(8);
+                else params.setMarginStart(dp(8));
+            }
+            actions.getChildAt(i).setLayoutParams(params);
+        }
+    }
+
+    private void showEditorFeedback(int message) {
+        boolean showing = message != 0;
+        boolean newFeedback = showing && (editorMessage.getVisibility() != View.VISIBLE
+                || !getString(message).contentEquals(editorMessage.getText()));
+        updateMessage(editorMessage, message);
+        if (zorroEditorFeedback != null) {
+            ((View) zorroEditorFeedback.row.getParent()).setVisibility(showing ? View.VISIBLE : View.GONE);
+            if (newFeedback) zorroEditorFeedback.setRole(message == R.string.i2p_names_invalid
+                    ? I2pNamesViews.ZorroRole.ERROR : I2pNamesViews.ZorroRole.LIMIT);
+        } else if (newFeedback) {
+            editorMessage.setBackground(I2pNamesViews.rounded(this, R.color.b_error_container, 12));
+            editorMessage.setTextColor(getColor(R.color.b_on_error_container));
+            editorMessage.setPaddingRelative(dp(12), dp(12), dp(12), dp(12));
+        }
+        if (newFeedback) scroll.post(() -> {
+            if (scene == Scene.EDITOR && editorMessage.isShown()) scroll.scrollTo(0, 0);
+        });
+    }
+
+    private void bindDetails(I2pNamingCodec.Entry entry) {
+        if (entry == boundDetail) return;
+        boundDetail = entry;
+        details.removeAllViews();
+        if (entry == null) return;
+        var title = I2pNamesViews.text(this, zorro, R.string.i2p_names_selected_heading, true);
+        title.setVisibility(wide && !zorro ? View.GONE : View.VISIBLE);
+        title.setId(R.id.i2p_names_selected_name);
+        title.setAccessibilityHeading(true);
+        title.setFocusableInTouchMode(true);
+        details.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        details.addView(detailMessage, new LinearLayout.LayoutParams(-1, -2));
+        var well = entryWell(details, entry);
+        var entryNameLabel = well.findViewById(R.id.i2p_names_entry_name_label);
+        entryNameLabel.setVisibility(View.GONE);
+        well.findViewById(R.id.i2p_names_entry_name).setId(R.id.i2p_names_detail_name);
+        well.findViewById(R.id.i2p_names_entry_b32).setId(R.id.i2p_names_detail_b32);
+        well.findViewById(R.id.i2p_names_entry_prov).setId(R.id.i2p_names_detail_provenance);
+        well.findViewById(R.id.i2p_names_entry_prov_none).setId(R.id.i2p_names_detail_provenance_none);
+        var fullAddress = (TextView) well.findViewById(R.id.i2p_names_entry_dest);
+        fullAddress.setId(R.id.i2p_names_selected);
+        well.findViewById(R.id.i2p_names_entry_dest_label).setLabelFor(R.id.i2p_names_selected);
+        fullAddress.setMaxLines(wide ? (addressLines() == 9 ? 3 : 4) : addressLines());
+        if (zorro) {
+            well.setBackground(null);
+            well.setPadding(0, 0, 0, 0);
+            fullAddress.setBackgroundResource(R.drawable.e_bg_well);
+            fullAddress.setPadding(dp(10), dp(10), dp(10), dp(10));
+        }
+        fullAddress.setVerticalScrollBarEnabled(true);
+        fullAddress.setScrollbarFadingEnabled(false);
+        enableDraftViewportScrolling(fullAddress);
+        if (!wide) addAddressHelp(well);
+        details.addView(well);
+        var actions = new LinearLayout(this);
+        actions.setOrientation(zorro ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        var params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(12);
+        details.addView(actions, params);
+        if (edit.getParent() instanceof ViewGroup parent) parent.removeView(edit);
+        if (delete.getParent() instanceof ViewGroup parent) parent.removeView(delete);
+        actions.addView(edit, zorro ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
+        var second = zorro ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1);
+        if (zorro) second.topMargin = dp(4); else second.setMarginStart(dp(8));
+        actions.addView(delete, second);
+    }
+
+    private void addAddressHelp(View well) {
+        var label = well.findViewById(R.id.i2p_names_entry_dest_label);
+        var parent = (LinearLayout) label.getParent();
+        int position = parent.indexOfChild(label);
+        var params = label.getLayoutParams();
+        parent.removeView(label);
+        var row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+        var help = I2pNamesViews.addressHelp(this, zorro, R.string.i2p_names_address_help);
+        help.setId(R.id.i2p_names_address_help);
+        help.setOnClickListener(v -> {
+            var sheet = new I2pNamesViews.Sheet(this, zorro, R.string.i2p_names_address_help);
+            if (zorro) sheet.zorroInfo(R.string.i2p_names_address_help_body);
+            else sheet.message(R.string.i2p_names_address_help_body);
+            sheet.action(R.string.close, I2pNamesViews.Action.PRIMARY, null);
+            sheet.show(v);
+        });
+        var button = new LinearLayout.LayoutParams(dp(48), dp(48));
+        button.setMarginStart(dp(8));
+        row.addView(help, button);
+        parent.addView(row, position, params);
+        ((LinearLayout.LayoutParams) well.findViewById(R.id.i2p_names_selected).getLayoutParams()).topMargin = dp(4);
+    }
+
+    private static void updateMessage(TextView text, int message) {
+        text.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
+        if (message != 0 && !text.getContext().getString(message).contentEquals(text.getText())) text.setText(message);
+    }
+
+    private int message(I2pNamingSession.View view) {
+        if (session.isWriterBlocked()) return R.string.i2p_names_close_failed;
+        if (readingRefresh || refreshRequested) return R.string.i2p_names_loading;
+        if (view == null) return session.isBusy() ? R.string.i2p_names_busy : R.string.i2p_names_refresh_needed;
+        return switch (view.phase) {
+            case READING -> savedMessage != 0 ? savedMessage : R.string.i2p_names_loading;
+            case PREPARING -> R.string.i2p_names_loading;
+            case CONFIRMING -> 0;
+            case COMMITTING -> R.string.i2p_names_saving;
+            case COMMITTED -> savedMessage;
+            case INVALID -> {
+                if (scene != Scene.EDITOR || previewVersion != draftVersion) yield 0;
+                yield view.invalidReason == I2pNamingSession.InvalidReason.UNCHANGED
+                        ? R.string.i2p_names_unchanged : R.string.i2p_names_invalid;
+            }
+            case STALE -> R.string.i2p_names_stale;
+            case UNCERTAIN -> R.string.i2p_names_uncertain;
+            case ROUTE_BLOCKED -> R.string.i2p_names_route_blocked;
+            case CLOSE_FAILED -> R.string.i2p_names_close_failed;
+            case UNAVAILABLE -> R.string.i2p_names_unavailable;
+            case CLOSED -> R.string.i2p_names_refresh_needed;
+            case READY -> switch (view.status) {
+                case NEVER_INITIALIZED -> scene == Scene.OVERVIEW ? R.string.i2p_names_never : 0;
+                case CORRUPT -> R.string.i2p_names_corrupt;
+                case AMBIGUOUS -> R.string.i2p_names_ambiguous;
+                case UNAVAILABLE -> R.string.i2p_names_unavailable;
+                case PRESENT -> scene == Scene.OVERVIEW ? savedMessage : 0;
+            };
+        };
+    }
+
+    private void enable(View button, boolean enabled, DisabledActionStyle.Kind reason) {
         button.setEnabled(enabled);
         I2pNamesButtons.state(button, zorro, enabled, reason);
     }
-    /** Why commands are off when the owner state (not a missing selection) is the cause: storage trouble is a lock, working/pending is "later". */
+
     private DisabledActionStyle.Kind why(I2pNamingSession.View view, boolean confirming) {
         if (session.isWriterBlocked()) return DisabledActionStyle.Kind.UNAVAILABLE;
+        if (refreshRequested) return DisabledActionStyle.Kind.LATER;
         if (view == null) return session.isBusy() ? DisabledActionStyle.Kind.LATER : DisabledActionStyle.Kind.UNAVAILABLE;
         if (confirming || editor.isWorking()) return DisabledActionStyle.Kind.LATER;
-        switch (view.phase) {
-            case READING: case PREPARING: case COMMITTING: case CONFIRMING: case COMMITTED: return DisabledActionStyle.Kind.LATER;
-            case READY: case INVALID: return view.status == I2pNamingStore.Status.PRESENT || view.status == I2pNamingStore.Status.NEVER_INITIALIZED
+        return switch (view.phase) {
+            case READING, PREPARING, COMMITTING, CONFIRMING, COMMITTED -> DisabledActionStyle.Kind.LATER;
+            case READY, INVALID -> view.status == I2pNamingStore.Status.PRESENT || view.status == I2pNamingStore.Status.NEVER_INITIALIZED
                     ? DisabledActionStyle.Kind.LATER : DisabledActionStyle.Kind.UNAVAILABLE;
-            default: return DisabledActionStyle.Kind.UNAVAILABLE;
-        }
+            default -> DisabledActionStyle.Kind.UNAVAILABLE;
+        };
     }
+
+    private int dp(int size) { return I2pNamesViews.dp(this, size); }
+
     // The same touch ownership as the cleaning editor: default TextView still owns
     // clicks, editing and selection; only interception by the surrounding page changes.
     @android.annotation.SuppressLint("ClickableViewAccessibility")
@@ -424,24 +933,6 @@ public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceAc
             updateGate();
         });
     }
-    private boolean copySelectedToDraft() {
-        final var entry = selectedEntry(); if (entry == null) return false;
-        rendering = true;
-        name.setText(entry.name); destination.setText(entry.destination); provenance.setText(entry.provenance);
-        destinationPaste = PASTE_NONE; // copied from the accepted record, never a paste
-        rendering = false; draftVersion++; if (editor != null) editor.cancelPreview(); render();
-        return true;
-    }
-    private void revealDraft() {
-        final long epoch = ++navigationEpoch;
-        final var panel = findViewById(R.id.i2p_names_draft_panel);
-        scroll.post(() -> {
-            if (epoch != navigationEpoch || shown != null || !isSafeContext(this)) return;
-            final var area = new Rect(0, 0, panel.getWidth(), panel.getHeight());
-            scroll.offsetDescendantRectToMyCoords(panel, area);
-            scroll.scrollTo(0, Math.max(0, area.top - Math.round(8 * getResources().getDisplayMetrics().density)));
-        });
-    }
     /** Clear's rail marks the Visit section (I2P names belong under Visit); the shared binder only knows the four root screens. */
     private void markVisitRail() {
         final var visit = findViewById(R.id.nav_browse);
@@ -474,13 +965,15 @@ public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceAc
         if (zorro) { none.setBackgroundResource(R.drawable.e_bg_well); final int pad = Math.round(12 * getResources().getDisplayMetrics().density); none.setPadding(pad, pad, pad, pad); }
         container.addView(none, new ViewGroup.LayoutParams(-1, -2));
     }
-    private void addEntryWell(ViewGroup container, I2pNamingCodec.Entry entry) {
+    private View entryWell(ViewGroup container, I2pNamingCodec.Entry entry) {
         final var well = getLayoutInflater().inflate(AppearanceActivity.skinLayout(this, R.layout.i2p_names_review_entry), container, false);
         // Selectable identity views hold exactly the canonical value (no label prefix, no added character): every framework path reads the value itself.
         ((TextView) well.findViewById(R.id.i2p_names_entry_name_label)).setText(R.string.i2p_names_r_name);
         ((TextView) well.findViewById(R.id.i2p_names_entry_name)).setText(I2pNameBreaks.text(entry.name), TextView.BufferType.SPANNABLE);
         ((TextView) well.findViewById(R.id.i2p_names_entry_dest_label)).setText(getString(R.string.i2p_names_r_dest, entry.destination.length()));
-        ((TextView) well.findViewById(R.id.i2p_names_entry_dest)).setText(entry.destination);
+        var fullAddress = (TextView) well.findViewById(R.id.i2p_names_entry_dest);
+        fullAddress.setText(entry.destination);
+        fullAddress.setVerticalScrollBarEnabled(false);
         ((TextView) well.findViewById(R.id.i2p_names_entry_b32_label)).setText(R.string.i2p_names_r_b32);
         ((TextView) well.findViewById(R.id.i2p_names_entry_b32)).setText(I2pNameBreaks.text(entry.standardB32), TextView.BufferType.SPANNABLE);
         ((TextView) well.findViewById(R.id.i2p_names_entry_prov_label)).setText(R.string.i2p_names_r_prov);
@@ -488,7 +981,7 @@ public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceAc
         final var prov = (TextView) well.findViewById(R.id.i2p_names_entry_prov);
         prov.setText(entry.provenance); prov.setVisibility(entry.provenance.isEmpty() ? View.GONE : View.VISIBLE);
         well.findViewById(R.id.i2p_names_entry_prov_none).setVisibility(entry.provenance.isEmpty() ? View.VISIBLE : View.GONE);
-        container.addView(well);
+        return well;
     }
     /** Shows the exact candidate: separate Old/New wells (full Destination, standard b32, provenance) and the trust text for this action. */
     private void bindReview(I2pNamingSession.Confirmation exact) {
@@ -513,8 +1006,8 @@ public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceAc
             reviewTitle.setText(I2pNameBreaks.format(this, titleRes, I2pNameBreaks.value(subject))); // exact title text; the name only carries break opportunities
             reviewKicker.setText(getString(R.string.i2p_names_kicker, getString(add ? R.string.i2p_names_add : delete ? R.string.i2p_names_delete : R.string.i2p_names_replace)));
             reviewKicker.setVisibility(zorro ? View.VISIBLE : View.GONE);
-            if (exact.oldEntry == null) addNone(oldContainer, R.string.i2p_names_none); else addEntryWell(oldContainer, exact.oldEntry);
-            if (exact.newEntry == null) addNone(newContainer, R.string.i2p_names_removed); else addEntryWell(newContainer, exact.newEntry);
+            if (exact.oldEntry == null) addNone(oldContainer, R.string.i2p_names_none); else oldContainer.addView(entryWell(oldContainer, exact.oldEntry));
+            if (exact.newEntry == null) addNone(newContainer, R.string.i2p_names_removed); else newContainer.addView(entryWell(newContainer, exact.newEntry));
             confirmation.setText(delete ? R.string.i2p_names_warn_delete : R.string.i2p_names_warn);
             // Zorro offers Accept only after each shown mapping has been scrolled through (presentation only; Cancel is never gated).
             gated = zorro;
@@ -569,7 +1062,6 @@ public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceAc
     /** Zorro's dock is a bottom bar; when it would take over a short window it sits at the end of the review instead (Cancel stays reachable). */
     private void placeDock() {
         if (dockSlot == null || dockInline == null || shown == null) return;
-        final var root = findViewById(R.id.i2p_names_root);
         if (root.getHeight() <= 0 || root.getWidth() <= 0) return;
         dock.measure(View.MeasureSpec.makeMeasureSpec(root.getWidth(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         final boolean inline = dock.getMeasuredHeight() > root.getHeight() * 0.4f;
@@ -580,72 +1072,6 @@ public final class I2pNamesActivity extends crypto.crab.app.purl.ui.AppearanceAc
             ((ViewGroup) dock.getParent()).removeView(dock); target.addView(dock);
         }
         dock.setBackground(inline ? null : dockBackground);
-        dock.setPadding(inline ? 0 : dockPadStart, dock.getPaddingTop(), inline ? 0 : dockPadEnd, dock.getPaddingBottom());
-    }
-    /** Height of the list when every row is laid out (rows + dividers + padding), or -1 while some row is not. */
-    private int wantedListHeight() {
-        final var adapter = entries.getAdapter();
-        if (adapter == null || adapter.getCount() == 0 || entries.getChildCount() != adapter.getCount()) return -1;
-        int total = entries.getPaddingTop() + entries.getPaddingBottom() + entries.getDividerHeight() * (adapter.getCount() - 1);
-        for (int i = 0; i < entries.getChildCount(); i++) total += entries.getChildAt(i).getHeight();
-        return total;
-    }
-    /**
-     * Complete-list height: a ListView measured inside a ScrollView shows one row, and every accepted mapping must stay reachable.
-     * Sized from a measurement of every row first, then corrected from the rows the list really laid out (a chosen row is taller).
-     */
-    private void fitEntries() {
-        final var adapter = entries.getAdapter();
-        if (adapter == null || adapter.getCount() == 0 || entries.getWidth() <= 0) return;
-        fittedWidth = entries.getWidth();
-        final int wanted = wantedListHeight();
-        int total = wanted;
-        if (total < 0) {
-            final int width = entries.getWidth() - entries.getPaddingLeft() - entries.getPaddingRight();
-            total = entries.getPaddingTop() + entries.getPaddingBottom() + entries.getDividerHeight() * (adapter.getCount() - 1);
-            for (int i = 0; i < adapter.getCount(); i++) {
-                final var row = adapter.getView(i, null, entries);
-                row.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-                total += row.getMeasuredHeight();
-            }
-            if (total <= entries.getHeight()) total = entries.getHeight() + 1; // still short: grow until every row is laid out
-        }
-        final var params = entries.getLayoutParams();
-        if (params.height != total) { params.height = total; entries.setLayoutParams(params); }
-    }
-    private void refreshRows() {
-        for (int i = 0; i < entries.getChildCount(); i++) ((Rows) entries.getAdapter()).bind(entries.getChildAt(i), entries.getFirstVisiblePosition() + i);
-    }
-    /** One row per accepted mapping. Selection is the ListView's own single choice; the row only draws it (state text for TalkBack too). */
-    private final class Rows extends BaseAdapter {
-        private final List<I2pNamingCodec.Entry> rows;
-        Rows(List<I2pNamingCodec.Entry> rows) { this.rows = rows; }
-        @Override public int getCount() { return rows.size(); }
-        @Override public Object getItem(int position) { return rows.get(position); }
-        @Override public long getItemId(int position) { return position; }
-        @Override public View getView(int position, View reuse, ViewGroup parent) {
-            final var row = reuse != null ? reuse
-                    : getLayoutInflater().inflate(AppearanceActivity.skinLayout(I2pNamesActivity.this, R.layout.i2p_names_entry_row), parent, false);
-            bind(row, position); return row;
-        }
-        void bind(View row, int position) {
-            if (position < 0 || position >= rows.size()) return;
-            final var entry = rows.get(position); final boolean checked = entries.isItemChecked(position);
-            final var title = (TextView) row.findViewById(R.id.i2p_names_row_name);
-            title.setText(I2pNameBreaks.text(entry.name));
-            final var detail = (TextView) row.findViewById(R.id.i2p_names_row_detail);
-            final String text = zorro ? entry.provenance : entry.standardB32;
-            detail.setText(zorro ? text : I2pNameBreaks.text(text));
-            detail.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
-            final var radio = row.findViewById(R.id.i2p_names_row_radio);
-            if (radio != null) ((RadioButton) radio).setChecked(checked);
-            // Selection is already announced on the row; a decorative check keeps the visible indicator compact.
-            final var check = row.findViewById(R.id.i2p_names_row_pill);
-            if (check != null) check.setVisibility(checked ? View.VISIBLE : View.GONE);
-            final var chevron = row.findViewById(R.id.i2p_names_row_chevron);
-            if (chevron != null) chevron.setVisibility(checked ? View.GONE : View.VISIBLE);
-            row.setActivated(checked);
-            row.setStateDescription(checked ? getString(R.string.appearance_selected) : null);
-        }
+        dock.setPaddingRelative(inline ? 0 : dockPadStart, dock.getPaddingTop(), inline ? 0 : dockPadEnd, dock.getPaddingBottom());
     }
 }

@@ -1,0 +1,34 @@
+<resources>
+    <style name="I2p.Names.ClearDanger" parent="B.Btn.Outlined">
+        <item name="strokeColor">@color/b_error</item>
+        <item name="iconTint">@color/b_error</item>
+        <item name="android:textColor">@color/b_error</item>
+    </style>
+    <style name="I2p.Names.Overlay.ClearPrimary" parent="">
+        <item name="materialButtonStyle">@style/B.Btn.Filled</item>
+    </style>
+    <style name="I2p.Names.Overlay.ClearTonal" parent="">
+        <item name="materialButtonStyle">@style/B.Btn.Tonal</item>
+    </style>
+    <style name="I2p.Names.Overlay.ClearOutline" parent="">
+        <item name="materialButtonStyle">@style/B.Btn.Outlined</item>
+    </style>
+    <style name="I2p.Names.Overlay.ClearDanger" parent="">
+        <item name="materialButtonStyle">@style/I2p.Names.ClearDanger</item>
+    </style>
+    <style name="I2p.Names.Overlay.ClearText" parent="">
+        <item name="materialButtonStyle">@style/B.Btn.Text</item>
+    </style>
+    <style name="I2p.Names.Overlay.ZorroPrimary" parent="">
+        <item name="materialButtonStyle">@style/E.Widget.Purl.Button</item>
+    </style>
+    <style name="I2p.Names.Overlay.ZorroOutline" parent="">
+        <item name="materialButtonStyle">@style/E.Widget.Purl.Button.Outlined</item>
+    </style>
+    <style name="I2p.Names.Overlay.ZorroDanger" parent="">
+        <item name="materialButtonStyle">@style/E.Widget.Purl.Button.Danger</item>
+    </style>
+    <style name="I2p.Names.Overlay.ZorroText" parent="">
+        <item name="materialButtonStyle">@style/E.Widget.Purl.Button.Text</item>
+    </style>
+</resources>

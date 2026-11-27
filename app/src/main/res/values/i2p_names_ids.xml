@@ -1,1 +1,23 @@
-<resources><item type="id" name="i2p_names_button_look"/><item type="id" name="i2p_names_selection_block"/><item type="id" name="i2p_names_entry_prov_none"/></resources>
+<resources>
+    <item type="id" name="i2p_names_add_entry" />
+    <item type="id" name="i2p_names_address_help" />
+    <item type="id" name="i2p_names_button_look" />
+    <item type="id" name="i2p_names_delete" />
+    <item type="id" name="i2p_names_detail_b32" />
+    <item type="id" name="i2p_names_detail_name" />
+    <item type="id" name="i2p_names_detail_provenance" />
+    <item type="id" name="i2p_names_detail_provenance_none" />
+    <item type="id" name="i2p_names_edit_selected" />
+    <item type="id" name="i2p_names_entries" />
+    <item type="id" name="i2p_names_generation" />
+    <item type="id" name="i2p_names_list_empty" />
+    <item type="id" name="i2p_names_list_label" />
+    <item type="id" name="i2p_names_notice" />
+    <item type="id" name="i2p_names_refresh" />
+    <item type="id" name="i2p_names_resume_draft" />
+    <item type="id" name="i2p_names_search" />
+    <item type="id" name="i2p_names_selected" />
+    <item type="id" name="i2p_names_selected_name" />
+    <item type="id" name="i2p_names_setup_empty" />
+    <item type="id" name="i2p_names_status" />
+</resources>

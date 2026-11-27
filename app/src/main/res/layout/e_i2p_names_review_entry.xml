@@ -2,7 +2,7 @@
   <TextView style="@style/E.Purl.Text.BodySoft" android:id="@+id/i2p_names_entry_name_label" android:layout_width="match_parent" android:layout_height="wrap_content" />
   <TextView style="@style/E.Purl.Text.Body" android:id="@+id/i2p_names_entry_name" android:textStyle="bold" android:textIsSelectable="true" android:textDirection="ltr" android:layout_width="match_parent" android:layout_height="wrap_content" />
   <TextView style="@style/E.Purl.Text.BodySoft" android:id="@+id/i2p_names_entry_dest_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" />
-  <TextView style="@style/E.Purl.Text.Mono" android:id="@+id/i2p_names_entry_dest" android:textIsSelectable="true" android:textDirection="ltr" android:layout_width="match_parent" android:layout_height="wrap_content" />
+  <TextView style="@style/E.Purl.Text.Mono" android:id="@+id/i2p_names_entry_dest" android:scrollbars="vertical" android:textIsSelectable="true" android:textDirection="ltr" android:layout_width="match_parent" android:layout_height="wrap_content" />
   <TextView style="@style/E.Purl.Text.BodySoft" android:id="@+id/i2p_names_entry_b32_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" />
   <TextView style="@style/E.Purl.Text.Mono" android:id="@+id/i2p_names_entry_b32" android:textIsSelectable="true" android:textDirection="ltr" android:layout_width="match_parent" android:layout_height="wrap_content" />
   <TextView style="@style/E.Purl.Text.BodySoft" android:id="@+id/i2p_names_entry_prov_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" />

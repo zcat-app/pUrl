@@ -72,9 +72,10 @@ public final class ActualSavedEditorTransferNamesHostTest {
                             final String name = skin.name().toLowerCase() + "-" + mode.name().toLowerCase() + "-" + locale + "-" + names[p] + "-" + SCREEN_NAMES[s];
                             check(name, screen, w, density);
                             if (SCREEN_NAMES[s].equals("names")) {
-                                // K3: with no accepted mapping the bordered/carded list frame is not drawn as a blank bar; the list itself is kept for the Activity.
-                                assertNotNull(name, screen.findViewById(R.id.i2p_names_entries));
-                                assertEquals(name + ": empty list frame hidden", View.GONE, screen.findViewById(R.id.i2p_names_entries_frame).getVisibility());
+                                // The Activity inserts the RecyclerView into this overview host.
+                                assertNotNull(name, screen.findViewById(R.id.i2p_names_overview_pane));
+                                assertEquals(name + ": details hidden before selection", View.GONE,
+                                        screen.findViewById(R.id.i2p_names_detail_scroll).getVisibility());
                             }
                             final var bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
                             final var canvas = new Canvas(bitmap);

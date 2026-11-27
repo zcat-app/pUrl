@@ -38,6 +38,22 @@ if [[ "$mode" == --sharing-servers || "$mode" == --screen-capture ]]; then
         [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "P-065 owns $key."
     done
 fi
+i2p_names=false
+i2p_names_sdk=
+case "$focused_class" in
+    crypto.crab.app.purl.i2p.I2pNamesDeviceTest|crypto.crab.app.purl.i2p.I2pNamesDeviceTest\#*|\
+    crypto.crab.app.purl.i2p.I2pPresentationDeviceTest|crypto.crab.app.purl.i2p.I2pPresentationDeviceTest\#*)
+        [[ "$mode" == --full && "${PURL_TEST_READ_ONLY:-}" == 1 ]] ||
+            fail "I2P address presentation tests require an explicit --full read-only emulator run."
+        i2p_names_sdk=$(printenv PURL_I2P_NAMES_EXPECTED_SDK || true)
+        [[ "$i2p_names_sdk" == 30 || "$i2p_names_sdk" == 36 ]] ||
+            fail "I2P address tests require PURL_I2P_NAMES_EXPECTED_SDK=30 or 36."
+        for key in class annotation notAnnotation purlNamingSdk purlNamingProfile purlPresentationProbe purlExpectedSdk; do
+            [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] ||
+                fail "I2P address tests own $key."
+        done
+        i2p_names=true ;;
+esac
 provider_admission=false
 provider_sdk=
 if [[ "$focused_class" == crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest#actualProviderCapabilityControlsOnlineAdmission ]]; then
@@ -613,6 +629,9 @@ monitor_pid=$!
 
 gradle=(./gradlew "-Dorg.gradle.java.home=$JAVA_HOME" --no-daemon --max-workers=1 --no-parallel -Dorg.gradle.priority=low)
 unit_test_args=()
+if [[ "$i2p_names" == true ]]; then
+    gradle+=(--init-script scripts/test-i2p-names.init.gradle -PpurlI2pNamesTest=true)
+fi
 if [[ "$prefetch_trial" == true ]]; then
     gradle+=(--init-script scripts/test-dns-prefetch.init.gradle)
     unit_test_args+=(--tests crypto.crab.app.purl.dnsprefetch.StaticDnsPrefetchTrialTest)
@@ -1048,6 +1067,14 @@ if [[ "$memory_receipt" == true ]]; then
 fi
 if [[ -n "$focused_class" ]]; then
     test_args+=("-Pandroid.testInstrumentationRunnerArguments.class=$focused_class")
+    if [[ "$i2p_names" == true ]]; then
+        i2p_names_actual_sdk=$(timeout 5 "$adb" -s "$serial" shell getprop ro.build.version.sdk | tr -d '\r')
+        [[ "$i2p_names_actual_sdk" == "$i2p_names_sdk" ]] || fail "I2P address test emulator SDK mismatch."
+        test_args+=("-Pandroid.testInstrumentationRunnerArguments.purlNamingSdk=$i2p_names_sdk"
+                    '-Pandroid.testInstrumentationRunnerArguments.purlNamingProfile=baseline'
+                    '-Pandroid.testInstrumentationRunnerArguments.purlPresentationProbe=true'
+                    "-Pandroid.testInstrumentationRunnerArguments.purlExpectedSdk=$i2p_names_sdk")
+    fi
     if [[ "$provider_admission" == true ]]; then
         test_args+=("-Pandroid.testInstrumentationRunnerArguments.purlExpectedSdk=$provider_sdk")
     fi
@@ -1199,7 +1226,7 @@ else
     if [[ "$terminal_proxy" == true ]]; then
         test_args+=('-Pandroid.testInstrumentationRunnerArguments.purlTerminalProxyTrial=true')
     fi
-    if [[ "$memory_receipt" != true && "$http_bounds" != true && "$terminal_proxy" != true && "$i2p_debugger" != true && "$prefetch_trial" != true && "$focused_class" != crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest#actualOnionOverrideCancelFinishesWithoutFreshTorBootstrapOrDestinationRequest && "$provider_admission" != true && "$privacy_notice_check" != true && "$network_layout_check" != true ]]; then
+    if [[ "$i2p_names" != true && "$memory_receipt" != true && "$http_bounds" != true && "$terminal_proxy" != true && "$i2p_debugger" != true && "$prefetch_trial" != true && "$focused_class" != crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest#actualOnionOverrideCancelFinishesWithoutFreshTorBootstrapOrDestinationRequest && "$provider_admission" != true && "$privacy_notice_check" != true && "$network_layout_check" != true ]]; then
         test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.tor.IsolatedTorProbe')
     fi
 fi

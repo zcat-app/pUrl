@@ -380,6 +380,14 @@ exact selection. Do not rely on an `ORG_GRADLE_PROJECT_...class` environment key
 select instrumentation: it did not constrain the observed AGP run. Resource,
 assembly/lint, JVM and emulator ownership guards remain unchanged.
 
+The isolated address-book classes `I2pNamesDeviceTest` and `I2pPresentationDeviceTest`
+also accept an exact full class or method selector with `PURL_TEST_READ_ONLY=1`,
+`PURL_I2P_NAMES_EXPECTED_SDK=30` or `36`, and `--full`. The runner selects the
+disposable `.i2pnames` debug package and checks the actual guest SDK before
+instrumentation. Both classes retain their ordinary-suite exclusion.
+`I2pNamesDeviceTest` uses the 100% portrait profile. `I2pPresentationDeviceTest`
+sets and restores its own test font scales.
+
 ## SDK and emulator setup
 
 Provide JDK 25 via `PURL_TEST_JAVA_HOME` and the SDK via `ANDROID_HOME` (or

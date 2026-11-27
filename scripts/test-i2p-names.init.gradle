@@ -1,0 +1,11 @@
+// Disposable package for the isolated local I2P address-book tests.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        if (project.providers.gradleProperty('purlI2pNamesTest').getOrElse('false') != 'true') {
+            throw new GradleException('I2P address tests require -PpurlI2pNamesTest=true')
+        }
+        project.plugins.withId('com.android.application') {
+            project.android.buildTypes.debug.applicationIdSuffix = '.i2pnames'
+        }
+    }
+}

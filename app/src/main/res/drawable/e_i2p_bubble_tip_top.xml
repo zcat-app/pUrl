@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zorro guidance bubble for a centered portrait above the message. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:start="4dp" android:top="16dp">
+        <shape><solid android:color="@color/e_panel_shadow" /><corners android:radius="8dp" /></shape>
+    </item>
+    <item android:end="4dp" android:top="12dp" android:bottom="4dp">
+        <shape><solid android:color="@color/e_bubble_border" /><corners android:radius="8dp" /></shape>
+    </item>
+    <item android:width="16dp" android:height="16dp" android:gravity="top|center_horizontal" android:top="5dp" android:end="4dp">
+        <rotate android:fromDegrees="45" android:pivotX="50%" android:pivotY="50%">
+            <shape><solid android:color="@color/e_bubble_border" /></shape>
+        </rotate>
+    </item>
+    <item android:start="2dp" android:top="14dp" android:end="6dp" android:bottom="6dp">
+        <shape><solid android:color="@color/e_bubble_tip" /><corners android:radius="6dp" /></shape>
+    </item>
+    <item android:width="12dp" android:height="12dp" android:gravity="top|center_horizontal" android:top="8dp" android:end="4dp">
+        <rotate android:fromDegrees="45" android:pivotX="50%" android:pivotY="50%">
+            <shape><solid android:color="@color/e_bubble_tip" /></shape>
+        </rotate>
+    </item>
+</layer-list>

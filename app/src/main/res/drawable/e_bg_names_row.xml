@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Accepted-mapping row: activated (the ListView's single choice) = selected fill with an ink outline; focus keeps its ring. -->
+<!-- Accepted-mapping row: activated (the wide list selection) = selected fill with an ink outline; focus keeps its ring. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_activated="true">
         <shape android:shape="rectangle">

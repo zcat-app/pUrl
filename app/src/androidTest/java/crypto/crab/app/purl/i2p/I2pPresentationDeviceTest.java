@@ -7,8 +7,10 @@ import static androidx.test.espresso.action.ViewActions.*;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 
 import android.app.Activity;
+import android.app.UiAutomation;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.Intent;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.SystemClock;
@@ -75,8 +77,9 @@ public final class I2pPresentationDeviceTest {
                 screen = ActivityScenario.launch(new android.content.Intent(app, I2pNamesActivity.class));
                 final var current = screen;
                 await(() -> read(current, a -> Math.abs(a.getResources().getConfiguration().fontScale - font) < .01f
-                        && a.findViewById(R.id.i2p_names_add).isEnabled()), "Font and naming read settled");
-                onView(withId(R.id.i2p_names_row_name)).perform(scrollTo(), click());
+                        && a.findViewById(R.id.i2p_names_add_entry) != null
+                        && a.findViewById(R.id.i2p_names_add_entry).isEnabled()), "Font and naming read settled");
+                onView(withId(R.id.i2p_names_row_name)).perform(click());
                 onView(withId(R.id.i2p_names_edit_selected)).perform(scrollTo(), click());
                 BoundedActivityAction.onActivity(current, a -> {
                     ((EditText) a.findViewById(R.id.i2p_names_destination)).setText(destinationUnchecked(2));
@@ -381,6 +384,172 @@ public final class I2pPresentationDeviceTest {
         }, click());
         assertEquals("The physical tap reached the actual control (DOWN and UP)", 3, delivered.get());
     }
+    @Test public void installedTalkBackCanNavigateDetailsAndMenu() throws Exception {
+        requireFocusedCell();
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        var app = instrumentation.getTargetContext();
+        assertTrue(app.getPackageName().endsWith(".i2pnames"));
+        var accessibility = app.getSystemService(android.view.accessibility.AccessibilityManager.class);
+        var component = new android.content.ComponentName("com.google.android.marvin.talkback",
+                "com.google.android.marvin.talkback.TalkBackService");
+        assertTrue("Installed TalkBack service", accessibility.getInstalledAccessibilityServiceList().stream()
+                .anyMatch(info -> component.equals(android.content.ComponentName.unflattenFromString(info.getId()))));
+        var automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        var resolver = app.getContentResolver();
+        String servicesKey = android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES;
+        String enabledKey = android.provider.Settings.Secure.ACCESSIBILITY_ENABLED;
+        String services = android.provider.Settings.Secure.getString(resolver, servicesKey);
+        String enabled = android.provider.Settings.Secure.getString(resolver, enabledKey);
+        var info = automation.getServiceInfo();
+        int previousFlags = info.flags;
+        String scale = shell(automation, "settings get system font_scale").strip();
+        var appearance = SharedPreferencesUtils.getAppearance(app);
+        var language = SharedPreferencesUtils.getAppLanguage(app);
+        var temporary = Files.createTempDirectory(app.getNoBackupFilesDir().toPath(), "i2p-talkback-").toFile();
+        Context local = new ContextWrapper(app) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public File getNoBackupFilesDir() { return temporary; }
+        };
+        var worker = Executors.newSingleThreadExecutor();
+        var session = new I2pNamingSession(() -> AndroidI2pNamingFiles.open(local), worker);
+        var priorOwner = AndroidI2pNamingSession.setForTests(app, session);
+        String notices = android.Manifest.permission.POST_NOTIFICATIONS;
+        boolean grantNotices = Build.VERSION.SDK_INT >= 33 && app.getPackageManager().checkPermission(notices,
+                component.getPackageName()) != android.content.pm.PackageManager.PERMISSION_GRANTED;
+        boolean granted = false;
+        automation.adoptShellPermissionIdentity(android.Manifest.permission.WRITE_SECURE_SETTINGS);
+        try {
+            if (grantNotices) {
+                automation.grantRuntimePermission(component.getPackageName(), notices);
+                granted = true;
+            }
+            info.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+                    | android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+            automation.setServiceInfo(info);
+            if (services == null || java.util.Arrays.stream(services.split(":"))
+                    .map(android.content.ComponentName::unflattenFromString).noneMatch(component::equals)) {
+                assertTrue(android.provider.Settings.Secure.putString(resolver, servicesKey,
+                        services == null || services.isEmpty() ? component.flattenToString() : services + ":" + component.flattenToString()));
+            }
+            assertTrue(android.provider.Settings.Secure.putInt(resolver, enabledKey, 1));
+            BooleanSupplier running = () -> accessibility.isTouchExplorationEnabled()
+                    && accessibility.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_SPOKEN)
+                    .stream().anyMatch(service -> component.equals(android.content.ComponentName.unflattenFromString(service.getId())));
+            await(running, "TalkBack touch exploration available");
+            assertTrue(SharedPreferencesUtils.setAppLanguage(app, "en"));
+            assertTrue(SharedPreferencesUtils.updateAppearance(app, old -> Appearance.defaults().select(Appearance.Skin.ZORRO).mode(Appearance.Mode.LIGHT)));
+            shell(automation, "settings put system font_scale 2.0");
+            try (var store = AndroidI2pNamingFiles.open(local)) {
+                var original = store.refresh();
+                assertEquals(I2pNamingStore.CommitStatus.COMMITTED, store.commitAccepted(store.prepare(original,
+                        List.of(new I2pNamingCodec.Entry("test-address.i2p", destination(13), "Unverified test source")))).status);
+            }
+            try (ActivityScenario<Activity> screen = ActivityScenario.launch(new Intent(app, I2pNamesActivity.class));
+                 var finish = BoundedActivityAction.finishBeforeClose(screen)) {
+                await(() -> read(screen, a -> a.getResources().getConfiguration().fontScale == 2f), "200% Android text");
+                String path = app.getPackageName() + ":id/";
+                var search = awaitTalkBackNode(automation, app, node -> (path + "i2p_names_search").equals(node.getViewIdResourceName()));
+                try { assertTrue(search.isEditable()); } finally { search.recycle(); }
+                var row = awaitTalkBackNode(automation, app, node -> isTalkBackAddressRow(node, "test-address.i2p"));
+                clickTalkBackNode(row, running);
+                await(() -> read(screen, a -> a.findViewById(R.id.i2p_names_selected) != null
+                        && a.findViewById(R.id.i2p_names_selected).isShown()), "Address details reached from accessible row");
+                var address = awaitTalkBackNode(automation, app, node -> (path + "i2p_names_selected").equals(node.getViewIdResourceName()));
+                try { assertEquals(destination(13), String.valueOf(address.getText())); } finally { address.recycle(); }
+                var back = awaitTalkBackNode(automation, app, node -> (path + "i2p_names_back").equals(node.getViewIdResourceName()));
+                clickTalkBackNode(back, running);
+                var focused = awaitTalkBackNode(automation, app, node -> node.isAccessibilityFocused()
+                        && isTalkBackAddressRow(node, "test-address.i2p"));
+                focused.recycle();
+                var menu = awaitTalkBackNode(automation, app, node -> (path + "i2p_names_menu").equals(node.getViewIdResourceName()));
+                clickTalkBackNode(menu, running);
+                var refresh = awaitTalkBackNode(automation, app, node -> (path + "i2p_names_refresh").equals(node.getViewIdResourceName()));
+                try { assertTrue(refresh.isEnabled() && refresh.isClickable()); } finally { refresh.recycle(); }
+                var close = awaitTalkBackNode(automation, app, node -> node.isClickable() && "Close".contentEquals(
+                        node.getText() == null ? "" : node.getText()));
+                clickTalkBackNode(close, running);
+                var menuFocused = awaitTalkBackNode(automation, app, node -> (path + "i2p_names_menu").equals(node.getViewIdResourceName())
+                        && node.isAccessibilityFocused());
+                menuFocused.recycle();
+            }
+            await(() -> !session.isBusy(), "TalkBack test naming editor settled and retired");
+            assertEquals(1, I2pNamingCodec.decode(Files.readAllBytes(new File(temporary, "i2p-naming-v1/current").toPath())).generation);
+        } finally {
+            try {
+                SharedPreferencesUtils.setAppLanguage(app, language);
+                SharedPreferencesUtils.updateAppearance(app, ignored -> appearance);
+                shell(automation, scale.isEmpty() || scale.equals("null")
+                        ? "settings delete system font_scale" : "settings put system font_scale " + scale);
+                assertTrue(android.provider.Settings.Secure.putString(resolver, servicesKey, services));
+                assertTrue(android.provider.Settings.Secure.putString(resolver, enabledKey, enabled));
+                if (granted) automation.revokeRuntimePermission(component.getPackageName(), notices);
+            } finally {
+                info.flags = previousFlags;
+                automation.setServiceInfo(info);
+                automation.dropShellPermissionIdentity();
+                await(() -> !session.isBusy(), "Dispose the test-only naming owner");
+                AndroidI2pNamingSession.setForTests(app, priorOwner);
+                worker.shutdown();
+                try (var paths = Files.walk(temporary.toPath())) {
+                    for (var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(path);
+                }
+            }
+        }
+    }
+
+    private static boolean isTalkBackAddressRow(AccessibilityNodeInfo node, String name) {
+        if (!node.isClickable()) return false;
+        var label = findTalkBackNode(node, item -> item.getText() != null && name.contentEquals(item.getText()));
+        if (label == null) return false;
+        label.recycle();
+        return true;
+    }
+
+    private static AccessibilityNodeInfo awaitTalkBackNode(UiAutomation automation, Context app,
+            java.util.function.Predicate<AccessibilityNodeInfo> condition) {
+        var result = new java.util.concurrent.atomic.AtomicReference<AccessibilityNodeInfo>();
+        await(() -> {
+            if (Build.VERSION.SDK_INT >= 34) automation.clearCache();
+            var root = automation.getRootInActiveWindow();
+            if (root == null) return false;
+            try {
+                if (root.getPackageName() == null || !app.getPackageName().contentEquals(root.getPackageName())) return false;
+                result.set(findTalkBackNode(root, condition));
+                return result.get() != null;
+            } finally {
+                root.recycle();
+            }
+        }, "Expected control exposed in the active I2P window");
+        return result.get();
+    }
+
+    private static AccessibilityNodeInfo findTalkBackNode(AccessibilityNodeInfo node,
+            java.util.function.Predicate<AccessibilityNodeInfo> condition) {
+        if (node.isVisibleToUser() && condition.test(node)) return AccessibilityNodeInfo.obtain(node);
+        for (int i = 0; i < node.getChildCount(); i++) {
+            var child = node.getChild(i);
+            if (child == null) continue;
+            try {
+                var found = findTalkBackNode(child, condition);
+                if (found != null) return found;
+            } finally {
+                child.recycle();
+            }
+        }
+        return null;
+    }
+
+    private static void clickTalkBackNode(AccessibilityNodeInfo node, BooleanSupplier running) {
+        try {
+            assertTrue("TalkBack stays enabled", running.getAsBoolean());
+            assertTrue(node.isEnabled() && node.isClickable());
+            if (!node.isAccessibilityFocused()) assertTrue(node.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS));
+            assertTrue(node.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+        } finally {
+            node.recycle();
+        }
+    }
+
     private static void requireFocusedCell() throws Exception {
         final var args = InstrumentationRegistry.getArguments();
         assumeTrue("Focused presentation probe only", "true".equals(args.getString("purlPresentationProbe")));
@@ -410,7 +579,10 @@ public final class I2pPresentationDeviceTest {
         assertTrue(label, condition.getAsBoolean());
     }
     private static String shell(String command) throws Exception {
-        try (var descriptor = InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command);
+        return shell(InstrumentationRegistry.getInstrumentation().getUiAutomation(), command);
+    }
+    private static String shell(UiAutomation automation, String command) throws Exception {
+        try (var descriptor = automation.executeShellCommand(command);
                 var stream = new java.io.FileInputStream(descriptor.getFileDescriptor())) {
             final var output = new java.io.ByteArrayOutputStream();
             final byte[] buffer = new byte[1024];

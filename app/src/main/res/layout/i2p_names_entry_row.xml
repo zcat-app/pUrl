@@ -1,6 +1,6 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="64dp" android:padding="12dp" android:background="@drawable/b_bg_names_row">
   <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginEnd="8dp">
-    <TextView style="@style/B.Text.TitleSmall" android:id="@+id/i2p_names_row_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="monospace" />
+    <TextView style="@style/B.Text.TitleSmall" android:id="@+id/i2p_names_row_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="monospace" android:textStyle="bold" />
     <TextView style="@style/B.Text.MonoSmall" android:id="@+id/i2p_names_row_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" />
   </LinearLayout>
   <ImageView android:id="@+id/i2p_names_row_pill" android:layout_width="24sp" android:layout_height="24sp" android:src="@drawable/b_ic_check_s" app:tint="@color/b_primary" android:visibility="gone" android:importantForAccessibility="no" />

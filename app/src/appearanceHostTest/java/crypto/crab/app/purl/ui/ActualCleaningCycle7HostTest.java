@@ -542,9 +542,10 @@ public final class ActualCleaningCycle7HostTest {
                 final PurlActivity activity = controller.get();
                 ActualCleaningCycle5HostTest.layout(activity, profile, 3);
                 final String cell = skin + " " + locale + " p" + profile;
-                final var rows = (ViewGroup) activity.findViewById(R.id.dynamicLayout);
-                CleaningTestRows.reveal(activity, 0).findViewById(R.id.parameter_why).performClick();
+                assertTrue(cell, CleaningTestRows.reveal(activity, 0).findViewById(R.id.cleaning_parameter_explanation).performClick());
                 final var dialog = ShadowDialog.getLatestDialog();
+                assertNotNull(cell, dialog);
+                assertTrue(cell, dialog.isShowing());
                 final int w = ActualCleaningHostTest.PROFILES[profile][0] * 2, h = ActualCleaningHostTest.PROFILES[profile][1] * 2;
                 final float density = 2f;
                 layoutWindow(dialog, w, h);

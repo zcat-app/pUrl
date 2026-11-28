@@ -36,20 +36,20 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.utils.ViewUtils;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.ui.cleaning.CleaningRuleNames;
 import crypto.crab.app.purl.ui.cleaning.CleaningSession;
 import crypto.crab.app.purl.url.Parameter;
 import crypto.crab.app.purl.url.UrlWithParams;
-import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.NymDestinationPolicy;
-import crypto.crab.app.purl.utils.ViewerDestination;
+import crypto.crab.app.purl.utils.RequestUtils;
 
 public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
-    private static final String NON_HTTP_NOTICE = "cleaning.nonhttp";
 
     private Context context;
     private CleaningSession session;
@@ -92,9 +92,10 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private final int[] fieldPadding = new int[4];
     private int fieldMinHeight;
     private View pinnedBar;
-    /** The explanation or route sheet while it is open. Sheets are transient: recreation dismisses them and nothing is replayed. */
+    /** An editor sheet while it is open. Sheets are transient: recreation dismisses them and nothing is replayed. */
     private android.app.Dialog openSheet;
     private final NymOpenConfirmation nymOpen = new NymOpenConfirmation(this);
+    private CleaningDesign cleaningDesign;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -107,8 +108,6 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         dynamicLayout = findViewById(R.id.dynamicLayout);
 
         final Object retained = getLastCustomNonConfigurationInstance();
-        if (savedInstanceState != null && savedInstanceState.containsKey("cleaning.visitTor"))
-            visitTor = savedInstanceState.getBoolean("cleaning.visitTor");
         session = retained instanceof CleaningSession ? (CleaningSession) retained
                 : savedInstanceState == null ? new CleaningSession(initialUrl())
                 : new CleaningSession(readDraft(savedInstanceState));
@@ -122,7 +121,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         bindCountLine(findViewById(R.id.cleaning_counts));
         bindCountUnits(findViewById(R.id.cleaning_kept_count));
         bindCountUnits(findViewById(R.id.cleaning_dropped_count));
-        initTor();
+        bindOriginalControls();
         initTextFields();
         processIntent();
         initButtons();
@@ -134,6 +133,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             // No duplicate outline legend or extra top inset is needed.
             bindLegendInset(findViewById(R.id.entry_legend), originalUrlEditText, 18, true, findViewById(R.id.entry_link_icon), findViewById(R.id.entry_error_icon));
         }
+        cleaningDesign = new CleaningDesign(this, zorro());
         rendering = false;
         renderState(true);
         // A fresh incoming link starts at its beginning. Keep restored drafts and focused edits
@@ -146,46 +146,6 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             }));
         }
         if (entryMode && savedInstanceState == null) originalUrlEditText.requestFocus();
-
-        wrapWideDockButtonsWhole(findViewById(R.id.clean_dock));
-
-        // Zorro adapts only when a complete label would split: a tall narrow screen gets a 2x2 grid with its labels; a short one
-        // (height < 600dp) gets one row of icons whose labels remain content descriptions and tooltips, so the cleaned
-        // link above stays visible in every locale. Normal text keeps four labelled columns.
-        if (findViewById(R.id.clean_dock_grid) instanceof android.widget.GridLayout dock
-                && getResources().getConfiguration().screenWidthDp < 600
-                && dockWordWouldSplit(dock)) {
-            final boolean short_ = getResources().getConfiguration().screenHeightDp < 600;
-            dock.setColumnCount(short_ ? 4 : 2);
-            final float density = getResources().getDisplayMetrics().density;
-            for (int i = 0; i < dock.getChildCount(); i++) {
-                if (!(dock.getChildAt(i) instanceof android.view.ViewGroup action) || action.getChildCount() < 2) continue;
-                final var icon = action.getChildAt(0).getLayoutParams();
-                icon.width = icon.height = Math.round((short_ ? 44 : 48) * density);
-                action.getChildAt(0).setLayoutParams(icon);
-                if (!short_ && action.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams params) params.bottomMargin = i < 2 ? dp(8) : 0;
-                if (short_) {
-                    action.setTooltipText(action.getContentDescription());
-                    action.getChildAt(1).setVisibility(View.GONE);
-                }
-            }
-        }
-
-        // Compact Clear sections centre every wrapped action row and Open's explanatory copy.
-        // Large-text pinned primary actions already fill their available width.
-        if (!zorro() && getResources().getConfiguration().screenWidthDp < 600) {
-            for (int id : new int[]{R.id.cleaning_primary_actions_flow, R.id.cleaning_open_actions_flow}) {
-                if (findViewById(id) instanceof androidx.constraintlayout.helper.widget.Flow flow) {
-                    flow.setHorizontalBias(0.5f);
-                    flow.setFirstHorizontalBias(0.5f);
-                    flow.setLastHorizontalBias(0.5f);
-                }
-            }
-            for (int id : new int[]{R.id.cleaning_open_heading, R.id.route_scope_note})
-                findViewById(id).setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
-        }
-        pinActionsAtLargeText();
-        widenCountsAtLargeText();
 
         final View back = findViewById(R.id.back_arrow);
         if (back != null) back.setOnClickListener(v->{
@@ -381,6 +341,10 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             final var edges = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
             view.setPadding(left + edges.left, top + edges.top, right + edges.right, bottom + edges.bottom);
+            // Once the keyboard has resized the pane, keep the explicit completion
+            // above the source field visible. This does not move the text caret.
+            if (originalEditing && insets.isVisible(WindowInsetsCompat.Type.ime()))
+                view.post(this::revealOriginalDone);
             return insets;
         });
         ViewCompat.requestApplyInsets(root);
@@ -397,17 +361,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         return presentation().skin() == crypto.crab.app.purl.utils.Appearance.Skin.ZORRO;
     }
 
-    private Boolean visitTor;
-    private void initTor() {
-        final View route = findViewById(R.id.editor_route);
-        if (route != null) route.setOnClickListener(view -> showRouteChoice(OpenTarget.NONE));
-        final var group = (com.google.android.material.button.MaterialButtonToggleGroup) findViewById(R.id.route_toggle_group);
-        if (group != null) group.addOnButtonCheckedListener((owner, id, checked) -> {
-            if (checked && !rendering) { session.closeField(); visitTor = id == R.id.route_toggle_tor; updateRoute(); }
-        });
-        if (group != null) stackChoicesAtLargeText(group);
-        if (group != null) for (int id : new int[]{R.id.route_toggle_direct, R.id.route_toggle_tor})
-            findViewById(id).setOnClickListener(view -> session.closeField());
+    private void bindOriginalControls() {
         final var toggle = findViewById(R.id.original_toggle);
         // Wide panes show the disclosure expanded and have no fold control.
         if (getResources().getBoolean(R.bool.clean_original_expanded)) {
@@ -419,10 +373,18 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             renderOriginal();
         });
         findViewById(R.id.original_edit).setOnClickListener(view -> {
+            captureSelections();
             session.closeField();
             originalEditing = !originalEditing;
+            if (!originalEditing) originalUrlEditText.clearFocus();
             renderOriginal();
-            if (originalEditing) focusAndShowKeyboard(originalUrlEditText);
+            if (originalEditing) {
+                focusAndShowKeyboard(originalUrlEditText);
+                originalUrlEditText.post(this::revealOriginalDone);
+            } else {
+                final var manager = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                if (manager != null) manager.hideSoftInputFromWindow(originalUrlEditText.getWindowToken(), 0);
+            }
         });
         final var edit = findViewById(R.id.edit_result);
         if (edit != null) edit.setOnClickListener(view -> { session.closeField(); focusAndShowKeyboard(editedURLEditText); });
@@ -433,6 +395,12 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         field.setSelection(field.getText().length());
         final var manager = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         if (manager != null) manager.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT);
+    }
+
+    private void revealOriginalDone() {
+        if (!originalEditing || entryMode || !originalUrlEditText.hasFocus()) return;
+        final View done = findViewById(R.id.original_edit);
+        done.requestRectangleOnScreen(new android.graphics.Rect(0, 0, done.getWidth(), done.getHeight()), true);
     }
 
     /** Read-only original with removed parts struck through; explicit Edit swaps in the editable field. */
@@ -457,8 +425,13 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         ((TextView) findViewById(R.id.cleaning_source_label)).setText(originalEditing ? R.string.design_original_editing
                 : getIntent().hasExtra(URL_TO_PROCESS) ? R.string.design_original_from_app
                 : getIntent().hasExtra(URL_TYPED_ENTRY) ? R.string.design_original_entered : R.string.design_original_readonly);
-        ((TextView) findViewById(R.id.original_edit)).setText(originalEditing
-                ? R.string.design_original_done : R.string.design_original_edit);
+        final TextView edit = findViewById(R.id.original_edit);
+        edit.setText(originalEditing ? R.string.design_original_done : R.string.ux_cleaning_edit);
+        edit.setContentDescription(getString(originalEditing
+                ? R.string.ux_cleaning_finish_original : R.string.design_original_edit));
+        if (edit instanceof com.google.android.material.button.MaterialButton button)
+            button.setIconResource(originalEditing ? (zorro() ? R.drawable.e_ic_check : R.drawable.b_ic_check)
+                    : (zorro() ? R.drawable.e_ic_edit : R.drawable.b_ic_edit));
         if (originalUrl != null) view.setText(marked);
     }
 
@@ -487,197 +460,31 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         return text;
     }
 
-    private boolean forcedRoute() {
-        final var kind = ViewerDestination.classifyUrl(resultUrl == null ? "" : resultUrl).kind();
-        return kind == ViewerDestination.Kind.ONION || kind == ViewerDestination.Kind.UNSUPPORTED_I2P;
-    }
-    private boolean effectiveTor() {
-        final var kind = ViewerDestination.classifyUrl(resultUrl == null ? "" : resultUrl).kind();
-        if (kind == ViewerDestination.Kind.ONION) return true;
-        return visitTor != null ? visitTor : SharedPreferencesUtils.isAppUseTor(this);
-    }
-    /** A whole phrase per route: a route noun cannot be slotted into one "Open via %s" sentence in every language. */
-    private String openLabel(boolean i2p, boolean tor) {
-        return getString(i2p ? R.string.design_open_via_i2p : tor ? R.string.design_open_via_tor : R.string.design_open_via_direct);
-    }
-    /** Short visible command; its route remains in the control/caption and accessible name. */
-    private void setOpenLabel(final TextView label) {
-        label.setText(R.string.appearance_open);
+    private OpeningPresentation openingPresentation() {
+        return OpeningPresentation.forInput(resultUrl, false);
     }
 
-    /** The pinned route caption always provides context for the short confirmation. */
-    private void bindOpenConfirmation(final View sheet, final TextView confirm, final boolean i2p,
-                                      final boolean tor, final boolean nym) {
-        confirm.setText(R.string.appearance_open);
-        confirm.setContentDescription(nym ? getString(R.string.nym_open) : openLabel(i2p, tor));
-        final var note = (TextView) sheet.findViewById(R.id.route_sheet_open_route);
-        final int route = nym ? R.string.nym_route_name : i2p ? R.string.design_route_i2p
-                : tor ? R.string.archive_route_tor : R.string.archive_route_direct;
-        note.setText(getString(R.string.design_open_route_caption, getString(route)));
-        note.setVisibility(VISIBLE);
+    final void returnToExistingHome() {
+        startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
     }
 
-    /** The one glyph for a route: the same meaning on the dock, the Open button and the route sheet's confirm button. */
-    private static int routeIcon(final boolean i2p, final boolean tor) {
-        return i2p ? R.drawable.e_ic_i2p : tor ? R.drawable.e_ic_tor : R.drawable.e_ic_direct;
-    }
-    private boolean isI2pDestination() {
-        return ViewerDestination.classifyUrl(resultUrl == null ? "" : resultUrl).kind() == ViewerDestination.Kind.UNSUPPORTED_I2P;
-    }
-    private String routeName() {
-        final var kind = ViewerDestination.classifyUrl(resultUrl == null ? "" : resultUrl).kind();
-        if (kind == ViewerDestination.Kind.UNSUPPORTED_I2P) return getString(R.string.design_route_i2p);
-        return getString(effectiveTor() ? R.string.archive_route_tor : R.string.archive_route_direct);
-    }
-    private enum OpenTarget { NONE, VIEWER, BROWSER }
+    final boolean hasPendingEditorSheet() { return openSheet != null && openSheet.isShowing(); }
 
-    private void showRouteChoice(final OpenTarget target) {
-        nymOpen.dismiss();
-        session.closeField();
-        final boolean zorro = zorro();
-        final boolean viewer = target == OpenTarget.VIEWER;
-        final boolean perVisit = zorro || viewer;
-        final boolean forced = forcedRoute();
-        final var dialog = new com.google.android.material.bottomsheet.BottomSheetDialog(this);
-        final View sheet = LayoutInflater.from(this).inflate(zorro ? R.layout.e_route_sheet : R.layout.route_sheet, null);
-        dialog.setContentView(sheet);
-        dialog.setOnShowListener(d -> {
-            final View frame = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
-            if (frame != null) frame.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-            if (frame != null) com.google.android.material.bottomsheet.BottomSheetBehavior.from(frame)
-                    .setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
-        });
-        final boolean globalTor = SharedPreferencesUtils.isAppUseTor(this);
-        final var choices = (android.widget.RadioGroup) sheet.findViewById(R.id.route_sheet_group);
-        final var tor = (android.widget.RadioButton) sheet.findViewById(R.id.route_choice_tor);
-        final var direct = (android.widget.RadioButton) sheet.findViewById(R.id.route_choice_direct);
-        final var nym = (android.widget.RadioButton) sheet.findViewById(R.id.route_choice_nym);
-        final boolean nymEligible = viewer && !forced && NymDestinationPolicy.permitsExplicitVisit(resultUrl);
-        nym.setVisibility(viewer ? VISIBLE : GONE);
-        nym.setEnabled(nymEligible);
-        nym.setAlpha(nymEligible ? 1f : 0.5f);
-        final var nymDescription = (TextView) sheet.findViewById(R.id.route_nym_desc);
-        nymDescription.setVisibility(viewer && !forced ? VISIBLE : GONE);
-        if (!nymEligible) nymDescription.setText(R.string.nym_destination_unavailable);
-        final var confirm = (TextView) sheet.findViewById(R.id.route_sheet_confirm);
-        ((TextView) sheet.findViewById(R.id.route_sheet_scope)).setText(perVisit
-                ? getString(R.string.design_sheet_route_global, getString(globalTor ? R.string.archive_route_tor : R.string.archive_route_direct))
-                : getString(R.string.design_sheet_route_global_b, getString(globalTor ? R.string.archive_route_tor : R.string.archive_route_direct)));
-        if (target == OpenTarget.BROWSER) {
-            ((TextView) sheet.findViewById(R.id.route_sheet_title)).setText(R.string.cleaning_browser_title);
-            final TextView scope = sheet.findViewById(R.id.route_sheet_scope);
-            scope.append("\n\n" + getString(R.string.cleaning_open_link_description));
-        }
-        tor.setText(globalTor ? getString(R.string.design_route_default_suffix, getString(R.string.archive_route_tor)) : getString(R.string.archive_route_tor));
-        direct.setText(!globalTor ? getString(R.string.design_route_default_suffix, getString(R.string.archive_route_direct)) : getString(R.string.archive_route_direct));
-        final Runnable bind = () -> {
-            // Settle the check drawables so a checked option never draws as an empty ring.
-            tor.jumpDrawablesToCurrentState(); direct.jumpDrawablesToCurrentState(); nym.jumpDrawablesToCurrentState();
-            if (perVisit) {
-                final int selected = choices.getCheckedRadioButtonId();
-                final boolean shownI2p = forced && isI2pDestination();
-                final boolean shownTor = forced ? effectiveTor() : selected == R.id.route_choice_tor;
-                final boolean shownNym = nymEligible && selected == R.id.route_choice_nym;
-                bindOpenConfirmation(sheet, confirm, shownI2p, shownTor, shownNym);
-                if (target == OpenTarget.BROWSER) confirm.setContentDescription(getString(
-                        R.string.cleaning_browser_action_description, openLabel(shownI2p, shownTor)));
-                if (zorro && confirm instanceof com.google.android.material.button.MaterialButton button)
-                    button.setIconResource(shownNym ? R.drawable.ic_nym_mixnet : routeIcon(shownI2p, shownTor));
-            }
-        };
-        if (forced) {
-            choices.clearCheck();
-            for (final var option : new android.widget.RadioButton[]{tor, direct, nym}) {
-                option.setEnabled(false);
-                option.setAlpha(0.5f);
-            }
-            ((TextView) sheet.findViewById(R.id.route_sheet_note)).setText(
-                    ViewerDestination.classifyUrl(resultUrl).kind() == ViewerDestination.Kind.ONION
-                            ? R.string.design_route_forced_onion : R.string.design_route_forced_i2p);
-        } else {
-            choices.check(effectiveTor() ? R.id.route_choice_tor : R.id.route_choice_direct);
-            choices.setOnCheckedChangeListener((group, selected) -> bind.run());
-        }
-        bind.run();
-        // Two actions that would squeeze a word stack at full width instead.
-        if (confirm.getParent() instanceof LinearLayout actions && confirm instanceof com.google.android.material.button.MaterialButton ok
-                && sheet.findViewById(R.id.route_sheet_cancel) instanceof com.google.android.material.button.MaterialButton cancel)
-            stackWhenAWordWouldSplit(actions, getResources().getDisplayMetrics().density, ok, cancel);
-        sheet.findViewById(R.id.route_sheet_cancel).setOnClickListener(v -> dialog.dismiss());
-        confirm.setOnClickListener(v -> {
-            final int selected = choices.getCheckedRadioButtonId();
-            final boolean useNym = selected == R.id.route_choice_nym;
-            if (useNym && (!nymEligible || !NymDestinationPolicy.permitsExplicitVisit(resultUrl))) {
-                Toast.makeText(this, R.string.nym_destination_unavailable, Toast.LENGTH_LONG).show();
-                return;
-            }
-            if (!forced && !useNym && selected != R.id.route_choice_direct && selected != R.id.route_choice_tor) return;
-            final boolean useTor = forced ? effectiveTor() : selected == R.id.route_choice_tor;
-            if (!forced && !useNym) {
-                if (zorro) visitTor = useTor;
-                else if (!viewer && !SharedPreferencesUtils.setAppUseTor(this, useTor)) {
-                    Toast.makeText(this, R.string.appearance_failed, Toast.LENGTH_LONG).show(); return;
-                }
-            }
-            dialog.dismiss();
-            updateRoute();
-            if (viewer && useNym) {
-                final String targetUrl = resultUrl;
-                nymOpen.open(targetUrl, zorro, () -> targetUrl.equals(resultUrl) && !isFinishing());
-            } else if (viewer) openViewer(useTor);
-            else if (target == OpenTarget.BROWSER) dispatchBrowser();
-        });
-        trackSheet(dialog);
-        ScreenCapturePolicy.showDialog(dialog, this);
-    }
-    private void trackSheet(final android.app.Dialog dialog) {
+    private void trackSheet(final android.app.Dialog dialog) { trackCleaningSheet(dialog, null); }
+
+    final void finishCleaningFieldStep() { session.closeField(); }
+
+    final void trackCleaningSheet(final android.app.Dialog dialog, final View returnFocus) {
         openSheet = dialog;
-        dialog.setOnDismissListener(d -> { if (openSheet == d) openSheet = null; });
+        dialog.setOnDismissListener(d -> {
+            if (openSheet != d) return;
+            openSheet = null;
+            if (returnFocus != null && ViewUtils.isSafeContext(this) && returnFocus.isAttachedToWindow())
+                returnFocus.requestFocus();
+        });
     }
-    /** Binds the effective route to the Route control, Open label/icon, inline selector and scope note. */
     private void updateRoute() {
-        final boolean tor = effectiveTor();
-        final boolean i2p = ViewerDestination.classifyUrl(resultUrl == null ? "" : resultUrl).kind() == ViewerDestination.Kind.UNSUPPORTED_I2P;
-        final var route = (TextView) findViewById(R.id.editor_route);
-        if (route != null) {
-            route.setText(!i2p && !tor ? getString(R.string.design_route_direct_short) : routeName());
-            route.setContentDescription(getString(R.string.design_route_label, route.getText()));
-        }
-        final String open = openLabel(i2p, tor);
-        final TextView browserRoute = findViewById(R.id.cleaning_browser_route);
-        final String browserCaption = getString(R.string.design_route_label, routeName());
-        if (!browserCaption.contentEquals(browserRoute.getText())) browserRoute.setText(browserCaption);
-        findViewById(R.id.action_open_link).setContentDescription(getString(
-                R.string.cleaning_browser_action_description, open));
-        final var preview = findViewById(R.id.action_preview);
-        if (preview instanceof TextView label) setOpenLabel(label);
-        final var dockLabel = (TextView) findViewById(R.id.action_preview_label);
-        if (dockLabel != null) setOpenLabel(dockLabel);
-        if (preview != null) {
-            preview.setContentDescription(open);
-            if (preview.getTooltipText() != null) preview.setTooltipText(open);   // the icon-only dock's tooltip names the actual route too
-        }
-        if (preview instanceof com.google.android.material.button.MaterialButton button && zorro())
-            button.setIconResource(routeIcon(i2p, tor));
-        final var dockIcon = (ImageView) findViewById(R.id.action_preview_icon);
-        if (dockIcon != null) dockIcon.setImageResource(routeIcon(i2p, tor));
-        if (findViewById(R.id.action_preview_round) instanceof View round) {
-            setOpenLabel(findViewById(R.id.action_preview_round_label));
-            ((ImageView) findViewById(R.id.action_preview_round_icon)).setImageResource(routeIcon(i2p, tor));
-            round.setContentDescription(open);
-        }
-        final var group = (com.google.android.material.button.MaterialButtonToggleGroup) findViewById(R.id.route_toggle_group);
-        if (group != null) {
-            final boolean was = rendering; rendering = true;
-            group.check(tor ? R.id.route_toggle_tor : R.id.route_toggle_direct);
-            findViewById(R.id.route_toggle_tor).setEnabled(!forcedRoute());
-            findViewById(R.id.route_toggle_direct).setEnabled(!forcedRoute());
-            rendering = was;
-        }
-        final var note = (TextView) findViewById(R.id.route_scope_note);
-        if (note != null) note.setText(forcedRoute()
-                ? (i2p ? R.string.design_route_forced_i2p : R.string.design_route_forced_onion)
-                : zorro() ? R.string.design_route_scope_visit : R.string.design_route_scope_global);
+        if (cleaningDesign != null) cleaningDesign.opening(openingPresentation(), resultUrl);
     }
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
@@ -792,7 +599,6 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private void processIntent() {
         isTriggeredFromOutside = getIntent().hasExtra(URL_TO_PROCESS);
         if (isTriggeredFromOutside) {
-            editedURLEditText.setHint(R.string.cleaning_output_hint);
             originalUrlEditText.setEnabled(true);
             refreshImageView.setOnClickListener(v -> {
                 captureSelections();
@@ -800,7 +606,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
                 detailsVisible = true;
                 renderState(false);
             });
-            detailsVisible = true;
+            // Fresh editors start expanded; recreation keeps the saved disclosure choice.
         } else {
             editedURLEditText.setEnabled(true);
             originalUrlEditText.setHint(R.string.insert_url);
@@ -836,7 +642,9 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             setNotice(historyNotice, R.id.cleaning_history_box, true);
             Toast.makeText(context, R.string.cleaning_undo_interrupted, Toast.LENGTH_LONG).show();
         }
-        if (detailsVisible) createDetailLayout();   // rows follow the draft live even while the entry panel is shown (hidden until Check/Clean)
+        // Keep occurrence ownership current even while the disclosure is closed:
+        // a callback retained by an older source must never act on a new one.
+        initDetail();
         renderOriginal();
         updateRoute();
         renderStates();
@@ -861,23 +669,47 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             updateEntry();
         } else if (!state.output.isEmpty()) setErrorVisible(false, false);
         final int total = urlWithParams.parameters.size();
-        final boolean clean = !entryMode && total == 0 && !state.output.isEmpty();
+        final boolean sourceSupported = OpeningPresentation.forInput(state.source, false).supported();
+        final boolean outputSupported = openingPresentation().supported();
+        final TextView feedback = findViewById(R.id.cleaning_input_feedback);
+        feedback.setText(state.output.isEmpty() ? R.string.feedback_output_empty
+                : !outputSupported ? R.string.feedback_output_invalid : R.string.feedback_source_invalid);
+        feedback.setVisibility(!entryMode && (!outputSupported || !sourceSupported) ? VISIBLE : GONE);
+        final boolean neutralOutput = !sourceSupported || !outputSupported || state.directOutput;
+        ((TextView) findViewById(R.id.cleaning_output_label)).setText(neutralOutput
+                ? R.string.feedback_output_label : R.string.design_cleaned_link);
+        final CharSequence outputHint = neutralOutput ? getString(R.string.feedback_edit_output)
+                : isTriggeredFromOutside ? getString(R.string.cleaning_output_hint) : null;
+        if (!android.text.TextUtils.equals(editedURLEditText.getHint(), outputHint)) editedURLEditText.setHint(outputHint);
+        final View editOutput = findViewById(R.id.edit_result);
+        if (editOutput != null) editOutput.setContentDescription(getString(neutralOutput
+                ? R.string.feedback_edit_output : R.string.design_edit_result));
+        final TextView legend = findViewById(R.id.cleaning_output_legend);
+        if (legend != null) legend.setText(neutralOutput
+                ? R.string.feedback_output_label : R.string.design_cleaned_link_editable);
+        final boolean clean = !entryMode && sourceSupported && outputSupported && !state.directOutput && total == 0;
         setShown(R.id.cleaning_clean_note, clean);
+        // The factual no-parameters result is already in the card below the URL.
+        // Keep warning/direct-edit counts, but do not repeat this result above it.
+        setShown(R.id.cleaning_counts, !clean);
+        setShown(R.id.cleaning_counts_icon, false);
         setShown(R.id.cleaning_heading_row, total > 0);
         // Undo/Restore/Detail only matter when there is something to act on: parameters, history or a direct edit.
         final boolean actionable = total > 0 || session.canUndo() || state.directOutput;
-        // Zorro's Original toggle lives in the head: it stays while the source can still be read and edited (a wide pane shows the source open, with no toggle).
-        final boolean sourceToggle = zorro() && findViewById(R.id.original_toggle) != null && !getResources().getBoolean(R.bool.clean_original_expanded);
-        setShown(R.id.cleaning_head, actionable || sourceToggle);
-        if (sourceToggle) { setShown(R.id.action_undo, actionable); setShown(R.id.action_refresh, actionable); }
+        setShown(R.id.cleaning_head, actionable);
+        setShown(R.id.action_undo, actionable);
+        setShown(R.id.action_refresh, actionable);
         if (!zorro()) {
-            setShown(R.id.cleaning_actions_label, total > 0);
-            setShown(R.id.cleaning_parameter_hint, total > 0);
-            setShown(R.id.cleaning_kept_count, total > 0);
-            setShown(R.id.cleaning_dropped_count, total > 0);
+            setShown(R.id.cleaning_actions_label, actionable);
+            setShown(R.id.cleaning_parameter_hint, false);
+            setShown(R.id.cleaning_kept_count, total > 0 && sourceSupported && outputSupported && !state.directOutput);
+            setShown(R.id.cleaning_dropped_count, total > 0 && sourceSupported && outputSupported && !state.directOutput);
         }
         syncRowsCard();
+        renderDetailDisclosure();
         centreTheResultWhenTheParametersPaneIsEmpty();
+        if (cleaningDesign != null) cleaningDesign.render(entryMode, state.source,
+                !entryMode && sourceSupported && outputSupported && !state.directOutput && total > 0);
     }
 
     private int wideColumnMax = Integer.MIN_VALUE, resultPaneEndPadding, headerMax = Integer.MIN_VALUE;
@@ -895,7 +727,6 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final View result = group.getChildAt(0);
         if (wideColumnMax == Integer.MIN_VALUE) { wideColumnMax = column.columnMaxWidth; resultPaneEndPadding = result.getPaddingEnd(); }
         final boolean alone = !showsSomething(scroll.getChildAt(0));
-        if (zorro()) presentWideAlreadyClean(alone);
         if ((pane.getVisibility() == GONE) == alone) return;
         pane.setVisibility(alone ? GONE : VISIBLE);
         column.columnMaxWidth = alone ? getResources().getDimensionPixelSize(zorro() ? R.dimen.e_column_max : R.dimen.b_column_max) : wideColumnMax;
@@ -908,18 +739,6 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         }
     }
 
-    /**
-     * Zorro's wide already-clean link (E {@code clean_clean} tablet): the centred column and the round dock of Copy, Share, Save and Open, as on a phone, instead of the parameter
-     * state's route panel and labelled bar. Nothing is removed: the route is chosen in the Open sheet (per visit, the phone's sheet), Save is in the dock and the Original stays open
-     * below the result. The same command listeners serve both docks ({@link #bindCommand}); recomputed with every state, so an edit that brings parameters back restores the panel.
-     */
-    private void presentWideAlreadyClean(final boolean alone) {
-        if (!(findViewById(R.id.clean_dock_round) instanceof View round) || !(findViewById(R.id.route_inline) instanceof View inline)) return;
-        inline.setVisibility(alone ? GONE : VISIBLE);
-        round.setVisibility(alone ? VISIBLE : GONE);
-        for (final int id : new int[]{R.id.action_copy, R.id.action_share, R.id.action_preview}) setShown(id, !alone);
-    }
-
     /** Whether {@code view} draws anything: it is visible and, for a container, one of its children does. */
     private static boolean showsSomething(final View view) {
         if (view.getVisibility() != VISIBLE) return false;
@@ -929,9 +748,20 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         return false;
     }
 
-    /** Clear's rows card only exists while it has something to show (rows or the non-web notice). */
+    /** Clear's rows card only exists while it has source parameter rows. */
     private void syncRowsCard() {
-        setShown(R.id.cleaning_rows_card, dynamicLayout.itemCount() > 0 || dynamicLayout.findViewWithTag(NON_HTTP_NOTICE) != null);
+        dynamicLayout.setVisibility(detailsVisible ? VISIBLE : GONE);
+        setShown(R.id.cleaning_rows_card, detailsVisible && dynamicLayout.itemCount() > 0);
+    }
+
+    private void renderDetailDisclosure() {
+        final TextView detail = findViewById(R.id.action_detail);
+        detail.setText(detailsVisible ? R.string.ux_cleaning_hide : R.string.ux_cleaning_details);
+        detail.setContentDescription(getString(detailsVisible
+                ? R.string.ux_cleaning_hide_details : R.string.ux_cleaning_show_details));
+        ViewCompat.setStateDescription(detail, getString(detailsVisible
+                ? R.string.design_disclosure_expanded : R.string.design_disclosure_collapsed));
+        if (cleaningDesign != null) cleaningDesign.disclosure(detailsVisible);
     }
 
     private void applyEntryMode() {
@@ -987,6 +817,9 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final View paste = findViewById(R.id.entry_paste), check = findViewById(R.id.entry_check);
         if (paste != null) paste.setOnClickListener(v -> pasteFromClipboard());
         if (check != null) check.setOnClickListener(v -> commitEntry());
+        final View clipNotice = findViewById(R.id.entry_clip_notice);
+        if (clipNotice instanceof TextView notice && paste instanceof TextView label)
+            notice.setText(getString(R.string.clean_clip_note, label.getText()));
         applyEntryMode();
     }
 
@@ -1111,22 +944,27 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final TextView counts = findViewById(R.id.cleaning_counts);
         if (counts != null) {
             final boolean direct = session.state().directOutput;
+            final boolean sourceSupported = OpeningPresentation.forInput(originalUrl, false).supported();
+            final boolean outputSupported = openingPresentation().supported();
+            final boolean unsupported = !sourceSupported || !outputSupported;
             final boolean nothing = kept + dropped == 0;
             // The two units sit on one line while they fit; otherwise one unit per line (see bindCountLine), never a separator or number alone.
-            final String[] units = direct || nothing ? null : new String[]{resources.getQuantityString(R.plurals.design_dropped_count, dropped, dropped),
+            final String[] units = unsupported || direct || nothing ? null : new String[]{resources.getQuantityString(R.plurals.design_dropped_count, dropped, dropped),
                     resources.getQuantityString(R.plurals.design_kept_inline, kept, kept)};
             counts.setTag(R.id.cleaning_counts, units);
-            counts.setText(direct ? getString(R.string.design_edited_directly)
-                    : nothing ? getString(R.string.design_nothing_to_remove) : getString(R.string.design_counts, units[0], units[1]));
+            counts.setText(!outputSupported ? getString(R.string.feedback_output_unsupported_short)
+                    : direct ? getString(R.string.design_edited_directly)
+                    : !sourceSupported ? getString(R.string.feedback_source_unsupported_short)
+                    : nothing ? getString(R.string.feedback_no_parameters) : getString(R.string.design_counts, units[0], units[1]));
             final var icon = (ImageView) findViewById(R.id.cleaning_counts_icon);
-            final int ink = getColor(direct ? R.color.e_ink_soft : R.color.e_kept_text);
+            final int ink = getColor(unsupported || direct || nothing ? R.color.e_ink_soft : R.color.e_kept_text);
             counts.setTextColor(ink);
-            if (icon != null) { icon.setImageResource(direct ? R.drawable.e_ic_edit : R.drawable.e_ic_check); icon.setImageTintList(ColorStateList.valueOf(ink)); }
+            if (icon != null) { icon.setImageResource(unsupported ? R.drawable.e_ic_warning : direct ? R.drawable.e_ic_edit : nothing ? R.drawable.e_ic_tip : R.drawable.e_ic_check); icon.setImageTintList(ColorStateList.valueOf(ink)); }
         }
         if (!zorro()) {
             final var heading = (TextView) findViewById(R.id.cleaning_actions_label);
             final int total = kept + dropped;
-            if (heading != null) heading.setText(getResources().getQuantityString(R.plurals.design_parameters_count, total, total));
+            if (heading != null) heading.setText(R.string.design_parameters);
         }
     }
 
@@ -1176,14 +1014,14 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     }
 
     private void showDetail() {
-        if (resultUrl == null || resultUrl.isEmpty()) {
-            showError(R.string.error_empty_url);
-            return;
-        }
-        createDetailLayout();
+        // This is a disclosure of the source occurrences, independent of edited output admission.
+        detailsVisible = !detailsVisible;
+        if (detailsVisible) createDetailLayout();
+        syncRowsCard();
+        renderDetailDisclosure();
     }
 
-    /** One command's listener on its view and, where the layout has one, on the same command in Zorro's wide already-clean dock (see {@link #presentWideAlreadyClean}). */
+    /** Bind a command to its standard action and optional round action. */
     private void bindCommand(final int id, final int roundId, final View.OnClickListener listener) {
         findViewById(id).setOnClickListener(listener);
         if (findViewById(roundId) instanceof View round) round.setOnClickListener(listener);
@@ -1217,24 +1055,12 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             session.closeField();
             showDetail();
         });
-        bindCommand(R.id.action_preview, R.id.action_preview_round, v->{
-            session.closeField();
-            if (resultUrl == null || resultUrl.isEmpty()) {
-                showError(R.string.error_empty_url);
-                return;
-            }
-            showRouteChoice(OpenTarget.VIEWER);
-        });
+        bindCommand(R.id.action_preview, R.id.action_preview_round, v -> openExplicitViewer(false));
+        findViewById(R.id.clean_open_tor).setOnClickListener(v -> openExplicitViewer(true));
+        findViewById(R.id.clean_open_nym).setOnClickListener(v -> openNym());
         findViewById(R.id.action_open_link).setOnClickListener(view -> {
             session.closeField();
-            if (resultUrl == null || resultUrl.isEmpty()) {
-                showError(R.string.error_empty_url);
-                return;
-            }
-            // Keep the same per-visit route choice as in-app Open, but a distinct command target.
-            if (zorro() && !(findViewById(R.id.route_inline) instanceof View inline && inline.getVisibility() == VISIBLE))
-                showRouteChoice(OpenTarget.BROWSER);
-            else dispatchBrowser();
+            dispatchBrowser();
         });
         bindCommand(R.id.action_share, R.id.action_share_round, v->{
             session.closeField();
@@ -1263,7 +1089,6 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     }
 
     private void initDetail() {
-        updateNonHttpNotice();
         final boolean replace = !java.util.Objects.equals(rowsSource, originalUrl);
         if (replace) {
             rowsSource = originalUrl;
@@ -1291,7 +1116,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final int occurrence = index + 1;
         view.setTag(R.id.cleaning_occurrence_index, index);
         final View rule = view.findViewById(R.id.cleaning_row_rule);
-        if (rule != null) rule.setVisibility(index == 0 ? GONE : VISIBLE);
+        if (rule != null) rule.setVisibility(GONE);
 
         // Row-local identity: controls keep their layout ids (and Flow references); the row never joins
         // hierarchy state saving, so duplicate ids across rows cannot cross-restore. Rows are rebuilt from the session.
@@ -1317,8 +1142,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             refreshCounts();
             renderOriginal();
             updateRoute();
-            updateNonHttpNotice();
-            syncRowsCard();
+            renderStates();
             undoAction.setEnabled(session.canUndo());
             if (session.takeInterruption()) {
                 setNotice(historyNotice, R.id.cleaning_history_box, true);
@@ -1326,6 +1150,14 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             }
             rendering = false;
         });
+        final View explanation = view.findViewById(R.id.cleaning_parameter_explanation);
+        explanation.setOnClickListener(button -> {
+            if (currentRow(view, index, generation)) showExplanation(view, actionView, index);
+        });
+        final String explainName = getString(R.string.cleaning_explain_parameter, occurrence, urlWithParams.parameters.size(),
+                getString(parameter.inFragment ? R.string.cleaning_fragment : R.string.cleaning_query), parameterName(parameter));
+        // Keep the reason as the node description and label the same click that opens its sheet.
+        ViewCompat.replaceAccessibilityAction(explanation, AccessibilityActionCompat.ACTION_CLICK, explainName, null);
         updateExplanation(view, index);
 
         TextView nameTextView = view.findViewById(R.id.parameter_name);
@@ -1338,23 +1170,8 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
                 : parameter.value.isEmpty() ? getString(R.string.cleaning_empty_value) : parameter.value;
         nameTextView.setContentDescription(getString(R.string.cleaning_parameter_name, parameterName(parameter))
                 + ". " + getString(R.string.cleaning_parameter_value, spokenValue));
-        // The explanation target names its exact occurrence, location and name. Zorro's whole row opens it too; the Keep/Drop
-        // button inside keeps its own click, so the row never steals the command.
-        final String explainName = getString(R.string.cleaning_explain_parameter, occurrence, urlWithParams.parameters.size(),
-                getString(parameter.inFragment ? R.string.cleaning_fragment : R.string.cleaning_query), parameterName(parameter));
-        final View why = view.findViewById(R.id.parameter_why);
-        if (why != null) {
-            why.setContentDescription(explainName);
-            why.setOnClickListener(button -> { if (currentRow(view, index, generation)) showExplanation(view, actionView, index); });
-        }
         final View rowTarget = view.findViewById(R.id.cleaning_parameter_row);
-        if (rowTarget != null) {
-            // No row description: it would replace the value, state, reason and occurrence text the row's children speak. The click action carries the name.
-            rowTarget.setContentDescription(null);
-            rowTarget.setFocusable(true);
-            ViewCompat.replaceAccessibilityAction(rowTarget, androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK, explainName, null);
-            rowTarget.setOnClickListener(button -> { if (currentRow(view, index, generation)) showExplanation(view, actionView, index); });
-        }
+        if (rowTarget != null) rowTarget.setFocusable(false);
 
     }
 
@@ -1394,20 +1211,6 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             }
             stacked[0] = next;
         });
-    }
-
-    private void updateNonHttpNotice() {
-        final View existing = dynamicLayout.findViewWithTag(NON_HTTP_NOTICE);
-        // An empty draft is not "a non-web link": nothing has been entered yet.
-        final boolean needed = !resultUrl.isEmpty() && !(resultUrl.startsWith("http://") || resultUrl.startsWith("https://"));
-        if (needed && existing == null) {
-            final View notice = createDynamicLayout(R.layout.notice_layout);
-            ((TextView) notice.findViewById(R.id.info_view)).setText(R.string.warning_not_http);
-            notice.setTag(NON_HTTP_NOTICE);
-            dynamicLayout.notice(notice);
-        } else if (!needed && existing != null) {
-            dynamicLayout.notice(null);
-        }
     }
 
     /** The localized rule/manual/default reason of one occurrence, exactly as the session recorded it. */
@@ -1486,10 +1289,13 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final var pair = (TextView) sheet.findViewById(R.id.explain_pair);
         if (pair instanceof UrlTextView breaks) { breaks.setExtendedBreaks(zorro()); breaks.setUrlText(false); }
         pair.setText(name + (occurrence.value == null ? "" : " = " + occurrence.value));
-        ((TextView) sheet.findViewById(R.id.explain_why_label)).setText(kept ? R.string.design_explain_why_kept : R.string.design_explain_why_dropped);
+        // State, exact occurrence and applied reason each appear once. The site
+        // section below describes bundled defaults, not the user's override.
+        sheet.findViewById(R.id.explain_why_label).setVisibility(GONE);
         ((TextView) sheet.findViewById(R.id.explain_why)).setText(reasonText(occurrence));
         final var title = (TextView) sheet.findViewById(R.id.explain_title);
-        if (title != null) title.setText(getString(kept ? R.string.design_explain_title_kept : R.string.design_explain_title_dropped, name));
+        if (title != null) title.setVisibility(GONE);
+        pair.setAccessibilityHeading(true);
         // Only an occurrence parsed after the # was read by the actual-host fragment rule; name that actual host.
         final var site = sheet.findViewById(R.id.explain_site_group);
         final String host = hostOf(state.base);
@@ -1529,18 +1335,13 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         explaining = false;
     }
 
-    /** What this site keeps, from the real built-in rule for this URL's actual host and the choices already made in this session. */
+    /** Bundled defaults for this actual host; the occurrence's manual choice is explained separately above. */
     private String keepsText(final CleaningSession.State state) {
         final String host = hostOf(state.base);
         final String where = host == null ? getString(R.string.design_explain_this_link) : host;
         final var rule = crypto.crab.app.purl.enums.FastCleanEnum.forUrl(state.base);
-        final var text = new StringBuilder(rule == null ? getString(R.string.design_explain_keeps_none, where)
-                : getString(R.string.design_explain_keeps_rule, where, getString(CleaningRuleNames.of(rule)), rule.keptParameter));
-        final var chosen = new java.util.LinkedHashSet<String>();
-        for (final var occurrence : state.occurrences)
-            if (occurrence.reason == CleaningSession.Reason.MANUAL_KEEP) chosen.add(occurrence.key == null || occurrence.key.isEmpty() ? getString(R.string.cleaning_empty_name) : occurrence.key);
-        if (!chosen.isEmpty()) text.append(' ').append(getString(R.string.design_explain_keeps_chosen, String.join(", ", chosen)));
-        return text.toString();
+        return rule == null ? getString(R.string.design_explain_keeps_none, where)
+                : getString(R.string.design_explain_keeps_rule, where, getString(CleaningRuleNames.of(rule)), rule.keptParameter);
     }
 
     private static String hostOf(final String base) {
@@ -1556,7 +1357,11 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         // The occurrence and location are visible once, beside the state; the reason line shows only the reason. Assistive technology still
         // hears the full P-038 sentence (occurrence, location, reason) for this node.
         final var explanation = (TextView) row.findViewById(R.id.cleaning_parameter_explanation);
-        explanation.setText(reason);
+        explanation.setText(switch (occurrence.reason) {
+            case MANUAL_KEEP, MANUAL_DROP -> R.string.clean_reason_manual;
+            case RULE_KEEP, RULE_LATER -> R.string.clean_reason_rule;
+            default -> R.string.clean_reason_default;
+        });
         explanation.setContentDescription(getString(R.string.cleaning_occurrence_reason, index + 1, location, reason));
     }
 
@@ -1581,25 +1386,14 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
                     ? (kept ? R.drawable.e_ic_remove : R.drawable.e_ic_check)
                     : (kept ? R.drawable.b_ic_remove_circle : R.drawable.b_ic_add));
         }
-        if (zorro) {
-            // A lightly tinted card supports the explicit word and icon; the label is not a button.
-            final var icon = (ImageView) row.findViewById(R.id.cleaning_parameter_stamp_icon);
-            final int ink = kept ? R.color.e_parameter_kept_status : R.color.e_parameter_dropped_status;
-            icon.setImageResource(kept ? R.drawable.e_ic_check : R.drawable.e_ic_cut);
-            icon.setImageTintList(ColorStateList.valueOf(getColor(ink)));
-            state.setTextColor(getColor(ink));
-            row.findViewById(R.id.cleaning_parameter_row).setBackgroundResource(
-                    kept ? R.drawable.e_bg_parameter_kept : R.drawable.e_bg_parameter_dropped);
-        } else {
-            // Clear's pill follows state too: tonal primary + check when kept, neutral + minus when dropped.
-            final int fill = kept ? R.color.b_primary_container : R.color.b_surface_container;
-            final int ink = kept ? R.color.b_on_primary_container : R.color.b_on_bg;
-            state.setBackgroundTintList(ColorStateList.valueOf(getColor(fill)));
-            state.setTextColor(getColor(ink));
-            state.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                    kept ? R.drawable.b_ic_check_circle_s : R.drawable.b_ic_remove_circle_s, 0, 0, 0);
-            state.setCompoundDrawableTintList(ColorStateList.valueOf(getColor(ink)));
-        }
+        final int ink = crypto.crab.app.purl.utils.AppearanceResources.color(this,
+                kept ? R.attr.purlCleanKeptText : R.attr.purlCleanDroppedText);
+        state.setTextColor(ink);
+        state.setBackgroundTintList(null);
+        state.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0);
+        final View card = row.findViewById(R.id.cleaning_parameter_row);
+        card.setBackgroundResource(zorro ? (kept ? R.drawable.e_clean_kept : R.drawable.e_clean_dropped)
+                : (kept ? R.drawable.b_clean_kept : R.drawable.b_clean_dropped));
         final var location = getString(parameter.inFragment ? R.string.cleaning_fragment : R.string.cleaning_query);
         action.setContentDescription(getString(kept ? R.string.cleaning_drop_parameter
                         : R.string.cleaning_keep_parameter,
@@ -1609,19 +1403,32 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     }
 
     // -------------------------------------Preview--------------------------------------------
-    private void openViewer(boolean tor) {
-        if (isSafeContext(context))
-            startActivity(crypto.crab.app.purl.utils.RequestUtils.viewerIntent(this, resultUrl, tor));
-    }
-
-    /** Browser discovery is explicit and local; the shared dispatcher retains special-route gates. */
-    private void dispatchBrowser() {
+    private void openExplicitViewer(final boolean tor) {
+        session.closeField();
+        nymOpen.dismiss();
         if (resultUrl == null || resultUrl.isEmpty()) {
             showError(R.string.error_empty_url);
             return;
         }
-        if (isSafeContext(context)) crypto.crab.app.purl.utils.RequestUtils.websiteVisitRequest(
-                this, resultUrl, effectiveTor());
+        if (isSafeContext(this)) startActivity(RequestUtils.viewerIntent(this, resultUrl, tor));
+    }
+
+    private void openNym() {
+        session.closeField();
+        final String target = resultUrl;
+        if (isFinishing() || !isSafeContext(this) || !NymDestinationPolicy.permitsExplicitVisit(target)) return;
+        nymOpen.open(target, zorro(), () -> target.equals(resultUrl) && !isFinishing() && isSafeContext(this));
+    }
+
+    /** Browser discovery is explicit and local; the shared dispatcher retains special-route gates. */
+    private void dispatchBrowser() {
+        nymOpen.dismiss();
+        if (resultUrl == null || resultUrl.isEmpty()) {
+            showError(R.string.error_empty_url);
+            return;
+        }
+        if (isSafeContext(context)) RequestUtils.websiteVisitRequest(
+                this, resultUrl, false);
     }
 
     // -------------------------------------Share---------------------------------------------
@@ -1642,7 +1449,6 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     @Override
     protected void onSaveInstanceState(final Bundle state) {
-        if (visitTor != null) state.putBoolean("cleaning.visitTor", visitTor);
         captureSelections();
         // Saving a background draft does not end a field step. Actual recreation
         // closes it in onRetainCustomNonConfigurationInstance below.

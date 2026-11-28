@@ -1,0 +1,19 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/e_home_menu_background" android:paddingStart="28dp" android:paddingEnd="28dp" android:paddingTop="12dp" android:paddingBottom="16dp">
+  <View android:layout_width="40dp" android:layout_height="4dp" android:layout_gravity="center_horizontal" android:background="@color/e_outline_soft" android:importantForAccessibility="no" />
+  <TextView style="@style/E.Purl.Text.Section" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:layout_marginBottom="16dp" android:text="@string/ux_home_tools" android:textSize="24sp" android:textColor="?attr/purlText" android:accessibilityHeading="true" />
+  <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="false">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+      <crypto.crab.app.purl.ui.HomeMenuRow android:id="@+id/clean_menu_home" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="72dp" android:layout_marginBottom="8dp" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:background="@drawable/e_home_menu_row" android:clickable="true" android:focusable="true" android:contentDescription="@string/appearance_home">
+        <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/e_mascot_calm" android:importantForAccessibility="no" />
+        <TextView style="@style/E.Purl.Text.Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:text="@string/appearance_home" android:textSize="16sp" android:textColor="?attr/purlText" android:importantForAccessibility="no" />
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/e_ic_chevron_right" android:importantForAccessibility="no" />
+      </crypto.crab.app.purl.ui.HomeMenuRow>
+      <crypto.crab.app.purl.ui.HomeMenuRow android:id="@+id/clean_menu_guide" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="72dp" android:layout_marginBottom="8dp" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:background="@drawable/e_home_menu_row" android:clickable="true" android:focusable="true" android:contentDescription="@string/purl_guide">
+        <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/e_home_guide" android:importantForAccessibility="no" />
+        <TextView style="@style/E.Purl.Text.Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:text="@string/purl_guide" android:textSize="16sp" android:textColor="?attr/purlText" android:importantForAccessibility="no" />
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/e_ic_chevron_right" android:importantForAccessibility="no" />
+      </crypto.crab.app.purl.ui.HomeMenuRow>
+    </LinearLayout>
+  </androidx.core.widget.NestedScrollView>
+  <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button" android:id="@+id/clean_menu_close" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/close" android:textSize="16sp" />
+</LinearLayout>

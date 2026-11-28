@@ -1,0 +1,4 @@
+<crypto.crab.app.purl.ui.CleaningTipLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/clean_result_speech" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:layout_marginBottom="16dp">
+  <ImageView android:layout_width="84dp" android:layout_height="84dp" android:src="@drawable/e_mascot_cut" android:importantForAccessibility="no" />
+  <TextView android:id="@+id/clean_result_advice" style="@style/E.Purl.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/clean_result_advice" android:textColor="?attr/purlText" android:padding="16dp" android:background="@drawable/recovery_speech" android:gravity="center_vertical" />
+</crypto.crab.app.purl.ui.CleaningTipLayout>

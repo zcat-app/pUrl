@@ -1,0 +1,37 @@
+<resources>
+  <string name="clean_visit">Navštívit</string>
+  <string name="clean_browser">Prohlížeč</string>
+  <string name="clean_original">Původní odkaz</string>
+  <string name="clean_reset_short">Výchozí</string>
+  <string name="clean_reason_default">Výchozí volba</string>
+  <string name="clean_reason_manual">Vaše volba</string>
+  <string name="clean_reason_rule">Pravidlo webu</string>
+  <string name="clean_result_advice">Hotovo. Parametry můžete upravit.</string>
+  <string name="clean_open_help_title">Kde otevřít odkaz?</string>
+  <string name="clean_inside_title">V pURL</string>
+  <string name="clean_inside_body">Tlačítko „%1$s“ otevře stránku bez Toru. Tlačítko „%2$s“ použije Tor. Tlačítko „%3$s“ použije síť Nym.</string>
+  <string name="clean_outside_title">Mimo pURL</string>
+  <string name="clean_outside_body">Tlačítko „%1$s“ otevře jinou aplikaci. Ta řídí své připojení i soukromí.</string>
+  <string name="clean_browser_fallback">Pokud jiný prohlížeč odkaz neotevře, otevře ho pURL.</string>
+  <string name="clean_scope_title">Jen tato návštěva</string>
+  <string name="clean_scope_body">Volba nemění výchozí nastavení. Odkazy onion vyžadují Tor. Odkazy I2P vyžadují I2P.</string>
+  <string name="clean_params_help_title">Úpravy parametrů</string>
+  <string name="clean_keep_title">Ponechání</string>
+  <string name="clean_keep_switch">Zapnutý přepínač parametr ponechá. Klepnutím na krátký důvod otevřete podrobnosti.</string>
+  <string name="clean_keep_portrait">Usměvavý Zorro s fajfkou znamená ponechaný parametr. Zorro s křížky místo očí a minusem znamená odstraněný parametr. Klepnutím stav změníte.</string>
+  <string name="clean_undo_title">Poslední úprava</string>
+  <string name="clean_undo_body">Tlačítko „%1$s“ vrátí poslední změnu.</string>
+  <string name="clean_reset_title">Pravidla čištění</string>
+  <string name="clean_reset_body">Tlačítko „%1$s“ znovu použije pravidla na původní odkaz. Přepíše ruční volby i upravený výstup.</string>
+  <string name="clean_clip_note">Schránku čte jen tlačítko „%1$s“.</string>
+  <string name="clean_onion_required">Odkazy onion vyžadují Tor.</string>
+  <string name="clean_i2p_required">Odkazy I2P vyžadují I2P.</string>
+    <string name="feedback_source_invalid">Původní text není podporovaná adresa HTTP(S). Volby parametrů popisují jen původní text.</string>
+    <string name="feedback_output_invalid">Výstup není podporovaná adresa HTTP(S). Kopírování a sdílení dál používají přesně tento text.</string>
+    <string name="feedback_output_label">Výstupní text</string>
+    <string name="feedback_no_parameters">V původní adrese nebyly nalezeny parametry.</string>
+    <string name="feedback_output_empty">Výstup je prázdný. Zadejte text nebo upravte původní adresu.</string>
+    <string name="feedback_source_unsupported_short">Nepodporovaný původní text</string>
+    <string name="feedback_output_unsupported_short">Nepodporovaný výstup</string>
+    <string name="feedback_edit_output">Upravit výstupní text</string>
+</resources>

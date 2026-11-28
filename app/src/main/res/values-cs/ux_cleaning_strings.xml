@@ -1,0 +1,12 @@
+<resources>
+  <string name="ux_cleaning_edit">Upravit</string>
+  <string name="ux_cleaning_finish_original">Dokončit úpravu původní adresy</string>
+  <string name="ux_cleaning_details">Podrobnosti</string>
+  <string name="ux_cleaning_hide">Skrýt</string>
+  <string name="ux_cleaning_show_details">Zobrazit podrobnosti parametrů</string>
+  <string name="ux_cleaning_hide_details">Skrýt podrobnosti parametrů</string>
+  <string name="ux_cleaning_undo">Zpět</string>
+  <string name="ux_cleaning_undo_action">Vrátit poslední úpravu odkazu</string>
+  <string name="ux_cleaning_paste">Vložit</string>
+  <string name="ux_cleaning_paste_source">Vložit původní adresu ze schránky</string>
+</resources>

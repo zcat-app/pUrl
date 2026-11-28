@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux_cleaning_edit">Править</string>
+    <string name="ux_cleaning_finish_original">Завершить правку исходного адреса</string>
+    <string name="ux_cleaning_details">Подробности</string>
+    <string name="ux_cleaning_hide">Скрыть</string>
+    <string name="ux_cleaning_show_details">Показать сведения о параметрах</string>
+    <string name="ux_cleaning_hide_details">Скрыть сведения о параметрах</string>
+    <string name="ux_cleaning_undo">Отменить</string>
+    <string name="ux_cleaning_undo_action">Отменить последнее изменение ссылки</string>
+    <string name="ux_cleaning_paste">Вставить</string>
+    <string name="ux_cleaning_paste_source">Вставить исходный адрес из буфера обмена</string>
+</resources>

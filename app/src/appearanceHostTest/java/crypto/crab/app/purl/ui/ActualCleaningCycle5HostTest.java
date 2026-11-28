@@ -94,7 +94,7 @@ public final class ActualCleaningCycle5HostTest {
      * Clear's outlined fields: the whole first line (or hint) is drawn below the border legend, nothing is scrolled out of view, and the layout is stable
      * across repeated passes. The old check only compared the bottom of the ink, which a hint clipped at the TOP also passes.
      */
-    @Test public void clearFieldsDrawTheirWholeFirstLineBelowTheLegendWithNoStaleScroll() throws Exception {
+    @Test public void clearFieldsDrawTheirWholeFirstLineBelowTheLabelWithNoStaleScroll() throws Exception {
         final Application application = ApplicationProvider.getApplicationContext();
         int checked = 0;
         for (String locale : LOCALES) for (int profile : new int[]{0, 1, 2, 3, 4, 5}) for (int kind = 0; kind < 4; kind++) {
@@ -104,12 +104,19 @@ public final class ActualCleaningCycle5HostTest {
             try {
                 final PurlActivity activity = controller.get();
                 final var field = (EditText) activity.findViewById(entry ? R.id.original_url : R.id.base_url);
-                final var legend = (TextView) activity.findViewById(entry ? R.id.entry_legend : R.id.cleaning_output_legend);
+                final TextView label = activity.findViewById(entry ? R.id.entry_legend : R.id.cleaning_output_label);
                 if (kind == 1) field.setText("");                                  // the cleaned link erased to its hint
                 if (kind == 3) field.setText(ActualCleaningHostTest.CLEAN);         // typed entry text
                 layout(activity, profile, 1);
                 final String cell = "clear " + locale + " p" + profile + " " + (entry ? "entry" : "output") + " kind" + kind;
-                if (!field.isShown() || legend == null || !legend.isShown()) continue;
+                assertTrue(cell, field.isShown() && label.isShown());
+                if (!entry) {
+                    assertEquals(cell, field.getId(), label.getLabelFor());
+                    final int[] labelAt = new int[2], fieldAt = new int[2];
+                    label.getLocationInWindow(labelAt);
+                    field.getLocationInWindow(fieldAt);
+                    assertTrue(cell, labelAt[1] + label.getHeight() <= fieldAt[1]);
+                }
                 final int padTop = field.getPaddingTop(), height = field.getHeight(), scroll = field.getScrollY();
                 final int[] first = ink(field);
                 // stable: more passes change neither the box, the padding nor the scroll
@@ -120,7 +127,7 @@ public final class ActualCleaningCycle5HostTest {
                 final Layout textLayout = field.getLayout();
                 final int visible = field.getHeight() - field.getExtendedPaddingTop() - field.getExtendedPaddingBottom();
                 final boolean showsHint = field.getText().length() == 0;
-                assertTrue(cell + ": the text fits its box", showsHint || textLayout.getHeight() <= visible);
+                assertTrue(cell + ": the first text line fits its box", showsHint || textLayout.getLineBottom(0) <= visible);
                 assertEquals(cell + ": nothing is scrolled out of view", 0, field.getScrollY());
                 // the same pixels as with the scroll forced to zero: no row is hidden
                 final int[] before = pixels(field);
@@ -131,8 +138,8 @@ public final class ActualCleaningCycle5HostTest {
                 final int[] now = ink(field);
                 assertTrue(cell + ": first line is drawn", now[0] >= 0);
                 assertEquals(cell + ": ink top", first[0], now[0]);
-                assertTrue(cell + ": the first line is not under the legend (ink top " + now[0] + ", legend bottom " + (legend.getBottom() - field.getTop()) + ")",
-                        legend.getParent() != field.getParent() || now[0] >= legend.getBottom() - field.getTop());
+                if (entry) assertTrue(cell + ": the first line clears the legend",
+                        label.getParent() != field.getParent() || now[0] >= label.getBottom() - field.getTop());
                 assertTrue(cell + ": the first row of ink is the first line (top within one line of the padding)", now[0] >= padTop && now[0] <= padTop + field.getLineHeight());
                 assertTrue(cell + ": the last ink row is inside the box", now[1] < field.getHeight() - field.getExtendedPaddingBottom() + 1);
                 checked++;
@@ -140,6 +147,13 @@ public final class ActualCleaningCycle5HostTest {
         }
         System.out.println("CLEAR-FIELDS checked=" + checked);
         assertTrue(checked >= 80);
+    }
+
+    static float[] revealShapedPoint(UrlEditText field, int offset) {
+        final float[] before = shapedPoint(field, offset);
+        if (before[1] >= field.getTotalPaddingTop() && before[1] <= field.getHeight() - field.getTotalPaddingBottom()) return before;
+        field.bringPointIntoView(offset);
+        return shapedPoint(field, offset);
     }
 
     // ------------------------------------------------------------------------------------------------ E-1 route glyph
@@ -577,10 +591,11 @@ public final class ActualCleaningCycle5HostTest {
                 }
                 // the explanation sheet of the first rows names the same pair in the same view
                 for (int i = 0; i < Math.min(4, rows.size()); i++) {
-                    final View why = rows.get(i).findViewById(R.id.parameter_why);
-                    if (why == null) continue;
-                    why.performClick();
+                    final View why = rows.get(i).findViewById(R.id.cleaning_parameter_explanation);
+                    assertTrue(why.performClick());
                     final var dialog = ShadowDialog.getLatestDialog();
+                    assertNotNull(dialog);
+                    assertTrue(dialog.isShowing());
                     final View root = dialog.getWindow().getDecorView();
                     final int w = ActualCleaningHostTest.PROFILES[profile][0] * 2, h = ActualCleaningHostTest.PROFILES[profile][1] * 2;
                     root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.AT_MOST));
@@ -588,6 +603,7 @@ public final class ActualCleaningCycle5HostTest {
                     final var pair = (TextView) dialog.findViewById(R.id.explain_pair);
                     final String cell = skin + " " + locale + " p" + profile + " sheet " + i;
                     assertTrue(cell, pair instanceof UrlTextView);
+                    assertEquals(cell, rows.get(i).<TextView>findViewById(R.id.parameter_name).getText().toString(), pair.getText().toString());
                     unavoidable += assertBreaksOnlyWhereAllowed(cell, pair, extended);
                     sheets++;
                     dialog.dismiss();
@@ -642,8 +658,9 @@ public final class ActualCleaningCycle5HostTest {
                     field.clearFocus();
                     ActualCleaningHostTest.layoutContent(activity.findViewById(android.R.id.content), profile);
                     assertTrue("shaped while unfocused", UrlBreaks.isShaped(field.getText()));
-                    final float[] point = shapedPoint(field, target);
-                    if (point[1] < 0 || point[1] > field.getHeight()) continue;
+                    final float[] point = revealShapedPoint(field, target);
+                    assertTrue("target is reachable through the bounded field",
+                            point[1] >= field.getTotalPaddingTop() && point[1] <= field.getHeight() - field.getTotalPaddingBottom());
                     final int plainOffset = field.getOffsetForPosition(point[0], point[1]);   // what a mapping on the shaped layout resolves to at unit edges
                     org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(3));   // a separate tap, never a double tap
                     final long now = SystemClock.uptimeMillis();
@@ -722,20 +739,22 @@ public final class ActualCleaningCycle5HostTest {
         if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) collectLabels(group.getChildAt(i), out);
     }
 
-    /** Both skins' route and explanation sheets scroll with a fading edge and a visible, non-fading thumb, content padded clear of it, actions pinned. */
+    /** Both skins keep the explanation scroll affordances and the pinned Done control. */
     @Test public void sheetBodiesShowAFadingEdgeAndAThumbWhenTheyScroll() throws Exception {
         final Application application = ApplicationProvider.getApplicationContext();
         int overflowing = 0, sheets = 0;
-        for (var skin : Appearance.Skin.values()) for (String locale : new String[]{"es", "ru"}) for (int profile : new int[]{1, 2}) for (boolean route : new boolean[]{true, false}) {
+        final var overflowingProfiles = new java.util.HashSet<Integer>();
+        for (var skin : Appearance.Skin.values()) for (String locale : new String[]{"es", "ru"}) for (int profile : new int[]{1, 2}) {
             ActualCleaningHostTest.select(application, locale, profile, skin, Appearance.Mode.LIGHT);
             final var controller = launch(application, ViewUtils.URL_TO_PROCESS, CLEAN);
             try {
                 final PurlActivity activity = controller.get();
                 layout(activity, profile, 1);
-                final View trigger = route ? (skin == Appearance.Skin.ZORRO ? activity.findViewById(R.id.action_preview) : activity.findViewById(R.id.editor_route))
-                        : CleaningTestRows.reveal(activity, 0).findViewById(R.id.parameter_why);
+                final View trigger = CleaningTestRows.reveal(activity, 0).findViewById(R.id.cleaning_parameter_explanation);
                 assertTrue(trigger.performClick());
                 final var dialog = ShadowDialog.getLatestDialog();
+                assertNotNull(dialog);
+                assertTrue(dialog.isShowing());
                 final View root = dialog.getWindow().getDecorView();
                 final int w = ActualCleaningHostTest.PROFILES[profile][0] * 2, h = ActualCleaningHostTest.PROFILES[profile][1] * 2;
                 for (int pass = 0; pass < 2; pass++) {
@@ -746,7 +765,7 @@ public final class ActualCleaningCycle5HostTest {
                 androidx.core.widget.NestedScrollView body = null;
                 final var queue = new ArrayList<View>(); queue.add(root);
                 while (!queue.isEmpty() && body == null) { final View v = queue.remove(0); if (v instanceof androidx.core.widget.NestedScrollView n) body = n; else if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) queue.add(g.getChildAt(i)); }
-                final String cell = skin + " " + locale + " p" + profile + (route ? " route" : " explain");
+                final String cell = skin + " " + locale + " p" + profile + " explain";
                 assertNotNull(cell, body);
                 assertTrue(cell + ": vertical scroll bar enabled", body.isVerticalScrollBarEnabled());
                 assertTrue(cell + ": fading edge enabled", body.isVerticalFadingEdgeEnabled());
@@ -756,6 +775,7 @@ public final class ActualCleaningCycle5HostTest {
                 sheets++;
                 if (body.canScrollVertically(1)) {
                     overflowing++;
+                    overflowingProfiles.add(profile);
                     // The framework does not draw its scroll bar into a host Canvas (a pixel comparison with and without the bar found no difference even for
                     // an overflowing body), so the thumb itself is drawn here: it is a visible, opaque-enough shape at the bar's own thickness.
                     final Drawable thumb = body.getVerticalScrollbarThumbDrawable().mutate();
@@ -765,6 +785,7 @@ public final class ActualCleaningCycle5HostTest {
                     thumb.draw(new Canvas(drawn));
                     int solid = 0;
                     for (int y = 20; y < 180; y++) for (int x = 0; x < thickness; x++) if (drawn.getPixel(x, y) >>> 24 == 255) solid++;
+                    drawn.recycle();
                     assertTrue(cell + ": the thumb paints solid pixels (" + solid + ")", solid >= thickness * 160 * 0.7);
                     // the text is padded clear of the thumb
                     final View content = body.getChildAt(0);
@@ -776,15 +797,15 @@ public final class ActualCleaningCycle5HostTest {
                     final float clear = body.getWidth() - body.getScrollBarSize() - content.getRight();
                     assertTrue(cell + ": clear space between the text edge and the thumb (" + clear / dp + " dp)", clear >= 6 * dp);
                     // actions stay visible below the body
-                    final View action = dialog.findViewById(route ? R.id.route_sheet_cancel : R.id.explain_done);
+                    final View action = dialog.findViewById(R.id.explain_done);
                     assertTrue(cell + ": the actions stay in the window", action.isShown() && action.getBottom() > 0);
                 }
                 dialog.dismiss();
             } finally { controller.pause().stop().destroy(); }
         }
         System.out.println("SHEET-SCROLL sheets=" + sheets + " overflowing=" + overflowing);
-        assertTrue(sheets >= 16);
-        assertTrue("at least one sheet actually overflows", overflowing >= 2);
+        assertEquals(8, sheets);
+        assertEquals("the overflow assertions run at both tested sizes", java.util.Set.of(1, 2), overflowingProfiles);
     }
 
     /** The icon-only dock (short phones) keeps its tooltip, description and glyph on the actual route after the route changes. */

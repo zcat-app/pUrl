@@ -1,0 +1,37 @@
+<resources>
+  <string name="clean_visit">Перейти</string>
+  <string name="clean_browser">Браузер</string>
+  <string name="clean_original">Исходная ссылка</string>
+  <string name="clean_reset_short">Сбросить</string>
+  <string name="clean_reason_default">По умолчанию</string>
+  <string name="clean_reason_manual">Ваш выбор</string>
+  <string name="clean_reason_rule">Правило сайта</string>
+  <string name="clean_result_advice">Готово. Параметры можно изменить.</string>
+  <string name="clean_open_help_title">Где открыть ссылку?</string>
+  <string name="clean_inside_title">В pURL</string>
+  <string name="clean_inside_body">Кнопка «%1$s» откроет страницу без Tor. Кнопка «%2$s» использует Tor. Кнопка «%3$s» использует сеть Nym.</string>
+  <string name="clean_outside_title">Вне pURL</string>
+  <string name="clean_outside_body">Кнопка «%1$s» откроет другое приложение. Оно управляет своим соединением и приватностью.</string>
+  <string name="clean_browser_fallback">Если другой браузер не откроет ссылку, её откроет pURL.</string>
+  <string name="clean_scope_title">Только этот переход</string>
+  <string name="clean_scope_body">Выбор не меняет настройки по умолчанию. Ссылкам onion нужен Tor. Ссылкам I2P нужен I2P.</string>
+  <string name="clean_params_help_title">Выбор параметров</string>
+  <string name="clean_keep_title">Сохранение параметров</string>
+  <string name="clean_keep_switch">Включённый переключатель сохраняет параметр. Нажмите на причину, чтобы узнать подробности.</string>
+  <string name="clean_keep_portrait">Улыбка Зорро с галочкой означает, что параметр сохранён. Глаза-крестики с минусом означают, что он удалён. Нажмите, чтобы изменить выбор.</string>
+  <string name="clean_undo_title">Последнее изменение</string>
+  <string name="clean_undo_body">Кнопка «%1$s» отменяет последнее изменение.</string>
+  <string name="clean_reset_title">Правила очистки</string>
+  <string name="clean_reset_body">Кнопка «%1$s» заново применяет правила к исходной ссылке. Она заменяет ручной выбор и правки результата.</string>
+  <string name="clean_clip_note">Только кнопка «%1$s» читает буфер обмена.</string>
+  <string name="clean_onion_required">Ссылкам onion нужен Tor.</string>
+  <string name="clean_i2p_required">Ссылкам I2P нужен I2P.</string>
+    <string name="feedback_source_invalid">Исходный текст не является поддерживаемым адресом HTTP(S). Выбор параметров описывает только исходный текст.</string>
+    <string name="feedback_output_invalid">Результат не является поддерживаемым адресом HTTP(S). Копирование и отправка используют именно этот текст.</string>
+    <string name="feedback_output_label">Выходной текст</string>
+    <string name="feedback_no_parameters">В исходном адресе параметры не найдены.</string>
+    <string name="feedback_output_empty">Результат пуст. Введите текст или измените исходный адрес.</string>
+    <string name="feedback_source_unsupported_short">Исходный адрес не поддерживается</string>
+    <string name="feedback_output_unsupported_short">Результат не поддерживается</string>
+    <string name="feedback_edit_output">Изменить выходной текст</string>
+</resources>

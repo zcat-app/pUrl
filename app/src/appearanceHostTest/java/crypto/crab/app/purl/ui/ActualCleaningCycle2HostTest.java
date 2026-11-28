@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Layout;
@@ -184,14 +185,15 @@ public final class ActualCleaningCycle2HostTest {
                 assertTrue(skin.toString(), activity.findViewById(R.id.cleaning_clean_note).isShown());
                 assertEquals(skin.toString(), 0, ((ViewGroup) activity.findViewById(R.id.dynamicLayout)).getChildCount());
                 assertFalse(skin + ": Undo/Restore only show when they can act", activity.findViewById(R.id.action_undo).isShown() || activity.findViewById(R.id.action_refresh).isShown());
-                assertEquals(skin + ": Zorro keeps its head for the Original toggle, Clear has none", skin == Appearance.Skin.ZORRO, activity.findViewById(R.id.cleaning_head).isShown());
-                if (skin == Appearance.Skin.ZORRO) {
-                    assertEquals(activity.getString(R.string.design_nothing_to_remove), ((TextView) activity.findViewById(R.id.cleaning_counts)).getText().toString());
-                    assertFalse(activity.findViewById(R.id.cleaning_heading_row).isShown());
-                } else {
-                    assertFalse("0 kept / 0 dropped pills are hidden", activity.findViewById(R.id.cleaning_kept_count).isShown() || activity.findViewById(R.id.cleaning_dropped_count).isShown());
-                    assertFalse("empty rows card is hidden", activity.findViewById(R.id.cleaning_rows_card).isShown());
-                }
+                assertFalse(skin + ": no empty Parameters heading", activity.findViewById(R.id.cleaning_head).isShown());
+                final View counts = activity.findViewById(R.id.cleaning_counts);
+                assertFalse(skin + ": no zero-count summary", counts != null && counts.isShown());
+                final View original = activity.findViewById(R.id.original_toggle);
+                assertTrue(skin + ": Original remains reachable", original.isShown());
+                if (!activity.findViewById(R.id.original_source).isShown()) assertTrue(original.performClick());
+                assertTrue(activity.findViewById(R.id.original_source).isShown());
+                assertEquals(ActualCleaningHostTest.NO_PARAMS,
+                        activity.<TextView>findViewById(R.id.original_view).getText().toString());
             } finally { controller.pause().stop().destroy(); }
         }
     }
@@ -223,42 +225,57 @@ public final class ActualCleaningCycle2HostTest {
         }
     }
 
-    /** B6: every explain target names its occurrence; Zorro's whole row explains and its Keep/Drop button still toggles. */
+    /** Each visible disclosure names and explains the matching duplicate occurrence. */
     @Test public void explainTargetsIdentifyTheOccurrenceAndTheRowDoesNotStealKeepDrop() {
         final Application application = ApplicationProvider.getApplicationContext();
+        final String original = "https://www.novinky.cz/p?a=1&a=1#a=1";
         for (var skin : Appearance.Skin.values()) {
             select(application, skin);
-            final var controller = launch(application, ViewUtils.URL_TO_PROCESS, ActualCleaningHostTest.CLEAN);
+            ShadowDialog.reset();
+            final var controller = launch(application, ViewUtils.URL_TO_PROCESS, original);
             try {
                 final PurlActivity activity = controller.get();
-                final var rows = (ViewGroup) activity.findViewById(R.id.dynamicLayout);
-                final var names = new java.util.HashSet<String>();
-                for (int i = 0; i < 5; i++) {
-                    CleaningTestRows.prepare(activity, i); // explicit setup before passive label observations
-                    final String name = String.valueOf(CleaningTestRows.existing(activity, i).findViewById(R.id.parameter_why).getContentDescription());
-                    assertTrue(skin + " " + name, name.contains((i + 1) + " ") && name.contains(" 5"));
-                    names.add(name);
+                final TextView output = activity.findViewById(R.id.base_url);
+                final String cleaned = output.getText().toString();
+                final String reason = activity.getString(R.string.cleaning_reason_default_drop);
+                for (int index = 0; index < 3; index++) {
+                    final View row = CleaningTestRows.prepare(activity, index);
+                    final View explanation = row.findViewById(R.id.cleaning_parameter_explanation);
+                    final String location = activity.getString(index == 2 ? R.string.cleaning_fragment : R.string.cleaning_query);
+                    final String label = activity.getString(R.string.cleaning_explain_parameter, index + 1, 3, location, "a");
+                    final var node = explanation.createAccessibilityNodeInfo();
+                    try {
+                        assertTrue(explanation.isShown() && node.isClickable());
+                        assertEquals(activity.getString(R.string.cleaning_occurrence_reason, index + 1, location, reason),
+                                node.getContentDescription().toString());
+                        final var clicks = node.getActionList().stream()
+                                .filter(action -> action.getId() == AccessibilityNodeInfo.ACTION_CLICK).toList();
+                        assertEquals(1, clicks.size());
+                        assertEquals(label, clicks.getFirst().getLabel());
+                    } finally { node.recycle(); }
+
+                    assertTrue(explanation.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null));
+                    final var sheet = ShadowDialog.getLatestDialog();
+                    assertNotNull(sheet);
+                    assertTrue(sheet.isShowing());
+                    final int position = skin == Appearance.Skin.ZORRO ? R.string.design_position_e : R.string.design_position;
+                    final String capitalized = location.substring(0, 1).toUpperCase(java.util.Locale.ENGLISH) + location.substring(1);
+                    assertEquals(activity.getString(position, capitalized, index + 1, 3),
+                            sheet.<TextView>findViewById(R.id.explain_location).getText().toString());
+                    assertEquals("a = 1", sheet.<TextView>findViewById(R.id.explain_pair).getText().toString());
+                    assertEquals(reason, sheet.<TextView>findViewById(R.id.explain_why).getText().toString());
+                    assertEquals(cleaned, output.getText().toString());
+                    assertFalse(activity.findViewById(R.id.action_undo).isEnabled());
+                    sheet.dismiss();
                 }
-                assertEquals(skin + ": five distinct names", 5, names.size());
-                assertTrue(skin.toString(), String.valueOf(CleaningTestRows.existing(activity, 3).findViewById(R.id.parameter_why).getContentDescription()).contains(activity.getString(R.string.cleaning_fragment)));
-                assertTrue(skin.toString(), String.valueOf(CleaningTestRows.existing(activity, 3).findViewById(R.id.parameter_why).getContentDescription()).contains("dop_ab_variant"));
-                if (skin == Appearance.Skin.ZORRO) {
-                    final View row = CleaningTestRows.existing(activity, 1).findViewById(R.id.cleaning_parameter_row);
-                    assertTrue("whole row is a keyboard target", row.isClickable() && row.isFocusable());
-                    assertNull("the row keeps its contents for accessibility instead of replacing them with one label", row.getContentDescription());
-                    final var node = row.createAccessibilityNodeInfo();
-                    assertTrue(node.isClickable() && node.isFocusable());
-                    CharSequence actionLabel = null;
-                    for (var action : node.getActionList()) if (action.getId() == AccessibilityNodeInfo.ACTION_CLICK) actionLabel = action.getLabel();
-                    assertEquals(CleaningTestRows.existing(activity, 1).findViewById(R.id.parameter_why).getContentDescription(), actionLabel);
-                    final String before = ((TextView) activity.findViewById(R.id.base_url)).getText().toString();
-                    CleaningTestRows.reveal(activity, 1).findViewById(R.id.parameter_name_add).performClick();
-                    assertNull("Keep/Drop does not open the sheet", ShadowDialog.getLatestDialog());
-                    assertNotEquals("Keep/Drop still changes the output", before, ((TextView) activity.findViewById(R.id.base_url)).getText().toString());
-                    row.performClick();
-                    assertNotNull("the row opens the explanation", ShadowDialog.getLatestDialog());
-                }
-            } finally { controller.pause().stop().destroy(); }
+                ShadowDialog.reset();
+                assertTrue(CleaningTestRows.reveal(activity, 1).findViewById(R.id.parameter_name_add).performClick());
+                assertNull("Keep/Drop does not open the sheet", ShadowDialog.getLatestDialog());
+                assertEquals("https://www.novinky.cz/p?a=1", output.getText().toString());
+            } finally {
+                controller.pause().stop().destroy();
+                ShadowDialog.reset();
+            }
         }
     }
 
@@ -267,20 +284,24 @@ public final class ActualCleaningCycle2HostTest {
         final Application application = ApplicationProvider.getApplicationContext();
         for (var skin : Appearance.Skin.values()) {
             select(application, skin);
-            for (String[] c : new String[][]{{ActualCleaningHostTest.CLEAN, "www.novinky.cz", "Nothing by rule"}, {ActualCleaningHostTest.RULE, "www.youtube.com", "“v”"}}) {
-                final var controller = launch(application, ViewUtils.URL_TO_PROCESS, c[0]);
+            for (String url : new String[]{ActualCleaningHostTest.CLEAN, ActualCleaningHostTest.RULE}) {
+                final String host = Uri.parse(url).getHost();
+                final var controller = launch(application, ViewUtils.URL_TO_PROCESS, url);
                 try {
                     final PurlActivity activity = controller.get();
-                    CleaningTestRows.reveal(activity, 1).findViewById(R.id.parameter_why).performClick();
+                    assertTrue(CleaningTestRows.reveal(activity, 1).findViewById(R.id.cleaning_parameter_explanation).performClick());
                     final var dialog = ShadowDialog.getLatestDialog();
                     final String keeps = String.valueOf(((TextView) dialog.findViewById(R.id.explain_keeps)).getText());
-                    assertTrue(skin + " " + keeps, keeps.contains(c[1]) && keeps.contains(c[2]));
-                    assertFalse("no chosen sentence before a manual Keep", keeps.contains("You chose"));
+                    final String expectedRule = url.equals(ActualCleaningHostTest.RULE)
+                            ? activity.getString(R.string.design_explain_keeps_rule, host, "YouTube", "v")
+                            : activity.getString(R.string.design_explain_keeps_none, host);
+                    assertEquals(expectedRule, keeps);
                     final View keep = skin == Appearance.Skin.ZORRO ? dialog.findViewById(R.id.explain_keep) : dialog.findViewById(R.id.explain_toggle);
                     keep.performClick();
-                    final String after = String.valueOf(((TextView) dialog.findViewById(R.id.explain_keeps)).getText());
-                    assertTrue(skin + " " + after, after.contains("You chose to keep"));
-                } finally { controller.pause().stop().destroy(); }
+                    assertEquals(expectedRule, dialog.<TextView>findViewById(R.id.explain_keeps).getText().toString());
+                    assertEquals(activity.getString(R.string.cleaning_reason_manual_keep),
+                            dialog.<TextView>findViewById(R.id.explain_why).getText().toString());
+                } finally { controller.pause().stop().destroy(); ShadowDialog.reset(); }
             }
         }
     }
@@ -422,32 +443,35 @@ public final class ActualCleaningCycle2HostTest {
         }
     }
 
-    /** B9: Zorro tablet has the labelled bar and Save to address book in the route panel, both reaching the original command owners. */
-    @Test public void zorroTabletBarIsLabelledAndSaveLivesInTheRoutePanel() {
+    @Test public void zorroTabletDockHasLabelsAndSavesTheExactOutput() {
         final Application application = ApplicationProvider.getApplicationContext();
         ActualCleaningHostTest.select(application, "en", 3, Appearance.Skin.ZORRO, Appearance.Mode.LIGHT);
         final var controller = launch(application, ViewUtils.URL_TO_PROCESS, ActualCleaningHostTest.CLEAN);
         try {
             final PurlActivity activity = controller.get();
-            assertTrue(activity.findViewById(R.id.action_copy) instanceof com.google.android.material.button.MaterialButton);
-            assertEquals(activity.getString(R.string.design_copy), ((TextView) activity.findViewById(R.id.action_copy)).getText().toString());
-            assertEquals(activity.getString(R.string.share_url), ((TextView) activity.findViewById(R.id.action_share)).getText().toString());
+            final ViewGroup dock = activity.findViewById(R.id.clean_dock_grid);
+            assertEquals(3, dock.getChildCount());
+            final int[] actions = {R.id.action_copy, R.id.action_share, R.id.action_save};
+            final int[] labels = {R.string.design_copy, R.string.share_url, R.string.design_save};
+            for (int index = 0; index < actions.length; index++) {
+                final ViewGroup action = activity.findViewById(actions[index]);
+                assertSame(action, dock.getChildAt(index));
+                final String label = activity.getString(labels[index]);
+                assertEquals(label, ((TextView) action.getChildAt(1)).getText().toString());
+                assertEquals(label, action.getContentDescription());
+            }
             final View save = activity.findViewById(R.id.action_save);
-            assertEquals(activity.getString(R.string.design_save_address_book), ((TextView) save).getText().toString());
-            assertSame("Save lives in the route panel", activity.findViewById(R.id.route_inline), save.getParent());
-            assertNull("no duplicate legacy dock grid", activity.findViewById(R.id.clean_dock_grid));
             final String expected = ((TextView) activity.findViewById(R.id.base_url)).getText().toString();
-            save.performClick();
+            assertTrue(save.performClick());
             final Intent intent = Shadows.shadowOf(activity).getNextStartedActivity();
             assertEquals(AddressBookDetailActivity.class.getName(), intent.getComponent().getClassName());
             assertEquals(expected, intent.getStringExtra(AddressBookDetailActivity.EDIT_URL_DETAIL));
             final var label = (TextView) activity.findViewById(R.id.action_preview);
-            assertTrue("Open names its route", label.getText().length() > 0);
+            assertEquals(activity.getString(R.string.clean_route_web), label.getText().toString());
         } finally { controller.pause().stop().destroy(); }
     }
 
-    /** B5: at 200% Copy and Save never split a word, and the two targets are equal. */
-    @Test public void largeTextCopyAndSaveKeepWholeWordsAndEqualTargets() throws Exception {
+    @Test public void largeTextResultActionsKeepWholeWordsAndFitCompleteTargets() {
         final Application application = ApplicationProvider.getApplicationContext();
         for (String[] c : new String[][]{{"ru", "1"}, {"cs", "2"}, {"es", "1"}, {"en", "2"}, {"ru", "2"}, {"cs", "1"}}) {
             final int profile = Integer.parseInt(c[1]);
@@ -458,22 +482,53 @@ public final class ActualCleaningCycle2HostTest {
                 final View content = activity.findViewById(android.R.id.content);
                 ActualCleaningHostTest.layoutContent(content, profile);
                 ActualCleaningHostTest.layoutContent(content, profile);   // the stacking decision is made from the first real layout
-                for (int id : new int[]{R.id.action_copy, R.id.action_save}) {
-                    final var button = (com.google.android.material.button.MaterialButton) activity.findViewById(id);
-                    ActualCleaningHostTest.assertNoMidWordBreak(c[0] + c[1], button.getText().toString(), button);
+                final String cell = c[0] + " profile " + profile;
+                final var group = activity.<ViewGroup>findViewById(R.id.cleaning_primary_actions_flow);
+                final int[] ids = {R.id.action_share, R.id.action_copy, R.id.action_save};
+                final int[] captions = {R.string.share_url, R.string.design_copy, R.string.design_save};
+                final Rect limits = new Rect(group.getPaddingLeft(), group.getPaddingTop(),
+                        group.getWidth() - group.getPaddingRight(), group.getHeight() - group.getPaddingBottom());
+                final int min = Math.round(48 * activity.getResources().getDisplayMetrics().density);
+                assertEquals(cell, ids.length, group.getChildCount());
+                Rect previous = null;
+                for (int index = 0; index < ids.length; index++) {
+                    final TextView button = activity.findViewById(ids[index]);
+                    assertSame(cell, button, group.getChildAt(index));
+                    assertTrue(cell, button.isShown() && button.isEnabled());
+                    final String caption = activity.getString(captions[index]);
+                    assertEquals(cell, caption, button.getText().toString());
+                    ActualCleaningHostTest.assertNoMidWordBreak(cell, caption, button);
                     final Layout layout = button.getLayout();
-                    for (int line = 0; line < layout.getLineCount(); line++) assertEquals(0, layout.getEllipsisCount(line));
-                    assertTrue(c[0] + c[1] + " " + button.getText() + " target is at least 48dp", button.getHeight() >= Math.round(48 * button.getResources().getDisplayMetrics().density) - 1);
+                    assertNotNull(cell, layout);
+                    for (int line = 0; line < layout.getLineCount(); line++) {
+                        assertEquals(cell, 0, layout.getEllipsisCount(line));
+                        assertTrue(cell, layout.getLineMax(line) <= layout.getWidth() + 1);
+                    }
+                    assertEquals(cell, caption.length(), layout.getLineEnd(layout.getLineCount() - 1));
+                    assertTrue(cell, layout.getHeight() <= button.getHeight()
+                            - button.getCompoundPaddingTop() - button.getCompoundPaddingBottom());
+                    final Rect target = new Rect(button.getLeft(), button.getTop(), button.getRight(), button.getBottom());
+                    assertTrue(cell + " full 48 dp target", target.width() >= min && target.height() >= min && limits.contains(target));
+                    if (previous != null && target.top == previous.top) {
+                        assertTrue(cell + " row order", target.left >= previous.right);
+                        assertEquals(cell + " equal row heights", previous.height(), target.height());
+                        assertTrue(cell + " equal row widths", Math.abs(previous.width() - target.width()) <= 1);
+                    } else {
+                        if (previous != null) assertTrue(cell + " row separation", target.top >= previous.bottom);
+                        assertEquals(cell + " row starts at the group edge", limits.left, target.left);
+                    }
+                    previous = target;
                 }
-                final View copy = activity.findViewById(R.id.action_copy), save = activity.findViewById(R.id.action_save);
-                if (profile == 1) {   // pinned arrangement (tall phone): the pair is one equal target pair, side by side or stacked
-                    assertEquals(c[0] + c[1] + ": equal widths", copy.getWidth(), save.getWidth());
-                    assertEquals(c[0] + c[1] + ": equal heights", copy.getHeight(), save.getHeight());
-                } else {   // compact 320x480: the commands stay in the card flow below the visible cleaned link
-                    assertTrue(c[0] + c[1] + ": not pinned on a short screen", copy.getParent() instanceof androidx.constraintlayout.widget.ConstraintLayout);
-                    final var visible = new android.graphics.Rect();
-                    final View link = activity.findViewById(R.id.base_url);
-                    assertTrue(c[0] + c[1] + ": the first two lines of the cleaned link are on screen without scrolling", link.getGlobalVisibleRect(visible) && visible.height() >= 2 * ((EditText) link).getLineHeight());
+                final EditText link = activity.findViewById(R.id.base_url);
+                final int[] linkPosition = new int[2];
+                final int[] actionPosition = new int[2];
+                link.getLocationInWindow(linkPosition);
+                group.getLocationInWindow(actionPosition);
+                assertTrue(cell + " result commands follow the cleaned link", actionPosition[1] >= linkPosition[1] + link.getHeight());
+                if (profile == 2) {
+                    final Rect visible = new Rect();
+                    assertTrue(cell + " first two lines visible on the short screen",
+                            link.getGlobalVisibleRect(visible) && visible.height() >= 2 * link.getLineHeight());
                 }
             } finally { controller.pause().stop().destroy(); }
         }

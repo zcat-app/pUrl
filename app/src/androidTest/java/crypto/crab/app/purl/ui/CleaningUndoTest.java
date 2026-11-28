@@ -53,7 +53,10 @@ public class CleaningUndoTest {
                         assertReason(activity, 0, R.string.cleaning_reason_rule_keep, activity.getString(R.string.rule_name_youtube));
                         assertReason(activity, 1, R.string.cleaning_reason_rule_later, activity.getString(R.string.rule_name_youtube));
                         assertReason(activity, 2, R.string.cleaning_reason_default_drop, null);
-                        assertEquals(activity.getString(R.string.cleaning_undo), ((TextView) activity.findViewById(R.id.action_undo)).getText());
+                        final TextView undo = activity.findViewById(R.id.action_undo);
+                        assertEquals(activity.getString(R.string.ux_cleaning_undo), undo.getText().toString());
+                        assertEquals(activity.getString(R.string.ux_cleaning_undo_action),
+                                undo.getContentDescription().toString());
                         toggle(activity, 0); assertReason(activity, 0, R.string.cleaning_reason_manual_drop, null);
                         toggle(activity, 0); assertReason(activity, 0, R.string.cleaning_reason_manual_keep, null);
                     });
@@ -74,6 +77,7 @@ public class CleaningUndoTest {
                         assertReason(activity, 0, R.string.cleaning_reason_rule_keep, activity.getString(R.string.rule_name_youtube));
                         assertEquals("https://youtube.com/watch?v=%2f", output(activity));
                         assertFalse(activity.findViewById(R.id.action_undo).isEnabled());
+                        assertRuleExplanation(activity);
                     });
                 }
             }
@@ -90,27 +94,27 @@ public class CleaningUndoTest {
                 output.requestFocus(); output.setSelection(1, 3);
                 output.setText("first paste"); output.setText(draft);
                 assertTrue(activity.findViewById(R.id.cleaning_output_explanation).isShown());
-                assertNonHttpNotice(activity, true);
+                assertUnsupportedOutputNotice(activity, true);
                 assertEquals(1, owner(activity).historySize());
             });
             touchUndo(); // Undo the active group itself, not just a closed predecessor.
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertEquals("https://www.novinky.cz/p", output(activity));
                 assertEquals(View.GONE, activity.findViewById(R.id.cleaning_output_explanation).getVisibility());
-                assertNonHttpNotice(activity, false);
+                assertUnsupportedOutputNotice(activity, false);
                 assertEquals(1, ((EditText) activity.findViewById(R.id.base_url)).getSelectionStart());
                 assertEquals(3, ((EditText) activity.findViewById(R.id.base_url)).getSelectionEnd());
                 final EditText field = activity.findViewById(R.id.base_url); field.setText(draft); field.setSelection(5, 9);
                 toggle(activity, 1); // valueless query flag
                 assertEquals("https://www.novinky.cz/p?flag", output(activity));
                 assertEquals(View.GONE, activity.findViewById(R.id.cleaning_output_explanation).getVisibility());
-                assertNonHttpNotice(activity, false);
+                assertUnsupportedOutputNotice(activity, false);
             });
             touchUndo();
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertEquals(draft, output(activity));
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.cleaning_output_explanation).getVisibility());
-                assertNonHttpNotice(activity, true);
+                assertUnsupportedOutputNotice(activity, true);
                 assertEquals(5, ((EditText) activity.findViewById(R.id.base_url)).getSelectionStart());
                 assertEquals(9, ((EditText) activity.findViewById(R.id.base_url)).getSelectionEnd());
                 toggle(activity, 4); // recognized fragment kept after #
@@ -214,7 +218,7 @@ public class CleaningUndoTest {
             });
             BoundedActivityAction.onActivity(scenario, activity -> {
                 final long start = SystemClock.uptimeMillis();
-                activity.findViewById(R.id.action_detail).performClick();
+                useDetailControlAndLeaveExpanded(activity);
                 Log.i("P040Undo", "show-large-detail elapsedMs=" + (SystemClock.uptimeMillis() - start));
                 assertEquals(huge, ((EditText) activity.findViewById(R.id.original_url)).getText().toString());
             });
@@ -230,7 +234,7 @@ public class CleaningUndoTest {
                         ((TextView) activity.findViewById(R.id.cleaning_history_notice)).getText().toString());
             });
             BoundedActivityAction.onActivity(scenario, activity -> {
-                activity.findViewById(R.id.action_detail).performClick();
+                useDetailControlAndLeaveExpanded(activity);
                 ((EditText) activity.findViewById(R.id.original_url)).setText("recordable");
                 assertEquals(1, owner(activity).historySize());
                 activity.findViewById(R.id.entry_check).performClick();   // reveals the result commands; no history change
@@ -277,6 +281,26 @@ public class CleaningUndoTest {
     private ActivityScenario<PurlActivity> launch(String source) {
         return ActivityScenario.launch(new Intent(context, PurlActivity.class).putExtra(URL_TO_PROCESS, source));
     }
+    /** Preserve the original explicit editor-control boundary as well as the
+     * fixture's expanded end state. A default-expanded disclosure needs two
+     * activations; silently skipping it would merge the following source edit. */
+    private static void useDetailControlAndLeaveExpanded(final PurlActivity activity) {
+        final var before = owner(activity).state();
+        final int historySize = owner(activity).historySize();
+        final long payload = owner(activity).historyPayload();
+        if (activity.findViewById(R.id.dynamicLayout).getVisibility() == View.VISIBLE) {
+            assertTrue(activity.findViewById(R.id.clean_params_disclosure).performClick());
+            assertEquals(View.GONE, activity.findViewById(R.id.dynamicLayout).getVisibility());
+        }
+        assertTrue(activity.findViewById(R.id.clean_params_disclosure).performClick());
+        assertEquals(View.VISIBLE, activity.findViewById(R.id.dynamicLayout).getVisibility());
+        final var after = owner(activity).state();
+        assertTrue("Disclosure preserves complete editing content and provenance", before.sameContent(after));
+        assertEquals(before.sourceStart, after.sourceStart); assertEquals(before.sourceEnd, after.sourceEnd);
+        assertEquals(before.outputStart, after.outputStart); assertEquals(before.outputEnd, after.outputEnd);
+        assertEquals("Disclosure adds no Undo step", historySize, owner(activity).historySize());
+        assertEquals("Disclosure preserves bounded history payload", payload, owner(activity).historyPayload());
+    }
     private static void touchUndo() { onView(withId(R.id.action_undo)).perform(scrollTo(), click()); }
     private static CleaningSession owner(PurlActivity activity) {
         try { final Field f = PurlActivity.class.getDeclaredField("session"); f.setAccessible(true); return (CleaningSession) f.get(activity); }
@@ -286,12 +310,12 @@ public class CleaningUndoTest {
         final var result = new AtomicReference<T>(); BoundedActivityAction.onActivity(scenario, a -> result.set(action.apply(a))); return result.get();
     }
     private static String output(PurlActivity activity) { return ((EditText) activity.findViewById(R.id.base_url)).getText().toString(); }
-    private static void assertNonHttpNotice(PurlActivity activity, boolean expected) {
-        final View notice = activity.findViewById(R.id.dynamicLayout).findViewWithTag("cleaning.nonhttp");
-        if (!expected) { assertNull("Valid rebuilt output has no stale non-HTTP notice", notice); return; }
-        assertNotNull(notice);
-        assertEquals(activity.getString(R.string.warning_not_http), ((TextView) notice.findViewById(R.id.info_view)).getText().toString());
+    private static void assertUnsupportedOutputNotice(PurlActivity activity, boolean expected) {
+        final TextView notice = activity.findViewById(R.id.cleaning_input_feedback);
+        assertEquals(expected ? View.VISIBLE : View.GONE, notice.getVisibility());
+        if (expected) assertEquals(activity.getString(R.string.feedback_output_invalid), notice.getText().toString());
     }
+
     private static void assertReason(PurlActivity activity, int index, int reason, String rule) {
         final View row = CleaningTestRows.existing(activity, index);
         assertNotNull("Prepared reason row", row);
@@ -299,11 +323,39 @@ public class CleaningUndoTest {
         final var location = activity.getString(owner(activity).state().occurrences.get(index).inFragment
                 ? R.string.cleaning_fragment : R.string.cleaning_query);
         final var explanation = (TextView) row.findViewById(R.id.cleaning_parameter_explanation);
-        // The reason is shown once beside the occurrence label; the full occurrence sentence is the node's spoken description.
-        assertEquals(expected, explanation.getText().toString());
+        // The visible row names the reason category. The spoken text gives the full occurrence reason.
+        final int caption = reason == R.string.cleaning_reason_manual_drop || reason == R.string.cleaning_reason_manual_keep
+                ? R.string.clean_reason_manual : rule != null ? R.string.clean_reason_rule : R.string.clean_reason_default;
+        assertEquals(activity.getString(caption), explanation.getText().toString());
         assertEquals(activity.getString(R.string.cleaning_occurrence_reason, index + 1, location, expected),
                 explanation.getContentDescription().toString());
     }
+
+    private static void assertRuleExplanation(PurlActivity activity) {
+        final View row = CleaningTestRows.reveal(activity, 0);
+        assertTrue(row.findViewById(R.id.cleaning_parameter_explanation).performClick());
+        final var sheet = currentExplanation(activity);
+        try {
+            assertTrue(sheet.isShowing());
+            final var expected = activity.getString(R.string.cleaning_reason_rule_keep, activity.getString(R.string.rule_name_youtube));
+            assertEquals(expected, sheet.<TextView>findViewById(R.id.explain_why).getText().toString());
+        } finally {
+            sheet.dismiss();
+        }
+    }
+
+    private static android.app.Dialog currentExplanation(PurlActivity activity) {
+        try {
+            final var field = PurlActivity.class.getDeclaredField("openSheet");
+            field.setAccessible(true);
+            final var dialog = (android.app.Dialog) field.get(activity);
+            assertNotNull("Actual occurrence explanation sheet", dialog);
+            return dialog;
+        } catch (ReflectiveOperationException failure) {
+            throw new AssertionError("Cannot observe the occurrence explanation", failure);
+        }
+    }
+
     private static void toggle(PurlActivity activity, int index) {
         final View action = CleaningTestRows.reveal(activity, index).findViewById(R.id.parameter_name_add);
         assertNotNull("Occurrence action " + index, action);

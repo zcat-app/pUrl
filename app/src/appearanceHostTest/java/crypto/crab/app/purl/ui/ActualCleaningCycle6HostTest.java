@@ -387,7 +387,7 @@ public final class ActualCleaningCycle6HostTest {
     /** Clear's output hint (the erased cleaned link) wraps only between whole words in every locale and profile; the drawn lines are the real hint layout. */
     @Test public void clearOutputHintBreaksOnlyBetweenWholeWordsInEveryLocaleAndProfile() throws Exception {
         final Application application = ApplicationProvider.getApplicationContext();
-        int checked = 0, wrapped = 0, knownDefects = 0;
+        int checked = 0;
         for (String locale : LOCALES) for (int profile = 0; profile < 6; profile++) {
             ActualCleaningHostTest.select(application, locale, profile, Appearance.Skin.CLEAR, Appearance.Mode.LIGHT);
             final var controller = ActualCleaningCycle5HostTest.launch(application, ViewUtils.URL_TO_PROCESS, CLEAN);
@@ -396,12 +396,12 @@ public final class ActualCleaningCycle6HostTest {
                 final var field = (EditText) activity.findViewById(R.id.base_url);
                 field.setText("");
                 ActualCleaningCycle5HostTest.layout(activity, profile, 2);
-                if (!field.isShown()) continue;
+                assertTrue(field.isShown());
                 final String hint = field.getHint().toString();
                 final Layout layout = hintLayout(field);
                 final String cell = "clear " + locale + " p" + profile + " hint '" + hint + "'";
                 assertNotNull(cell, layout);
-                assertEquals(cell + ": the hint is the cleaned-link hint string", activity.getString(R.string.cleaning_output_hint), hint);
+                assertEquals(cell + ": the empty output uses its edit hint", activity.getString(R.string.feedback_edit_output), hint);
                 for (int line = 0; line + 1 < layout.getLineCount(); line++) {
                     final int end = layout.getLineEnd(line);
                     assertTrue(cell + ": line " + line + " ends between words", Character.isWhitespace(hint.charAt(end - 1)) || Character.isWhitespace(hint.charAt(end)));
@@ -409,23 +409,10 @@ public final class ActualCleaningCycle6HostTest {
                 assertEquals(cell + ": every character is laid out", hint.length(), layout.getLineEnd(layout.getLineCount() - 1));
                 for (int line = 0; line < layout.getLineCount(); line++)
                     assertTrue(cell + ": line " + line + " fits the field", layout.getLineMax(line) <= field.getWidth() - field.getCompoundPaddingLeft() - field.getCompoundPaddingRight() + 1);
-                if (layout.getLineCount() > 1) wrapped++;
-                if (locale.equals("ru") && profile == 4) {
-                    // the known defect: the previous wording "Редактировать очищенный URL" is cut inside its first word by this very field's settings
-                    final String previous = "Редактировать очищенный URL";
-                    final var old = android.text.StaticLayout.Builder.obtain(previous, 0, previous.length(), field.getPaint(), field.getWidth() - field.getCompoundPaddingLeft() - field.getCompoundPaddingRight())
-                            .setBreakStrategy(field.getBreakStrategy()).setHyphenationFrequency(field.getHyphenationFrequency()).build();
-                    boolean midWord = false;
-                    for (int line = 0; line + 1 < old.getLineCount(); line++) midWord |= !Character.isWhitespace(previous.charAt(old.getLineEnd(line) - 1)) && !Character.isWhitespace(previous.charAt(old.getLineEnd(line)));
-                    assertTrue(cell + ": the previous wording really was cut mid-word here (negative proof of the check)", midWord);
-                    knownDefects++;
-                }
                 checked++;
             } finally { controller.pause().stop().destroy(); }
         }
-        System.out.println("HINT-WORDS checked=" + checked + " wrapped=" + wrapped + " previousWordingCutMidWord=" + knownDefects);
-        assertTrue(checked >= 20);
-        assertEquals(1, knownDefects);
+        assertEquals(6 * LOCALES.length, checked);
     }
 
     // ------------------------------------------------------------------------------------------------ first tap on a coalesced field
@@ -446,8 +433,9 @@ public final class ActualCleaningCycle6HostTest {
                 field.clearFocus();
                 ActualCleaningHostTest.layoutContent(activity.findViewById(android.R.id.content), 0);
                 assertTrue(UrlBreaks.isShaped(field.getText()));
-                final float[] point = ActualCleaningCycle5HostTest.shapedPoint(field, target);
-                if (point[1] < 0 || point[1] > field.getHeight()) continue;
+                final float[] point = ActualCleaningCycle5HostTest.revealShapedPoint(field, target);
+                assertTrue("target is reachable through the bounded field",
+                        point[1] >= field.getTotalPaddingTop() && point[1] <= field.getHeight() - field.getTotalPaddingBottom());
                 org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(3));
                 final long now = SystemClock.uptimeMillis();
                 field.dispatchTouchEvent(ActualCleaningCycle5HostTest.event(MotionEvent.ACTION_DOWN, now, point[0], point[1]));

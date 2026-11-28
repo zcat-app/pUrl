@@ -1,0 +1,37 @@
+<resources>
+  <string name="clean_visit">Visitar</string>
+  <string name="clean_browser">Navegador</string>
+  <string name="clean_original">Enlace original</string>
+  <string name="clean_reset_short">Restablecer</string>
+  <string name="clean_reason_default">Predeterminado</string>
+  <string name="clean_reason_manual">Tu elección</string>
+  <string name="clean_reason_rule">Regla del sitio</string>
+  <string name="clean_result_advice">Listo. Puedes ajustar los parámetros.</string>
+  <string name="clean_open_help_title">¿Dónde abrir el enlace?</string>
+  <string name="clean_inside_title">En pURL</string>
+  <string name="clean_inside_body">El botón «%1$s» abre la página sin Tor. El botón «%2$s» usa Tor. El botón «%3$s» usa la red Nym.</string>
+  <string name="clean_outside_title">Fuera de pURL</string>
+  <string name="clean_outside_body">El botón «%1$s» abre otra aplicación. Esa aplicación controla su conexión y privacidad.</string>
+  <string name="clean_browser_fallback">Si otro navegador no puede abrir el enlace, lo abre pURL.</string>
+  <string name="clean_scope_title">Solo esta visita</string>
+  <string name="clean_scope_body">La elección no cambia la opción predeterminada. Los enlaces onion requieren Tor. Los enlaces I2P requieren I2P.</string>
+  <string name="clean_params_help_title">Elegir parámetros</string>
+  <string name="clean_keep_title">Conservar parámetros</string>
+  <string name="clean_keep_switch">El interruptor activado conserva el parámetro. Toca el motivo para ver los detalles.</string>
+  <string name="clean_keep_portrait">Zorro sonriente con una marca conserva el parámetro. Zorro con ojos en cruz y un menos lo elimina. Toca para cambiarlo.</string>
+  <string name="clean_undo_title">Último cambio</string>
+  <string name="clean_undo_body">El botón «%1$s» deshace el último cambio.</string>
+  <string name="clean_reset_title">Reglas de limpieza</string>
+  <string name="clean_reset_body">El botón «%1$s» vuelve a aplicar las reglas al enlace original. Sustituye las elecciones manuales y los cambios del resultado.</string>
+  <string name="clean_clip_note">Solo el botón «%1$s» lee el portapapeles.</string>
+  <string name="clean_onion_required">Los enlaces onion requieren Tor.</string>
+  <string name="clean_i2p_required">Los enlaces I2P requieren I2P.</string>
+    <string name="feedback_source_invalid">El original no es una dirección HTTP(S) compatible. Las opciones de parámetros solo describen el texto original.</string>
+    <string name="feedback_output_invalid">La salida no es una dirección HTTP(S) compatible. Copiar y Compartir siguen usando este texto exacto.</string>
+    <string name="feedback_output_label">Texto de salida</string>
+    <string name="feedback_no_parameters">No se encontraron parámetros en la dirección original.</string>
+    <string name="feedback_output_empty">La salida está vacía. Introduce texto o edita la dirección original.</string>
+    <string name="feedback_source_unsupported_short">Original no compatible</string>
+    <string name="feedback_output_unsupported_short">Salida no compatible</string>
+    <string name="feedback_edit_output">Editar texto de salida</string>
+</resources>

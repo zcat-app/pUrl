@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux_cleaning_edit">Edit</string>
+    <string name="ux_cleaning_finish_original">Finish editing the original URL</string>
+    <string name="ux_cleaning_details">Details</string>
+    <string name="ux_cleaning_hide">Hide</string>
+    <string name="ux_cleaning_show_details">Show parameter details</string>
+    <string name="ux_cleaning_hide_details">Hide parameter details</string>
+    <string name="ux_cleaning_undo">Undo</string>
+    <string name="ux_cleaning_undo_action">Undo the last link edit</string>
+    <string name="ux_cleaning_paste">Paste</string>
+    <string name="ux_cleaning_paste_source">Paste the original address from the clipboard</string>
+</resources>

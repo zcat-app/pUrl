@@ -1,0 +1,31 @@
+<resources>
+  <!-- Keep the resource name used by the opt-in historical Cleaning host probes. -->
+  <item name="editor_route" type="id" />
+  <item name="clean_dock_flow" type="id" />
+  <attr name="purlCleanSection" format="color" />
+  <attr name="purlCleanOutline" format="color" />
+  <attr name="purlCleanKept" format="color" />
+  <attr name="purlCleanDropped" format="color" />
+  <attr name="purlCleanKeptText" format="color" />
+  <attr name="purlCleanDroppedText" format="color" />
+  <item name="clean_tip_background" type="id" />
+  <item name="clean_open_tor" type="id" />
+  <item name="clean_open_help" type="id" />
+  <item name="clean_params_help" type="id" />
+  <item name="clean_open_required_hint" type="id" />
+  <item name="clean_entry_ways" type="id" />
+  <item name="clean_entry_ways_title" type="id" />
+  <item name="clean_result_speech" type="id" />
+  <item name="clean_params_disclosure" type="id" />
+  <item name="cleaning_open_section" type="id" />
+  <item name="cleaning_heading_row" type="id" />
+  <item name="clean_dock_round" type="id" />
+  <item name="action_copy_round" type="id" />
+  <item name="action_share_round" type="id" />
+  <item name="action_save_round" type="id" />
+  <item name="action_preview_round" type="id" />
+  <item name="action_preview_round_icon" type="id" />
+  <item name="action_preview_round_label" type="id" />
+  <item name="action_preview_icon" type="id" />
+  <item name="action_preview_label" type="id" />
+</resources>

@@ -18,6 +18,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowLooper;
 import static org.junit.Assert.*;
 
@@ -72,17 +73,57 @@ public final class CleaningLazyBoundaryHostTest {
     }
 
     @Test public void emptyEntryAndNonWebNoticeKeepOriginalOwners() throws Exception {
-        for(boolean zorro:new boolean[]{false,true}){
-            CleaningLazyActivityHostTest.select(zorro,0);var owner=Robolectric.buildActivity(PurlActivity.class,new Intent().putExtra(ViewUtils.URL_TYPED_ENTRY,"")).setup();
+        for (boolean zorro : new boolean[]{false, true}) {
+            CleaningLazyActivityHostTest.select(zorro, 0);
+            final var owner = Robolectric.buildActivity(PurlActivity.class,
+                    new Intent().putExtra(ViewUtils.URL_TYPED_ENTRY, "")).setup();
             try {
-                var a=owner.get();CleaningLazyActivityHostTest.layout(a,0);CleaningRowsLayout rows=a.findViewById(R.id.dynamicLayout);assertEquals(0,rows.itemCount());assertEquals(View.VISIBLE,a.findViewById(R.id.clean_entry_panel).getVisibility());
-                EditText input=a.findViewById(R.id.original_url);input.setText("ftp://example.com/file?a=1&b=2");assertEquals(2,rows.itemCount());assertEquals(View.VISIBLE,a.findViewById(R.id.clean_entry_panel).getVisibility());
-                a.findViewById(R.id.entry_check).performClick();CleaningLazyActivityHostTest.layout(a,0);CleaningLazyActivityHostTest.bottom(a,0);View first=rows.rowAt(0);assertNotNull(first);assertNotNull(rows.findViewWithTag("cleaning.nonhttp"));
-                ((EditText)a.findViewById(R.id.base_url)).setText("https://example.com/direct");assertSame(first,rows.rowAt(0));assertNull(rows.findViewWithTag("cleaning.nonhttp"));
-                first.findViewById(R.id.parameter_name_add).performClick();assertEquals("ftp://example.com/file?a=1",CleaningLazyActivityHostTest.session(a).state().output);assertNotNull(rows.findViewWithTag("cleaning.nonhttp"));
-                first.findViewById(R.id.parameter_why).performClick();android.app.Dialog dialog=org.robolectric.shadows.ShadowDialog.getLatestDialog();assertNotNull(dialog);assertTrue(dialog.isShowing());
-                input.setText("https://example.com/new?other=2");assertFalse("source replacement retires old explanation",dialog.isShowing());first.findViewById(R.id.parameter_name_add).performClick();assertEquals("https://example.com/new",CleaningLazyActivityHostTest.session(a).state().output);
-            }finally{owner.pause().stop().destroy();org.robolectric.shadows.ShadowDialog.reset();}
+                final PurlActivity activity = owner.get();
+                CleaningLazyActivityHostTest.layout(activity, 0);
+                final CleaningRowsLayout rows = activity.findViewById(R.id.dynamicLayout);
+                final View entry = activity.findViewById(R.id.clean_entry_panel);
+                assertEquals(0, rows.itemCount());
+                assertTrue(entry.isShown());
+
+                final EditText input = activity.findViewById(R.id.original_url);
+                input.setText("ftp://example.com/file?a=1&b=2");
+                assertEquals(2, rows.itemCount());
+                assertTrue(entry.isShown());
+                assertTrue(activity.findViewById(R.id.entry_check).performClick());
+                CleaningLazyActivityHostTest.layout(activity, 0);
+                CleaningLazyActivityHostTest.bottom(activity, 0);
+                final View first = rows.rowAt(0);
+                assertNotNull(first);
+                final TextView feedback = activity.findViewById(R.id.cleaning_input_feedback);
+                assertTrue(feedback.isShown());
+                assertEquals(activity.getString(R.string.feedback_output_invalid), feedback.getText().toString());
+
+                activity.<EditText>findViewById(R.id.base_url).setText("https://example.com/direct");
+                assertSame(first, rows.rowAt(0));
+                assertTrue(feedback.isShown());
+                assertEquals(activity.getString(R.string.feedback_source_invalid), feedback.getText().toString());
+                final View keep = first.findViewById(R.id.parameter_name_add);
+                assertTrue(keep.performClick());
+                assertEquals("ftp://example.com/file?a=1", CleaningLazyActivityHostTest.session(activity).state().output);
+                assertEquals(activity.getString(R.string.feedback_output_invalid), feedback.getText().toString());
+
+                final View reason = first.findViewById(R.id.cleaning_parameter_explanation);
+                assertTrue(reason.performClick());
+                final var dialog = ShadowDialog.getLatestDialog();
+                assertNotNull(dialog);
+                assertTrue(dialog.isShowing());
+                input.setText("https://example.com/new?other=2");
+                assertFalse("source replacement dismisses the old explanation", dialog.isShowing());
+                assertFalse(feedback.isShown());
+                keep.performClick();
+                reason.performClick();
+                assertSame("the old reason cannot open another sheet", dialog, ShadowDialog.getLatestDialog());
+                assertFalse(dialog.isShowing());
+                assertEquals("https://example.com/new", CleaningLazyActivityHostTest.session(activity).state().output);
+            } finally {
+                owner.pause().stop().destroy();
+                ShadowDialog.reset();
+            }
         }
     }
 }

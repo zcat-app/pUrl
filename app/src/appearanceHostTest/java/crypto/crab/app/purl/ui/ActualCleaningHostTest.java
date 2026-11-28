@@ -201,18 +201,20 @@ public final class ActualCleaningHostTest {
         matrix("clean", all, new int[]{0, 1, 2, 3}, CLEAN, false, null);
         matrix("long", new int[]{0, 1, 2}, new int[]{}, LONG, false, null);
         matrix("rule", new int[]{0, 1}, new int[]{0}, RULE, false, null);
-        matrix("noparams", all, new int[]{0}, NO_PARAMS, false, (activity, name) -> {
-            assertTrue(name + ": the already-clean message is shown", activity.findViewById(R.id.cleaning_clean_note).isShown());
-            assertEquals(name, activity.getString(R.string.no_parameters), ((TextView) activity.findViewById(R.id.cleaning_clean_text)).getText().toString());
-            final View heading = activity.findViewById(R.id.cleaning_heading_row);
-            assertFalse(name + ": no empty parameters heading", activity.findViewById(R.id.cleaning_actions_label).isShown());
-            assertTrue(name, heading == null || !heading.isShown());
-            final View hint = activity.findViewById(R.id.cleaning_parameter_hint);
-            assertTrue(name + ": no switch hint without switches", hint == null || !hint.isShown());
-        });
+        matrix("noparams", all, new int[]{0}, NO_PARAMS, false, ActualCleaningHostTest::assertNoParameters);
         matrix("nonhttp", new int[]{0, 1, 3}, new int[]{0}, NONHTTP, false, null);
         matrix("onion", new int[]{0, 2}, new int[]{}, "http://" + syntheticOnion() + "/page?utm_source=a&id=3", false, null);
         matrix("i2p", new int[]{0, 2}, new int[]{}, I2P, false, null);
+    }
+
+    static void assertNoParameters(PurlActivity activity, String cell) {
+        assertTrue(cell + ": the already-clean message is shown", activity.findViewById(R.id.cleaning_clean_note).isShown());
+        final int message = activity.presentation().skin() == Appearance.Skin.ZORRO
+                ? R.string.no_parameters : R.string.feedback_no_parameters;
+        assertEquals(cell, activity.getString(message),
+                activity.<TextView>findViewById(R.id.cleaning_clean_text).getText().toString());
+        assertFalse(cell + ": no empty Parameters heading", activity.findViewById(R.id.cleaning_head).isShown());
+        assertEquals(cell, 0, ((CleaningRowsLayout) activity.findViewById(R.id.dynamicLayout)).itemCount());
     }
 
     private static int[] all5() { return new int[]{0, 1, 2, 3, 4}; }
@@ -301,7 +303,7 @@ public final class ActualCleaningHostTest {
         });
     }
 
-    @Test public void explanationDialogAndRouteSheetRenderForEveryReasonAndRoute() throws Exception {
+    @Test public void explanationDialogRendersDefaultAndRuleReasons() throws Exception {
         final Application application = ApplicationProvider.getApplicationContext();
         final File output = output();
         final String[][] scenarios = {{"why-default", CLEAN}, {"why-rule", RULE}};
@@ -313,17 +315,15 @@ public final class ActualCleaningHostTest {
                             new Intent(application, PurlActivity.class).putExtra(ViewUtils.URL_TO_PROCESS, scenario[1])).setup();
                     try {
                         final PurlActivity activity = controller.get();
-                        final var rows = (ViewGroup) activity.findViewById(R.id.dynamicLayout);
-                        final View why = CleaningTestRows.reveal(activity, 0).findViewById(R.id.parameter_why);
+                        final View why = CleaningTestRows.reveal(activity, 0).findViewById(R.id.cleaning_parameter_explanation);
                         final String name = stem(skin, mode, locale, profile, scenario[0]);
-                        assertNotNull(name, why);
-                        why.performClick();
+                        assertTrue(name, why.performClick());
                         final var dialog = ShadowDialog.getLatestDialog();
                         assertNotNull(name, dialog);
-                        assertFalse(name + ": the explanation sheet was not dismissed", Shadows.shadowOf(dialog).hasBeenDismissed());
+                        assertTrue(name, dialog.isShowing());
                         final String reasonShown = String.valueOf(((TextView) dialog.findViewById(R.id.explain_why)).getText());
                         assertTrue(name + ": the sheet repeats the row's recorded reason",
-                                String.valueOf(((TextView) CleaningTestRows.existing(activity, 0).findViewById(R.id.cleaning_parameter_explanation)).getText()).contains(reasonShown));
+                                why.getContentDescription().toString().contains(reasonShown));
                         assertEquals(name + ": a query occurrence has no fragment-rule section", View.GONE, dialog.findViewById(R.id.explain_site_group).getVisibility());
                         final View root = dialog.getWindow().getDecorView();
                         final int w = PROFILES[profile][0] * 2, h = PROFILES[profile][1] * 2;
@@ -362,10 +362,12 @@ public final class ActualCleaningHostTest {
                     new Intent(application, PurlActivity.class).putExtra(ViewUtils.URL_TO_PROCESS, CLEAN)).setup();
             try {
                 final PurlActivity activity = controller.get();
-                final var rows = (ViewGroup) activity.findViewById(R.id.dynamicLayout);
                 final String before = ((TextView) activity.findViewById(R.id.base_url)).getText().toString();
-                CleaningTestRows.reveal(activity, 3).findViewById(R.id.parameter_why).performClick();      // dop_ab_variant: a fragment occurrence
+                final View reason = CleaningTestRows.reveal(activity, 3).findViewById(R.id.cleaning_parameter_explanation);
+                assertTrue(skin.toString(), reason.performClick());
                 final var dialog = ShadowDialog.getLatestDialog();
+                assertNotNull(skin.toString(), dialog);
+                assertTrue(skin.toString(), dialog.isShowing());
                 assertEquals(skin.toString(), View.VISIBLE, dialog.findViewById(R.id.explain_site_group).getVisibility());
                 assertTrue(skin + ": the real URL host is named", String.valueOf(((TextView) dialog.findViewById(R.id.explain_site)).getText()).contains("www.novinky.cz"));
                 assertEquals(skin.toString(), "dop_ab_variant = 0", String.valueOf(((TextView) dialog.findViewById(R.id.explain_pair)).getText()));
@@ -397,7 +399,6 @@ public final class ActualCleaningHostTest {
             try {
                 final PurlActivity activity = controller.get();
                 final var shadow = Shadows.shadowOf(activity);
-                final var rows = (ViewGroup) activity.findViewById(R.id.dynamicLayout);
                 assertEquals(skin + ": three query + two fragment occurrences + no notice", 5, CleaningTestRows.childCountAfterTraversal(activity));
                 final String initial = ((TextView) activity.findViewById(R.id.base_url)).getText().toString();
                 assertEquals(skin.toString(), "https://www.novinky.cz/clanek/domaci-xyz-40412345", initial);
@@ -426,23 +427,17 @@ public final class ActualCleaningHostTest {
                 assertEquals(skin.toString(), AddressBookDetailActivity.class.getName(), save.getComponent().getClassName());
                 assertEquals(skin.toString(), expected, save.getStringExtra(AddressBookDetailActivity.EDIT_URL_DETAIL));
 
-                // Open: Clear opens with the global route; Zorro asks per visit and starts ExplicitVisitActivity only after confirmation.
-                activity.findViewById(R.id.action_preview).performClick();
-                if (skin == Appearance.Skin.ZORRO) {
-                    assertNull(skin + ": Zorro Open asks first", shadow.getNextStartedActivity());
-                    final var dialog = ShadowDialog.getLatestDialog();
-                    assertTrue(skin.toString(), dialog.isShowing());
-                    dialog.findViewById(R.id.route_choice_tor).performClick();
-                    dialog.findViewById(R.id.route_sheet_confirm).performClick();
+                for (int id : new int[]{R.id.action_preview, R.id.clean_open_tor}) {
+                    assertTrue(skin.toString(), activity.findViewById(id).performClick());
                     final Intent open = shadow.getNextStartedActivity();
+                    assertNotNull(skin.toString(), open);
                     assertEquals(skin.toString(), ExplicitVisitActivity.class.getName(), open.getComponent().getClassName());
                     assertEquals(skin.toString(), expected, open.getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
-                    assertTrue(skin + ": the one-visit Tor choice is carried", open.getBooleanExtra(ExplicitVisitActivity.WITH_TOR, false));
-                    assertFalse(skin + ": a per-visit choice never rewrites the global preference", SharedPreferencesUtils.isAppUseTor(application));
-                } else {
-                    final Intent open = shadow.getNextStartedActivity();
-                    assertEquals(skin.toString(), WebActivity.class.getName(), open.getComponent().getClassName());
-                    assertEquals(skin.toString(), expected, open.getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
+                    assertTrue(skin.toString(), open.hasExtra(ExplicitVisitActivity.WITH_TOR));
+                    assertEquals(skin + ": per-visit route", id == R.id.clean_open_tor,
+                            open.getBooleanExtra(ExplicitVisitActivity.WITH_TOR, false));
+                    assertFalse(skin + ": saved Tor preference", SharedPreferencesUtils.isAppUseTor(application));
+                    assertNull(skin + ": one viewer launch", shadow.getNextStartedActivity());
                 }
 
                 // Share: an ACTION_SEND chooser with the exact text; a shared (external) entry then finishes.

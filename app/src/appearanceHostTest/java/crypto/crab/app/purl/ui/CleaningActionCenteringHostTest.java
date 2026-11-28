@@ -34,42 +34,44 @@ public final class CleaningActionCenteringHostTest {
             try{
                 var a=owner.get();ActualCleaningCycle5HostTest.layout(a,profile,3);
                 String cell=skin+"-"+locale+"-"+ActualCleaningHostTest.PROFILES[profile][0]+"-"+(large?200:100);
-                ArrayList<View> actions=new ArrayList<>();
-                for(int[] ids:new int[][]{{R.id.action_share,R.id.action_share_round},{R.id.action_copy,R.id.action_copy_round},{R.id.action_save,R.id.action_save_round}}){
-                    View v=a.findViewById(ids[1]);if(v==null||!v.isShown())v=a.findViewById(ids[0]);
-                    assertNotNull(cell,v);assertTrue(cell,v.isShown());assertTrue(cell+" target width",v.getWidth()>=96);assertTrue(cell+" target height",v.getHeight()>=96);actions.add(v);
-                }
-                if(skin==Appearance.Skin.CLEAR){
-                    actions.add(a.findViewById(R.id.editor_route));actions.add(a.findViewById(R.id.action_preview));
-                    for(int id:new int[]{R.id.cleaning_open_heading,R.id.route_scope_note}){
-                        var text=(android.widget.TextView)a.findViewById(id);var layout=text.getLayout();assertNotNull(cell,layout);
-                        for(int line=0;line<layout.getLineCount();line++){
-                            if(profile!=3)assertEquals(cell+" Open copy line centred",layout.getWidth()/2f,(layout.getLineLeft(line)+layout.getLineRight(line))/2f,1.1f);
-                            else assertEquals(cell+" wide Open copy retains start alignment",0f,layout.getLineLeft(line),1f);
-                        }
-                    }
-                }
-                if(skin==Appearance.Skin.ZORRO&&profile!=3){
-                    View open=a.findViewById(R.id.action_preview);assertTrue(cell,open.isShown());actions.add(open);
-                    for(View v:actions){View icon=((ViewGroup)v).getChildAt(0);assertEquals(cell+" visible icon centred in its action",v.getWidth()/2f,icon.getLeft()+icon.getWidth()/2f,1f);}
-                }
-                if(profile!=3){
-                    ArrayList<ArrayList<View>> rows=new ArrayList<>();
-                    for(View v:actions){ArrayList<View> row=null;
-                        for(var r:rows){View first=r.get(0);if(first.getParent()==v.getParent()&&Math.min(first.getBottom(),v.getBottom())>Math.max(first.getTop(),v.getTop())){row=r;break;}}
-                        if(row==null){row=new ArrayList<>();rows.add(row);}row.add(v);
-                    }
-                    for(var row:rows){ViewGroup parent=(ViewGroup)row.get(0).getParent();int left=Integer.MAX_VALUE,right=0;
-                        for(View v:row){left=Math.min(left,v.getLeft());right=Math.max(right,v.getRight());}
-                        float centre=parent.getPaddingLeft()+(parent.getWidth()-parent.getPaddingLeft()-parent.getPaddingRight())/2f;
-                        assertEquals(cell+" each wrapped action row is centred",centre,(left+right)/2f,4.1f);
-                    }
-                }else if(skin==Appearance.Skin.CLEAR){
-                    int left=actions.stream().mapToInt(View::getLeft).min().orElseThrow();
-                    assertEquals(cell+" wide layout retains its start alignment",((ViewGroup)actions.get(0).getParent()).getPaddingLeft(),left,1);
-                }
+                final boolean zorro = skin == Appearance.Skin.ZORRO;
+                final ViewGroup result = a.findViewById(zorro ? R.id.clean_dock_grid : R.id.cleaning_primary_actions_flow);
+                assertActionRows(cell + " result", result, zorro,
+                        zorro ? new int[]{R.id.action_copy, R.id.action_share, R.id.action_save}
+                                : new int[]{R.id.action_share, R.id.action_copy, R.id.action_save});
+                assertActionRows(cell + " Visit", a.findViewById(R.id.cleaning_open_actions_flow), false,
+                        new int[]{R.id.action_preview, R.id.clean_open_tor, R.id.clean_open_nym, R.id.action_open_link});
                 if(profile!=3&&(locale.equals("en")||locale.equals("ru"))){assertTrue(OUT.isDirectory()||OUT.mkdirs());ActualCleaningHostTest.capture(a,a.findViewById(android.R.id.content),profile,new File(OUT,cell+".png"));}
             }finally{owner.pause().stop().destroy();}
         }
+    }
+
+    private static void assertActionRows(String cell, ViewGroup group, boolean dock, int[] ids) {
+        assertNotNull(cell, group);
+        assertEquals(cell, ids.length, group.getChildCount());
+        final int target = Math.round(group.getResources().getDisplayMetrics().density * 48);
+        final float centre = (group.getPaddingLeft() + group.getWidth() - group.getPaddingRight()) / 2f;
+        final ArrayList<View> row = new ArrayList<>();
+        for (int index = 0; index < ids.length; index++) {
+            final View action = group.getChildAt(index);
+            assertEquals(cell, ids[index], action.getId());
+            assertTrue(cell, action.isShown() && action.getWidth() >= target && action.getHeight() >= target);
+            if (dock) {
+                final View icon = ((ViewGroup) action).getChildAt(0);
+                assertEquals(cell + " dock icon centred", action.getWidth() / 2f,
+                        icon.getLeft() + icon.getWidth() / 2f, 1f);
+            }
+            if (!row.isEmpty() && action.getTop() != row.get(0).getTop()) {
+                assertCentredRow(cell, row, centre);
+                row.clear();
+            }
+            row.add(action);
+        }
+        assertCentredRow(cell, row, centre);
+    }
+
+    private static void assertCentredRow(String cell, ArrayList<View> row, float centre) {
+        assertEquals(cell + " action row centred", centre,
+                (row.get(0).getLeft() + row.get(row.size() - 1).getRight()) / 2f, 2f);
     }
 }

@@ -2,7 +2,9 @@ package crypto.crab.app.purl.ui;
 
 import android.app.Application;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.TextView;
 import androidx.test.core.app.ApplicationProvider;
 import crypto.crab.app.purl.R;
@@ -35,13 +37,14 @@ public final class CleaningOwnerCorrectionsHostTest {
                     assertEquals(url.contains("utm_source"), marked);
                     assertEquals(marked ? View.VISIBLE : View.GONE, activity.findViewById(R.id.original_removed_note).getVisibility());
                     if (marked) {
-                        assertTrue(activity.findViewById(R.id.parameter_name_add).performClick());
+                        assertTrue(CleaningTestRows.prepare(activity, 0).findViewById(R.id.parameter_name_add).performClick());
                         assertEquals("Keeping the only parameter removes the removal note", View.GONE, activity.findViewById(R.id.original_removed_note).getVisibility());
                     }
                     if (skin == Appearance.Skin.ZORRO && locale.equals("ru") && profile == 3) {
-                        View panel = activity.findViewById(R.id.route_inline);
-                        assertNotNull(panel);
-                        assertTrue("Save needs a verb", containsName(panel, "Добавить в адресную книгу"));
+                        final View save = activity.findViewById(R.id.action_save);
+                        final View dock = activity.findViewById(R.id.clean_dock_grid);
+                        assertSame(dock, save.getParent());
+                        assertEquals(activity.getString(R.string.design_save), save.getContentDescription());
                     }
                 } finally { owner.pause().stop().destroy(); org.robolectric.shadows.ShadowDialog.reset(); }
             }
@@ -52,12 +55,28 @@ public final class CleaningOwnerCorrectionsHostTest {
         var owner=Robolectric.buildActivity(PurlActivity.class,new Intent(app,PurlActivity.class).putExtra(ViewUtils.URL_TO_PROCESS,"https://example.com/path")).setup();
         try {
             PurlActivity activity=owner.get();
-            android.widget.GridLayout dock=activity.findViewById(R.id.clean_dock_grid);
-            assertEquals("130% does not force a grid when words fit",4,dock.getColumnCount());
+            ActualCleaningCycle5HostTest.layout(activity, 6, 3);
+            final ViewGroup dock = activity.findViewById(R.id.clean_dock_grid);
+            final int[] ids = {R.id.action_copy, R.id.action_share, R.id.action_save};
+            assertEquals("Three result actions", ids.length, dock.getChildCount());
+            final int top = dock.getChildAt(0).getTop();
+            final int minimum = Math.round(48 * activity.getResources().getDisplayMetrics().density);
+            for (int index = 0; index < ids.length; index++) {
+                final ViewGroup action = activity.findViewById(ids[index]);
+                assertSame(action, dock.getChildAt(index));
+                assertEquals("130% uses one row when all labels fit", top, action.getTop());
+                assertTrue(action.isShown() && action.getWidth() >= minimum && action.getHeight() >= minimum);
+                final TextView label = (TextView) action.getChildAt(1);
+                assertTrue(label.isShown());
+                assertEquals(1, label.getLayout().getLineCount());
+                assertEquals(0, label.getLayout().getEllipsisCount(0));
+                assertEquals(label.getText().length(), label.getLayout().getLineEnd(0));
+            }
             ((android.widget.EditText)activity.findViewById(R.id.base_url)).setText("");
             assertEquals(View.GONE,activity.findViewById(R.id.clean_dock).getVisibility());
             ((android.widget.EditText)activity.findViewById(R.id.base_url)).setText("https://example.com/restored");
             assertEquals(View.VISIBLE,activity.findViewById(R.id.clean_dock).getVisibility());
+            for (int id : ids) assertTrue(activity.findViewById(id).isShown());
         } finally {owner.pause().stop().destroy();}
     }
     @Test public void clearResultHasOneVisibleLabelAndRemainsEditable() {
@@ -83,20 +102,33 @@ public final class CleaningOwnerCorrectionsHostTest {
         ActualCleaningHostTest.select(app,"ru",4,Appearance.Skin.CLEAR,Appearance.Mode.LIGHT);
         var owner=Robolectric.buildActivity(PurlActivity.class,new Intent(app,PurlActivity.class).putExtra(ViewUtils.URL_TO_PROCESS,"https://example.com/?utm_source=test")).setup();
         try {
-            var activity=owner.get(); View why=activity.findViewById(R.id.parameter_why),toggle=activity.findViewById(R.id.parameter_name_add);
-            android.widget.LinearLayout row=(android.widget.LinearLayout)((View)activity.findViewById(R.id.parameter_name).getParent()).getParent();float d=activity.getResources().getDisplayMetrics().density;
-            for(int width:new int[]{360,800,360}) {
-                for(int pass=0;pass<3;pass++){row.measure(View.MeasureSpec.makeMeasureSpec(Math.round(width*d),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(4000,View.MeasureSpec.AT_MOST));row.layout(0,0,row.getMeasuredWidth(),row.getMeasuredHeight());}
-                assertEquals(width==800?android.widget.LinearLayout.HORIZONTAL:android.widget.LinearLayout.VERTICAL,row.getOrientation());
-                assertSame(why,activity.findViewById(R.id.parameter_why));assertSame(toggle,activity.findViewById(R.id.parameter_name_add));
+            final PurlActivity activity = owner.get();
+            final View row = CleaningTestRows.prepare(activity, 0);
+            final View explanation = row.findViewById(R.id.cleaning_parameter_explanation);
+            final View toggle = row.findViewById(R.id.parameter_name_add);
+            final ViewGroup card = row.findViewById(R.id.cleaning_parameter_row);
+            final float density = activity.getResources().getDisplayMetrics().density;
+            for (int width : new int[]{360, 800, 360}) {
+                card.measure(View.MeasureSpec.makeMeasureSpec(Math.round(width * density), View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                card.layout(0, 0, card.getMeasuredWidth(), card.getMeasuredHeight());
+                final Rect reasonBounds = boundsIn(card, explanation);
+                final Rect toggleBounds = boundsIn(card, toggle);
+                final Rect cardBounds = new Rect(0, 0, card.getWidth(), card.getHeight());
+                assertTrue(cardBounds.contains(reasonBounds));
+                assertTrue(cardBounds.contains(toggleBounds));
+                assertFalse(Rect.intersects(reasonBounds, toggleBounds));
+                assertSame(explanation, card.findViewById(R.id.cleaning_parameter_explanation));
+                assertSame(toggle, card.findViewById(R.id.parameter_name_add));
             }
             assertTrue(toggle.performClick());
-            assertEquals(View.GONE,activity.findViewById(R.id.original_removed_note).getVisibility());
-        }finally{owner.pause().stop().destroy();}
+            assertEquals(View.GONE, activity.findViewById(R.id.original_removed_note).getVisibility());
+        } finally { owner.pause().stop().destroy(); }
     }
-    private static boolean containsName(View view, String name) {
-        if (name.contentEquals(view.getContentDescription() == null ? "" : view.getContentDescription())) return true;
-        if (view instanceof android.view.ViewGroup group) for (int i=0;i<group.getChildCount();i++) if (containsName(group.getChildAt(i), name)) return true;
-        return false;
+
+    private static Rect boundsIn(ViewGroup parent, View child) {
+        final Rect bounds = new Rect(0, 0, child.getWidth(), child.getHeight());
+        parent.offsetDescendantRectToMyCoords(child, bounds);
+        return bounds;
     }
 }

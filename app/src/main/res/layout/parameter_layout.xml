@@ -1,17 +1,16 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-  <View android:id="@+id/cleaning_row_rule" style="@style/B.Divider" android:layout_marginStart="16dp" />
-  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="8dp" android:paddingTop="12dp" android:paddingBottom="12dp">
-
-  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1">
-    <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content">
-      <TextView android:id="@+id/cleaning_parameter_state" style="@style/B.Pill" android:text="@string/cleaning_dropped" android:backgroundTint="@color/b_surface_container" android:textColor="@color/b_on_bg" android:drawableTint="@color/b_on_bg" android:drawableStart="@drawable/b_ic_remove_circle_s" android:minHeight="28dp" android:textSize="13sp" />
-      <TextView android:id="@+id/cleaning_parameter_label" style="@style/B.Text.Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" />
-      <androidx.constraintlayout.helper.widget.Flow android:layout_width="0dp" android:layout_height="wrap_content" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" app:constraint_referenced_ids="cleaning_parameter_state,cleaning_parameter_label" app:flow_wrapMode="chain" app:flow_horizontalStyle="packed" app:flow_horizontalBias="0" app:flow_firstHorizontalStyle="packed" app:flow_firstHorizontalBias="0" app:flow_lastHorizontalStyle="packed" app:flow_lastHorizontalBias="0" app:flow_verticalAlign="center" app:flow_horizontalGap="8dp" app:flow_verticalGap="8dp" />
-    </androidx.constraintlayout.widget.ConstraintLayout>
-    <crypto.crab.app.purl.ui.UrlTextView style="@style/B.Text.Mono" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:layout_marginTop="6dp" android:textStyle="bold" android:textColor="@color/b_on_surface_variant" android:id="@+id/parameter_name" />
-    <TextView style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:id="@+id/cleaning_parameter_explanation" />
-  </LinearLayout>
-  <ImageButton style="@style/B.IconBtn" android:src="@drawable/b_ic_info" app:tint="@color/b_on_surface_variant" android:contentDescription="@string/design_why_parameter" android:id="@+id/parameter_why" />
-  <com.google.android.material.materialswitch.MaterialSwitch style="@style/B.Switch" android:layout_width="wrap_content" android:layout_height="wrap_content" android:checked="false" android:id="@+id/parameter_name_add" />
-  </LinearLayout>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:id="@+id/cleaning_parameter_row" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="12dp" android:paddingBottom="10dp" android:layout_marginBottom="12dp" android:background="@drawable/b_clean_dropped">
+  <View android:id="@+id/cleaning_row_rule" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
+  <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:id="@+id/cleaning_parameter_state_group" android:layout_marginEnd="8dp" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toStartOf="@id/parameter_name_add" app:layout_constraintTop_toTopOf="parent">
+      <LinearLayout android:id="@+id/cleaning_parameter_stamp" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <ImageView android:id="@+id/cleaning_parameter_stamp_icon" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
+        <TextView android:id="@+id/cleaning_parameter_state" style="@style/B.Text.Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cleaning_dropped" android:textColor="?attr/purlCleanDroppedText" android:textSize="14sp" android:textStyle="bold" />
+      </LinearLayout>
+      <TextView android:id="@+id/cleaning_parameter_label" style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textColor="?attr/purlMuted" android:textSize="13sp" android:layout_marginTop="6dp" />
+    </LinearLayout>
+    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/parameter_name_add" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:minWidth="48dp" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" android:checked="false" style="@style/B.Switch" />
+  </androidx.constraintlayout.widget.ConstraintLayout>
+  <crypto.crab.app.purl.ui.UrlTextView style="@style/B.Text.Mono" android:id="@+id/parameter_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textSize="14sp" android:textColor="?attr/purlText" android:textStyle="bold" />
+  <TextView android:id="@+id/cleaning_parameter_explanation" style="@style/B.Text.Secondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textColor="?attr/purlPrimary" android:minHeight="48dp" android:gravity="center_vertical" android:textSize="13sp" android:textStyle="bold" android:clickable="true" android:focusable="true" android:drawableEnd="@drawable/b_ic_chevron_right" android:drawableTint="?attr/purlPrimary" android:background="?attr/selectableItemBackground" />
+  <ImageButton android:id="@+id/parameter_why" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
 </LinearLayout>

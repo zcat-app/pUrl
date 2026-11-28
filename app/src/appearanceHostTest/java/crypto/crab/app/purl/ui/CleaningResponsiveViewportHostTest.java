@@ -3,8 +3,12 @@ package crypto.crab.app.purl.ui;
 import android.app.Application;
 import android.content.Intent;
 import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
+import android.widget.CompoundButton;
 import android.widget.TextView;
+import androidx.core.graphics.ColorUtils;
+import androidx.core.view.ViewCompat;
 import androidx.test.core.app.ApplicationProvider;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.utils.Appearance;
@@ -56,18 +60,50 @@ public final class CleaningResponsiveViewportHostTest {
    }finally{owner.pause().stop().destroy();}
   }
  }
- @Test public void zorroParameterStatesRemainExplicitAndReadable(){
-  Application app=ApplicationProvider.getApplicationContext();
-  for(Appearance.Mode mode:new Appearance.Mode[]{Appearance.Mode.LIGHT,Appearance.Mode.DARK}){
-   ActualCleaningHostTest.select(app,"es",0,Appearance.Skin.ZORRO,mode);var owner=Robolectric.buildActivity(PurlActivity.class,new Intent(app,PurlActivity.class).putExtra(ViewUtils.URL_TO_PROCESS,"https://example.invalid/?utm_source=x")).setup();
-   try{PurlActivity a=owner.get();View content=a.findViewById(android.R.id.content);ActualCleaningHostTest.layoutContent(content,0);View row=CleaningTestRows.prepare(a,0);ActualCleaningHostTest.layoutContent(content,0);
-    TextView state=row.findViewById(R.id.cleaning_parameter_state);TextView reason=row.findViewById(R.id.cleaning_parameter_explanation);View action=row.findViewById(R.id.parameter_name_add);View label=row.findViewById(R.id.cleaning_parameter_stamp);
-    assertNull("status is not a button-shaped badge",label.getBackground());assertEquals(a.getString(R.string.cleaning_dropped),state.getText().toString());assertEquals(a.getString(R.string.design_keep),((TextView)action).getText().toString());assertEquals(a.getString(R.string.cleaning_dropped),String.valueOf(androidx.core.view.ViewCompat.getStateDescription(action)));
-    for(int bg:new int[]{R.color.e_parameter_dropped_background,R.color.e_parameter_kept_background}){int color=a.getColor(bg);assertTrue("reason contrast "+mode,androidx.core.graphics.ColorUtils.calculateContrast(a.getColor(R.color.e_ink_soft),color)>=7);assertTrue("main text contrast "+mode,androidx.core.graphics.ColorUtils.calculateContrast(a.getColor(R.color.e_ink),color)>=7);}
-    assertTrue("dropped status contrast",androidx.core.graphics.ColorUtils.calculateContrast(a.getColor(R.color.e_parameter_dropped_status),a.getColor(R.color.e_parameter_dropped_background))>=7);
-    assertTrue("kept status contrast",androidx.core.graphics.ColorUtils.calculateContrast(a.getColor(R.color.e_parameter_kept_status),a.getColor(R.color.e_parameter_kept_background))>=7);
-    assertTrue("explanation retained",reason.getText().length()>0);assertTrue("keep action",action.performClick());assertEquals(a.getString(R.string.cleaning_kept),state.getText().toString());assertEquals(a.getString(R.string.design_drop),((TextView)action).getText().toString());assertEquals(a.getString(R.string.cleaning_kept),String.valueOf(androidx.core.view.ViewCompat.getStateDescription(action)));assertTrue("drop action",action.performClick());assertEquals(a.getString(R.string.cleaning_dropped),state.getText().toString());
-   }finally{owner.pause().stop().destroy();}
+ @Test public void zorroParameterStatesRemainExplicitAndReadable() {
+  final Application app = ApplicationProvider.getApplicationContext();
+  for (Appearance.Mode mode : new Appearance.Mode[]{Appearance.Mode.LIGHT, Appearance.Mode.DARK}) {
+   ActualCleaningHostTest.select(app, "es", 0, Appearance.Skin.ZORRO, mode);
+   final var owner = Robolectric.buildActivity(PurlActivity.class, new Intent(app, PurlActivity.class)
+           .putExtra(ViewUtils.URL_TO_PROCESS, "https://example.invalid/?utm_source=x")).setup();
+   try {
+    final PurlActivity activity = owner.get();
+    final View content = activity.findViewById(android.R.id.content);
+    ActualCleaningHostTest.layoutContent(content, 0);
+    final View row = CleaningTestRows.prepare(activity, 0);
+    ActualCleaningHostTest.layoutContent(content, 0);
+    final CompoundButton action = row.findViewById(R.id.parameter_name_add);
+    assertNull(row.findViewById(R.id.cleaning_parameter_stamp).getBackground());
+    assertZorroParameterState(activity, row, action, mode, false);
+    assertTrue(action.performClick());
+    assertZorroParameterState(activity, row, action, mode, true);
+    assertTrue(action.performClick());
+    assertZorroParameterState(activity, row, action, mode, false);
+   } finally {
+    owner.pause().stop().destroy();
+   }
+  }
+ }
+
+ private static void assertZorroParameterState(PurlActivity activity, View row, CompoundButton action,
+                                                Appearance.Mode mode, boolean kept) {
+  final String cell = mode + " kept=" + kept;
+  final TextView state = row.findViewById(R.id.cleaning_parameter_state);
+  final TextView reason = row.findViewById(R.id.cleaning_parameter_explanation);
+  final TextView name = row.findViewById(R.id.parameter_name);
+  final String expected = activity.getString(kept ? R.string.cleaning_kept : R.string.cleaning_dropped);
+  assertEquals(cell, expected, state.getText().toString());
+  assertEquals(cell, expected, ViewCompat.getStateDescription(action));
+  assertEquals(cell, kept, action.isChecked());
+  assertTrue(cell, action.isShown() && action.isEnabled());
+  assertEquals(cell, activity.getString(kept ? R.string.cleaning_drop_parameter : R.string.cleaning_keep_parameter,
+          1, 1, activity.getString(R.string.cleaning_query), "utm_source"), action.getContentDescription());
+  assertEquals(cell, kept ? "https://example.invalid/?utm_source=x" : "https://example.invalid/",
+          activity.<TextView>findViewById(R.id.base_url).getText().toString());
+  assertTrue(cell, reason.getText().length() > 0);
+  final int fill = ((GradientDrawable) row.getBackground()).getColor().getDefaultColor();
+  for (TextView text : new TextView[]{reason, name, state}) {
+   assertTrue(cell + " contrast for " + text.getText(), ColorUtils.calculateContrast(text.getCurrentTextColor(), fill) >= 7);
   }
  }
 

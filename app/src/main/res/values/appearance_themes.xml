@@ -39,6 +39,12 @@
     <item name="alertDialogTheme">@style/B.Dialog</item>
     <item name="android:dialogTheme">@style/Purl.PlainDialog</item>
     <item name="materialButtonStyle">@style/B.Btn.Filled</item>
+    <item name="purlCleanSection">#F0F2F8</item>
+    <item name="purlCleanOutline">#9DA4B4</item>
+    <item name="purlCleanKept">#EEF6EF</item>
+    <item name="purlCleanDropped">#FFF1EF</item>
+    <item name="purlCleanKeptText">#205D38</item>
+    <item name="purlCleanDroppedText">#8A302B</item>
   </style>
   <style name="Theme.PUrl.Clear.Dark" parent="B.Theme.PurlDesign">
     <item name="purlBackground">#121316</item>
@@ -80,6 +86,12 @@
     <item name="alertDialogTheme">@style/B.Dialog</item>
     <item name="android:dialogTheme">@style/Purl.PlainDialog</item>
     <item name="materialButtonStyle">@style/B.Btn.Filled</item>
+    <item name="purlCleanSection">#242835</item>
+    <item name="purlCleanOutline">#8B91A0</item>
+    <item name="purlCleanKept">#1F3026</item>
+    <item name="purlCleanDropped">#352325</item>
+    <item name="purlCleanKeptText">#B3DDBB</item>
+    <item name="purlCleanDroppedText">#FFB8B1</item>
   </style>
   <style name="Theme.PUrl.Zorro.Light" parent="E.Theme.PurlDesign">
     <item name="purlBackground">#F6EEDC</item>
@@ -121,6 +133,12 @@
     <item name="alertDialogTheme">@style/E.Dialog</item>
     <item name="android:dialogTheme">@style/Purl.PlainDialog</item>
     <item name="materialButtonStyle">@style/E.Widget.Purl.Button</item>
+    <item name="purlCleanSection">#EEE3CA</item>
+    <item name="purlCleanOutline">#7C6A50</item>
+    <item name="purlCleanKept">#E9F1E6</item>
+    <item name="purlCleanDropped">#F9E7E3</item>
+    <item name="purlCleanKeptText">#285A31</item>
+    <item name="purlCleanDroppedText">#7D2927</item>
   </style>
   <style name="Theme.PUrl.Zorro.Dark" parent="E.Theme.PurlDesign">
     <item name="purlBackground">#141012</item>
@@ -162,5 +180,11 @@
     <item name="alertDialogTheme">@style/E.Dialog</item>
     <item name="android:dialogTheme">@style/Purl.PlainDialog</item>
     <item name="materialButtonStyle">@style/E.Widget.Purl.Button</item>
+    <item name="purlCleanSection">#281F21</item>
+    <item name="purlCleanOutline">#B8AA8D</item>
+    <item name="purlCleanKept">#202E27</item>
+    <item name="purlCleanDropped">#332326</item>
+    <item name="purlCleanKeptText">#B3DDBB</item>
+    <item name="purlCleanDroppedText">#FFB8B1</item>
   </style>
 </resources>

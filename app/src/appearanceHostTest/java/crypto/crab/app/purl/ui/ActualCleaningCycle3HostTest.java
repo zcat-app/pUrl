@@ -278,18 +278,22 @@ public final class ActualCleaningCycle3HostTest {
                     final PurlActivity activity = controller.get();
                     final String display = activity.getString(CleaningRuleNames.of(rule));
                     final String where = skin + " " + locale + " " + rule.name();
-                    final var rows = (ViewGroup) activity.findViewById(R.id.dynamicLayout);
                     assertEquals(where, 3, CleaningTestRows.childCountAfterTraversal(activity));
-                    final String kept = String.valueOf(((TextView) CleaningTestRows.existing(activity, 0).findViewById(R.id.cleaning_parameter_explanation)).getText());
-                    final String later = String.valueOf(((TextView) CleaningTestRows.existing(activity, 1).findViewById(R.id.cleaning_parameter_explanation)).getText());
+                    final View keptAction = CleaningTestRows.existing(activity, 0).findViewById(R.id.cleaning_parameter_explanation);
+                    final View laterAction = CleaningTestRows.existing(activity, 1).findViewById(R.id.cleaning_parameter_explanation);
+                    final String kept = keptAction.getContentDescription().toString();
+                    final String later = laterAction.getContentDescription().toString();
                     assertTrue(where + " kept row names the site: " + kept, kept.contains(display));
                     assertTrue(where + " later row names the site: " + later, later.contains(display));
                     assertNoInternalName(where + " kept row", kept, display);
                     assertNoInternalName(where + " later row", later, display);
-                    final String plain = String.valueOf(((TextView) CleaningTestRows.existing(activity, 2).findViewById(R.id.cleaning_parameter_explanation)).getText());
+                    final String plain = CleaningTestRows.existing(activity, 2)
+                            .findViewById(R.id.cleaning_parameter_explanation).getContentDescription().toString();
                     assertFalse(where + ": an unrelated parameter is not credited to the rule", plain.contains(display));
-                    CleaningTestRows.reveal(activity, 0).findViewById(R.id.parameter_why).performClick();
+                    assertTrue(where, CleaningTestRows.reveal(activity, 0).findViewById(R.id.cleaning_parameter_explanation).performClick());
                     final var dialog = ShadowDialog.getLatestDialog();
+                    assertNotNull(where, dialog);
+                    assertTrue(where, dialog.isShowing());
                     final String why = String.valueOf(((TextView) dialog.findViewById(R.id.explain_why)).getText());
                     final String keeps = String.valueOf(((TextView) dialog.findViewById(R.id.explain_keeps)).getText());
                     assertTrue(where + " sheet reason names the site: " + why, why.contains(display));
@@ -387,18 +391,25 @@ public final class ActualCleaningCycle3HostTest {
             final var controller = launch(application, ViewUtils.URL_TO_PROCESS, CLEAN);
             try {
                 final PurlActivity activity = controller.get();
-                final var rows = (ViewGroup) activity.findViewById(R.id.dynamicLayout);
-                for (int i = 0; i < 5; i++) {
+                final String[] keys = {"utm_source", "page", "utm_source", "dop_ab_variant", "source"};
+                for (int i = 0; i < keys.length; i++) {
                     CleaningTestRows.prepare(activity, i); // explicit setup before passive node observations
                     final View item = CleaningTestRows.existing(activity, i);
                     final View row = item.findViewById(R.id.cleaning_parameter_row);
-                    final String why = String.valueOf(item.findViewById(R.id.parameter_why).getContentDescription());
                     assertNull(locale + " row " + i + ": no description replaces the row's contents", row.getContentDescription());
-                    final AccessibilityNodeInfo node = row.createAccessibilityNodeInfo();
-                    assertTrue(node.isClickable() && node.isFocusable());
-                    CharSequence label = null;
-                    for (var action : node.getActionList()) if (action.getId() == AccessibilityNodeInfo.ACTION_CLICK) label = action.getLabel();
-                    assertEquals(locale + " row " + i + ": the click action is named by occurrence, location and name", why, String.valueOf(label));
+                    final View reason = item.findViewById(R.id.cleaning_parameter_explanation);
+                    final String location = activity.getString(i < 3 ? R.string.cleaning_query : R.string.cleaning_fragment);
+                    final String why = activity.getString(R.string.cleaning_explain_parameter, i + 1, keys.length, location, keys[i]);
+                    final AccessibilityNodeInfo node = reason.createAccessibilityNodeInfo();
+                    try {
+                        assertTrue(node.isClickable() && node.isFocusable());
+                        final var clicks = node.getActionList().stream()
+                                .filter(action -> action.getId() == AccessibilityNodeInfo.ACTION_CLICK).toList();
+                        assertEquals(1, clicks.size());
+                        assertEquals(locale + " row " + i + ": named explanation action", why, clicks.get(0).getLabel());
+                    } finally {
+                        node.recycle();
+                    }
                     // value, state, reason/occurrence and the independent Keep/Drop action all stay readable nodes
                     for (int id : new int[]{R.id.parameter_name, R.id.cleaning_parameter_state, R.id.cleaning_parameter_label, R.id.cleaning_parameter_explanation}) {
                         final TextView text = item.findViewById(id);
@@ -456,7 +467,7 @@ public final class ActualCleaningCycle3HostTest {
         return null;
     }
 
-    @Test public void clearLegendNeverMasksTheOutlineCornerAndIconsStayCentredOnTheFirstLine() throws Exception {
+    @Test public void clearEntryLegendAndResultLabelKeepTheFieldReadable() {
         final Application application = ApplicationProvider.getApplicationContext();
         for (String locale : LOCALES) for (int profile : new int[]{0, 1, 2}) {
             for (boolean entry : new boolean[]{true, false}) {
@@ -470,14 +481,31 @@ public final class ActualCleaningCycle3HostTest {
                     ActualCleaningHostTest.layoutContent(content, profile);
                     ActualCleaningHostTest.layoutContent(content, profile);
                     final String cell = locale + " p" + profile + (entry ? " entry" : " result");
-                    final View legend = activity.findViewById(entry ? R.id.entry_legend : R.id.cleaning_output_legend);
+                    if (!entry) {
+                        final TextView label = activity.findViewById(R.id.cleaning_output_label);
+                        final EditText field = activity.findViewById(R.id.base_url);
+                        assertTrue(cell, label.isShown() && field.isShown());
+                        assertEquals(cell, field.getId(), label.getLabelFor());
+                        assertEquals(cell, activity.getString(R.string.feedback_output_label), label.getText().toString());
+                        assertFalse(cell, activity.findViewById(R.id.cleaning_output_legend).isShown());
+                        ActualCleaningHostTest.assertNoMidWordBreak(cell, "result label", label);
+                        final int[] labelPosition = new int[2];
+                        final int[] fieldPosition = new int[2];
+                        label.getLocationInWindow(labelPosition);
+                        field.getLocationInWindow(fieldPosition);
+                        assertTrue(cell, labelPosition[1] + label.getHeight() <= fieldPosition[1]);
+                        assertTrue(cell, activity.findViewById(R.id.cleaning_error_text).isShown());
+                        assertNull(cell, Shadows.shadowOf(activity).getNextStartedActivity());
+                        continue;
+                    }
+                    final View legend = activity.findViewById(R.id.entry_legend);
                     final View frame = (View) legend.getParent();
                     final float density = activity.getResources().getDisplayMetrics().density;
                     assertTrue(cell + ": the legend stops short of the far corner (" + legend.getRight() + " of " + frame.getWidth() + ")",
                             legend.getRight() <= frame.getWidth() - 40 * density + 1);
-                    final EditText field = activity.findViewById(entry ? R.id.original_url : R.id.base_url);
+                    final EditText field = activity.findViewById(R.id.original_url);
                     final float lineCentre = field.getTop() + field.getPaddingTop() + field.getLineHeight() / 2f;
-                    for (int id : entry ? new int[]{R.id.entry_link_icon, R.id.entry_error_icon} : new int[]{R.id.cleaning_error_icon}) {
+                    for (int id : new int[]{R.id.entry_link_icon, R.id.entry_error_icon}) {
                         final View icon = activity.findViewById(id);
                         assertEquals(cell + ": icon " + id + " centred on the first text line", lineCentre, icon.getTop() + icon.getHeight() / 2f, 3 * density);
                     }
@@ -496,29 +524,20 @@ public final class ActualCleaningCycle3HostTest {
             final var controller = launch(application, ViewUtils.URL_TO_PROCESS, CLEAN);
             try {
                 PurlActivity activity = controller.get();
-                final var rows = (ViewGroup) activity.findViewById(R.id.dynamicLayout);
-                CleaningTestRows.reveal(activity, 0).findViewById(R.id.parameter_name_add).performClick();
+                assertTrue(CleaningTestRows.reveal(activity, 0).findViewById(R.id.parameter_name_add).performClick());
                 final String output = ((TextView) activity.findViewById(R.id.base_url)).getText().toString();
-                CleaningTestRows.reveal(activity, 1).findViewById(R.id.parameter_why).performClick();
+                assertTrue(CleaningTestRows.reveal(activity, 1).findViewById(R.id.cleaning_parameter_explanation).performClick());
                 final var explain = ShadowDialog.getLatestDialog();
+                assertNotNull(skin + ": the explanation was created", explain);
                 assertTrue(skin + ": the explanation sheet is open", explain.isShowing());
                 controller.recreate();
                 assertTrue(skin + ": recreation dismisses the explanation sheet", Shadows.shadowOf(explain).hasBeenDismissed() || !explain.isShowing());
                 activity = controller.get();
                 assertEquals(skin + ": the draft and manual choice survive", output, ((TextView) activity.findViewById(R.id.base_url)).getText().toString());
+                assertTrue(skin + ": Undo remains available", activity.findViewById(R.id.action_undo).isEnabled());
                 assertNull(skin + ": nothing is started", Shadows.shadowOf(activity).getNextStartedActivity());
-                if (skin == Appearance.Skin.ZORRO) {
-                    activity.findViewById(R.id.action_preview).performClick();
-                    final var route = ShadowDialog.getLatestDialog();
-                    assertTrue(route.isShowing());
-                    route.findViewById(R.id.route_choice_tor).performClick();
-                    controller.recreate();
-                    activity = controller.get();
-                    assertFalse(skin + ": an unconfirmed route choice is dropped with its sheet", route.isShowing());
-                    assertNull(skin + ": the Open is not replayed", Shadows.shadowOf(activity).getNextStartedActivity());
-                    assertFalse(skin + ": the global route is untouched", SharedPreferencesUtils.isAppUseTor(application));
-                }
-            } finally { controller.pause().stop().destroy(); }
+                assertFalse(skin + ": the global route is untouched", SharedPreferencesUtils.isAppUseTor(application));
+            } finally { controller.pause().stop().destroy(); ShadowDialog.reset(); }
         }
     }
 }

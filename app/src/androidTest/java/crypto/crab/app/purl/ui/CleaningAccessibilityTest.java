@@ -23,10 +23,13 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.util.Locale;
@@ -38,6 +41,10 @@ import java.util.function.Function;
 import java.util.function.BooleanSupplier;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.i2p.I2pVisitActivity;
+import crypto.crab.app.purl.nym.NymVisitActivity;
+import crypto.crab.app.purl.utils.Appearance;
+import crypto.crab.app.purl.ui.web.ViewerPresentation;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
@@ -70,7 +77,7 @@ public class CleaningAccessibilityTest {
                     try (final var scenario = launch(external);
                          final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
                         awaitReady(scenario);
-                        showOriginalEditor(scenario);
+                        showOriginalEditor(scenario, true);
                         BoundedActivityAction.onActivity(scenario, activity -> {
                             assertTrue(activity.findViewById(R.id.base_url).isEnabled());
                             assertTrue(activity.findViewById(R.id.original_url).isEnabled());
@@ -83,10 +90,14 @@ public class CleaningAccessibilityTest {
                         if (read(scenario, activity -> activity.findViewById(R.id.back_arrow) != null))
                             namedTarget(scenario, R.id.back_arrow, R.string.back);
                         else namedTarget(scenario, R.id.design_settings, R.string.purl_settings);
-                        namedTarget(scenario, R.id.action_info, R.string.purl_guide);
-                        if (read(scenario, activity -> activity.findViewById(R.id.editor_route) != null))
-                            namedTarget(scenario, R.id.editor_route, read(scenario, activity -> activity.getString(
-                                    R.string.design_route_label, ((TextView) activity.findViewById(R.id.editor_route)).getText())));
+                        namedTarget(scenario, R.id.action_info, read(scenario, activity -> activity.getString(
+                                activity.presentation().skin() == crypto.crab.app.purl.utils.Appearance.Skin.ZORRO
+                                        ? R.string.ux_home_tools : R.string.purl_guide)));
+                        namedTarget(scenario, R.id.clean_open_help, R.string.clean_open_help_title);
+                        namedTarget(scenario, R.id.clean_params_help, R.string.clean_params_help_title);
+                        namedTarget(scenario, R.id.action_preview, R.string.clean_route_web);
+                        namedTarget(scenario, R.id.clean_open_tor, R.string.archive_route_tor);
+                        namedTarget(scenario, R.id.action_open_link, R.string.clean_browser);
                         namedTarget(scenario, R.id.action_refresh, R.string.cleaning_reset_defaults);
                         for (int index = 0; index < 9; index++) {
                             final int occurrence = index;
@@ -125,6 +136,75 @@ public class CleaningAccessibilityTest {
             }
         } finally {
             SharedPreferencesUtils.setAppLanguage(context, previousLanguage); Locale.setDefault(previousLocale);
+            automation.setServiceInfo(previousServiceInfo);
+        }
+    }
+
+    @Test public void parameterExplanationActionsIdentifyAndOpenExactDuplicateOccurrences() {
+        final var oldAppearance = SharedPreferencesUtils.getAppearance(context);
+        final var oldLanguage = SharedPreferencesUtils.getAppLanguage(context);
+        final var oldLocale = Locale.getDefault();
+        final var previousServiceInfo = automation.getServiceInfo();
+        final var serviceInfo = automation.getServiceInfo();
+        serviceInfo.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
+        automation.setServiceInfo(serviceInfo);
+        try {
+            for (final var language : new String[]{"en", "cs", "es", "ru"}) {
+                assertTrue(SharedPreferencesUtils.setAppLanguage(context, language));
+                for (final var skin : Appearance.Skin.values()) {
+                    assertTrue(SharedPreferencesUtils.updateAppearance(context, old -> old.select(skin)));
+                    try (final var scenario = launch(true);
+                         final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+                        awaitReady(scenario);
+                        assertEquals(skin, read(scenario, activity -> activity.presentation().skin()));
+                        for (final int index : new int[]{0, 1, 8}) {
+                            prepareRow(scenario, index);
+                            reveal(scenario, activity -> row(activity, index).findViewById(R.id.cleaning_parameter_explanation));
+                            final String location = read(scenario, activity -> activity.getString(index == 8
+                                    ? R.string.cleaning_fragment : R.string.cleaning_query));
+                            final String reason = read(scenario, activity -> activity.getString(R.string.cleaning_reason_default_drop));
+                            final String nodeDescription = read(scenario, activity ->
+                                    activity.getString(R.string.cleaning_occurrence_reason, index + 1, location, reason));
+                            final String actionLabel = read(scenario, activity ->
+                                    activity.getString(R.string.cleaning_explain_parameter, index + 1, KEYS.length, location, "a"));
+                            try (final var target = new NodeHandle(node(nodeDescription, true))) {
+                                assertEquals(context.getResources().getResourceName(R.id.cleaning_parameter_explanation),
+                                        target.node.getViewIdResourceName());
+                                final var clicks = target.node.getActionList().stream()
+                                        .filter(action -> action.getId() == AccessibilityNodeInfo.ACTION_CLICK).toList();
+                                assertEquals(1, clicks.size());
+                                assertEquals(actionLabel, clicks.get(0).getLabel());
+                                assertTrue(target.node.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                            }
+                            final String position = read(scenario, activity -> {
+                                final int template = skin == Appearance.Skin.ZORRO ? R.string.design_position_e : R.string.design_position;
+                                final Locale locale = activity.getResources().getConfiguration().getLocales().get(0);
+                                return activity.getString(template, location.substring(0, 1).toUpperCase(locale) + location.substring(1),
+                                        index + 1, KEYS.length);
+                            });
+                            try (final var where = new NodeHandle(node(context.getResources().getResourceName(R.id.explain_location), false))) {
+                                assertEquals(position, where.node.getText().toString());
+                            }
+                            try (final var pair = new NodeHandle(node(context.getResources().getResourceName(R.id.explain_pair), false))) {
+                                assertEquals("a = 1", pair.node.getText().toString());
+                            }
+                            try (final var why = new NodeHandle(node(context.getResources().getResourceName(R.id.explain_why), false))) {
+                                assertEquals(reason, why.node.getText().toString());
+                            }
+                            try (final var done = new NodeHandle(node(context.getResources().getResourceName(R.id.explain_done), true))) {
+                                assertTrue(done.node.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                            }
+                            awaitReady(scenario);
+                            awaitOutput(scenario, BASE);
+                            assertFalse(read(scenario, activity -> activity.findViewById(R.id.action_undo).isEnabled()));
+                        }
+                    }
+                }
+            }
+        } finally {
+            SharedPreferencesUtils.updateAppearance(context, old -> oldAppearance);
+            SharedPreferencesUtils.setAppLanguage(context, oldLanguage);
+            Locale.setDefault(oldLocale);
             automation.setServiceInfo(previousServiceInfo);
         }
     }
@@ -198,24 +278,176 @@ public class CleaningAccessibilityTest {
              final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
             awaitReady(scenario);
             touch(scenario, activity -> activity.findViewById(R.id.action_info), true);
+            if (read(scenario, activity -> activity.presentation().skin() == crypto.crab.app.purl.utils.Appearance.Skin.ZORRO)) {
+                try (final var target = new NodeHandle(node(context.getResources().getResourceName(R.id.clean_menu_guide), true))) {
+                    assertTrue("Guide remains reachable through the approved menu", target.node.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                }
+            }
             await(() -> captured.get() != null, "Guide explicit intent");
             assertEquals(UserGuideActivity.class.getName(), captured.getAndSet(null).getComponent().getClassName());
-            touch(scenario, activity -> activity.findViewById(R.id.action_detail), false);
+            final boolean undoBeforeDisclosure = read(scenario, activity -> activity.findViewById(R.id.action_undo).isEnabled());
+            assertParameterDisclosure(scenario, true);
+            namedTarget(scenario, R.id.clean_params_disclosure, R.string.ux_cleaning_hide_details);
+            touch(scenario, activity -> activity.findViewById(R.id.clean_params_disclosure), false);
+            assertParameterDisclosure(scenario, false);
+            awaitOutput(scenario, BASE);
+            assertEquals(undoBeforeDisclosure, read(scenario, activity -> activity.findViewById(R.id.action_undo).isEnabled()));
+            namedTarget(scenario, R.id.clean_params_disclosure, R.string.ux_cleaning_show_details);
+            touch(scenario, activity -> activity.findViewById(R.id.clean_params_disclosure), false);
+            assertParameterDisclosure(scenario, true);
+            awaitOutput(scenario, BASE);
+            assertEquals(undoBeforeDisclosure, read(scenario, activity -> activity.findViewById(R.id.action_undo).isEnabled()));
             prepareRow(scenario, 0);
             touch(scenario, activity -> parameterAction(activity, 0), true); awaitOutput(scenario, BASE + "?a=1");
             touch(scenario, activity -> activity.findViewById(R.id.action_preview), false);
-            // The in-app chooser requires explicit confirmation in both skins.
-            try (final var target = new NodeHandle(node(context.getResources().getResourceName(R.id.route_sheet_confirm), true))) {
-                assertTrue(target.node.performAction(AccessibilityNodeInfo.ACTION_CLICK));
-            }
-            await(() -> captured.get() != null, "Preview explicit intent");
-            assertEquals(BASE + "?a=1", captured.getAndSet(null).getStringExtra(URL_TO_LOAD_IN_WEBVIEW));
+            await(() -> captured.get() != null, "Web explicit intent");
+            final Intent web = captured.getAndSet(null);
+            assertEquals(BASE + "?a=1", web.getStringExtra(URL_TO_LOAD_IN_WEBVIEW));
+            assertFalse(web.getBooleanExtra(crypto.crab.app.purl.ui.web.ExplicitVisitActivity.WITH_TOR, true));
+            final boolean savedTor = SharedPreferencesUtils.isAppUseTor(context);
+            touch(scenario, activity -> activity.findViewById(R.id.clean_open_tor), false);
+            await(() -> captured.get() != null, "Tor explicit intent");
+            final Intent tor = captured.getAndSet(null);
+            assertEquals(BASE + "?a=1", tor.getStringExtra(URL_TO_LOAD_IN_WEBVIEW));
+            assertTrue(tor.getBooleanExtra(crypto.crab.app.purl.ui.web.ExplicitVisitActivity.WITH_TOR, false));
+            assertEquals(savedTor, SharedPreferencesUtils.isAppUseTor(context));
             touch(scenario, activity -> activity.findViewById(R.id.action_share), false);
             await(() -> captured.get() != null, "Share explicit chooser");
             final Intent send = captured.get().getParcelableExtra(Intent.EXTRA_INTENT);
             assertNotNull(send); assertEquals(Intent.ACTION_SEND, send.getAction());
             assertEquals(BASE + "?a=1", send.getStringExtra(Intent.EXTRA_TEXT));
         } finally { instrumentation.removeMonitor(monitor); }
+    }
+
+    @Test public void fixedI2pOpensExactCleanedAddressAndStartStillRequiresConsent() {
+        final String cleaned = "http://synthetic.i2p/path#raw";
+        final var oldAppearance = SharedPreferencesUtils.getAppearance(context);
+        final boolean savedTor = SharedPreferencesUtils.isAppUseTor(context);
+        try {
+            for (var skin : Appearance.Skin.values()) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, old -> old.select(skin)));
+                final var monitor = instrumentation.addMonitor(I2pVisitActivity.class.getName(), null, false);
+                final var viewer = new AtomicReference<I2pVisitActivity>();
+                final var intent = new Intent(context, PurlActivity.class)
+                        .putExtra(URL_TO_PROCESS, "http://synthetic.i2p/path?utm_source=fixture#raw");
+                try (final var scenario = ActivityScenario.<PurlActivity>launch(intent);
+                     final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+                    try {
+                        awaitReady(scenario);
+                        awaitOutput(scenario, cleaned);
+                        BoundedActivityAction.onActivity(scenario, activity -> {
+                            assertEquals(skin, activity.presentation().skin());
+                            assertEquals(activity.getText(R.string.design_route_i2p),
+                                    activity.<TextView>findViewById(R.id.action_preview).getText());
+                            assertTrue(activity.findViewById(R.id.clean_open_required_hint).isShown());
+                            for (int id : new int[]{R.id.clean_open_tor, R.id.clean_open_nym, R.id.action_open_link})
+                                assertEquals(View.GONE, activity.findViewById(id).getVisibility());
+                        });
+                        assertEquals("Cleaning alone did not open I2P", 0, monitor.getHits());
+                        touch(scenario, activity -> activity.findViewById(R.id.action_preview), false);
+                        viewer.set((I2pVisitActivity) instrumentation.waitForMonitorWithTimeout(monitor, 5000));
+                        assertNotNull("Cleaning opened the actual I2P viewer", viewer.get());
+                        await(() -> read(scenario, activity -> isResumed(viewer.get())), "Actual I2P viewer resumed");
+                        final var decision = read(scenario, activity -> {
+                            final var child = viewer.get();
+                            assertEquals(cleaned, child.getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW));
+                            assertI2pIdle(child);
+                            final View start = child.findViewById(R.id.i2p_visit_start);
+                            assertTrue(start.isShown() && start.isEnabled());
+                            assertTrue(start.performClick());
+                            final var dialog = i2pConfirmation(child);
+                            assertNotNull("Start opens an explicit confirmation", dialog);
+                            assertTrue(dialog.isShowing());
+                            assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
+                            return dialog;
+                        });
+                        await(() -> read(scenario, activity -> !decision.isShowing()), "I2P Start cancellation");
+                        BoundedActivityAction.onActivity(scenario, activity -> assertI2pIdle(viewer.get()));
+                    } finally {
+                        if (viewer.get() != null) {
+                            BoundedActivityAction.onActivity(scenario, activity -> viewer.get().finish());
+                            await(() -> read(scenario, activity -> viewer.get().isDestroyed() && isResumed(activity)),
+                                    "I2P viewer closes and returns to Cleaning");
+                        }
+                    }
+                    awaitOutput(scenario, cleaned);
+                    assertEquals(savedTor, SharedPreferencesUtils.isAppUseTor(context));
+                } finally {
+                    instrumentation.removeMonitor(monitor);
+                }
+            }
+        } finally {
+            assertTrue(SharedPreferencesUtils.updateAppearance(context, old -> oldAppearance));
+        }
+    }
+
+    private static boolean isResumed(android.app.Activity activity) {
+        return ActivityLifecycleMonitorRegistry.getInstance().getLifecycleStageOf(activity) == Stage.RESUMED;
+    }
+
+    private static AlertDialog i2pConfirmation(I2pVisitActivity viewer) {
+        try {
+            final var field = I2pVisitActivity.class.getDeclaredField("confirmation");
+            field.setAccessible(true);
+            return (AlertDialog) field.get(viewer);
+        } catch (ReflectiveOperationException failure) {
+            throw new AssertionError("Cannot observe the I2P Start confirmation", failure);
+        }
+    }
+
+    private static void assertI2pIdle(I2pVisitActivity viewer) {
+        assertFalse("Load requires readiness and an explicit action", viewer.findViewById(R.id.i2p_visit_load).isEnabled());
+        // The shared presenter draws the leading glyph separately and folds page state into Clear's large-text summary.
+        String status = viewer.getString(R.string.i2p_visit_not_started).substring(2);
+        if (viewer.presentation().skin() == Appearance.Skin.CLEAR
+                && viewer.getResources().getConfiguration().fontScale >= ViewerPresentation.LARGEST_TEXT) {
+            status += " · " + viewer.getString(R.string.viewer_page_not_loaded).substring(2);
+        }
+        assertEquals(status, viewer.<TextView>findViewById(R.id.viewer_route_summary).getText().toString());
+        assertEquals("0", viewer.<TextView>findViewById(R.id.request_counter_value).getText().toString());
+    }
+
+    @Test public void nymPeerIsReachableAndUsesExactCleanedAddress() {
+        final String source = "https://www.youtube.com/watch?v=synthetic&utm_source=fixture";
+        final String cleaned = "https://www.youtube.com/watch?v=synthetic";
+        final var oldAppearance = SharedPreferencesUtils.getAppearance(context);
+        final var captured = new AtomicReference<Intent>();
+        final var monitor = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (intent.getComponent() == null
+                        || !NymVisitActivity.class.getName().equals(intent.getComponent().getClassName())) return null;
+                captured.set(new Intent(intent));
+                return new Instrumentation.ActivityResult(0, null);
+            }
+        };
+        instrumentation.addMonitor(monitor);
+        try {
+            for (var skin : Appearance.Skin.values()) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, old -> old.select(skin)));
+                final var intent = new Intent(context, PurlActivity.class).putExtra(URL_TO_PROCESS, source);
+                try (final var scenario = ActivityScenario.<PurlActivity>launch(intent);
+                     final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+                    awaitReady(scenario);
+                    awaitOutput(scenario, cleaned);
+                    assertNull(captured.get());
+                    final var ids = new int[]{R.id.action_preview, R.id.clean_open_tor, R.id.clean_open_nym, R.id.action_open_link};
+                    for (int id : ids) {
+                        reveal(scenario, activity -> activity.findViewById(id));
+                        BoundedActivityAction.onActivity(scenario, activity -> {
+                            assertEquals(skin, activity.presentation().skin());
+                            assertTarget(activity, activity.findViewById(id));
+                            assertTextFits(activity.findViewById(id));
+                        });
+                    }
+                    touch(scenario, activity -> activity.findViewById(R.id.clean_open_nym), false);
+                    await(() -> captured.get() != null, "Explicit Nym viewer intent");
+                    assertEquals(cleaned, captured.getAndSet(null).getStringExtra(URL_TO_LOAD_IN_WEBVIEW));
+                }
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor);
+            assertTrue(SharedPreferencesUtils.updateAppearance(context, old -> oldAppearance));
+        }
     }
 
     /** Root repeats this same test under font/window profiles; it does not alter device settings. */
@@ -229,45 +461,41 @@ public class CleaningAccessibilityTest {
                     try (final var scenario = launch(external);
                          final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
                         awaitReady(scenario);
-                        if (!external) showOriginalEditor(scenario);
-                        // Initial window layout/hide requests must settle before a new
-                        // editor's one explicit IME show. This is not a retry loop.
+                        // An entry-pane keyboard may still be retiring. Do not count those insets as the new editor's IME.
+                        await(() -> read(scenario, activity -> !imeVisible(activity)), "The entry keyboard has closed");
                         awaitGeometrySettled(scenario, null, "before editor IME focus");
+                        assertFalse("The original IME stays closed before Edit", read(scenario, CleaningAccessibilityTest::imeVisible));
+                        if (external) {
+                            BoundedActivityAction.onActivity(scenario, activity ->
+                                    assertTrue(activity.findViewById(R.id.edit_result).performClick()));
+                        } else {
+                            showOriginalEditor(scenario, false);
+                        }
                         BoundedActivityAction.onActivity(scenario, activity -> {
                             final var config = activity.getResources().getConfiguration();
                             Log.i("P038Cleaner", "layout " + language + " external=" + external + " font="
                                     + config.fontScale + " width=" + config.screenWidthDp + " height=" + config.screenHeightDp
                                     + " smallest=" + config.smallestScreenWidthDp + " orientation=" + config.orientation);
-                            noIntersection(activity.findViewById(R.id.cleaning_actions_label), activity.findViewById(R.id.action_detail));
+                            noIntersection(activity.findViewById(R.id.cleaning_actions_label), activity.findViewById(R.id.clean_params_help));
                             if (!external) noIntersection(activity.findViewById(R.id.cleaning_source_label), activity.findViewById(R.id.original_edit));
                             for (int id : new int[]{R.id.cleaning_source_label, R.id.cleaning_output_label,
-                                    R.id.cleaning_actions_label, R.id.action_detail,
+                                    R.id.cleaning_actions_label, R.id.clean_params_disclosure,
                                     R.id.action_preview, R.id.action_share}) assertTextFits(activity.findViewById(id));
-                            final EditText field = activity.findViewById(external ? R.id.base_url : R.id.original_url);
-                            assertTrue(field.requestFocus());
                         });
                         await(() -> read(scenario, activity -> {
                             final EditText field = activity.findViewById(external ? R.id.base_url : R.id.original_url);
                             return activity.hasWindowFocus() && field.isFocused()
                                     && ((InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE)).isActive(field);
                         }), "Focused editor is served by IME");
-                        final var imeFacts = new AtomicReference<String>();
-                        BoundedActivityAction.onActivity(scenario, activity -> {
-                            final EditText field = activity.findViewById(external ? R.id.base_url : R.id.original_url);
-                            final var imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
-                            final boolean requested = imm.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT);
-                            final String facts = "showAccepted=" + requested + " served=" + imm.isActive(field)
-                                    + " focused=" + field.isFocused() + " " + geometryFacts(activity, field);
-                            imeFacts.set(facts); Log.i("P038Ime", facts);
-                        });
-                        await(() -> read(scenario, activity -> {
-                            final EditText field = activity.findViewById(external ? R.id.base_url : R.id.original_url);
-                            final var imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
-                            imeFacts.set("served=" + imm.isActive(field) + " focused=" + field.isFocused()
-                                    + " " + geometryFacts(activity, field));
-                            return androidx.core.view.ViewCompat.getRootWindowInsets(activity.findViewById(R.id.cleaning_root))
-                                    .isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
-                        }), "IME visible after single show; initial=" + imeFacts.get());
+                        awaitGeometrySettled(scenario, null, "after explicit Edit");
+                        if (!read(scenario, CleaningAccessibilityTest::imeVisible)) {
+                            // An Android IME can require tapping a newly exposed editable field.
+                            // This checks one user tap before the continuous keyboard-open drag assertion.
+                            tapEditorField(scenario, external ? R.id.base_url : R.id.original_url);
+                        }
+                        await(() -> read(scenario, CleaningAccessibilityTest::imeVisible), "IME visible for the editable URL");
+                        awaitGeometrySettled(scenario, null, "with editor IME visible");
+                        assertTrue("IME remains visible before the first drag", read(scenario, CleaningAccessibilityTest::imeVisible));
                         // Use the outer-scroll margin, avoiding the two independent URL viewports.
                         for (int swipe = 0; swipe < 40 && !read(scenario, activity -> fullyVisible(activity, parameterAction(activity, 8))); swipe++) {
                             dragOuterToward(scenario, activity -> parameterAction(activity, 8));
@@ -279,7 +507,7 @@ public class CleaningAccessibilityTest {
                         });
                         reveal(scenario, activity -> row(activity, 8).findViewById(R.id.parameter_name));
                         assertTrue(read(scenario, activity -> fullyVisible(activity, row(activity, 8).findViewById(R.id.parameter_name))));
-                        for (final int id : new int[]{R.id.action_detail, R.id.action_preview, R.id.action_share}) {
+                        for (final int id : new int[]{R.id.clean_params_disclosure, R.id.action_preview, R.id.action_share}) {
                             reveal(scenario, activity -> activity.findViewById(id));
                             BoundedActivityAction.onActivity(scenario, activity -> {
                                 assertTarget(activity, activity.findViewById(id)); assertTextFits(activity.findViewById(id));
@@ -294,24 +522,59 @@ public class CleaningAccessibilityTest {
         } finally { SharedPreferencesUtils.setAppLanguage(context, previousLanguage); Locale.setDefault(previousLocale); }
     }
 
+    private void tapEditorField(ActivityScenario<PurlActivity> scenario, int fieldId) {
+        reveal(scenario, activity -> activity.findViewById(fieldId));
+        final Rect visible = read(scenario, activity -> {
+            final View field = activity.findViewById(fieldId);
+            final Rect target = new Rect();
+            final Rect frame = new Rect();
+            activity.getWindow().getDecorView().getWindowVisibleDisplayFrame(frame);
+            assertTrue("Editable field has a visible touch region", field.getGlobalVisibleRect(target) && target.intersect(frame));
+            return target;
+        });
+        final long down = SystemClock.uptimeMillis();
+        inject(down, MotionEvent.ACTION_DOWN, visible.centerX(), visible.centerY());
+        inject(down, MotionEvent.ACTION_UP, visible.centerX(), visible.centerY());
+    }
+
+    private static boolean imeVisible(PurlActivity activity) {
+        return androidx.core.view.ViewCompat.getRootWindowInsets(activity.findViewById(R.id.cleaning_root))
+                .isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
+    }
+
     private ActivityScenario<PurlActivity> launch(final boolean external) {
         final var intent = new Intent(context, PurlActivity.class); if (external) intent.putExtra(URL_TO_PROCESS, SOURCE);
         final var scenario = ActivityScenario.<PurlActivity>launch(intent);
         if (!external) BoundedActivityAction.onActivity(scenario, activity -> {
             ((EditText) activity.findViewById(R.id.original_url)).setText(SOURCE);
             activity.findViewById(R.id.entry_check).performClick();   // leave the designed empty-entry state, as a user does
-            activity.findViewById(R.id.action_detail).performClick(); // fixture setup
+            // Commit already expands parameter details. Fixture preparation must
+            // not blindly activate the now meaningful Hide command.
+            if (activity.findViewById(R.id.dynamicLayout).getVisibility() != View.VISIBLE)
+                assertTrue(activity.findViewById(R.id.clean_params_disclosure).performClick());
+            assertEquals(View.VISIBLE, activity.findViewById(R.id.dynamicLayout).getVisibility());
         });
         return scenario;
     }
-    private void showOriginalEditor(final ActivityScenario<PurlActivity> scenario) {
+    private static void assertParameterDisclosure(final ActivityScenario<PurlActivity> scenario, final boolean expanded) {
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            assertEquals(expanded ? View.VISIBLE : View.GONE, activity.findViewById(R.id.dynamicLayout).getVisibility());
+            final View action = activity.findViewById(R.id.clean_params_disclosure);
+            assertEquals(activity.getString(R.string.design_parameters), ((TextView) activity.findViewById(R.id.cleaning_actions_label)).getText().toString());
+            assertEquals(activity.getString(expanded ? R.string.ux_cleaning_hide_details : R.string.ux_cleaning_show_details), action.getContentDescription().toString());
+            assertEquals(activity.getString(expanded ? R.string.design_disclosure_expanded : R.string.design_disclosure_collapsed),
+                    String.valueOf(androidx.core.view.ViewCompat.getStateDescription(action)));
+            assertEquals(SOURCE, ((EditText) activity.findViewById(R.id.original_url)).getText().toString());
+        });
+    }
+    private void showOriginalEditor(final ActivityScenario<PurlActivity> scenario, final boolean hideIme) {
         BoundedActivityAction.onActivity(scenario, activity -> {
             if (activity.findViewById(R.id.original_source).getVisibility() != View.VISIBLE)
                 assertTrue(activity.findViewById(R.id.original_toggle).performClick());
             if (activity.findViewById(R.id.original_url).getVisibility() != View.VISIBLE)
                 assertTrue(activity.findViewById(R.id.original_edit).performClick());
             assertEquals(View.VISIBLE, activity.findViewById(R.id.original_url).getVisibility());
-            ((InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE))
+            if (hideIme) ((InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE))
                     .hideSoftInputFromWindow(activity.getWindow().getDecorView().getWindowToken(), 0);
         });
     }

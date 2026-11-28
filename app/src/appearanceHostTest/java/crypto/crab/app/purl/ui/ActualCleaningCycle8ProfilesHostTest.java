@@ -67,38 +67,22 @@ public final class ActualCleaningCycle8ProfilesHostTest {
         finally { bitmap.recycle(); }
     }
 
-    /** The explanation sheet and the route sheet at 130% and 150%, both skins; locales distributed so that every locale is on both sheets at some size. */
-    @Test public void fontScale130And150SheetsRenderAndFit() throws Exception {
+    @Test public void fontScale130And150ExplanationsRenderAndFit() throws Exception {
         final Application application = ApplicationProvider.getApplicationContext();
         final File output = ActualCleaningHostTest.output();
-        final String[] explainLocale = {"en", "es"}, routeLocale = {"cs", "ru"};
+        final String[] explainLocale = {"en", "es"};
         for (int profile : new int[]{6, 7}) for (var skin : Appearance.Skin.values()) for (int which = 0; which < 2; which++) {
-            final String explainLoc = explainLocale[(profile + which) % 2], routeLoc = routeLocale[(profile + which) % 2];
-            // explanation sheet
+            final String explainLoc = explainLocale[(profile + which) % 2];
             ActualCleaningHostTest.select(application, explainLoc, profile, skin, Appearance.Mode.LIGHT);
-            var controller = Robolectric.buildActivity(PurlActivity.class, new Intent(application, PurlActivity.class).putExtra(ViewUtils.URL_TO_PROCESS, which == 0 ? ActualCleaningHostTest.CLEAN : ActualCleaningHostTest.RULE)).setup();
+            final var controller = Robolectric.buildActivity(PurlActivity.class, new Intent(application, PurlActivity.class).putExtra(ViewUtils.URL_TO_PROCESS, which == 0 ? ActualCleaningHostTest.CLEAN : ActualCleaningHostTest.RULE)).setup();
             try {
                 final PurlActivity activity = controller.get();
-                final View why = CleaningTestRows.reveal(activity, 0).findViewById(R.id.parameter_why);
-                assertNotNull(why);
-                why.performClick();
+                final View why = CleaningTestRows.reveal(activity, 0).findViewById(R.id.cleaning_parameter_explanation);
+                assertTrue(why.performClick());
                 final var dialog = ShadowDialog.getLatestDialog();
                 assertNotNull(dialog);
+                assertTrue(dialog.isShowing());
                 final String name = skin.name().toLowerCase() + "-light-" + explainLoc + "-" + profile + "-c8-explain-" + (which == 0 ? "default" : "rule");
-                draw(dialog.getWindow().getDecorView(), ActualCleaningHostTest.PROFILES[profile][0] * 2, ActualCleaningHostTest.PROFILES[profile][1] * 2, ActualCleaningHostTest.PROFILES[profile][0], name, output);
-                dialog.dismiss();
-            } finally { controller.pause().stop().destroy(); }
-            // route sheet
-            ActualCleaningHostTest.select(application, routeLoc, profile, skin, Appearance.Mode.LIGHT);
-            controller = Robolectric.buildActivity(PurlActivity.class, new Intent(application, PurlActivity.class).putExtra(ViewUtils.URL_TO_PROCESS, which == 0 ? ActualCleaningHostTest.CLEAN : "http://synthetic.i2p/page?utm_source=a&id=3")).setup();
-            try {
-                final PurlActivity activity = controller.get();
-                final View trigger = skin == Appearance.Skin.ZORRO ? activity.findViewById(R.id.action_preview) : activity.findViewById(R.id.editor_route);
-                assertNotNull(trigger);
-                assertTrue(trigger.performClick());
-                final var dialog = ShadowDialog.getLatestDialog();
-                assertNotNull(dialog);
-                final String name = skin.name().toLowerCase() + "-light-" + routeLoc + "-" + profile + "-c8-route-" + (which == 0 ? "direct" : "i2p");
                 draw(dialog.getWindow().getDecorView(), ActualCleaningHostTest.PROFILES[profile][0] * 2, ActualCleaningHostTest.PROFILES[profile][1] * 2, ActualCleaningHostTest.PROFILES[profile][0], name, output);
                 dialog.dismiss();
             } finally { controller.pause().stop().destroy(); }
@@ -152,8 +136,10 @@ public final class ActualCleaningCycle8ProfilesHostTest {
             try {
                 final PurlActivity activity = controller.get();
                 final String cell = skin + " dark " + locale;
-                CleaningTestRows.reveal(activity, 0).findViewById(R.id.parameter_why).performClick();
+                assertTrue(cell, CleaningTestRows.reveal(activity, 0).findViewById(R.id.cleaning_parameter_explanation).performClick());
                 final var dialog = ShadowDialog.getLatestDialog();
+                assertNotNull(cell, dialog);
+                assertTrue(cell, dialog.isShowing());
                 final int w = ActualCleaningHostTest.PROFILES[profile][0] * 2, h = ActualCleaningHostTest.PROFILES[profile][1] * 2;
                 ActualCleaningCycle7HostTest.layoutWindow(dialog, w, h);
                 final View decor = dialog.getWindow().getDecorView();

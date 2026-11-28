@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux_cleaning_edit">Editar</string>
+    <string name="ux_cleaning_finish_original">Finalizar la edición del enlace original</string>
+    <string name="ux_cleaning_details">Detalles</string>
+    <string name="ux_cleaning_hide">Ocultar</string>
+    <string name="ux_cleaning_show_details">Mostrar detalles de los parámetros</string>
+    <string name="ux_cleaning_hide_details">Ocultar detalles de los parámetros</string>
+    <string name="ux_cleaning_undo">Deshacer</string>
+    <string name="ux_cleaning_undo_action">Deshacer la última edición del enlace</string>
+    <string name="ux_cleaning_paste">Pegar</string>
+    <string name="ux_cleaning_paste_source">Pegar la dirección original del portapapeles</string>
+</resources>

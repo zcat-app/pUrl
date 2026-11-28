@@ -1,7 +1,6 @@
 package crypto.crab.app.purl.ui.web;
 
 import android.app.Instrumentation;
-import android.app.Dialog;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -10,9 +9,9 @@ import android.os.Build;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
-import android.widget.RadioGroup;
 import android.widget.TextView;
 
+import androidx.core.view.ViewCompat;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -143,31 +142,19 @@ public final class NymVisitEntryDeviceTest {
                     try {
                         BoundedActivityAction.onActivity(editor, activity -> {
                             ((EditText) activity.findViewById(R.id.base_url)).setText(url);
-                            assertTrue(activity.findViewById(R.id.action_preview).performClick());
-                            final var first = routeSheet(activity);
-                            first.findViewById(R.id.route_choice_nym).performClick();
-                            assertEquals(R.id.route_choice_nym,
-                                    ((RadioGroup) first.findViewById(R.id.route_sheet_group)).getCheckedRadioButtonId());
                             assertTrue(launches.isEmpty());
-                            assertTrue(first.findViewById(R.id.route_sheet_cancel).performClick());
-                            assertTrue(launches.isEmpty());
-                            assertTrue(activity.findViewById(R.id.action_preview).performClick());
-                            final var second = routeSheet(activity);
-                            assertEquals(R.id.route_choice_tor,
-                                    ((RadioGroup) second.findViewById(R.id.route_sheet_group)).getCheckedRadioButtonId());
-                            second.findViewById(R.id.route_choice_nym).performClick();
-                            assertEquals(R.id.route_choice_nym,
-                                    ((RadioGroup) second.findViewById(R.id.route_sheet_group)).getCheckedRadioButtonId());
-                            assertTrue(launches.isEmpty());
-                            assertTrue(second.findViewById(R.id.route_sheet_confirm).performClick());
+                            final View nym = activity.findViewById(R.id.clean_open_nym);
+                            assertTrue(nym.isShown() && nym.isEnabled());
+                            assertTrue(nym.performClick());
                             assertNymLaunch(context, launches, url, true);
                             for (String hidden : new String[]{ONION, EEPSITE}) {
                                 ((EditText) activity.findViewById(R.id.base_url)).setText(hidden);
-                                assertTrue(activity.findViewById(R.id.action_preview).performClick());
-                                final var required = routeSheet(activity);
-                                assertFalse(required.findViewById(R.id.route_choice_nym).isEnabled());
-                                assertFalse(required.findViewById(R.id.route_nym_desc).isShown());
-                                assertTrue(required.findViewById(R.id.route_sheet_confirm).performClick());
+                                assertEquals(View.GONE, nym.getVisibility());
+                                assertEquals(View.GONE, activity.findViewById(R.id.action_open_link).getVisibility());
+                                final var fixed = activity.<TextView>findViewById(R.id.action_preview);
+                                assertEquals(activity.getString(EEPSITE.equals(hidden)
+                                        ? R.string.design_route_i2p : R.string.archive_route_tor), fixed.getText().toString());
+                                assertTrue(fixed.performClick());
                                 assertEquals(1, launches.size());
                                 final var request = launches.remove(0);
                                 assertEquals(RequestUtils.viewerIntent(context, hidden).getComponent(), request.getComponent());
@@ -175,18 +162,13 @@ public final class NymVisitEntryDeviceTest {
                             }
                             for (String refused : INELIGIBLE_WEB) {
                                 ((EditText) activity.findViewById(R.id.base_url)).setText(refused);
-                                assertTrue(activity.findViewById(R.id.action_preview).performClick());
-                                final var sheet = routeSheet(activity);
-                                assertFalse(sheet.findViewById(R.id.route_choice_nym).isEnabled());
-                                final TextView description = sheet.findViewById(R.id.route_nym_desc);
-                                assertTrue(description.isShown());
+                                assertTrue(nym.isShown());
+                                assertFalse(nym.isEnabled());
                                 assertEquals(activity.getString(R.string.nym_destination_unavailable),
-                                        description.getText().toString());
-                                // A bad retained selector value must refuse even if injected past the disabled UI.
-                                ((RadioGroup) sheet.findViewById(R.id.route_sheet_group)).check(R.id.route_choice_nym);
-                                sheet.findViewById(R.id.route_sheet_confirm).performClick();
+                                        String.valueOf(ViewCompat.getStateDescription(nym)));
+                                // Calling the listener directly must still refuse an ineligible address.
+                                nym.performClick();
                                 assertTrue(launches.isEmpty());
-                                assertTrue(sheet.findViewById(R.id.route_sheet_cancel).performClick());
                             }
                         });
                     } finally { instrumentation.removeMonitor(monitor); }
@@ -249,14 +231,7 @@ public final class NymVisitEntryDeviceTest {
                     instrumentation.addMonitor(monitor);
                     try {
                         for (int action : new int[]{android.R.id.button1, android.R.id.button2}) {
-                            BoundedActivityAction.onActivity(editor, activity -> {
-                                ((EditText) activity.findViewById(R.id.base_url)).setText(original);
-                                assertTrue(activity.findViewById(R.id.action_preview).performClick());
-                                final var sheet = routeSheet(activity);
-                                sheet.findViewById(R.id.route_choice_nym).performClick();
-                                assertTrue(((android.widget.RadioButton) sheet.findViewById(R.id.route_choice_nym)).isChecked());
-                                assertTrue(sheet.findViewById(R.id.route_sheet_confirm).performClick());
-                            });
+                            showCleaningCredentialDialog(editor, original);
                             assertSignInMessage(context, disclosedHost, true);
                             onView(withId(R.id.consent_details)).inRoot(isDialog()).perform(click());
                             assertTrue(launches.isEmpty());
@@ -349,13 +324,14 @@ public final class NymVisitEntryDeviceTest {
                         final View beforeRoute = continueButton();
                         BoundedActivityAction.onActivity(cleaning, activity -> {
                             assertTrue(activity.findViewById(R.id.action_preview).performClick());
-                            final var sheet = routeSheet(activity);
-                            ((RadioGroup) sheet.findViewById(R.id.route_sheet_group)).check(R.id.route_choice_direct);
                             beforeRoute.performClick();
-                            assertTrue(sheet.findViewById(R.id.route_sheet_cancel).performClick());
                         });
                         instrumentation.waitForIdleSync();
-                        assertTrue("Changing route retires the Cleaning decision", launches.isEmpty());
+                        assertEquals("Only the explicit Web action launches", 1, launches.size());
+                        final var web = launches.remove(0);
+                        assertEquals(RequestUtils.viewerIntent(context, original, false).getComponent(), web.getComponent());
+                        assertEquals(original, web.getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
+                        assertEquals(oldTor, SharedPreferencesUtils.isAppUseTor(context));
 
                         showCleaningCredentialDialog(cleaning, original);
                         final View beforeRecreate = continueButton();
@@ -393,12 +369,9 @@ public final class NymVisitEntryDeviceTest {
     private static void showCleaningCredentialDialog(ActivityScenario<PurlActivity> scenario, String address) {
         BoundedActivityAction.onActivity(scenario, activity -> {
             ((EditText) activity.findViewById(R.id.base_url)).setText(address);
-            assertTrue(activity.findViewById(R.id.action_preview).performClick());
-            final var sheet = routeSheet(activity);
-            final RadioGroup routes = sheet.findViewById(R.id.route_sheet_group);
-            routes.check(R.id.route_choice_nym);
-            assertEquals(R.id.route_choice_nym, routes.getCheckedRadioButtonId());
-            assertTrue(sheet.findViewById(R.id.route_sheet_confirm).performClick());
+            final View nym = activity.findViewById(R.id.clean_open_nym);
+            assertTrue(nym.isEnabled());
+            assertTrue(nym.performClick());
         });
     }
 
@@ -519,13 +492,6 @@ public final class NymVisitEntryDeviceTest {
                         BoundedActivityAction.onActivity(editor, activity -> {
                             ((EditText) activity.findViewById(R.id.base_url)).setText(url);
                             assertTrue(activity.findViewById(R.id.action_open_link).performClick());
-                            if (launches.isEmpty()) {
-                                final var sheet = routeSheet(activity);
-                                final var nym = sheet.findViewById(R.id.route_choice_nym);
-                                assertEquals(View.GONE, nym.getVisibility());
-                                assertFalse(nym.isEnabled());
-                                assertTrue(sheet.findViewById(R.id.route_sheet_confirm).performClick());
-                            }
                             assertBrowserLaunch(context, launches, url);
                         });
                     } finally { instrumentation.removeMonitor(monitor); }
@@ -572,18 +538,6 @@ public final class NymVisitEntryDeviceTest {
         assertEquals(new ComponentName(context, NymVisitActivity.class), request.getComponent());
         assertEquals(url, request.getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
         assertEquals(savedDefaultTor, SharedPreferencesUtils.isAppUseTor(context));
-    }
-
-    private static Dialog routeSheet(PurlActivity activity) {
-        try {
-            final var field = PurlActivity.class.getDeclaredField("openSheet");
-            field.setAccessible(true);
-            final var dialog = (Dialog) field.get(activity);
-            assertNotNull(dialog);
-            return dialog;
-        } catch (ReflectiveOperationException unavailable) {
-            throw new AssertionError("Open route sheet unavailable", unavailable);
-        }
     }
 
     private static void checkRefusal(String url, int reason) {

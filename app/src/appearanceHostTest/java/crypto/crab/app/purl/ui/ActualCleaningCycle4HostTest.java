@@ -275,18 +275,22 @@ public final class ActualCleaningCycle4HostTest {
             final var controller = launch(application, ViewUtils.URL_TO_PROCESS, urlWith(total));
             try {
                 final PurlActivity activity = controller.get();
-                final var rows = (ViewGroup) activity.findViewById(R.id.dynamicLayout);
                 for (int i = 0; i < c[1]; i++) CleaningTestRows.reveal(activity, i).findViewById(R.id.parameter_name_add).performClick();
                 ActualCleaningHostTest.layoutContent(activity.findViewById(android.R.id.content), profile);
                 final String cell = skin + " " + locale + " p" + profile + " dropped" + c[0] + " kept" + c[1];
+                if (total == 0) {
+                    ActualCleaningHostTest.assertNoParameters(activity, cell);
+                    continue;
+                }
                 final var res = activity.getResources();
                 final String droppedText = res.getQuantityString(R.plurals.design_dropped_count, c[0], c[0]);
-                final String keptText = res.getQuantityString(R.plurals.design_kept_count, c[1], c[1]);
+                final String keptText = res.getQuantityString(skin == Appearance.Skin.ZORRO
+                        ? R.plurals.design_kept_inline : R.plurals.design_kept_count, c[1], c[1]);
                 final TextView[] shown = skin == Appearance.Skin.ZORRO ? new TextView[]{activity.findViewById(R.id.cleaning_counts)}
                         : new TextView[]{activity.findViewById(R.id.cleaning_kept_count), activity.findViewById(R.id.cleaning_dropped_count)};
                 for (final TextView counts : shown) {
                     final String text = counts.getText().toString();
-                    if (total == 0) continue;     // "nothing to remove" has its own sentence below
+                    assertTrue(cell, counts.isShown());
                     // a unit wider than its line may swap its no-break space for an ordinary one; the words and numbers are what is compared
                     final String plain = text.replace('\u00A0', ' ').toLowerCase(java.util.Locale.ROOT);
                     final String dropped = droppedText.replace('\u00A0', ' ').toLowerCase(java.util.Locale.ROOT), kept = keptText.replace('\u00A0', ' ').toLowerCase(java.util.Locale.ROOT);
@@ -301,7 +305,6 @@ public final class ActualCleaningCycle4HostTest {
                     if (locale.equals("es")) assertFalse(cell + ": one Spanish term per meaning: " + text, text.contains("quitad") || text.contains("dejad"));
                     assertFalse(cell + ": no spaced separator remains", text.contains(" · "));
                 }
-                if (total == 0) assertEquals(skin + " " + locale, activity.getString(R.string.no_parameters), ((TextView) activity.findViewById(R.id.cleaning_clean_text)).getText().toString());
             } finally { controller.pause().stop().destroy(); }
         }
     }
@@ -357,11 +360,15 @@ public final class ActualCleaningCycle4HostTest {
             ActualCleaningHostTest.select(application, locale, 0, Appearance.Skin.CLEAR, Appearance.Mode.LIGHT);
             final var c = launch(application, ViewUtils.URL_TO_PROCESS, "https://search.yahoo.com/s?p=a&p=b");
             try {
-                final var rows = (ViewGroup) c.get().findViewById(R.id.dynamicLayout);
-                CleaningTestRows.prepare(c.get(), 1); // explicit setup before passive reason observations
-                final String kept = ((TextView) CleaningTestRows.existing(c.get(), 0).findViewById(R.id.cleaning_parameter_explanation)).getText().toString();
-                final String later = ((TextView) CleaningTestRows.existing(c.get(), 1).findViewById(R.id.cleaning_parameter_explanation)).getText().toString();
-                for (final String sentence : new String[]{kept, later}) {
+                final PurlActivity activity = c.get();
+                final String location = activity.getString(R.string.cleaning_query);
+                final int[] reasons = {R.string.cleaning_reason_rule_keep, R.string.cleaning_reason_rule_later};
+                for (int index = 0; index < reasons.length; index++) {
+                    final TextView reason = CleaningTestRows.prepare(activity, index).findViewById(R.id.cleaning_parameter_explanation);
+                    assertEquals(locale, activity.getString(R.string.clean_reason_rule), reason.getText().toString());
+                    final String sentence = reason.getContentDescription().toString();
+                    assertEquals(locale, activity.getString(R.string.cleaning_occurrence_reason, index + 1, location,
+                            activity.getString(reasons[index], "Yahoo")), sentence);
                     assertTrue(locale + " names the site: " + sentence, sentence.contains("Yahoo"));
                     assertFalse(locale + ": no leftover English descriptor: " + sentence, sentence.contains("Search"));
                     assertFalse(locale + ": no English sentence words: " + sentence, sentence.matches(".*\\b(rule|kept|first|matching|occurrence)\\b.*"));
@@ -373,9 +380,9 @@ public final class ActualCleaningCycle4HostTest {
     // ------------------------------------------------------------------------------------------------ F5/F6 row metadata
     /**
      * The visible row shows the occurrence/location once (the label beside the state) and the reason alone; the P-038 sentence is the reason node's
-     * spoken description. In Zorro the label sits next to the stamp, not centred in the gap before the action.
+     * spoken description. In Zorro the label sits under the stamp in the same group.
      */
-    @Test public void rowsShowOccurrenceAndLocationOnceAndZorroKeepsTheLabelBesideTheStamp() throws Exception {
+    @Test public void rowsShowOccurrenceAndLocationOnceAndZorroKeepsTheLabelWithTheStamp() throws Exception {
         final Application application = ApplicationProvider.getApplicationContext();
         for (var skin : Appearance.Skin.values()) for (String locale : LOCALES) for (int profile : new int[]{0, 1, 2, 3, 4}) {
             ActualCleaningHostTest.select(application, locale, profile, skin, Appearance.Mode.LIGHT);
@@ -385,7 +392,6 @@ public final class ActualCleaningCycle4HostTest {
                 ActualCleaningHostTest.layoutContent(activity.findViewById(android.R.id.content), profile);
                 final var rows = CleaningTestRows.all(activity);
                 ActualCleaningHostTest.layoutContent(activity.findViewById(android.R.id.content), profile);
-                final float density = activity.getResources().getDisplayMetrics().density;
                 for (int i = 0; i < 5; i++) {
                     final View item = rows.get(i);
                     final String cell = skin + " " + locale + " p" + profile + " row" + i;
@@ -394,10 +400,11 @@ public final class ActualCleaningCycle4HostTest {
                     final String expectedLabel = activity.getString(skin == Appearance.Skin.ZORRO ? R.string.design_position_e : R.string.design_position,
                             location.substring(0, 1).toUpperCase(activity.getResources().getConfiguration().getLocales().get(0)) + location.substring(1), i + 1, 5);
                     assertEquals(cell, expectedLabel, label.getText().toString());
-                    final String shown = reason.getText().toString();
-                    assertFalse(cell + ": the reason does not repeat the occurrence number: " + shown, shown.matches(".*\\b" + (i + 1) + "\\b.*") && shown.contains(location.toLowerCase(java.util.Locale.ROOT) + ":"));
+                    assertEquals(cell + ": short visible reason", activity.getString(R.string.clean_reason_default),
+                            reason.getText().toString());
                     assertEquals(cell + ": the spoken node keeps the full P-038 sentence",
-                            activity.getString(R.string.cleaning_occurrence_reason, i + 1, location, shown), String.valueOf(reason.getContentDescription()));
+                            activity.getString(R.string.cleaning_occurrence_reason, i + 1, location,
+                                    activity.getString(R.string.cleaning_reason_default_drop)), reason.getContentDescription().toString());
                     assertEquals(cell + ": the label is not hidden", View.VISIBLE, label.getVisibility());
                     org.robolectric.shadows.ShadowLooper.idleMainLooper();   // the label may drop under the stamp when a word would split
                     ActualCleaningHostTest.layoutContent(activity.findViewById(android.R.id.content), profile);
@@ -410,10 +417,11 @@ public final class ActualCleaningCycle4HostTest {
                     }
                     if (skin == Appearance.Skin.ZORRO) {
                         final View stamp = item.findViewById(R.id.cleaning_parameter_stamp), group = item.findViewById(R.id.cleaning_parameter_state_group);
-                        assertSame(cell + ": stamp and label share one group", group, stamp.getParent().getParent() == group ? group : stamp.getParent());
-                        final int gap = absLeft(label, item) - absRight(stamp, item);
-                        final boolean sameLine = absTop(label, item) < absBottom(stamp, item);
-                        if (sameLine) assertTrue(cell + ": the label is beside the stamp (gap " + gap / density + "dp)", gap >= 0 && gap <= Math.round(12 * density));
+                        assertSame(cell, group, stamp.getParent());
+                        assertSame(cell, group, label.getParent());
+                        assertEquals(cell + ": label aligns with the stamp", absLeft(stamp, item), absLeft(label, item));
+                        assertTrue(cell + ": label is below the stamp", absTop(label, item) >= absBottom(stamp, item));
+                        assertTrue(cell + ": label is inside the group", absBottom(label, item) <= absBottom(group, item));
                     }
                 }
             } finally { controller.pause().stop().destroy(); }
@@ -422,7 +430,6 @@ public final class ActualCleaningCycle4HostTest {
 
     private static int absLeft(View v, View root) { int x = 0; for (View p = v; p != root; p = (View) p.getParent()) x += p.getLeft(); return x; }
     private static int absTop(View v, View root) { int y = 0; for (View p = v; p != root; p = (View) p.getParent()) y += p.getTop(); return y; }
-    private static int absRight(View v, View root) { return absLeft(v, root) + v.getWidth(); }
     private static int absBottom(View v, View root) { return absTop(v, root) + v.getHeight(); }
 
     // ------------------------------------------------------------------------------------------------ route sheets (render + trapped owners)

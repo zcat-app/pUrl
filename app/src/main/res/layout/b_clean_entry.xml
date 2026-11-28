@@ -1,5 +1,3 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Clear clean_empty: the empty manual-entry state of the editor. The existing original_url field is hosted in entry_field_host while the draft is empty. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/clean_entry_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
   <com.google.android.material.card.MaterialCardView style="@style/B.Card" android:layout_width="match_parent" android:layout_height="wrap_content">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
@@ -12,8 +10,10 @@
       <LinearLayout android:id="@+id/entry_error_group" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="4dp" android:orientation="horizontal" android:visibility="gone">
         <TextView android:id="@+id/entry_error_text" style="@style/B.Text.Secondary" android:hyphenationFrequency="normal" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/b_error" android:accessibilityLiveRegion="polite" />
       </LinearLayout>
-      <com.google.android.material.button.MaterialButton android:id="@+id/entry_paste" style="@style/B.Btn.Tonal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/paste_clip" app:icon="@drawable/b_ic_paste" />
-      <com.google.android.material.button.MaterialButton android:id="@+id/entry_check" style="@style/B.Btn.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/b_check_parameters" app:icon="@drawable/b_ic_clean" android:backgroundTint="@color/b_surface" />
+      <crypto.crab.app.purl.ui.CleaningActionsLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">
+        <com.google.android.material.button.MaterialButton android:id="@+id/entry_paste" style="@style/B.Btn.Tonal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/ux_cleaning_paste" app:icon="@drawable/b_ic_paste" android:contentDescription="@string/ux_cleaning_paste_source" android:textSize="16sp" android:paddingStart="12dp" android:paddingEnd="12dp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/entry_check" style="@style/B.Btn.Outlined" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/b_check_parameters" app:icon="@drawable/b_ic_clean" android:backgroundTint="@color/b_surface" android:textSize="16sp" android:paddingStart="12dp" android:paddingEnd="12dp" />
+      </crypto.crab.app.purl.ui.CleaningActionsLayout>
       <LinearLayout android:id="@+id/entry_reason_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal" android:gravity="top">
         <ImageView android:layout_width="16sp" android:layout_height="16sp" android:layout_marginEnd="6dp" android:layout_marginTop="2dp" android:scaleType="fitCenter" android:src="@drawable/b_ic_info" app:tint="@color/b_on_surface_variant" android:importantForAccessibility="no" />
         <TextView android:id="@+id/entry_reason" style="@style/B.Text.Secondary" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textSize="13sp" android:text="@string/design_entry_reason" />

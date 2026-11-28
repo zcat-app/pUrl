@@ -33,10 +33,7 @@ public final class ActualCleaningCycle9CoverageHostTest {
         output.setText(output.getText() + "&manual=1");
         assertEquals(name + ": the edited-output warning", View.VISIBLE, activity.findViewById(R.id.cleaning_output_explanation).getVisibility());
     };
-    static final ActualCleaningHostTest.Scenario NO_PARAMS = (activity, name) -> {
-        assertTrue(name + ": the already-clean message", activity.findViewById(R.id.cleaning_clean_note).isShown());
-        assertEquals(name, activity.getString(R.string.no_parameters), ((TextView) activity.findViewById(R.id.cleaning_clean_text)).getText().toString());
-    };
+    static final ActualCleaningHostTest.Scenario NO_PARAMS = ActualCleaningHostTest::assertNoParameters;
     static final ActualCleaningHostTest.Scenario ERROR = (activity, name) -> {
         ((EditText) activity.findViewById(R.id.base_url)).setText("");
         activity.findViewById(R.id.action_copy).performClick();

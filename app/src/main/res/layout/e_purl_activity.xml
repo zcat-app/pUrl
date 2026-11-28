@@ -4,27 +4,27 @@
     <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_marginEnd="8dp" android:minHeight="48dp" android:gravity="center_vertical" android:layout_height="wrap_content">
       <TextView style="@style/E.Purl.Text.BarTitle" android:text="@string/appearance_clean_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" />
     </LinearLayout>
-    <ImageButton style="@style/E.Purl.IconButton.Bar" android:src="@drawable/e_ic_help" android:contentDescription="@string/purl_guide" android:layout_marginStart="8dp" android:id="@+id/action_info" />
+    <ImageButton style="@style/Cleaning.Help.Zorro" android:src="@drawable/e_ic_more" android:contentDescription="@string/ux_home_tools" android:layout_marginStart="8dp" android:id="@+id/action_info" />
   </LinearLayout>
   <ScrollView android:fillViewport="true" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:id="@+id/cleaning_scroll">
     <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content">
       <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:paddingStart="@dimen/e_gutter" android:paddingEnd="@dimen/e_gutter" android:paddingTop="4dp" android:paddingBottom="32dp" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" app:layout_constraintWidth_max="@dimen/e_column_max" android:layout_height="wrap_content">
         <ViewStub android:id="@+id/clean_entry_stub" android:inflatedId="@+id/clean_entry_panel" android:layout="@layout/e_clean_entry" android:layout_width="match_parent" android:layout_height="wrap_content" />
         <LinearLayout android:id="@+id/clean_result_group" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-        <include layout="@layout/e_clean_result_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" />
-        <include layout="@layout/e_clean_notes" android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <include layout="@layout/e_cleaning_open_link" />
-        <LinearLayout android:id="@+id/cleaning_output_notice" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:padding="14dp" android:background="@drawable/e_bg_bubble_banner_limit" android:visibility="gone">
-          <TextView style="@style/E.Purl.Text.Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:drawableStart="@drawable/e_ic_warning" android:drawableTint="@color/e_label_limit" android:textColor="@color/e_label_limit" android:drawablePadding="8dp" android:gravity="center_vertical" android:text="@string/design_notice_direct_title" />
-          <TextView android:text="@string/cleaning_direct_output_warning" style="@style/E.Purl.Text.Body" android:layout_marginTop="4dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:accessibilityLiveRegion="polite" android:id="@+id/cleaning_output_explanation" android:hyphenationFrequency="normal" />
-        </LinearLayout>
-        <LinearLayout android:id="@+id/cleaning_history_box" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:padding="14dp" android:background="@drawable/e_bg_panel_flat" android:visibility="gone">
-          <TextView style="@style/E.Purl.Text.Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:drawableStart="@drawable/e_ic_tip" android:drawablePadding="8dp" android:gravity="center_vertical" android:text="@string/design_notice_history_title" />
-          <TextView android:text="@string/cleaning_undo_interrupted" style="@style/E.Purl.Text.Body" android:layout_marginTop="4dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:accessibilityLiveRegion="polite" android:id="@+id/cleaning_history_notice" android:hyphenationFrequency="normal" />
-        </LinearLayout>
-        <include layout="@layout/e_clean_params_head" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" />
-        <include layout="@layout/e_clean_original_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" />
-        <crypto.crab.app.purl.ui.CleaningRowsLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:id="@+id/dynamicLayout" />
+          <include layout="@layout/e_clean_result_speech" />
+          <include layout="@layout/e_clean_result_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" />
+          <include layout="@layout/e_clean_notes" android:layout_width="match_parent" android:layout_height="wrap_content" />
+          <include layout="@layout/e_cleaning_open_link" />
+          <LinearLayout android:id="@+id/cleaning_output_notice" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:padding="14dp" android:background="@drawable/e_bg_bubble_banner_limit" android:visibility="gone">
+            <TextView style="@style/E.Purl.Text.Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:drawableStart="@drawable/e_ic_warning" android:drawableTint="@color/e_label_limit" android:textColor="@color/e_label_limit" android:drawablePadding="8dp" android:gravity="center_vertical" android:text="@string/design_notice_direct_title" />
+            <TextView android:text="@string/cleaning_direct_output_warning" style="@style/E.Purl.Text.Body" android:layout_marginTop="4dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:accessibilityLiveRegion="polite" android:id="@+id/cleaning_output_explanation" android:hyphenationFrequency="normal" />
+          </LinearLayout>
+          <LinearLayout android:id="@+id/cleaning_history_box" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:padding="14dp" android:background="@drawable/e_bg_panel_flat" android:visibility="gone">
+            <TextView style="@style/E.Purl.Text.Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:drawableStart="@drawable/e_ic_tip" android:drawablePadding="8dp" android:gravity="center_vertical" android:text="@string/design_notice_history_title" />
+            <TextView android:text="@string/cleaning_undo_interrupted" style="@style/E.Purl.Text.Body" android:layout_marginTop="4dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:accessibilityLiveRegion="polite" android:id="@+id/cleaning_history_notice" android:hyphenationFrequency="normal" />
+          </LinearLayout>
+          <include layout="@layout/e_clean_params_head" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:layout_marginBottom="14dp" />
+          <crypto.crab.app.purl.ui.CleaningRowsLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:id="@+id/dynamicLayout" />
         </LinearLayout>
       </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>

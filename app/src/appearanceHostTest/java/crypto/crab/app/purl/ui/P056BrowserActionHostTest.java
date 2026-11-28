@@ -7,7 +7,6 @@ import android.net.Uri;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
-import android.widget.RadioButton;
 import android.widget.TextView;
 import androidx.test.core.app.ApplicationProvider;
 import crypto.crab.app.purl.R;
@@ -50,10 +49,7 @@ public final class P056BrowserActionHostTest {
                             final TextView action = activity.findViewById(R.id.action_open_link);
                             assertNotNull(section); assertNotNull(action);
                             assertTrue(section.isShown()); assertTrue(action.isShown());
-                            assertEquals(activity.getString(R.string.appearance_open), action.getText().toString());
-                            assertTrue(action.getContentDescription().toString().contains(activity.getString(R.string.cleaning_browser_title)));
-                            assertEquals(activity.getString(R.string.design_route_label, activity.getString(R.string.archive_route_direct)),
-                                    ((TextView) activity.findViewById(R.id.cleaning_browser_route)).getText().toString());
+                            assertEquals(activity.getString(R.string.clean_browser), action.getText().toString());
                             final float density = activity.getResources().getDisplayMetrics().density;
                             assertTrue(action.getHeight() >= 48 * density - 1);
                             inspectSection(section);
@@ -68,7 +64,7 @@ public final class P056BrowserActionHostTest {
                     }
     }
 
-    @Test public void zorroBrowserChoiceCancelsWithoutDispatchAndPinsBothOrdinaryOverrides() {
+    @Test public void zorroOpeningInfoCancelsWithoutDispatchAndCommandsPinTheirOwnRoutes() {
         final Application app = ApplicationProvider.getApplicationContext();
         for (int profile : new int[]{0, 3}) for (boolean selectedTor : new boolean[]{false, true}) {
             ActualCleaningHostTest.select(app, "en", profile, Appearance.Skin.ZORRO, Appearance.Mode.LIGHT);
@@ -80,25 +76,12 @@ public final class P056BrowserActionHostTest {
                 final var activity = owner.get();
                 ActualCleaningCycle5HostTest.layout(activity, profile, 3);
                 ((EditText) activity.findViewById(R.id.base_url)).setText(EDITED);
-                assertNull(shadowOf(activity).getNextStartedActivity());
-                if (profile == 0) {
-                    activity.findViewById(R.id.action_open_link).performClick();
-                    var dialog = ShadowDialog.getLatestDialog();
-                    assertEquals(activity.getString(R.string.cleaning_browser_title), ((TextView) dialog.findViewById(R.id.route_sheet_title)).getText().toString());
-                    dialog.findViewById(selectedTor ? R.id.route_choice_tor : R.id.route_choice_direct).performClick();
-                    dialog.findViewById(R.id.route_sheet_cancel).performClick();
-                    assertNull("Cancelled Browser choice sends nothing", shadowOf(activity).getNextStartedActivity());
-                    assertEquals(globalTor, SharedPreferencesUtils.isAppUseTor(app));
-                    activity.findViewById(R.id.action_open_link).performClick();
-                    dialog = ShadowDialog.getLatestDialog();
-                    assertEquals("Cancelled choice is not remembered", globalTor, ((RadioButton) dialog.findViewById(R.id.route_choice_tor)).isChecked());
-                    dialog.findViewById(selectedTor ? R.id.route_choice_tor : R.id.route_choice_direct).performClick();
-                    dialog.findViewById(R.id.route_sheet_confirm).performClick();
-                } else {
-                    assertTrue(activity.findViewById(R.id.route_inline).isShown());
-                    activity.findViewById(selectedTor ? R.id.route_toggle_tor : R.id.route_toggle_direct).performClick();
-                    activity.findViewById(R.id.action_open_link).performClick();
-                }
+                assertTrue(activity.findViewById(R.id.clean_open_help).performClick());
+                final var info = ShadowDialog.getLatestDialog();
+                assertTrue(info.isShowing()); info.cancel();
+                assertNull("Cancelled Opening Info grants no launch", shadowOf(activity).getNextStartedActivity());
+                assertEquals(globalTor, SharedPreferencesUtils.isAppUseTor(app));
+                assertTrue(activity.findViewById(selectedTor ? R.id.clean_open_tor : R.id.action_preview).performClick());
                 final var visit = shadowOf(activity).getNextStartedActivity();
                 assertNotNull(visit);
                 assertEquals(new ComponentName(app, ExplicitVisitActivity.class), visit.getComponent());
@@ -106,11 +89,18 @@ public final class P056BrowserActionHostTest {
                 assertEquals(EDITED, visit.getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
                 assertEquals("Per-visit choice never writes the global default", globalTor, SharedPreferencesUtils.isAppUseTor(app));
                 assertNull("One explicit action yields one entry", shadowOf(activity).getNextStartedActivity());
-                activity.findViewById(R.id.action_preview).performClick();
-                if (profile == 0) ShadowDialog.getLatestDialog().findViewById(R.id.route_sheet_confirm).performClick();
+                // Browser is explicitly external; no handler retains the approved Direct in-app fallback.
+                assertTrue(activity.findViewById(R.id.action_open_link).performClick());
+                final var browser = shadowOf(activity).getNextStartedActivity();
+                assertEquals(new ComponentName(app, ExplicitVisitActivity.class), browser.getComponent());
+                assertFalse(browser.getBooleanExtra(ExplicitVisitActivity.WITH_TOR, true));
+                assertEquals(EDITED, browser.getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
+                assertEquals(globalTor, SharedPreferencesUtils.isAppUseTor(app));
+                assertTrue(activity.findViewById(R.id.action_preview).performClick());
                 final var preview = shadowOf(activity).getNextStartedActivity();
                 assertEquals(new ComponentName(app, ExplicitVisitActivity.class), preview.getComponent());
-                assertEquals(selectedTor, preview.getBooleanExtra(ExplicitVisitActivity.WITH_TOR, !selectedTor));
+                assertFalse("Web does not remember the preceding Tor command", preview.getBooleanExtra(ExplicitVisitActivity.WITH_TOR, true));
+                assertEquals(EDITED, preview.getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
             } finally { owner.pause().stop().destroy(); }
         }
     }
@@ -126,24 +116,16 @@ public final class P056BrowserActionHostTest {
                 var activity = owner.get();
                 ActualCleaningCycle5HostTest.layout(activity, profile, 3);
                 ((EditText) activity.findViewById(R.id.base_url)).setText(EDITED);
-                if (skin == Appearance.Skin.ZORRO && profile == 0) {
-                    activity.findViewById(R.id.action_open_link).performClick();
-                    final var pending = ShadowDialog.getLatestDialog();
-                    pending.findViewById(R.id.route_choice_tor).performClick();
-                    // Recreating an unconfirmed route choice must not turn it into a launch.
-                    owner.recreate();
-                    activity = owner.get();
-                    ActualCleaningCycle5HostTest.layout(activity, profile, 3);
-                    assertNull(shadowOf(activity).getNextStartedActivity());
-                    assertFalse(SharedPreferencesUtils.isAppUseTor(app));
-                }
+                assertTrue(activity.findViewById(R.id.clean_open_help).performClick());
+                assertTrue(ShadowDialog.getLatestDialog().isShowing());
+                // Recreating a pending explanatory dialog grants no launch or route choice.
+                owner.recreate();
+                activity = owner.get();
+                ActualCleaningCycle5HostTest.layout(activity, profile, 3);
+                assertNull(shadowOf(activity).getNextStartedActivity());
+                assertFalse(SharedPreferencesUtils.isAppUseTor(app));
                 assertEquals(EDITED, ((EditText) activity.findViewById(R.id.base_url)).getText().toString());
                 activity.findViewById(R.id.action_open_link).performClick();
-                if (skin == Appearance.Skin.ZORRO && profile == 0) {
-                    final var dialog = ShadowDialog.getLatestDialog();
-                    assertTrue(((RadioButton) dialog.findViewById(R.id.route_choice_direct)).isChecked());
-                    dialog.findViewById(R.id.route_sheet_confirm).performClick();
-                }
                 final var intent = shadowOf(activity).getNextStartedActivity();
                 assertNotNull(intent);
                 assertEquals(new ComponentName(app, ExplicitVisitActivity.class), intent.getComponent());
@@ -164,6 +146,7 @@ public final class P056BrowserActionHostTest {
     private static void inspectSection(ViewGroup group) {
         for (int i = 0; i < group.getChildCount(); i++) {
             final View child = group.getChildAt(i);
+            if (child.getVisibility() == View.GONE) continue;
             assertTrue("Child stays inside Browser section", child.getLeft() >= 0 && child.getRight() <= group.getWidth());
             if (child instanceof TextView text) {
                 assertNotNull(text.getLayout());

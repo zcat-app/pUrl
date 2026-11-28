@@ -4,7 +4,7 @@
     <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content">
       <LinearLayout android:id="@+id/clean_header" android:layout_width="0dp" app:layout_constraintWidth_max="@dimen/b_wide_max" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" android:layout_height="wrap_content" android:minHeight="64dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="@dimen/b_gutter" android:paddingEnd="4dp">
         <TextView style="@style/B.Text.AppTitle" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/appearance_clean" android:accessibilityHeading="true" />
-        <ImageButton style="@style/B.IconBtn" android:src="@drawable/b_ic_help" app:tint="@color/b_on_surface_variant" android:contentDescription="@string/purl_guide" android:id="@+id/action_info" />
+        <ImageButton style="@style/Cleaning.Help.Clear" android:src="@drawable/debugger_help" android:contentDescription="@string/purl_guide" android:id="@+id/action_info" />
         <ImageButton style="@style/B.IconBtn" android:src="@drawable/b_ic_settings" app:tint="@color/b_on_surface_variant" android:contentDescription="@string/purl_settings" android:visibility="@integer/b_vis_phone" android:id="@+id/design_settings" />
       </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
@@ -13,13 +13,17 @@
         <ScrollView android:layout_width="0dp" android:layout_weight="4" android:layout_height="match_parent" android:scrollbarStyle="outsideOverlay" android:paddingEnd="12dp" android:clipToPadding="false">
           <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="4dp" android:paddingBottom="24dp">
             <include layout="@layout/b_clean_result_card" />
+            <include layout="@layout/cleaning_open_link" />
           </LinearLayout>
         </ScrollView>
         <ScrollView android:layout_width="0dp" android:layout_weight="5" android:layout_height="match_parent" android:scrollbarStyle="outsideOverlay" android:paddingStart="12dp" android:clipToPadding="false" android:id="@+id/cleaning_scroll">
           <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="4dp" android:paddingBottom="24dp">
-            <LinearLayout android:id="@+id/cleaning_history_box" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:padding="12dp" android:gravity="top" android:background="@drawable/b_bg_round12" android:backgroundTint="@color/b_surface_container" android:visibility="gone"><ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="12dp" android:src="@drawable/b_ic_undo" app:tint="@color/b_on_surface_variant" android:importantForAccessibility="no" /><TextView android:text="@string/cleaning_undo_interrupted" android:layout_width="0dp" android:layout_height="wrap_content" android:visibility="gone" android:layout_weight="1" android:textSize="14sp" android:textColor="@color/b_on_surface_variant" android:accessibilityLiveRegion="polite" android:id="@+id/cleaning_history_notice" android:hyphenationFrequency="normal" /></LinearLayout>
+            <LinearLayout android:id="@+id/cleaning_history_box" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:padding="12dp" android:gravity="top" android:background="@drawable/b_bg_round12" android:backgroundTint="@color/b_surface_container" android:visibility="gone">
+              <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="12dp" android:src="@drawable/b_ic_undo" app:tint="@color/b_on_surface_variant" android:importantForAccessibility="no" />
+              <TextView android:text="@string/cleaning_undo_interrupted" android:layout_width="0dp" android:layout_height="wrap_content" android:visibility="gone" android:layout_weight="1" android:textSize="14sp" android:textColor="@color/b_on_surface_variant" android:accessibilityLiveRegion="polite" android:id="@+id/cleaning_history_notice" android:hyphenationFrequency="normal" />
+            </LinearLayout>
             <include layout="@layout/b_clean_params_head" />
-            <com.google.android.material.card.MaterialCardView android:id="@+id/cleaning_rows_card" style="@style/B.Card" android:layout_width="match_parent" android:layout_height="wrap_content" app:contentPadding="0dp">
+            <com.google.android.material.card.MaterialCardView android:id="@+id/cleaning_rows_card" style="@style/B.Card" android:layout_width="match_parent" android:layout_height="wrap_content" app:contentPadding="0dp" android:background="@android:color/transparent" app:cardBackgroundColor="@android:color/transparent" app:strokeWidth="0dp" app:cardElevation="0dp">
               <crypto.crab.app.purl.ui.CleaningRowsLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:id="@+id/dynamicLayout" />
             </com.google.android.material.card.MaterialCardView>
           </LinearLayout>

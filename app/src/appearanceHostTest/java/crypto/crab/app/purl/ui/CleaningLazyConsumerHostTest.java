@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.ui;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.view.View;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -53,13 +54,39 @@ public final class CleaningLazyConsumerHostTest {
   }
  }
  @Test public void coreCommandInspectionReturnsToTheInitialViewport() throws Exception {
-  for(boolean zorro:new boolean[]{false,true})for(int profile:new int[]{2,4}){
-   CleaningLazyActivityHostTest.select(zorro,profile);var owner=Robolectric.buildActivity(PurlActivity.class,new Intent().putExtra(ViewUtils.URL_TO_PROCESS,ActualCleaningHostTest.CLEAN)).setup();
-   try{
-    var a=owner.get();CleaningLazyActivityHostTest.layout(a,profile);ActualCoreScreensHostTest.checkCleaningBindings(a);CleaningLazyActivityHostTest.layout(a,profile);
-    assertEquals(0,((ScrollView)a.findViewById(R.id.cleaning_scroll)).getScrollY());assertTrue(a.findViewById(R.id.base_url).getGlobalVisibleRect(new android.graphics.Rect()));
-    assertEquals("https://www.novinky.cz/clanek/domaci-xyz-40412345?page=2",CleaningLazyActivityHostTest.session(a).state().output);
-   }finally{owner.pause().stop().destroy();org.robolectric.shadows.ShadowDialog.reset();}
+  final String expectedOutput = "https://www.novinky.cz/clanek/domaci-xyz-40412345?page=2";
+  for (boolean zorro : new boolean[]{false, true}) for (int profile : new int[]{2, 4}) {
+   final String cell = "Zorro=" + zorro + " profile=" + profile;
+   CleaningLazyActivityHostTest.select(zorro, profile);
+   final var owner = Robolectric.buildActivity(PurlActivity.class,
+           new Intent().putExtra(ViewUtils.URL_TO_PROCESS, ActualCleaningHostTest.CLEAN)).setup();
+   try {
+    final PurlActivity activity = owner.get();
+    CleaningLazyActivityHostTest.layout(activity, profile);
+    final ScrollView scroll = activity.findViewById(R.id.cleaning_scroll);
+    final TextView output = activity.findViewById(R.id.base_url);
+    final int initialY = scroll.getScrollY();
+    assertEquals(cell, 0, initialY);
+    final boolean initiallyVisible = output.getGlobalVisibleRect(new Rect());
+    ActualCoreScreensHostTest.checkCleaningBindings(activity);
+    CleaningLazyActivityHostTest.layout(activity, profile);
+    assertEquals(cell, initialY, scroll.getScrollY());
+    assertEquals(cell, initiallyVisible, output.getGlobalVisibleRect(new Rect()));
+    if (!initiallyVisible) {
+     final Rect firstLine = new Rect(0, 0, output.getWidth(), output.getPaddingTop() + output.getLineHeight());
+     assertTrue(cell, output.requestRectangleOnScreen(firstLine, true));
+     CleaningLazyActivityHostTest.layout(activity, profile);
+     assertTrue(cell, scroll.getScrollY() > initialY);
+     final Rect visible = new Rect();
+     assertTrue(cell, output.getGlobalVisibleRect(visible));
+     assertTrue(cell, visible.height() >= output.getLineHeight());
+    }
+    assertEquals(cell, expectedOutput, output.getText().toString());
+    assertEquals(cell, expectedOutput, CleaningLazyActivityHostTest.session(activity).state().output);
+   } finally {
+    owner.pause().stop().destroy();
+    org.robolectric.shadows.ShadowDialog.reset();
+   }
   }
  }
  @Test public void fullContentGeometryAndCommandsUseEveryLogicalRowInAFiniteViewport() throws Exception {

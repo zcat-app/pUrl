@@ -1,0 +1,38 @@
+<resources>
+  <string name="clean_route_web" translatable="false">Web</string>
+  <string name="clean_visit">Visit</string>
+  <string name="clean_browser">Browser</string>
+  <string name="clean_original">Original link</string>
+  <string name="clean_reset_short">Reset</string>
+  <string name="clean_reason_default">Default choice</string>
+  <string name="clean_reason_manual">Your choice</string>
+  <string name="clean_reason_rule">Site rule</string>
+  <string name="clean_result_advice">Done. You can adjust the parameters.</string>
+  <string name="clean_open_help_title">Where to open the link?</string>
+  <string name="clean_inside_title">In pURL</string>
+  <string name="clean_inside_body">The “%1$s” button opens the page without Tor. The “%2$s” button uses Tor. The “%3$s” button uses the Nym mixnet.</string>
+  <string name="clean_outside_title">Outside pURL</string>
+  <string name="clean_outside_body">The “%1$s” button opens another app. That app controls its connection and privacy.</string>
+  <string name="clean_browser_fallback">If another browser can’t open the link, pURL opens it.</string>
+  <string name="clean_scope_title">Only this visit</string>
+  <string name="clean_scope_body">This choice does not change the default. Onion links require Tor. I2P links require I2P.</string>
+  <string name="clean_params_help_title">Parameter choices</string>
+  <string name="clean_keep_title">Keeping parameters</string>
+  <string name="clean_keep_switch">An enabled switch keeps that parameter. Tap the short reason for its details.</string>
+  <string name="clean_keep_portrait">Smiling Zorro with a check means kept. X-eyed Zorro with a minus means removed. Tap to change it.</string>
+  <string name="clean_undo_title">Last edit</string>
+  <string name="clean_undo_body">The “%1$s” button reverses the last edit.</string>
+  <string name="clean_reset_title">Cleaning rules</string>
+  <string name="clean_reset_body">The “%1$s” button reapplies the rules to the original link. It replaces manual choices and output edits.</string>
+  <string name="clean_clip_note">Only the “%1$s” button reads the clipboard.</string>
+  <string name="clean_onion_required">Onion links require Tor.</string>
+  <string name="clean_i2p_required">I2P links require I2P.</string>
+    <string name="feedback_source_invalid">Original is not a supported HTTP(S) address. Parameter choices describe only the original text.</string>
+    <string name="feedback_output_invalid">Output is not a supported HTTP(S) address. Copy and Share still use this exact text.</string>
+    <string name="feedback_output_label">Output text</string>
+    <string name="feedback_no_parameters">No parameters found in the original address.</string>
+    <string name="feedback_output_empty">Output is empty. Enter text or edit the original address.</string>
+    <string name="feedback_source_unsupported_short">Original not supported</string>
+    <string name="feedback_output_unsupported_short">Output not supported</string>
+    <string name="feedback_edit_output">Edit output text</string>
+</resources>

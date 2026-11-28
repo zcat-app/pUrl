@@ -762,18 +762,23 @@ alternate intents so more than three browsers remain selectable. If no external
 browser is available or launch fails, the existing explicit in-app viewer fallback
 is used; cancelling a chooser starts no fallback. No external browser preference is persisted here.
 See [P-056](plan/tickets/P-056-default-browser.md) for scoped validation and remaining gates.
-The cleaning editor has a separate **Browser** section in both Clear and Zorro,
-with a short Open action, current-route caption and localized explanation. Clear
-includes it in its shared compact/wide result card; Zorro includes it in both
-result panes. It uses the exact current edited output and effective routing choice.
-Compact Zorro uses the existing next-visit route sheet with a separate browser
-command target; cancellation dispatches nothing. Wide Zorro uses its inline
-selection, while Clear retains its existing global-route scope. Existing in-app
-Open/Preview controls still call their original viewer paths. Ordinary Tor and
-no-browser/launch-failure fallback intents pin the supplied Direct/Tor choice,
-including when it differs from the saved global preference. Special destinations
-keep their original entries and consent/admission owners. Entry, route selection,
-rendering and recreation grant no browser launch or request authority.
+The Cleaning result groups **Web**, **Tor**, **Nym**, and **Browser** under
+**Visit** in both Clear and Zorro. Each command uses the exact current edited
+output. Web pins Direct in the in-app viewer, and Tor pins Tor. Nym uses the
+fixed in-app Nym viewer for eligible addresses and retains its credential
+decision and Start/Load gates. These commands apply to that visit and leave
+the saved Tor preference intact.
+
+For an ordinary address, Browser calls `RequestUtils.websiteVisitRequest` with
+Direct selected. It can hand the address to another app even when the saved
+Tor preference is on. The receiving app controls its own connection and
+privacy settings. Unavailable or failed external dispatch uses the fixed
+in-app Direct fallback. When local classification requires Tor for an onion
+address or I2P for an eepsite, the Cleaning result shows only the required
+command and uses its existing viewer, confirmation, and admission rules.
+The shared dispatcher also classifies these destinations before any external
+launch. Entry, rendering, and recreation grant no browser launch or request
+authority. See [P-067](plan/tickets/P-067-cleaning-composition.md).
 
 P-056 is integrated into local main; see its
 [local integration record](verification/P-056-local-integration.md). Builds, test-source compilation,

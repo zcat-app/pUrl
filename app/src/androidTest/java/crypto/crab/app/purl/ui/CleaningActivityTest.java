@@ -42,7 +42,12 @@ public class CleaningActivityTest {
                 assertOutput(activity, "https://www.youtube.com/watch?v=video");
                 toggle(activity, 0);
                 assertOutput(activity, "https://www.youtube.com/watch");
-                activity.findViewById(R.id.action_detail).performClick();
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.dynamicLayout).getVisibility());
+                assertTrue(activity.findViewById(R.id.clean_params_disclosure).performClick());
+                assertEquals(View.GONE, activity.findViewById(R.id.dynamicLayout).getVisibility());
+                assertOutput(activity, "https://www.youtube.com/watch");
+                assertTrue(activity.findViewById(R.id.clean_params_disclosure).performClick());
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.dynamicLayout).getVisibility());
                 assertOutput(activity, "https://www.youtube.com/watch");
             });
         }

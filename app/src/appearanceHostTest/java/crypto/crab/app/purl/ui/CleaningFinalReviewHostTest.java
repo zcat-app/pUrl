@@ -5,12 +5,15 @@ import android.text.Spanned;
 import android.text.style.StrikethroughSpan;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.TextView;
 import androidx.test.core.app.ApplicationProvider;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.*;
 import org.robolectric.annotation.*;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ui.web.ExplicitVisitActivity;
+import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.*;
 import java.util.*;
 import static org.junit.Assert.*;
@@ -26,7 +29,7 @@ public class CleaningFinalReviewHostTest {
         SharedPreferencesUtils.updateAppearance(a,x->x.select(skin).mode(Appearance.Mode.LIGHT));
         return a;
     }
-    @Test public void whyGlyphKeepsAFullTargetAndConsistentDrawableSizeInBothSkins() {
+    @Test public void explanationHasAFullTargetAndVisibleChevronInBothSkins() {
         for(var skin:Appearance.Skin.values()) for(int font:new int[]{1,2}) {
             Application a=setup(skin,false); RuntimeEnvironment.setFontScale(font);
             var owner=Robolectric.buildActivity(PurlActivity.class,new Intent(a,PurlActivity.class).putExtra(ViewUtils.URL_TO_PROCESS,"https://example.invalid/?a=1")).setup();
@@ -34,11 +37,14 @@ public class CleaningFinalReviewHostTest {
                 final View row=CleaningTestRows.prepare(owner.get(),0);
                 float d=row.getResources().getDisplayMetrics().density;
                 int width=Math.round(411*d); row.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));row.layout(0,0,width,row.getMeasuredHeight());
-                android.widget.ImageView why=row.findViewById(R.id.parameter_why);
+                final TextView why=row.findViewById(R.id.cleaning_parameter_explanation);
+                assertTrue(why.isShown() && why.isClickable());
                 assertTrue(why.getWidth()>=48*d-1);assertTrue(why.getHeight()>=48*d-1);
-                android.graphics.RectF drawable=new android.graphics.RectF(0,0,why.getDrawable().getIntrinsicWidth(),why.getDrawable().getIntrinsicHeight());why.getImageMatrix().mapRect(drawable);
-                assertEquals(24f,drawable.width()/d,0.5f);assertEquals(24f,drawable.height()/d,0.5f);
-                assertTrue("glyph fits its target",drawable.width()<=why.getWidth()-why.getPaddingLeft()-why.getPaddingRight()+1);
+                final var chevron=why.getCompoundDrawablesRelative()[2];
+                assertNotNull(chevron);
+                assertTrue(chevron.getBounds().width()>0 && chevron.getBounds().height()>0);
+                assertTrue("chevron fits its target",chevron.getBounds().width()<=why.getCompoundPaddingEnd()
+                        && chevron.getBounds().height()<=why.getHeight()-why.getPaddingTop()-why.getPaddingBottom());
                 assertNotNull(why.getContentDescription());assertFalse(why.getContentDescription().toString().isBlank());
             } finally {owner.pause().stop().destroy();}
         }
@@ -109,17 +115,23 @@ public class CleaningFinalReviewHostTest {
         assertTrue(bad.toString(),bad.isEmpty());
     }
 
-    @Test public void selectedInlineRouteAlsoClosesTypingStep() throws Exception {
+    @Test public void explicitTorVisitClosesTypingStep() throws Exception {
         Application app=setup(Appearance.Skin.ZORRO,true);
+        assertTrue(SharedPreferencesUtils.setAppUseTor(app,false));
         var owner=Robolectric.buildActivity(PurlActivity.class,new Intent(app,PurlActivity.class).putExtra(ViewUtils.URL_TO_PROCESS,"https://example.invalid/?a=1")).setup();
         try {
             var activity=owner.get();
             var field=PurlActivity.class.getDeclaredField("session");field.setAccessible(true);
             var session=(crypto.crab.app.purl.ui.cleaning.CleaningSession)field.get(activity);
             EditText output=activity.findViewById(R.id.base_url);output.requestFocus();output.setText("https://example.invalid/first");
-            var group=(com.google.android.material.button.MaterialButtonToggleGroup)activity.findViewById(R.id.route_toggle_group);
-            assertNotNull(group);int selected=group.getCheckedButtonId();assertTrue(selected!=View.NO_ID);
-            activity.findViewById(selected).performClick();assertTrue("Click retains the typing field focus",output.hasFocus());
+            assertTrue(activity.findViewById(R.id.clean_open_tor).performClick());
+            final Intent launch=Shadows.shadowOf(activity).getNextStartedActivity();
+            assertNotNull(launch);
+            assertEquals(ExplicitVisitActivity.class.getName(),launch.getComponent().getClassName());
+            assertTrue(launch.getBooleanExtra(ExplicitVisitActivity.WITH_TOR,false));
+            assertEquals("https://example.invalid/first",launch.getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
+            assertFalse(SharedPreferencesUtils.isAppUseTor(app));
+            assertTrue("Click retains the typing field focus",output.hasFocus());
             output.setText("https://example.invalid/second");session.undo();
             assertEquals("https://example.invalid/first",session.state().output);
         } finally {owner.pause().stop().destroy();}
@@ -147,19 +159,19 @@ public class CleaningFinalReviewHostTest {
     private static void assertSpanStarts(Spanned text,List<Integer> expected) {
         List<Integer> actual=new ArrayList<>();for(var span:text.getSpans(0,text.length(),StrikethroughSpan.class))actual.add(text.getSpanStart(span));assertEquals(expected,actual);
     }
-    @Test public void routeAndWhyWithoutChangingChoiceCloseTypingStep() throws Exception {
+    @Test public void visitHelpAndExplanationCloseTypingStep() throws Exception {
         for(var skin:Appearance.Skin.values())for(boolean why:new boolean[]{false,true}) {
             Application app=setup(skin,false);var owner=Robolectric.buildActivity(PurlActivity.class,new Intent(app,PurlActivity.class).putExtra(ViewUtils.URL_TO_PROCESS,"https://example.invalid/?a=1")).setup();
             try {
                 var activity=owner.get();
                 var field=PurlActivity.class.getDeclaredField("session");field.setAccessible(true);var session=(crypto.crab.app.purl.ui.cleaning.CleaningSession)field.get(activity);
                 EditText output=activity.findViewById(R.id.base_url);output.requestFocus();output.setText("https://example.invalid/first");
-                View action=why?CleaningTestRows.prepare(activity,0).findViewById(R.id.parameter_why):activity.findViewById(R.id.editor_route);
-                if(action==null)action=activity.findViewById(R.id.action_preview); // Zorro opens its route sheet through Open.
-                action.performClick();
-                android.app.Dialog dialog=org.robolectric.shadows.ShadowDialog.getLatestDialog();assertNotNull(dialog);dialog.dismiss();
+                View action=why?CleaningTestRows.prepare(activity,0).findViewById(R.id.cleaning_parameter_explanation):activity.findViewById(R.id.clean_open_help);
+                assertTrue(action.performClick());
+                android.app.Dialog dialog=org.robolectric.shadows.ShadowDialog.getLatestDialog();assertNotNull(dialog);assertTrue(dialog.isShowing());dialog.dismiss();
                 output.setText("https://example.invalid/second");session.undo();assertEquals("https://example.invalid/first",session.state().output);
-            } finally {owner.pause().stop().destroy();}
+                assertNull(org.robolectric.Shadows.shadowOf(activity).getNextStartedActivity());
+            } finally {owner.pause().stop().destroy();org.robolectric.shadows.ShadowDialog.reset();}
         }
     }
 }

@@ -4,8 +4,13 @@ import android.app.Application;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.view.View;
-import android.widget.LinearLayout;
+import android.view.ViewGroup;
+import android.view.ViewParent;
+import android.widget.RadioButton;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import androidx.test.core.app.ApplicationProvider;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -74,8 +79,7 @@ public final class ActualCoreScreensHostTest {
                             content.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
                                     View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
                             content.layout(0, 0, w, h);
-                            if (type == PurlActivity.class) assertResultVisible(activity, content, skin, locale, profile, h);
-                            if (type == PurlActivity.class) assertCleanActions(activity, content, skin, locale, profile, h);
+                            if (type == PurlActivity.class) assertCleaningResult(activity, skin, locale, profile);
                             if (type != SettingsActivity.class) assertNavigationFits(activity, content, skin, locale, profile, h, type);
                             if (type == SettingsActivity.class) assertSettingsRows(activity, content, skin, locale, profile);
                             settle(content); // Finish switch/thumb drawable transitions so the drawn state is the checked state.
@@ -88,7 +92,7 @@ public final class ActualCoreScreensHostTest {
                             try (var stream = new FileOutputStream(image)) {
                                 assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream));
                             } finally { bitmap.recycle(); }
-                            if (type == PurlActivity.class) assertDestinationsHideOnScroll(activity, content, skin, locale, profile);
+                            if (type == PurlActivity.class) assertDestinationsStaySelectedOnScroll(activity, content, skin, locale, profile);
                             captures++;
                         } finally { controller.pause().stop().destroy(); }
                     }
@@ -97,59 +101,86 @@ public final class ActualCoreScreensHostTest {
         }
         assertEquals(336, captures);
     }
-    /**
-     * Clear's clean_largetext arrangement (K-audit): at 200% on a phone Share, Copy and Save are pinned in a bar directly above the
-     * destinations, wholly on screen and 48dp tall; at ordinary text and on Zorro they stay where their skin put them. Same ids either way.
-     */
-    private static void assertCleanActions(AppearanceActivity activity, View content, Appearance.Skin skin, String locale, int profile, int h) {
-        final String name = skin + "-" + locale + "-" + profile;
-        final View share = activity.findViewById(R.id.action_share), copy = activity.findViewById(R.id.action_copy), save = activity.findViewById(R.id.action_save);
-        if (skin != Appearance.Skin.CLEAR || profile == 2) return; // Zorro has its own dock; the 900dp wide layout is a two-pane layout of its own
-        assertNotNull(name, share); assertNotNull(name, copy); assertNotNull(name, save);
-        final boolean pinned = profile == 1 || profile == 5; // compact320 keeps reachable actions in the scrolling card
-        final View scroll = activity.findViewById(R.id.cleaning_scroll);
-        final boolean inCard = isInside(scroll, share) && isInside(scroll, copy) && isInside(scroll, save);
-        assertEquals(name + ": the three actions are in the scrolling result card exactly when text is not at its largest", !pinned, inCard);
-        if (!pinned) return;
-        final float density = activity.getResources().getDisplayMetrics().density;
-        for (View action : new View[]{share, copy, save}) {
-            assertEquals(name, View.VISIBLE, action.getVisibility());
-            assertTrue(name + ": pinned action keeps a 48dp target", action.getHeight() >= Math.round(48 * density) - 1);
-            assertTrue(name + ": pinned action lies on screen", absoluteBottom(action, content) <= h);
-            assertFalse(name + ": pinned action is outside the scrolling card", isInside(scroll, action));
+    private static void assertCleaningResult(AppearanceActivity activity, Appearance.Skin skin, String locale, int profile) {
+        final String cell = skin + "-" + locale + "-" + profile;
+        final boolean zorro = skin == Appearance.Skin.ZORRO;
+        final TextView output = activity.findViewById(R.id.base_url);
+        final View label = activity.findViewById(R.id.cleaning_output_label);
+        assertNotNull(cell, output);
+        assertNotNull(cell, label);
+        assertEquals(cell, output.getId(), label.getLabelFor());
+        assertEquals(cell, "https://www.novinky.cz/clanek/domaci-xyz-40412345?page=2", output.getText().toString());
+
+        final ScrollView resultPane = enclosingScrollView(output);
+        assertNotNull(cell, resultPane);
+        final ViewGroup actions = activity.findViewById(zorro ? R.id.clean_dock_grid : R.id.cleaning_primary_actions_flow);
+        assertNotNull(cell, actions);
+        if (zorro) {
+            assertSame(cell, activity.findViewById(R.id.clean_dock), actions.getParent());
+            assertNull(cell, enclosingScrollView(actions));
+        } else {
+            assertSame(cell, resultPane, enclosingScrollView(actions));
+        }
+        final int[] orderedIds = zorro ? new int[]{R.id.action_copy, R.id.action_share, R.id.action_save}
+                : new int[]{R.id.action_share, R.id.action_copy, R.id.action_save};
+        assertEquals(cell, orderedIds.length, actions.getChildCount());
+        final int minimum = Math.round(48 * activity.getResources().getDisplayMetrics().density);
+        final int initialY = resultPane.getScrollY();
+        try {
+            assertTrue(cell, output.getLineCount() > 0);
+            final int firstLine = output.getExtendedPaddingTop() + output.getLayout().getLineBottom(0);
+            assertReachable(cell + " first output line", output, new Rect(0, 0, output.getWidth(), firstLine));
+            for (int index = 0; index < orderedIds.length; index++) {
+                final View action = actions.getChildAt(index);
+                assertEquals(cell, orderedIds[index], action.getId());
+                assertTrue(cell + " full action target", action.getWidth() >= minimum && action.getHeight() >= minimum);
+                assertTrue(cell + " enabled action", action.isEnabled());
+                assertReachable(cell + " " + action.getContentDescription(), action,
+                        new Rect(0, 0, action.getWidth(), action.getHeight()));
+            }
+        } finally {
+            resultPane.scrollTo(0, initialY);
+        }
+        assertEquals(cell + " initial viewport restored before capture", initialY, resultPane.getScrollY());
+    }
+
+    private static ScrollView enclosingScrollView(View view) {
+        for (ViewParent parent = view.getParent(); parent != null; parent = parent.getParent()) {
+            if (parent instanceof ScrollView scroll) return scroll;
+        }
+        return null;
+    }
+
+    private static void assertReachable(String cell, View view, Rect target) {
+        assertTrue(cell + " shown", view.isShown());
+        final Rect visible = new Rect();
+        if (!view.getLocalVisibleRect(visible) || !visible.contains(target)) {
+            assertNotNull(cell + " scroll owner", enclosingScrollView(view));
+            view.requestRectangleOnScreen(new Rect(target), true);
+            assertTrue(cell + " target " + target + " reachable within " + visible,
+                    view.getLocalVisibleRect(visible) && visible.contains(target));
         }
     }
-    /**
-     * clean_largetext (Clear): the destinations bar hides while the parameters scroll down and comes back on scroll up or at the top;
-     * its selected destination keeps its state. Structural host scroll only (real touch, insets and any flicker are runtime questions).
-     */
-    private static void assertDestinationsHideOnScroll(AppearanceActivity activity, View content, Appearance.Skin skin, String locale, int profile) {
-        if (skin != Appearance.Skin.CLEAR || !(profile == 1 || profile == 5)) return; // only the actual pinned layouts install this observer
-        final String name = skin + "-" + locale + "-" + profile;
-        final android.widget.ScrollView scroll = activity.findViewById(R.id.cleaning_scroll);
-        final android.view.ViewGroup column = (android.view.ViewGroup) scroll.getParent();
-        final View destinations = column.getChildAt(column.getChildCount() - 1);
-        final int slop = Math.round(48 * activity.getResources().getDisplayMetrics().density);
-        assertEquals(name + ": visible at the top", View.VISIBLE, destinations.getVisibility());
-        scroll.scrollTo(0, slop * 3);
-        assertTrue(name + ": the parameters are long enough to scroll (" + scroll.getScrollY() + ")", scroll.getScrollY() >= slop);
-        assertEquals(name + ": hides while reading down", View.GONE, destinations.getVisibility());
-        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(500));
-        scroll.scrollTo(0, scroll.getScrollY() - slop / 2);
-        assertEquals(name + ": a short scroll back keeps it hidden", View.GONE, destinations.getVisibility());
-        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(500));
-        scroll.scrollTo(0, 0);
-        assertEquals(name + ": back at the top it returns", View.VISIBLE, destinations.getVisibility());
-        assertTrue(name + ": the pinned actions stay", activity.findViewById(R.id.action_share).getVisibility() == View.VISIBLE);
-    }
-    private static boolean isInside(View ancestor, View view) {
-        for (android.view.ViewParent p = view.getParent(); p != null; p = p.getParent()) if (p == ancestor) return true;
-        return false;
-    }
-    private static int absoluteBottom(View view, View content) {
-        int bottom = view.getHeight();
-        for (View v = view; v != content; v = (View) v.getParent()) bottom += v.getTop();
-        return bottom;
+
+    private static void assertDestinationsStaySelectedOnScroll(AppearanceActivity activity, View content,
+                                                                 Appearance.Skin skin, String locale, int profile) {
+        if (skin != Appearance.Skin.CLEAR || (profile != 1 && profile != 5)) return;
+        final String cell = skin + "-" + locale + "-" + profile;
+        final RadioButton clean = allWithId(content, R.id.nav_clean).stream().filter(View::isShown)
+                .map(RadioButton.class::cast).findFirst().orElseThrow();
+        final ScrollView scroll = activity.findViewById(R.id.cleaning_scroll);
+        final int distance = Math.round(48 * activity.getResources().getDisplayMetrics().density);
+        assertEquals(cell, 0, scroll.getScrollY());
+        assertTrue(cell, clean.isChecked());
+        try {
+            scroll.scrollTo(0, 3 * distance);
+            assertTrue(cell + " scrolled to the parameters", scroll.getScrollY() >= distance);
+            assertTrue(cell + " Clean stays visible and selected", clean.isShown() && clean.isChecked());
+        } finally {
+            scroll.scrollTo(0, 0);
+        }
+        assertEquals(cell, 0, scroll.getScrollY());
+        assertTrue(cell + " Clean stays selected on return", clean.isShown() && clean.isChecked());
     }
     /**
      * Settings keeps every entry, title, short line and switch at every text size. The check follows the approved P-065 composition
@@ -160,39 +191,8 @@ public final class ActualCoreScreensHostTest {
         SettingsPagesCoverage.assertSettingsRows(activity, content, skin, locale, profile);
     }
     /**
-     * The cleaned link is what Copy/Share/Save/Open act on: its label and first line must stay on screen above the Zorro
-     * dock in every locale and size, and a large-text narrow dock must be the true 2x2 grid.
-     */
-    private static void assertResultVisible(AppearanceActivity activity, View content, Appearance.Skin skin, String locale, int profile, int h) {
-        final String name = skin + "-" + locale + "-" + profile;
-        final View link = activity.findViewById(R.id.base_url);
-        assertNotNull(name, link);
-        int top = 0;
-        for (View v = link; v != content; v = (View) v.getParent()) top += v.getTop();
-        int limit = h;
-        final View grid = activity.findViewById(R.id.clean_dock_grid);
-        if (grid != null) {
-            final View dock = (View) grid.getParent();
-            limit = dock.getTop();
-            if (profile == 1 || profile == 3) {
-                assertEquals(name + ": large text uses a 2x2 dock, or one icon row on a short screen", profile == 3 ? 4 : 2,
-                        ((android.widget.GridLayout) grid).getColumnCount());
-                assertTrue(name + ": the dock leaves room (dock " + dock.getHeight() + " of " + h + "px)", dock.getHeight() <= h * (profile == 3 ? 0.2f : 0.45f));
-            }
-            for (int i = 0; i < ((android.view.ViewGroup) grid).getChildCount(); i++) {
-                final View item = ((android.view.ViewGroup) grid).getChildAt(i);
-                assertTrue(name + ": dock item " + i + " stays on screen and 48dp tall", item.getHeight() >= Math.round(48 * activity.getResources().getDisplayMetrics().density)
-                        && dock.getTop() + grid.getTop() + item.getBottom() <= h);
-            }
-        }
-        assertTrue(name + ": the cleaned link's first line is visible above the dock (" + top + "+" + ((android.widget.TextView) link).getLineHeight() + " > " + limit + ")",
-                top + ((android.widget.TextView) link).getLineHeight() <= limit);
-    }
-
-    /**
      * Clear's bottom navigation must be one row of full-size targets at every size: at large text it never wraps into a
-     * second row, stays within 15% of a short screen (22% of a tall one) and leaves the first result line and, on Clean,
-     * the first result action visible above it. A wide pane uses the rail instead.
+     * second row and stays within 20% of a short screen (22% of a tall one). A wide pane uses the rail.
      */
     private static void assertNavigationFits(AppearanceActivity activity, View content, Appearance.Skin skin, String locale, int profile, int h,
             Class<?> type) {
@@ -258,20 +258,6 @@ public final class ActualCoreScreensHostTest {
             }
         }
         assertTrue(name + ": navigation uses at most " + (h - highest) + "px of " + h, h - highest <= h * (profile == 3 ? 0.20f : 0.22f));
-        if (type == PurlActivity.class) {
-            final View link = activity.findViewById(R.id.base_url);
-            int linkTop = 0;
-            for (View p = link; p != content; p = (View) p.getParent()) linkTop += p.getTop();
-            assertTrue(name + ": the cleaned link's first line stays above the navigation", linkTop + ((android.widget.TextView) link).getLineHeight() <= highest);
-            final View copy = activity.findViewById(R.id.action_share);
-            assertNotNull(name, copy);
-            // On the genuinely short 320x480@200% screen the long URL alone fills the viewport: its actions are reached by scrolling.
-            if (profile != 3 && isShown(copy, content)) {
-                int copyTop = 0;
-                for (View p = copy; p != content; p = (View) p.getParent()) copyTop += p.getTop();
-                assertTrue(name + ": the first result action stays above the navigation", copyTop + copy.getHeight() <= highest);
-            }
-        }
     }
     private static final java.util.List<String> NAV_LIMITS = new java.util.ArrayList<>();
     private static java.util.List<View> allWithId(View root, int id) {

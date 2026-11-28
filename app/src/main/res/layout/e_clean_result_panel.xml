@@ -2,12 +2,12 @@
   <LinearLayout android:orientation="horizontal" android:gravity="top" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
     <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:accessibilityLiveRegion="polite" android:layout_height="wrap_content">
       <TextView style="@style/E.Purl.Text.Label" android:text="@string/design_cleaned_link" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/cleaning_output_label" android:labelFor="@id/base_url" android:accessibilityHeading="true" />
-      <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
-        <ImageView android:id="@+id/cleaning_counts_icon" android:src="@drawable/e_ic_check" android:layout_width="@dimen/e_icon_small" android:layout_height="@dimen/e_icon_small" android:importantForAccessibility="no" app:tint="@color/e_kept_text" />
-        <TextView style="@style/E.Purl.Text.Label" android:text="@string/design_counts_initial" android:textColor="@color/e_kept_text" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="4dp" android:layout_height="wrap_content" android:id="@+id/cleaning_counts" />
-      </LinearLayout>
     </LinearLayout>
     <ImageButton style="@style/E.Purl.IconButton" android:src="@drawable/e_ic_edit" android:contentDescription="@string/design_edit_result" android:layout_marginStart="8dp" android:id="@+id/edit_result" />
   </LinearLayout>
-  <crypto.crab.app.purl.ui.UrlEditText style="@style/E.Purl.Text.Mono" android:layout_marginTop="6dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:id="@+id/base_url" android:maxLines="5" android:scrollbars="vertical" android:background="@null" android:inputType="textUri|textMultiLine|textNoSuggestions" android:imeOptions="flagNoExtractUi|flagNoFullscreen" />
+  <crypto.crab.app.purl.ui.UrlEditText style="@style/E.Purl.Text.Mono" android:layout_marginTop="6dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:id="@+id/base_url" android:maxLines="5" android:scrollbars="vertical" android:background="@null" android:inputType="textUri|textMultiLine|textNoSuggestions" android:imeOptions="flagNoExtractUi|flagNoFullscreen" android:textSize="16sp" />
+  <TextView android:id="@+id/cleaning_input_feedback" style="@style/E.Purl.Text.Small" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="@color/e_cut_text" android:visibility="gone" android:accessibilityLiveRegion="polite" />
+  <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="12dp" android:background="?attr/purlCleanOutline" />
+  <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Text" android:id="@+id/original_toggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/clean_original" android:gravity="start|center_vertical" app:icon="@drawable/e_ic_expand_more" app:iconGravity="textEnd" />
+  <include layout="@layout/e_clean_original_panel" />
 </LinearLayout>

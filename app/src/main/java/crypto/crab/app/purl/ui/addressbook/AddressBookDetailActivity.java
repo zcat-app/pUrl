@@ -63,6 +63,8 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
     public static final String EDIT_URL_NAME = "crypto.crab.app.purl.EDIT_URL_NAME";
     public static final String EDIT_EXISTING = "crypto.crab.app.purl.EDIT_EXISTING";
     private Context context;
+    private boolean detailsExpanded=true;
+    private Dialog savedChoice;
     private Dialog deleteDialog;
     private boolean editMode;
     private String originalUrl;
@@ -150,10 +152,78 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         return UrlRecordDao.findAllTopics();
     }
 
+    private void renderDetails(){
+        findViewById(R.id.saved_optional).setVisibility(detailsExpanded?View.VISIBLE:View.GONE);
+        View title=findViewById(R.id.saved_details);title.setStateDescription(getString(detailsExpanded?R.string.saved_ui_expanded:R.string.saved_ui_collapsed));
+        ((ImageView)findViewById(R.id.saved_details_chevron)).setImageResource(zorro?(detailsExpanded?R.drawable.e_ic_chevron_up:R.drawable.e_ic_chevron_down):(detailsExpanded?R.drawable.b_ic_chevron_up:R.drawable.b_ic_chevron_down));
+    }
+    private void showTopicChoices(){
+        final List<String> values=new ArrayList<>();try{for(String value:readTopics())if(value!=null&&!value.isBlank()&&!values.contains(value))values.add(value);}catch(AddressBookException failure){return;}
+        setTopicChoicesAvailable(!values.isEmpty());
+        if (values.isEmpty()) return; // A stale arrow must not open a blank chooser.
+        savedChoice=SavedUi.dropdown(this,findViewById(R.id.add_topic),R.string.saved_ui_topics,false,(body,dialog)->{for(String value:values){var row=SavedUi.text(this,value,false);row.setMinHeight(SavedUi.dp(this,52));row.setGravity(android.view.Gravity.CENTER_VERTICAL);row.setFocusable(true);row.setOnClickListener(v->{addressTopic.setText(value);dialog.dismiss();});body.addView(row);}});
+    }
+    private void setTopicChoicesAvailable(boolean available) {
+        if (zorro) findViewById(R.id.saved_topic_arrow).setVisibility(available ? View.VISIBLE : View.GONE);
+        else ((TextInputLayout)findViewById(R.id.add_topic_layout)).setEndIconVisible(available);
+    }
+    private void showEditorMenu(){
+        savedChoice=SavedUi.sheet(this,R.string.saved_ui_menu,(body,dialog)->{
+            body.addView(SavedUi.choice(this,R.string.saved_ui_home,R.string.saved_ui_home,R.drawable.b_ic_home,R.drawable.e_saved_home_menu,()->{dialog.dismiss();startActivity(new Intent(this,crypto.crab.app.purl.ui.MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));}));
+            body.addView(SavedUi.choice(this,R.string.saved_ui_settings,R.string.saved_ui_settings,R.drawable.b_ic_settings,R.drawable.e_saved_settings_menu,()->{dialog.dismiss();startActivity(new Intent(this,crypto.crab.app.purl.ui.SettingsActivity.class));}));
+        });
+    }
+
+    /** Preserve native editing/selection while the bounded field owns its inner drag.
+     * Uses the established Cleaning gesture policy; no URL text or selection is rewritten. */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private void enableEditableViewportScrolling(final EditText field) {
+        final float[] lastY = {0}, downY = {0};
+        final boolean[] ownsGesture = {false}, selectedAtDown = {false}, selecting = {false};
+        final int touchSlop = android.view.ViewConfiguration.get(this).getScaledTouchSlop();
+        field.setOnTouchListener((view, event) -> {
+            if (!event.isFromSource(android.view.InputDevice.SOURCE_TOUCHSCREEN)) return false;
+            final var parent = view.getParent();
+            if (parent == null) return false;
+            switch (event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN -> {
+                    downY[0] = lastY[0] = event.getY();
+                    selectedAtDown[0] = field.getSelectionStart() >= 0 && field.getSelectionEnd() >= 0
+                            && field.getSelectionStart() != field.getSelectionEnd();
+                    selecting[0] = false;
+                    ownsGesture[0] = view.canScrollVertically(-1) || view.canScrollVertically(1);
+                    if (ownsGesture[0]) parent.requestDisallowInterceptTouchEvent(true);
+                }
+                case android.view.MotionEvent.ACTION_MOVE -> {
+                    if (ownsGesture[0]) {
+                        final boolean hasSelection = field.getSelectionStart() >= 0 && field.getSelectionEnd() >= 0
+                                && field.getSelectionStart() != field.getSelectionEnd();
+                        if (hasSelection && (!selectedAtDown[0] || event.getEventTime() - event.getDownTime()
+                                >= android.view.ViewConfiguration.getLongPressTimeout())) selecting[0] = true;
+                        final float dy = event.getY() - lastY[0];
+                        // Once a long press or double tap starts selecting, the platform must keep
+                        // the whole held-finger gesture even when the field is at its scroll edge.
+                        if (selecting[0]) parent.requestDisallowInterceptTouchEvent(true);
+                        else if (dy != 0 && Math.abs(event.getY() - downY[0]) >= touchSlop)
+                            parent.requestDisallowInterceptTouchEvent(view.canScrollVertically(dy < 0 ? 1 : -1));
+                        lastY[0] = event.getY();
+                    }
+                }
+                case android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    if (ownsGesture[0]) parent.requestDisallowInterceptTouchEvent(false);
+                    ownsGesture[0] = false;
+                    selecting[0] = false;
+                }
+            }
+            return false;
+        });
+    }
+
     private void commonLayout() {
         //EdgeToEdge.enable(this);
         setContentView(R.layout.address_book_detail_activity);
         zorro = AppearanceActivity.isZorro(this);
+        keepFooterReachable();
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.add_main), (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
@@ -165,7 +235,17 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
             getOnBackPressedDispatcher().onBackPressed();
         });
         markSavedDestination();
-        if (!zorro) keepFooterReachable();
+        findViewById(R.id.saved_overflow).setOnClickListener(v->showEditorMenu());
+        findViewById(R.id.saved_details).setOnClickListener(v->{detailsExpanded=!detailsExpanded;renderDetails();});
+        if(zorro) findViewById(R.id.saved_topic_arrow).setOnClickListener(v->showTopicChoices());
+        else ((TextInputLayout)findViewById(R.id.add_topic_layout)).setEndIconOnClickListener(v->showTopicChoices());
+        renderDetails();
+        if(zorro){
+            LinearLayout guidance=findViewById(R.id.saved_guidance);boolean stacked=getResources().getConfiguration().fontScale>=1.6f;
+            guidance.setOrientation(stacked?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
+            View speech=guidance.getChildAt(1);var lp=new LinearLayout.LayoutParams(stacked?-1:0,-2,stacked?0:1);lp.topMargin=SavedUi.dp(this,stacked?8:0);speech.setLayoutParams(lp);SavedUi.speech(speech,stacked);
+            LinearLayout error=findViewById(R.id.address_storage_card);error.setOrientation(stacked?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);View errorBubble=findViewById(R.id.saved_editor_error_bubble);errorBubble.setLayoutParams(new LinearLayout.LayoutParams(stacked?-1:0,-2,stacked?0:1));SavedUi.statusSpeech(errorBubble,stacked);
+        }
 
         addressName = findViewById(R.id.add_name);
         addressNameError = findViewById(R.id.add_name_error);
@@ -173,10 +253,32 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         addressUrl = findViewById(R.id.add_url);
         addressUrlError = findViewById(R.id.add_url_error);
         addressDescription = findViewById(R.id.add_description);
+        // Keep the approved short visual labels, with full required-field wording in speech.
+        // Wrap Material's existing delegate so native value/error/action semantics remain intact.
+        for(final int[] entry:new int[][]{{R.id.add_name,R.string.ux_saved_name_required},{R.id.add_url,R.string.ux_saved_url_required}}){
+            final EditText field=findViewById(entry[0]);final android.view.View.AccessibilityDelegate original=field.getAccessibilityDelegate();
+            field.setAccessibilityDelegate(new android.view.View.AccessibilityDelegate(){
+                @Override public void onInitializeAccessibilityNodeInfo(View host,android.view.accessibility.AccessibilityNodeInfo info){
+                    if(original!=null)original.onInitializeAccessibilityNodeInfo(host,info);else super.onInitializeAccessibilityNodeInfo(host,info);
+                    info.setHintText(getString(entry[1]));if(field.getText().length()==0)info.setText(getString(entry[1]));
+                }
+                @Override public boolean dispatchPopulateAccessibilityEvent(View host,android.view.accessibility.AccessibilityEvent event){return original!=null?original.dispatchPopulateAccessibilityEvent(host,event):super.dispatchPopulateAccessibilityEvent(host,event);}
+                @Override public void onInitializeAccessibilityEvent(View host,android.view.accessibility.AccessibilityEvent event){if(original!=null)original.onInitializeAccessibilityEvent(host,event);else super.onInitializeAccessibilityEvent(host,event);}
+                @Override public void onPopulateAccessibilityEvent(View host,android.view.accessibility.AccessibilityEvent event){if(original!=null)original.onPopulateAccessibilityEvent(host,event);else super.onPopulateAccessibilityEvent(host,event);}
+                @Override public boolean onRequestSendAccessibilityEvent(ViewGroup host,View child,android.view.accessibility.AccessibilityEvent event){return original!=null?original.onRequestSendAccessibilityEvent(host,child,event):super.onRequestSendAccessibilityEvent(host,child,event);}
+                @Override public void sendAccessibilityEvent(View host,int type){if(original!=null)original.sendAccessibilityEvent(host,type);else super.sendAccessibilityEvent(host,type);}
+                @Override public void sendAccessibilityEventUnchecked(View host,android.view.accessibility.AccessibilityEvent event){if(original!=null)original.sendAccessibilityEventUnchecked(host,event);else super.sendAccessibilityEventUnchecked(host,event);}
+                @Override public boolean performAccessibilityAction(View host,int action,Bundle args){return original!=null?original.performAccessibilityAction(host,action,args):super.performAccessibilityAction(host,action,args);}
+                @Override public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider(View host){return original!=null?original.getAccessibilityNodeProvider(host):super.getAccessibilityNodeProvider(host);}
+            });
+        }
         // Names, topics and links wrap to show the whole value but stay one logical line: Enter moves on, never inserts a newline.
         for (final EditText field : new EditText[]{addressName, addressTopic, addressUrl}) {
             field.setHorizontallyScrolling(false);
-            field.setMaxLines(Integer.MAX_VALUE);
+            field.setMaxLines(field.getId()==R.id.add_url?4:2);
+        }
+        for (final EditText field : new EditText[]{addressName, addressTopic, addressUrl, addressDescription}) {
+            enableEditableViewportScrolling(field);
         }
         if (!zorro) for (final int id : new int[]{R.id.add_name_layout, R.id.add_url_layout}) {
             final TextInputLayout layout = findViewById(id);
@@ -223,6 +325,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         saveLook = new ButtonLook(saveButton);
         visitLook = new ButtonLook(findViewById(R.id.add_visit));
         copyLook = new ButtonLook(findViewById(R.id.add_clipboard));
+        balanceEditActions();
 
         saveButton.setOnClickListener(v->{
             //validation
@@ -258,13 +361,13 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
 
     private void configureMode() {
         setTitle(editMode ? R.string.editor_title_edit : R.string.editor_title_add); // the window's accessible name
-        saveButton.setText(zorro ? R.string.editor_save_zorro
-                : editMode ? R.string.editor_save_changes_clear : R.string.editor_save_new_clear);
+        saveButton.setText(R.string.saved_ui_save);
         removeButton.setVisibility(editMode && storageAvailable ? View.VISIBLE : View.GONE);
         findViewById(R.id.add_visit).setVisibility(editMode && storageAvailable ? View.VISIBLE : View.GONE);
         findViewById(R.id.add_clipboard).setVisibility(editMode && storageAvailable ? View.VISIBLE : View.GONE);
         findViewById(R.id.add_actions).setVisibility(editMode && storageAvailable ? View.VISIBLE : View.GONE);
         if (storageAvailable) loadTopicSuggestions();
+        else setTopicChoicesAvailable(false);
         renderDestination();
         updateCommands();
         if (!editMode) return;
@@ -297,6 +400,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         state.putString("bookmark.originalName", originalName);
         state.putBoolean("bookmark.available", storageAvailable);
         state.putLong("bookmark.timestamp", savedTimestamp);
+        state.putBoolean("bookmark.detailsExpanded",detailsExpanded);
         state.putString("bookmark.name", addressName.getText().toString());
         state.putString("bookmark.topic", addressTopic.getText().toString());
         state.putString("bookmark.url", addressUrl.getText().toString());
@@ -315,6 +419,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
     }
 
     private void restoreDraft(final Bundle state) {
+        detailsExpanded=state.getBoolean("bookmark.detailsExpanded",true);renderDetails();
         addressName.setText(state.getString("bookmark.name", ""));
         addressTopic.setText(state.getString("bookmark.topic", ""));
         addressUrl.setText(state.getString("bookmark.url", ""));
@@ -338,6 +443,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
     protected void onPause() {
         super.onPause();
         resetDeleteDialog();
+        if(savedChoice!=null){savedChoice.dismiss();savedChoice=null;}
     }
 
     // to enforce reloading of language after change
@@ -369,7 +475,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         // The confirmation names the SAVED record (original key), never the edited draft: that key is what Delete removes.
         final String shownName = originalName == null || originalName.isBlank() ? originalUrl : originalName;
         deleteDialog = new Dialog(context);
-        deleteDialog.setTitle(context.getString(R.string.editor_delete_title_clear, shownName));
+        deleteDialog.setTitle(context.getString(R.string.saved_ui_delete_title));
         deleteDialog.setContentView(skinLayout(this, R.layout.address_book_editor_delete_dialog));
         deleteDialog.setCanceledOnTouchOutside(true);
 
@@ -379,7 +485,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
             name.setVisibility(originalName == null || originalName.isBlank() ? View.GONE : View.VISIBLE);
         } else {
             ((TextView) deleteDialog.findViewById(R.id.editor_delete_title)).setText(
-                    context.getString(R.string.editor_delete_title_clear, shownName));
+                    context.getString(R.string.saved_ui_delete_title));
         }
         ((TextView) deleteDialog.findViewById(R.id.editor_delete_url)).setText(originalUrl);
 
@@ -433,11 +539,12 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
     /** Banner: what did not happen (title) and the existing localized reason; a conflict also offers the record that owns the URL. */
     private void renderStorageError() {
         findViewById(R.id.address_storage_card).setVisibility(storageError == 0 ? View.GONE : View.VISIBLE);
-        renderError(findViewById(R.id.address_storage_error), storageError);
+        renderError(findViewById(R.id.address_storage_error), storageError==R.string.address_book_url_conflict?R.string.saved_ui_conflict_body:storageError);
         if (storageError != 0) ((TextView) findViewById(R.id.address_storage_title)).setText(
                 storageError == R.string.address_book_unavailable ? R.string.editor_unavailable_title
                         : storageError == R.string.address_book_delete_failed ? R.string.editor_not_deleted : R.string.editor_not_saved);
         renderOpenExisting();
+        if(zorro) findViewById(R.id.saved_guidance).setVisibility(storageError==0?View.VISIBLE:View.GONE);
     }
 
     /** Open the existing saved link only while the visible link is exactly the one the refused Save found already saved. */
@@ -492,6 +599,11 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         if (!label.contentEquals(destination.getText())) destination.setText(label);
         final String saved = editMode && savedTimestamp > 0
                 ? getString(R.string.editor_saved_at, DD_MM_YY_HH_MM_DATE_FORMAT.format(new Date(savedTimestamp))) : null;
+        // An empty field has no destination yet. Required-field errors remain
+        // owned by Save/Visit/Copy; a loaded record keeps its actual saved time.
+        final boolean entered = !visible.isEmpty();
+        destination.setVisibility(entered ? View.VISIBLE : View.GONE);
+        findViewById(R.id.address_meta_row).setVisibility(entered || (!zorro && saved != null) ? View.VISIBLE : View.GONE);
         final String described = getString(R.string.editor_destination_description, label);
         if (zorro) {
             meta.setVisibility(saved == null ? View.GONE : View.VISIBLE);
@@ -503,9 +615,43 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
             findViewById(R.id.address_meta_row).setContentDescription(described);
         } else {
             final String prefix = getString(R.string.editor_destination_prefix);
-            meta.setText(saved == null ? prefix : saved + " · " + prefix);
-            findViewById(R.id.address_meta_row).setContentDescription(saved == null ? described : saved + " · " + described);
+            meta.setText(!entered ? saved : saved == null ? prefix : saved + " · " + prefix);
+            findViewById(R.id.address_meta_row).setContentDescription(!entered ? saved : saved == null ? described : saved + " · " + described);
         }
+    }
+
+    /** Equal space for the two local editor commands; complete labels stack
+     * when either icon/text group would not fit half of the actual pane. */
+    private void balanceEditActions() {
+        final LinearLayout actions = findViewById(R.id.add_actions);
+        final MaterialButton visit = findViewById(R.id.add_visit), copy = findViewById(R.id.add_clipboard);
+        final int gap = Math.round(12 * getResources().getDisplayMetrics().density);
+        final int[] applied = {-1};
+        actions.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            final int available = right - left - actions.getPaddingLeft() - actions.getPaddingRight();
+            if (available <= 0) return;
+            final int half = (available - gap) / 2;
+            boolean fits = true;
+            for (final MaterialButton button : new MaterialButton[]{visit, copy}) {
+                final int chrome = button.getPaddingLeft() + button.getPaddingRight()
+                        + (button.getIcon() == null ? 0 : button.getIconSize() + button.getIconPadding());
+                if (android.text.Layout.getDesiredWidth(button.getText(), button.getPaint()) + chrome > half) fits = false;
+            }
+            final int orientation = fits ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL;
+            if (orientation == applied[0]) return;
+            actions.post(() -> {
+                if (orientation == applied[0]) return;
+                applied[0] = orientation;
+                actions.setOrientation(orientation);
+                final var first = new LinearLayout.LayoutParams(orientation == LinearLayout.HORIZONTAL ? 0 : -1, -2,
+                        orientation == LinearLayout.HORIZONTAL ? 1 : 0);
+                final var second = new LinearLayout.LayoutParams(first);
+                if (orientation == LinearLayout.HORIZONTAL) second.setMarginStart(gap);
+                else second.topMargin = gap;
+                visit.setLayoutParams(first);
+                copy.setLayoutParams(second);
+            });
+        });
     }
 
     /**
@@ -581,8 +727,9 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
             topics.clear(); // suggestions are optional; Save reports its own storage result
         }
         final int visibility = topics.isEmpty() ? View.GONE : View.VISIBLE;
+        setTopicChoicesAvailable(!topics.isEmpty());
         findViewById(R.id.add_topic_help).setVisibility(visibility);
-        group.setVisibility(visibility);
+        group.setVisibility(View.GONE);
         group.setContentDescription(getString(zorro ? R.string.editor_topic_existing_zorro : R.string.editor_topic_help_clear));
         final var inflater = LayoutInflater.from(this);
         for (final String topic : topics) {
@@ -621,21 +768,24 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         saved.setClickable(true);
     }
 
-    /**
-     * Clear's sticky Save stays sticky, except on a short screen at large text where a fixed footer would leave too little room
-     * for the fields: there it becomes the end of the form, still after every field and with its reason.
-     */
+    /** Retain a usable editor viewport on very short screens at large text. */
     private void keepFooterReachable() {
-        final var configuration = getResources().getConfiguration();
+        var configuration = getResources().getConfiguration();
         if (configuration.fontScale < 1.3f || configuration.screenHeightDp >= 600) return;
-        final View footer = findViewById(R.id.add_footer);
-        final LinearLayout form = findViewById(R.id.editor_form);
-        ((ViewGroup) footer.getParent()).removeView(footer); // detached: its parts are found on the footer itself
-        footer.findViewById(R.id.add_footer_divider).setVisibility(View.GONE);
-        footer.findViewById(R.id.add_footer_surface).setBackground(null);
-        final View column = footer.findViewById(R.id.add_footer_column);
-        column.setPadding(0, Math.round(16 * getResources().getDisplayMetrics().density), 0, 0);
-        form.addView(footer, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        View footer = findViewById(R.id.add_footer);
+        LinearLayout form = findViewById(R.id.editor_form);
+        ((ViewGroup) footer.getParent()).removeView(footer);
+        if (zorro) {
+            footer.setBackground(null);
+            footer.setPadding(0, SavedUi.dp(this, 16), 0, 0);
+        } else {
+            footer.findViewById(R.id.add_footer_divider).setVisibility(View.GONE);
+            footer.findViewById(R.id.add_footer_surface).setBackground(null);
+            footer.findViewById(R.id.add_footer_column).setPadding(0, SavedUi.dp(this, 16), 0, 0);
+        }
+        form.addView(footer, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
 }

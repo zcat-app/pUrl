@@ -2,48 +2,60 @@
   <include layout="@layout/b_part_rail_saved" />
   <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="@dimen/b_gutter" android:paddingEnd="4dp">
-      <LinearLayout android:orientation="vertical" android:id="@+id/back_arrow" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
+      <ImageButton android:id="@+id/back_arrow" android:src="@drawable/b_ic_arrow_back" android:contentDescription="@string/back" style="@style/B.IconBtn" app:tint="@color/b_primary" />
       <TextView style="@style/B.Text.AppTitle" android:id="@+id/label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/appearance_saved" android:accessibilityHeading="true" android:hyphenationFrequency="normal" android:breakStrategy="balanced" />
-      <ImageButton style="@style/B.IconBtn" android:id="@+id/add_address" android:src="@drawable/b_ic_add" app:tint="@color/b_primary" android:contentDescription="@string/add_address_record"   /><ImageButton style="@style/B.IconBtn" android:id="@+id/bookmark_transfer" android:src="@drawable/b_ic_import_export" app:tint="@color/b_on_surface_variant" android:contentDescription="@string/transfer_title"   />
+      <ImageButton android:id="@id/saved_overflow" android:src="@drawable/b_ic_more_vert" android:contentDescription="@string/saved_ui_menu" style="@style/B.IconBtn" app:tint="@color/b_primary" />
+      <View android:id="@+id/add_address" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" android:importantForAccessibility="no" />
+      <View android:id="@+id/bookmark_transfer" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" android:importantForAccessibility="no" />
+      <View android:id="@+id/address_refresh" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" android:importantForAccessibility="no" />
     </LinearLayout>
     <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-    <!-- Populated and no-match: list pane (search, wrapping topics, cards) beside the selected record's detail pane (Visit, Copy link, Edit, Delete). -->
-    <LinearLayout android:id="@+id/address_split" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="horizontal" android:baselineAligned="false" app:layout_constraintWidth_max="@dimen/b_wide_max" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" android:paddingStart="@dimen/b_gutter" android:paddingEnd="@dimen/b_gutter">
-<LinearLayout android:id="@+id/address_list_pane" android:layout_width="0dp" android:layout_weight="5" android:layout_height="match_parent" android:orientation="vertical" android:paddingEnd="16dp">
-<EditText android:id="@+id/address_search" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:layout_marginTop="4dp" android:padding="14dp" android:inputType="text" android:imeOptions="actionSearch" android:maxLines="1" android:ellipsize="end" android:hint="@string/address_search_hint" android:background="@drawable/b_bg_round16_outline" android:drawableStart="@drawable/b_ic_search" android:drawablePadding="12dp" android:drawableTint="@color/b_on_surface_variant" android:textColor="@color/b_on_bg" android:textSize="16sp" android:textColorHint="@color/b_on_surface_variant" />
-<LinearLayout android:id="@+id/topic_layout" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-<TextView style="@style/B.Text.Label" android:id="@+id/address_topic_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/topics" android:layout_marginTop="12dp" />
-<androidx.recyclerview.widget.RecyclerView android:id="@+id/topic_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:clipToPadding="false" />
-<TextView style="@style/B.Text.Secondary" android:id="@+id/topic_list_info" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/no_record" android:visibility="gone" />
-</LinearLayout>
-<TextView style="@style/B.Text.Secondary" android:id="@+id/address_no_match" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/address_no_match" android:visibility="gone" android:accessibilityLiveRegion="polite" />
-<androidx.recyclerview.widget.RecyclerView android:id="@+id/address_list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="8dp" android:clipToPadding="false" android:paddingBottom="16dp" />
-</LinearLayout>
-<ScrollView android:id="@+id/address_detail_pane" android:layout_width="0dp" android:layout_weight="6" android:layout_height="match_parent" android:paddingTop="4dp" android:scrollbars="none">
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-<TextView style="@style/B.Text.Secondary" android:id="@+id/address_pane_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/address_pane_empty" android:visibility="gone" />
-<com.google.android.material.card.MaterialCardView android:id="@+id/address_pane_card" style="@style/B.Card" android:layout_width="match_parent" android:layout_height="wrap_content" app:contentPadding="20dp" android:visibility="gone">
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-<FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content"><TextView android:id="@+id/address_pane_destination" style="@style/B.Pill" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="start|center_vertical" android:minHeight="28dp" android:textSize="13sp" /></FrameLayout>
-<TextView style="@style/B.Text.Headline" android:id="@+id/address_pane_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:accessibilityHeading="true" android:hyphenationFrequency="normal" />
-<TextView style="@style/B.Text.Body" android:id="@+id/address_pane_description" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" />
-<TextView style="@style/B.Text.MonoSmall" android:id="@+id/address_pane_url" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:padding="12dp" android:background="@drawable/b_bg_round12" android:backgroundTint="@color/b_code_bg" android:textIsSelectable="true" />
-<TextView style="@style/B.Text.Secondary" android:id="@+id/address_pane_meta" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" />
-<com.google.android.material.chip.ChipGroup android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" app:chipSpacingHorizontal="8dp" app:chipSpacingVertical="4dp">
-<com.google.android.material.button.MaterialButton style="@style/B.Btn.Filled" android:id="@+id/address_pane_visit" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/visit" app:icon="@drawable/b_ic_open" />
-<com.google.android.material.button.MaterialButton style="@style/B.Btn.Outlined" android:id="@+id/address_pane_copy" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/address_menu_copy" app:icon="@drawable/b_ic_copy" />
-<com.google.android.material.button.MaterialButton style="@style/B.Btn.Outlined" android:id="@+id/address_pane_edit" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/address_menu_edit" app:icon="@drawable/b_ic_edit" />
-<com.google.android.material.button.MaterialButton style="@style/B.Btn.DangerText" android:id="@+id/address_pane_delete" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/address_menu_delete" app:icon="@drawable/b_ic_delete" />
-</com.google.android.material.chip.ChipGroup>
-</LinearLayout>
-</com.google.android.material.card.MaterialCardView>
-</LinearLayout>
-</ScrollView>
-</LinearLayout>
-    <!-- Empty book and storage failure: one centred column (the original wide states have no search, topics or detail pane). -->
-    <LinearLayout android:id="@+id/address_full_state" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:visibility="gone" app:layout_constraintWidth_max="@dimen/b_column_max" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" android:paddingStart="@dimen/b_gutter" android:paddingEnd="@dimen/b_gutter">
-<include layout="@layout/b_part_saved_state" />
-</LinearLayout>
-</androidx.constraintlayout.widget.ConstraintLayout>
+      <LinearLayout android:id="@+id/address_split" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="horizontal" android:baselineAligned="false" app:layout_constraintWidth_max="@dimen/b_wide_max" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" android:paddingStart="@dimen/b_gutter" android:paddingEnd="@dimen/b_gutter">
+        <LinearLayout android:id="@+id/address_list_pane" android:layout_width="0dp" android:layout_weight="5" android:layout_height="match_parent" android:orientation="vertical" android:paddingEnd="16dp">
+          <EditText android:id="@+id/address_search" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:layout_marginTop="4dp" android:padding="14dp" android:inputType="text" android:imeOptions="actionSearch" android:maxLines="1" android:ellipsize="end" android:hint="@string/address_search_hint" android:background="@drawable/b_bg_round16_outline" android:drawableStart="@drawable/b_ic_search" android:drawablePadding="12dp" android:drawableTint="@color/b_on_surface_variant" android:textColor="@color/b_on_bg" android:textSize="16sp" android:textColorHint="@color/b_on_surface_variant" />
+          <LinearLayout android:id="@+id/topic_layout" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <com.google.android.material.button.MaterialButton android:id="@id/saved_topics" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:minHeight="54dp" android:text="@string/saved_ui_topics" android:gravity="center_vertical|start" style="@style/B.Btn.Outlined" app:backgroundTint="@color/b_surface" app:icon="@drawable/b_ic_chevron_down" app:iconGravity="end" />
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/topic_list" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/topic_list_info" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" android:importantForAccessibility="no" />
+          </LinearLayout>
+          <ScrollView android:id="@id/saved_no_match_card" android:accessibilityLiveRegion="polite" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true" android:visibility="gone">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_vertical" android:paddingTop="16dp" android:paddingBottom="16dp">
+              <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <LinearLayout android:id="@+id/saved_no_match_bubble" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp" android:background="@drawable/b_bg_round16_outline">
+                  <TextView style="@style/B.Text.TitleSmall" android:id="@+id/address_no_match" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/saved_ui_empty_no_match" android:textColor="@color/b_on_bg" android:gravity="center" android:accessibilityHeading="true" />
+                  <TextView style="@style/B.Text.Body" android:id="@id/saved_no_match_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/saved_ui_no_match_body" android:gravity="center" />
+                </LinearLayout>
+              </LinearLayout>
+            </LinearLayout>
+          </ScrollView>
+          <androidx.recyclerview.widget.RecyclerView android:id="@+id/address_list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="8dp" android:clipToPadding="false" android:paddingBottom="16dp" />
+        </LinearLayout>
+        <ScrollView android:id="@+id/address_detail_pane" android:layout_width="0dp" android:layout_weight="6" android:layout_height="match_parent" android:paddingTop="4dp" android:scrollbars="none">
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView style="@style/B.Text.Secondary" android:id="@+id/address_pane_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/address_pane_empty" android:visibility="gone" />
+            <com.google.android.material.card.MaterialCardView android:id="@+id/address_pane_card" style="@style/B.Card" android:layout_width="match_parent" android:layout_height="wrap_content" app:contentPadding="20dp" android:visibility="gone">
+              <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+                  <TextView android:id="@+id/address_pane_destination" style="@style/B.Pill" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="start|center_vertical" android:minHeight="28dp" android:textSize="13sp" />
+                </FrameLayout>
+                <TextView style="@style/B.Text.Headline" android:id="@+id/address_pane_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:accessibilityHeading="true" android:hyphenationFrequency="normal" />
+                <TextView style="@style/B.Text.Body" android:id="@+id/address_pane_description" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" />
+                <TextView style="@style/B.Text.MonoSmall" android:id="@+id/address_pane_url" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:padding="12dp" android:background="@drawable/b_bg_round12" android:backgroundTint="@color/b_code_bg" android:textIsSelectable="true" />
+                <TextView style="@style/B.Text.Secondary" android:id="@+id/address_pane_meta" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" />
+                <com.google.android.material.chip.ChipGroup android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" app:chipSpacingHorizontal="8dp" app:chipSpacingVertical="4dp">
+                  <com.google.android.material.button.MaterialButton style="@style/B.Btn.Filled" android:id="@+id/address_pane_visit" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/ux_saved_visit" app:icon="@drawable/b_ic_open" />
+                  <com.google.android.material.button.MaterialButton style="@style/B.Btn.Outlined" android:id="@+id/address_pane_copy" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/ux_saved_copy" android:contentDescription="@string/address_menu_copy" app:icon="@drawable/b_ic_copy" />
+                  <com.google.android.material.button.MaterialButton style="@style/B.Btn.Outlined" android:id="@+id/address_pane_edit" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/address_menu_edit" app:icon="@drawable/b_ic_edit" />
+                  <com.google.android.material.button.MaterialButton style="@style/B.Btn.DangerText" android:id="@+id/address_pane_delete" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/address_menu_delete" app:icon="@drawable/b_ic_delete" />
+                </com.google.android.material.chip.ChipGroup>
+              </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+          </LinearLayout>
+        </ScrollView>
+      </LinearLayout>
+      <LinearLayout android:id="@+id/address_full_state" android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:visibility="gone" app:layout_constraintWidth_max="@dimen/b_column_max" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" android:paddingStart="@dimen/b_gutter" android:paddingEnd="@dimen/b_gutter">
+        <include layout="@layout/b_part_saved_state" />
+      </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
   </LinearLayout>
 </LinearLayout>

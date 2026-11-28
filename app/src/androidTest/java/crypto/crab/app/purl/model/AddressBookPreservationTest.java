@@ -30,6 +30,8 @@ import java.util.Collections;
 import java.util.Set;
 
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.utils.Appearance;
+import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.ui.addressbook.AddressBookActivity;
 import crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity;
 import io.realm.DynamicRealm;
@@ -142,7 +144,7 @@ public class AddressBookPreservationTest {
         try (final var scenario = ActivityScenario.launch(AddressBookActivity.class)) {
             scenario.onActivity(activity -> {
                 final TextView message = activity.findViewById(R.id.address_list_info);
-                assertEquals(activity.getString(R.string.address_book_unavailable), message.getText().toString());
+                assertEquals(activity.getString(R.string.saved_ui_error_body), message.getText().toString());
                 assertEquals(View.VISIBLE, message.getVisibility());
                 assertEquals(View.GONE, activity.findViewById(R.id.address_list).getVisibility());
                 assertFalse(activity.findViewById(R.id.add_address).isEnabled());
@@ -230,6 +232,49 @@ public class AddressBookPreservationTest {
     private ActivityScenario<AddressBookDetailActivity> launchDetail() {
         return ActivityScenario.launch(new Intent(context, AddressBookDetailActivity.class)
                 .putExtra(AddressBookDetailActivity.EDIT_URL_DETAIL, URL));
+    }
+
+    @Test public void finalDeletionDuringSearchClearsTopicsInBothSkins() {
+        final var appearance = SharedPreferencesUtils.getAppearance(context);
+        try {
+            for (final var skin : Appearance.Skin.values()) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, old -> old.select(skin)));
+                seed(production);
+                try (final var scenario = ActivityScenario.launch(AddressBookActivity.class)) {
+                    scenario.onActivity(activity -> {
+                        final EditText search = activity.findViewById(R.id.address_search);
+                        search.requestFocus();
+                        search.setText("unmatched");
+                        assertTrue(search.isFocused());
+                        search.setText("still unmatched");
+                        assertTrue(search.isFocused());
+                        search.setText("Příliš");
+                        assertTrue(activity.findViewById(R.id.saved_topics).isShown());
+                    });
+                    onView(withId(R.id.address_more)).perform(click());
+                    onView(withId(R.id.address_menu_delete)).perform(click());
+                    onView(withId(R.id.address_remove_yes)).perform(click());
+                    assertTrue(UrlRecordDao.findAllTopics().isEmpty());
+                    assertNull(UrlRecordDao.findByUrl(URL));
+                    scenario.onActivity(activity -> {
+                        assertTrue(activity.findViewById(R.id.saved_no_match_card).isShown());
+                        assertFalse(activity.findViewById(R.id.saved_topics).isShown());
+                    });
+                    final var replacement = record();
+                    replacement.topic = "Fresh topic";
+                    UrlRecordDao.updateOrCreate(replacement);
+                    scenario.recreate();
+                    onView(withId(R.id.saved_topics)).perform(click());
+                    onView(withText("Fresh topic")).check(matches(isDisplayed()));
+                    onView(withText("Synthetic topic"))
+                            .check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist());
+                    androidx.test.espresso.Espresso.pressBack();
+                    UrlRecordDao.deleteAddress(URL);
+                }
+            }
+        } finally {
+            SharedPreferencesUtils.updateAppearance(context, old -> appearance);
+        }
     }
 
     private RealmConfiguration matching(final long version, final boolean forbidUiWrites) {

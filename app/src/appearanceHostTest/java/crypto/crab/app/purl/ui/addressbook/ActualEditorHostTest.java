@@ -17,7 +17,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.test.core.app.ApplicationProvider;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.chip.Chip;
 import com.google.android.material.textfield.TextInputLayout;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -376,19 +375,45 @@ public final class ActualEditorHostTest {
         assertTrue(name + ": confirmation showing", dialog.isShowing());
         return dialog;
     }
+    private static Dialog openTopics(String name, AppearanceActivity screen) {
+        View arrow = AppearanceActivity.isZorro(screen)
+                ? screen.findViewById(R.id.saved_topic_arrow)
+                : screen.findViewById(R.id.add_topic_layout)
+                        .findViewById(com.google.android.material.R.id.text_input_end_icon);
+        press(name, arrow);
+        Dialog chooser = ShadowDialog.getLatestDialog();
+        assertTrue(name + ": Topics chooser opened", chooser != null && chooser.isShowing());
+        return chooser;
+    }
+
+    private static View topicOption(Dialog dialog, String name) {
+        var views = new ArrayList<View>();
+        collect(dialog.getWindow().getDecorView(), views);
+        return views.stream().filter(view -> view instanceof TextView option
+                && option.isClickable() && name.contentEquals(option.getText())).findFirst().orElse(null);
+    }
+
     private static void renderDialog(String leaf, String name, Dialog dialog, AppearanceActivity screen, int p) throws Exception {
         final int width = Math.min(px(screen, 420), screen.getResources().getDisplayMetrics().widthPixels - px(screen, 32));
         assertEquals(name + ": dialog window capped at min(screen-32dp, 420dp)", width, dialog.getWindow().getAttributes().width);
         final View content = ((ViewGroup) dialog.findViewById(android.R.id.content)).getChildAt(0);
-        assertTrue(name + ": the confirmation scrolls on a short window", content instanceof ScrollView);
+        var structure = new ArrayList<View>();
+        collect(content, structure);
+        var scrollers = structure.stream().filter(ScrollView.class::isInstance).map(ScrollView.class::cast).toList();
+        assertEquals(name + ": one scrolling confirmation body", 1, scrollers.size());
+        ScrollView scroll = scrollers.getFirst();
+        assertTrue(name + ": original URL sits within the scrolling body",
+                isDescendant(content.findViewById(R.id.editor_delete_url), scroll));
         final int h = px(screen, PROFILES[p][1]) - px(screen, 32);
         content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.AT_MOST));
         content.layout(0, 0, width, content.getMeasuredHeight());
         draw(output(leaf), name, content, screen, width, content.getMeasuredHeight());
         // Whole content at full height: both actions exist, are 48dp targets, and the texts are whole.
-        final View inner = ((ScrollView) content).getChildAt(0);
-        inner.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        inner.layout(0, 0, width, inner.getMeasuredHeight());
+        final View inner = scroll.getChildAt(0);
+        final int innerWidth = scroll.getWidth();
+        assertTrue(name + ": scrolling body has a usable viewport", innerWidth > 0 && scroll.getHeight() > 0);
+        inner.measure(View.MeasureSpec.makeMeasureSpec(innerWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        inner.layout(0, 0, innerWidth, inner.getMeasuredHeight());
         final List<View> all = new ArrayList<>();
         collect(inner, all);
         for (View view : all) {
@@ -396,9 +421,16 @@ public final class ActualEditorHostTest {
             assertTrue(name + ": dialog " + describe(screen, view) + " inside the panel", view.getRight() <= inner.getWidth() + 1);
             if (view instanceof TextView t && t.getText().length() > 0) assertText(name + ": dialog " + describe(screen, view), t);
         }
-        for (int id : new int[]{R.id.address_remove_yes, R.id.address_remove_no})
-            assertTrue(name + ": dialog action is a >=48dp target", dialog.findViewById(id).getHeight() >= px(screen, 48) - 1);
-        if (inner.getMeasuredHeight() > content.getMeasuredHeight()) draw(output(leaf + "-full"), name, inner, screen, width, inner.getMeasuredHeight());
+        for (int id : new int[]{R.id.address_remove_yes, R.id.address_remove_no}) {
+            View action = dialog.findViewById(id);
+            assertFalse(name + ": dialog action stays outside the scroller", isDescendant(action, scroll));
+            assertTrue(name + ": dialog action is a >=48dp target", action.getHeight() >= px(screen, 48) - 1);
+            assertTrue(name + ": dialog action is inside the panel", inWindow(content).contains(inWindow(action)));
+        }
+        if (inner.getMeasuredHeight() > scroll.getHeight()) {
+            assertTrue(name + ": the long confirmation can scroll to the remaining text", scroll.canScrollVertically(1));
+            draw(output(leaf + "-full"), name, inner, screen, innerWidth, inner.getMeasuredHeight());
+        }
     }
 
     // =====================================================================================================================
@@ -416,6 +448,19 @@ public final class ActualEditorHostTest {
                 assertEquals(INVALID,text(screen,R.id.add_url));
                 assertFalse(name+": invalid draft keeps Save disabled",screen.findViewById(R.id.add_save).isEnabled());
                 assertEquals(name+": Copy contract",AppearanceActivity.isZorro(screen),screen.findViewById(R.id.add_clipboard).isEnabled());
+                if (p == 7) {
+                    assertEquals(name + ": the short-window footer follows the fields", screen.findViewById(R.id.editor_form),
+                            screen.findViewById(R.id.add_footer).getParent());
+                    ScrollView scroll = screen.findViewById(R.id.editor_scroll);
+                    scroll.scrollTo(0, scroll.getChildAt(0).getHeight());
+                    Rect save = new Rect();
+                    View command = screen.findViewById(R.id.add_save);
+                    assertTrue(name + ": Save fully reachable", command.getGlobalVisibleRect(save)
+                            && save.height() >= command.getHeight() - 1);
+                    draw(output("short-landscape-controls"), name, root(screen), screen,
+                            px(screen, PROFILES[p][0]), px(screen, PROFILES[p][1]));
+                    scroll.scrollTo(0, 0);
+                }
                 View settings=screen.findViewById(R.id.nav_settings);
                 if(settings!=null && shown(settings)) {
                     settings.requestRectangleOnScreen(new Rect(0,0,settings.getWidth(),settings.getHeight()),true);
@@ -457,17 +502,17 @@ public final class ActualEditorHostTest {
             assertEquals(name + ": Visit availability (B locks, E stays)", zorro, screen.findViewById(R.id.add_visit).isEnabled());
             assertEquals(name + ": Copy availability (B locks, E stays)", zorro, screen.findViewById(R.id.add_clipboard).isEnabled());
             assertEquals(name + ": destination from the visible link", screen.getString(R.string.destination_unknown), text(screen, R.id.address_destination));
-            final ViewGroup chips = screen.findViewById(R.id.add_topic_suggestions);
-            assertEquals(name + ": one chip per stored named topic", TOPICS.size(), chips.getChildCount());
-            for (int i = 0; i < chips.getChildCount(); i++) {
-                final Chip chip = (Chip) chips.getChildAt(i);
-                assertEquals(name + ": chip " + chip.getText() + " checked only for the typed topic", "News".contentEquals(chip.getText()), chip.isChecked());
-                assertTrue(name + ": chip whole label", chip.getWidth() >= chip.getPaint().measureText(chip.getText().toString()));
-            }
+            assertEquals(name + ": the exact topic is displayed", "News", text(screen, R.id.add_topic));
+            Dialog topics = openTopics(name, screen);
+            for (String topic : TOPICS) assertNotNull(name + ": option " + topic, topicOption(topics, topic));
+            topics.dismiss();
+            assertEquals(name + ": dismiss keeps topic", "News", text(screen, R.id.add_topic));
             assertTrue(name + ": Saved time shown in Edit", text(screen, R.id.address_meta).contains(
                     crypto.crab.app.purl.utils.TextUtils.DD_MM_YY_HH_MM_DATE_FORMAT.format(new java.util.Date(SAVED_AT))));
-            if (!zorro && p == 2) assertEquals(name + ": compact 200% puts Save at the end of the form", screen.findViewById(R.id.editor_form), screen.findViewById(R.id.add_footer).getParent());
-            if (!zorro && p != 2) assertNotEquals(name + ": Save stays sticky", screen.findViewById(R.id.editor_form), screen.findViewById(R.id.add_footer).getParent());
+            boolean scrollsWithForm = screen.findViewById(R.id.editor_form)
+                    == screen.findViewById(R.id.add_footer).getParent();
+            assertEquals(name + ": the compact large-text profile scrolls the footer with the form",
+                    p == 2, scrollsWithForm);
             final View rail = screen.findViewById(R.id.nav_saved);
             if (!zorro && p == 3) {
                 assertTrue(name + ": wide rail shown", shown(rail));
@@ -476,6 +521,16 @@ public final class ActualEditorHostTest {
             } else if (rail != null) assertFalse(name + ": no rail on phones", shown(rail));
             assertWindow(name, screen, p);
             render("edit-invalid", name, screen, p);
+            if (p == 2) {
+                ScrollView scroll = screen.findViewById(R.id.editor_scroll);
+                scroll.scrollTo(0, scroll.getChildAt(0).getHeight());
+                Rect visible = new Rect();
+                assertTrue(name + ": the full Save target is reachable",
+                        save.getGlobalVisibleRect(visible) && visible.height() >= save.getHeight() - 1);
+                draw(output("compact-editor-controls"), name, root(screen), screen,
+                        px(screen, PROFILES[p][0]), px(screen, PROFILES[p][1]));
+                scroll.scrollTo(0, 0);
+            }
             final Dialog dialog = openDelete(name, screen);
             assertEquals(name + ": dialog shows the saved URL", INVALID, text(dialog.getWindow().getDecorView(), R.id.editor_delete_url));
             renderDialog("delete", name, dialog, screen, p);
@@ -492,7 +547,7 @@ public final class ActualEditorHostTest {
         matrix("conflict", LOCALES, new int[]{0, 1, 2, 3}, Appearance.Skin.values(), MODES, () -> edit("https://example.invalid/tor-blog-old"), state, (name, controller, p) -> {
             final var screen = controller.get();
             final boolean zorro = AppearanceActivity.isZorro(screen);
-            assertError(name, screen, R.id.address_storage_error, R.string.address_book_url_conflict);
+            assertError(name, screen, R.id.address_storage_error, R.string.saved_ui_conflict_body);
             assertEquals(name + ": banner title", screen.getString(R.string.editor_not_saved), text(screen, R.id.address_storage_title));
             assertTrue(name + ": banner shown", shown(screen.findViewById(R.id.address_storage_card)));
             assertTrue(name + ": open existing shown", shown(screen.findViewById(R.id.address_open_existing)));
@@ -501,7 +556,7 @@ public final class ActualEditorHostTest {
             assertTrue(name + ": Save available again", screen.findViewById(R.id.add_save).isEnabled());
             assertGone(name, screen, R.id.add_save_reason_row);
             assertEquals(name + ": destination", screen.getString(R.string.destination_web), text(screen, R.id.address_destination));
-            assertEquals(name + ": Save label", screen.getString(zorro ? R.string.editor_save_zorro : R.string.editor_save_changes_clear), ((MaterialButton) screen.findViewById(R.id.add_save)).getText().toString());
+            assertEquals(name + ": Save label", screen.getString(R.string.saved_ui_save), ((MaterialButton) screen.findViewById(R.id.add_save)).getText().toString());
             assertWindow(name, screen, p);
             render("conflict", name, screen, p);
         });
@@ -645,17 +700,14 @@ public final class ActualEditorHostTest {
         fixture = record(TOR_BLOG, "Tor Project blog", "Privacy", "");
         matrix("delete-failed", new String[]{"en", "cs"}, new int[]{0, 2}, Appearance.Skin.values(), MODES, () -> edit(TOR_BLOG), null, (name, controller, p) -> {
             final var screen = controller.get();
-            final boolean zorro = AppearanceActivity.isZorro(screen);
             ((EditText) screen.findViewById(R.id.add_name)).setText("Draft name");
             ((EditText) screen.findViewById(R.id.add_url)).setText("https://draft.example.invalid/");
             Dialog dialog = openDelete(name, screen);
             final View decor = dialog.getWindow().getDecorView();
             assertEquals(name + ": deletes the original key", TOR_BLOG, text(decor, R.id.editor_delete_url));
-            if (zorro) {
-                assertEquals(name + ": E names the saved record", "Tor Project blog", text(decor, R.id.editor_delete_name));
-                assertEquals(name + ": E question", screen.getString(R.string.editor_delete_title_zorro), text(decor, R.id.editor_delete_title));
-            } else assertEquals(name + ": B question names the saved record", screen.getString(R.string.editor_delete_title_clear, "Tor Project blog"), text(decor, R.id.editor_delete_title));
-            assertEquals(name + ": accessibility title", screen.getString(R.string.editor_delete_title_clear, "Tor Project blog"), Shadows.shadowOf(dialog).getTitle().toString());
+            assertEquals(name + ": dialog names the saved record", "Tor Project blog", text(decor, R.id.editor_delete_name));
+            assertEquals(name + ": dialog title", screen.getString(R.string.saved_ui_delete_title), text(decor, R.id.editor_delete_title));
+            assertEquals(name + ": accessibility title", screen.getString(R.string.saved_ui_delete_title), Shadows.shadowOf(dialog).getTitle().toString());
             dialog.cancel();
             ShadowLooper.idleMainLooper(); // the queued cancel callback runs before the next tap, as on a device
             assertFalse(name + ": cancel closes", dialog.isShowing());
@@ -710,10 +762,9 @@ public final class ActualEditorHostTest {
         matrix("recreate", new String[]{"en"}, new int[]{0, 3}, Appearance.Skin.values(), MODES, () -> edit("https://example.invalid/tor-blog-old"), conflictState(), (name, controller, p) -> {
             var screen = controller.get();
             ((EditText) screen.findViewById(R.id.add_description)).setText("draft description\nsecond line");
-            final ViewGroup chips = screen.findViewById(R.id.add_topic_suggestions);
-            press(name, chips.getChildAt(2)); // "Shopping"
-            assertEquals(name + ": chip fills in the topic", "Shopping", text(screen, R.id.add_topic));
-            assertTrue(name + ": chosen chip checked", ((Chip) chips.getChildAt(2)).isChecked());
+            Dialog topics = openTopics(name, screen);
+            press(name, topicOption(topics, "Shopping"));
+            assertEquals(name + ": dropdown fills in the topic", "Shopping", text(screen, R.id.add_topic));
             controller.recreate();
             screen = controller.get();
             layOut(screen, p);
@@ -721,8 +772,7 @@ public final class ActualEditorHostTest {
             assertEquals(name + ": topic", "Shopping", text(screen, R.id.add_topic));
             assertEquals(name + ": description", "draft description\nsecond line", text(screen, R.id.add_description));
             assertEquals(name + ": still Edit", screen.getString(R.string.editor_title_edit), text(screen, R.id.label));
-            assertError(name, screen, R.id.address_storage_error, R.string.address_book_url_conflict);
-            assertTrue(name + ": chip still checked", ((Chip) ((ViewGroup) screen.findViewById(R.id.add_topic_suggestions)).getChildAt(2)).isChecked());
+            assertError(name, screen, R.id.address_storage_error, R.string.saved_ui_conflict_body);
             ((EditText) screen.findViewById(R.id.add_url)).setText("https://");
             controller.recreate();
             screen = controller.get();

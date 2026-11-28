@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux_saved_name_required">Název (povinný)</string>
+    <string name="ux_saved_url_required">URL (povinná)</string>
+    <string name="ux_saved_topic_optional">Téma (nepovinné)</string>
+    <string name="ux_saved_add">Přidat</string>
+    <string name="ux_saved_import">Importovat</string>
+    <string name="ux_saved_no_topic">Bez tématu</string>
+    <string name="ux_saved_visit">Navštívit</string>
+    <string name="ux_saved_copy">Kopírovat</string>
+    <string name="ux_saved_edit_existing">Upravit uložený</string>
+    <string name="ux_saved_edit_existing_description">Upravit uložený odkaz s touto URL</string>
+    <string name="ux_saved_transfer_notice">Čitelný JSON se všemi uloženými odkazy. pURL žádá místní úložiště; poskytovatel souborů může využít internet. Žádný uložený web se neotevře.</string>
+    <string name="ux_saved_field_requirements">Název a URL jsou povinné. Téma je nepovinné.</string>
+</resources>

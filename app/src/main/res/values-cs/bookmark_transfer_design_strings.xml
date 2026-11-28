@@ -3,7 +3,7 @@
   <string name="transfer_card_export_body">Vytvoří jeden čitelný soubor JSON se všemi záložkami.</string>
   <string name="transfer_card_import_title">Import</string>
   <string name="transfer_card_import_body">Před jakoukoli změnou ukáže náhled, co by se přidalo.</string>
-  <string name="transfer_preview_title">Náhled importu</string>
+  <string name="transfer_preview_title">Import</string>
   <string name="transfer_tile_new">Nové</string>
   <string name="transfer_tile_saved">Již uložené</string>
   <string name="transfer_tile_conflict">Konflikty</string>
@@ -25,4 +25,12 @@
   <string name="transfer_row_time">Čas: %1$s\n%2$d\u00A0ms</string>
   <string name="transfer_provider_note">pURL žádá místní úložiště. Výběr souborů může přesto využít internet.</string>
   <string name="transfer_label_ready">Připraveno k uložení</string>
+  <string name="transfer_review_notice">Přidají se pouze vybrané nové záložky. Ostatní řádky zůstanou beze změny. Neznámá pole se ignorují a neuchovávají.</string>
+  <string name="transfer_selected_count">Vybráno: %1$d</string>
+  <plurals name="transfer_imported_bookmarks">
+    <item quantity="one">Importována %1$d nová záložka.</item>
+    <item quantity="few">Importovány %1$d nové záložky.</item>
+    <item quantity="many">Importováno %1$d nové záložky.</item>
+    <item quantity="other">Importováno %1$d nových záložek.</item>
+  </plurals>
 </resources>

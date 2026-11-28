@@ -169,7 +169,8 @@ public class BookmarkTransferDeviceTest {
         };
         final var instrumentation=InstrumentationRegistry.getInstrumentation();instrumentation.addMonitor(monitor);
         try(var scenario=ActivityScenario.launch(AddressBookActivity.class);var finish=BoundedActivityAction.finishBeforeClose(scenario)){
-            BoundedActivityAction.onActivity(scenario,activity->assertTrue(activity.findViewById(R.id.bookmark_transfer).performClick()));
+            onView(withId(R.id.saved_overflow)).check(matches(isDisplayed())).perform(click());
+            onView(withId(R.string.saved_ui_transfer)).perform(scrollWhenScrollable()).check(matches(isDisplayed())).perform(click());
             await(()->seen.get()!=null,"Address Book transfer entry");assertEquals(context.getPackageName(),seen.get().getComponent().getPackageName());
         }finally{instrumentation.removeMonitor(monitor);}
     }
@@ -194,27 +195,29 @@ public class BookmarkTransferDeviceTest {
                 try{final var field=BookmarkTransferActivity.class.getDeclaredField("token");field.setAccessible(true);token=(String)field.get(activity);}
                 catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
             });
-            onView(withId(R.id.transfer_import)).perform(scrollTo()).check(matches(isDisplayed())).perform(click());
+            onView(withId(R.id.transfer_import)).perform(scrollWhenScrollable()).check(matches(isDisplayed())).perform(click());
             awaitState(BookmarkTransferCoordinator.State.PREVIEW);
             final var preview=owner.snapshot(token).preview;
-            for(final String[] language:new String[][]{{"en","Bookmark transfer"},{"cs","Přenos záložek"},
-                    {"es","Transferir marcadores"},{"ru","Перенос закладок"}}){
-                SharedPreferencesUtils.setAppLanguage(context,language[0]);scenario.recreate();
-                onView(withId(R.id.transfer_title_text)).perform(scrollTo()).check(matches(isDisplayed())).check(matches(withText(language[1])));
+            for(final String language:new String[]{"en","cs","es","ru"}){
+                SharedPreferencesUtils.setAppLanguage(context,language);scenario.recreate();
+                onView(withId(R.id.transfer_title_text)).check(matches(isDisplayed()));
+                BoundedActivityAction.onActivity(scenario,activity->assertEquals(activity.getString(R.string.saved_ui_import_title), ((TextView)activity.findViewById(R.id.transfer_title_text)).getText().toString()));
                 assertSame(preview,owner.snapshot(token).preview);
             }
             assertEquals(1,launches.get());assertEquals(1,call("status",null).getInt("opened"));
             for(final int index:new int[]{0,1}){
-                onView(withId(R.id.transfer_rows)).perform(scrollTo()).check(matches(isDisplayed()));
+                onView(withId(R.id.transfer_rows)).check(matches(isDisplayed()));
                 BoundedActivityAction.onActivity(scenario,activity->{
                     final androidx.recyclerview.widget.RecyclerView list=activity.findViewById(R.id.transfer_rows);
                     assertTrue(list.getHeight()>0);
-                    ((androidx.recyclerview.widget.LinearLayoutManager)list.getLayoutManager()).scrollToPositionWithOffset(index,0);
+                    ((androidx.recyclerview.widget.LinearLayoutManager)list.getLayoutManager()).scrollToPositionWithOffset(index+1,0);
                 });
-                onView(allOf(withId(R.id.transfer_row_detail),withTagValue(equalTo(index))))
-                        .check(matches(isDisplayed())).check(matches(withText(containsString(index==0?a.name+"\n"+a.url:b.name+"\n"+b.url))));
+                onView(allOf(withId(R.id.saved_row_name),withText(index==0?a.name:b.name)))
+                        .check(matches(isDisplayed()));
+                onView(allOf(withId(R.id.saved_row_url),withText(index==0?a.url:b.url)))
+                        .check(matches(isDisplayed()));
                 onView(allOf(withId(R.id.transfer_row_choice),withTagValue(equalTo(index))))
-                        .perform(scrollTo()).check(matches(isDisplayed())).perform(click());
+                        .perform(scrollWhenScrollable()).check(matches(isDisplayed())).perform(click());
             }
             logApplyGeometry(scenario,"before-disabled-scroll");
             try{
@@ -227,19 +230,377 @@ public class BookmarkTransferDeviceTest {
             }
             assertFalse(owner.snapshot(token).selected[0]);assertFalse(owner.snapshot(token).selected[1]);
             assertFalse(owner.apply(token));assertNull(UrlRecordDao.findByUrl(a.url));assertNull(UrlRecordDao.findByUrl(b.url));
-            onView(withId(R.id.transfer_rows)).perform(scrollTo()).check(matches(isDisplayed()));
+            onView(withId(R.id.transfer_rows)).check(matches(isDisplayed()));
             BoundedActivityAction.onActivity(scenario,activity->{
                 final androidx.recyclerview.widget.RecyclerView list=activity.findViewById(R.id.transfer_rows);
-                ((androidx.recyclerview.widget.LinearLayoutManager)list.getLayoutManager()).scrollToPositionWithOffset(0,0);
+                ((androidx.recyclerview.widget.LinearLayoutManager)list.getLayoutManager()).scrollToPositionWithOffset(1,0);
             });
-            onView(allOf(withId(R.id.transfer_row_choice),withTagValue(equalTo(0)))).perform(scrollTo()).check(matches(isDisplayed())).perform(click());
+            onView(allOf(withId(R.id.transfer_row_choice),withTagValue(equalTo(0)))).perform(scrollWhenScrollable()).check(matches(isDisplayed())).perform(click());
             onView(withId(R.id.transfer_apply)).perform(scrollWhenScrollable()).check(matches(isDisplayed())).check(matches(isEnabled())).perform(click());
             awaitState(BookmarkTransferCoordinator.State.COMPLETE);
             assertEquals(1,owner.snapshot(token).added);assertEquals(a.name,UrlRecordDao.findByUrl(a.url).name);
             assertEquals(1,UrlRecordDao.findByUrl(a.url).timestamp);assertNull(UrlRecordDao.findByUrl(b.url));
         }finally{instrumentation.removeMonitor(monitor);SharedPreferencesUtils.setAppLanguage(context,oldLanguage);}
     }
-    /** Clear pins Apply in a bar outside the ScrollView (always reachable); Zorro keeps it inside, where scrollTo applies. */
+    @Test public void previewTouchSelectionCancelAndExactImportAcrossSkinsAndLocales()throws Exception{
+        final Bundle arguments=InstrumentationRegistry.getArguments();
+        final String languageScope=arguments.containsKey("purlPreviewLanguage")?arguments.getString("purlPreviewLanguage"):"all";
+        final String[] languages;
+        if("all".equals(languageScope))languages=new String[]{"en","cs","es","ru"};
+        else if("cs".equals(languageScope)||"es".equals(languageScope))languages=new String[]{languageScope};
+        else throw new AssertionError("purlPreviewLanguage must be exactly all, cs or es");
+        assertTrue("At least one preview language is required",languages.length>0);
+        final int expectedCells="all".equals(languageScope)?8:2;
+        assertEquals("Both skins always run for the selected languages",expectedCells,
+                crypto.crab.app.purl.utils.Appearance.Skin.values().length*languages.length);
+        int startedCells=0,completedCells=0;
+        final var originalAppearance=SharedPreferencesUtils.getAppearance(context);
+        final String originalLanguage=SharedPreferencesUtils.getAppLanguage(context);
+        final var instrumentation=InstrumentationRegistry.getInstrumentation();
+        final var launches=new java.util.concurrent.atomic.AtomicInteger();
+        final var monitor=new Instrumentation.ActivityMonitor(){
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent){
+                if(Intent.ACTION_OPEN_DOCUMENT.equals(intent.getAction())){
+                    launches.incrementAndGet();
+                    return new Instrumentation.ActivityResult(Activity.RESULT_OK,new Intent().setData(BookmarkTransferProvider.uri("source")));
+                }return null;
+            }
+        };
+        instrumentation.addMonitor(monitor);
+        final long traversalDeadline=SystemClock.elapsedRealtime()+10*60*1000;
+        try{
+            for(final var skin:crypto.crab.app.purl.utils.Appearance.Skin.values())for(final String language:languages){
+                final int cell=startedCells+1;
+                assertTrue(SharedPreferencesUtils.updateAppearance(context,value->value.select(skin)));
+                assertTrue(SharedPreferencesUtils.setAppLanguage(context,language));
+                final String prefix=skin.name()+"-"+language+"-";
+                final var first=row(prefix+"first","first new",1);
+                final var middle=row(prefix+"middle","middle new",2);
+                final var last=row(prefix+"last","last new",3);
+                final var saved=row(prefix+"saved","already saved",4);
+                final var conflict=row(prefix+"conflict","existing",5);
+                final var ambiguous=row(prefix+"ambiguous","one",6);
+                final var otherAmbiguous=row(prefix+"ambiguous","different",7);
+                final var invalid=new BookmarkTransferRecord("invalid "+prefix,"invalid",null,"",8,false);
+                UrlRecordDao.importNew(Arrays.asList(saved,conflict));
+                source(first,saved,row(prefix+"conflict","incoming",5),middle,middle,ambiguous,otherAmbiguous,invalid,last);
+                final int before=launches.get();
+                try(var scenario=ActivityScenario.launch(BookmarkTransferActivity.class);var finish=BoundedActivityAction.finishBeforeClose(scenario)){
+                    BoundedActivityAction.onActivity(scenario,activity->{
+                        try{final var field=BookmarkTransferActivity.class.getDeclaredField("token");field.setAccessible(true);token=(String)field.get(activity);}
+                        catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
+                    });
+                    previewCellReceipt(scenario,"START",languageScope,skin,language,cell,expectedCells);
+                    startedCells++;
+                    onView(withId(R.id.transfer_import)).perform(scrollWhenScrollable()).perform(click());
+                    awaitState(BookmarkTransferCoordinator.State.PREVIEW);
+                    awaitReview(scenario);
+                    assertArrayEquals(new int[]{3,1,1,1,2,1},owner.snapshot(token).preview.counts);
+                    BoundedActivityAction.onActivity(scenario,activity->{
+                        final androidx.recyclerview.widget.RecyclerView list=activity.findViewById(R.id.transfer_rows);
+                        for(android.view.ViewParent parent=list.getParent();parent!=null;parent=parent.getParent())
+                            assertFalse("Review has one scroll owner",parent instanceof android.widget.ScrollView);
+                        final String estimate=firstRecordViewportEstimate(list);
+                        final int minimum=Math.round(48*activity.getResources().getDisplayMetrics().density);
+                        android.util.Log.i("P062Chrome","skin="+activity.presentation().skin()+" locale="+language+" main="+screenBounds(activity.findViewById(R.id.main))
+                                +" heading="+screenBounds(activity.findViewById(R.id.transfer_heading))+" footer="+screenBounds(activity.findViewById(R.id.transfer_bar))
+                                +" count="+screenBounds(activity.findViewById(R.id.transfer_selected))+" list="+screenBounds(list)+" minimumViewportPx="+minimum+" "+estimate
+                                +" statusBandPx="+activity.findViewById(R.id.appearance_status_inset).getHeight());
+                        assertTrue("List must admit at least one complete48dp target before traversal: actual="+list.getHeight()+" minimum="+minimum,list.getHeight()>=minimum);
+                        final int[] expected={3,1,1,1,2,1,0};
+                        for(int i=0;i<7;i++) {
+                            final TextView count=activity.findViewById(BookmarkTransferPresentation.COUNT_IDS[i]);
+                            assertNotNull("All seven classification counts remain bound",count);
+                            assertEquals(Integer.toString(expected[i]),count.getText().toString());
+                        }
+                        assertWholeTarget(activity.findViewById(R.id.transfer_apply));
+                        assertWholeTarget(activity.findViewById(R.id.transfer_cancel));
+                    });
+                    // These are Espresso touch clicks on the actual bound first and last
+                    // checkboxes, never direct checked-state or coordinator callbacks.
+                    touchPreviewRow(scenario,0,first.name,traversalDeadline);
+                    touchPreviewRow(scenario,8,last.name,traversalDeadline);
+                    for(final int excluded:new int[]{1,2,4,5,6,7}){
+                        scrollPreviewRow(scenario,excluded);
+                        onView(allOf(withId(R.id.transfer_row_choice),withTagValue(equalTo(excluded))))
+                                .check(matches(not(isEnabled())));
+                    }
+                    final var preview=owner.snapshot(token).preview;
+                    scenario.recreate();
+                    assertSame(preview,owner.snapshot(token).preview);
+                    assertEquals(before+1,launches.get());
+                    assertFalse(owner.snapshot(token).selected[0]);assertTrue(owner.snapshot(token).selected[3]);assertFalse(owner.snapshot(token).selected[8]);
+                    BoundedActivityAction.onActivity(scenario,activity->{
+                        assertEquals(activity.getString(R.string.transfer_selected_count,1),
+                                ((TextView)activity.findViewById(R.id.transfer_selected)).getText().toString());
+                        assertEquals(activity.getString(R.string.transfer_import_short),((TextView)activity.findViewById(R.id.transfer_apply)).getText().toString());
+                    });
+                    onView(withId(R.id.transfer_cancel)).check(matches(isDisplayed())).perform(click());
+                    awaitState(BookmarkTransferCoordinator.State.CANCELLED);
+                    await(()->{final var visible=new java.util.concurrent.atomic.AtomicBoolean();BoundedActivityAction.onActivity(scenario,activity->visible.set(activity.findViewById(R.id.transfer_import)!=null));return visible.get();},"Ordinary transfer returned");
+                    for(final var row:Arrays.asList(first,middle,last))assertNull(UrlRecordDao.findByUrl(row.url));
+                    onView(withId(R.id.transfer_import)).perform(scrollWhenScrollable()).perform(click());
+                    awaitState(BookmarkTransferCoordinator.State.PREVIEW);
+                    awaitReview(scenario);
+                    touchPreviewRow(scenario,0,first.name,traversalDeadline);touchPreviewRow(scenario,8,last.name,traversalDeadline);
+                    scenario.recreate();
+                    onView(withId(R.id.transfer_apply)).check(matches(isDisplayed())).perform(click());
+                    awaitState(BookmarkTransferCoordinator.State.COMPLETE);
+                    assertEquals(before+2,launches.get());assertEquals(1,owner.snapshot(token).added);
+                    assertNull(UrlRecordDao.findByUrl(first.url));assertNull(UrlRecordDao.findByUrl(last.url));
+                    assertEquals(middle.name,UrlRecordDao.findByUrl(middle.url).name);
+                    assertEquals(middle.timestamp,UrlRecordDao.findByUrl(middle.url).timestamp);
+                    assertEquals(conflict.name,UrlRecordDao.findByUrl(conflict.url).name);
+                    assertNull(UrlRecordDao.findByUrl(ambiguous.url));
+                    scenario.recreate();
+                    assertEquals(BookmarkTransferCoordinator.State.COMPLETE,owner.snapshot(token).state);
+                    assertFalse("Completion cannot apply the batch again",owner.apply(token));
+                    BoundedActivityAction.onActivity(scenario,activity->assertEquals(
+                            activity.getResources().getQuantityString(R.plurals.transfer_imported_bookmarks,1,1),
+                            ((TextView)activity.findViewById(R.id.transfer_info)).getText().toString()));
+                    onView(withText(R.string.saved_ui_import_done_body)).check((view,failure)->{
+                        if(failure!=null)throw failure;
+                        assertEquals(view.getContext().getString(R.string.saved_ui_import_done_body),
+                                view.createAccessibilityNodeInfo().getText().toString());
+                    });
+                    previewCellReceipt(scenario,"COMPLETE",languageScope,skin,language,cell,expectedCells);
+                    completedCells++;
+                }
+            }
+            assertEquals("Expected preview cells started",expectedCells,startedCells);
+            assertEquals("Expected preview cells completed",expectedCells,completedCells);
+        }finally{
+            android.util.Log.i("P062Cells","SUMMARY scope="+languageScope+" expected="+expectedCells+" started="+startedCells+" completed="+completedCells);
+            instrumentation.removeMonitor(monitor);
+            assertTrue(SharedPreferencesUtils.updateAppearance(context,value->originalAppearance));
+            SharedPreferencesUtils.setAppLanguage(context,originalLanguage);
+        }
+    }
+    private static void previewCellReceipt(ActivityScenario<BookmarkTransferActivity> scenario,String phase,String scope,
+            crypto.crab.app.purl.utils.Appearance.Skin skin,String language,int cell,int expectedCells){
+        BoundedActivityAction.onActivity(scenario,activity->{
+            final var configuration=activity.getResources().getConfiguration();
+            final var actualSkin=activity.presentation().skin();
+            final String actualLanguage=configuration.getLocales().get(0).getLanguage();
+            assertEquals("Actual cell skin",skin,actualSkin);
+            assertEquals("Actual cell language",language,actualLanguage);
+            assertTrue("Actual positive cell size",configuration.screenWidthDp>0&&configuration.screenHeightDp>0);
+            android.util.Log.i("P062Cells",phase+" scope="+scope+" cell="+cell+"/"+expectedCells+" skin="+actualSkin
+                    +" language="+actualLanguage+" font="+configuration.fontScale+" screenDp="+configuration.screenWidthDp+"x"+configuration.screenHeightDp);
+        });
+    }
+    @Test public void selectedAndImportedCountsUseEachLocalesPluralForms(){
+        final String[][] expected={
+                {"en","Selected: 1","Selected: 2","Selected: 5","Selected: 21",
+                        "Imported 1 new bookmark.","Imported 2 new bookmarks.","Imported 5 new bookmarks.","Imported 21 new bookmarks."},
+                {"cs","Vybráno: 1","Vybráno: 2","Vybráno: 5","Vybráno: 21",
+                        "Importována 1 nová záložka.","Importovány 2 nové záložky.","Importováno 5 nových záložek.","Importováno 21 nových záložek."},
+                {"es","Selección: 1","Selección: 2","Selección: 5","Selección: 21",
+                        "Se importó 1 marcador nuevo.","Se importaron 2 marcadores nuevos.","Se importaron 5 marcadores nuevos.","Se importaron 21 marcadores nuevos."},
+                {"ru","Выбрано: 1","Выбрано: 2","Выбрано: 5","Выбрано: 21",
+                        "Импортирована 1 новая закладка.","Импортированы 2 новые закладки.","Импортировано 5 новых закладок.","Импортирована 21 новая закладка."}
+        };
+        final int[] quantities={1,2,5,21};
+        for(final String[] row:expected){
+            final var configuration=new android.content.res.Configuration(context.getResources().getConfiguration());
+            configuration.setLocale(java.util.Locale.forLanguageTag(row[0]));
+            final var resources=context.createConfigurationContext(configuration).getResources();
+            for(int i=0;i<quantities.length;i++){
+                assertEquals(row[i+1],resources.getString(R.string.transfer_selected_count,quantities[i]));
+                assertEquals(row[i+5],resources.getQuantityString(R.plurals.transfer_imported_bookmarks,quantities[i],quantities[i]));
+            }
+        }
+    }
+    private static void awaitReview(ActivityScenario<BookmarkTransferActivity> scenario)throws Exception{
+        await(()->{
+            final var visible=new java.util.concurrent.atomic.AtomicBoolean();
+            BoundedActivityAction.onActivity(scenario,activity->{
+                final android.view.View list=activity.findViewById(R.id.transfer_rows);
+                visible.set(activity.findViewById(R.id.transfer_import)==null&&list!=null&&list.getHeight()>0);
+            });
+            return visible.get();
+        },"Review composition ready");
+    }
+    private static void scrollPreviewRow(ActivityScenario<BookmarkTransferActivity> scenario,int index){
+        BoundedActivityAction.onActivity(scenario,activity->{
+            final androidx.recyclerview.widget.RecyclerView list=activity.findViewById(R.id.transfer_rows);
+            ((androidx.recyclerview.widget.LinearLayoutManager)list.getLayoutManager()).scrollToPositionWithOffset(index+1,0);
+        });
+    }
+    private static android.graphics.Rect screenBounds(android.view.View view){
+        final int[] point=new int[2];view.getLocationOnScreen(point);
+        return new android.graphics.Rect(point[0],point[1],point[0]+view.getWidth(),point[1]+view.getHeight());
+    }
+    /** Detached-row geometry is diagnostic only: outer row/list padding need not
+     * stay visible when clipToPadding=false. The real attached group bounds,
+     * ready rectangles and touch checks below decide whether the row is reachable. */
+    @SuppressWarnings({"rawtypes","unchecked"})
+    private static String firstRecordViewportEstimate(androidx.recyclerview.widget.RecyclerView list){
+        final androidx.recyclerview.widget.RecyclerView.Adapter adapter=list.getAdapter();
+        final var holder=adapter.createViewHolder(list,adapter.getItemViewType(1));adapter.bindViewHolder(holder,1);
+        final android.view.View row=holder.itemView;
+        row.measure(android.view.View.MeasureSpec.makeMeasureSpec(list.getWidth()-list.getPaddingLeft()-list.getPaddingRight(),android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(0,android.view.View.MeasureSpec.UNSPECIFIED));
+        row.layout(0,0,row.getMeasuredWidth(),row.getMeasuredHeight());
+        final android.view.View choice=row.findViewById(R.id.transfer_row_choice);
+        final TextView detail=row.findViewById(R.id.saved_row_name);
+        final var target=new android.graphics.Rect(choice.getLeft(),choice.getTop(),choice.getRight(),choice.getBottom());
+        final int nameTop=detail.getTop()+detail.getTotalPaddingTop();
+        final var name=new android.graphics.Rect(detail.getLeft(),nameTop,detail.getRight(),nameTop+detail.getLayout().getLineBottom(0));
+        final int bare=name.bottom-target.top;
+        final int withPadding=bare+row.getPaddingTop()+list.getPaddingTop()+list.getPaddingBottom();
+        adapter.onViewRecycled(holder);
+        return "detachedChoice="+target+" detachedName="+name+" bareGroupPx="+bare+" withOuterPaddingPx="+withPadding+" clipToPadding="+list.getClipToPadding();
+    }
+    private static final class ReviewGeometry {
+        final android.graphics.Rect viewport=new android.graphics.Rect(),choice=new android.graphics.Rect(),name=new android.graphics.Rect();
+        int first,last,firstTop; boolean attached,ready; String profile,children;
+        String progress(){return first+":"+firstTop;}
+        @Override public String toString(){return profile+" visible="+first+".."+last+" firstTop="+firstTop
+                +" viewport="+viewport+" choice="+choice+" name="+name+" attached="+attached+" ready="+ready+" children="+children;}
+    }
+    private static ReviewGeometry reviewGeometry(ActivityScenario<BookmarkTransferActivity> scenario,int index){
+        final var result=new AtomicReference<ReviewGeometry>();
+        BoundedActivityAction.onActivity(scenario,activity->{
+            final var geometry=new ReviewGeometry();
+            final androidx.recyclerview.widget.RecyclerView list=activity.findViewById(R.id.transfer_rows);
+            final var manager=(androidx.recyclerview.widget.LinearLayoutManager)list.getLayoutManager();
+            geometry.first=manager.findFirstVisibleItemPosition();geometry.last=manager.findLastVisibleItemPosition();
+            final android.view.View first=manager.findViewByPosition(geometry.first);
+            geometry.firstTop=first==null?0:first.getTop();list.getGlobalVisibleRect(geometry.viewport);
+            final var configuration=activity.getResources().getConfiguration();
+            geometry.profile=configuration.screenWidthDp+"x"+configuration.screenHeightDp+" font="+configuration.fontScale;
+            final var children=new StringBuilder();
+            for(int i=0;i<list.getChildCount();i++){
+                final android.view.View child=list.getChildAt(i);
+                children.append(manager.getPosition(child)).append(':').append(child.getTop()).append("..").append(child.getBottom()).append(' ');
+            }
+            geometry.children=children.toString();
+            final var item=manager.findViewByPosition(index+1);geometry.attached=item!=null;
+            if(item!=null){
+                final android.view.View choice=item.findViewById(R.id.transfer_row_choice);
+                final int[] point=new int[2];choice.getLocationOnScreen(point);
+                geometry.choice.set(point[0],point[1],point[0]+choice.getWidth(),point[1]+choice.getHeight());
+                final TextView detail=item.findViewById(R.id.saved_row_name);detail.getLocationOnScreen(point);
+                final int height=detail.getLayout()==null?detail.getLineHeight():detail.getLayout().getLineBottom(0);
+                geometry.name.set(point[0],point[1]+detail.getTotalPaddingTop(),point[0]+detail.getWidth(),point[1]+detail.getTotalPaddingTop()+height);
+                final var clipped=new android.graphics.Rect();
+                geometry.ready=choice.getGlobalVisibleRect(clipped)&&clipped.equals(geometry.choice)
+                        &&geometry.viewport.contains(geometry.choice)&&geometry.viewport.contains(geometry.name);
+            }
+            result.set(geometry);
+        });
+        return result.get();
+    }
+    /** Measure the ten fixture items at this real viewport width without moving the list.
+     * This supplies a finite travel budget derived from nine records + summary/profile,
+     * rather than increasing a fixed gesture count after a failure. No selection fires. */
+    @SuppressWarnings({"rawtypes","unchecked"})
+    private static int reviewTravelHeight(ActivityScenario<BookmarkTransferActivity> scenario){
+        final var result=new java.util.concurrent.atomic.AtomicInteger();
+        BoundedActivityAction.onActivity(scenario,activity->{
+            final androidx.recyclerview.widget.RecyclerView list=activity.findViewById(R.id.transfer_rows);
+            final androidx.recyclerview.widget.RecyclerView.Adapter adapter=list.getAdapter();
+            assertEquals("Nine record fixture plus complete summary",10,adapter.getItemCount());
+            final int width=list.getWidth()-list.getPaddingLeft()-list.getPaddingRight();
+            int total=0;
+            for(int i=0;i<adapter.getItemCount();i++){
+                final var holder=adapter.createViewHolder(list,adapter.getItemViewType(i));
+                adapter.bindViewHolder(holder,i);
+                holder.itemView.measure(android.view.View.MeasureSpec.makeMeasureSpec(width,android.view.View.MeasureSpec.EXACTLY),
+                        android.view.View.MeasureSpec.makeMeasureSpec(0,android.view.View.MeasureSpec.UNSPECIFIED));
+                total+=holder.itemView.getMeasuredHeight();adapter.onViewRecycled(holder);
+            }
+            result.set(total);
+        });
+        return result.get();
+    }
+    private static void touchPreviewRow(ActivityScenario<BookmarkTransferActivity> scenario,int index,String name,long overallDeadline){
+        ReviewGeometry geometry=reviewGeometry(scenario,index);
+        final var trace=new StringBuilder("target=").append(index).append(" initial ").append(geometry).append('\n');
+        final int touchSlop=android.view.ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().getTargetContext()).getScaledTouchSlop();
+        final int travel=reviewTravelHeight(scenario);
+        // Offscreen traversal covers 70% of the measured viewport per finger swipe.
+        // Allow its touch-slop loss, one viewport of row-boundary slack and eight
+        // measured alignment corrections. Every swipe must make real progress.
+        final int stride=Math.max(1,Math.round(geometry.viewport.height()*0.70f)-2*touchSlop);
+        final int limit=(int)Math.ceil((travel+geometry.viewport.height())/(double)stride)+8;
+        final long deadline=Math.min(overallDeadline,SystemClock.elapsedRealtime()+10000+limit*2500L);
+        trace.append("measuredHeight=").append(travel).append(" stride=").append(stride).append(" gestureLimit=").append(limit).append('\n');
+        boolean aligning=false;int reversals=0,lastDirection=0;float lastError=Float.MAX_VALUE,measuredLoss=touchSlop;
+        try{
+            for(int gesture=0;!geometry.ready&&gesture<limit&&SystemClock.elapsedRealtime()<deadline;gesture++){
+                final float delta;
+                if(geometry.attached){
+                    aligning=true;
+                    final int groupHeight=geometry.name.bottom-geometry.choice.top;
+                    assertTrue("Checkbox and name cannot fit actual viewport: "+geometry,groupHeight<=geometry.viewport.height());
+                    final float idealTop=geometry.viewport.top+(geometry.viewport.height()-groupHeight)/2f;
+                    delta=geometry.choice.top-idealTop;
+                    if(lastDirection!=0&&Integer.signum((int)delta)!=lastDirection){
+                        reversals++;
+                        assertTrue("Alignment oscillated without a smaller measured error",Math.abs(delta)<lastError&&reversals<=2);
+                    }
+                    lastError=Math.abs(delta);
+                }else{
+                    assertFalse("Aligned target left the viewport instead of converging",aligning);
+                    delta=(geometry.first>index+1?-1:1)*geometry.viewport.height()*0.70f;
+                }
+                final int direction=delta>=0?1:-1;
+                // RecyclerView interception and Espresso's discrete MOVE events can
+                // consume more than touchSlop. Near that threshold, compensate with
+                // the last positive attached movement's actual finger/content loss.
+                // Do not reuse a large-swipe loss for large corrections or a reversal.
+                final float loss=geometry.attached&&Math.abs(delta)<=touchSlop&&direction==lastDirection?measuredLoss:touchSlop;
+                final float distance=Math.min(geometry.viewport.height()*0.70f,Math.abs(delta)+loss);
+                trace.append("gesture=").append(gesture).append(" delta=").append(delta).append(" finger=").append(distance).append(" loss=").append(loss).append('\n');
+                final ReviewGeometry before=geometry;
+                onView(withId(R.id.transfer_rows)).perform(reviewSwipe(direction,distance));
+                geometry=reviewGeometry(scenario,index); // Check after EVERY gesture, including the final allowed one.
+                trace.append("after ").append(gesture).append(' ').append(geometry).append('\n');
+                android.util.Log.i("P062Swipe", "target="+index+" gesture="+gesture+" "+geometry);
+                if(before.attached&&geometry.attached){
+                    final int moved=direction*(before.choice.top-geometry.choice.top);
+                    if(moved>0)measuredLoss=Math.max(touchSlop,distance-moved);
+                    trace.append("contentMoved=").append(moved).append(" measuredLoss=").append(measuredLoss).append('\n');
+                }
+                if(geometry.ready)break;
+                assertNotEquals("Swipe made no progress (end or unresponsive viewport)",before.progress(),geometry.progress());
+                lastDirection=direction;
+            }
+            assertTrue("Measured bounded traversal did not reach complete checkbox and name",geometry.ready);
+        }catch(RuntimeException|AssertionError failure){
+            // Persist all geometry in the instrumentation failure BEFORE scenario
+            // teardown; Logcat alone can be pruned or omit the failing Activity.
+            throw new AssertionError(failure.getMessage()+"\n"+trace,failure);
+        }
+        onView(allOf(withId(R.id.saved_row_name),withText(name)))
+                .check(matches(isDisplayed()));
+        onView(allOf(withId(R.id.transfer_row_choice),withTagValue(equalTo(index))))
+                .check(matches(isDisplayed())).check((view,failure)->{
+                    if(failure!=null)throw failure;assertWholeTarget(view);
+                    assertEquals(view.getContext().getString(R.string.saved_ui_new),((TextView)view).getText().toString());
+                    assertEquals(view.getContext().getString(R.string.saved_ui_new)+": "+name,view.getContentDescription().toString());
+                })
+                .check(matches(androidx.test.espresso.matcher.ViewMatchers.isChecked()))
+                .perform(click()).check(matches(not(androidx.test.espresso.matcher.ViewMatchers.isChecked())));
+    }
+    private static androidx.test.espresso.ViewAction reviewSwipe(int direction,float distance){
+        return new androidx.test.espresso.action.GeneralSwipeAction(androidx.test.espresso.action.Swipe.SLOW,
+                view->reviewPoint(view,direction*distance/2),
+                view->reviewPoint(view,-direction*distance/2),androidx.test.espresso.action.Press.FINGER);
+    }
+    private static float[] reviewPoint(android.view.View view,float offset){
+        final var viewport=new android.graphics.Rect();assertTrue(view.getGlobalVisibleRect(viewport));
+        return new float[]{viewport.exactCenterX(),viewport.exactCenterY()+offset};
+    }
+    private static void assertWholeTarget(android.view.View view){
+        final var visible=new android.graphics.Rect();assertTrue(view.getGlobalVisibleRect(visible));
+        final int[] position=new int[2];view.getLocationOnScreen(position);
+        assertEquals(new android.graphics.Rect(position[0],position[1],position[0]+view.getWidth(),position[1]+view.getHeight()),visible);
+        assertTrue(view.getHeight()>=Math.round(48*view.getResources().getDisplayMetrics().density));
+    }
+    /** Normal transfer content can scroll; review actions remain outside the primary row viewport in both skins. */
     private static androidx.test.espresso.ViewAction scrollWhenScrollable(){
         return new androidx.test.espresso.ViewAction(){
             @Override public org.hamcrest.Matcher<android.view.View> getConstraints(){return org.hamcrest.Matchers.<android.view.View>any(android.view.View.class);}
@@ -255,7 +616,7 @@ public class BookmarkTransferDeviceTest {
             final var snapshot=owner.snapshot(token);int selected=0;
             if(snapshot.selected!=null)for(final boolean value:snapshot.selected)if(value)selected++;
             final android.view.View apply=activity.findViewById(R.id.transfer_apply);
-            final android.widget.ScrollView scroll=activity.findViewById(R.id.transfer_scroll);
+            final android.view.View scroll=activity.findViewById(R.id.transfer_rows);
             final var clipped=new android.graphics.Rect();final boolean visible=apply.getGlobalVisibleRect(clipped);
             final int[] position=new int[2];apply.getLocationOnScreen(position);
             final var full=new android.graphics.Rect(position[0],position[1],position[0]+apply.getWidth(),position[1]+apply.getHeight());
@@ -270,23 +631,69 @@ public class BookmarkTransferDeviceTest {
                     +" full="+full+" clipped="+clipped+" visible="+visible+" window="+window
                     +" scrollViewport="+viewport+" scrollY="+scroll.getScrollY()+" scrollHeight="+scroll.getHeight()
                     +" padding="+scroll.getPaddingLeft()+","+scroll.getPaddingTop()+","+scroll.getPaddingRight()+","+scroll.getPaddingBottom()
-                    +" childHeight="+scroll.getChildAt(0).getHeight()+" focus="+(focus==null?"none":focus.getClass().getSimpleName()+"#"+focus.getId()));
+                    +" attachedRows="+((android.view.ViewGroup)scroll).getChildCount()+" focus="+(focus==null?"none":focus.getClass().getSimpleName()+"#"+focus.getId()));
         });
     }
-    @Test public void missingRetainedSessionShowsUncertaintyWithoutReplaying()throws Exception{
-        try(var scenario=ActivityScenario.launch(BookmarkTransferActivity.class);var finish=BoundedActivityAction.finishBeforeClose(scenario)){
-            BoundedActivityAction.onActivity(scenario,activity->{
-                try{final var field=BookmarkTransferActivity.class.getDeclaredField("token");field.setAccessible(true);field.set(activity,"lost-process-session");}
-                catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
-            });
-            scenario.recreate();
-            BoundedActivityAction.onActivity(scenario,activity->{
-                assertEquals(activity.getString(R.string.transfer_lost),((TextView)activity.findViewById(R.id.transfer_info)).getText().toString());
-                try{final var field=BookmarkTransferActivity.class.getDeclaredField("token");field.setAccessible(true);token=(String)field.get(activity);}
-                catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
-            });
-            assertEquals(0,call("status",null).getInt("opened"));assertFalse(owner.snapshot(token).busy);
-        }
+    @Test public void missingRetainedSessionShowsUncertaintyWithoutReplaying() throws Exception {
+        final var launches = new java.util.concurrent.atomic.AtomicInteger();
+        final var seen = new AtomicReference<Intent>();
+        final var monitor = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (!Intent.ACTION_OPEN_DOCUMENT.equals(intent.getAction())
+                        && !Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())) return null;
+                seen.set(intent);
+                launches.incrementAndGet();
+                return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null);
+            }
+        };
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        instrumentation.addMonitor(monitor);
+        try {
+            for (final boolean export : new boolean[]{false, true}) {
+                final int originalLaunches = launches.get();
+                try (var scenario = ActivityScenario.launch(BookmarkTransferActivity.class);
+                     var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+                    final var tokenField = BookmarkTransferActivity.class.getDeclaredField("token");
+                    final var direction = BookmarkTransferActivity.class.getDeclaredField("exportOperation");
+                    tokenField.setAccessible(true);
+                    direction.setAccessible(true);
+                    BoundedActivityAction.onActivity(scenario, activity -> {
+                        try {
+                            tokenField.set(activity, "lost-process-session");
+                            direction.setBoolean(activity, export);
+                        } catch (IllegalAccessException failure) { throw new AssertionError(failure); }
+                    });
+                    for (int recreation = 0; recreation < 2; recreation++) {
+                        scenario.recreate();
+                        onView(withText(R.string.saved_ui_lost)).check((view, failure) -> {
+                            if (failure != null) throw failure;
+                            assertTrue(view.isShown());
+                            assertEquals(((TextView) view).getText().toString(),
+                                    view.createAccessibilityNodeInfo().getText().toString());
+                        });
+                        BoundedActivityAction.onActivity(scenario, activity -> {
+                            final var body = (TextView) activity.findViewById(R.id.transfer_info);
+                            final String copy = activity.getString(export ? R.string.saved_ui_export_lost_body : R.string.saved_ui_lost_body);
+                            assertTrue(body.isShown());
+                            assertEquals(copy, body.getText().toString());
+                            assertEquals(copy, body.createAccessibilityNodeInfo().getText().toString());
+                            try { token = (String) tokenField.get(activity); }
+                            catch (IllegalAccessException failure) { throw new AssertionError(failure); }
+                        });
+                        assertFalse(owner.snapshot(token).busy);
+                        assertEquals(originalLaunches, launches.get());
+                        assertEquals(0, call("status", null).getInt("opened"));
+                    }
+                    BoundedActivityAction.onActivity(scenario,
+                            activity -> assertTrue(activity.findViewById(R.id.transfer_import).performClick()));
+                    assertEquals(originalLaunches + 1, launches.get());
+                    assertEquals(Intent.ACTION_OPEN_DOCUMENT, seen.get().getAction());
+                    onView(withText(R.string.saved_ui_lost))
+                            .check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist());
+                    assertEquals(0, call("status", null).getInt("opened"));
+                }
+            }
+        } finally { instrumentation.removeMonitor(monitor); }
     }
     @Test public void copyOwnsNullOpenReadWriteFlushAndCloseFailures()throws Exception{
         for(final String mode:new String[]{"null-input","null-output","read","write","flush","close"}){

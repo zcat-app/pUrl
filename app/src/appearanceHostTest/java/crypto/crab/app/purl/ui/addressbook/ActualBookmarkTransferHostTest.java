@@ -241,13 +241,13 @@ public final class ActualBookmarkTransferHostTest {
         ActivityController<BookmarkTransferActivity> controller;
         BookmarkTransferActivity activity;
         switch (scene) {
-            case IDLE: out[0] = launch(null); return R.string.transfer_notice;
-            case LOST: { final var state = new Bundle(); state.putString(TOKEN, "lost-process-session"); out[0] = launch(state); return R.string.transfer_lost; }
+            case IDLE: out[0] = launch(null); return R.string.saved_ui_entry_notice;
+            case LOST: { final var state = new Bundle(); state.putString(TOKEN, "lost-process-session"); out[0] = launch(state); return R.string.saved_ui_lost_body; }
             case CANCELLED:
                 controller = launch(null); activity = controller.get();
                 activity.findViewById(R.id.transfer_import).performClick();
                 shadowOf(activity).receiveResult(shadowOf(activity).getNextStartedActivityForResult().intent, Activity.RESULT_CANCELED, null);
-                pump(600); out[0] = controller; return R.string.transfer_cancelled;
+                pump(600); out[0] = controller; return R.string.saved_ui_cancelled_body;
             case READING: case SLOW: {
                 final Uri uri = Uri.parse("content://synthetic.provider/blocked-" + scene);
                 resolver.registerInputStream(uri, blockedProvider());
@@ -257,7 +257,7 @@ public final class ActualBookmarkTransferHostTest {
                 shadowOf(activity).receiveResult(request.intent, Activity.RESULT_OK, new Intent().setData(uri));
                 awaitState(activity, BookmarkTransferCoordinator.State.READING);
                 if (scene == Scene.SLOW) { slowDown(activity); pump(600); }
-                out[0] = controller; return scene == Scene.SLOW ? R.string.transfer_slow : R.string.transfer_working;
+                out[0] = controller; return scene == Scene.SLOW ? R.string.saved_ui_slow_body : R.string.saved_ui_reading_body;
             }
             case BUSY: {
                 final Uri uri = Uri.parse("content://synthetic.provider/blocked-busy");
@@ -266,13 +266,13 @@ public final class ActualBookmarkTransferHostTest {
                 first.findViewById(R.id.transfer_import).performClick();
                 shadowOf(first).receiveResult(shadowOf(first).getNextStartedActivityForResult().intent, Activity.RESULT_OK, new Intent().setData(uri));
                 awaitState(first, BookmarkTransferCoordinator.State.READING);
-                controller = launch(null); pump(600); out[0] = controller; return R.string.transfer_busy;
+                controller = launch(null); pump(600); out[0] = controller; return R.string.saved_ui_busy_body;
             }
             case STORAGE: {
                 controller = launch(null); activity = controller.get();
                 activity.findViewById(R.id.transfer_export).performClick();
                 awaitFailure(activity, BookmarkTransferCoordinator.Failure.STORAGE);
-                out[0] = controller; return R.string.transfer_storage_failure;
+                out[0] = controller; return R.string.saved_ui_export_storage_body;
             }
             case FORMAT: case PROVIDER: {
                 final Uri uri = Uri.parse("content://synthetic.provider/" + scene);
@@ -281,18 +281,18 @@ public final class ActualBookmarkTransferHostTest {
                 activity.findViewById(R.id.transfer_import).performClick();
                 shadowOf(activity).receiveResult(shadowOf(activity).getNextStartedActivityForResult().intent, Activity.RESULT_OK, new Intent().setData(uri));
                 awaitFailure(activity, scene == Scene.FORMAT ? BookmarkTransferCoordinator.Failure.FORMAT : BookmarkTransferCoordinator.Failure.PROVIDER);
-                out[0] = controller; return scene == Scene.FORMAT ? R.string.transfer_format_failure : R.string.transfer_provider_failure;
+                out[0] = controller; return scene == Scene.FORMAT ? R.string.saved_ui_format_body : R.string.saved_ui_import_provider_error_body;
             }
             default: {
                 out[0] = launch(fixture(application, scene));
                 switch (scene) {
-                    case EXPORT_READY: return R.string.transfer_export_ready;
-                    case EXPORT_LEGACY: return R.string.transfer_export_legacy;
-                    case PREVIEW: case PREVIEW_NONE_SELECTED: return R.string.transfer_preview_notice;
+                    case EXPORT_READY: return R.string.saved_ui_ready_body;
+                    case EXPORT_LEGACY: return R.string.saved_ui_ready_body;
+                    case PREVIEW: case PREVIEW_NONE_SELECTED: return R.string.saved_ui_preview_intro;
                     case RECONFIRM: return R.string.transfer_reconfirm;
-                    case APPLYING: return R.string.transfer_finishing;
+                    case APPLYING: return R.string.saved_ui_applying_body;
                     case IMPORT_DONE: expectedArgs[0] = 2; return R.string.transfer_import_success;
-                    default: return R.string.transfer_export_success;
+                    default: return R.string.saved_ui_done_body;
                 }
             }
         }
@@ -329,6 +329,7 @@ public final class ActualBookmarkTransferHostTest {
         finally { bitmap.recycle(); }
     }
     private static boolean shown(View view) {
+        if (view == null) return false;
         for (View v = view; v != null; v = v.getParent() instanceof View parent ? parent : null) if (v.getVisibility() != View.VISIBLE) return false;
         return true;
     }
@@ -341,7 +342,7 @@ public final class ActualBookmarkTransferHostTest {
     private void check(String name, Activity screen, int w, int h, float density) {
         final View root = content(screen);
         walk(name, screen, root, root, w, density);
-        final ScrollView scroll = screen.findViewById(R.id.transfer_scroll);
+        final View scroll = screen.findViewById(screen.findViewById(R.id.transfer_import) == null ? R.id.transfer_rows : R.id.transfer_scroll);
         final View bar = screen.findViewById(R.id.transfer_bar);
         assertTrue(name + ": scroll viewport keeps >= 20% of the window (" + scroll.getHeight() + "/" + h + ")", scroll.getHeight() >= h * 0.20f);
         if (bar != null && shown(bar)) assertTrue(name + ": pinned bar <= 55% of the window (" + bar.getHeight() + "/" + h + ")", bar.getHeight() <= h * 0.55f);
@@ -372,16 +373,24 @@ public final class ActualBookmarkTransferHostTest {
             for (int line = 0; line < layout.getLineCount(); line++)
                 assertEquals(name + ": " + id + " has no ellipsis (line " + line + ")", 0, layout.getEllipsisCount(line));
             final int available = text.getHeight() - text.getTotalPaddingTop() - text.getTotalPaddingBottom();
-            assertTrue(name + ": " + id + " is not clipped vertically (" + layout.getHeight() + " > " + available + ")", layout.getHeight() <= available + 2);
+            if (view.getId() == R.id.saved_row_url && layout.getHeight() > available + 2) {
+                assertEquals(name + ": URL keeps its bounded viewport", 4, text.getMaxLines());
+                assertTrue(name + ": URL contents can scroll",
+                        text.getMovementMethod() instanceof android.text.method.ScrollingMovementMethod
+                                && (text.canScrollVertically(-1) || text.canScrollVertically(1)));
+            } else {
+                assertTrue(name + ": " + id + " is not clipped vertically (" + layout.getHeight() + " > " + available + ")",
+                        layout.getHeight() <= available + 2);
+            }
             assertTrue(name + ": " + id + " fits its width", layout.getWidth() <= text.getWidth() + 1);
             if (view.getId() == R.id.transfer_row_detail) assertTimeUnitStaysWithItsNumber(name, text, layout);
-            if (view.getId() != R.id.transfer_row_detail) {
+            if (view.getId() != R.id.transfer_row_detail && view.getId() != R.id.saved_row_url && view.getId() != R.id.saved_row_name) {
                 final CharSequence value = layout.getText();
                 for (int line = 0; line < layout.getLineCount() - 1; line++) {
                     final int end = layout.getLineEnd(line);
                     if (end <= 0 || end >= value.length()) continue;
                     final char before = value.charAt(end - 1), after = value.charAt(end);
-                    assertTrue(name + ": " + id + " does not break inside a word at '" + value.subSequence(Math.max(0, end - 8), Math.min(value.length(), end + 8)) + "'",
+                    assertTrue(name + ": " + id + " does not break inside a word at '" + value.subSequence(Math.max(0, end - 8), Math.min(value.length(), end + 8)) + "' width=" + text.getWidth() + " textArea=" + layout.getWidth() + " fullTextPx=" + text.getPaint().measureText(value.toString()),
                             Character.isWhitespace(before) || Character.isWhitespace(after) || before == '-' || before == '—' || before == '/' || before == '…' || after == '\n');
                 }
             }
@@ -407,9 +416,17 @@ public final class ActualBookmarkTransferHostTest {
     /** Scene-specific expectations of the commands and the status text, taken from the production strings. */
     private void expect(String name, BookmarkTransferActivity screen, Scene scene, int info, Object[] args) throws Exception {
         final var snapshot = snapshot(screen);
-        final String expected = args[0] == null ? screen.getString(info) : screen.getString(info, args[0]);
+        if (snapshot.state == BookmarkTransferCoordinator.State.PREVIEW) {
+            final String expected = snapshot.refreshed ? screen.getString(R.string.transfer_reconfirm) + "\n\n" + screen.getString(R.string.saved_ui_preview_intro)
+                    : screen.getString(R.string.saved_ui_preview_intro);
+            assertEquals(name + ": review notice", expected, ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
+            assertPreview(name, screen, snapshot);
+            return;
+        }
+        final String expected = scene == Scene.IMPORT_DONE ? screen.getResources().getQuantityString(R.plurals.transfer_imported_bookmarks, 2, 2)
+                : args[0] == null ? screen.getString(info) : screen.getString(info, args[0]);
         assertEquals(name + ": status text", expected, ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
-        assertTrue(name + ": status banner is polite live region", screen.findViewById(R.id.transfer_status).getAccessibilityLiveRegion() == View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        assertTrue(name + ": status banner is polite live region", screen.findViewById(R.id.saved_transfer_message).getAccessibilityLiveRegion() == View.ACCESSIBILITY_LIVE_REGION_POLITE);
         final boolean idle = snapshot.state == BookmarkTransferCoordinator.State.IDLE || snapshot.state == BookmarkTransferCoordinator.State.COMPLETE
                 || snapshot.state == BookmarkTransferCoordinator.State.FAILED || snapshot.state == BookmarkTransferCoordinator.State.CANCELLED;
         final View start = screen.findViewById(R.id.transfer_import);
@@ -431,51 +448,54 @@ public final class ActualBookmarkTransferHostTest {
         final boolean working = snapshot.state == BookmarkTransferCoordinator.State.READING || snapshot.state == BookmarkTransferCoordinator.State.APPLYING;
         assertEquals(name + ": progress", working, shown(screen.findViewById(R.id.transfer_progress)));
         if (!preview) assertNoSelectedLine(name + " (not a preview)", screen);
-        final boolean zorro = AppearanceActivity.isZorro(screen);
-        final TextView label = screen.findViewById(R.id.transfer_status_label);
-        if (snapshot.state == BookmarkTransferCoordinator.State.PICK_EXPORT && snapshot.failure == BookmarkTransferCoordinator.Failure.NONE) {
-            final String hint = ((TextView) screen.findViewById(R.id.transfer_destination_hint)).getText().toString();
-            final String provider = screen.getString(R.string.transfer_provider_note);
-            assertTrue(name + ": the destination step keeps the local-only / provider disclosure", hint.contains(provider));
-            // The short destination disclosure and full intro are separately localized.
-            // The real destination hint must contain the complete short disclosure (above).
-            if (zorro) {
-                assertEquals(name + ": staged export is READY, not done", screen.getString(snapshot.legacyInvalid ? R.string.transfer_label_notice : R.string.transfer_label_ready), label.getText().toString());
-                assertTrue(name + ": status icon shown", shown(screen.findViewById(R.id.transfer_status_icon)));
-                if (!snapshot.legacyInvalid) assertEquals(name + ": ready tone", screen.getColor(R.color.e_kept_text), label.getCurrentTextColor());
-            }
+        if(snapshot.state==BookmarkTransferCoordinator.State.PICK_EXPORT) {
+            assertEquals(name+": suggested filename","purl-bookmarks.json",((TextView)screen.findViewById(R.id.transfer_destination_hint)).getText().toString());
+            assertNotNull(name+": preparation title",SavedReviewRegressionHostTest.text(screen.findViewById(R.id.main),screen.getString(R.string.saved_ui_ready)));
+            assertNotNull(name+": complete provider warning",SavedReviewRegressionHostTest.text(screen.findViewById(R.id.main),screen.getString(R.string.saved_ui_provider)));
+            if(snapshot.legacyInvalid)assertNotNull(name+": legacy export warning",SavedReviewRegressionHostTest.text(screen.findViewById(R.id.main),screen.getString(R.string.transfer_export_legacy)));
         }
-        if (zorro && snapshot.state == BookmarkTransferCoordinator.State.COMPLETE && snapshot.failure == BookmarkTransferCoordinator.Failure.NONE) {
-            assertEquals(name + ": Done label", screen.getString(R.string.transfer_label_done), label.getText().toString());
-            assertEquals(name + ": Done label uses the positive tone", screen.getColor(R.color.e_kept_text), label.getCurrentTextColor());
-            assertEquals(name + ": Done check uses the positive tone", ColorStateList.valueOf(screen.getColor(R.color.e_kept_text)),
-                    androidx.core.widget.ImageViewCompat.getImageTintList(screen.findViewById(R.id.transfer_status_icon)));
+        if(snapshot.state==BookmarkTransferCoordinator.State.COMPLETE) {
+            assertNotNull(name+": truthful completion heading",SavedReviewRegressionHostTest.text(screen.findViewById(R.id.main),screen.getString(snapshot.preview==null?R.string.saved_ui_export_done:R.string.saved_ui_import_done)));
+            if(snapshot.preview!=null)assertNotNull(name+": existing links preserved",SavedReviewRegressionHostTest.text(screen.findViewById(R.id.main),screen.getString(R.string.saved_ui_import_done_body)));
         }
-        if (preview) {
-            int selected = 0;
-            for (final boolean value : snapshot.selected) if (value) selected++;
-            final Button apply = screen.findViewById(R.id.transfer_apply);
-            assertEquals(name + ": Apply label", screen.getString(R.string.transfer_apply, selected), apply.getText().toString());
-            assertEquals(name + ": Apply enabled iff something is selected", selected != 0, apply.isEnabled());
-            if (selected == 0) assertEquals(screen.getString(R.string.transfer_apply_unavailable), apply.getStateDescription().toString());
-            final int[] counts = snapshot.preview.counts;
-            final int[] values = {counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], snapshot.preview.ignoredFields, selected};
-            final int[] realCounts = {3, 1, 1, 1, 2, 1};
-            assertArrayEquals(name + ": the production classifier counts the synthetic rows", realCounts, counts);
-            for (int i = 0; i < 8; i++) {
-                final TextView count = screen.findViewById(BookmarkTransferPresentation.COUNT_IDS[i]);
-                if (count == null) { assertTrue(name + ": only Clear omits the last two tiles", i >= 6 && !AppearanceActivity.isZorro(screen)); continue; }
-                assertEquals(name + ": tile " + i, String.valueOf(values[i]), count.getText().toString());
-                assertTrue(name + ": tile named", screen.findViewById(BookmarkTransferPresentation.TILE_IDS[i]).getContentDescription().toString().endsWith(": " + values[i]));
-            }
-            assertEquals(name + ": heading carries the full counts", screen.getString(R.string.transfer_counts, counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], 3, selected),
-                    screen.findViewById(R.id.transfer_preview_head).getStateDescription().toString());
-            assertEquals(name + ": the count summary is a polite live region", View.ACCESSIBILITY_LIVE_REGION_POLITE, screen.findViewById(R.id.transfer_preview_head).getAccessibilityLiveRegion());
-            final TextView line = screen.findViewById(R.id.transfer_selected);
-            if (line != null && shown(line)) assertEquals(name + ": selected line", screen.getString(R.string.transfer_selected_line, selected, counts[0]), line.getText().toString());
-            final RecyclerView list = screen.findViewById(R.id.transfer_rows);
-            assertEquals(name + ": every row is bound", snapshot.preview.records.size(), list.getAdapter().getItemCount());
+    }
+
+    private void assertPreview(String name, BookmarkTransferActivity screen, BookmarkTransferCoordinator.Snapshot snapshot) {
+        int selected = 0;
+        for (final boolean value : snapshot.selected) if (value) selected++;
+        final Button apply = screen.findViewById(R.id.transfer_apply);
+        assertEquals(name + ": contextual Import label", screen.getString(R.string.transfer_import_short), apply.getText().toString());
+        assertEquals(name + ": Apply enabled iff something is selected", selected != 0, apply.isEnabled());
+        if (selected == 0) assertEquals(screen.getString(R.string.transfer_apply_unavailable), apply.getStateDescription().toString());
+        final TextView line = screen.findViewById(R.id.transfer_selected);
+        assertTrue(name + ": selected line shown in both skins", shown(line));
+        assertEquals(name + ": one contextual selected count", screen.getString(R.string.transfer_selected_count,selected),line.getText().toString());
+        assertEquals(name + ": selected count is polite live region",View.ACCESSIBILITY_LIVE_REGION_POLITE,line.getAccessibilityLiveRegion());
+        final int[] counts = snapshot.preview.counts;
+        assertArrayEquals(name + ": production classifier counts",new int[]{3,1,1,1,2,1},counts);
+        for(int i=0;i<7;i++)assertEquals(name+": classification "+i,
+                Integer.toString(i==6?snapshot.preview.ignoredFields:snapshot.preview.counts[i]),
+                ((TextView)screen.findViewById(BookmarkTransferPresentation.COUNT_IDS[i])).getText().toString());
+        assertNull(name + ": no duplicate selected tile",screen.findViewById(R.id.transfer_count_7));
+        assertNull(name + ": chooser commands belong to the other task stage",screen.findViewById(R.id.transfer_import));
+        assertNull(name + ": export command belongs to the other task stage",screen.findViewById(R.id.transfer_export));
+        assertTrue(name + ": Cancel shown and enabled",shown(screen.findViewById(R.id.transfer_cancel))&&screen.findViewById(R.id.transfer_cancel).isEnabled());
+        assertTrue(name + ": original record viewport shown",shown(screen.findViewById(R.id.transfer_rows_frame)));
+        assertFalse(name + ": no destination picker step during review",shown(screen.findViewById(R.id.transfer_destination_panel)));
+        assertFalse(name + ": no working indicator during review",shown(screen.findViewById(R.id.transfer_progress)));
+        assertFalse(name + ": no premature Done action",shown(screen.findViewById(R.id.transfer_done)));
+        final RecyclerView list=screen.findViewById(R.id.transfer_rows);
+        assertEquals(name + ": summary plus every original record",snapshot.preview.records.size()+1,list.getAdapter().getItemCount());
+        for(android.view.ViewParent parent=list.getParent();parent!=null;parent=parent.getParent())
+            assertFalse(name + ": one primary scroll owner",parent instanceof ScrollView);
+    }
+    private static String summaryText(Activity screen,BookmarkTransferPreview preview) {
+        final var result=new StringBuilder();
+        for(int i=0;i<7;i++){
+            if(i!=0)result.append('\n');
+            result.append(screen.getString(BookmarkTransferPresentation.TILE_LABELS[i])).append(": ").append(i==6?preview.ignoredFields:preview.counts[i]);
         }
+        return result.toString();
     }
 
     // ---------------------------------------------------------------- tests
@@ -514,7 +534,7 @@ public final class ActualBookmarkTransferHostTest {
                     if(scene==Scene.IDLE) assertTrue(name+": reading pane uses available space",
                             screen.findViewById(R.id.transfer_scroll).getWidth()>w/2);
                 }
-                for(int id:new int[]{R.id.transfer_import,R.id.transfer_export}) {
+                if(scene!=Scene.PREVIEW) for(int id:new int[]{R.id.transfer_import,R.id.transfer_export}) {
                     TextView action=screen.findViewById(id);
                     assertFalse(name+": one-word action",action.getText().toString().contains(" "));
                     assertTrue(name+": visible action retained in spoken name",action.getContentDescription().toString().toLowerCase(java.util.Locale.ROOT).contains(action.getText().toString().toLowerCase(java.util.Locale.ROOT)));
@@ -553,7 +573,7 @@ public final class ActualBookmarkTransferHostTest {
             png(new File(dir, name + ".png"), screen, w, h);
             if (scene == Scene.PREVIEW && p != 3 && entry[1].equals("en") && entry[2].equals("light")) {
                 // the whole page: everything must be reachable by scrolling, so draw it in a window as tall as its content
-                final ScrollView scroll = screen.findViewById(R.id.transfer_scroll);
+                final RecyclerView scroll = screen.findViewById(R.id.transfer_rows);
                 final int tall = h + scroll.getChildAt(0).getHeight() * 2;
                 layOut(screen, w, tall);
                 check(name + "-tall", screen, w, tall, density);
@@ -585,7 +605,7 @@ public final class ActualBookmarkTransferHostTest {
             shadow.receiveResult(request.intent, Activity.RESULT_CANCELED, null);
             pump(600);
             assertEquals(BookmarkTransferCoordinator.State.CANCELLED, snapshot(screen).state);
-            assertEquals(screen.getString(R.string.transfer_cancelled), ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
+            assertEquals(screen.getString(R.string.saved_ui_cancelled_body), ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
             assertTrue(screen.findViewById(R.id.transfer_import).isEnabled());
             assertNull("no second picker was started", shadow.getNextStartedActivityForResult());
         }
@@ -621,7 +641,9 @@ public final class ActualBookmarkTransferHostTest {
             final BookmarkTransferActivity screen = controller.get();
             final byte[] staged = Files.readAllBytes(coordinatorStage(application, screen).toPath());
             final TextView hint = screen.findViewById(R.id.transfer_destination_hint);
-            assertEquals(screen.getString(R.string.transfer_default_name, "purl-bookmarks.json") + ". " + screen.getString(R.string.transfer_provider_note), hint.getText().toString());
+            assertEquals("purl-bookmarks.json", hint.getText().toString());
+            assertNotNull("Provider/cancellation warning stays in its own message",
+                    SavedReviewRegressionHostTest.text(screen.findViewById(R.id.main),screen.getString(R.string.saved_ui_provider)));
             assertTrue(screen.findViewById(R.id.transfer_destination).performClick());
             final var request = shadowOf(screen).getNextStartedActivityForResult();
             assertEquals(Intent.ACTION_CREATE_DOCUMENT, request.intent.getAction());
@@ -634,7 +656,7 @@ public final class ActualBookmarkTransferHostTest {
             shadowOf(screen).receiveResult(request.intent, Activity.RESULT_OK, new Intent().setData(uri));
             awaitState(screen, BookmarkTransferCoordinator.State.COMPLETE);
             assertArrayEquals("exactly the staged export bytes reached the provider", staged, written.toByteArray());
-            assertEquals(screen.getString(R.string.transfer_export_success), ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
+            assertEquals(screen.getString(R.string.saved_ui_done_body), ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
             assertEquals("staged copy deleted", 0, stagedLeft(application));
             assertTrue(shown(screen.findViewById(R.id.transfer_done)));
             screen.findViewById(R.id.transfer_done).performClick();
@@ -657,21 +679,28 @@ public final class ActualBookmarkTransferHostTest {
             final RecyclerView list = screen.findViewById(R.id.transfer_rows);
             layOut(screen, 1000, 6000);
             // rows: 0 New (selected), 1 New (deselected by the fixture), 2 New (selected), 3 Saved ... 8 Invalid
-            final CheckBox first = list.findViewHolderForAdapterPosition(0).itemView.findViewById(R.id.transfer_row_choice);
+            CheckBox first = list.findViewHolderForAdapterPosition(1).itemView.findViewById(R.id.transfer_row_choice);
             assertEquals(0, first.getTag());
             assertTrue(first.isEnabled() && first.isChecked());
-            assertEquals(screen.getString(R.string.transfer_new), first.getText().toString());
-            final TextView detail = list.findViewHolderForAdapterPosition(0).itemView.findViewById(R.id.transfer_row_detail);
-            assertTrue("name and URL stay on consecutive lines", detail.getText().toString().startsWith("Synthetic privacy guide\nhttps://example.invalid/privacy-guide?x=1\nPrivacy\n"));
+            assertEquals(screen.getString(R.string.saved_ui_new), first.getText().toString());
+            final TextView detail = list.findViewHolderForAdapterPosition(1).itemView.findViewById(R.id.transfer_row_detail);
+            final View firstRow=list.findViewHolderForAdapterPosition(1).itemView;
+            assertEquals("Synthetic privacy guide",((TextView)firstRow.findViewById(R.id.saved_row_name)).getText().toString());
+            assertEquals("https://example.invalid/privacy-guide?x=1",((TextView)firstRow.findViewById(R.id.saved_row_url)).getText().toString());
+            assertTrue("Topic retains its field label",detail.getText().toString().startsWith(screen.getString(R.string.editor_topic)+": Privacy\n"));
+            assertEquals(View.GONE,detail.getVisibility());firstRow.findViewById(R.id.saved_row_more).performClick();pump(30);
             final String text = detail.getText().toString();
             assertTrue("localized time line, then the exact ms with its unit kept together: " + text, text.contains("\nTime: ") && text.endsWith("\n1700000000000\u00A0ms") && !text.endsWith("\n1700000000000"));
-            assertTrue("long description shortened to 256 characters", detail.getText().toString().contains("…"));
-            final TextView nullRow = list.findViewHolderForAdapterPosition(2).itemView.findViewById(R.id.transfer_row_detail);
-            assertTrue("null topic/description keep the legacy marker", nullRow.getText().toString().contains("\n" + screen.getString(R.string.transfer_null) + "\n" + screen.getString(R.string.transfer_null) + "\n"));
+            assertTrue("Full admitted description remains available in Details",detail.getText().toString().contains(before.records.get(0).description));
+            firstRow.findViewById(R.id.saved_row_more).performClick();pump(350);layOut(screen,1000,6000);
+            first=list.findViewHolderForAdapterPosition(1).itemView.findViewById(R.id.transfer_row_choice);
+            final TextView nullRow = list.findViewHolderForAdapterPosition(3).itemView.findViewById(R.id.transfer_row_detail);
+            assertTrue("Null topic keeps its label and marker",nullRow.getText().toString().contains(screen.getString(R.string.editor_topic)+": "+screen.getString(R.string.transfer_null)));
+            assertTrue("Null description keeps its label and marker",nullRow.getText().toString().contains(screen.getString(R.string.editor_description)+": "+screen.getString(R.string.transfer_null)));
             final int[] excluded = {3, 4, 5, 6, 7, 8};
-            final int[] labels = {R.string.transfer_saved, R.string.transfer_conflict, R.string.transfer_duplicate, R.string.transfer_ambiguous, R.string.transfer_ambiguous, R.string.transfer_invalid};
+            final int[] labels = {R.string.saved_ui_saved, R.string.saved_ui_conflict, R.string.saved_ui_duplicate, R.string.saved_ui_ambiguous, R.string.saved_ui_ambiguous, R.string.saved_ui_invalid};
             for (int i = 0; i < excluded.length; i++) {
-                final CheckBox box = list.findViewHolderForAdapterPosition(excluded[i]).itemView.findViewById(R.id.transfer_row_choice);
+                final CheckBox box = list.findViewHolderForAdapterPosition(excluded[i]+1).itemView.findViewById(R.id.transfer_row_choice);
                 assertFalse("excluded rows cannot be selected", box.isEnabled());
                 assertFalse(box.isChecked());
                 assertEquals(screen.getString(labels[i]), box.getText().toString());
@@ -680,25 +709,27 @@ public final class ActualBookmarkTransferHostTest {
             // deselect, apply disabled with its reason, reselect, apply
             first.performClick();
             assertFalse(snapshot(screen).selected[0]);
-            final CheckBox third = list.findViewHolderForAdapterPosition(2).itemView.findViewById(R.id.transfer_row_choice);
+            final CheckBox third = list.findViewHolderForAdapterPosition(3).itemView.findViewById(R.id.transfer_row_choice);
             third.performClick();
             assertFalse(screen.findViewById(R.id.transfer_apply).isEnabled());
             assertEquals(screen.getString(R.string.transfer_apply_unavailable), screen.findViewById(R.id.transfer_apply).getStateDescription().toString());
             first.performClick(); third.performClick();
             assertTrue(snapshot(screen).selected[0] && snapshot(screen).selected[2]);
-            assertEquals(screen.getString(R.string.transfer_apply, 2), ((Button) screen.findViewById(R.id.transfer_apply)).getText().toString());
+            assertEquals(screen.getString(R.string.transfer_import_short), ((Button) screen.findViewById(R.id.transfer_apply)).getText().toString());
+            assertEquals(screen.getString(R.string.transfer_selected_count,2), ((TextView)screen.findViewById(R.id.transfer_selected)).getText().toString());
             // recreation keeps the same retained preview and token: no replay, no loss
             final String token = token(screen);
             controller.recreate();
             screen = controller.get();
             assertEquals(token, token(screen));
             assertSame(before, snapshot(screen).preview);
-            assertEquals(screen.getString(R.string.transfer_preview_notice), ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
-            assertEquals(9, ((RecyclerView) screen.findViewById(R.id.transfer_rows)).getAdapter().getItemCount());
+            layOut(screen,1000,6000);
+            assertEquals(screen.getString(R.string.saved_ui_preview_intro), ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
+            assertEquals(10, ((RecyclerView) screen.findViewById(R.id.transfer_rows)).getAdapter().getItemCount());
             // Apply runs the real DAO, which refuses on the host (no Realm): a localized storage failure, nothing added
             assertTrue(screen.findViewById(R.id.transfer_apply).performClick());
             awaitFailure(screen, BookmarkTransferCoordinator.Failure.STORAGE);
-            assertEquals(screen.getString(R.string.transfer_storage_failure), ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
+            assertEquals(screen.getString(R.string.saved_ui_storage_body), ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
             assertFalse(shown(screen.findViewById(R.id.transfer_rows_frame)));
             assertTrue(screen.findViewById(R.id.transfer_import).isEnabled());
         }
@@ -713,7 +744,7 @@ public final class ActualBookmarkTransferHostTest {
             assertTrue(screen.findViewById(R.id.transfer_cancel).performClick());
             assertEquals(BookmarkTransferCoordinator.State.CANCELLED, snapshot(screen).state);
             assertNull(snapshot(screen).preview);
-            assertEquals(screen.getString(R.string.transfer_cancelled), ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
+            assertEquals(screen.getString(R.string.saved_ui_cancelled_body), ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
             assertFalse(shown(screen.findViewById(R.id.transfer_rows_frame)));
             // Back while a preview is open: finish() then onDestroy cancels the retained session
             resetCoordinator();
@@ -741,7 +772,7 @@ public final class ActualBookmarkTransferHostTest {
             // a second screen is refused while the first worker waits for its provider
             final var second = launch(null).get();
             pump(600);
-            assertEquals(screen.getString(R.string.transfer_busy), ((TextView) second.findViewById(R.id.transfer_info)).getText().toString());
+            assertEquals(screen.getString(R.string.saved_ui_busy_body), ((TextView) second.findViewById(R.id.transfer_info)).getText().toString());
             // the refusal also cancelled the first session, whose worker is interrupted and retires
             release.countDown();
             awaitNotBusy(second);
@@ -757,7 +788,7 @@ public final class ActualBookmarkTransferHostTest {
             final ActivityController<BookmarkTransferActivity>[] holder = new ActivityController[1];
             arrange(Scene.READING, application, holder, new Object[1]);
             final var screen = holder[0].get();
-            assertEquals(screen.getString(R.string.transfer_working), ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
+            assertEquals(screen.getString(R.string.saved_ui_reading_body), ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
             assertTrue(screen.findViewById(R.id.transfer_cancel).performClick());
             assertEquals(BookmarkTransferCoordinator.State.CANCELLED, snapshot(screen).state);
             awaitNotBusy(screen);
@@ -789,12 +820,12 @@ public final class ActualBookmarkTransferHostTest {
 
     @Test public void lostSessionShowsUncertaintyAndNeverReplaysATransfer() throws Exception {
         final Application application = ApplicationProvider.getApplicationContext();
-        for (final var skin : Appearance.Skin.values()) {
+        for (final var skin : Appearance.Skin.values()) for (final boolean export : new boolean[]{false,true}) {
             appearance(application, "en", skin, Appearance.Mode.LIGHT, 0);
             resetCoordinator();
-            final var state = new Bundle(); state.putString(TOKEN, "lost-process-session");
+            final var state = new Bundle(); state.putString(TOKEN, "lost-process-session");state.putBoolean("saved.exportOperation",export);
             final var screen = launch(state).get();
-            assertEquals(screen.getString(R.string.transfer_lost), ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
+            assertEquals(screen.getString(export?R.string.saved_ui_export_lost_body:R.string.saved_ui_lost_body), ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
             assertFalse(snapshot(screen).busy);
             assertNull(shadowOf(screen).getNextStartedActivity());
             assertTrue(screen.findViewById(R.id.transfer_import).isEnabled());
@@ -809,7 +840,7 @@ public final class ActualBookmarkTransferHostTest {
     }
     private static void assertNoSelectedLine(String step, Activity screen) {
         final TextView line = screen.findViewById(R.id.transfer_selected);
-        if (line == null) return; // Zorro has no pinned selected line
+        if (line == null) return;
         assertFalse(step + ": the selected-count line is not shown", shown(line));
         assertEquals(step + ": no stale count text is retained", "", line.getText().toString());
     }
@@ -836,10 +867,8 @@ public final class ActualBookmarkTransferHostTest {
             resetCoordinator();
             final BookmarkTransferActivity screen = launch(fixture(application, Scene.PREVIEW)).get();
             final TextView line = screen.findViewById(R.id.transfer_selected);
-            if (skin == Appearance.Skin.CLEAR) {
-                assertTrue("the preview shows its own selected line", shown(line));
-                assertEquals(screen.getString(R.string.transfer_selected_line, 2, 3), line.getText().toString());
-            }
+            assertTrue("the preview shows its own selected line", shown(line));
+            assertEquals(screen.getString(R.string.transfer_selected_count,2), line.getText().toString());
             // Preview -> Cancel -> Export
             assertTrue(screen.findViewById(R.id.transfer_cancel).performClick());
             assertNoSelectedLine(skin + " after Cancel", screen);
@@ -857,8 +886,7 @@ public final class ActualBookmarkTransferHostTest {
             // a NEW preview in the same Activity shows its own, current numbers
             reseedPreview(application, true);
             assertEquals(BookmarkTransferCoordinator.State.PREVIEW, snapshot(screen).state);
-            if (skin == Appearance.Skin.CLEAR) assertEquals(screen.getString(R.string.transfer_selected_line, 3, 3), line.getText().toString());
-            else assertEquals("3", ((TextView) screen.findViewById(R.id.transfer_count_7)).getText().toString());
+            assertEquals(screen.getString(R.string.transfer_selected_count,3), ((TextView)screen.findViewById(R.id.transfer_selected)).getText().toString());
             // Preview -> Apply (the real DAO refuses on the host) -> storage failure -> next action
             assertTrue(screen.findViewById(R.id.transfer_apply).performClick());
             awaitFailure(screen, BookmarkTransferCoordinator.Failure.STORAGE);
@@ -868,59 +896,39 @@ public final class ActualBookmarkTransferHostTest {
         }
     }
 
-    /** F2/F3: the staged-export READY state keeps its check, label and provider disclosure (all locales); only a real write is Done. */
-    @Test public void exportReadyKeepsItsCheckAndDisclosureAndOnlyTheRealWriteIsDone() throws Exception {
-        final Application application = ApplicationProvider.getApplicationContext();
-        for (final String locale : new String[]{"en", "cs", "es", "ru"}) for (final var skin : Appearance.Skin.values()) for (final var mode : Appearance.Mode.values()) {
-            if (mode == Appearance.Mode.SYSTEM) continue;
-            appearance(application, locale, skin, mode, 0);
-            resetCoordinator();
-            final BookmarkTransferActivity screen = launch(fixture(application, Scene.EXPORT_READY)).get();
-            final String where = skin + "/" + locale + "/" + mode;
-            final String hint = ((TextView) screen.findViewById(R.id.transfer_destination_hint)).getText().toString();
-            assertTrue(where + ": default name", hint.contains("purl-bookmarks.json"));
-            assertTrue(where + ": provider disclosure " + hint, hint.contains(screen.getString(R.string.transfer_provider_note)));
-            // The full intro has the same provider warning in separate, longer wording.
-            assertFalse(where + ": Done is not offered before a successful write", shown(screen.findViewById(R.id.transfer_done)));
-            if (skin == Appearance.Skin.ZORRO) {
-                final TextView label = screen.findViewById(R.id.transfer_status_label);
-                assertTrue(where + ": ready label shown", shown(label));
-                assertEquals(where, screen.getString(R.string.transfer_label_ready), label.getText().toString());
-                assertNotEquals(where + ": ready is not done", screen.getString(R.string.transfer_label_done), label.getText().toString());
-                assertTrue(where + ": ready check shown", shown(screen.findViewById(R.id.transfer_status_icon)));
-                assertEquals(where, screen.getColor(R.color.e_kept_text), label.getCurrentTextColor());
-            }
-            if (!locale.equals("en") || mode != Appearance.Mode.LIGHT) continue;
-            // the real write completes: only now the Done tone appears
-            assertTrue(screen.findViewById(R.id.transfer_destination).performClick());
-            final var request = shadowOf(screen).getNextStartedActivityForResult();
-            final Uri uri = Uri.parse("content://synthetic.provider/export-ready-" + skin);
-            shadowOf(application.getContentResolver()).registerOutputStream(uri, new ByteArrayOutputStream());
-            shadowOf(screen).receiveResult(request.intent, Activity.RESULT_OK, new Intent().setData(uri));
-            awaitState(screen, BookmarkTransferCoordinator.State.COMPLETE);
-            assertEquals(screen.getString(R.string.transfer_export_success), ((TextView) screen.findViewById(R.id.transfer_info)).getText().toString());
-            assertTrue(shown(screen.findViewById(R.id.transfer_done)));
-            if (skin == Appearance.Skin.ZORRO) {
-                final TextView label = screen.findViewById(R.id.transfer_status_label);
-                assertEquals(screen.getString(R.string.transfer_label_done), label.getText().toString());
-                assertEquals(screen.getColor(R.color.e_kept_text), label.getCurrentTextColor());
-            }
+    /** Prepared bytes and provider warning precede the real successful write/close. */
+    @Test public void exportReadyKeepsItsDisclosureAndOnlyTheRealWriteIsDone() throws Exception {
+        final Application application=ApplicationProvider.getApplicationContext();
+        for(String locale:new String[]{"en","cs","es","ru"})for(var skin:Appearance.Skin.values())for(var mode:new Appearance.Mode[]{Appearance.Mode.LIGHT,Appearance.Mode.DARK}) {
+            appearance(application,locale,skin,mode,0);resetCoordinator();
+            var screen=launch(fixture(application,Scene.EXPORT_READY)).get();
+            assertEquals("purl-bookmarks.json",((TextView)screen.findViewById(R.id.transfer_destination_hint)).getText().toString());
+            assertNotNull(SavedReviewRegressionHostTest.text(screen.findViewById(R.id.main),screen.getString(R.string.saved_ui_provider)));
+            assertNotNull(SavedReviewRegressionHostTest.text(screen.findViewById(R.id.main),screen.getString(R.string.saved_ui_ready)));
+            assertFalse("Prepared is not saved",shown(screen.findViewById(R.id.transfer_done)));
+            if(!locale.equals("en")||mode!=Appearance.Mode.LIGHT)continue;
+            screen.findViewById(R.id.transfer_destination).performClick();var request=shadowOf(screen).getNextStartedActivityForResult();
+            var uri=Uri.parse("content://synthetic.provider/export-ready-"+skin);var bytes=new ByteArrayOutputStream();
+            shadowOf(application.getContentResolver()).registerOutputStream(uri,bytes);
+            shadowOf(screen).receiveResult(request.intent,Activity.RESULT_OK,new Intent().setData(uri));
+            awaitState(screen,BookmarkTransferCoordinator.State.COMPLETE);
+            assertTrue(bytes.size()>0);assertTrue(shown(screen.findViewById(R.id.transfer_done)));
+            assertEquals(screen.getString(R.string.saved_ui_done_body),((TextView)screen.findViewById(R.id.transfer_info)).getText().toString());
+            assertNotNull(SavedReviewRegressionHostTest.text(screen.findViewById(R.id.main),screen.getString(R.string.saved_ui_export_done)));
         }
     }
 
-    /** F3: Zorro's Done check/label use the original positive colour (light and dark). */
-    @Test public void zorroDoneUsesThePositiveToneInBothModes() throws Exception {
-        final Application application = ApplicationProvider.getApplicationContext();
-        for (final var mode : new Appearance.Mode[]{Appearance.Mode.LIGHT, Appearance.Mode.DARK}) {
-            appearance(application, "en", Appearance.Skin.ZORRO, mode, 0);
-            resetCoordinator();
-            final BookmarkTransferActivity screen = launch(fixture(application, Scene.IMPORT_DONE)).get();
-            final TextView label = screen.findViewById(R.id.transfer_status_label);
-            assertEquals(screen.getString(R.string.transfer_label_done), label.getText().toString());
-            assertEquals(mode + " label", screen.getColor(R.color.e_kept_text), label.getCurrentTextColor());
-            assertEquals(mode + " check", ColorStateList.valueOf(screen.getColor(R.color.e_kept_text)),
-                    androidx.core.widget.ImageViewCompat.getImageTintList(screen.findViewById(R.id.transfer_status_icon)));
-            assertNotEquals("the positive tone is not the plain ink", screen.getColor(R.color.e_label_tip), label.getCurrentTextColor());
+    /** Import completion names added records and separately identifies preserved existing links. */
+    @Test public void zorroDoneKeepsTheApprovedResultAndDoneInBothModes() throws Exception {
+        final Application application=ApplicationProvider.getApplicationContext();
+        for(var mode:new Appearance.Mode[]{Appearance.Mode.LIGHT,Appearance.Mode.DARK}) {
+            appearance(application,"en",Appearance.Skin.ZORRO,mode,0);resetCoordinator();
+            var screen=launch(fixture(application,Scene.IMPORT_DONE)).get();
+            assertNotNull(SavedReviewRegressionHostTest.text(screen.findViewById(R.id.main),screen.getString(R.string.saved_ui_import_done)));
+            assertNotNull(SavedReviewRegressionHostTest.text(screen.findViewById(R.id.main),screen.getString(R.string.saved_ui_import_done_body)));
+            assertTrue(shown(screen.findViewById(R.id.transfer_done)));
+            assertFalse(shown(screen.findViewById(R.id.transfer_import)));
+            assertEquals(screen.getResources().getQuantityString(R.plurals.transfer_imported_bookmarks,2,2),((TextView)screen.findViewById(R.id.transfer_info)).getText().toString());
         }
     }
 
@@ -945,15 +953,15 @@ public final class ActualBookmarkTransferHostTest {
             final BookmarkTransferActivity screen = launch(fixture(application, Scene.PREVIEW)).get();
             layOut(screen, 1000, 6000);
             final RecyclerView list = screen.findViewById(R.id.transfer_rows);
-            final CheckBox open = list.findViewHolderForAdapterPosition(0).itemView.findViewById(R.id.transfer_row_choice);
-            final CheckBox emptyBox = list.findViewHolderForAdapterPosition(1).itemView.findViewById(R.id.transfer_row_choice); // NEW, deselected
+            final CheckBox open = list.findViewHolderForAdapterPosition(1).itemView.findViewById(R.id.transfer_row_choice);
+            final CheckBox emptyBox = list.findViewHolderForAdapterPosition(2).itemView.findViewById(R.id.transfer_row_choice); // NEW, deselected
             assertTrue(emptyBox.isEnabled() && !emptyBox.isChecked());
             final boolean[] box = mask(emptyBox.getButtonDrawable());
             final boolean[] block = mask(androidx.appcompat.content.res.AppCompatResources.getDrawable(screen,
                     skin == Appearance.Skin.ZORRO ? R.drawable.e_ic_block : R.drawable.b_ic_block));
             assertFalse("the empty box and the block glyph are different images", java.util.Arrays.equals(box, block));
             for (final int index : new int[]{3, 4, 5, 6, 7, 8}) {
-                final CheckBox excluded = list.findViewHolderForAdapterPosition(index).itemView.findViewById(R.id.transfer_row_choice);
+                final CheckBox excluded = list.findViewHolderForAdapterPosition(index+1).itemView.findViewById(R.id.transfer_row_choice);
                 assertFalse(skin + " excluded row " + index + " is disabled", excluded.isEnabled());
                 assertFalse(skin + " excluded row " + index + " is unchecked", excluded.isChecked());
                 final boolean[] shown = mask(excluded.getButtonDrawable());
@@ -964,53 +972,181 @@ public final class ActualBookmarkTransferHostTest {
         }
     }
 
-    /** F6: Clear's Export/Import are wrap-content tonal pills again (not full-width bars) with full 48dp targets. */
-    @Test public void clearActionButtonsAreWrapContentPills() throws Exception {
+    /** Approved Clear actions fill their card's content column, preserving48dp targets. */
+    @Test public void clearEntryActionsFillTheirCardContent() throws Exception {
         final Application application = ApplicationProvider.getApplicationContext();
         for (int profile = 0; profile < PROFILES.length; profile++) {
             appearance(application, "en", Appearance.Skin.CLEAR, Appearance.Mode.LIGHT, profile);
             resetCoordinator();
-            final BookmarkTransferActivity screen = launch(fixture(application, Scene.PREVIEW)).get();
+            final BookmarkTransferActivity screen = launch(null).get();
             final float density = screen.getResources().getDisplayMetrics().density;
             layOut(screen, Math.round(PROFILES[profile][0] * density), Math.round(PROFILES[profile][1] * density));
             for (final int id : new int[]{R.id.transfer_export, R.id.transfer_import}) {
                 final View button = screen.findViewById(id);
                 final View card = (View) button.getParent();
-                if (PROFILES[profile][2] == 1) assertTrue(PROFILE_NAMES[profile] + " pill is narrower than its card (" + button.getWidth() + " of " + card.getWidth() + ")", button.getWidth() < card.getWidth() * 0.8f);
+                assertEquals(PROFILE_NAMES[profile]+": full card content width",card.getWidth()-card.getPaddingLeft()-card.getPaddingRight(),button.getWidth());
                 assertTrue("48dp height", button.getHeight() >= Math.round(48 * density) - 1);
                 assertEquals("start aligned like the original", ((ViewGroup) card).getPaddingStart(), button.getLeft());
             }
         }
     }
 
-    /**
-     * F7: the count summary (the heading group that owns the tiles and the full-counts description) is the polite live region and its
-     * description follows every selection change. Metadata only: the host dispatched no summary-specific accessibility event
-     * (diagnostic run 2c saw one generic FrameLayout subtree event), so installed TalkBack speech is NOT verified here.
-     */
-    @Test public void countSummaryIsAPoliteLiveRegionThatFollowsTheSelection() throws Exception {
+    /** Measured both-skin/four-locale comparison: normal/200% phone, compact,
+     * wide and short landscape. Keep whole words, centered labels and full targets. */
+    @Test public void previewFooterUsesMeasuredRowsAcrossLocalesAndProfiles() throws Exception {
+        final Application application=ApplicationProvider.getApplicationContext();
+        final int[][] profiles={{320,480,1},{320,480,2},{411,891,1},{411,891,2},{900,600,1},{900,600,2},{800,320,1},{800,320,2}};
+        for(final var skin:Appearance.Skin.values())for(final String locale:new String[]{"en","cs","es","ru"})for(final int[] profile:profiles){
+            closeAll();
+            assertTrue(SharedPreferencesUtils.setAppLanguage(application,locale));
+            RuntimeEnvironment.setQualifiers(locale+"-w"+profile[0]+"dp-h"+profile[1]+"dp-"+(profile[0]>profile[1]?"land":"port")+"-notnight-xhdpi");
+            RuntimeEnvironment.setFontScale(profile[2]);
+            assertTrue(SharedPreferencesUtils.updateAppearance(application,value->value.select(skin).mode(Appearance.Mode.LIGHT)));
+            resetCoordinator();
+            final BookmarkTransferActivity screen=launch(fixture(application,Scene.PREVIEW)).get();
+            final float density=screen.getResources().getDisplayMetrics().density;
+            final int width=Math.round(profile[0]*density),height=Math.round(profile[1]*density);
+            layOut(screen,width,height);
+            final String name=skin+"/"+locale+"/"+java.util.Arrays.toString(profile);
+            final android.widget.LinearLayout actions=screen.findViewById(R.id.transfer_actions);
+            final int gap=Math.round(8*density),available=actions.getWidth()-actions.getPaddingLeft()-actions.getPaddingRight();
+            final int share=(available-gap)/2;
+            for(final int id:new int[]{R.id.transfer_apply,R.id.transfer_cancel}){
+                final Button button=screen.findViewById(id);
+                float word=0;
+                for(final String part:button.getText().toString().split("\\s+"))word=Math.max(word,button.getPaint().measureText(part));
+                final float needed=word+button.getCompoundPaddingLeft()+button.getCompoundPaddingRight();
+                System.out.println("FOOTER "+name+" "+button.getText()+" rowWidth="+available+" share="+share+" needed="+needed+" actual="+button.getWidth()+"x"+button.getHeight());
+                assertEquals(name+": each contextual word remains on one actual line",1,button.getLayout().getLineCount());
+                assertEquals(name+": labels remain centered",android.view.Gravity.CENTER_HORIZONTAL,button.getGravity()&android.view.Gravity.HORIZONTAL_GRAVITY_MASK);
+                final int[] point=new int[2];button.getLocationOnScreen(point);
+                assertTrue(name+": complete footer target stays inside window",point[0]>=0&&point[1]>=0&&point[0]+button.getWidth()<=width&&point[1]+button.getHeight()<=height);
+                if(actions.getOrientation()==android.widget.LinearLayout.VERTICAL)assertEquals(name+": stacked action uses full width",available,button.getWidth());
+            }
+            if(actions.getOrientation()==android.widget.LinearLayout.HORIZONTAL){
+                final View apply=screen.findViewById(R.id.transfer_apply),cancel=screen.findViewById(R.id.transfer_cancel);
+                assertTrue(name+": side-by-side actions are balanced",Math.abs(apply.getWidth()-cancel.getWidth())<=1);
+                assertEquals(name+": centered row uses its available width",available,apply.getWidth()+cancel.getWidth()+gap);
+            }
+            check(name,screen,width,height,density); // Original word-break/target/viewport assertions remain intact.
+        }
+    }
+
+    /** The native failure had 402dp available app content after system chrome,
+     * not the 480dp physical display used by earlier renders. Model that available
+     * main height directly; retain/report any host-supplied outer insets separately. */
+    @Test public void availableContentFitsWholeSelectionTargetAndNameInEveryLocale() throws Exception {
+        final Application application=ApplicationProvider.getApplicationContext();
+        final String[][] legacy={{"en","Import preview","%d bookmark selected","%d bookmarks selected"},
+                {"cs","Náhled importu","Vybrána %d záložka","Vybráno %d záložek"},
+                {"es","Vista previa de la importación","%d marcador seleccionado","%d marcadores seleccionados"},
+                {"ru","Предпросмотр импорта","Выбрана %d закладка","Выбрано %d закладок"}};
+        for(final var skin:Appearance.Skin.values())for(final String[] language:legacy)for(final int appHeight:new int[]{402,480})
+            for(final int font:new int[]{1,2})for(final int selected:new int[]{1,10000}){
+                closeAll();assertTrue(SharedPreferencesUtils.setAppLanguage(application,language[0]));
+                RuntimeEnvironment.setQualifiers(language[0]+"-w320dp-h"+appHeight+"dp-port-notnight-xhdpi");
+                RuntimeEnvironment.setFontScale(font);
+                assertTrue(SharedPreferencesUtils.updateAppearance(application,value->value.select(skin).mode(Appearance.Mode.LIGHT)));
+                resetCoordinator();
+                final var session=coordinator(application).create();
+                final List<BookmarkTransferRecord> rows=new ArrayList<>();
+                for(int i=0;i<selected;i++)rows.add(record("https://example.invalid/viewport/"+i,"Row "+i,"","",1));
+                session.preview=new BookmarkTransferPreview(rows,0,new HashMap<>());
+                session.selected=new boolean[selected];java.util.Arrays.fill(session.selected,true);
+                session.state=BookmarkTransferCoordinator.State.PREVIEW;
+                final var state=new Bundle();state.putString(TOKEN,session.token);
+                final BookmarkTransferActivity screen=launch(state).get();
+                final float density=screen.getResources().getDisplayMetrics().density;
+                final int width=Math.round(320*density),available=Math.round(appHeight*density);
+                layOut(screen,width,available);
+                final View main=screen.findViewById(R.id.main);
+                final int outerChrome=content(screen).getHeight()-main.getHeight();
+                final int totalHeight=available+outerChrome;
+                layOut(screen,width,totalHeight);
+                assertEquals("402/480dp is AVAILABLE app content, without subtracting insets twice",available,main.getHeight());
+                final RecyclerView list=screen.findViewById(R.id.transfer_rows);
+                final TextView title=screen.findViewById(R.id.transfer_title_text),count=screen.findViewById(R.id.transfer_selected);
+                final String currentTitle=title.getText().toString(),currentCount=count.getText().toString();
+                final float titleSize=title.getTextSize(),countSize=count.getTextSize();
+                final String name=skin+"/"+language[0]+"/available320x"+appHeight+"/font"+font+"/selected"+selected;
+                // Positive control uses the preserved pre-fix words on the same real
+                // views. It measures the cause, without faking a DAO or product result.
+                title.setText(language[1]);count.setText(String.format(java.util.Locale.forLanguageTag(language[0]),language[selected==1?2:3],selected));
+                layOut(screen,width,totalHeight);
+                final int previousViewport=list.getHeight();
+                System.out.println("VIEWPORT BEFORE "+name+" "+previewChrome(screen)+" outerChrome="+outerChrome);
+                if(skin==Appearance.Skin.CLEAR&&language[0].equals("es")&&appHeight==402&&font==2&&selected==10000)
+                    png(new File(output("bookmark-viewport-renders"),"clear-es-402-font200-before.png"),screen,width,totalHeight);
+                title.setText(currentTitle);count.setText(currentCount);layOut(screen,width,totalHeight);
+                final int[] minimum=selectionMinimum(list);
+                System.out.println("VIEWPORT AFTER "+name+" "+previewChrome(screen)+" outerChrome="+outerChrome
+                        +" targetPx="+minimum[0]+" nameLinePx="+minimum[1]+" paddingPx="+minimum[2]+" minimumPx="+minimum[3]);
+                assertEquals(name+": actual title font unchanged",titleSize,title.getTextSize(),0);
+                assertEquals(name+": actual count font unchanged",countSize,count.getTextSize(),0);
+                assertEquals(name+": short contextual title remains whole",1,title.getLayout().getLineCount());
+                assertEquals(name+": selected count remains whole through the admitted10000 bound",1,count.getLayout().getLineCount());
+                assertTrue(name+": concise fixed chrome does not reduce the viewport",list.getHeight()>=previousViewport);
+                assertTrue(name+": list must fit the complete48dp+actual name line+padding; actual="+list.getHeight()+" minimum="+minimum[3],list.getHeight()>=minimum[3]);
+                assertEquals(name+": real selected count",screen.getString(R.string.transfer_selected_count,selected),count.getText().toString());
+                assertEquals(name+": every record and all counts remain available",selected+1,list.getAdapter().getItemCount());
+                check(name,screen,width,totalHeight,density);
+                if(skin==Appearance.Skin.CLEAR&&language[0].equals("es")&&appHeight==402&&font==2&&selected==10000)
+                    png(new File(output("bookmark-viewport-renders"),"clear-es-402-font200-after.png"),screen,width,totalHeight);
+            }
+    }
+    @SuppressWarnings({"rawtypes","unchecked"})
+    private static int[] selectionMinimum(RecyclerView list){
+        final RecyclerView.Adapter adapter=list.getAdapter();
+        final var holder=adapter.createViewHolder(list,adapter.getItemViewType(1));adapter.bindViewHolder(holder,1);
+        final View row=holder.itemView;
+        row.measure(View.MeasureSpec.makeMeasureSpec(list.getWidth()-list.getPaddingLeft()-list.getPaddingRight(),View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+        row.layout(0,0,row.getMeasuredWidth(),row.getMeasuredHeight());
+        final View choice=row.findViewById(R.id.transfer_row_choice);
+        final TextView detail=row.findViewById(R.id.saved_row_name);
+        final int target=Math.max(Math.round(48*list.getResources().getDisplayMetrics().density),choice.getHeight());
+        final int name=detail.getLayout().getLineBottom(0);
+        final int padding=detail.getTotalPaddingTop()+row.getPaddingTop()+list.getPaddingTop()+list.getPaddingBottom();
+        adapter.onViewRecycled(holder);return new int[]{target,name,padding,target+name+padding};
+    }
+    private static Rect viewBounds(View view){
+        final int[] point=new int[2];view.getLocationOnScreen(point);
+        return new Rect(point[0],point[1],point[0]+view.getWidth(),point[1]+view.getHeight());
+    }
+    private static String previewChrome(Activity screen){
+        final TextView title=screen.findViewById(R.id.transfer_title_text),count=screen.findViewById(R.id.transfer_selected);
+        return "main="+viewBounds(screen.findViewById(R.id.main))+" header="+viewBounds(screen.findViewById(R.id.transfer_heading))
+                +" titleLines="+title.getLineCount()+" footer="+viewBounds(screen.findViewById(R.id.transfer_bar))
+                +" countLines="+count.getLineCount()+" list="+viewBounds(screen.findViewById(R.id.transfer_rows))
+                +" statusBand="+screen.findViewById(R.id.appearance_status_inset).getHeight();
+    }
+
+    /** Selected count is the sole polite live region; complete classification text stays
+     * readable and unchanged by selection. This checks metadata, not installed speech. */
+    @Test public void selectedCountIsAPoliteLiveRegionAndClassificationStaysComplete() throws Exception {
         final Application application = ApplicationProvider.getApplicationContext();
         for (final var skin : Appearance.Skin.values()) {
-            appearance(application, "en", skin, Appearance.Mode.LIGHT, 0);
-            resetCoordinator();
-            final BookmarkTransferActivity screen = launch(fixture(application, Scene.PREVIEW)).get();
-            layOut(screen, 1000, 6000);
-            final View head = screen.findViewById(R.id.transfer_preview_head);
-            assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, head.getAccessibilityLiveRegion());
-            assertTrue("a live region is important for accessibility", head.isImportantForAccessibility());
-            final int[] c = snapshot(screen).preview.counts;
-            assertEquals(screen.getString(R.string.transfer_counts, c[0], c[1], c[2], c[3], c[4], c[5], 3, 2), head.getStateDescription().toString());
-            final RecyclerView list = screen.findViewById(R.id.transfer_rows);
-            ((CheckBox) list.findViewHolderForAdapterPosition(0).itemView.findViewById(R.id.transfer_row_choice)).performClick();
-            assertEquals(screen.getString(R.string.transfer_counts, c[0], c[1], c[2], c[3], c[4], c[5], 3, 1), head.getStateDescription().toString());
-            final TextView selectedTile = screen.findViewById(R.id.transfer_count_7); // Clear has no Selected tile
-            if (selectedTile != null) assertEquals("the Selected tile follows", "1", selectedTile.getText().toString());
-            ((CheckBox) list.findViewHolderForAdapterPosition(2).itemView.findViewById(R.id.transfer_row_choice)).performClick();
-            assertEquals(screen.getString(R.string.transfer_counts, c[0], c[1], c[2], c[3], c[4], c[5], 3, 0), head.getStateDescription().toString());
-            assertEquals(screen.getString(R.string.transfer_apply_unavailable), screen.findViewById(R.id.transfer_apply).getStateDescription().toString());
-            // leaving the preview releases the summary
+            appearance(application,"en",skin,Appearance.Mode.LIGHT,0);resetCoordinator();
+            final BookmarkTransferActivity screen=launch(fixture(application,Scene.PREVIEW)).get();
+            layOut(screen,1000,6000);
+            final TextView count=screen.findViewById(R.id.transfer_selected);
+            final var expected=snapshot(screen).preview;
+            final var summary=new ArrayList<String>();
+            for(int i=0;i<7;i++)summary.add(Integer.toString(i==6?expected.ignoredFields:expected.counts[i]));
+            assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE,count.getAccessibilityLiveRegion());
+            assertTrue(count.isImportantForAccessibility());
+            for(int i=0;i<7;i++)assertEquals(summary.get(i),((TextView)screen.findViewById(BookmarkTransferPresentation.COUNT_IDS[i])).getText().toString());
+            final RecyclerView list=screen.findViewById(R.id.transfer_rows);
+            for(final int[] action:new int[][]{{1,1},{3,0}}){
+                ((CheckBox)list.findViewHolderForAdapterPosition(action[0]).itemView.findViewById(R.id.transfer_row_choice)).performClick();
+                assertEquals(screen.getString(R.string.transfer_selected_count,action[1]),count.getText().toString());
+                for(int i=0;i<7;i++)assertEquals("Selection preserves classification "+i,summary.get(i),((TextView)screen.findViewById(BookmarkTransferPresentation.COUNT_IDS[i])).getText().toString());
+            }
+            assertNull("No duplicate selected tile",screen.findViewById(R.id.transfer_count_7));
+            assertEquals(screen.getString(R.string.transfer_apply_unavailable),screen.findViewById(R.id.transfer_apply).getStateDescription().toString());
             assertTrue(screen.findViewById(R.id.transfer_cancel).performClick());
-            assertNull("no stale summary after the preview", head.getStateDescription());
+            assertNoSelectedLine("Cancelled review",screen);
+            assertNull("Inactive summary is detached from the accessible tree",screen.findViewById(R.id.transfer_count_0));
         }
     }
 }

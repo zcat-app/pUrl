@@ -1,0 +1,5 @@
+<resources>
+  <color name="e_speech_neutral_fill">@color/e_surface</color>
+  <color name="e_speech_neutral_ink">@color/e_ink</color>
+  <color name="e_speech_neutral_outline">@color/e_outline_soft</color>
+</resources>

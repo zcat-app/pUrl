@@ -3,7 +3,7 @@
   <string name="transfer_card_export_body">Creates one readable JSON file with every bookmark.</string>
   <string name="transfer_card_import_title">Import</string>
   <string name="transfer_card_import_body">Preview what would be added before anything changes.</string>
-  <string name="transfer_preview_title">Import preview</string>
+  <string name="transfer_preview_title">Import</string>
   <string name="transfer_tile_new">New</string>
   <string name="transfer_tile_saved">Already saved</string>
   <string name="transfer_tile_conflict">Conflicts</string>
@@ -25,4 +25,10 @@
   <string name="transfer_row_time">Time: %1$s\n%2$d\u00A0ms</string>
   <string name="transfer_provider_note">pURL asks for local storage. Your file picker may still use the internet.</string>
   <string name="transfer_label_ready">Ready to save</string>
+  <string name="transfer_review_notice">Only selected new bookmarks are added. Other rows stay unchanged. Unknown fields are ignored and not retained.</string>
+  <string name="transfer_selected_count">Selected: %1$d</string>
+  <plurals name="transfer_imported_bookmarks">
+    <item quantity="one">Imported %1$d new bookmark.</item>
+    <item quantity="other">Imported %1$d new bookmarks.</item>
+  </plurals>
 </resources>

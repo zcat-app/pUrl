@@ -3,7 +3,7 @@
   <string name="transfer_card_export_body">Crea un archivo JSON legible con todos los marcadores.</string>
   <string name="transfer_card_import_title">Importar</string>
   <string name="transfer_card_import_body">Muestra qué se añadiría antes de cambiar nada.</string>
-  <string name="transfer_preview_title">Vista previa de la importación</string>
+  <string name="transfer_preview_title">Importar</string>
   <string name="transfer_tile_new">Nuevos</string>
   <string name="transfer_tile_saved">Ya guardados</string>
   <string name="transfer_tile_conflict">Conflictos</string>
@@ -25,4 +25,11 @@
   <string name="transfer_row_time">Hora: %1$s\n%2$d\u00A0ms</string>
   <string name="transfer_provider_note">pURL solicita almacenamiento local. El selector de archivos aún puede usar internet.</string>
   <string name="transfer_label_ready">Listo para guardar</string>
+  <string name="transfer_review_notice">Solo se añaden los marcadores nuevos seleccionados. Las demás filas no cambian. Los campos desconocidos se ignoran y no se conservan.</string>
+  <string name="transfer_selected_count">Selección: %1$d</string>
+  <plurals name="transfer_imported_bookmarks">
+    <item quantity="one">Se importó %1$d marcador nuevo.</item>
+    <item quantity="many">Se importaron %1$d marcadores nuevos.</item>
+    <item quantity="other">Se importaron %1$d marcadores nuevos.</item>
+  </plurals>
 </resources>

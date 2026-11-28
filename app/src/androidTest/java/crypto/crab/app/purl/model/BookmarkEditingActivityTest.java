@@ -179,12 +179,12 @@ public class BookmarkEditingActivityTest {
             editor.onActivity(activity -> {
                 draft(activity, B);
                 activity.findViewById(R.id.add_save).performClick();
-                assertError(activity, R.id.address_storage_error, R.string.address_book_url_conflict);
+                assertError(activity, R.id.address_storage_error, R.string.saved_ui_conflict_body);
             });
             editor.recreate();
             editor.onActivity(activity -> {
                 assertDraft(activity, B);
-                assertError(activity, R.id.address_storage_error, R.string.address_book_url_conflict);
+                assertError(activity, R.id.address_storage_error, R.string.saved_ui_conflict_body);
                 set(activity, R.id.add_url, C);
                 activity.findViewById(R.id.add_save).performClick();
             });
@@ -254,7 +254,7 @@ public class BookmarkEditingActivityTest {
                 assertEquals(View.GONE, activity.findViewById(R.id.add_clipboard).getVisibility());
                 assertEquals(View.GONE, activity.findViewById(R.id.remove_address).getVisibility());
                 activity.findViewById(R.id.add_save).performClick();
-                assertError(activity, R.id.address_storage_error, R.string.address_book_url_conflict);
+                assertError(activity, R.id.address_storage_error, R.string.saved_ui_conflict_body);
                 assertDraft(activity, B);
             });
         }
@@ -520,7 +520,7 @@ public class BookmarkEditingActivityTest {
                     editor.onActivity(activity -> {
                         assertEquals(language, activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
                         assertDraft(activity, B);
-                        assertError(activity, R.id.address_storage_error, R.string.address_book_url_conflict);
+                        assertError(activity, R.id.address_storage_error, R.string.saved_ui_conflict_body);
                     });
                 }
                 editor.onActivity(activity -> {

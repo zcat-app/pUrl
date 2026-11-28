@@ -1,42 +1,32 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Saved list states for Zorro: storage error (Cannot open card, Try again, locked actions with reasons) and empty. The no-match message lives in the screen layout, beside the search and topics. -->
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/address_state_scroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="false" android:visibility="gone">
-<LinearLayout android:id="@+id/address_state" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-  <LinearLayout android:id="@+id/address_error_card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:orientation="vertical" android:visibility="gone">
-    <ImageView style="@style/E.Purl.Mascot" android:layout_width="@dimen/e_mascot" android:layout_height="@dimen/e_mascot" android:src="@drawable/e_mascot_stop" android:background="@drawable/e_deco_spot_stop" android:layout_gravity="center_horizontal" />
-    <LinearLayout style="@style/E.Purl.Bubble" android:background="@drawable/e_bg_bubble_banner_stop" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="12dp" android:paddingBottom="14dp" android:accessibilityLiveRegion="polite">
-      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
-        <ImageView style="@style/E.Purl.BubbleIcon" android:src="@drawable/e_ic_block" app:tint="@color/e_label_stop" />
-        <TextView style="@style/E.Purl.Text.BubbleLabel" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/address_error_title" android:textColor="@color/e_label_stop" />
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/address_state_scroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true" android:visibility="gone">
+  <LinearLayout android:id="@+id/address_state" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+    <LinearLayout android:id="@+id/address_error_card" android:accessibilityLiveRegion="polite" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:orientation="horizontal" android:visibility="gone" android:gravity="center_vertical" android:padding="0dp">
+      <ImageView android:layout_width="88dp" android:layout_height="88dp" android:src="@drawable/e_saved_stop_error" android:importantForAccessibility="no" />
+      <LinearLayout android:id="@+id/saved_error_bubble" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+        <TextView style="@style/E.Purl.Text.BubbleLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/saved_ui_error_title" android:layout_marginTop="12dp" android:layout_marginBottom="12dp" android:gravity="center" android:accessibilityHeading="true" android:textColor="@color/e_cut_text" />
+        <TextView style="@style/E.Purl.Text.Bubble" android:id="@+id/address_list_info" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/saved_ui_error_body" android:gravity="center" />
       </LinearLayout>
-      <TextView style="@style/E.Purl.Text.Bubble" android:id="@+id/address_list_info" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/address_book_unavailable" />
     </LinearLayout>
-  </LinearLayout>
-  <LinearLayout android:id="@+id/address_error_actions" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-    <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button" android:id="@+id/address_retry" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/address_retry" app:icon="@drawable/e_ic_refresh" />
-    <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Off" android:id="@+id/address_locked_add" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:enabled="false" android:text="@string/address_add_link" app:icon="@drawable/e_ic_lock" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="6dp">
-      <ImageView android:layout_width="@dimen/e_icon_small" android:layout_height="@dimen/e_icon_small" android:src="@drawable/e_ic_lock" app:tint="@color/e_ink_soft" android:importantForAccessibility="no" android:layout_marginTop="2dp" />
-      <TextView style="@style/E.Purl.Text.Small" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:text="@string/address_add_unavailable" android:textColor="@color/e_ink_soft" />
-    </LinearLayout>
-    <!-- Approved: the transfer entry stays available in a storage failure. Its screen rechecks the same storage and reports its own failure. -->
-    <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Outlined" android:id="@+id/address_error_transfer" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/address_error_transfer" app:icon="@drawable/e_ic_swap" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="6dp">
-      <ImageView android:layout_width="@dimen/e_icon_small" android:layout_height="@dimen/e_icon_small" android:src="@drawable/e_ic_info" app:tint="@color/e_ink_soft" android:importantForAccessibility="no" android:layout_marginTop="2dp" />
-      <TextView style="@style/E.Purl.Text.Small" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:text="@string/address_transfer_recheck" android:textColor="@color/e_ink_soft" />
-    </LinearLayout>
-  </LinearLayout>
-  <LinearLayout android:id="@+id/address_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="18dp" android:visibility="gone">
-    <ImageView style="@style/E.Purl.Mascot" android:layout_width="@dimen/e_mascot_large" android:layout_height="@dimen/e_mascot_large" android:src="@drawable/e_mascot_calm" android:background="@drawable/e_deco_spot_calm" android:layout_gravity="center_horizontal" />
-    <LinearLayout style="@style/E.Purl.Bubble" android:background="@drawable/e_bg_bubble_banner_tip" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="12dp" android:paddingBottom="14dp">
-      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
-        <ImageView style="@style/E.Purl.BubbleIcon" android:src="@drawable/e_ic_tip" app:tint="@color/e_label_tip" />
-        <TextView style="@style/E.Purl.Text.BubbleLabel" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/address_empty_title" android:textColor="@color/e_label_tip" android:accessibilityHeading="true" />
+    <LinearLayout android:id="@+id/address_error_actions" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+      <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button" android:id="@+id/address_retry" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/saved_ui_retry" app:icon="@null" android:gravity="center" />
+      <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Off" android:id="@+id/address_locked_add" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:enabled="false" android:text="@string/saved_ui_add" app:icon="@null" />
+      <TextView style="@style/E.Purl.Text.Small" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/saved_ui_add_unavailable" android:gravity="center" android:layout_marginTop="6dp" />
+      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp" android:background="@drawable/e_bg_panel" android:layout_marginTop="24dp">
+        <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Outlined" android:id="@+id/address_error_transfer" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/saved_ui_transfer" />
+        <TextView style="@style/E.Purl.Text.Small" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/saved_ui_storage_recheck" android:layout_marginTop="8dp" android:gravity="center" />
       </LinearLayout>
-      <TextView style="@style/E.Purl.Text.Bubble" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/address_empty_body_zorro" />
     </LinearLayout>
-    <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button" android:id="@+id/address_empty_add" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/address_add_link" app:icon="@drawable/e_ic_add" />
-    <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Outlined" android:id="@+id/address_empty_import" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="@string/transfer_import" app:icon="@drawable/e_ic_upload" />
+    <LinearLayout android:id="@+id/address_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="18dp" android:visibility="gone">
+      <ImageView style="@style/E.Purl.Mascot" android:layout_width="@dimen/e_mascot_large" android:layout_height="@dimen/e_mascot_large" android:src="@drawable/e_saved_calm_info" android:layout_gravity="center_horizontal" />
+      <LinearLayout style="@style/E.Purl.Bubble" android:background="@drawable/e_bg_bubble_banner_tip" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="12dp" android:paddingBottom="14dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+          <ImageView style="@style/E.Purl.BubbleIcon" android:src="@drawable/e_ic_tip" app:tint="@color/e_label_tip" />
+          <TextView style="@style/E.Purl.Text.BubbleLabel" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/address_empty_title" android:textColor="@color/e_label_tip" android:accessibilityHeading="true" />
+        </LinearLayout>
+        <TextView style="@style/E.Purl.Text.Bubble" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/address_empty_body_zorro" />
+      </LinearLayout>
+      <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button" android:id="@+id/address_empty_add" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/ux_saved_add" app:icon="@null" android:contentDescription="@string/add_address_record" />
+      <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Outlined" android:id="@+id/address_empty_import" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/ux_saved_import" app:icon="@null" android:contentDescription="@string/transfer_import" android:gravity="center" />
+    </LinearLayout>
   </LinearLayout>
-</LinearLayout>
 </ScrollView>

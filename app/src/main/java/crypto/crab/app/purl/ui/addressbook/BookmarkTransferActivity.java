@@ -16,10 +16,10 @@ import android.widget.CheckBox;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -30,12 +30,16 @@ public class BookmarkTransferActivity extends crypto.crab.app.purl.ui.Appearance
     private static final int IMPORT = 391, EXPORT = 392;
     private static final String DEFAULT_NAME = "purl-bookmarks.json";
     private static final String TOKEN = "bookmark_transfer_token", PICKER = "bookmark_transfer_picker";
+    private static final String LOST = "bookmark_transfer_lost";
     private BookmarkTransferCoordinator coordinator;
     private String token;
     private int picker;
     private boolean lost;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private BookmarkTransferPreview displayed;
+    private View normalContent, previewContent;
+    private android.widget.FrameLayout contentSlot;
+    private boolean showingPreview;
     private final Runnable observe = new Runnable() {
         @Override public void run() {
             if (isSafeContext(BookmarkTransferActivity.this)) { render(); handler.postDelayed(this, 500); }
@@ -47,11 +51,28 @@ public class BookmarkTransferActivity extends crypto.crab.app.purl.ui.Appearance
         ScreenCapturePolicy.attachActivity(this);
         coordinator = BookmarkTransferCoordinator.get(this);
         token = savedInstanceState == null ? null : savedInstanceState.getString(TOKEN);
+        lost = savedInstanceState != null && savedInstanceState.getBoolean(LOST);
         if (token == null || !coordinator.exists(token)) {
-            lost = token != null; token = coordinator.create().token;
+            lost |= token != null;
+            token = coordinator.create().token;
         } else picker = savedInstanceState.getInt(PICKER);
-        crypto.crab.app.purl.ui.ResponsiveActivityLayout.readingPanes(this, R.layout.bookmark_transfer_activity, R.layout.bookmark_transfer_single_activity, R.id.transfer_scroll, R.id.transfer_rows_scroll);
-        boundWideReadingPane();
+        setContentView(R.layout.saved_transfer_activity);
+        // Restore the existing wide Clear destinations outside the swapping scene.
+        // Saved returns to the list and closes transfer; other destinations retain Back.
+        final View saved = findViewById(R.id.nav_saved);
+        if (saved != null) {
+            saved.setSelected(true);
+            if (saved.getParent() instanceof android.widget.RadioGroup group) {
+                group.clearCheck(); group.check(R.id.nav_saved);
+            }
+            saved.setStateDescription(getString(R.string.appearance_selected));
+            saved.setOnClickListener(view -> {
+                startActivity(new Intent(this, AddressBookActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                finish();
+            });
+        }
+        approvedScene=new SavedTransferScene(this);
+        exportOperation=savedInstanceState!=null&&savedInstanceState.getBoolean("saved.exportOperation");
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (view, insets) -> {
             final Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom); return insets;
@@ -64,44 +85,47 @@ public class BookmarkTransferActivity extends crypto.crab.app.purl.ui.Appearance
         findViewById(R.id.transfer_back).setOnClickListener(view -> finish());
         findViewById(R.id.transfer_done).setOnClickListener(view -> finish());
         findViewById(R.id.transfer_import).setOnClickListener(view -> {
-            lost = false;
+            lost = false; exportOperation=false;
             if (coordinator.chooseImport(token)) launchPicker(IMPORT);
             render();
         });
         findViewById(R.id.transfer_export).setOnClickListener(view -> {
-            lost = false; coordinator.export(token); render();
+            lost = false; exportOperation=true; coordinator.export(token); render();
         });
+        findViewById(R.id.saved_transfer_help).setOnClickListener(view->showExportHelp());
         findViewById(R.id.transfer_destination).setOnClickListener(view -> { launchPicker(EXPORT); render(); });
         findViewById(R.id.transfer_apply).setOnClickListener(view -> { coordinator.apply(token); render(); });
         findViewById(R.id.transfer_cancel).setOnClickListener(view -> { coordinator.cancel(token); render(); });
         final RecyclerView list = findViewById(R.id.transfer_rows);
         list.setLayoutManager(new LinearLayoutManager(this));
         BookmarkTransferPresentation.arrangeTiles(this);
-        // Clear's wide rail: this screen belongs to Saved, so Saved is the selected destination and returns to the list; the
-        // other destinations keep the shared navigation commands. Leaving through Saved finishes this screen like Back.
-        final View saved = findViewById(R.id.nav_saved);
-        if (saved != null) {
-            saved.setSelected(true);
-            // RadioGroup treats the shared binding's setChecked(false) as a selection of that button; reset the group so Saved is checked.
-            if (saved.getParent() instanceof android.widget.RadioGroup group) { group.clearCheck(); group.check(R.id.nav_saved); }
-            saved.setStateDescription(getString(R.string.appearance_selected));
-            saved.setOnClickListener(view -> {
-                startActivity(new Intent(this, AddressBookActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
-                finish();
-            });
-        }
+        // Retain the ordinary transfer presentation, but give review a single scroll
+        // owner. Only one composition is attached, so ids and accessibility nodes
+        // never describe a hidden duplicate screen. Coordinator ownership is unchanged.
+        normalContent = findViewById(R.id.main);
+        final ViewGroup parent = (ViewGroup) normalContent.getParent();
+        final int position = parent.indexOfChild(normalContent);
+        final ViewGroup.LayoutParams slot = normalContent.getLayoutParams();
+        parent.removeView(normalContent);
+        contentSlot = new android.widget.FrameLayout(this);
+        contentSlot.addView(normalContent, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        parent.addView(contentSlot, position, slot);
         render();
     }
     @Override protected void attachBaseContext(Context context) { super.attachBaseContext(updateBaseContextLocale(context)); }
     @Override protected void onResume() { super.onResume(); handler.post(observe); }
-    @Override protected void onPause() { handler.removeCallbacks(observe); super.onPause(); }
+    @Override protected void onPause() { handler.removeCallbacks(observe); if(savedInfo!=null){savedInfo.dismiss();savedInfo=null;} super.onPause(); }
     @Override protected void onDestroy() {
         handler.removeCallbacks(observe);
         if (isFinishing()) coordinator.cancel(token);
         super.onDestroy();
     }
     @Override protected void onSaveInstanceState(Bundle state) {
-        state.putString(TOKEN, token); state.putInt(PICKER, picker); super.onSaveInstanceState(state);
+        state.putBoolean("saved.exportOperation", exportOperation);
+        state.putBoolean(LOST, lost);
+        state.putString(TOKEN, token);
+        state.putInt(PICKER, picker);
+        super.onSaveInstanceState(state);
     }
     private void launchPicker(int kind) {
         final var snapshot = coordinator.snapshot(token);
@@ -125,131 +149,134 @@ public class BookmarkTransferActivity extends crypto.crab.app.purl.ui.Appearance
         else coordinator.write(token, data.getData());
         render();
     }
-    private void boundWideReadingPane() {
-        if(findViewById(R.id.transfer_rows_scroll)==null) return;
-        android.widget.ScrollView scroll=findViewById(R.id.transfer_scroll);
-        View content=scroll.getChildAt(0);scroll.removeView(content);
-        var frame=new androidx.constraintlayout.widget.ConstraintLayout(this);
-        var params=new androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(0,-2);
-        params.startToStart=params.endToEnd=params.topToTop=androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
-        params.matchConstraintMaxWidth=Math.round(640*getResources().getDisplayMetrics().density);
-        frame.addView(content,params);
-        scroll.addView(frame,new android.widget.FrameLayout.LayoutParams(-1,-2));
-    }
+    private SavedTransferScene approvedScene;
+    private android.app.Dialog savedInfo;
+    private boolean exportOperation;
 
     private void render() {
         final var snapshot = coordinator.snapshot(token); if (snapshot == null) return;
         final var state = snapshot.state;
-        final boolean zorro = isZorro(this);
-        final boolean idle = state == BookmarkTransferCoordinator.State.IDLE || state == BookmarkTransferCoordinator.State.COMPLETE
-                || state == BookmarkTransferCoordinator.State.FAILED || state == BookmarkTransferCoordinator.State.CANCELLED;
-        final boolean startable = idle && picker == 0 && !snapshot.busy;
-        for (final int id : new int[]{R.id.transfer_import, R.id.transfer_export}) {
-            final View start = findViewById(id);
-            start.setEnabled(startable);
-            start.setStateDescription(startable ? null : getString(R.string.transfer_unavailable_now));
+        if (state == BookmarkTransferCoordinator.State.PREVIEW) {
+            renderPreview(snapshot);
+            return;
         }
-        final boolean exportStep = state == BookmarkTransferCoordinator.State.PICK_EXPORT;
-        findViewById(R.id.transfer_destination_panel).setVisibility(exportStep ? View.VISIBLE : View.GONE);
-        findViewById(R.id.transfer_destination).setEnabled(picker == 0);
-        ((TextView) findViewById(R.id.transfer_destination_hint)).setText(getString(R.string.transfer_default_name, DEFAULT_NAME) + ". " + getString(R.string.transfer_provider_note));
-        final boolean cancellable = !idle && state != BookmarkTransferCoordinator.State.APPLYING;
-        final View cancel = findViewById(R.id.transfer_cancel);
-        cancel.setVisibility(idle ? View.GONE : View.VISIBLE);
-        cancel.setEnabled(cancellable);
-        cancel.setStateDescription(cancellable ? null : getString(R.string.transfer_cancel_unavailable));
-        final TextView info = findViewById(R.id.transfer_info);
-        var shown = BookmarkTransferPresentation.Tone.INFO;
-        if (lost) { info.setText(R.string.transfer_lost); shown = BookmarkTransferPresentation.Tone.WARN; }
-        else if (snapshot.failure != BookmarkTransferCoordinator.Failure.NONE) {
-            shown = snapshot.failure == BookmarkTransferCoordinator.Failure.BUSY
-                    ? BookmarkTransferPresentation.Tone.WARN : BookmarkTransferPresentation.Tone.ERROR;
-            switch (snapshot.failure) {
-                case STORAGE: info.setText(R.string.transfer_storage_failure); break;
-                case FORMAT: info.setText(R.string.transfer_format_failure); break;
-                case BUSY: info.setText(R.string.transfer_busy); break;
-                default: info.setText(R.string.transfer_provider_failure);
+        if (showingPreview) {
+            contentSlot.removeAllViews();
+            contentSlot.addView(normalContent);
+            showingPreview = false;
+            displayed = null;
+            ((RecyclerView) previewContent.findViewById(R.id.transfer_rows)).setAdapter(null);
+        }
+        approvedScene.render(snapshot,lost,picker,exportOperation);
+    }
+
+    private void renderPreview(BookmarkTransferCoordinator.Snapshot snapshot) {
+        if (!showingPreview) {
+            if (previewContent == null) {
+                previewContent = getLayoutInflater().inflate(skinLayout(this, R.layout.bookmark_transfer_preview), contentSlot, false);
+                previewContent.findViewById(R.id.transfer_back).setOnClickListener(view -> finish());
+                previewContent.findViewById(R.id.transfer_cancel).setOnClickListener(view -> { coordinator.cancel(token); render(); });
+                previewContent.findViewById(R.id.transfer_apply).setOnClickListener(view -> { coordinator.apply(token); render(); });
+                final RecyclerView list = previewContent.findViewById(R.id.transfer_rows);
+                list.setLayoutManager(new LinearLayoutManager(this));
+                arrangePreviewActions(previewContent.findViewById(R.id.transfer_actions));
             }
-        } else switch (state) {
-            case PICK_EXPORT:
-                // The staged file is only READY to be written; the Done tone belongs to COMPLETE after the provider closed the document.
-                info.setText(snapshot.legacyInvalid ? R.string.transfer_export_legacy : R.string.transfer_export_ready);
-                shown = snapshot.legacyInvalid ? BookmarkTransferPresentation.Tone.WARN : BookmarkTransferPresentation.Tone.READY; break;
-            case APPLYING: info.setText(R.string.transfer_finishing); shown = BookmarkTransferPresentation.Tone.WORKING; break;
-            case COMPLETE: info.setText(snapshot.preview == null ? getString(R.string.transfer_export_success)
-                    : getString(R.string.transfer_import_success, snapshot.added)); shown = BookmarkTransferPresentation.Tone.DONE; break;
-            case PREVIEW:
-                info.setText(snapshot.refreshed ? R.string.transfer_reconfirm : R.string.transfer_preview_notice);
-                if (snapshot.refreshed) shown = BookmarkTransferPresentation.Tone.WARN; break;
-            case CANCELLED: info.setText(R.string.transfer_cancelled); break;
-            case APPLY_PENDING: case READING: case WRITING: case EXPORTING:
-                info.setText(snapshot.slow ? R.string.transfer_slow : R.string.transfer_working);
-                shown = snapshot.slow ? BookmarkTransferPresentation.Tone.SLOW : BookmarkTransferPresentation.Tone.WORKING; break;
-            default: info.setText(R.string.transfer_notice);
+            contentSlot.removeAllViews();
+            contentSlot.addView(previewContent);
+            showingPreview = true;
         }
-        BookmarkTransferPresentation.tone(this, shown, zorro);
-        final boolean working = state == BookmarkTransferCoordinator.State.APPLY_PENDING || state == BookmarkTransferCoordinator.State.READING
-                || state == BookmarkTransferCoordinator.State.WRITING || state == BookmarkTransferCoordinator.State.EXPORTING
-                || state == BookmarkTransferCoordinator.State.APPLYING;
-        findViewById(R.id.transfer_progress).setVisibility(working ? View.VISIBLE : View.GONE);
-        findViewById(R.id.transfer_done).setVisibility(state == BookmarkTransferCoordinator.State.COMPLETE && snapshot.failure == BookmarkTransferCoordinator.Failure.NONE
-                ? View.VISIBLE : View.GONE);
-        final boolean preview = state == BookmarkTransferCoordinator.State.PREVIEW;
         int selected = 0;
-        if (snapshot.selected != null) for (final boolean value : snapshot.selected) if (value) selected++;
+        for (final boolean value : snapshot.selected) if (value) selected++;
+        final TextView count = findViewById(R.id.transfer_selected);
+        final String selectedLabel = getString(R.string.transfer_selected_count, selected);
+        // Polling the retained owner must not repeat a live-region announcement.
+        if (!android.text.TextUtils.equals(count.getText(), selectedLabel)) count.setText(selectedLabel);
         final Button apply = findViewById(R.id.transfer_apply);
-        apply.setText(getString(R.string.transfer_apply, selected)); apply.setEnabled(preview && selected != 0 && !snapshot.busy);
-        apply.setStateDescription(preview && selected == 0 ? getString(R.string.transfer_apply_unavailable) : null);
-        apply.setVisibility(preview ? View.VISIBLE : View.GONE);
-        final View bar = findViewById(R.id.transfer_bar);
-        if (bar != null) bar.setVisibility(idle ? View.GONE : View.VISIBLE);
-        final View head = findViewById(R.id.transfer_preview_head);
-        head.setVisibility(preview ? View.VISIBLE : View.GONE);
-        final View empty = findViewById(R.id.transfer_preview_empty);
-        if (empty != null) empty.setVisibility(View.GONE);
-        // A wide preview pane earns space only when it contains records or an active
-        // command. Keep its original views/owners so Preview, Cancel and Done survive.
-        final View previewPane = findViewById(R.id.transfer_rows_scroll);
-        if (previewPane != null) previewPane.setVisibility(preview || cancel.getVisibility() == View.VISIBLE
-                || findViewById(R.id.transfer_done).getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
-        final View frame = findViewById(R.id.transfer_rows_frame); frame.setVisibility(preview ? View.VISIBLE : View.GONE);
-        final RecyclerView list = findViewById(R.id.transfer_rows);
-        final TextView line = findViewById(R.id.transfer_selected);
-        if (!preview) {
-            // Everything derived from a preview is released with it, so a later Import/Export/error never shows stale counts as current.
-            if (line != null) { line.setText(""); line.setVisibility(View.GONE); }
-            head.setStateDescription(null);
-            if (displayed != null) { displayed = null; list.setAdapter(null); }
+        apply.setEnabled(selected != 0 && !snapshot.busy);
+        apply.setStateDescription(selected == 0 ? getString(R.string.transfer_apply_unavailable) : null);
+        if (displayed != snapshot.preview) {
+            displayed = snapshot.preview;
+            final RecyclerView list = findViewById(R.id.transfer_rows);
+            list.setAdapter(new ConcatAdapter(new SummaryAdapter(snapshot), new PreviewAdapter(displayed, snapshot.selected)));
+            list.scrollToPosition(0); // Every new/refreshed review starts with its complete result summary.
         }
-        if (preview) {
-            final var c = snapshot.preview.counts;
-            final String summary = getString(R.string.transfer_counts, c[0], c[1], c[2], c[3], c[4], c[5], snapshot.preview.ignoredFields, selected);
-            head.setStateDescription(summary);
-            final int[] values = {c[0], c[1], c[2], c[3], c[4], c[5], snapshot.preview.ignoredFields, selected};
-            for (int i = 0; i < values.length; i++) {
-                final TextView count = findViewById(BookmarkTransferPresentation.COUNT_IDS[i]);
-                final View tile = findViewById(BookmarkTransferPresentation.TILE_IDS[i]);
-                if (count == null || tile == null) continue;
-                count.setText(String.valueOf(values[i]));
-                tile.setContentDescription(getString(BookmarkTransferPresentation.TILE_LABELS[i]) + ": " + values[i]);
+    }
+
+    /** A word keeps its actual font and padding. When either half-width action
+     * cannot contain its longest word, both complete actions use full-width rows. */
+    private void arrangePreviewActions(android.widget.LinearLayout actions) {
+        actions.addOnLayoutChangeListener((view,left,top,right,bottom,oldLeft,oldTop,oldRight,oldBottom) -> {
+            final int width=right-left-actions.getPaddingLeft()-actions.getPaddingRight();
+            if(width<=0)return;
+            final int gap=Math.round(8*getResources().getDisplayMetrics().density);
+            final int share=(width-gap)/2;
+            boolean fits=true;
+            for(int i=0;i<actions.getChildCount();i++) {
+                final Button button=(Button)actions.getChildAt(i);
+                float word=0;
+                for(final String part:button.getText().toString().split("\\s+"))
+                    word=Math.max(word,button.getPaint().measureText(part));
+                final float needed=word+button.getCompoundPaddingLeft()+button.getCompoundPaddingRight();
+                if(needed>share||Math.max(button.getMinimumWidth(),button.getMinWidth())>share)fits=false;
             }
-            final TextView ignored = findViewById(R.id.transfer_ignored);
-            if (ignored != null) ignored.setText(getString(R.string.transfer_tile_ignored) + ": " + snapshot.preview.ignoredFields);
-            if (line != null) {
-                line.setText(getString(R.string.transfer_selected_line, selected, c[BookmarkTransferPreview.Status.NEW.ordinal()]));
-                // On a short window at large text the pinned bar would take over the screen; the same number stays in the Apply label and its tile.
-                final var configuration = getResources().getConfiguration();
-                line.setVisibility(configuration.fontScale >= 1.5f && configuration.screenHeightDp < 600 ? View.GONE : View.VISIBLE);
+            final int orientation=fits?android.widget.LinearLayout.HORIZONTAL:android.widget.LinearLayout.VERTICAL;
+            if(actions.getOrientation()==orientation)return;
+            actions.setOrientation(orientation);
+            for(int i=0;i<actions.getChildCount();i++) {
+                final View button=actions.getChildAt(i);
+                final var params=(android.widget.LinearLayout.LayoutParams)button.getLayoutParams();
+                params.width=fits?0:ViewGroup.LayoutParams.MATCH_PARENT;
+                params.weight=fits?1:0;
+                params.setMarginEnd(fits&&i==0?gap:0);
+                params.topMargin=!fits&&i!=0?gap:0;
+                button.setLayoutParams(params);
             }
-            if (displayed != snapshot.preview) {
-                displayed = snapshot.preview; list.setAdapter(new PreviewAdapter(displayed, snapshot.selected));
-            }
+        });
+    }
+
+    private void showExportHelp(){
+        savedInfo=SavedUi.info(this,R.string.saved_ui_file,root->{
+            int[] titles={R.string.saved_ui_help_content,R.string.saved_ui_help_location,R.string.saved_ui_help_risk};int[] bodies={R.string.saved_ui_export_contents,R.string.saved_ui_export_location,R.string.saved_ui_export_risk};
+            for(int i=0;i<3;i++){View row=SavedUi.message(this,titles[i],getString(bodies[i]),i==2?R.drawable.e_saved_alert_warning:R.drawable.e_saved_export_info,i==2?SavedUi.MessageKind.WARNING:SavedUi.MessageKind.NEUTRAL);SavedUi.space(row,0,12);root.addView(row);}
+            var snapshot=coordinator.snapshot(token);if(snapshot!=null&&snapshot.legacyInvalid){var legacy=SavedUi.text(this,getString(R.string.transfer_export_legacy),false);root.addView(legacy);}
+        });
+    }
+
+    private void showResultsHelp(){
+        int[] titles={R.string.saved_ui_new,R.string.saved_ui_saved,R.string.saved_ui_conflict,R.string.saved_ui_duplicate,R.string.saved_ui_ambiguous,R.string.saved_ui_invalid,R.string.saved_ui_ignored};
+        int[] bodies={R.string.saved_ui_help_new,R.string.saved_ui_help_saved,R.string.saved_ui_help_conflict,R.string.saved_ui_help_duplicate,R.string.saved_ui_help_ambiguous,R.string.saved_ui_help_invalid,R.string.saved_ui_help_ignored};
+        savedInfo=SavedUi.info(this,R.string.saved_ui_help,root->{for(int i=0;i<titles.length;i++){var section=SavedUi.message(this,titles[i],getString(bodies[i]),i==0?R.drawable.e_saved_calm_info:R.drawable.e_saved_stop_error,i==0?SavedUi.MessageKind.NEUTRAL:SavedUi.MessageKind.STATUS);SavedUi.space(section,0,12);root.addView(section);}});
+    }
+
+    /** All classification counts remain in the same review scroll as every original row. */
+    private final class SummaryAdapter extends RecyclerView.Adapter<SummaryAdapter.Summary> {
+        private final BookmarkTransferCoordinator.Snapshot snapshot;
+        SummaryAdapter(BookmarkTransferCoordinator.Snapshot snapshot) { this.snapshot = snapshot; }
+        final class Summary extends RecyclerView.ViewHolder {
+            Summary(View view) { super(view); }
         }
+        @Override public Summary onCreateViewHolder(ViewGroup parent, int type) {
+            View root=getLayoutInflater().inflate(skinLayout(BookmarkTransferActivity.this,R.layout.bookmark_transfer_preview_summary),parent,false);
+            if(isZorro(BookmarkTransferActivity.this)){
+                TextView notice=root.findViewById(R.id.transfer_info);android.widget.LinearLayout owner=(android.widget.LinearLayout)notice.getParent();int index=owner.indexOfChild(notice);owner.removeView(notice);
+                android.widget.LinearLayout row=new android.widget.LinearLayout(BookmarkTransferActivity.this);boolean stacked=getResources().getConfiguration().fontScale>=1.6f;row.setOrientation(stacked?android.widget.LinearLayout.VERTICAL:android.widget.LinearLayout.HORIZONTAL);row.setGravity(android.view.Gravity.CENTER_VERTICAL);row.addView(SavedUi.art(BookmarkTransferActivity.this,R.drawable.e_saved_import_info,80));
+                notice.setLayoutParams(new android.widget.LinearLayout.LayoutParams(stacked?-1:0,-2,stacked?0:1));SavedUi.speech(notice,stacked);row.addView(notice);SavedUi.space(row,16,0);owner.addView(row,index);
+            }
+            return new Summary(root);
+        }
+        @Override public void onBindViewHolder(Summary holder, int position) {
+            final TextView notice = holder.itemView.findViewById(R.id.transfer_info);
+            notice.setText(snapshot.refreshed ? getString(R.string.transfer_reconfirm)+"\n\n"+getString(R.string.saved_ui_preview_intro):getString(R.string.saved_ui_preview_intro));
+            for(int i=0;i<7;i++)((TextView)holder.itemView.findViewById(BookmarkTransferPresentation.COUNT_IDS[i])).setText(Integer.toString(i==6?snapshot.preview.ignoredFields:snapshot.preview.counts[i]));
+            holder.itemView.findViewById(R.id.saved_transfer_help).setOnClickListener(v->showResultsHelp());
+        }
+        @Override public int getItemCount() { return 1; }
     }
 
     private final class PreviewAdapter extends RecyclerView.Adapter<PreviewAdapter.Row> {
         private final BookmarkTransferPreview preview;
         private final boolean[] selected;
+        private final java.util.Set<Integer> expanded=new java.util.HashSet<>();
         PreviewAdapter(BookmarkTransferPreview preview, boolean[] selected) { this.preview = preview; this.selected = selected; }
         final class Row extends RecyclerView.ViewHolder {
             final CheckBox choice;
@@ -271,8 +298,8 @@ public class BookmarkTransferActivity extends crypto.crab.app.purl.ui.Appearance
             final var row = preview.records.get(index); final var status = preview.statuses.get(index);
             view.choice.setTag(index);
             view.detail.setTag(index);
-            final int[] labels = {R.string.transfer_new,R.string.transfer_saved,R.string.transfer_conflict,
-                    R.string.transfer_duplicate,R.string.transfer_ambiguous,R.string.transfer_invalid};
+            final int[] labels = {R.string.saved_ui_new,R.string.saved_ui_saved,R.string.saved_ui_conflict,
+                    R.string.saved_ui_duplicate,R.string.saved_ui_ambiguous,R.string.saved_ui_invalid};
             final boolean selectable = status == BookmarkTransferPreview.Status.NEW;
             final int text = crypto.crab.app.purl.utils.AppearanceResources.color(BookmarkTransferActivity.this, R.attr.purlText);
             final int muted = crypto.crab.app.purl.utils.AppearanceResources.color(BookmarkTransferActivity.this, R.attr.purlMuted);
@@ -291,8 +318,14 @@ public class BookmarkTransferActivity extends crypto.crab.app.purl.ui.Appearance
             view.choice.setOnCheckedChangeListener((button, checked) -> {
                 selected[index] = checked; coordinator.select(token, index, checked); render();
             });
-            view.detail.setText(BookmarkTransferPresentation.detail(new String[]{shorten(row.name), shorten(row.url), shorten(row.topic),
-                    shorten(row.description), time(row.timestamp)}, text, muted));
+            ((TextView)view.itemView.findViewById(R.id.saved_row_name)).setText(row.name);
+            final TextView url=view.itemView.findViewById(R.id.saved_row_url);url.setText(row.url);url.setMovementMethod(new android.text.method.ScrollingMovementMethod());
+            bindUrlScroll(url);
+            view.detail.setText(BookmarkTransferPresentation.detail(new String[]{getString(R.string.editor_topic)+": "+shorten(row.topic),getString(R.string.editor_description)+": "+shorten(row.description),time(row.timestamp)},text,muted));
+            view.detail.setVisibility(expanded.contains(index)?View.VISIBLE:View.GONE);
+            final View disclosure=view.itemView.findViewById(R.id.saved_row_more);
+            disclosure.setStateDescription(getString(expanded.contains(index)?R.string.saved_ui_expanded:R.string.saved_ui_collapsed));
+            disclosure.setOnClickListener(v->{if(!expanded.add(index))expanded.remove(index);notifyItemChanged(index);});
             view.divider.setVisibility(index == preview.records.size() - 1 ? View.INVISIBLE : View.VISIBLE);
         }
         @Override public int getItemCount() { return preview.records.size(); }
@@ -304,7 +337,31 @@ public class BookmarkTransferActivity extends crypto.crab.app.purl.ui.Appearance
         }
         private String shorten(String value) {
             if (value == null) return getString(R.string.transfer_null);
-            return value.length() <= 256 ? value : value.substring(0,256) + "…";
+            return value;
         }
+    }
+
+    /** The four-line URL owns a drag while it has text in that direction.
+     * At its boundary, the RecyclerView can continue the same gesture. No text,
+     * selection offsets, input bounds or platform movement behavior is changed. */
+    private static void bindUrlScroll(TextView url) {
+        final float[] lastY = {0};
+        url.setOnTouchListener((view, event) -> {
+            final var parent = view.getParent();
+            if (parent == null) return false;
+            switch (event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN -> {
+                    lastY[0] = event.getY();
+                    parent.requestDisallowInterceptTouchEvent(view.canScrollVertically(-1) || view.canScrollVertically(1));
+                }
+                case android.view.MotionEvent.ACTION_MOVE -> {
+                    final float delta = event.getY() - lastY[0];
+                    if (delta != 0) parent.requestDisallowInterceptTouchEvent(view.canScrollVertically(delta < 0 ? 1 : -1));
+                    lastY[0] = event.getY();
+                }
+                case android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> parent.requestDisallowInterceptTouchEvent(false);
+            }
+            return false;
+        });
     }
 }

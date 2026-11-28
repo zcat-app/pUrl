@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux_saved_name_required">Nombre (obligatorio)</string>
+    <string name="ux_saved_url_required">URL (obligatoria)</string>
+    <string name="ux_saved_topic_optional">Tema (opcional)</string>
+    <string name="ux_saved_add">Añadir</string>
+    <string name="ux_saved_import">Importar</string>
+    <string name="ux_saved_no_topic">Sin tema</string>
+    <string name="ux_saved_visit">Visitar</string>
+    <string name="ux_saved_copy">Copiar</string>
+    <string name="ux_saved_edit_existing">Editar guardado</string>
+    <string name="ux_saved_edit_existing_description">Editar el enlace guardado con esta URL</string>
+    <string name="ux_saved_transfer_notice">JSON legible con todos los enlaces guardados. pURL solicita almacenamiento local; el proveedor de archivos puede usar internet. No se abre ningún sitio guardado.</string>
+    <string name="ux_saved_field_requirements">El nombre y la URL son obligatorios. El tema es opcional.</string>
+</resources>

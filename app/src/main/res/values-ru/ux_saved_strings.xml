@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux_saved_name_required">Название (обязательно)</string>
+    <string name="ux_saved_url_required">URL (обязательно)</string>
+    <string name="ux_saved_topic_optional">Тема (по желанию)</string>
+    <string name="ux_saved_add">Добавить</string>
+    <string name="ux_saved_import">Импорт</string>
+    <string name="ux_saved_no_topic">Без темы</string>
+    <string name="ux_saved_visit">Посетить</string>
+    <string name="ux_saved_copy">Копировать</string>
+    <string name="ux_saved_edit_existing">Править закладку</string>
+    <string name="ux_saved_edit_existing_description">Изменить сохранённую ссылку с этим URL</string>
+    <string name="ux_saved_transfer_notice">Читаемый JSON со всеми сохранёнными ссылками. pURL запрашивает локальное хранилище; поставщик файлов может использовать интернет. Сохранённые сайты не открываются.</string>
+    <string name="ux_saved_field_requirements">Название и URL обязательны. Тема — по желанию.</string>
+</resources>

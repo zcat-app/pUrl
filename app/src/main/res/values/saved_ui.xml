@@ -1,0 +1,26 @@
+<resources>
+  <item type="id" name="saved_overflow" />
+  <item type="id" name="saved_topics" />
+  <item type="id" name="saved_menu" />
+  <item type="id" name="saved_sort" />
+  <item type="id" name="saved_details" />
+  <item type="id" name="saved_optional" />
+  <item type="id" name="saved_guidance" />
+  <item type="id" name="saved_mascot" />
+  <item type="id" name="saved_topic_arrow" />
+  <item type="id" name="saved_status_title" />
+  <item type="id" name="saved_transfer_body" />
+  <item type="id" name="saved_transfer_entries" />
+  <item type="id" name="saved_transfer_message" />
+  <item type="id" name="saved_transfer_content" />
+  <item type="id" name="saved_transfer_title" />
+  <item type="id" name="saved_transfer_help" />
+  <item type="id" name="saved_transfer_summary" />
+  <item type="id" name="saved_row_more" />
+  <item type="id" name="saved_row_extra" />
+  <item type="id" name="saved_row_name" />
+  <item type="id" name="saved_row_url" />
+  <item type="id" name="saved_no_match_card" />
+  <item type="id" name="saved_no_match_body" />
+  <item type="id" name="transfer_review_counts"/>
+</resources>

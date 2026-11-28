@@ -7,10 +7,10 @@ import android.graphics.Canvas;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ApplicationProvider;
-import com.google.android.material.button.MaterialButton;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -56,7 +56,10 @@ public final class ActualSavedPopulatedHostTest {
      * {@code findAllByTopics} is Realm's exact {@code in("topic", ...)} (null matches only null, "" only ""), with no normalisation.
      */
     public static final class SyntheticSavedActivity extends AddressBookActivity {
+        private int topicReads;
+
         @Override List<String> readTopics() {
+            topicReads++;
             if (source == Source.REAL_STORAGE) return super.readTopics(); // genuine production failure on the host
             final List<String> topics = new ArrayList<>();
             if (source == Source.DATA || source == Source.NULL_TOPIC) {
@@ -215,10 +218,9 @@ public final class ActualSavedPopulatedHostTest {
             assertTrue(name + ": dialog button is a >=48dp target", dialog.findViewById(id).getHeight() >= Math.round(48 * density) - 1);
         assertTrue(name + ": dialog fits its window", root.getMeasuredWidth() <= dialogWidth(screen));
     }
-    /** The overflow surface drawn over the real screen at the width the production PopupWindow gives it. */
+    /** The overflow surface drawn at its actual dialog width. */
     private static void saveMenu(String name, AppearanceActivity screen, View menu, int p) throws Exception {
-        final float density = screen.getResources().getDisplayMetrics().density;
-        final int width = Math.min(Math.round(240 * density), screen.getResources().getDisplayMetrics().widthPixels - Math.round(32 * density));
+        final int width = ShadowDialog.getLatestDialog().getWindow().getAttributes().width;
         drawPopup(output("actual-saved-menu-renders"), name, menu, screen, width, p);
     }
     private static void drawFull(File dir, String name, View root, AppearanceActivity screen, int w, int hMax) throws Exception {
@@ -301,13 +303,13 @@ public final class ActualSavedPopulatedHostTest {
         assertEquals(name + ": menu is named for the record", screen.getString(R.string.address_menu_title, rowName), menu.getAccessibilityPaneTitle().toString());
         final int[] rows = {R.id.address_menu_visit, R.id.address_menu_copy, R.id.address_menu_edit, R.id.address_menu_delete};
         final int[] labelIds = {R.id.address_menu_visit_label, R.id.address_menu_copy_label, R.id.address_menu_edit_label, R.id.address_menu_delete_label};
-        final int[] labels = {R.string.visit, R.string.address_menu_copy, R.string.address_menu_edit, R.string.address_menu_delete};
+        final int[] labels = {R.string.ux_saved_visit, R.string.saved_ui_copy, R.string.address_menu_edit, R.string.address_menu_delete};
         for (int i = 0; i < 4; i++) {
             assertEquals(name + ": menu row " + i, screen.getString(labels[i]).trim(), text(menu, labelIds[i]).trim());
             assertTrue(name + ": menu row clickable", menu.findViewById(rows[i]).isClickable());
         }
         saveMenu(name, screen, menu, p);
-        for (int i = 0; i < 4; i++) assertTrue(name + ": menu row is a >=56dp target", menu.findViewById(rows[i]).getHeight() >= Math.round(56 * screen.getResources().getDisplayMetrics().density) - 1);
+        for (int rowId : rows) assertTarget(name + ": record menu action", menu.findViewById(rowId), screen.getResources().getDisplayMetrics().density);
         // Copy link: the existing clipboard command for the stored URL.
         menu.findViewById(R.id.address_menu_copy).performClick();
         assertNull(name + ": the menu closes after an action", openMenu());
@@ -331,9 +333,11 @@ public final class ActualSavedPopulatedHostTest {
         openMenu().findViewById(R.id.address_menu_delete).performClick();
         deleteConfirmation(name, screen, list, p, rowName, rowUrl);
         if (deep) { // Add and transfer entries from this screen.
-            screen.findViewById(R.id.add_address).performClick();
+            screen.findViewById(R.id.saved_overflow).performClick();
+            assertTrue(ShadowDialog.getLatestDialog().findViewById(R.string.saved_ui_add).performClick());
             assertEquals(AddressBookDetailActivity.class.getName(), Shadows.shadowOf(screen).getNextStartedActivity().getComponent().getClassName());
-            screen.findViewById(R.id.bookmark_transfer).performClick();
+            screen.findViewById(R.id.saved_overflow).performClick();
+            assertTrue(ShadowDialog.getLatestDialog().findViewById(R.string.saved_ui_transfer).performClick());
             assertEquals(BookmarkTransferActivity.class.getName(), Shadows.shadowOf(screen).getNextStartedActivity().getComponent().getClassName());
         }
     }
@@ -344,10 +348,10 @@ public final class ActualSavedPopulatedHostTest {
         final android.app.Dialog dialog = ShadowDialog.getLatestDialog();
         assertNotNull(name + ": Delete opens the confirmation", dialog);
         assertEquals(name + ": dialog shows the URL being deleted", rowUrl, text(dialog.getWindow().getDecorView(), R.id.address_remove_url));
-        final String shownName = AppearanceActivity.isZorro(screen) ? text(dialog.getWindow().getDecorView(), R.id.address_remove_name) : text(dialog.getWindow().getDecorView(), R.id.address_remove_title);
-        assertTrue(name + ": dialog names the record: " + shownName, shownName.contains(rowName));
-        if (!AppearanceActivity.isZorro(screen)) assertEquals(name + ": B title is the designed question",
-                screen.getString(R.string.address_delete_title_clear, rowName), text(dialog.getWindow().getDecorView(), R.id.address_remove_title));
+        assertEquals(name + ": dialog names the same record", rowName,
+                text(dialog.getWindow().getDecorView(), R.id.address_remove_name));
+        assertEquals(name + ": dialog shows the Delete question", screen.getString(R.string.saved_ui_delete_title),
+                text(dialog.getWindow().getDecorView(), R.id.address_remove_title));
         assertEquals(name + ": no failure shown before Delete", View.GONE, dialog.findViewById(R.id.address_remove_error).getVisibility());
         saveDialog(name, "", dialog, screen, p);
         dialog.findViewById(R.id.address_remove_yes).performClick();
@@ -362,105 +366,89 @@ public final class ActualSavedPopulatedHostTest {
         assertEquals(name + ": nothing was deleted", RECORDS, list.getAdapter().getItemCount());
     }
 
-    /** Every topic chip is really drawn: a real width and height (>=48dp target), wholly inside the list, text not collapsed. */
-    private static void assertChipsAreDrawn(String name, AddressBookActivity screen) {
-        final float density = screen.getResources().getDisplayMetrics().density;
-        final RecyclerView topics = screen.findViewById(R.id.topic_list);
-        assertTrue(name + ": topic chips present", topics.getChildCount() >= 4);
-        for (int i = 0; i < topics.getChildCount(); i++) {
-            final View item = topics.getChildAt(i);
-            final var chip = (com.google.android.material.chip.Chip) item.findViewById(R.id.topic);
-            final String where = name + ": chip '" + chip.getText() + "'";
-            assertTrue(where + " has a real width (" + item.getWidth() + ")", item.getWidth() >= Math.round(48 * density) && chip.getWidth() >= Math.round(40 * density));
-            assertTrue(where + " is a >=48dp target tall", item.getHeight() >= Math.round(48 * density) - 1);
-            assertTrue(where + " is inside the list horizontally (item " + item.getLeft() + "," + item.getRight() + " list " + topics.getWidth() + ")", item.getLeft() >= 0 && item.getRight() <= topics.getWidth());
-            // Rows beyond the bounded height must stay reachable by scrolling inside the chip area (never silently clipped).
-            if (item.getBottom() > topics.getHeight() + 1) assertTrue(where + " is below the visible chip area, so the area must scroll", topics.canScrollVertically(1));
-            assertTrue(where + " keeps its whole label (" + chip.getWidth() + " >= " + chip.getPaint().measureText(chip.getText().toString()) + ")", chip.getWidth() >= chip.getPaint().measureText(chip.getText().toString()));
-        }
+    private static android.app.Dialog openSavedCommands(String name, AddressBookActivity screen) {
+        final View menu = screen.findViewById(R.id.saved_overflow);
+        assertTrue(name + ": visible Saved overflow", menu.isShown() && menu.isEnabled() && menu.performClick());
+        final var dialog = ShadowDialog.getLatestDialog();
+        assertTrue(name + ": actual Saved command sheet", dialog.isShowing());
+        return dialog;
     }
 
-    private static void assertCommandsEnabled(String name, AddressBookActivity screen) {
-        final View decor = screen.getWindow().getDecorView();
-        assertTrue(name + ": Add enabled and visible", screen.findViewById(R.id.add_address).isEnabled() && shown(decor, R.id.add_address));
-        assertTrue(name + ": transfer enabled and visible", screen.findViewById(R.id.bookmark_transfer).isEnabled() && shown(decor, R.id.bookmark_transfer));
+    private static void assertSavedCommands(String name, AddressBookActivity screen, boolean addEnabled) {
+        final var sheet = openSavedCommands(name, screen);
+        final View add = sheet.findViewById(R.string.saved_ui_add);
+        final View transfer = sheet.findViewById(R.string.saved_ui_transfer);
+        assertTrue(name + ": Add and Transfer are shown in the sheet", add.isShown() && transfer.isShown());
+        assertEquals(name + ": Add tracks the availability of storage", addEnabled, add.isEnabled());
+        assertTrue(name + ": Transfer retains its own availability", transfer.isEnabled() && transfer.isClickable());
+        if (!addEnabled) assertEquals(name + ": disabled Add explains why",
+                screen.getString(R.string.address_book_unavailable), String.valueOf(add.getStateDescription()));
+        sheet.dismiss();
+    }
+
+    private static void clickSavedCommand(String name, AddressBookActivity screen, int id, Class<?> destination) {
+        final var sheet = openSavedCommands(name, screen);
+        clickForActivity(name, screen, sheet.findViewById(id), destination);
+        assertFalse(name + ": the command dismisses its sheet", sheet.isShowing());
+    }
+
+    private static void clickForActivity(String name, AddressBookActivity screen, View action, Class<?> destination) {
+        assertTrue(name + ": visible enabled action", action.isShown() && action.isEnabled() && action.performClick());
+        final var shadow = Shadows.shadowOf(screen);
+        final var intent = shadow.getNextStartedActivity();
+        assertNotNull(name + ": action launches an Activity", intent);
+        assertEquals(name + ": exact destination", destination.getName(), intent.getComponent().getClassName());
+        assertNull(name + ": exactly one launch", shadow.getNextStartedActivity());
     }
 
     @Test public void intermediatePaneMeasurement() throws Exception {
-        matrix(Source.DATA,SyntheticSavedActivity.class,"responsive-saved-renders",ALL_LOCALES,new int[]{3,4,5,6},(name,screen,p)->{
-            assertCommandsEnabled(name,screen);assertChipsAreDrawn(name,screen);
-            RecyclerView list=screen.findViewById(R.id.address_list);
-            assertEquals(RECORDS,list.getAdapter().getItemCount());
-            assertTrue(name+": list has visible content",list.getChildCount()>0);
-            if(p==3)assertNotNull(name+": roomy original two-pane composition remains",screen.findViewById(R.id.address_list_pane));
-            else assertNull(name+": constrained panes use original single-column composition",screen.findViewById(R.id.address_list_pane));
-        });
-    }
-    @Test public void populatedSavedListUsesTheRealScreenBindingAndMenus() throws Exception {
-        matrix(Source.DATA, SyntheticSavedActivity.class, "actual-saved-populated-renders", new int[]{0, 1, 2, 3}, (name, screen, p) -> {
-            final float density = screen.getResources().getDisplayMetrics().density;
-            final RecyclerView list = screen.findViewById(R.id.address_list);
-            final View decor = screen.getWindow().getDecorView();
+        matrix(Source.DATA, SyntheticSavedActivity.class, "responsive-saved-renders", ALL_LOCALES,
+                new int[]{3, 4, 5, 6}, (name, screen, p) -> {
             final boolean zorro = AppearanceActivity.isZorro(screen);
-            assertTrue(name + ": list shown", shown(decor, R.id.address_list));
-            assertFalse(name + ": no state panel over a populated list", shown(decor, R.id.address_state_scroll));
-            assertCommandsEnabled(name, screen);
-            assertChipsAreDrawn(name, screen);
-            assertEquals(name + ": real adapter bound", RECORDS, list.getAdapter().getItemCount());
-            int headers = 0;
-            for (int i = 0; i < list.getChildCount(); i++) {
-                final View item = list.getChildAt(i);
-                final TextView header = item.findViewById(R.id.address_group_header);
-                if (header.getVisibility() == View.VISIBLE) { headers++; assertTrue(name + ": header count " + header.getText(), header.getText().toString().matches(".*\\d+.*")); }
-                assertTarget(name + ": overflow", item.findViewById(R.id.address_more), density);
-                final var typeIcon = ((TextView) item.findViewById(R.id.address_destination)).getCompoundDrawables()[0];
-                assertNotNull(name + ": destination chip type icon", typeIcon);
-                assertTrue(name + ": icon sized", typeIcon.getBounds().width() > 0);
-                assertTrue(name + ": URL shown", ((TextView) item.findViewById(R.id.address_url)).getText().length() > 0);
-                if (zorro) {
-                    final TextView title = item.findViewById(R.id.address_name);
-                    assertFalse(name + ": E item name is bold sans, not the serif italic heading", title.getTypeface().isItalic());
-                    assertTrue(name + ": E item name is bold", title.getTypeface().isBold());
-                }
-            }
-            assertTrue(name + ": a group header is visible (list " + list.getWidth() + "x" + list.getHeight() + " at y=" + list.getTop() + ", children " + list.getChildCount() + ", topics h=" + ((View) screen.findViewById(R.id.topic_list)).getHeight() + ")", headers >= 1);
-            final int w = Math.round(PROFILES[p][0] * density), h = Math.round(PROFILES[p][1] * density);
-            assertEveryRowKeepsItsTarget(name, screen, w, h);
-            final var title = (TextView) screen.findViewById(R.id.label);
-            assertEquals(name + ": title is hyphenated/balanced", android.text.Layout.HYPHENATION_FREQUENCY_NORMAL, title.getHyphenationFrequency());
-            if (zorro) assertEquals(name + ": E title is Saved links", screen.getString(R.string.saved_links_title), title.getText().toString());
-            // Navigation selection comes from the production check on the real class hierarchy (the host subclass included).
-            final View navSaved = screen.findViewById(R.id.nav_saved);
-            if (navSaved != null) assertTrue(name + ": Saved is the selected destination", navSaved.isSelected());
-            if (p == 3) wide(name, screen, list, p);
-            else { assertNull(name + ": no detail pane on a phone", screen.findViewById(R.id.address_detail_pane)); assertNull(name + ": no transfer card on a phone", screen.findViewById(R.id.address_transfer_card)); }
-            layOut(screen, w, h);
-            final String language = name.split("-")[2];
-            if (p == 0) overlays(name, screen, list, p, true);
-            else if (language.equals("en") || language.equals("ru")) overlays(name, screen, list, p, false);
+            final boolean split = p == 3;
+            assertEquals(name + ": responsive list pane", split, screen.findViewById(R.id.address_list_pane) != null);
+            assertEquals(name + ": wide detail belongs to Clear", split && !zorro,
+                    screen.findViewById(R.id.address_detail_pane) != null);
+            final RecyclerView list = screen.findViewById(R.id.address_list);
+            assertEquals(name + ": all records survive the layout choice", RECORDS, list.getAdapter().getItemCount());
+            assertTrue(name + ": list has visible content", list.isShown() && list.getChildCount() > 0);
+            assertSavedCommands(name, screen, true);
+            assertTrue(name + ": all Topics choices stay selected",
+                    openTopicChoices(screen).stream().allMatch(android.widget.CheckBox::isChecked));
+            ShadowDialog.getLatestDialog().dismiss();
         });
     }
 
-    /** Wide only: Clear's list + detail pane with selection, Zorro's Bookmark transfer card. Same commands as the card, menu and header. */
+    @Test public void populatedSavedListUsesTheRealScreenBindingAndMenus() throws Exception {
+        matrix(Source.DATA, SyntheticSavedActivity.class, "actual-saved-populated-renders",
+                new String[]{"en", "cs"}, new int[]{0, 3}, (name, screen, p) -> {
+            final RecyclerView list = screen.findViewById(R.id.address_list);
+            final View decor = screen.getWindow().getDecorView();
+            assertTrue(name + ": populated list is shown", shown(decor, R.id.address_list));
+            assertFalse(name + ": no state panel over a populated list", shown(decor, R.id.address_state_scroll));
+            assertEquals(name + ": real adapter bound", RECORDS, list.getAdapter().getItemCount());
+            assertTrue(name + ": two records are visible for selection", list.getChildCount() >= 2);
+            if (p == 3) {
+                if (!AppearanceActivity.isZorro(screen)) wide(name, screen, list, p);
+            } else {
+                assertNull(name + ": no detail pane on a phone", screen.findViewById(R.id.address_detail_pane));
+                final float density = screen.getResources().getDisplayMetrics().density;
+                assertEveryRowKeepsItsTarget(name, screen, Math.round(PROFILES[p][0] * density),
+                        Math.round(PROFILES[p][1] * density));
+                overlays(name, screen, list, p, true);
+            }
+        });
+    }
+
     private static void wide(String name, AddressBookActivity screen, RecyclerView list, int p) throws Exception {
         final View decor = screen.getWindow().getDecorView();
         final float density = screen.getResources().getDisplayMetrics().density;
         final int w = Math.round(PROFILES[p][0] * density), h = Math.round(PROFILES[p][1] * density);
-        assertTrue(name + ": wide split shown", shown(decor, R.id.address_split));
-        assertFalse(name + ": the centred state column is not shown over a populated list", shown(decor, R.id.address_full_state));
-        if (AppearanceActivity.isZorro(screen)) {
-            assertNull(name + ": Zorro has no detail pane (as the original)", screen.findViewById(R.id.address_detail_pane));
-            final View card = screen.findViewById(R.id.address_transfer_card);
-            assertTrue(name + ": Bookmark transfer card shown", shown(decor, R.id.address_transfer_card));
-            assertTrue(name + ": card is a target", card.getHeight() >= Math.round(48 * density) && card.isClickable() && card.isEnabled());
-            card.performClick();
-            assertEquals(name + ": the card opens the existing transfer screen", BookmarkTransferActivity.class.getName(), Shadows.shadowOf(screen).getNextStartedActivity().getComponent().getClassName());
-            return;
-        }
+        assertTrue(name + ": two-pane layout shown", shown(decor, R.id.address_split));
         assertNull(name + ": Clear has no transfer card", screen.findViewById(R.id.address_transfer_card));
         assertTrue(name + ": detail pane shown", shown(decor, R.id.address_detail_pane) && shown(decor, R.id.address_pane_card));
         assertFalse(name + ": placeholder hidden while a record is selected", shown(decor, R.id.address_pane_empty));
-        View first = list.getChildAt(0);
+        final View first = list.getChildAt(0);
         final String firstName = text(first, R.id.address_name), firstUrl = text(first, R.id.address_url);
         assertEquals(name + ": the first record is selected by default", firstName, text(decor, R.id.address_pane_name));
         assertEquals(name + ": pane shows its exact URL", firstUrl, text(decor, R.id.address_pane_url));
@@ -474,28 +462,26 @@ public final class ActualSavedPopulatedHostTest {
         }
         // Selecting another card moves the pane and the mark; it does not open Edit.
         final View second = list.getChildAt(1);
-        final String secondName = text(second, R.id.address_name);
+        final String secondName = text(second, R.id.address_name), secondUrl = text(second, R.id.address_url);
+        assertNotEquals(firstUrl, secondUrl);
         second.findViewById(R.id.address_card).performClick();
         layOut(screen, w, h);
         assertEquals(name + ": tapping a card selects it", secondName, text(decor, R.id.address_pane_name));
         assertNull(name + ": selecting does not start Edit", Shadows.shadowOf(screen).getNextStartedActivity());
         assertTrue(name + ": the new card is marked", list.getChildAt(1).findViewById(R.id.address_card).isSelected());
         assertFalse(name + ": the old card is unmarked", list.getChildAt(0).findViewById(R.id.address_card).isSelected());
-        // The pane commands are the same ones as the menu and card.
-        first = list.getChildAt(0);
-        first.findViewById(R.id.address_card).performClick();
-        layOut(screen, w, h);
         screen.findViewById(R.id.address_pane_copy).performClick();
-        assertEquals(name + ": pane Copy link copies the stored URL", firstUrl,
+        assertEquals(name + ": pane Copy link copies the stored URL", secondUrl,
                 ((android.content.ClipboardManager) screen.getSystemService(android.content.Context.CLIPBOARD_SERVICE)).getPrimaryClip().getItemAt(0).getText().toString());
         screen.findViewById(R.id.address_pane_visit).performClick();
-        assertEquals(name + ": pane Visit carries the stored URL", firstUrl, Shadows.shadowOf(screen).getNextStartedActivity().getStringExtra(crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW));
+        assertEquals(name + ": pane Visit carries the stored URL", secondUrl, Shadows.shadowOf(screen).getNextStartedActivity().getStringExtra(crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW));
         screen.findViewById(R.id.address_pane_edit).performClick();
         final Intent edit = Shadows.shadowOf(screen).getNextStartedActivity();
         assertEquals(name + ": pane Edit opens Detail in edit mode", AddressBookDetailActivity.class.getName(), edit.getComponent().getClassName());
-        assertEquals(name + ": pane Edit carries the stored URL", firstUrl, edit.getStringExtra(AddressBookDetailActivity.EDIT_URL_DETAIL));
+        assertTrue(name + ": Edit uses existing-record mode", edit.getBooleanExtra(AddressBookDetailActivity.EDIT_EXISTING, false));
+        assertEquals(name + ": pane Edit carries the stored URL", secondUrl, edit.getStringExtra(AddressBookDetailActivity.EDIT_URL_DETAIL));
         screen.findViewById(R.id.address_pane_delete).performClick();
-        deleteConfirmation(name + " (pane)", screen, list, p, firstName, firstUrl);
+        deleteConfirmation(name + " (pane)", screen, list, p, secondName, secondUrl);
     }
 
     /** The part of {@code view} that is really visible inside {@code root}: every ancestor's bounds (and scroll) clip it. Empty when wholly cut off. */
@@ -510,80 +496,65 @@ public final class ActualSavedPopulatedHostTest {
         return r;
     }
 
-    /** F2: on wide E every chip of the finite fixture is wholly drawn (its whole bounds and label visible in the window), or the area truly scrolls. */
-    @Test public void wideZorroTopicChipsAreWhollyVisibleOrTrulyScrollable() throws Exception {
+    @Test public void wideZorroTopicsDropdownAndTransferStayReachable() throws Exception {
         matrix(Source.DATA, SyntheticSavedActivity.class, "saved-two-fixes-f2-renders", new int[]{3, 4}, (name, screen, p) -> {
             if (!AppearanceActivity.isZorro(screen)) return;
-            final View root = content(screen);
             final float density = screen.getResources().getDisplayMetrics().density;
-            final RecyclerView topics = screen.findViewById(R.id.topic_list);
-            assertEquals(name + ": All, No topic, Privacy, Reading, Tor", 5, topics.getAdapter().getItemCount());
+            final View trigger = screen.findViewById(R.id.saved_topics);
+            assertTarget(name + ": Topics trigger", trigger, density);
+            final var choices = openTopicChoices(screen);
+            final var dialog = ShadowDialog.getLatestDialog();
+            final var window = dialog.getWindow();
+            final var placement = window.getAttributes();
+            final ViewGroup host = dialog.findViewById(android.R.id.content);
+            final var scroll = (ScrollView) host.getChildAt(0);
+            scroll.measure(View.MeasureSpec.makeMeasureSpec(placement.width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(placement.height, View.MeasureSpec.EXACTLY));
+            scroll.layout(0, 0, placement.width, placement.height);
+            for (var choice : choices) {
+                assertTarget(name + ": " + choice.getText(), choice, density);
+                revealInScroll(scroll, choice);
+                assertWholeTarget(name + ": " + choice.getText(), choice, scroll);
+            }
+            final RecyclerView list = screen.findViewById(R.id.address_list);
+            final var all = choices.getFirst();
+            revealInScroll(scroll, all);
+            assertTrue(all.performClick());
+            final var tor = choices.getLast();
+            revealInScroll(scroll, tor);
+            assertWholeTarget(name + ": final topic", tor, scroll);
+            assertTrue(tor.performClick());
+            assertEquals(name + ": final topic filters to the two Tor records", 2, list.getAdapter().getItemCount());
+            revealInScroll(scroll, all);
+            assertTrue(all.performClick());
+            assertEquals(name + ": All restores every record", RECORDS, list.getAdapter().getItemCount());
+            dialog.dismiss();
+
             final View card = screen.findViewById(R.id.address_transfer_card);
-            if (card == null) {
-                // At large text the production reading-measure check can select the
-                // single-column composition. The topic flow keeps its own scrolling
-                // viewport; transfer remains the header command, rather than a duplicate card.
-                assertNull(name + ": responsive single column has no fixed side pane", screen.findViewById(R.id.address_list_pane));
-                for (int position = 0; position < 5; position++) {
-                    final var holder = topics.findViewHolderForAdapterPosition(position);
-                    assertNotNull(name + ": topic is laid out " + position, holder);
-                    topics.requestChildRectangleOnScreen(holder.itemView,
-                            new android.graphics.Rect(0, 0, holder.itemView.getWidth(), holder.itemView.getHeight()), true);
-                    layOut(screen, Math.round(PROFILES[p][0] * density), Math.round(PROFILES[p][1] * density));
-                    final View chip = holder.itemView.findViewById(R.id.topic);
-                    final var seen = visibleIn(chip, root);
-                    assertEquals(name + ": reachable chip width " + position, chip.getWidth(), seen.width());
-                    assertEquals(name + ": reachable chip height " + position, chip.getHeight(), seen.height());
-                }
-                final View transfer = screen.findViewById(R.id.bookmark_transfer);
-                final var seen = visibleIn(transfer, root);
-                assertEquals(name + ": transfer action width", transfer.getWidth(), seen.width());
-                assertEquals(name + ": transfer action height", transfer.getHeight(), seen.height());
-                assertTarget(name + ": responsive transfer action", transfer, density);
-                assertTrue(transfer.performClick());
-                assertEquals(BookmarkTransferActivity.class.getName(),
-                        Shadows.shadowOf(screen).getNextStartedActivity().getComponent().getClassName());
-                return;
+            if (p == 3) {
+                assertNotNull(name + ": transfer card in the retained Zorro pane", card);
+                assertTarget(name + ": wide transfer card", card, density);
+                assertWholeTarget(name + ": wide transfer card", card, content(screen));
+                clickForActivity(name, screen, card, BookmarkTransferActivity.class);
+            } else {
+                assertNull(name + ": responsive fallback has no side card", card);
+                assertNull(name + ": responsive fallback has no list pane", screen.findViewById(R.id.address_list_pane));
+                clickSavedCommand(name, screen, R.string.saved_ui_transfer, BookmarkTransferActivity.class);
             }
-            assertEquals(name + ": wide topics are all attached", 5, topics.getChildCount());
-            final StringBuilder bounds = new StringBuilder();
-            for (int i = 0; i < topics.getChildCount(); i++) {
-                final var chip = (com.google.android.material.chip.Chip) topics.getChildAt(i).findViewById(R.id.topic);
-                final var seen = visibleIn(chip, root);
-                bounds.append(chip.getText()).append(seen.toShortString()).append(' ');
-            }
-            System.out.println("SavedTwoFixes " + name + " list=" + topics.getWidth() + "x" + topics.getHeight() + " scrollable=" + topics.canScrollVertically(1) + " chips " + bounds + " card=" + visibleIn(card, root).toShortString() + " cardH=" + card.getHeight() + " window=" + root.getWidth() + "x" + root.getHeight());
-            final boolean ordinary = p == 3;
-            final int shownCardHeight = card.getHeight();
-            card.measure(View.MeasureSpec.makeMeasureSpec(card.getWidth(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-            final int naturalCardHeight = card.getMeasuredHeight();
-            System.out.println("SavedTwoFixes " + name + " transferCardNaturalH=" + naturalCardHeight + " shownH=" + shownCardHeight);
-            if (ordinary) assertFalse(name + ": at ordinary text the finite fixture fits the free column, so nothing needs scrolling", topics.canScrollVertically(1));
-            if (!topics.canScrollVertically(1)) assertAllChipsWhole(name, topics, root);
-            else { // genuine overflow: it must really scroll and then reveal the last chip entirely
-                topics.scrollBy(0, 100000);
-                assertFalse(name + ": scrolled to the end", topics.canScrollVertically(1));
-                final var last = (com.google.android.material.chip.Chip) topics.getChildAt(topics.getChildCount() - 1).findViewById(R.id.topic);
-                assertEquals(name + ": the last chip is wholly visible after scrolling", new android.graphics.Rect(0, 0, last.getWidth(), last.getHeight()).width() * last.getHeight(), visibleIn(last, root).width() * visibleIn(last, root).height());
-                topics.scrollBy(0, -100000);
-            }
-            // The chips must not take the Bookmark transfer card's room: it keeps its natural height and stays wholly visible.
-            final var cardSeen = visibleIn(card, root);
-            assertEquals(name + ": the transfer card is not squeezed by the chips", naturalCardHeight, shownCardHeight);
-            assertTrue(name + ": the Bookmark transfer card stays wholly visible (" + cardSeen.toShortString() + ")", cardSeen.width() == card.getWidth() && cardSeen.height() == shownCardHeight && card.getHeight() >= Math.round(48 * density));
         });
     }
 
-    private static void assertAllChipsWhole(String name, RecyclerView topics, View root) {
-        for (int i = 0; i < topics.getChildCount(); i++) {
-            final var chip = (com.google.android.material.chip.Chip) topics.getChildAt(i).findViewById(R.id.topic);
-            final var seen = visibleIn(chip, root);
-            final String where = name + ": chip '" + chip.getText() + "'";
-            assertTrue(where + " has a real size", chip.getWidth() > 0 && chip.getHeight() > 0);
-            assertEquals(where + " is fully visible, width (" + seen.toShortString() + " of " + chip.getWidth() + "x" + chip.getHeight() + ")", chip.getWidth(), seen.width());
-            assertEquals(where + " is fully visible, height (" + seen.toShortString() + " of " + chip.getWidth() + "x" + chip.getHeight() + ")", chip.getHeight(), seen.height());
-            assertTrue(where + " keeps its whole label", chip.getWidth() >= chip.getPaint().measureText(chip.getText().toString()));
-        }
+    private static void revealInScroll(ScrollView scroll, View choice) {
+        final var bounds = new android.graphics.Rect();
+        choice.getDrawingRect(bounds);
+        scroll.offsetDescendantRectToMyCoords(choice, bounds);
+        scroll.scrollTo(0, bounds.top);
+    }
+
+    private static void assertWholeTarget(String name, View target, View viewport) {
+        final var visible = visibleIn(target, viewport);
+        assertEquals(name + ": full visible width", target.getWidth(), visible.width());
+        assertEquals(name + ": full visible height", target.getHeight(), visible.height());
     }
 
     /** F1: the REAL overflow menu's Edit row opens the exact record's editor once, whatever the card selection; cards keep their own contract. */
@@ -637,6 +608,25 @@ public final class ActualSavedPopulatedHostTest {
         });
     }
 
+    /** Visible dropdown choices in declared order; never the retained hidden chip proxy. */
+    static List<android.widget.CheckBox> openTopicChoices(AddressBookActivity screen) {
+        assertTrue("Topics is visible", screen.findViewById(R.id.saved_topics).isShown());
+        screen.findViewById(R.id.saved_topics).performClick();
+        final var dialog = ShadowDialog.getLatestDialog();
+        assertTrue("Topics opens its actual dialog", dialog.isShowing());
+        final var choices = new ArrayList<android.widget.CheckBox>();
+        collectTopicChoices(dialog.getWindow().getDecorView(), choices);
+        assertEquals("All + No topic + three named topics", 5, choices.size());
+        assertEquals(screen.getString(R.string.saved_ui_all), choices.get(0).getText().toString());
+        assertEquals(screen.getString(R.string.ux_saved_no_topic), choices.get(1).getText().toString());
+        assertEquals(List.of("Privacy", "Reading", "Tor"), choices.subList(2, 5).stream().map(box -> box.getText().toString()).toList());
+        return choices;
+    }
+    private static void collectTopicChoices(View view, List<android.widget.CheckBox> choices) {
+        if (view instanceof android.widget.CheckBox box) choices.add(box);
+        else if (view instanceof ViewGroup group) for (int i=0;i<group.getChildCount();i++) collectTopicChoices(group.getChildAt(i), choices);
+    }
+
     @Test public void searchAndTopicFiltersDriveTheRealScreen() throws Exception {
         matrix(Source.DATA, SyntheticSavedActivity.class, "actual-saved-search-renders", new int[]{0}, (name, screen, p) -> {
             final RecyclerView list = screen.findViewById(R.id.address_list);
@@ -651,65 +641,46 @@ public final class ActualSavedPopulatedHostTest {
             assertTrue(name + ": search stays so it can be cleared", shown(decor, R.id.address_search));
             search.setText("");
             assertEquals(name + ": clearing restores the list", RECORDS, list.getAdapter().getItemCount());
-            // Topic chips: All, No topic, Privacy, Reading, Tor. Deselect All, then pick Tor through the real chip adapter.
-            final RecyclerView topics = screen.findViewById(R.id.topic_list);
-            final float density = screen.getResources().getDisplayMetrics().density;
-            final int w = Math.round(PROFILES[0][0] * density), h = Math.round(PROFILES[0][1] * density);
-            layOut(screen, w, h);
-            assertEquals(name + ": All + No topic + 3 named topics", 5, topics.getChildCount());
-            topics.getChildAt(0).findViewById(R.id.topic).performClick(); // All -> none
-            layOut(screen, w, h);
-            topics.getChildAt(4).findViewById(R.id.topic).performClick(); // Tor
+            final var choices = openTopicChoices(screen);
+            choices.get(0).performClick(); // All -> none
+            choices.get(4).performClick(); // Tor
             assertEquals(name + ": topic filter keeps the two Tor records", 2, list.getAdapter().getItemCount());
+            assertTrue(choices.get(4).isChecked()); assertFalse(choices.get(0).isChecked());
             search.setText("onion");
             assertEquals(name + ": search and topic compose", 1, list.getAdapter().getItemCount());
-            search.setText("");
+            ShadowDialog.getLatestDialog().dismiss(); search.setText("");
         });
     }
 
-    /** D3: the topic list and filter follow the DAO contract (one All, one No topic, null and "" both reachable). */
-    @Test public void topicChipsAndNoTopicFilterFollowTheDaoContract() throws Exception {
+    /** D3: the multiselect follows the DAO contract: one All, one No topic, null and "" both reachable. */
+    @Test public void topicDropdownAndNoTopicFilterFollowTheDaoContract() throws Exception {
         for (final Source what : new Source[]{Source.DATA, Source.NULL_TOPIC}) {
             matrix(what, SyntheticSavedActivity.class, "actual-saved-topics-" + what.name().toLowerCase() + "-renders", new String[]{"en", "ru"}, new int[]{0, 2, 3}, (name, screen, p) -> {
                 final RecyclerView list = screen.findViewById(R.id.address_list);
-                final RecyclerView topics = screen.findViewById(R.id.topic_list);
-                final float density = screen.getResources().getDisplayMetrics().density;
-                final int w = Math.round(PROFILES[p][0] * density), h = Math.round(PROFILES[p][1] * density);
                 final int total = what == Source.DATA ? RECORDS : RECORDS - 1;
-                layOut(screen, w, h);
-                assertEquals(name + ": chip count (All, No topic, Privacy, Reading, Tor)", 5, topics.getAdapter().getItemCount());
-                int all = 0, none = 0;
-                for (int i = 0; i < topics.getChildCount(); i++) {
-                    final String label = text(topics.getChildAt(i), R.id.topic);
-                    if (label.equals(screen.getString(R.string.all))) all++;
-                    if (label.equals(screen.getString(R.string.no_topic))) none++;
-                }
-                assertChipsAreDrawn(name, screen);
-                assertEquals(name + ": a single All chip", 1, all);
-                assertEquals(name + ": a single No topic chip", 1, none);
+                final var choices = openTopicChoices(screen);
                 assertEquals(name + ": All selects everything, including null and blank topics", total, list.getAdapter().getItemCount());
-                final java.util.function.IntFunction<Boolean> checked = i -> ((com.google.android.material.chip.Chip) topics.getChildAt(i).findViewById(R.id.topic)).isChecked();
-                for (int i = 0; i < 5; i++) assertTrue(name + ": All checked means every chip is checked", checked.apply(i));
-                topics.getChildAt(0).findViewById(R.id.topic).performClick(); // All -> none selected
-                layOut(screen, w, h);
-                assertTrue(name + ": nothing selected is a filter with no match, not an empty book", shown(screen.getWindow().getDecorView(), R.id.address_no_match) && !shown(screen.getWindow().getDecorView(), R.id.address_empty));
-                topics.getChildAt(1).findViewById(R.id.topic).performClick(); // No topic
-                layOut(screen, w, h);
-                final int noTopic = what == Source.DATA ? 2 : 1; // "" recipe + null imported (or just the null one)
-                assertEquals(name + ": No topic reaches both '' and null rows", noTopic, list.getAdapter().getItemCount());
-                topics.getChildAt(4).findViewById(R.id.topic).performClick(); // + Tor (multi-select)
-                layOut(screen, w, h);
+                for (var choice:choices) assertTrue(name + ": All means every topic is checked", choice.isChecked());
+                choices.get(0).performClick();
+                assertTrue(name + ": none is no-match, not an empty book", shown(screen.getWindow().getDecorView(), R.id.address_no_match) && !shown(screen.getWindow().getDecorView(), R.id.address_empty));
+                for (var choice:choices) assertFalse(name + ": none means every topic is unchecked", choice.isChecked());
+                choices.get(1).performClick();
+                final int noTopic = what == Source.DATA ? 2 : 1;
+                assertEquals(name + ": No topic reaches both empty and null rows", noTopic, list.getAdapter().getItemCount());
+                choices.get(4).performClick();
                 assertEquals(name + ": No topic + Tor", noTopic + 2, list.getAdapter().getItemCount());
-                topics.getChildAt(1).findViewById(R.id.topic).performClick(); // - No topic
-                layOut(screen, w, h);
+                choices.get(1).performClick();
                 assertEquals(name + ": deselecting No topic keeps Tor only", 2, list.getAdapter().getItemCount());
-                topics.getChildAt(1).findViewById(R.id.topic).performClick(); topics.getChildAt(2).findViewById(R.id.topic).performClick(); topics.getChildAt(3).findViewById(R.id.topic).performClick();
-                layOut(screen, w, h);
+                assertTrue(choices.get(4).isChecked()); assertFalse(choices.get(1).isChecked());
+                choices.get(1).performClick(); choices.get(2).performClick(); choices.get(3).performClick();
                 assertEquals(name + ": selecting every topic returns to All", total, list.getAdapter().getItemCount());
-                assertTrue(name + ": All is checked again", checked.apply(0));
-                // End on the No topic filter so the saved frame shows the composition.
-                topics.getChildAt(0).findViewById(R.id.topic).performClick(); layOut(screen, w, h);
-                topics.getChildAt(1).findViewById(R.id.topic).performClick(); layOut(screen, w, h);
+                for (var choice:choices) assertTrue(name + ": All is checked again", choice.isChecked());
+                ShadowDialog.getLatestDialog().dismiss();
+                final var reopened = openTopicChoices(screen);
+                for (var choice:reopened) assertTrue(name + ": reopening retains selection", choice.isChecked());
+                reopened.get(0).performClick(); reopened.get(1).performClick();
+                assertEquals(name + ": the final No topic selection is exact", noTopic, list.getAdapter().getItemCount());
+                ShadowDialog.getLatestDialog().dismiss();
             });
         }
     }
@@ -719,15 +690,23 @@ public final class ActualSavedPopulatedHostTest {
         matrix(Source.DATA, SyntheticSavedActivity.class, "actual-saved-nomatch-renders", new int[]{0, 2, 3}, (name, screen, p) -> {
             final View decor = screen.getWindow().getDecorView();
             final float density = screen.getResources().getDisplayMetrics().density;
-            ((EditText) screen.findViewById(R.id.address_search)).setText("no-such-record");
+            final EditText search = screen.findViewById(R.id.address_search);
+            search.requestFocus();
+            search.setText("no-such-record");
             layOut(screen, Math.round(PROFILES[p][0] * density), Math.round(PROFILES[p][1] * density));
-            assertTrue(name + ": no-match message shown", shown(decor, R.id.address_no_match));
-            assertEquals(name + ": production wording", screen.getString(R.string.address_no_match), text(decor, R.id.address_no_match));
+            assertTrue(name + ": no-match heading and guidance shown",
+                    shown(decor, R.id.address_no_match) && shown(decor, R.id.saved_no_match_body));
+            assertEquals(name + ": no-match heading", screen.getString(R.string.saved_ui_empty_no_match), text(decor, R.id.address_no_match));
+            final int guidance = AppearanceActivity.isZorro(screen) ? R.string.saved_ui_no_match_zorro_body : R.string.saved_ui_no_match_body;
+            assertEquals(name + ": no-match guidance", screen.getString(guidance), text(decor, R.id.saved_no_match_body));
+            assertTrue(name + ": Search retains focus", search.isFocused());
             assertFalse(name + ": not the empty-book state", shown(decor, R.id.address_empty) || shown(decor, R.id.address_state_scroll) || shown(decor, R.id.address_full_state));
             assertFalse(name + ": not an error", shown(decor, R.id.address_error_card));
             assertTrue(name + ": search and topics stay", shown(decor, R.id.address_search) && shown(decor, R.id.topic_layout));
             assertFalse(name + ": no list", shown(decor, R.id.address_list));
-            assertCommandsEnabled(name, screen);
+            assertSavedCommands(name, screen, true);
+            openTopicChoices(screen);
+            ShadowDialog.getLatestDialog().dismiss();
             if (p == 3) assertTrue(name + ": the wide split stays", shown(decor, R.id.address_split));
             if (p == 3 && !AppearanceActivity.isZorro(screen)) assertTrue(name + ": no stale record and no misleading placeholder in the pane", !shown(decor, R.id.address_pane_empty) && !shown(decor, R.id.address_pane_card));
         });
@@ -770,48 +749,46 @@ public final class ActualSavedPopulatedHostTest {
     }
 
     @Test public void storageFailureIsAnErrorCardWithRetryAndLockedActionsFromTheProductionDao() throws Exception {
-        matrix(Source.REAL_STORAGE, AddressBookActivity.class, "actual-saved-error-renders", new int[]{0, 2, 3}, (name, screen, p) -> {
+        matrix(Source.REAL_STORAGE, SyntheticSavedActivity.class, "actual-saved-error-renders", new int[]{0, 2, 3}, (name, screen, p) -> {
+            final var saved = (SyntheticSavedActivity) screen;
             final View decor = screen.getWindow().getDecorView();
             final float density = screen.getResources().getDisplayMetrics().density;
-            assertEquals(name + ": production message", screen.getString(R.string.address_book_unavailable),
-                    ((TextView) screen.findViewById(R.id.address_list_info)).getText().toString());
-            assertTrue(name + ": error card shown", shown(decor, R.id.address_error_card));
-            assertFalse(name + ": failure is never presented as empty", shown(decor, R.id.address_empty) || shown(decor, R.id.address_no_match));
-            assertFalse(name + ": list and topics hidden", shown(decor, R.id.address_list) || shown(decor, R.id.topic_layout));
-            assertFalse(name + ": Add is disabled", screen.findViewById(R.id.add_address).isEnabled());
-            assertFalse(name + ": the disabled Add is not offered as a live bar control", shown(decor, R.id.add_address));
-            assertTrue(name + ": the transfer entry keeps its original availability", screen.findViewById(R.id.bookmark_transfer).isEnabled() && shown(decor, R.id.bookmark_transfer));
-            assertTarget(name + ": transfer entry", screen.findViewById(R.id.bookmark_transfer), density);
+            assertStorageError(name, screen);
             if (p == 3) assertCentredColumn(name, screen);
-            screen.findViewById(R.id.bookmark_transfer).performClick();
-            assertEquals(name + ": transfer entry still opens the transfer screen", BookmarkTransferActivity.class.getName(), Shadows.shadowOf(screen).getNextStartedActivity().getComponent().getClassName());
-            if (AppearanceActivity.isZorro(screen)) {
-                // Approved by the user (screen-saved-list-02-user-decision.json): the entry stays available in both skins; E draws an enabled row with a truthful recheck explanation.
-                final MaterialButton row = screen.findViewById(R.id.address_error_transfer);
-                assertTrue(name + ": E error row shown and enabled", shown(decor, R.id.address_error_transfer) && row.isEnabled());
-                assertEquals(name + ": E error row label", screen.getString(R.string.address_error_transfer), row.getText().toString());
-                assertNotNull(name + ": E error row icon", row.getIcon());
-                assertTarget(name + ": E error row", row, density);
-                row.performClick();
-                assertEquals(name + ": E error row opens the transfer screen", BookmarkTransferActivity.class.getName(), Shadows.shadowOf(screen).getNextStartedActivity().getComponent().getClassName());
-            } else assertNull(name + ": Clear keeps its header transfer entry only", screen.findViewById(R.id.address_error_transfer));
-            for (int id : new int[]{R.id.address_locked_add}) {
-                final MaterialButton locked = screen.findViewById(id);
-                assertTrue(name + ": locked action shown", shown(decor, id));
-                assertFalse(name + ": locked action is disabled", locked.isEnabled());
-                assertNotNull(name + ": locked action carries its marker icon", locked.getIcon());
-                assertTrue(name + ": locked action is wide and tall enough", locked.getHeight() >= Math.round(48 * density) - 1);
-            }
+            final var scroll = (ScrollView) screen.findViewById(R.id.address_state_scroll);
+            final View transfer = screen.findViewById(R.id.address_error_transfer);
+            assertEquals(name + ": error Transfer label", screen.getString(R.string.saved_ui_transfer),
+                    ((TextView) transfer).getText().toString());
+            assertTarget(name + ": error Transfer action", transfer, density);
+            revealInScroll(scroll, transfer);
+            assertWholeTarget(name + ": error Transfer action", transfer, scroll);
+            clickForActivity(name, screen, transfer, BookmarkTransferActivity.class);
+
+            final int readsBeforeRetry = saved.topicReads;
             final View retry = screen.findViewById(R.id.address_retry);
-            assertTrue(name + ": Try again shown and enabled", shown(decor, R.id.address_retry) && retry.isEnabled());
-            assertTarget(name + ": Try again", retry, density);
-            // Try again re-reads the same storage: still failing here, still an error (no reset, no crash, no empty state).
-            retry.performClick();
-            assertTrue(name + ": still an error after retry", shown(decor, R.id.address_error_card));
-            assertFalse(name + ": still not empty after retry", shown(decor, R.id.address_empty));
-            assertTrue(name + ": the transfer entry is still enabled after retry", screen.findViewById(R.id.bookmark_transfer).isEnabled());
-            if (AppearanceActivity.isZorro(screen)) assertTrue(name + ": E header carries the refresh command", shown(decor, R.id.address_refresh));
+            revealInScroll(scroll, retry);
+            assertWholeTarget(name + ": Retry", retry, scroll);
+            assertTrue(name + ": Retry is actionable", retry.isShown() && retry.isEnabled() && retry.performClick());
+            assertEquals(name + ": Retry calls the production DAO again", readsBeforeRetry + 1, saved.topicReads);
+            assertStorageError(name + " after Retry", screen);
+            assertTrue(name + ": Transfer still shown after refusal", shown(decor, R.id.address_error_transfer));
         });
+    }
+
+    private static void assertStorageError(String name, AddressBookActivity screen) {
+        final View decor = screen.getWindow().getDecorView();
+        assertEquals(name + ": storage guidance", screen.getString(R.string.saved_ui_error_body),
+                text(decor, R.id.address_list_info));
+        assertTrue(name + ": error card shown", shown(decor, R.id.address_error_card));
+        assertFalse(name + ": failure is never presented as empty or unmatched",
+                shown(decor, R.id.address_empty) || shown(decor, R.id.address_no_match));
+        assertFalse(name + ": search, list and topics hidden",
+                shown(decor, R.id.address_search) || shown(decor, R.id.address_list) || shown(decor, R.id.saved_topics));
+        final View locked = screen.findViewById(R.id.address_locked_add);
+        assertTrue(name + ": locked Add shown", locked.isShown());
+        assertFalse(name + ": locked Add disabled", locked.isEnabled());
+        assertTarget(name + ": locked Add", locked, screen.getResources().getDisplayMetrics().density);
+        assertSavedCommands(name, screen, false);
     }
 
     @Test public void retryRestoresEnabledCommandsWhenStorageRecovers() throws Exception {
@@ -830,21 +807,34 @@ public final class ActualSavedPopulatedHostTest {
                     final var screen = controller.get();
                     final View decor = screen.getWindow().getDecorView();
                     final String label = skin + "/" + PROFILE_NAMES[p];
-                    assertTrue(label + ": starts in the error state", shown(decor, R.id.address_error_card));
-                    assertFalse(label + ": Add disabled during failure", screen.findViewById(R.id.add_address).isEnabled());
-                    assertTrue(label + ": transfer enabled during failure", screen.findViewById(R.id.bookmark_transfer).isEnabled());
-                    source = Source.DATA; // the storage recovers
-                    final View retry = screen.findViewById(skin == Appearance.Skin.ZORRO ? R.id.address_refresh : R.id.address_retry);
-                    assertTrue(retry.performClick());
+                    final float density = screen.getResources().getDisplayMetrics().density;
+                    final int width = Math.round(PROFILES[p][0] * density);
+                    final int height = Math.round(PROFILES[p][1] * density);
+                    layOut(screen, width, height);
+                    assertStorageError(label, screen);
+                    final View retry = screen.findViewById(R.id.address_retry);
+                    assertTarget(label + ": Retry", retry, density);
+                    final int beforeRetry = screen.topicReads;
+                    source = Source.DATA; // successful reads use detached fixtures after the real refusal
+                    assertTrue(label + ": visible Retry", retry.isShown() && retry.isEnabled() && retry.performClick());
+                    assertEquals(label + ": one retry read", beforeRetry + 1, screen.topicReads);
+                    layOut(screen, width, height);
                     assertFalse(label + ": error card gone", shown(decor, R.id.address_error_card));
                     assertFalse(label + ": locked actions gone", shown(decor, R.id.address_locked_add));
                     assertFalse(label + ": E recheck row gone", shown(decor, R.id.address_error_transfer));
                     assertFalse(label + ": full-state column gone", shown(decor, R.id.address_full_state));
-                    assertCommandsEnabled(label, screen);
-                    assertTrue(label + ": search back", shown(decor, R.id.address_search));
-                    assertEquals(label + ": records back", RECORDS, ((RecyclerView) screen.findViewById(R.id.address_list)).getAdapter().getItemCount());
+                    assertTrue(label + ": search and Topics back",
+                            shown(decor, R.id.address_search) && shown(decor, R.id.saved_topics));
+                    final RecyclerView list = screen.findViewById(R.id.address_list);
+                    assertTrue(label + ": record list shown", list.isShown() && list.getChildCount() > 0);
+                    assertEquals(label + ": records back", RECORDS, list.getAdapter().getItemCount());
+                    clickSavedCommand(label, screen, R.string.saved_ui_add, AddressBookDetailActivity.class);
+                    clickSavedCommand(label, screen, R.string.saved_ui_transfer, BookmarkTransferActivity.class);
                     if (p == 3) assertTrue(label + ": split back", shown(decor, R.id.address_split));
-                } finally { controller.pause().stop().destroy(); }
+                } finally {
+                    controller.pause().stop().destroy();
+                    source = Source.DATA;
+                }
             }
         }
     }

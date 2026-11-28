@@ -1,0 +1,20 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/main" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+  <LinearLayout android:id="@+id/transfer_heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="60dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="12dp" android:background="@drawable/e_bg_header">
+    <ImageButton style="@style/E.Purl.IconButton.Bar" android:id="@+id/transfer_back" android:src="@drawable/e_ic_arrow_back" android:contentDescription="@string/back" />
+    <TextView style="@style/E.Purl.Text.BarTitle" android:id="@+id/transfer_title_text" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/saved_ui_import_title" android:accessibilityHeading="true" />
+  </LinearLayout>
+  <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+    <LinearLayout android:layout_width="0dp" android:layout_height="0dp" android:orientation="vertical" app:layout_constraintWidth_max="760dp" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" app:layout_constraintBottom_toBottomOf="parent">
+      <FrameLayout android:id="@+id/transfer_rows_frame" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/transfer_rows" android:layout_width="match_parent" android:layout_height="match_parent" android:scrollbars="vertical" android:clipToPadding="false" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingBottom="8dp" />
+      </FrameLayout>
+      <LinearLayout android:id="@+id/transfer_bar" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="8dp" android:paddingBottom="8dp">
+        <TextView style="@style/E.Purl.Text.Label" android:id="@+id/transfer_selected" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:accessibilityLiveRegion="polite" />
+        <LinearLayout android:id="@+id/transfer_actions" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_horizontal" android:baselineAligned="false">
+          <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button" android:id="@+id/transfer_apply" android:gravity="center" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/transfer_import_short" android:layout_marginEnd="8dp" />
+          <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Outlined" android:id="@+id/transfer_cancel" android:gravity="center" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/transfer_cancel" />
+        </LinearLayout>
+      </LinearLayout>
+    </LinearLayout>
+  </androidx.constraintlayout.widget.ConstraintLayout>
+</LinearLayout>

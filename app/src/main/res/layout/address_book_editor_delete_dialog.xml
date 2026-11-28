@@ -1,13 +1,13 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Editor Delete confirmation (B screen_addressbook_delete): red trash mark, centred question naming the saved record, consequence,
-     the saved (original) URL that will be deleted, full-width Delete and Cancel. A short screen at large text scrolls it. -->
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none">
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/b_bg_dialog" android:paddingTop="24dp" android:paddingBottom="16dp" android:paddingStart="24dp" android:paddingEnd="24dp">
-<ImageView android:layout_width="28dp" android:layout_height="28dp" android:layout_gravity="center_horizontal" android:layout_marginBottom="12dp" android:src="@drawable/b_ic_delete" app:tint="@color/b_error" android:importantForAccessibility="no" />
-<TextView style="@style/B.Text.Headline" android:id="@+id/editor_delete_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:accessibilityHeading="true" android:hyphenationFrequency="normal" />
-<TextView style="@style/B.Text.Body" android:id="@+id/editor_delete_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/editor_delete_body_clear" />
-<TextView style="@style/B.Text.MonoSmall" android:id="@+id/editor_delete_url" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textDirection="ltr" android:textAlignment="viewStart" />
-<com.google.android.material.button.MaterialButton style="@style/B.Btn.Danger" android:id="@+id/address_remove_yes" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/editor_delete_confirm" />
-<com.google.android.material.button.MaterialButton style="@style/B.Btn.Text" android:id="@+id/address_remove_no" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/editor_delete_cancel" />
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/b_bg_dialog" android:padding="16dp">
+<ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"><LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<TextView style="@style/B.Text.Headline" android:id="@+id/editor_delete_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/saved_ui_delete_title" android:gravity="center" android:accessibilityHeading="true"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp" android:layout_marginTop="16dp" android:background="@drawable/b_bg_round12">
+<TextView style="@style/B.Text.Body" android:id="@+id/editor_delete_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:textStyle="bold"/>
+<TextView style="@style/B.Text.Body" android:id="@+id/editor_delete_url" android:layout_width="match_parent" android:layout_height="wrap_content" android:textDirection="ltr" android:layout_marginTop="6dp"/>
+</LinearLayout><TextView style="@style/B.Text.Body" android:id="@+id/editor_delete_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/saved_ui_delete_body" android:layout_marginTop="16dp"/>
+</LinearLayout></ScrollView>
+<crypto.crab.app.purl.ui.HomeActionsLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="16dp" android:gravity="center">
+<com.google.android.material.button.MaterialButton style="@style/B.Btn.Outlined" android:id="@+id/address_remove_no" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/saved_ui_cancel"/>
+<com.google.android.material.button.MaterialButton style="@style/B.Btn.Danger" android:id="@+id/address_remove_yes" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/saved_ui_delete"/>
+</crypto.crab.app.purl.ui.HomeActionsLayout>
 </LinearLayout>
-</ScrollView>

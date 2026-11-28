@@ -1,0 +1,49 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/main" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/e_paper">
+  <LinearLayout android:id="@+id/transfer_heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="16dp" android:background="@drawable/e_bg_header">
+    <ImageButton style="@style/E.Purl.IconButton.Bar" android:id="@+id/transfer_back" android:src="@drawable/e_ic_chevron_left" android:contentDescription="@string/back" />
+    <TextView style="@style/E.Purl.Text.BarTitle" android:id="@+id/transfer_title_text" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/saved_ui_transfer" android:accessibilityHeading="true" />
+  </LinearLayout>
+  <ScrollView android:id="@+id/transfer_scroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
+    <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+      <LinearLayout android:id="@id/saved_transfer_content" android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp" app:layout_constraintWidth_max="640dp" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintVertical_bias="0">
+        <LinearLayout android:id="@id/saved_transfer_message" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:accessibilityLiveRegion="polite" />
+        <ProgressBar android:id="@+id/transfer_progress" android:layout_width="32dp" android:layout_height="32dp" android:layout_gravity="center_horizontal" android:layout_marginTop="16dp" android:visibility="gone" />
+        <LinearLayout android:id="@id/saved_transfer_entries" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/e_bg_panel" android:padding="16dp" android:layout_marginTop="16dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+              <ImageView android:layout_width="64dp" android:layout_height="64dp" android:src="@drawable/e_saved_import_menu" android:importantForAccessibility="no" android:layout_marginEnd="14dp" />
+              <TextView style="@style/E.Purl.Text.Body" android:layout_width="0dp" android:layout_height="wrap_content" android:text="@string/saved_ui_import_title" android:textStyle="bold" android:accessibilityHeading="true" android:layout_weight="1" />
+            </LinearLayout>
+            <TextView style="@style/E.Purl.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/saved_ui_import_body" android:layout_marginTop="8dp" />
+            <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Outlined" android:id="@+id/transfer_import" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:gravity="center" android:text="@string/saved_ui_import" app:icon="@null" />
+          </LinearLayout>
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/e_bg_panel" android:padding="16dp" android:layout_marginTop="16dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+              <ImageView android:layout_width="64dp" android:layout_height="64dp" android:src="@drawable/e_saved_export_menu" android:importantForAccessibility="no" android:layout_marginEnd="14dp" />
+              <TextView style="@style/E.Purl.Text.Body" android:layout_width="0dp" android:layout_height="wrap_content" android:text="@string/saved_ui_export_title" android:textStyle="bold" android:accessibilityHeading="true" android:layout_weight="1" />
+            </LinearLayout>
+            <TextView style="@style/E.Purl.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/saved_ui_export_body" android:layout_marginTop="8dp" />
+            <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Outlined" android:id="@+id/transfer_export" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:gravity="center" android:text="@string/saved_ui_export" app:icon="@null" />
+          </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/transfer_destination_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp" android:layout_marginTop="16dp" android:background="@drawable/e_bg_panel" android:visibility="gone">
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView style="@style/E.Purl.Text.Section" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/saved_ui_file" android:fontFamily="serif" />
+            <ImageButton android:id="@id/saved_transfer_help" android:layout_width="48dp" android:layout_height="48dp" android:contentDescription="@string/saved_ui_file" android:src="@drawable/debugger_help" android:padding="15dp" android:background="@drawable/e_clean_help_background" app:tint="?attr/purlPrimary" />
+          </LinearLayout>
+          <TextView style="@style/E.Purl.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/saved_ui_all_links" android:layout_marginTop="8dp" android:layout_marginBottom="12dp" />
+          <TextView style="@style/E.Purl.Text.Body" android:id="@+id/transfer_destination_hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="purl-bookmarks.json" android:textDirection="ltr" />
+          <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button" android:id="@+id/transfer_destination" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:gravity="center" android:text="@string/saved_ui_save" app:icon="@null" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/saved_transfer_provider_warning" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" />
+      </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+  </ScrollView>
+  <LinearLayout android:id="@+id/transfer_bar" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+    <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Outlined" android:id="@+id/transfer_cancel" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:gravity="center" android:text="@string/saved_ui_cancel" app:icon="@null" />
+    <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button" android:id="@+id/transfer_done" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:gravity="center" android:text="@string/transfer_done" app:icon="@null" />
+  </LinearLayout>
+  <View android:id="@+id/transfer_apply" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
+  <androidx.recyclerview.widget.RecyclerView android:id="@+id/transfer_rows" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
+</LinearLayout>

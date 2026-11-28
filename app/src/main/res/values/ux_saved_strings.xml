@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux_saved_name_required">Name (required)</string>
+    <string name="ux_saved_url_required">URL (required)</string>
+    <string name="ux_saved_topic_optional">Topic (optional)</string>
+    <string name="ux_saved_add">Add</string>
+    <string name="ux_saved_import">Import</string>
+    <string name="ux_saved_no_topic">No topic</string>
+    <string name="ux_saved_visit">Visit</string>
+    <string name="ux_saved_copy">Copy</string>
+    <string name="ux_saved_edit_existing">Edit existing</string>
+    <string name="ux_saved_edit_existing_description">Edit the saved link with this URL</string>
+    <string name="ux_saved_transfer_notice">Readable JSON with all saved links. pURL asks for local storage; your file provider may use the internet. No saved website is opened.</string>
+    <string name="ux_saved_field_requirements">Name and URL are required. Topic is optional.</string>
+</resources>

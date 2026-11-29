@@ -1,0 +1,5 @@
+<resources>
+    <color name="library_warning_paper">#FBF5E7</color>
+    <color name="library_warning_ink_icon">#754811</color>
+    <color name="library_warning_utility_border">#997741</color>
+</resources>

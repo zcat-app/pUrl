@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_landing_guide">Importujte uložený soubor pro výběr obsahu příspěvku nebo kontrolu celé stránky.</string>
+    <string name="library_import_hint">Zkontrolujte uloženou stránku nebo vyberte příspěvek.</string>
+    <string name="library_receive_hint">Použijte soukromý kód od odesílatele.</string>
+    <string name="library_send_hint">Vyberte soubor nebo otevřete ponechanou položku.</string>
+    <string name="library_post_guide">Pomocí šipek projděte všechny záznamy. Údaje o původu jsou níže.</string>
+    <string name="library_attribution">Údaje o původu</string>
+    <string name="library_actions">Akce v knihovně</string>
+    <string name="library_post_guide_one">Zkontrolujte záznam a případné údaje o původu. Pak zvolte Ponechat nebo Zahodit.</string>
+    <string name="library_catalog_all">Zobrazit všechny ponechané položky (%1$d)</string>
+    <string name="library_catalog_one">Zobrazit 1 ponechanou položku</string>
+    <string name="library_catalog_search">Hledat v ponechaných položkách</string>
+    <string name="library_catalog_sort">Seřadit podle</string>
+    <string name="library_catalog_newest">Nejnověji ponechané</string>
+    <string name="library_catalog_oldest">Nejdříve ponechané</string>
+    <string name="library_catalog_range">%1$d–%2$d z %3$d</string>
+    <string name="library_catalog_no_match">Žádné položky neodpovídají. Zkuste hledat jinak.</string>
+    <string name="library_catalog_empty">Nejsou tu žádné ponechané položky.</string>
+    <string name="library_raw_links_guide">Výběrem odkazu zobrazíte jeho adresu a trasu.</string>
+    <string name="library_raw_links_start">Zobrazte uloženou stránku nebo v Odkazech vyberte cíl.</string>
+    <string name="library_raw_route_guide">Zkontrolujte adresu a trasu.</string>
+    <string name="library_raw_open_question">Otevřít online?</string>
+    <string name="library_raw_port_unavailable">Prohlížeč I2P povoluje porty 80 a 443. Port %1$d není dostupný.</string>
+    <string name="library_catalog_previous">Předchozí</string>
+    <string name="library_catalog_next">Další</string>
+</resources>

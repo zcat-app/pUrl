@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_landing_guide">Import a saved file to select post content or review the whole raw page.</string>
+    <string name="library_import_hint">Review a saved page or select a post.</string>
+    <string name="library_receive_hint">Use a private code from the sender.</string>
+    <string name="library_send_hint">Choose a file or review a kept item.</string>
+    <string name="library_post_guide">Use the arrows to review each record. Attribution is below.</string>
+    <string name="library_attribution">Attribution</string>
+    <string name="library_actions">Library actions</string>
+    <string name="library_post_guide_one">Review this record and any attribution, then choose Keep or Discard.</string>
+    <string name="library_catalog_all">Show all %1$d kept items</string>
+    <string name="library_catalog_one">Show 1 kept item</string>
+    <string name="library_catalog_search">Search kept items</string>
+    <string name="library_catalog_sort">Sort by</string>
+    <string name="library_catalog_newest">Newest kept first</string>
+    <string name="library_catalog_oldest">Oldest kept first</string>
+    <string name="library_catalog_range">%1$d–%2$d of %3$d</string>
+    <string name="library_catalog_no_match">No kept items match. Try a different search.</string>
+    <string name="library_catalog_empty">No kept items yet.</string>
+    <string name="library_raw_links_guide">Choose a link to review its live address and route.</string>
+    <string name="library_raw_links_start">Display the saved page, or open Links to find a destination.</string>
+    <string name="library_raw_route_guide">Check the address and route.</string>
+    <string name="library_raw_open_question">Open online?</string>
+    <string name="library_raw_port_unavailable">This I2P viewer allows ports 80 and 443. Port %1$d is unavailable.</string>
+    <string name="library_catalog_previous">Previous</string>
+    <string name="library_catalog_next">Next</string>
+</resources>

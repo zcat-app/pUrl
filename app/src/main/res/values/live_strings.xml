@@ -10,6 +10,12 @@
     <string name="live_tor_unavailable">The confirmed Tor route is unavailable. Wait for readiness and confirm again; there is no Direct fallback.</string>
     <string name="live_bytes">%1$,d bytes</string>
     <string name="live_code">Wormhole code</string>
+    <string name="live_copy_code">Copy code</string>
+    <string name="live_code_copied">Code copied</string>
+    <string name="live_code_share_guidance">Share this code privately with your intended friend. Ask them to open <b>^1</b> and enter it.</string>
+    <string name="live_code_peers_active">Both peers must stay active.</string>
+    <string name="live_code_ready_details">Session details</string>
+    <string name="live_code_copy_unconfirmed">Could not confirm the code was copied.</string>
     <string name="live_private">I will share this fresh code privately with the intended friend.</string>
     <string name="live_origin">I received this code privately from the intended sender.</string>
     <string name="live_create">Confirm and create code</string>
@@ -25,7 +31,14 @@
     <string name="live_received">Received on this device. The saved bytes and confirmation of completed storage were verified.</string>
     <string name="live_failed">The transfer did not finish successfully. Some data may have been transferred. Start again with a new code.</string>
     <string name="live_opaque">Opaque file. Not scanned. No preview, extraction, installation or library Keep.</string>
-    <string name="live_save">Save to Downloads…</string>
+    <string name="live_received_scan_title">Not scanned</string>
+    <string name="live_received_scan_risk">Malicious content may remain undetected. Validation and image conversion do not make content safe.</string>
+    <string name="live_received_opaque_scope">Opaque file. No preview, extraction, installation or library Keep.</string>
+    <string name="live_copy_cancelled">Copy cancelled</string>
+    <string name="live_copy_cancelled_detail">The file is still here. A partial copy may be in the chosen folder.</string>
+    <string name="live_save">Save a copy…</string>
+    <string name="live_save_folder_hint">Choose a folder for a new copy.</string>
+    <string name="live_save_folder_guide">Use “Save a copy…” to choose a folder for the copy.</string>
     <string name="live_saved">The new external copy was written and closed successfully.</string>
     <string name="live_export_warning">Not scanned. Another application may process malicious content if you later open the copy. Choose a folder for a new generated file; existing files will not be overwritten. A failed or cancelled copy may leave a partial external file.</string>
     <string name="live_start_tor">Start Tor</string>
@@ -34,5 +47,6 @@
     <string name="live_refused">Received locally, but content admission was refused. No preview or Keep was allowed.</string>
     <string name="live_tor_ready">Tor is ready. Confirm to start a fresh live session.</string>
     <string name="live_tor_wait">Tor is preparing. No live session starts until you confirm.</string>
+    <string name="live_protocol_name" translatable="false">Magic Wormhole</string>
     <string name="live_subtitle">Magic Wormhole · both peers active</string>
 </resources>

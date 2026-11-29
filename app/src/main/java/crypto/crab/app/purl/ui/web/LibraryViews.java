@@ -54,6 +54,19 @@ final class LibraryViews {
         view.setContentDescription(shown.indexOf(DisplayBreaks.ZWSP) >= 0 || shown.indexOf(DisplayBreaks.WJ) >= 0 ? original : null);
     }
 
+    static void closeGlyph(Context context, Button button) {
+        final Drawable cross = context.getDrawable(icon(context, R.drawable.b_ic_close, R.drawable.e_ic_close)).mutate();
+        final int size = dp(context, 18);
+        cross.setBounds(0, 0, size, size);
+        cross.setTint(button.getCurrentTextColor());
+        final CharSequence name = context.getText(R.string.close);
+        final var label = new SpannableStringBuilder("\uFFFC ").append(name);
+        label.setSpan(new android.text.style.ImageSpan(cross, android.text.style.DynamicDrawableSpan.ALIGN_BASELINE),
+                0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        button.setText(label);
+        button.setContentDescription(name);
+    }
+
     /** Skin icon: Zorro has its own glyph set; a missing counterpart falls back to the named Zorro equivalent. */
     @DrawableRes static int icon(Context c, int clear, int zorro) { return zorro(c) ? zorro : clear; }
 
@@ -109,7 +122,7 @@ final class LibraryViews {
         image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         row.addView(image, new LinearLayout.LayoutParams(dp(c, 24), dp(c, 24)));
         final var text = new TextView(c);
-        display(text, body);
+        if(body instanceof Spanned)text.setText(body);else display(text,body);
         text.setTextSize(15);
         text.setTextColor(onTone(c, warn));
         text.setSaveEnabled(false);
@@ -119,57 +132,50 @@ final class LibraryViews {
         return row;
     }
 
-    /** Not-scanned note with a "Limits" disclosure that reveals the complete private-content notice. */
-    static LinearLayout limitsNote(Context c, CharSequence notScanned, CharSequence limits, boolean open, Runnable toggled) {
-        final var note = note(c, icon(c, R.drawable.b_ic_shield, R.drawable.e_ic_lock), notScanned, true);
-        note.setOrientation(LinearLayout.VERTICAL);
-        final var first = (TextView) note.getChildAt(1);
-        final var icon = (ImageView) note.getChildAt(0);
-        note.removeAllViews();
-        final var head = new LinearLayout(c);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.addView(icon, new LinearLayout.LayoutParams(dp(c, 24), dp(c, 24)));
-        final var lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        lp.setMarginStart(dp(c, 12));
-        head.addView(first, lp);
-        note.addView(head);
-        final var toggle = new TextView(c);
-        toggle.setId(R.id.library_limits);
-        toggle.setText(R.string.library_limits);
-        toggle.setTextSize(15);
-        toggle.setTypeface(toggle.getTypeface(), Typeface.BOLD);
-        toggle.setTextColor(onTone(c, true));
-        toggle.setGravity(Gravity.CENTER_VERTICAL);
-        toggle.setMinHeight(dp(c, 48));
-        toggle.setPadding(dp(c, 36), 0, dp(c, 8), 0);
-        toggle.setCompoundDrawablePadding(dp(c, 6));
-        toggle.setClickable(true);
-        toggle.setFocusable(true);
-        final var detail = new TextView(c);
-        display(detail, limits);
-        detail.setTextSize(15);
-        detail.setTextColor(onTone(c, true));
-        detail.setPadding(dp(c, 36), 0, 0, dp(c, 4));
-        detail.setSaveEnabled(false);
-        final Runnable sync = new Runnable() {
-            boolean shown = open;
-            @Override public void run() {
-                detail.setVisibility(shown ? View.VISIBLE : View.GONE);
-                final Drawable chevron = c.getDrawable(icon(c, R.drawable.b_ic_expand_more, shown ? R.drawable.e_ic_expand_less : R.drawable.e_ic_expand_more));
-                final Drawable resolved = zorro(c) || !shown ? chevron : c.getDrawable(R.drawable.b_ic_expand_less);
-                resolved.mutate().setTint(onTone(c, true));
-                toggle.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, resolved, null);
-                toggle.setStateDescription(c.getString(shown ? R.string.design_disclosure_expanded : R.string.design_disclosure_collapsed));
-            }
-            { toggle.setOnClickListener(v -> { shown = !shown; run(); toggled.run(); }); }
-        };
-        sync.run();
-        note.addView(toggle);
-        note.addView(detail);
-        return note;
+    /** Illustrated caution or error for an opaque file already received on this device. */
+    static View receivedSpeech(Context context, TextView message, boolean error) {
+        return illustratedSpeech(context,message,error,false);
+    }
+    static View warningHeading(Context context,TextView heading){
+        if(context.getResources().getConfiguration().fontScale<1.5f)
+            return illustratedSpeech(context,heading,false,true);
+        final var column=new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setGravity(Gravity.CENTER_HORIZONTAL);
+        final var portrait=new ImageView(context);
+        portrait.setImageResource(R.drawable.settings_zorro_warning);
+        portrait.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        portrait.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        column.addView(portrait,new LinearLayout.LayoutParams(dp(context,60),dp(context,60)));
+        heading.setBackgroundResource(R.drawable.e_bg_bubble_limit_top);
+        heading.setTextColor(context.getColor(R.color.e_on_bubble));
+        heading.setGravity(Gravity.CENTER);
+        heading.setPadding(dp(context,12),dp(context,15),dp(context,12),dp(context,10));
+        column.addView(heading,match(context,8));
+        return column;
+    }
+    private static View illustratedSpeech(Context context,TextView message,boolean error,boolean heading){
+        final var row = new crypto.crab.app.purl.ui.ResponsiveIllustrationRow(context,
+                error ? R.drawable.e_bg_bubble_stop_top : R.drawable.e_bg_bubble_limit_top, heading);
+        row.setLayoutParams(match(context, 8));
+        row.setBaselineAligned(false);
+        final var portrait = new ImageView(context);
+        portrait.setImageResource(error ? R.drawable.e_mascot_stop : R.drawable.settings_zorro_warning);
+        if (error) portrait.setBackgroundResource(R.drawable.e_deco_spot_stop);
+        portrait.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        portrait.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        final var portraitPosition = new LinearLayout.LayoutParams(dp(context, heading?60:56), dp(context, heading?60:56));
+        portraitPosition.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        portraitPosition.topMargin = dp(context, 6);
+        row.addView(portrait, portraitPosition);
+        message.setTextColor(context.getColor(R.color.e_on_bubble));
+        message.setLineSpacing(0, 1.12f);
+        message.setBackgroundResource(error ? R.drawable.e_bg_bubble_stop : R.drawable.e_bg_bubble_limit);
+        message.setPaddingRelative(dp(context, 24), dp(context, 20), dp(context, 14), dp(context, 12));
+        row.addView(message, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        return row;
     }
 
-    /** Pending-decision / metadata card; the warm outline marks that a decision is still required. */
     static LinearLayout card(Context c, boolean decision) {
         final var card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);

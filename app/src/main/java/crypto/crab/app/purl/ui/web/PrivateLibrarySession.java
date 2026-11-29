@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit;
  * No Activity/provider URI enters saved state; a blocked original job admits no replacement. */
 final class PrivateLibrarySession {
     enum State { OPENING, LIBRARY, CHOICE, SELECT, POST, RAW, WORKING, CLOSING, UNAVAILABLE, LIVE, OPAQUE }
-    enum Notice { NONE, CANCELLED, FORMAT, SOURCE, LIMIT, PROVIDER, STORAGE, CAPABILITY, CLEANUP, FILE_LIMIT }
+    enum Notice { NONE, CANCELLED, COPY_CANCELLED, FORMAT, SOURCE, LIMIT, PROVIDER, STORAGE, CAPABILITY, CLEANUP, FILE_LIMIT }
     private static final class SourceUnavailable extends IOException {SourceUnavailable(IOException cause){super("Saved source unavailable",cause);}}
     private static final class ProjectionCleanupFailure extends IOException {ProjectionCleanupFailure(Exception cause){super("Source label memory retirement unproved",cause);}}
     private static final class ProviderUnavailable extends IOException {ProviderUnavailable(Exception cause){super("Saved provider unavailable",cause);}}
@@ -79,7 +79,10 @@ final class PrivateLibrarySession {
     private long localFileId,savedFileId;
     boolean localFile(){return item!=null && item.kind()==OwnedLibraryClient.Kind.OPAQUE && item.id()==localFileId;}
     boolean opaqueSaved(){return item!=null && item.kind()==OwnedLibraryClient.Kind.OPAQUE && item.id()==savedFileId;}
-    String liveCode="",liveOffer="",liveFileName="shared-file.bin";
+    boolean liveCodeDetailsExpanded;
+    volatile String liveCode="";
+    private volatile boolean liveSendCodeWithdrawn;
+    String liveOffer="",liveFileName="shared-file.bin";
     boolean liveFileOnly;
     int liveLimitMiB=crypto.crab.app.purl.live.LiveFilePolicy.RECOMMENDED_MIB;
     boolean liveLimitAvailable=true;
@@ -95,7 +98,8 @@ final class PrivateLibrarySession {
         });
     }
     private boolean importedForSend;
-    long liveProgress,liveTotal,liveDeadline,liveAbsoluteDeadline;
+    volatile long liveProgress;
+    long liveTotal,liveDeadline,liveAbsoluteDeadline;
     enum LiveEnd { NONE, ACK, DECLINED, CANCELLED, EXPIRED, ROUTE_LOST, REFUSED, FAILED }
     LiveEnd liveEnd=LiveEnd.NONE;
     volatile boolean liveOfferDecided;
@@ -127,6 +131,46 @@ final class PrivateLibrarySession {
         });
     }
     boolean committing(){return commit;}
+    enum WarningScope { LIBRARY, CONTENT, RECEIVED, SEND_SETUP, ACTIVE_TRANSFER, TRANSFER_RESULT, REVIEW_SEND, REVIEW_RECEIVE, OFFER }
+    private final java.util.EnumMap<WarningScope,java.util.Set<Integer>> dismissedWarnings=new java.util.EnumMap<>(WarningScope.class);
+    private long warningGeneration=Long.MIN_VALUE;
+    private long warningSendItem=Long.MIN_VALUE;
+    private final java.util.Set<Integer> dismissedSendReviewWarnings=new java.util.HashSet<>();
+    boolean offerDetailsOpen=true;
+    boolean transferSettingsOpen;
+
+    void syncWarnings(){
+        requireMain();
+        final long selection=item==null?Long.MIN_VALUE:item.id();
+        if(warningSendItem!=selection){
+            warningSendItem=selection;
+            dismissedSendReviewWarnings.clear();
+        }
+        if(warningGeneration!=generation){
+            warningGeneration=generation;
+            dismissedWarnings.clear();
+            offerDetailsOpen=true;
+        }
+    }
+
+    boolean warningDismissed(WarningScope scope,int title){
+        syncWarnings();
+        return scope==WarningScope.REVIEW_SEND?dismissedSendReviewWarnings.contains(title):
+            dismissedWarnings.getOrDefault(scope,java.util.Set.of()).contains(title);
+    }
+
+    void dismissWarning(WarningScope scope,int title){
+        syncWarnings();
+        if(scope==WarningScope.REVIEW_SEND)dismissedSendReviewWarnings.add(title);
+        else dismissedWarnings.computeIfAbsent(scope,key->new java.util.HashSet<>()).add(title);
+    }
+
+    void updateReceiveCode(String value){
+        requireMain();
+        if(!liveCode.equals(value))dismissedWarnings.remove(WarningScope.REVIEW_RECEIVE);
+        liveCode=value;
+    }
+
     long actionGeneration(){return generation;}
     void rendererRetirementFailed(){requireMain();generation++;state=State.UNAVAILABLE;notice=Notice.CLEANUP;}
     boolean cancelling(){return cancelled;}
@@ -144,6 +188,9 @@ final class PrivateLibrarySession {
     private interface Work {void run(long token) throws Exception;}
     private void start(State fallback,Work work){start(fallback,true,work);}
     private void start(State fallback,boolean retireImage,Work work) {
+        start(fallback,retireImage,Notice.CANCELLED,work);
+    }
+    private void start(State fallback,boolean retireImage,Notice cancellation,Work work) {
         requireMain();if(busy || closing || state==State.UNAVAILABLE)return;
         cancelled=false;busy=true;notice=Notice.NONE;state=State.WORKING;final long token=++generation;
         // Native Activity synchronously detaches all old private Views before a worker can release them.
@@ -160,7 +207,7 @@ final class PrivateLibrarySession {
                 if(failure instanceof FileTooLarge tooLarge){fileLimitNoticeMiB=tooLarge.limitMiB;result=Notice.FILE_LIMIT;}
                 if(failure instanceof OwnedLibraryClient.Refused r && r.code==OwnedLibraryClient.FORMAT_REFUSED)result=Notice.SOURCE;
                 if(failure instanceof ProviderUnavailable)result=Notice.PROVIDER;
-                if(cancelled)result=Notice.CANCELLED;
+                if(cancelled)result=cancellation;
                 if(next==State.SELECT && draft==null)next=State.CHOICE;
                 if(failure instanceof Error || failure instanceof ProjectionCleanupFailure || client==null || !client.isAlive()
                         || client.status()!=null && client.status().recoveryBlocked())next=State.UNAVAILABLE;
@@ -168,6 +215,7 @@ final class PrivateLibrarySession {
                 provider=null;commit=false;Thread.interrupted();
                 if(closing){cleanupAndClose();return;}
                 if(cancelled && !projectionCleanupFailed) {
+                    result=cancellation;
                     try{if(fallback==State.OPAQUE){next=State.OPAQUE;savedFileId=0;}else{clearPending();refresh();next=State.LIBRARY;}}
                     catch(Exception failure){next=State.UNAVAILABLE;result=Notice.CLEANUP;}
                 }
@@ -541,11 +589,36 @@ final class PrivateLibrarySession {
     void openLive(boolean receive) {
         requireMain();
         if(busy || closing || receive && state!=State.LIBRARY || !receive && !(state==State.POST || state==State.RAW || state==State.OPAQUE) || !receive && state!=State.OPAQUE && review==null)return;
+        dismissedWarnings.remove(WarningScope.SEND_SETUP);
+        dismissedWarnings.remove(WarningScope.REVIEW_RECEIVE);
+        liveCodeDetailsExpanded=false;
+        transferSettingsOpen=false;
         liveReturn=state;liveEnd=LiveEnd.NONE;liveOfferDecided=false;liveReceive=receive;liveCode="";liveOffer="";liveProgress=0;liveTotal=receive?0:item.length();
         liveDone=liveAcknowledged=liveRunning=liveConsent=liveRouteUnavailable=false;liveTor=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseTor(context);notice=Notice.NONE;
         try{liveServers=crypto.crab.app.purl.utils.SharedPreferencesUtils.getSharingServerConfig(context);state=State.LIVE;}
         catch(Exception failure){notice=Notice.STORAGE;}
         notifyUi();
+    }
+    String shareableSendCode() {
+        requireMain();
+        final String code=liveCode;
+        return state==State.LIVE && liveRunning && !liveReceive && !liveDone && !liveCancel && !closing
+                && !liveTransportRetired && !liveSendCodeWithdrawn && liveProgress==0
+                && liveAbsoluteDeadline>android.os.SystemClock.elapsedRealtime()
+                && (!liveTor || liveReady!=null && liveReady.isCurrent())
+                ?code:"";
+    }
+    private void observeSenderCode(OwnedLibraryClient.LiveFacts facts,long token) {
+        if(facts.outcome()!=0 || facts.fenced() || facts.retired() || facts.received()!=0){
+            // Sharing authority ends with the terminal observation. Retirement still owns the drain.
+            liveSendCodeWithdrawn=true;
+            liveCode="";
+        }
+        if(!facts.code().isEmpty()){
+            liveAbsoluteDeadline=facts.deadline();
+            if(!liveSendCodeWithdrawn && !liveCancel && !closing)liveCode=facts.code();
+            main.post(()->scheduleLiveExpiry(token));
+        }
     }
     void decideLive(int decision) {
         requireMain();if(!liveRunning || liveOffer.isEmpty() || liveOfferDecided || (decision!=2 && decision!=3))return;
@@ -570,6 +643,7 @@ final class PrivateLibrarySession {
         final long maximum=fileMaximum();
         final String code=liveCode;final boolean receive=liveReceive,tor=liveTor,fileOnly=liveFileOnly;final String offered=liveFileName;final var file=!receive && item!=null && item.kind()==OwnedLibraryClient.Kind.OPAQUE?item:null;
         final var servers=liveServers;final var exact=receive?null:review;
+        liveSendCodeWithdrawn=false;
         liveRunning=true;liveCancel=liveTransportRetired=false;liveDecision.set(0);cancelled=false;busy=true;notice=Notice.NONE;
         liveDeadline=liveAbsoluteDeadline=receive?android.os.SystemClock.elapsedRealtime()+(fileOnly?crypto.crab.app.purl.live.LiveFilePolicy.MAX_SESSION_MS:300000):0;
         final long token=++generation;if(receive)scheduleLiveExpiry(token);notifyUi();
@@ -591,7 +665,7 @@ final class PrivateLibrarySession {
                     if(tor && liveReady!=null && !liveReady.isCurrent()){liveEnd=LiveEnd.ROUTE_LOST;liveCancel=true;}
                     final int action=nextLiveAction();
                     final var facts=client.liveControl(action,"");
-                    if(!facts.code().isEmpty()){liveCode=facts.code();liveAbsoluteDeadline=facts.deadline();main.post(()->scheduleLiveExpiry(token));}
+                    if(!receive)observeSenderCode(facts,token);
                     if(facts.deadline()>0)liveDeadline=facts.deadline();
                     if(!liveOfferDecided)liveOffer=facts.name();
                     if(receive && !facts.name().isEmpty())liveFileName=crypto.crab.app.purl.live.LiveFilePolicy.offeredName(facts.name());
@@ -620,8 +694,9 @@ final class PrivateLibrarySession {
                     final long now=android.os.SystemClock.elapsedRealtime();
                     if(!started && now>=setupDeadline || liveAbsoluteDeadline>0 && now>=liveAbsoluteDeadline){liveEnd=LiveEnd.EXPIRED;liveCancel=true;}
                     if(!started && facts.prepared() && !liveCancel) {
-                        client.startLive(receive?code:"",receive?liveAbsoluteDeadline:0);started=true;
-
+                        final var startedFacts=client.startLive(receive?code:"",receive?liveAbsoluteDeadline:0);
+                        if(!receive)observeSenderCode(startedFacts,token);
+                        started=true;
                     }
                     main.post(()->{if(!closing)notifyUi();});
                     Thread.sleep(4000);
@@ -676,7 +751,7 @@ final class PrivateLibrarySession {
     void exportOpaque(Uri tree) {
         if(state!=State.OPAQUE || item==null || item.kind()!=OwnedLibraryClient.Kind.OPAQUE || busy || tree==null)return;
         final var exact=item;savedFileId=0;
-        start(State.OPAQUE,false,token->{
+        start(State.OPAQUE,false,Notice.COPY_CANCELLED,token->{
             final var memory=client.reserveMemory(128*1024);
             try {
                 final var operation=new ArchiveTransferWorker.Operation();provider=operation;

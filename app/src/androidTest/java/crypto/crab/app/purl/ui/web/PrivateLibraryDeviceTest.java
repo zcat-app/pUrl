@@ -26,7 +26,9 @@ import static org.junit.Assert.*;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
 import static org.hamcrest.Matchers.allOf;
@@ -78,6 +80,21 @@ public class PrivateLibraryDeviceTest {
     }
     private static void tap(ActivityScenario<PrivateLibraryActivity> scenario,int position,int id,Object tag) throws Exception {
         row(scenario,position,id,tag);onView(allOf(withId(id),withTagValue(is(tag)))).perform(click());
+    }
+    private static void openCatalogItem(ActivityScenario<PrivateLibraryActivity> scenario,long id) throws Exception {
+        tap(scenario,0,R.id.library_kept_card);
+        onView(withId(R.id.library_catalog_search)).inRoot(isDialog()).perform(replaceText(Long.toString(id)));
+        onView(allOf(withId(R.id.library_item),withTagValue(is(id)))).inRoot(isDialog()).perform(scrollTo(),click());
+    }
+    private static String visibleText(View view) {
+        if (view instanceof TextView text) return text.getText().toString();
+        final var joined=new StringBuilder();
+        if (view instanceof ViewGroup group)
+            for (int i=0;i<group.getChildCount();i++) joined.append(visibleText(group.getChildAt(i))).append('\n');
+        return joined.toString();
+    }
+    private static androidx.appcompat.app.AlertDialog activeDialog(PrivateLibraryActivity activity) {
+        return (androidx.appcompat.app.AlertDialog)field(activity,"confirmation");
     }
     private void importFixture(ActivityScenario<PrivateLibraryActivity> scenario,String path) throws Exception {
         // The actual picker intent is intercepted; its one original activity result uses the
@@ -156,11 +173,11 @@ public class PrivateLibraryDeviceTest {
                 assertEquals(3,(int)read(screen,a->owner(a).description.records().size()));assertEquals("Edited Ω\ncomplete text",read(screen,a->owner(a).description.records().get(0).text()));
                 assertEquals("Alpha",read(screen,a->owner(a).description.records().get(1).text()));
                 assertEquals("https://example.invalid/unverified",read(screen,a->owner(a).description.source()));
-                row(screen,1,R.id.library_record,null);assertEquals("Edited Ω\ncomplete text",read(screen,a->((TextView)a.findViewById(R.id.library_record)).getText().toString()));
-                tap(screen,2,R.id.library_next);state(screen,PrivateLibrarySession.State.POST);
-                row(screen,1,R.id.library_record,null);assertEquals("Alpha",read(screen,a->((TextView)a.findViewById(R.id.library_record)).getText().toString()));
-                tap(screen,2,R.id.library_next);state(screen,PrivateLibrarySession.State.POST);
-                row(screen,1,R.id.library_image,null);
+                row(screen,0,R.id.library_record,null);assertEquals("Edited Ω\ncomplete text",read(screen,a->((TextView)a.findViewById(R.id.library_record)).getText().toString()));
+                tap(screen,0,R.id.library_next);state(screen,PrivateLibrarySession.State.POST);
+                row(screen,0,R.id.library_record,null);assertEquals("Alpha",read(screen,a->((TextView)a.findViewById(R.id.library_record)).getText().toString()));
+                tap(screen,0,R.id.library_next);state(screen,PrivateLibrarySession.State.POST);
+                row(screen,0,R.id.library_image,null);
                 BoundedActivityAction.onActivity(screen,a->{final var image=(ImageView)a.findViewById(R.id.library_image);assertNotNull(image.getDrawable());final var bitmap=owner(a).picture.bitmap;assertEquals(android.graphics.Color.RED,bitmap.getPixel(0,0));assertEquals(android.graphics.Color.WHITE,bitmap.getPixel(1,1));});
                 final var decision=read(screen,a->owner(a).review.id());final long identity=read(screen,a->owner(a).item.id());
                 screen.recreate();state(screen,PrivateLibrarySession.State.POST);assertEquals(decision,read(screen,a->owner(a).review.id()));assertEquals(1,provider("status").getInt("opened"));
@@ -202,7 +219,7 @@ public class PrivateLibraryDeviceTest {
                 try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
                     final long saved=identity;
                     final int position=read(screen,a->{for(int i=0;i<owner(a).items.size();i++)if(owner(a).items.get(i).id()==saved)return i+1;return -1;});assertTrue(position>0);
-                    tap(screen,position,R.id.library_item,saved);state(screen,PrivateLibrarySession.State.POST);assertOrientedPixels(screen,reference,orientation);
+                    openCatalogItem(screen,saved);state(screen,PrivateLibrarySession.State.POST);assertOrientedPixels(screen,reference,orientation);
                     tap(screen,0,R.id.library_delete);onView(withId(android.R.id.button1)).perform(click());state(screen,PrivateLibrarySession.State.LIBRARY);identity=0;
                 }
                 await(()->!hasOwner(),"Reopened oriented image owner retired");
@@ -213,7 +230,7 @@ public class PrivateLibraryDeviceTest {
         }
     }
     private static void assertOrientedPixels(ActivityScenario<PrivateLibraryActivity> screen,android.graphics.Bitmap reference,int orientation) throws Exception {
-        row(screen,1,R.id.library_image,null);
+        row(screen,0,R.id.library_image,null);
         BoundedActivityAction.onActivity(screen,a->{
             final var bitmap=owner(a).picture.bitmap;assertEquals(8,bitmap.getWidth());assertEquals(16,bitmap.getHeight());
             assertEquals(1,owner(a).description.records().size());
@@ -247,7 +264,7 @@ public class PrivateLibraryDeviceTest {
             try(final var second=launch();final var finish=BoundedActivityAction.finishBeforeClose(second)){
                 final long saved=identity;final var before=oldReview;
                 final int position=read(second,a->{for(int i=0;i<owner(a).items.size();i++)if(owner(a).items.get(i).id()==saved)return i+1;return -1;});assertTrue(position>0);
-                tap(second,position,R.id.library_item,saved);state(second,PrivateLibrarySession.State.POST);
+                openCatalogItem(second,saved);state(second,PrivateLibrarySession.State.POST);
                 assertTrue(read(second,a->owner(a).kept));assertEquals(saved,(long)read(second,a->owner(a).item.id()));assertNotEquals(before,read(second,a->owner(a).review.id()));
                 assertEquals("Alpha",read(second,a->owner(a).description.records().get(0).text()));assertEquals(1,provider("status").getInt("opened"));
                 tap(second,0,R.id.library_delete);
@@ -312,14 +329,16 @@ public class PrivateLibraryDeviceTest {
                     originalOwner=read(screen,PrivateLibraryDeviceTest::owner);originalMemory=field(originalOwner,"sourceMetadata");assertNotNull(originalMemory);
                     assertEquals(language,read(screen,a->a.getResources().getConfiguration().getLocales().get(0).getLanguage()));
                     final var originalLabels=read(screen,a->owner(a).sourceRows);
+                    tap(screen,0,R.id.library_kept_card);
                     for(final var exact:own.values()) {
-                        final int position=read(screen,a->{for(int i=0;i<owner(a).items.size();i++)if(owner(a).items.get(i).id()==exact.id())return i+1;return -1;});assertTrue(position>0);
-                        row(screen,position,R.id.library_item,exact.id());
+                        onView(withId(R.id.library_catalog_search)).inRoot(isDialog()).perform(replaceText(Long.toString(exact.id())));
                         BoundedActivityAction.onActivity(screen,a->{
-                            final var displayed=owner(a).items.get(position-1);
+                            final var displayed=owner(a).items.stream().filter(item->item.id()==exact.id()).findFirst().orElseThrow();
                             assertEquals(exact.length(),displayed.length());assertArrayEquals(exact.digest(),displayed.digest());
                             final var kind=categories.get(exact.id());assertEquals(kind,LibrarySourceProjection.source(owner(a).sourceRows,displayed));
-                            final String label=((TextView)find(a.findViewById(R.id.library_rows),R.id.library_item,exact.id())).getText().toString();
+                            final var row=find(activeDialog(a).getWindow().getDecorView(),R.id.library_item,exact.id());
+                            assertNotNull(row);
+                            final String label=visibleText(row);
                             assertTrue(label.contains(a.getString(R.string.destination_offline_snapshot)));
                             assertTrue(label.contains(crypto.crab.app.purl.utils.DestinationLabels.savedSource(a,kind)));
                             assertFalse(label.contains(a.getString(R.string.destination_source_unavailable)));
@@ -327,6 +346,7 @@ public class PrivateLibraryDeviceTest {
                         // This helper posts its own bounded main-thread observation.
                         assertNull(i2pPreparation());
                     }
+                    onView(withId(R.id.library_catalog_close)).inRoot(isDialog()).perform(click());
                     screen.recreate();state(screen,PrivateLibrarySession.State.LIBRARY);
                     assertSame(originalOwner,read(screen,PrivateLibraryDeviceTest::owner));assertSame(originalMemory,field(originalOwner,"sourceMetadata"));
                     BoundedActivityAction.onActivity(screen,a->owner(a).reload());state(screen,PrivateLibrarySession.State.LIBRARY);
@@ -395,7 +415,7 @@ public class PrivateLibraryDeviceTest {
                 tap(screen,3,R.id.library_add_image,1);assertEquals(1,(int)read(screen,a->owner(a).draft.count()));
                 tap(screen,0,R.id.library_prepare);state(screen,PrivateLibrarySession.State.POST);
                 assertEquals(1,(int)read(screen,a->owner(a).description.records().size()));
-                row(screen,1,R.id.library_image,null);
+                row(screen,0,R.id.library_image,null);
                 BoundedActivityAction.onActivity(screen,a->{final var bitmap=owner(a).picture.bitmap;assertEquals(2000,bitmap.getWidth());assertEquals(2000,bitmap.getHeight());assertEquals(android.graphics.Color.RED,bitmap.getPixel(0,0));assertEquals(android.graphics.Color.RED,bitmap.getPixel(1999,1999));});
             } finally {cleanOwnDecision(screen);}
         }
@@ -442,14 +462,18 @@ public class PrivateLibraryDeviceTest {
                 await(()->read(screen,a->owner(a).rawReady),"Original raw local display ready");final var page=read(screen,a->owner(a).raw);
                 final var controller=crypto.crab.app.purl.tor.TorController.get(context);final long generation=controller.snapshot().generation;
                 tap(screen,0,R.id.archive_links);onView(withId(android.R.id.text1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
-                assertNull(wire.get());onView(withId(android.R.id.button2)).perform(click());assertNull(wire.get());assertTrue(page.hasRenderer());assertEquals(generation,controller.snapshot().generation);
+                assertNull(wire.get());
+                onView(allOf(withId(android.R.id.button2),isDisplayed())).inRoot(isDialog()).perform(click());
+                if(read(screen,a->!LibraryViews.zorro(a)))onView(withId(R.id.library_raw_links_close)).perform(click());
+                assertNull(wire.get());assertTrue(page.hasRenderer());assertEquals(generation,controller.snapshot().generation);
                 // Changing the global setting cannot change the local session's frozen Direct choice.
                 assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseTor(context,true));
                 tap(screen,0,R.id.archive_links);onView(withId(android.R.id.text1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
                 BoundedActivityAction.onActivity(screen,a->{
                     final var links=(ArchiveLinksController)field(a,"rawLinks");final var dialog=(androidx.appcompat.app.AlertDialog)field(links,"dialog");
-                    assertEquals(a.getString(R.string.archive_online_confirmation,"https://purl.invalid/fixture",a.getString(R.string.archive_route_direct)),((TextView)dialog.findViewById(android.R.id.message)).getText().toString());
-                    final var yes=dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);assertTrue(yes.performClick());yes.performClick();
+                    final View consent=rawConsentScope(dialog);
+                    assertEquals(a.getString(R.string.archive_online_confirmation,"https://purl.invalid/fixture",a.getString(R.string.archive_route_direct)),((TextView)consent.findViewById(android.R.id.message)).getText().toString());
+                    final View yes=consent.findViewById(android.R.id.button1);assertTrue(yes.performClick());yes.performClick();
                 });
                 child=(WebActivity)instrumentation.waitForMonitorWithTimeout(monitor,10000);assertNotNull("Separate real child Activity",child);
                 await(()->wire.get()!=null,"Confirmed child GET reached controlled adapter");assertFalse(page.hasRenderer());
@@ -539,13 +563,24 @@ public class PrivateLibraryDeviceTest {
         tap(screen,0,R.id.archive_links);
         BoundedActivityAction.onActivity(screen,a->{
             final var links=(ArchiveLinksController)field(a,"rawLinks");final var list=(androidx.appcompat.app.AlertDialog)field(links,"dialog");
-            assertEquals(1,list.getListView().getCount());assertTrue(list.getListView().getAdapter().getItem(0).toString().contains(a.getString(R.string.destination_eepsite)));
-            assertTrue(list.getListView().performItemClick(list.getListView().getChildAt(0),0,list.getListView().getAdapter().getItemId(0)));
-            final var dialog=(androidx.appcompat.app.AlertDialog)field(links,"dialog");
-            assertEquals(a.getString(R.string.archive_i2p_confirmation,"http://demo.i2p/a?q=1#saved",a.getString(R.string.i2p_visit_start),a.getString(R.string.load_page)),
-                    ((TextView)dialog.findViewById(android.R.id.message)).getText().toString());
-            assertTrue(dialog.getButton(positive?android.content.DialogInterface.BUTTON_POSITIVE:android.content.DialogInterface.BUTTON_NEGATIVE).performClick());
+            final android.widget.ListView rows=list.findViewById(R.id.library_raw_links_list);
+            assertEquals(1,rows.getCount()-rows.getHeaderViewsCount()-rows.getFooterViewsCount());
         });
+        onView(withId(android.R.id.text1)).inRoot(isDialog()).perform(click());
+        BoundedActivityAction.onActivity(screen,a->{
+            final var links=(ArchiveLinksController)field(a,"rawLinks");final var dialog=(androidx.appcompat.app.AlertDialog)field(links,"dialog");
+            final View consent=rawConsentScope(dialog);
+            assertEquals(a.getString(R.string.archive_i2p_confirmation,"http://demo.i2p/a?q=1#saved",a.getString(R.string.i2p_visit_start),a.getString(R.string.load_page)),
+                    ((TextView)consent.findViewById(android.R.id.message)).getText().toString());
+            final View action=consent.findViewById(positive?android.R.id.button1:android.R.id.button2);
+            assertNotNull(action);
+            assertTrue(action.performClick());
+        });
+        if(!positive && read(screen,a->!LibraryViews.zorro(a)))onView(withId(R.id.library_raw_links_close)).perform(click());
+    }
+    private static View rawConsentScope(androidx.appcompat.app.AlertDialog dialog) {
+        final View inline=dialog.findViewById(R.id.library_raw_links_list);
+        return inline==null?dialog.getWindow().getDecorView():inline;
     }
     private static void mainAction(Runnable action) throws Exception {
         final var handler=new android.os.Handler(android.os.Looper.getMainLooper());final var task=new java.util.concurrent.FutureTask<Void>(action,null);

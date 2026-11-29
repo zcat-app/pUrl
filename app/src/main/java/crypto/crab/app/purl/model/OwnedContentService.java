@@ -575,7 +575,7 @@ public final class OwnedContentService extends Service {
                 if(exact!=null)exact.receipt.checkCurrent();final var allocation=mode==2?generic:exact.allocation;
                 final var identity=store.storedIdentity(allocation,action);
                 OwnedContentLedger.requirePayloadLength(identity.length,liveMaximum);
-                liveName=mode==2?offered:identity.kind==OwnedContentLedger.Kind.SELECTED_POST?"selected-post.purlpost":"raw-saved-page.mht";
+                liveName=mode==2?offered:crypto.crab.app.purl.live.LiveFilePolicy.reviewedName(identity.kind==OwnedContentLedger.Kind.SELECTED_POST);
                 ensureSourcePool();
                 final var reservation=store.reserveTransfer(action,allocation);
                 lease=new TransferLease(c,allocation,action,identity,reservation);store.registerWorker(reservation.worker);

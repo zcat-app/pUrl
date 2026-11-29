@@ -25,9 +25,13 @@ final class ViewerLinksUi {
      * follows it.
      */
     static android.widget.ListView list(Context c, android.widget.ListAdapter adapter) {
+        return list(c, adapter, 0.5f);
+    }
+
+    static android.widget.ListView list(Context c, android.widget.ListAdapter adapter, float viewportFraction) {
         final android.widget.ListView list = new android.widget.ListView(c) {
             @Override protected void onMeasure(int widthSpec, int heightSpec) {
-                final int cap = Math.round(getResources().getConfiguration().screenHeightDp * getResources().getDisplayMetrics().density * 0.5f);
+                final int cap = Math.round(getResources().getConfiguration().screenHeightDp * getResources().getDisplayMetrics().density * viewportFraction);
                 final int mode = View.MeasureSpec.getMode(heightSpec);
                 if (mode == View.MeasureSpec.EXACTLY) super.onMeasure(widthSpec, heightSpec);
                 else super.onMeasure(widthSpec, View.MeasureSpec.makeMeasureSpec(mode == View.MeasureSpec.AT_MOST

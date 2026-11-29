@@ -1,5 +1,5 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:id="@+id/library_main">
-  <include layout="@layout/b_part_rail_library" />
+  <include android:id="@+id/library_wide_navigation" layout="@layout/b_part_rail_library" />
   <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="@dimen/b_gutter" android:paddingEnd="4dp">
       <ImageButton style="@style/B.IconBtn" android:id="@+id/library_back" android:src="@drawable/b_ic_arrow_back" app:tint="@color/b_on_surface_variant" android:contentDescription="@string/library_back" />
@@ -15,6 +15,6 @@
       <TextView style="@style/B.Text.Secondary" android:id="@+id/library_pinned_title" android:layout_width="0dp" android:layout_height="wrap_content" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" android:accessibilityLiveRegion="polite" />
       <androidx.constraintlayout.helper.widget.Flow android:id="@+id/library_pinned_flow" android:layout_width="0dp" android:layout_height="wrap_content" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toBottomOf="@id/library_pinned_title" app:flow_wrapMode="chain" app:flow_horizontalStyle="packed" app:flow_horizontalBias="0" app:flow_firstHorizontalStyle="packed" app:flow_firstHorizontalBias="0" app:flow_lastHorizontalStyle="packed" app:flow_lastHorizontalBias="0" app:flow_horizontalGap="8dp" app:flow_verticalGap="4dp" />
     </androidx.constraintlayout.widget.ConstraintLayout>
-    <include layout="@layout/b_part_bar_library" />
+    <include android:id="@+id/library_phone_navigation" layout="@layout/b_part_bar_library" />
   </LinearLayout>
 </LinearLayout>

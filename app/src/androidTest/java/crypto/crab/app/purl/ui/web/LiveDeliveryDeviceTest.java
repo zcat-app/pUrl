@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.model.OwnedLibraryClient;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
 import org.json.JSONObject;
 import org.junit.After;
@@ -54,10 +55,17 @@ public final class LiveDeliveryDeviceTest {
         if(view instanceof ViewGroup group)for(int i=0;i<group.getChildCount();i++){final var found=find(group.getChildAt(i),id);if(found!=null)return found;}return null;
     }
     private static void tap(ActivityScenario<PrivateLibraryActivity> screen,int id)throws Exception {
-        // Opaque Send shares Save's pinned/inline decision container. Post Send remains in its header.
-        final int container=id==R.id.live_send && read(screen,s->s.state==PrivateLibrarySession.State.OPAQUE)?R.id.live_save:id;
-        BoundedActivityAction.onActivity(screen,a->{if(!LibraryControlViews.pinned(container) || LibraryControlViews.inline(a,container)){final RecyclerView rows=a.findViewById(R.id.library_rows);rows.scrollToPosition(LibraryControlViews.inline(a,container)?rows.getAdapter().getItemCount()-1:0);}});
-        await(()->{final var found=new java.util.concurrent.atomic.AtomicBoolean();BoundedActivityAction.onActivity(screen,a->{final var v=find(LibraryControlViews.scope(a,container),id);
+        final boolean received=read(screen,s->s.state==PrivateLibrarySession.State.OPAQUE && !s.localFile());
+        final int container=id==R.id.live_send && !received && read(screen,s->s.state==PrivateLibrarySession.State.OPAQUE)?R.id.live_save:id;
+        BoundedActivityAction.onActivity(screen,a->{
+            final RecyclerView rows=a.findViewById(R.id.library_rows);
+            if(received)rows.scrollToPosition(0);
+            else if(!LibraryControlViews.pinned(container) || LibraryControlViews.inline(a,container))
+                rows.scrollToPosition(LibraryControlViews.inline(a,container)?rows.getAdapter().getItemCount()-1:0);
+        });
+        await(()->{final var found=new java.util.concurrent.atomic.AtomicBoolean();BoundedActivityAction.onActivity(screen,a->{
+            final View scope=received?a.findViewById(android.R.id.content):LibraryControlViews.scope(a,container);
+            final var v=find(scope,id);
             if(v!=null){v.requestRectangleOnScreen(new android.graphics.Rect(0,0,v.getWidth(),v.getHeight()),true);found.set(v.isShown());}});return found.get();},10000,"Live control reachable: "+id+"; "+read(screen,s->s.state+" / "+s.notice));
         onView(withId(id)).perform(click());
     }
@@ -104,6 +112,24 @@ public final class LiveDeliveryDeviceTest {
     private static void start(ActivityScenario<PrivateLibraryActivity> screen)throws Exception {
         tap(screen,R.id.live_consent);tap(screen,R.id.live_start);onView(withId(android.R.id.button1)).perform(click());
     }
+    private static void dismissWarning(int title,boolean scrollToSecondCard){
+        final var warning=androidx.test.espresso.matcher.ViewMatchers.withTagKey(R.id.library_warning_title,org.hamcrest.Matchers.is(title));
+        if(scrollToSecondCard)onView(withId(R.id.library_warning_row))
+            .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+            .perform(new androidx.test.espresso.ViewAction(){
+                @Override public org.hamcrest.Matcher<View> getConstraints(){
+                    return androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom(RecyclerView.class);
+                }
+                @Override public String getDescription(){return "bring the entire warning card into view";}
+                @Override public void perform(androidx.test.espresso.UiController controller,View list){
+                    final var layout=(androidx.recyclerview.widget.LinearLayoutManager)((RecyclerView)list).getLayoutManager();
+                    layout.scrollToPositionWithOffset(1,0);
+                    controller.loopMainThreadUntilIdle();
+                }
+            });
+        onView(warning).perform(click());
+        onView(withId(R.id.library_warning_dismiss_action)).perform(click());
+    }
     private void receive(ActivityScenario<PrivateLibraryActivity> screen,String kind,int size,boolean tor,boolean delete)throws Exception {
         receive(screen,kind,size,tor,delete,false);
     }
@@ -116,6 +142,12 @@ public final class LiveDeliveryDeviceTest {
         start(screen);
         await(()->read(screen,s->!s.liveOffer.isEmpty() || !s.liveRunning),90000,"Offer or explicit failure");
         assertFalse("Original inert offer is visible",read(screen,s->s.liveOffer.isEmpty()));
+        if(!tor && !general && kind.equals("post")){
+            dismissWarning(R.string.live_received_scan_title,false);
+            onView(withId(R.id.live_offer_not_scanned)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                androidx.test.espresso.matcher.ViewMatchers.withText(R.string.live_received_scan_title)));
+            assertFalse(read(screen,s->s.liveOfferDecided));
+        }
         tap(screen,R.id.live_accept);
         final long[] lastDiagnostic={0};
         await(()->{
@@ -133,7 +165,7 @@ public final class LiveDeliveryDeviceTest {
         assertFalse(read(screen,s->s.kept));
         if(kind.equals("postmax") && !general) {
             assertEquals(6,(int)read(screen,s->s.description.records().size()));assertNotNull(read(screen,s->s.picture));
-            BoundedActivityAction.onActivity(screen,a->{final RecyclerView rows=a.findViewById(R.id.library_rows);rows.scrollToPosition(1);});
+            BoundedActivityAction.onActivity(screen,a->{final RecyclerView rows=a.findViewById(R.id.library_rows);rows.scrollToPosition(0);});
             await(()->{final var present=new java.util.concurrent.atomic.AtomicBoolean();BoundedActivityAction.onActivity(screen,a->{final var v=find(a.findViewById(R.id.library_rows),R.id.library_image);present.set(v instanceof android.widget.ImageView && v.isShown());});return present.get();},10000,"First complete received image is displayed");
             BoundedActivityAction.onActivity(screen,a->{final var image=(android.widget.ImageView)find(a.findViewById(R.id.library_rows),R.id.library_image);final var bitmap=session(a).picture.bitmap;
                 assertSame(bitmap,((android.graphics.drawable.BitmapDrawable)image.getDrawable()).getBitmap());assertEquals(1024,bitmap.getWidth());assertEquals(1020,bitmap.getHeight());
@@ -146,7 +178,7 @@ public final class LiveDeliveryDeviceTest {
         onView(withId(R.id.library_title)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
                 androidx.test.espresso.matcher.ViewMatchers.withText(local?R.string.live_local_file_ready:R.string.library_title_received)));
         BoundedActivityAction.onActivity(screen,a->((RecyclerView)a.findViewById(R.id.library_rows)).scrollToPosition(0));
-        onView(org.hamcrest.Matchers.allOf(androidx.test.espresso.matcher.ViewMatchers.withText(local?R.string.live_local_file_ready:R.string.live_received),
+        onView(org.hamcrest.Matchers.allOf(androidx.test.espresso.matcher.ViewMatchers.withText(local?R.string.live_local_file_ready:R.string.live_received_local_title),
                 org.hamcrest.Matchers.not(withId(R.id.library_title))))
             .check(androidx.test.espresso.assertion.ViewAssertions.matches(androidx.test.espresso.matcher.ViewMatchers.isDisplayed()));
         onView(androidx.test.espresso.matcher.ViewMatchers.withText(local?R.string.live_received:R.string.live_local_file_ready))
@@ -171,6 +203,7 @@ public final class LiveDeliveryDeviceTest {
         }finally{assertTrue(secret.delete());}
     }
     private static void beginLiveLimitSave(ActivityScenario<PrivateLibraryActivity> screen,int mib)throws Exception {
+        if(!read(screen,s->s.transferSettingsOpen))tap(screen,R.id.live_transfer_settings);
         tap(screen,R.id.live_limit);
         onView(withId(R.id.live_limit_value)).perform(androidx.test.espresso.action.ViewActions.replaceText(Integer.toString(mib)),androidx.test.espresso.action.ViewActions.closeSoftKeyboard());
         onView(withId(android.R.id.button1)).perform(click());
@@ -197,6 +230,7 @@ public final class LiveDeliveryDeviceTest {
         assertEquals(64,(int)read(screen,s->s.liveLimitMiB));assertEquals(64,crypto.crab.app.purl.live.LiveFileSettings.read(context));
         beginLiveLimitSave(screen,128);state(screen,PrivateLibrarySession.State.LIVE);
         assertEquals(128,(int)read(screen,s->s.liveLimitMiB));assertEquals(128,crypto.crab.app.purl.live.LiveFileSettings.read(context));
+        tap(screen,R.id.live_back);
     }
     private void setFileLimit(ActivityScenario<PrivateLibraryActivity> screen,int mib)throws Exception {
         tap(screen,R.id.library_send_kept);onView(withId(android.R.id.button3)).perform(click());
@@ -215,7 +249,9 @@ public final class LiveDeliveryDeviceTest {
         }
     }
     private void route(ActivityScenario<PrivateLibraryActivity> screen,boolean tor)throws Exception {
-        if(read(screen,s->s.liveTor)!=tor)tap(screen,R.id.live_tor);
+        final boolean change=read(screen,s->s.liveTor)!=tor;
+        if(change || tor)tap(screen,R.id.live_transfer_settings);
+        if(change)tap(screen,R.id.live_tor);
         if(tor) {
             final var controller=crypto.crab.app.purl.tor.TorController.get(context);
             tap(screen,R.id.live_start_tor);
@@ -242,6 +278,7 @@ public final class LiveDeliveryDeviceTest {
                     :"; "+torFailureObservation(screen,controller,snapshot);
             assertEquals("Actual native Tor readiness"+observation,crypto.crab.app.purl.tor.TorController.State.READY,snapshot.state);
         }
+        if(change || tor)tap(screen,R.id.live_back);
     }
 
     private static void awaitTorSettled(ActivityScenario<PrivateLibraryActivity> screen,
@@ -296,10 +333,21 @@ public final class LiveDeliveryDeviceTest {
     }
     private void send(ActivityScenario<PrivateLibraryActivity> screen,boolean tor)throws Exception {
         final long length=read(screen,s->s.item.length());final String digest=crypto.crab.app.purl.DeviceTestDigest.hex(read(screen,s->s.item.digest()));
-        tap(screen,R.id.live_send);route(screen,tor);start(screen);
+        tap(screen,R.id.live_send);route(screen,tor);
+        if(tor)start(screen);
+        else{
+            tap(screen,R.id.live_consent);tap(screen,R.id.live_start);
+            dismissWarning(R.string.live_review_scan_title,
+            read(screen,s->s.item.kind()==OwnedLibraryClient.Kind.RAW_PAGE));
+            onView(withId(R.id.live_review_file_scan_status)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                androidx.test.espresso.matcher.ViewMatchers.withText(R.string.live_review_scan_title)));
+            assertFalse(read(screen,s->s.liveRunning));assertTrue(read(screen,s->s.liveCode.isEmpty()));
+            onView(withId(android.R.id.button1)).perform(click());
+        }
         await(()->read(screen,s->!s.liveCode.isEmpty() || !s.liveRunning),60000,"Code or explicit failure");
         final String code=read(screen,s->s.liveCode);assertTrue("Six generated words",code.matches("[1-9][0-9]*(?:-[a-z]+){6}"));
         final var same=read(screen,s->s);screen.recreate();assertSame(same,read(screen,s->s));assertTrue("Rotation retains original private code",code.equals(read(screen,s->s.liveCode)));
+        if(!tor)verifyWaitingExpiry(screen);
         final String nonce=peer("receive","opaque",0,code);
         await(()->read(screen,s->!s.liveRunning && !s.busy),240000,"Original sender transport/storage retirement");
         assertEquals(read(screen,s->s.notice.toString()),PrivateLibrarySession.LiveEnd.ACK,read(screen,s->s.liveEnd));
@@ -307,6 +355,22 @@ public final class LiveDeliveryDeviceTest {
         assertTrue(host.optString("error"),host.getBoolean("ack"));assertEquals(length,host.getLong("length"));assertEquals(digest,host.getString("sha256"));
         assertPeerRetired(host);tap(screen,R.id.live_back);
         await(()->read(screen,s->!s.busy && (s.state==PrivateLibrarySession.State.POST || s.state==PrivateLibrarySession.State.RAW)),30000,"Original review retained after ACK");
+    }
+    private static void verifyWaitingExpiry(ActivityScenario<PrivateLibraryActivity> screen)throws Exception {
+        await(()->!waitingExpiry(screen).isEmpty(),10000,"The Send expiry is visible before peer connection");
+        final String initial=waitingExpiry(screen);
+        await(()->{
+            final String current=waitingExpiry(screen);
+            return !current.isEmpty() && !initial.equals(current);
+        },15000,"The original Send expiry updates while waiting for a peer");
+    }
+    private static String waitingExpiry(ActivityScenario<PrivateLibraryActivity> screen){
+        final var result=new AtomicReference<>("");
+        BoundedActivityAction.onActivity(screen,a->{
+            final android.widget.TextView expiry=a.findViewById(R.id.live_expiry);
+            if(expiry!=null && expiry.isShown())result.set(expiry.getText().toString());
+        });
+        return result.get();
     }
     private void decisionsAtPollBoundary(ActivityScenario<PrivateLibraryActivity> screen)throws Exception {
         final var s=read(screen,value->value);
@@ -552,6 +616,7 @@ public final class LiveDeliveryDeviceTest {
             exportProvider("reset");exportProvider("block");save(screen,true);
             await(()->exportProvider("status").getInt("opened")==1,10000,"Actual provider open entered");
             tap(screen,R.id.library_cancel);assertFalse(read(screen,s->s.opaqueSaved()));exportProvider("release");state(screen,PrivateLibrarySession.State.OPAQUE);
+            assertEquals(PrivateLibrarySession.Notice.COPY_CANCELLED,read(screen,s->s.notice));
             assertEquals(original,(long)read(screen,s->s.item.id()));assertFalse(read(screen,s->s.opaqueSaved()));
             await(()->exportProvider("status").getInt("closed")==1,10000,"Cancelled destination actually closed");
             exportProvider("reset");save(screen,true);state(screen,PrivateLibrarySession.State.OPAQUE);assertTrue(read(screen,s->s.opaqueSaved()));
@@ -610,7 +675,12 @@ public final class LiveDeliveryDeviceTest {
             rejectNonDocumentFileResults(screen);
             setFileLimit(screen,1);chooseFile(screen,"generic-max");state(screen,PrivateLibrarySession.State.LIBRARY);
             assertEquals(PrivateLibrarySession.Notice.FILE_LIMIT,read(screen,s->s.notice));assertFalse(read(screen,s->s.liveRunning));assertNull(read(screen,s->s.item));
-            onView(withId(R.id.library_info)).check(androidx.test.espresso.assertion.ViewAssertions.matches(androidx.test.espresso.matcher.ViewMatchers.withText(org.hamcrest.Matchers.containsString(crypto.crab.app.purl.utils.DisplayBreaks.text(context.getString(R.string.live_file_limit_error,1))))));
+            BoundedActivityAction.onActivity(screen,a->((RecyclerView)a.findViewById(R.id.library_warning_row)).scrollToPosition(1));
+            onView(androidx.test.espresso.matcher.ViewMatchers.withTagKey(R.id.library_warning_title,
+                org.hamcrest.Matchers.is(R.string.library_warning_file_limit_title))).perform(click());
+            onView(withId(R.id.library_warning_message)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                androidx.test.espresso.matcher.ViewMatchers.withText(crypto.crab.app.purl.utils.DisplayBreaks.text(context.getString(R.string.live_file_limit_error,1)))));
+            onView(withId(R.id.library_warning_close_action)).perform(click());
             setFileLimit(screen,128);
             for(String path:new String[]{"generic-empty","generic-max"}) {
             chooseFile(screen,path);

@@ -16,6 +16,10 @@ public final class LiveFilePolicy {
     }
     private LiveFilePolicy() { }
 
+    public static String reviewedName(boolean selectedPost) {
+        return selectedPost ? "selected-post.purlpost" : "raw-saved-page.mht";
+    }
+
     public static String offeredName(String displayName) {
         if (displayName == null || displayName.isEmpty() || displayName.length()>255 || displayName.equals(".")
                 || displayName.equals("..") || Character.isWhitespace(displayName.codePointAt(0)) || Character.isWhitespace(displayName.codePointBefore(displayName.length()))

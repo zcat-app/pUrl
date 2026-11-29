@@ -2,6 +2,11 @@
     <item name="live_send" type="id"/>
     <item name="live_receive" type="id"/>
     <item name="live_code" type="id"/>
+    <item name="live_copy_code" type="id"/>
+    <item name="live_copy_code_status" type="id"/>
+    <item name="live_code_share_guidance" type="id"/>
+    <item name="live_code_file_facts" type="id"/>
+    <item name="live_code_ready_details" type="id"/>
     <item name="live_tor" type="id"/>
     <item name="live_consent" type="id"/>
     <item name="live_start" type="id"/>
@@ -11,4 +16,6 @@
     <item name="live_decline" type="id"/>
     <item name="live_save" type="id"/>
     <item name="live_start_tor" type="id"/>
+    <item name="library_received_close" type="id" />
+    <item name="live_received_warning_message" type="id" />
 </resources>

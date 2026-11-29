@@ -32,7 +32,9 @@ public final class OwnedLibraryClient implements AutoCloseable {
         @Override public byte[] digest(){return digest.clone();}
     }
     public record Review(UUID id,long revision,Item item) { }
-    public record Status(long pending,long kept,int items,int tombstones,boolean recoveryBlocked) { }
+    public record Status(long pending,long kept,int items,int tombstones,boolean recoveryBlocked) {
+        public boolean keptItemLimitReached(){return items==OwnedContentLedger.KEPT_ITEM_LIMIT;}
+    }
     public static final class Refused extends IOException {
         public final long code;
         Refused(long code){super("Private content operation refused (code "+code+")");this.code=code;}
@@ -115,7 +117,7 @@ public final class OwnedLibraryClient implements AutoCloseable {
         final var bytes=new byte[n];p.setDataPosition(at);p.readByteArray(bytes);return bytes;
     }
     private void status(long[] s) throws IOException {
-        if(s.length!=12 || s[4]<0 || s[5]<0 || s[6]<0 || s[6]>128 || s[8]<0 || (s[9]!=0 && s[9]!=1))
+        if(s.length!=12 || s[4]<0 || s[5]<0 || s[6]<0 || s[6]>OwnedContentLedger.KEPT_ITEM_LIMIT || s[8]<0 || (s[9]!=0 && s[9]!=1))
             throw new IOException("Content status shape");
         if(s[3]<1 || s[11]!=sequence || (storagePid!=0 && storagePid!=s[3]))throw new IOException("Content owner/sequence changed");
         storagePid=s[3];high=s[1];low=s[2];status=new Status(s[4],s[5],(int)s[6],(int)s[8],s[9]!=0);

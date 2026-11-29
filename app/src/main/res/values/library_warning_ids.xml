@@ -1,0 +1,18 @@
+<resources>
+    <item type="id" name="library_retained_scan_status" />
+    <item type="id" name="library_warning_row" />
+    <item type="id" name="library_warning_title" />
+    <item type="id" name="library_warning_message" />
+    <item type="id" name="live_review_file_scan_status" />
+    <item type="id" name="live_offer_session_details" />
+    <item type="id" name="library_preview_storage_details" />
+    <item type="id" name="library_warning_dismiss_action" />
+    <item type="id" name="library_warning_close_action" />
+    <item type="id" name="live_transfer_settings" />
+    <item type="id" name="library_catalog_search" />
+    <item type="id" name="library_catalog_sort" />
+    <item type="id" name="library_catalog_close" />
+    <item type="id" name="library_attribution" />
+    <item type="id" name="library_raw_links_list" />
+    <item type="id" name="library_raw_links_close" />
+</resources>

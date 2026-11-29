@@ -12,16 +12,26 @@ import android.widget.TextView;
 /** Places the same illustration above prose when they cannot share a useful reading width. */
 public final class ResponsiveIllustrationRow extends LinearLayout {
     private final int stackedProseBackground;
+    private final boolean centerStackedProse;
+    private final boolean useProseInsets;
     private Drawable sideBackground;
     private boolean capturedBackground;
     private Boolean backgroundStacked;
     public ResponsiveIllustrationRow(Context context, AttributeSet attrs) {
         super(context, attrs);
+        centerStackedProse=true;
+        useProseInsets=false;
         final var values=context.obtainStyledAttributes(attrs,R.styleable.ResponsiveIllustrationRow);
         try {stackedProseBackground=values.getResourceId(R.styleable.ResponsiveIllustrationRow_stackedProseBackground,0);}
         finally {values.recycle();}
     }
-    /** Opt-in speech panels use the compact, tail-free asset when the mascot is above the text. Other rows are unchanged. */
+    public ResponsiveIllustrationRow(Context context, int stackedProseBackground, boolean centerStackedProse) {
+        super(context);
+        this.stackedProseBackground=stackedProseBackground;
+        this.centerStackedProse=centerStackedProse;
+        useProseInsets=true;
+    }
+    /** Opt-in speech panels switch their backdrop when the portrait is above the text. */
     private void proseBackground(TextView text,boolean stacked) {
         if(stackedProseBackground==0)return;
         if(!capturedBackground){sideBackground=text.getBackground();capturedBackground=true;}
@@ -38,11 +48,13 @@ public final class ResponsiveIllustrationRow extends LinearLayout {
             float word=0;
             for(String value:text.getText().toString().split("\\s+")) word=Math.max(word,android.text.Layout.getDesiredWidth(value,text.getPaint()));
             int imageWidth=Math.max(picture.getLayoutParams().width,picture.getMeasuredWidth());
-            boolean stack=MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight()-imageWidth-gap<Math.max(word,12*text.getTextSize());
+            final int proseWidth=MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight()-imageWidth-gap
+                -(useProseInsets?text.getPaddingLeft()+text.getPaddingRight():0);
+            boolean stack=proseWidth<Math.max(word,12*text.getTextSize());
             proseBackground(text,stack);
             setOrientation(stack?VERTICAL:HORIZONTAL);
             setGravity(stack?Gravity.CENTER_HORIZONTAL:Gravity.CENTER_VERTICAL);
-            text.setTextAlignment(stack?TEXT_ALIGNMENT_CENTER:TEXT_ALIGNMENT_VIEW_START);
+            text.setTextAlignment(stack && centerStackedProse?TEXT_ALIGNMENT_CENTER:TEXT_ALIGNMENT_VIEW_START);
             LayoutParams params=(LayoutParams)text.getLayoutParams();
             params.width=stack?-1:0;params.weight=stack?0:1;
             params.setMarginStart(stack?0:gap);params.topMargin=stack?gap:0;

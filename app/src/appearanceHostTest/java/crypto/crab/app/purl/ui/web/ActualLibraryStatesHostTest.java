@@ -53,10 +53,10 @@ public final class ActualLibraryStatesHostTest {
     /** Every connected state and dialog on the narrow profiles. */
     private static final String[] ALL = {"library", "library-empty", "library-limits", "library-cleanup", "library-summaries", "notice-format", "notice-lost",
             "working", "opening", "closing", "unavailable", "choice", "select", "post", "post-image", "post-image-shown", "post-image-actual",
-            "raw", "raw-document", "opaque", "opaque-saved", "send-setup", "send-setup-raw", "send-live", "receive-setup", "receive-tor",
+            "raw", "raw-document", "opaque", "opaque-saved", "send-setup", "send-setup-raw", "send-live", "receive-setup", "receive-tor", "receive-settings", "receive-settings-tor",
             "receive-tor-unavailable", "live-offer", "receive-expired", "live-ack", "live-declined", "live-failed",
-            "chooser-tile", "chooser-receive-send", "chooser-empty",
-            "dialog-abandon", "dialog-delete-kept", "dialog-live-confirm", "dialog-export-warning", "raw-links", "raw-child", "raw-child-onion"};
+            "chooser-tile", "chooser-empty",
+            "dialog-abandon", "dialog-delete-kept", "dialog-live-confirm", "dialog-storage-post", "dialog-storage-raw", "dialog-export-warning", "raw-links", "raw-child", "raw-child-onion"};
     /** The layout-sensitive subset on wide windows and landscape phones. */
     private static final String[] BROAD_SCENARIOS = {"library", "library-cleanup", "choice", "select", "post", "raw", "opaque", "send-setup",
             "receive-setup", "live-offer", "send-live", "working", "chooser-tile", "library-summaries", "dialog-live-confirm", "raw-links", "raw-child"};
@@ -75,6 +75,39 @@ public final class ActualLibraryStatesHostTest {
     @Test public void russianLight() throws Exception { run("ru", Appearance.Mode.LIGHT, NARROW, ALL); run("ru", Appearance.Mode.LIGHT, BROAD, BROAD_SCENARIOS); }
     @Test public void englishDark() throws Exception { run("en", Appearance.Mode.DARK, new Profile[]{PHONE, COMPACT}, ALL); run("en", Appearance.Mode.DARK, new Profile[]{WIDE}, BROAD_SCENARIOS); }
 
+    @Test public void approvedWarningViewportAcrossSkinsAndLocales() throws Exception {
+        final var narrow=new Profile("narrow312x891-font200",312,891,2,false);
+        final String[] states={"library-summaries","catalog","choice","select","post","raw-document","raw-links","raw-child",
+            "receive-setup","receive-settings","dialog-receive-confirm","opaque","dialog-storage-post","dialog-storage-raw",
+            "dialog-export-warning","send-setup","send-setup-raw","dialog-live-confirm","send-live","live-ack","live-failed"};
+        run("en",Appearance.Mode.LIGHT,new Profile[]{PHONE,narrow},states);
+        run("es",Appearance.Mode.DARK,new Profile[]{PHONE},states);
+        for(String locale:new String[]{"cs","ru"})run(locale,Appearance.Mode.DARK,new Profile[]{narrow},states);
+    }
+
+    @Test public void reportedWarningLayoutsAtBothTextSizes() throws Exception {
+        final var narrow=new Profile("narrow312x891-font200",312,891,2,false);
+        final String[] states={"raw-document","live-ack","live-failed","receive-expired"};
+        for(var mode:List.of(Appearance.Mode.LIGHT,Appearance.Mode.DARK))
+            run("en",mode,new Profile[]{PHONE,narrow},states);
+        run("es",Appearance.Mode.DARK,new Profile[]{PHONE},states);
+        for(String locale:new String[]{"cs","ru"})run(locale,Appearance.Mode.DARK,new Profile[]{narrow},states);
+    }
+
+    private static final String[] CORRECTED_LAYOUTS = {"library-summaries","catalog","post","raw-document","raw-links","raw-child"};
+
+    @Test public void correctedLayoutsAt100Percent() throws Exception {
+        run("en",Appearance.Mode.LIGHT,new Profile[]{PHONE},CORRECTED_LAYOUTS);
+        run("es",Appearance.Mode.DARK,new Profile[]{PHONE},CORRECTED_LAYOUTS);
+    }
+
+    @Test public void correctedLayoutsAt200Percent() throws Exception {
+        final var narrow=new Profile("narrow312x891-font200",312,891,2,false);
+        run("en",Appearance.Mode.LIGHT,new Profile[]{narrow},CORRECTED_LAYOUTS);
+        run("cs",Appearance.Mode.DARK,new Profile[]{narrow},CORRECTED_LAYOUTS);
+        run("ru",Appearance.Mode.DARK,new Profile[]{narrow},CORRECTED_LAYOUTS);
+    }
+
     /** Kept-list summaries (Text · n images / Text only / n images / unknown), the Selected-post card and the choice card in all four locales. */
     @Test public void summariesAllLocales() throws Exception {
         for (String locale : new String[]{"en", "cs", "es", "ru"}) run(locale, Appearance.Mode.LIGHT, new Profile[]{PHONE, COMPACT, WIDE200}, new String[]{"library-summaries", "post", "choice"});
@@ -87,7 +120,7 @@ public final class ActualLibraryStatesHostTest {
             throw failure;
         }
     }
-    private static final String[] DIALOGS = {"chooser-tile", "chooser-receive-send", "chooser-empty", "dialog-abandon", "dialog-delete-kept", "dialog-live-confirm", "dialog-export-warning", "raw-links", "raw-child", "raw-child-onion"};
+    private static final String[] DIALOGS = {"chooser-tile", "chooser-empty", "dialog-abandon", "dialog-delete-kept", "dialog-live-confirm", "dialog-storage-post", "dialog-storage-raw", "dialog-export-warning", "raw-links", "raw-child", "raw-child-onion"};
     /** Focused, cheap check of every dialog at the hardest profile in all four locales (Cancel reachable, no mid-word breaks). */
     @Test public void dialogsAtCompact200InAllLocales() throws Exception {
         for (String locale : new String[]{"en", "cs", "es", "ru"}) run(locale, Appearance.Mode.LIGHT, new Profile[]{COMPACT, WIDE200}, DIALOGS);
@@ -122,6 +155,7 @@ public final class ActualLibraryStatesHostTest {
                     // Every cell is attempted; all failures are reported together (never silently skipped).
                     try { capture(application, output, locale, mode, profile, skin, scenario); }
                     catch (AssertionError | RuntimeException failure) {
+                        System.out.println("LAYOUT FAILURE "+skin+"/"+mode+"/"+locale+"/"+profile.name+"/"+scenario+": "+failure);
                         failures.add(skin + "/" + mode + "/" + locale + "/" + profile.name + "/" + scenario + ": " + String.valueOf(failure.getMessage()).replace('\n', ' '));
                     }
                 }
@@ -131,16 +165,22 @@ public final class ActualLibraryStatesHostTest {
     }
 
     private void capture(Application application, File output, String locale, Appearance.Mode mode, Profile profile, Appearance.Skin skin, String scenario) throws Exception {
-        org.robolectric.android.controller.ActivityController<PrivateLibraryActivity> controller = null;
-        PrivateLibrarySession session = null;
-        // The previous real session closes asynchronously; retry until the singleton is free again.
-        for (int attempt = 0; attempt < 300 && session == null; attempt++) {
-            controller = Robolectric.buildActivity(PrivateLibraryActivity.class, new Intent(application, PrivateLibraryActivity.class));
-            controller.setup();
-            session = (PrivateLibrarySession) get(controller.get(), "session");
-            if (session == null) { controller.pause().stop().destroy(); ShadowLooper.idleMainLooper(); Thread.sleep(20); }
+        final var active=PrivateLibrarySession.class.getDeclaredField("active");
+        active.setAccessible(true);
+        // Wait for the prior owner without inflating another Activity on every retry.
+        Object prior=null;
+        for (int attempt=0;attempt<300;attempt++) {
+            synchronized (PrivateLibrarySession.class) { prior=active.get(null); }
+            if (prior==null) break;
+            ShadowLooper.idleMainLooper();
+            Thread.sleep(20);
         }
-        assertNotNull("session never became available", session);
+        assertNull("previous Library owner did not retire",prior);
+        final var controller=Robolectric.buildActivity(PrivateLibraryActivity.class,new Intent(application,PrivateLibraryActivity.class));
+        controller.setup();
+        final var session=(PrivateLibrarySession)get(controller.get(),"session");
+        assertNotNull("session never became available",session);
+        android.app.Dialog dialog=null;
         final boolean zorro = skin == Appearance.Skin.ZORRO;
         final String at = skin + "/" + mode + "/" + locale + "/" + profile.name + "/" + scenario;
         try {
@@ -154,22 +194,16 @@ public final class ActualLibraryStatesHostTest {
             final var bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             final var canvas = new Canvas(bitmap);
             canvas.drawColor(crypto.crab.app.purl.utils.AppearanceResources.color(activity, R.attr.purlBackground));
-            if (scenario.equals("library-limits")) {
-                final View toggle = activity.findViewById(R.id.library_limits);
-                assertNotNull(at + " Limits disclosure exists", toggle);
-                assertTrue(toggle.performClick());
-                ShadowLooper.idleMainLooper();
-                layout(content, w, h);
-            }
-            android.app.Dialog dialog = null;
             final RecyclerView rows = activity.findViewById(R.id.library_rows);
-            if (scenario.startsWith("chooser") || scenario.startsWith("dialog") || scenario.startsWith("raw-links") || scenario.startsWith("raw-child")) {
+            if (scenario.equals("catalog") || scenario.startsWith("chooser") || scenario.startsWith("dialog") || scenario.startsWith("raw-links") || scenario.startsWith("raw-child")) {
                 // The real command may sit below the fold on short screens: bind everything, press it, then return to the viewport.
                 expand(content, rows, w, h);
                 dialog = openDialog(activity, session, scenario, zorro, at);
                 layout(content, w, h);
             }
             if (dialog == null) {
+                if (List.of("live-ack","live-failed","live-declined","receive-expired").contains(scenario))
+                    assertResultWarningGeometry(content,profile,density,at);
                 content.draw(canvas);
                 final int viewport = rows == null ? -1 : rows.getHeight();
                 System.out.println("VIEWPORT " + at + " rowsPx=" + viewport + " ofPx=" + h);
@@ -179,10 +213,21 @@ public final class ActualLibraryStatesHostTest {
                 else { assertWordFit(content, at); assertTargets(content, at, density); assertScenario(activity, session, content, scenario, zorro, profile, at, density); }
             } else {
                 final View decor = dialog.getWindow().getDecorView();
-                decor.measure(View.MeasureSpec.makeMeasureSpec(w - 96, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.AT_MOST));
+                final var window=dialog.getWindow().getAttributes();
+                final boolean sheet=(window.gravity & android.view.Gravity.VERTICAL_GRAVITY_MASK)==android.view.Gravity.BOTTOM;
+                final int dialogWidth=sheet?Math.min(w,640*density):w-96;
+                final int dialogHeight=window.height>0?Math.min(window.height,h):h;
+                final int heightMode=window.height>0?View.MeasureSpec.EXACTLY:View.MeasureSpec.AT_MOST;
+                decor.measure(View.MeasureSpec.makeMeasureSpec(dialogWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(dialogHeight,heightMode));
                 decor.layout(0, 0, decor.getMeasuredWidth(), decor.getMeasuredHeight());
                 content.draw(canvas);
-                canvas.save(); canvas.translate(48, Math.max(0, (h - decor.getMeasuredHeight()) / 2f)); decor.draw(canvas); canvas.restore();
+                if((window.flags & android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)!=0)
+                    canvas.drawColor(android.graphics.Color.argb(Math.round(window.dimAmount*255),0,0,0));
+                final float bottom=Math.max(0,h-decor.getMeasuredHeight());
+                canvas.save();
+                canvas.translate((w-dialogWidth)/2f,sheet?bottom:bottom/2f);
+                decor.draw(canvas);
+                canvas.restore();
                 assertDialog(dialog, decor, scenario, session, h, at, density);
                 // Nothing was confirmed: no Activity (viewer, route or owner work) was started and the session did not move.
                 assertNull(at + " no native/route/owner dispatch", org.robolectric.Shadows.shadowOf(activity).getNextStartedActivity());
@@ -193,8 +238,26 @@ public final class ActualLibraryStatesHostTest {
                 assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream));
             } finally { bitmap.recycle(); }
         } finally {
-            try { reset(session); } catch (Throwable ignored) { }
-            try { controller.pause().stop().destroy(); } catch (Throwable ignored) { }
+            try {
+                if (dialog!=null && dialog.isShowing()) dialog.dismiss();
+                reset(session);
+            } finally {
+                controller.pause().stop().destroy();
+            }
+        }
+    }
+
+    private static void assertResultWarningGeometry(View content, Profile profile, int density, String at){
+        final var row=(LibraryWarnings)shown(content,R.id.library_warning_row);
+        assertNotNull(at+" visible result warnings",row);
+        final boolean large=profile.font>=1.5;
+        final int expectedWidth=large?Math.round(row.getWidth()*.84f):
+            Math.min(Math.round(row.getWidth()*.78f),288*density);
+        assertTrue(at+" attached warning cards",row.getChildCount()>0);
+        for(int i=0;i<row.getChildCount();i++){
+            final View card=row.getChildAt(i);
+            assertEquals(at+" full card width at "+i,expectedWidth,card.getWidth());
+            assertEquals(at+" card fills the row height at "+i,row.getHeight(),card.getHeight());
         }
     }
 
@@ -209,7 +272,7 @@ public final class ActualLibraryStatesHostTest {
         final int tall = expand(content, rows, w, h);
         assertTrue(at + " complete content is reachable (range " + rows.computeVerticalScrollRange() + " in " + rows.getHeight() + ")",
                 rows.computeVerticalScrollRange() <= rows.getHeight());
-        if (scenario.startsWith("library") && !scenario.equals("library-empty")) assertEquals(at + " every kept item is listed", scenario.equals("library-summaries") ? 5 : 2, all(content, R.id.library_item).size());
+        if (scenario.startsWith("library")) assertTrue(at + " kept item rows live in the catalog", all(content, R.id.library_item).isEmpty());
         for (int id : expectedActions(scenario, zorro)) {
             final View action = activity.findViewById(id);
             assertNotNull(at + " action " + activity.getResources().getResourceEntryName(id) + " is present in the full content", action);
@@ -251,7 +314,8 @@ public final class ActualLibraryStatesHostTest {
             case "post", "post-image-shown" -> new int[]{R.id.library_keep, R.id.library_delete, R.id.live_send};
             case "raw-document", "raw-displayed" -> new int[]{R.id.library_keep, R.id.library_delete, R.id.live_send, R.id.archive_links, R.id.library_display_raw};
             case "opaque" -> new int[]{R.id.live_save, R.id.library_delete};
-            case "send-setup", "send-setup-raw", "receive-setup", "receive-tor" -> new int[]{R.id.live_start, R.id.live_later, R.id.live_back, R.id.live_tor, R.id.live_consent, R.id.live_servers_open};
+            case "send-setup", "send-setup-raw", "receive-setup", "receive-tor" -> new int[]{R.id.live_start, R.id.live_later, R.id.live_back, R.id.live_consent, R.id.live_transfer_settings};
+            case "receive-settings", "receive-settings-tor" -> new int[]{R.id.live_back,R.id.live_tor,R.id.live_limit,R.id.live_servers_open};
             case "live-offer" -> new int[]{R.id.live_accept, R.id.live_decline, R.id.library_cancel};
             case "send-live" -> new int[]{R.id.library_cancel};
             case "working", "opening", "closing" -> new int[]{R.id.library_cancel, R.id.library_import};
@@ -319,7 +383,7 @@ public final class ActualLibraryStatesHostTest {
     private static void assertTargets(View root, String at, int density) {
         if (root.isShown() && root.isClickable() && !(root instanceof EditText) && root.getWidth() > 0 && root.getHeight() > 0 && !(root.getParent() instanceof TextInputLayout)
                 && root.getId() != android.R.id.content) {
-            final String who = at + " " + root.getClass().getSimpleName() + "#" + root.getId() + " (" + root.getWidth() + "x" + root.getHeight() + ")";
+            final String who = at + " " + root.getClass().getSimpleName() + "#" + root.getId() + " [" + root.getContentDescription() + "] (" + root.getWidth() + "x" + root.getHeight() + ")";
             assertTrue(who + " is at least 48dp tall", root.getHeight() >= 48 * density - 1);
             assertTrue(who + " is at least 48dp wide", root.getWidth() >= 48 * density - 1);
             assertTrue(who + " has a name", named(root));
@@ -356,7 +420,9 @@ public final class ActualLibraryStatesHostTest {
                 assertFalse(at + " only Library is checked", ((android.widget.RadioButton) nav).isChecked());
             }
             final View gear = shown(content, R.id.design_settings);
-            if (profile.wide()) assertNull(at + " the rail carries Settings on wide windows", gear);
+            if (scenario.equals("live-offer") || scenario.startsWith("post") || scenario.startsWith("raw"))
+                assertNull(at + " the review header stays focused on its decision", gear);
+            else if (profile.wide()) assertNull(at + " the rail carries Settings on wide windows", gear);
             else {
                 assertNotNull(at + " the Clear phone app bar keeps its Settings gear", gear);
                 assertTrue(at + " gear is wired to the existing binder", gear.hasOnClickListeners());
@@ -369,21 +435,30 @@ public final class ActualLibraryStatesHostTest {
             case "raw", "raw-document", "raw-displayed" -> r.getString(R.string.library_raw_page);
             case "opaque", "opaque-saved" -> r.getString(R.string.library_title_received);
             case "send-setup", "send-setup-raw", "send-live" -> zorro ? r.getString(R.string.live_title) : r.getString(R.string.live_send);
-            case "receive-setup", "receive-tor", "receive-tor-unavailable", "live-offer", "chooser-receive-send" -> zorro ? r.getString(R.string.live_title) : r.getString(R.string.live_receive);
+            case "live-offer" -> r.getString(R.string.live_receive);
+            case "receive-settings", "receive-settings-tor" -> r.getString(R.string.live_transfer_settings);
+            case "receive-setup", "receive-tor", "receive-tor-unavailable" -> r.getString(R.string.live_receive);
             case "receive-expired", "live-ack", "live-declined", "live-failed" -> zorro ? r.getString(R.string.live_title) : r.getString(R.string.live_receive);
             default -> zorro ? r.getString(R.string.library_title) : r.getString(R.string.appearance_library);
         };
         assertEquals(at + " per-state header", expectedTitle, text(title));
         final boolean live = scenario.startsWith("send") || scenario.startsWith("receive") || scenario.startsWith("live");
         if (live) {
-            assertNotNull(at + " the not-scanned warning stays on every live screen", shown(content, R.id.library_limits));
+            if(scenario.startsWith("send") && !scenario.equals("send-live") || scenario.equals("live-offer") || scenario.equals("receive-expired")
+                    || scenario.equals("live-ack") || scenario.equals("live-declined") || scenario.equals("live-failed"))
+                assertNotNull(at+" contextual scan card",shown(content,R.id.library_warning_row));
             if (scenario.equals("live-offer")) {
                 final View inline = shown(content, R.id.live_offer_not_scanned);
                 assertNotNull(at + " the offer states Not scanned inside its card", inline);
-                assertEquals(norm(r.getString(R.string.live_opaque)), text(inline));
-                assertNotNull(at + " expiry sits in the offer card", shown(content, R.id.live_expiry));
+                assertEquals(norm(r.getString(R.string.live_received_scan_title)), text(inline));
+                assertNotNull(at + " expiry is visible", shown(content, R.id.live_expiry));
+                assertNotNull(at + " Session details starts expanded", shown(content, R.id.live_offer_session_details));
             }
-            if (zorro) assertEquals(at + " live subtitle", norm(r.getString(R.string.live_subtitle)), text(activity.findViewById(R.id.library_subtitle)));
+            if (zorro && !scenario.equals("live-offer") && !scenario.startsWith("receive-settings")){
+                final int subtitle=scenario.equals("receive-setup") || scenario.startsWith("receive-tor")
+                    ?R.string.live_protocol_name:R.string.live_subtitle;
+                assertEquals(at + " live subtitle", norm(r.getString(subtitle)), text(activity.findViewById(R.id.library_subtitle)));
+            }
         }
         // Clickable rows and tiles are announced as buttons.
         for (int id : new int[]{R.id.library_import, R.id.live_receive, R.id.library_refresh, R.id.library_item, R.id.live_servers_open}) {
@@ -393,7 +468,6 @@ public final class ActualLibraryStatesHostTest {
         }
         switch (scenario) {
             case "library", "library-empty", "library-limits", "library-cleanup", "library-summaries", "notice-format", "notice-lost" -> {
-                if (scenario.equals("library-summaries")) { assertSummaryRows(activity, content, at); assertRowGlyphs(content, zorro, at); }
                 assertStorageCard(content, session, r, at);
                 assertKeptList(activity, content, session, scenario, zorro, profile, at, density);
                 if (scenario.equals("library-cleanup")) {
@@ -402,21 +476,12 @@ public final class ActualLibraryStatesHostTest {
                     assertNotNull(at + " hidden-cleanup count", findText(content, r.getString(R.string.library_pending_cleanup, 3)));
                 }
                 if (scenario.startsWith("notice") || scenario.equals("library-cleanup")) {
-                    final View info = shown(content, R.id.library_info);
-                    assertNotNull(at + " notice row", info);
-                    assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, info.getAccessibilityLiveRegion());
+                    final var info=(LibraryWarnings)shown(content,R.id.library_warning_row);
+                    assertNotNull(at+" pinned warning row",info);
+                    assertTrue(at+" contextual cards remain separate",info.getAdapter().getItemCount()>=2);
                 }
-                if (!scenario.equals("library-empty")) {
-                    final View item = shown(content, R.id.library_item), tile = shown(content, R.id.library_import);
-                    // Below the fold on short screens: the full-content pass asserts the rows there.
-                    if (item != null && profile.wide()) {
-                        final int[] a = new int[2], b = new int[2]; item.getLocationInWindow(a); tile.getLocationInWindow(b);
-                        View group=ancestorOf(tile,crypto.crab.app.purl.ui.ResponsiveColumns.class);
-                        if(group instanceof android.widget.LinearLayout columns && columns.getOrientation()==android.widget.LinearLayout.HORIZONTAL)
-                            assertTrue(at + " roomy panes: items sit right of actions",a[0]>=b[0]+tile.getWidth());
-                        else assertTrue(at + " stacked reading panes: items follow actions",a[1]>=b[1]+tile.getHeight());
-                    }
-                } else assertNotNull(at + " empty text", findText(content, r.getString(R.string.library_empty)));
+                if (scenario.equals("library-empty"))
+                    assertNotNull(at + " empty text", findText(content, r.getString(R.string.library_catalog_empty)));
             }
             case "choice" -> {
                 assertNotNull(at + " choice heading", findText(content, r.getString(R.string.library_choice_title)));
@@ -448,8 +513,21 @@ public final class ActualLibraryStatesHostTest {
                 }
             }
             case "post", "post-image", "post-image-shown", "post-image-actual" -> {
-                assertNotNull(at + " the preview summary reads like the list row", findText(content, expectedSummary(locale(activity), true, 1)));
-                if (zorro) assertNotNull(at + " Pending stamp", findText(content, r.getString(R.string.library_stamp_pending)));
+                assertTrue(at + " the preview summary reads like the catalog row", allText(content).contains(expectedSummary(locale(activity), true, 1)));
+                assertTrue(at + " pending state appears in the summary", allText(content).contains(r.getString(R.string.library_stamp_pending)));
+                final var notices=(LibraryWarnings)shown(content,R.id.library_warning_row);
+                assertNotNull(at+" Not scanned beside the review",notices);
+                assertEquals(at+" one contextual notice",1,notices.getAdapter().getItemCount());
+                final View warning=notices.getChildAt(0);
+                assertNotNull(at+" bound contextual card",warning);
+                assertTrue(at+" whole bordered notice fits",warning.getLeft()>=0 && warning.getRight()<=notices.getWidth());
+                assertNotNull(at+" Details is rendered",findText(warning,r.getString(R.string.library_warning_details)));
+                final View toggle=shown(content,R.id.library_attribution);
+                assertNotNull(at + " attribution disclosure",toggle);
+                assertEquals(r.getString(R.string.design_disclosure_collapsed),toggle.getStateDescription());
+                toggle.performClick();
+                assertEquals(r.getString(R.string.design_disclosure_expanded),toggle.getStateDescription());
+                toggle.performClick();
                 final View previous = shown(content, R.id.library_previous), next = shown(content, R.id.library_next);
                 if (scenario.equals("post")) {
                     assertNotNull(previous); assertNotNull(next);
@@ -461,7 +539,13 @@ public final class ActualLibraryStatesHostTest {
                 if (profile.wide()) assertTrue(at + " reading measure", activity.findViewById(R.id.library_column).getWidth() <= 640 * density + 1);
             }
             case "raw", "raw-document", "raw-displayed" -> {
-                if (zorro) assertNotNull(at + " Pending stamp", findText(content, r.getString(R.string.library_stamp_pending)));
+                assertTrue(at + " pending state appears in the summary", allText(content).contains(r.getString(R.string.library_stamp_pending)));
+                if(!zorro){
+                    final var discard=(com.google.android.material.button.MaterialButton)shown(content,R.id.library_delete);
+                    assertNotNull(at+" outlined Discard",discard);
+                    assertTrue(at+" Discard has a visible outline",discard.getStrokeWidth()>0);
+                    assertEquals(at+" Discard uses the error outline",r.getColor(R.color.b_error),discard.getStrokeColor().getDefaultColor());
+                }
                 if (scenario.equals("raw")) for (int id : new int[]{R.id.library_keep, R.id.live_send, R.id.archive_links}) assertDisabledLook(shown(content, id), zorro, at + "/" + id);
                 else {
                     assertNotNull(at + " Display retained local page", shown(content, R.id.library_display_raw));
@@ -472,38 +556,14 @@ public final class ActualLibraryStatesHostTest {
                 }
             }
             case "opaque", "opaque-saved" -> {
-                assertNotNull(at + " received header", findText(content, r.getString(R.string.live_received)));
+                assertNotNull(at + " received header", findText(content, r.getString(R.string.live_received_local_title)));
                 assertEquals(at + " saved text", scenario.equals("opaque-saved"), findText(content, r.getString(R.string.live_saved)) != null);
             }
             case "send-setup", "send-setup-raw", "receive-setup", "receive-tor", "receive-tor-unavailable" -> {
-                final View sendSegment = shown(content, R.id.live_direction_send), receiveSegment = shown(content, R.id.live_direction_receive);
-                assertNotNull(at + " Send segment", sendSegment); assertNotNull(at + " Receive segment", receiveSegment);
-                final var segmentRow = (LibraryViews.SegmentRow) sendSegment.getParent();
-                final var sendButton = (com.google.android.material.button.MaterialButton) sendSegment;
-                final var receiveButton = (com.google.android.material.button.MaterialButton) receiveSegment;
-                // One complete outline for both: equal heights side by side, equal full widths stacked; whole single-line labels in both.
-                assertEquals(at + " the joined segments are the same height", sendSegment.getHeight(), receiveSegment.getHeight());
-                if (segmentRow.stacked()) { assertEquals(at + " stacked segments share the full width", sendSegment.getWidth(), receiveSegment.getWidth()); assertEquals(at + " stacked: full width", segmentRow.getWidth(), sendSegment.getWidth()); }
-                else assertEquals(at + " side by side: one row", sendSegment.getTop(), receiveSegment.getTop());
-                // Side by side only when both whole labels fit one line each; stacked full width, a label may still wrap by whole words (word-fit asserts that).
-                if (!segmentRow.stacked()) { assertEquals(at + " the Send label is whole on one line", 1, sendButton.getLineCount()); assertEquals(at + " the Receive label is whole on one line", 1, receiveButton.getLineCount()); }
-                else assertEquals(at + " stacked segments are the same height", sendSegment.getHeight(), receiveSegment.getHeight());
-                if (profile.font == 1 && profile.w >= 411 && !scenario.equals("send-setup")) { /* the roomy case needs no stacking in English; other locales decide by their own labels */ }
-                final boolean receive = !scenario.startsWith("send");
-                assertEquals(at + " only the real direction is selected", receive, receiveSegment.isSelected());
-                assertEquals(at + " Send selected only for send", !receive, sendSegment.isSelected());
-                assertNull(at + " unselected segment carries no icon gutter", ((com.google.android.material.button.MaterialButton) (receive ? sendSegment : receiveSegment)).getIcon());
-                assertNotNull(at + " selected segment carries the check", ((com.google.android.material.button.MaterialButton) (receive ? receiveSegment : sendSegment)).getIcon());
-                assertDisabledLook(shown(content, R.id.live_later), zorro, at);
-                assertNotNull(at + " existing Sharing servers entry", shown(content, R.id.live_servers_open));
-                final View servers = shown(content, R.id.live_servers_open);
-                assertTrue(servers.performClick());
-                final Intent started = org.robolectric.Shadows.shadowOf(activity).getNextStartedActivity();
-                assertNotNull(at + " Sharing servers starts", started);
-                assertEquals(crypto.crab.app.purl.ui.SharingServersActivity.class.getName(), started.getComponent().getClassName());
-                final String route = r.getString(scenario.startsWith("receive-tor") ? R.string.live_tor : R.string.live_direct);
-                if (zorro) assertEquals(at + " Direct/Tor route line", norm(r.getString(R.string.live_route_line, route)), text(shown(content, R.id.live_route_line)));
-                else assertNotNull(at + " route pill", findText(content, route));
+                final boolean receive=!scenario.startsWith("send");
+                if(receive)assertNull(at+" Send stays on the Library list",shown(content,R.id.live_direction_send));
+                assertDisabledLook(shown(content,R.id.live_later),zorro,at);
+                assertNotNull(at+" Transfer settings entry",shown(content,R.id.live_transfer_settings));
                 if (receive) {
                     final EditText code = (EditText) shown(content, R.id.live_code);
                     assertNotNull(at + " code field", code);
@@ -514,24 +574,52 @@ public final class ActualLibraryStatesHostTest {
                     if (zorro) assertNotNull(at + " helper text", findText(content, r.getString(R.string.live_code_helper)));
                     else assertEquals(r.getString(R.string.live_code_helper), ((TextInputLayout) code.getParent().getParent()).getHelperText().toString());
                 }
-                if (scenario.startsWith("receive-tor")) {
-                    assertNotNull(at + " Start Tor", shown(content, R.id.live_start_tor));
-                    if (scenario.equals("receive-tor-unavailable")) assertNotNull(at + " route unavailable", findText(content, r.getString(R.string.live_tor_unavailable)));
-                }
-                if (scenario.equals("send-setup-raw")) assertNotNull(at + " raw notice", findText(content, r.getString(R.string.library_raw_notice)));
+                if(scenario.equals("receive-tor-unavailable"))
+                    assertNotNull(at+" route unavailable",findText(content,r.getString(R.string.live_tor_unavailable)));
+                if (scenario.equals("send-setup-raw"))
+                    assertEquals(at+" raw and scan notices are separate cards",2,((LibraryWarnings)shown(content,R.id.library_warning_row)).getAdapter().getItemCount());
+            }
+            case "receive-settings", "receive-settings-tor" -> {
+                final View servers=shown(content,R.id.live_servers_open);
+                assertNotNull(at+" Sharing servers entry",servers);
+                assertTrue(servers.performClick());
+                final Intent started=org.robolectric.Shadows.shadowOf(activity).getNextStartedActivity();
+                assertNotNull(at+" Sharing servers starts",started);
+                assertEquals(crypto.crab.app.purl.ui.SharingServersActivity.class.getName(),started.getComponent().getClassName());
+                if(scenario.equals("receive-settings-tor"))assertNotNull(at+" Start Tor",shown(content,R.id.live_start_tor));
             }
             case "send-live" -> {
                 assertNotNull(at + " locked segment line", shown(content, R.id.live_locked));
                 assertEquals(norm(r.getString(R.string.live_locked)), text(shown(content, R.id.live_locked)));
                 assertNotNull(at + " segments stay visible while running", shown(content, R.id.live_direction_send));
-                assertNotNull(at + " Sharing servers while running", shown(content, R.id.live_servers_open));
+                final View details=shown(content,R.id.live_code_ready_details);
+                assertNotNull(at+" Session details",details);
+                assertEquals(at+" initially collapsed",r.getString(R.string.design_disclosure_collapsed),details.getStateDescription());
+                assertTrue(details.performClick());
+                assertNotNull(at+" Sharing servers inside active details",shown(content,R.id.live_servers_open));
+                assertNotNull(at+" Not scanned inside active details",shown(content,R.id.library_warning_row));
                 assertEquals(at + " code", "7-synthetic-code", text(shown(content, R.id.live_code)));
-                assertTrue(at + " code is selectable", ((TextView) shown(content, R.id.live_code)).isTextSelectable());
+                assertFalse(at+" progress has no selection-copy action",((TextView)shown(content,R.id.live_code)).isTextSelectable());
             }
             case "live-offer" -> { assertNotNull(at + " Receive", shown(content, R.id.live_accept)); assertNotNull(at + " Decline", shown(content, R.id.live_decline)); }
-            case "receive-expired", "live-ack", "live-declined", "live-failed" -> assertNotNull(at + " Close", shown(content, R.id.live_back));
+            case "receive-expired", "live-ack", "live-declined", "live-failed" -> {
+                final var row=(LibraryWarnings)shown(content,R.id.library_warning_row);
+                assertNotNull(at+" result warnings",row);
+                assertEquals(at+" three warning cards in one row",3,row.getAdapter().getItemCount());
+                assertTrue(at+" result row scrolls horizontally",row.canScrollHorizontally(1));
+                final int maxRow=profile.font>=1.5?180:80;
+                assertTrue(at+" compact result row is "+row.getHeight()+"px",
+                    row.getHeight()>0 && row.getHeight()<=maxRow*density);
+                final String visible=allText(content);
+                assertFalse(at+" code message only in Details",visible.contains(r.getString(R.string.live_notice)));
+                assertFalse(at+" server message only in Details",visible.contains(r.getString(R.string.live_server_notice)));
+                final var close=(com.google.android.material.button.MaterialButton)shown(content,R.id.live_back);
+                assertNotNull(at+" Close",close);
+                assertEquals(at+" opaque Close surface",r.getColor(zorro?R.color.e_surface:R.color.b_surface),
+                    close.getBackgroundTintList().getDefaultColor());
+            }
             case "working", "opening", "closing" -> assertWorking(activity, content, session, scenario, zorro, at, density);
-            case "unavailable" -> assertNotNull(findText(content, r.getString(R.string.library_capability)));
+            case "unavailable" -> assertNotNull(shown(content,R.id.library_warning_row));
             default -> { }
         }
     }
@@ -565,27 +653,24 @@ public final class ActualLibraryStatesHostTest {
         final String shownBytes = ((TextView) findText(content, bytes)).getText().toString();
         assertTrue(at + " the number keeps its unit with a no-break space: '" + shownBytes + "'", shownBytes.matches("(?s).*256[\u00A0]\\p{L}.*"));
     }
-    /** Zorro: one Kept card with divided rows and the header Refresh icon; Clear: separate rows and the Refresh tile. */
-    private static void assertKeptList(PrivateLibraryActivity activity, View content, PrivateLibrarySession session, String scenario, boolean zorro, Profile profile, String at, int density) {
+    private static void assertKeptList(PrivateLibraryActivity activity, View content, PrivateLibrarySession session,
+                                       String scenario, boolean zorro, Profile profile, String at, int density) {
         final View refresh = shown(content, R.id.library_refresh);
         assertNotNull(at + " Refresh / retry cleanup command", refresh);
         if (zorro) {
-            assertTrue(at + " Zorro Refresh is the header icon button", refresh instanceof android.widget.ImageButton);
-            assertNull(at + " Refresh is not a list tile", ancestorOf(refresh, RecyclerView.class));
+            assertTrue(at + " Refresh is a header icon button", refresh instanceof android.widget.ImageButton);
+            assertNull(at + " Refresh sits in the header", ancestorOf(refresh, RecyclerView.class));
             assertTrue(at + " Refresh is a 48dp target", refresh.getWidth() >= 48 * density - 1 && refresh.getHeight() >= 48 * density - 1);
             assertEquals(at + " Refresh is named", norm(activity.getString(R.string.library_refresh)), norm(refresh.getContentDescription()));
-            assertTrue(at + " Refresh is wired", refresh.hasOnClickListeners() && refresh.isEnabled());
-            final var rowsView = all(content, R.id.library_item);
-            if (!rowsView.isEmpty()) {
-                final View card = shown(content, R.id.library_kept_card);
-                assertNotNull(at + " one Kept card", card);
-                assertEquals(at + " exactly one Kept card", 1, all(content, R.id.library_kept_card).size());
-                for (View row : rowsView) assertTrue(at + " every kept row lives in that card", inside(card, row));
-                int dividers = 0; for (int i = 0; i < ((ViewGroup) card).getChildCount(); i++) { final View c = ((ViewGroup) card).getChildAt(i); if (c.getClass() == View.class) dividers++; }
-                assertEquals(at + " dividers between rows", rowsView.size() - 1, dividers);
-                assertNotNull(at + " the card is headed Kept items", findText(card, activity.getString(R.string.library_kept_items)));
-            }
-        } else assertNotNull(at + " Refresh tile", ancestorOf(refresh, RecyclerView.class));
+        } else assertNotNull(at + " Refresh is a landing row", ancestorOf(refresh, RecyclerView.class));
+        if (session.items.isEmpty()) return;
+        final View entry = shown(content, R.id.library_kept_card);
+        assertNotNull(at + " catalog entry", entry);
+        assertEquals(activity.getString(R.string.library_catalog_all, session.items.size()), text(entry));
+        final View importAction=shown(content,R.id.library_import);
+        assertTrue(at + " catalog follows the action rows",entry.getTop()>=importAction.getBottom());
+        assertTrue(at + " action and catalog share content width",Math.abs(importAction.getWidth()-entry.getWidth())<=1);
+        assertTrue(at + " catalog entry is enabled",entry.isEnabled());
     }
     private static void assertRowGlyphs(View content, boolean zorro, String at) {
         final int image = zorro ? R.drawable.e_ic_image : R.drawable.b_ic_image, file = zorro ? R.drawable.e_ic_file : R.drawable.b_ic_file, off = zorro ? R.drawable.e_ic_offline : R.drawable.b_ic_offline;
@@ -614,9 +699,8 @@ public final class ActualLibraryStatesHostTest {
         assertStorageCard(content, session, r, at);
         assertTrue(at + " no kept row is a control while work runs", all(content, R.id.library_item).isEmpty());
         assertNull(at + " no cleanup retry while work runs", shown(content, R.id.library_retry_cleanup));
-        assertNotNull(at + " last-listed kept items stay visible", findText(content, r.getString(R.string.library_item_title, r.getString(R.string.library_selected_post), 7)));
+        assertFalse(at + " catalog entry stays gated during work", shown(content, R.id.library_kept_card).isEnabled());
         if (zorro) {
-            assertNotNull(at + " one read-only Kept card", shown(content, R.id.library_kept_card));
             final View refresh = shown(content, R.id.library_refresh);
             assertNotNull(at + " header Refresh is present", refresh); assertFalse(at + " but gated while work runs", refresh.isEnabled());
         }
@@ -696,10 +780,7 @@ public final class ActualLibraryStatesHostTest {
 
     private android.app.Dialog openDialog(PrivateLibraryActivity activity, PrivateLibrarySession session, String scenario, boolean zorro, String at) throws Exception {
         if (scenario.startsWith("chooser")) {
-            // B reaches the chooser from its tile; E from the pre-start Send segment. The other skin has no such entry.
-            final int entry = zorro ? R.id.live_direction_send : R.id.library_send_kept;
-            if (scenario.equals("chooser-receive-send") != zorro) return null;
-            final View command = activity.findViewById(entry);
+            final View command = activity.findViewById(R.id.library_send_kept);
             assertNotNull("explicit Send entry exists for " + at, command);
             assertTrue(command.performClick());
         } else if (scenario.startsWith("raw-links") || scenario.startsWith("raw-child")) {
@@ -712,19 +793,33 @@ public final class ActualLibraryStatesHostTest {
             android.app.Dialog list = org.robolectric.shadows.ShadowDialog.getLatestDialog();
             assertNotNull(at + " Links dialog shows", list);
             if (scenario.equals("raw-links")) return list;
-            // ArchiveLinksController installs its bounded list with setView, not AlertDialog.setItems.
-            final android.widget.ListView listView = linksList(list.getWindow().getDecorView());
+            final android.widget.ListView listView = list.findViewById(R.id.library_raw_links_list);
             assertNotNull(at + " Links list", listView);
-            assertEquals(at + " every indexed link is a row", session.raw.document.index.links.size(), listView.getAdapter().getCount());
-            assertEquals(at + " the three synthetic links are indexed", 3, listView.getAdapter().getCount());
-            final int choose = scenario.equals("raw-child-onion") ? 2 : 0;
-            listView.performItemClick(listView.getAdapter().getView(choose, null, listView), choose, listView.getAdapter().getItemId(choose));
+            assertEquals(at + " every indexed link is a row", session.raw.document.index.links.size(),
+                    listView.getCount()-listView.getHeaderViewsCount()-listView.getFooterViewsCount());
+            final int choose = (scenario.equals("raw-child-onion") ? 2 : 0)+listView.getHeaderViewsCount();
+            final View row=listView.getAdapter().getView(choose,null,listView).findViewById(android.R.id.text1);
+            assertNotNull(row);
+            assertTrue(row.performClick());
+            if(!zorro)assertSame(at+" Clear expands within the existing sheet",list,org.robolectric.shadows.ShadowDialog.getLatestDialog());
             ShadowLooper.idleMainLooper();
         } else {
             final int id = switch (scenario) {
+                case "catalog" -> R.id.library_kept_card;
                 case "dialog-abandon" -> R.id.library_back;
                 case "dialog-delete-kept" -> R.id.library_delete;
-                case "dialog-live-confirm" -> R.id.live_start;
+                case "dialog-live-confirm", "dialog-receive-confirm" -> R.id.live_start;
+                case "dialog-storage-post", "dialog-storage-raw" -> {
+                    final View details=shown(activity.findViewById(android.R.id.content),R.id.library_preview_storage_details);
+                    if(zorro){
+                        final View close=shown(activity.findViewById(android.R.id.content),R.id.library_received_close);
+                        assertNotNull(at+" Close",close);
+                        assertNotNull(at+" Details",details);
+                        final var parent=(ViewGroup)details.getParent();
+                        assertSame(at+" Details sits directly above Close",close,parent.getChildAt(parent.indexOfChild(details)+1));
+                    }
+                    yield R.id.library_preview_storage_details;
+                }
                 default -> R.id.live_save;
             };
             final View command = activity.findViewById(id);
@@ -737,15 +832,6 @@ public final class ActualLibraryStatesHostTest {
         assertNotNull(at + " dialog shows", dialog);
         assertTrue(dialog.isShowing());
         return dialog;
-    }
-
-    private static android.widget.ListView linksList(View root) {
-        if (root instanceof android.widget.ListView list) return list;
-        if (root instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) {
-            final var found = linksList(group.getChildAt(i));
-            if (found != null) return found;
-        }
-        return null;
     }
 
     /** Viewer-owned dialogs (Links list, online-child confirmation) are built by ArchiveLinksController with the shared dialog skin. */
@@ -765,8 +851,11 @@ public final class ActualLibraryStatesHostTest {
     private void assertDialog(android.app.Dialog dialog, View decor, String scenario, PrivateLibrarySession session, int h, String at, int density) {
         final var res = decor.getResources();
         final androidx.appcompat.app.AlertDialog alert = (androidx.appcompat.app.AlertDialog) dialog;
-        final View cancel = alert.getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
-        assertNotNull(at + " Cancel exists", cancel);
+        final boolean previewStorage=scenario.startsWith("dialog-storage-");
+        final View sheetClose=decor.findViewById(R.id.library_raw_links_close);
+        final View cancel=sheetClose!=null?sheetClose:alert.getButton(previewStorage?android.content.DialogInterface.BUTTON_POSITIVE:
+            android.content.DialogInterface.BUTTON_NEGATIVE);
+        assertNotNull(at + " close or cancel exists", cancel);
         assertTrue(at + " the dialog fits the window (" + decor.getMeasuredHeight() + " of " + h + ")", decor.getMeasuredHeight() <= h);
         final boolean pinned = pinned(alert, decor);
         if (viewerOwned(scenario)) System.out.println("PINNED " + at + " viewerOwned=true pinned=" + pinned);
@@ -780,28 +869,65 @@ public final class ActualLibraryStatesHostTest {
             catch (AssertionError observation) { System.out.println("VIEWER-WORDFIT " + at + " DEPENDENCY " + String.valueOf(observation.getMessage()).replace('\n', ' ')); }
         } else assertWordFit(decor, at);
         switch (scenario) {
-            case "chooser-tile", "chooser-receive-send" -> {
+            case "chooser-tile" -> {
                 assertEquals(at + " one real row per kept item", 2, all(decor, R.id.library_item).size());
                 final String all = allText(decor);
                 assertTrue(at + " the chooser reuses the local post summary and Raw source labels: " + all, all.contains(res.getString(R.string.destination_offline_snapshot)));
             }
             case "chooser-empty" -> {
                 assertEquals(0, all(decor, R.id.library_item).size());
-                assertNotNull(findText(decor, res.getString(R.string.library_send_kept_none)));
+                assertNotNull(at + " empty chooser still explains how to choose a file",
+                    findText(decor, res.getString(R.string.live_choose_source)));
             }
             case "dialog-abandon" -> assertNotNull(findText(decor, res.getString(R.string.library_abandon_question)));
             case "dialog-delete-kept" -> assertNotNull(findText(decor, res.getString(R.string.library_delete_question)));
             case "dialog-live-confirm" -> {
-                final String message = norm(((TextView) decor.findViewById(android.R.id.message)).getText());
-                assertTrue(at + " lists the route, size and Not scanned", message.contains(norm(res.getString(R.string.live_direct))) && message.contains(norm(res.getString(R.string.library_not_scanned))));
-                final var servers = SharingServerConfig.official();
-                assertTrue(at + " lists the servers", message.contains(norm(res.getString(R.string.live_servers, servers.mailboxUrl(), servers.fileRelay().host(), servers.fileRelay().port()))));
-                assertTrue(at + " the size keeps its unit", ((TextView) decor.findViewById(android.R.id.message)).getText().toString().matches("(?s).*\\d\u00A0\\p{L}.*") || ((TextView) decor.findViewById(android.R.id.message)).getText().toString().matches("(?s).*\\d[\u00A0 ]\\d{3}\u00A0\\p{L}.*"));
+                final String facts=allText(decor);
+                final var servers=SharingServerConfig.official();
+                assertTrue(at+" lists the endpoints",facts.contains(servers.mailboxUrl()) && facts.contains(servers.fileRelay().host()));
+                assertTrue(at+" lists the exact reviewed source",facts.contains("selected-post.purlpost"));
+                assertNotNull(at+" persistent scan status",decor.findViewById(R.id.live_review_file_scan_status));
+                assertNotNull(at+" scan warning Details card",decor.findViewById(R.id.library_warning_row));
             }
-            case "dialog-export-warning" -> assertNotNull(findText(decor, res.getString(R.string.live_export_warning)));
+            case "dialog-receive-confirm" -> {
+                final var servers=SharingServerConfig.official();
+                final String facts=allText(decor);
+                assertTrue(at+" reviewed connection shows both endpoints",facts.contains(servers.mailboxUrl())
+                    && facts.contains(servers.fileRelay().host()));
+                final View scan=decor.findViewById(R.id.library_warning_row);
+                assertNotNull(at+" contextual scan notice",scan);
+                final View explanation=findText(decor,res.getString(R.string.live_receive_review_after_connect));
+                assertNotNull(at+" explicit next decision",explanation);
+                final var warningSection=(View)scan.getParent();
+                final var section=(ViewGroup)warningSection.getParent();
+                assertTrue(at+" warnings follow the offer decision explanation",
+                    section.indexOfChild(explanation)<section.indexOfChild(warningSection));
+                assertNotNull(at+" visible relay fact",findText(decor,res.getString(R.string.library_warning_relay_certificate)));
+                assertFalse(at+" reviewing authorizes no connection",session.liveRunning);
+            }
+            case "dialog-storage-post", "dialog-storage-raw" -> {
+                final String facts=allText(decor);
+                assertTrue(at+" shows private storage limits",facts.contains(res.getString(R.string.library_private_notice)));
+                if(scenario.equals("dialog-storage-post"))assertTrue(at+" explains conversion",facts.contains(res.getString(R.string.library_conversion)));
+            }
+            case "dialog-export-warning" -> {
+                final String facts=allText(decor);
+                assertTrue(at+" warns about opening the copy",facts.contains(res.getString(R.string.live_received_save_risk)));
+                assertTrue(at+" warns about a partial copy",facts.contains(res.getString(R.string.live_received_partial_risk)));
+                assertTrue(at+" explains the folder decision",facts.contains(res.getString(R.string.live_received_save_folder)));
+            }
+            case "catalog" -> {
+                assertEquals(at+" kept rows open inside the catalog",session.items.size(),all(decor,R.id.library_item).size());
+                final var search=(EditText)decor.findViewById(R.id.library_catalog_search);
+                assertNotNull(search);
+                search.setText("nonexistent item phrase");
+                assertTrue(at+" search filters catalog rows",all(decor,R.id.library_item).isEmpty());
+                search.setText("");
+                assertEquals(session.items.size(),all(decor,R.id.library_item).size());
+            }
             case "raw-links" -> {
                 final String all = allText(decor);
-                assertTrue(at + " Links lists the destination, label and URL of an indexed link: " + all, all.contains("https://example.invalid/") && all.contains("Next page"));
+                assertTrue(at + " Links lists the destination, label and URL of an indexed link: " + all, all.contains("example.invalid") && all.contains("Next page") && !all.contains("https://example.invalid/"));
                 assertEquals(at + " a Links list is not confirmed by showing it", PrivateLibrarySession.State.RAW, session.state);
             }
             case "raw-child", "raw-child-onion" -> {
@@ -819,8 +945,10 @@ public final class ActualLibraryStatesHostTest {
 
     /** Return the synthetic presentation state to the idle UNAVAILABLE baseline so the real close can retire it. */
     private static void reset(PrivateLibrarySession s) throws Exception {
+        s.transferSettingsOpen=false;
         s.liveRunning = false; s.liveDone = false; s.liveReceive = false; s.liveTor = false; s.liveRouteUnavailable = false; s.liveConsent = false;
-        s.liveOffer = ""; s.liveCode = ""; s.kept = false; s.opaqueSaved = false; s.picture = null; s.raw = null; s.rawReady = false; s.rawDisplayRequested = false;
+        // Since P-060 the session derives "saved" from the item's id and its private savedFileId, so the baseline clears that id.
+        s.liveOffer = ""; s.liveCode = ""; s.kept = false; put(s, "savedFileId", 0L); s.picture = null; s.raw = null; s.rawReady = false; s.rawDisplayRequested = false;
         s.summaryRows = Map.of(); s.draft = null; s.textEdits.clear(); s.description = null; s.page = 0; s.actualSize = false; s.recoveredDecision = false;
         put(s, "cancelled", false);
         s.busy = false;
@@ -838,8 +966,8 @@ public final class ActualLibraryStatesHostTest {
         final var pendingPost = new OwnedLibraryClient.Item(21, OwnedLibraryClient.Kind.SELECTED_POST, 51306, new byte[]{9, 9, 9});
         final var pendingRaw = new OwnedLibraryClient.Item(22, OwnedLibraryClient.Kind.RAW_PAGE, 2312455, new byte[]{8, 8, 8});
         final List<OwnedLibraryClient.Item> items = scenario.equals("library-empty") || scenario.equals("chooser-empty") ? List.of()
-                : scenario.equals("library-summaries") ? List.of(post, textOnly, imagesOnly, legacy, rawItem) : List.of(post, rawItem);
-        if (scenario.equals("library-summaries")) s.summaryRows = Map.of(
+                : (scenario.equals("library-summaries") || scenario.equals("catalog")) ? List.of(post, textOnly, imagesOnly, legacy, rawItem) : List.of(post, rawItem);
+        if (scenario.equals("library-summaries") || scenario.equals("catalog")) s.summaryRows = Map.of(
                 7L, new LibrarySummary.Entry(post, new LibrarySummary.Summary(true, 2)), 8L, new LibrarySummary.Entry(textOnly, new LibrarySummary.Summary(true, 0)),
                 12L, new LibrarySummary.Entry(imagesOnly, new LibrarySummary.Summary(false, 3)));
         s.busy = false;
@@ -847,7 +975,7 @@ public final class ActualLibraryStatesHostTest {
         final boolean cleanup = scenario.equals("library-cleanup");
         s.notice = scenario.equals("notice-format") ? PrivateLibrarySession.Notice.FORMAT : cleanup ? PrivateLibrarySession.Notice.CLEANUP
                 : scenario.equals("notice-lost") ? PrivateLibrarySession.Notice.STORAGE : PrivateLibrarySession.Notice.NONE;
-        s.recoveredDecision = scenario.equals("notice-lost");
+        s.recoveredDecision = scenario.equals("notice-lost") || scenario.equals("library-summaries");
         var state = PrivateLibrarySession.State.LIBRARY;
         switch (scenario) {
             case "working" -> s.busy = true;
@@ -864,7 +992,7 @@ public final class ActualLibraryStatesHostTest {
                 s.draft = draft; s.textEdits.add(draft.selections().get(0).text());
                 s.source = "https://example.invalid/synthetic";
             }
-            case "post", "post-image", "post-image-shown", "post-image-actual", "dialog-abandon", "dialog-delete-kept" -> {
+            case "post", "post-image", "post-image-shown", "post-image-actual", "dialog-abandon", "dialog-delete-kept", "dialog-storage-post" -> {
                 state = PrivateLibrarySession.State.POST; s.item = scenario.equals("dialog-delete-kept") ? post : pendingPost; s.original = pendingRaw;
                 final var image = new SelectedPostCodec.PreviewRecord(null, 640, 480);
                 final var first = new SelectedPostCodec.PreviewRecord("Synthetic selected text.", 0, 0);
@@ -875,7 +1003,7 @@ public final class ActualLibraryStatesHostTest {
                 s.actualSize = scenario.equals("post-image-actual");
                 s.kept = scenario.equals("dialog-delete-kept");
             }
-            case "raw" -> { state = PrivateLibrarySession.State.RAW; s.item = pendingRaw; }
+            case "raw", "dialog-storage-raw" -> { state = PrivateLibrarySession.State.RAW; s.item = pendingRaw; }
             case "raw-links", "raw-child", "raw-child-onion" -> {
                 state = PrivateLibrarySession.State.RAW; s.item = pendingRaw;
                 s.raw = RawSavedPage.read(("<!doctype html><html><head><title>Synthetic</title></head><body><p>Synthetic page</p>"
@@ -890,7 +1018,7 @@ public final class ActualLibraryStatesHostTest {
                         .getBytes(java.nio.charset.StandardCharsets.UTF_8), () -> false);
             }
             case "opaque", "dialog-export-warning" -> { state = PrivateLibrarySession.State.OPAQUE; s.item = opaque; }
-            case "opaque-saved" -> { state = PrivateLibrarySession.State.OPAQUE; s.item = opaque; s.opaqueSaved = true; }
+            case "opaque-saved" -> { state = PrivateLibrarySession.State.OPAQUE; s.item = opaque; put(s, "savedFileId", opaque.id()); }
             default -> { }
         }
         if (scenario.startsWith("send") || scenario.equals("dialog-live-confirm")) {
@@ -898,12 +1026,14 @@ public final class ActualLibraryStatesHostTest {
             s.liveReceive = false; s.liveTotal = s.item.length(); s.liveServers = SharingServerConfig.official(); s.liveConsent = true;
             if (scenario.equals("send-live")) { s.liveRunning = true; s.liveCode = "7-synthetic-code"; s.liveProgress = 16384; }
         }
-        if (scenario.startsWith("receive") || scenario.startsWith("live-") || scenario.equals("chooser-receive-send")) {
+        if (scenario.startsWith("receive") || scenario.startsWith("live-") || scenario.equals("dialog-receive-confirm")) {
             state = PrivateLibrarySession.State.LIVE;
             // The real Close/leave path returns here; a Send navigation then opens the real explicit chooser.
             put(s, "liveReturn", PrivateLibrarySession.State.LIBRARY);
             s.liveReceive = true; s.liveServers = SharingServerConfig.official(); s.liveCode = "";
-            s.liveTor = scenario.startsWith("receive-tor");
+            if(scenario.equals("dialog-receive-confirm")){s.liveCode="7-synthetic-code";s.liveConsent=true;}
+            s.transferSettingsOpen=scenario.startsWith("receive-settings");
+            s.liveTor = scenario.startsWith("receive-tor") || scenario.equals("receive-settings-tor");
             s.liveRouteUnavailable = scenario.equals("receive-tor-unavailable");
             if (scenario.equals("live-offer")) {
                 s.liveRunning = true; s.liveCode = "7-synthetic-code"; s.liveOffer = "synthetic.bin"; s.liveTotal = 32769; s.liveProgress = 16384;

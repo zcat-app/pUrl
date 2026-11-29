@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_landing_guide">Importa un archivo guardado para seleccionar contenido o revisar la página completa.</string>
+    <string name="library_import_hint">Revisa una página guardada o selecciona una publicación.</string>
+    <string name="library_receive_hint">Usa el código privado del remitente.</string>
+    <string name="library_send_hint">Elige un archivo o revisa un elemento conservado.</string>
+    <string name="library_post_guide">Usa las flechas para revisar cada registro. Debajo está la atribución.</string>
+    <string name="library_attribution">Atribución</string>
+    <string name="library_actions">Acciones de la biblioteca</string>
+    <string name="library_post_guide_one">Revisa el registro y la atribución, si la hay. Luego elige Conservar o Descartar.</string>
+    <string name="library_catalog_all">Ver todos los elementos guardados (%1$d)</string>
+    <string name="library_catalog_one">Ver 1 elemento guardado</string>
+    <string name="library_catalog_search">Buscar en elementos guardados</string>
+    <string name="library_catalog_sort">Ordenar por</string>
+    <string name="library_catalog_newest">Más recientes</string>
+    <string name="library_catalog_oldest">Más antiguos</string>
+    <string name="library_catalog_range">%1$d–%2$d de %3$d</string>
+    <string name="library_catalog_no_match">No hay elementos que coincidan. Prueba otra búsqueda.</string>
+    <string name="library_catalog_empty">No hay elementos guardados.</string>
+    <string name="library_raw_links_guide">Elige un enlace para revisar su dirección y su ruta.</string>
+    <string name="library_raw_links_start">Muestra la página guardada o abre Enlaces para buscar un destino.</string>
+    <string name="library_raw_route_guide">Revisa la dirección y la ruta.</string>
+    <string name="library_raw_open_question">¿Abrir en línea?</string>
+    <string name="library_raw_port_unavailable">Este visor I2P permite los puertos 80 y 443. El puerto %1$d no está disponible.</string>
+    <string name="library_catalog_previous">Anterior</string>
+    <string name="library_catalog_next">Siguiente</string>
+</resources>

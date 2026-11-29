@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_landing_guide">Импортируйте сохранённый файл, чтобы выбрать фрагменты или просмотреть всю страницу.</string>
+    <string name="library_import_hint">Проверьте сохранённую страницу или выберите публикацию.</string>
+    <string name="library_receive_hint">Введите приватный код отправителя.</string>
+    <string name="library_send_hint">Выберите файл или проверьте сохранённый элемент.</string>
+    <string name="library_post_guide">Просмотрите все записи с помощью стрелок. Сведения об источнике находятся ниже.</string>
+    <string name="library_attribution">Сведения об источнике</string>
+    <string name="library_actions">Действия с элементом</string>
+    <string name="library_post_guide_one">Проверьте запись и сведения об источнике, если они есть. Затем сохраните или удалите запись.</string>
+    <string name="library_catalog_all">Показать все сохранённые материалы (%1$d)</string>
+    <string name="library_catalog_one">Показать 1 сохранённый материал</string>
+    <string name="library_catalog_search">Поиск по сохранённым материалам</string>
+    <string name="library_catalog_sort">Порядок</string>
+    <string name="library_catalog_newest">Сначала новые</string>
+    <string name="library_catalog_oldest">Сначала старые</string>
+    <string name="library_catalog_range">%1$d–%2$d из %3$d</string>
+    <string name="library_catalog_no_match">Совпадений нет. Попробуйте другой запрос.</string>
+    <string name="library_catalog_empty">Сохранённых материалов пока нет.</string>
+    <string name="library_raw_links_guide">Выберите ссылку, чтобы проверить её адрес и маршрут.</string>
+    <string name="library_raw_links_start">Откройте сохранённую страницу или найдите адрес в разделе ссылок.</string>
+    <string name="library_raw_route_guide">Проверьте адрес и маршрут.</string>
+    <string name="library_raw_open_question">Открыть онлайн?</string>
+    <string name="library_raw_port_unavailable">Просмотр I2P разрешает порты 80 и 443. Порт %1$d недоступен.</string>
+    <string name="library_catalog_previous">Назад</string>
+    <string name="library_catalog_next">Далее</string>
+</resources>

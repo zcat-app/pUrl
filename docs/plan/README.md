@@ -37,7 +37,7 @@ None.
 | [P-047](tickets/P-047-local-archive-scanning-feasibility.md) | Establish a bounded local scanner and definition policy for private archives |
 | [P-055](tickets/P-055-additional-c-d-skins.md) | Add Route first and Comic Ninja as later selectable skins |
 
-### Completed (64)
+### Completed (65)
 
 | Topic | Scope |
 | --- | --- |
@@ -105,6 +105,7 @@ None.
 | [P-067](tickets/P-067-cleaning-composition.md) | Bring the approved Cleaning composition onto current main |
 | [P-068](tickets/P-068-saved-links.md) | Bring the approved Saved links screens onto current main |
 | [P-069](tickets/P-069-visit-info-i2p-sheets.md) | Port Visit, Info and the revised I2P sheets |
+| [P-070](tickets/P-070-library-transfer-warnings.md) | Library and live transfer warning cards and details |
 
 <!-- topic-board:end -->
 

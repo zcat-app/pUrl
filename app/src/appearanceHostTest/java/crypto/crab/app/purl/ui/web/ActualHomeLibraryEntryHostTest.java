@@ -143,11 +143,10 @@ public final class ActualHomeLibraryEntryHostTest {
     }
 
     /**
-     * N-b functional path: the Library the Zorro tile enters (live Receive, pre-start) offers the joined Send|Receive control; its Send segment runs
-     * the real callback (leave live, back to the idle library) and opens the existing kept-item chooser with one real row per kept item, from which
-     * nothing is selected or sent automatically. Cancel returns to the idle library without starting anything.
+     * Leave Receive using Back, then use the explicit Library Send tile to choose a kept file.
+     * Opening either screen leaves transfer and selection idle until the user decides.
      */
-    @Test public void zorroPrestartSendSegmentLeavesLiveAndOpensTheExistingKeptItemChooser() throws Exception {
+    @Test public void zorroReceiveReturnsToLibraryBeforeChoosingAnItemToSend() throws Exception {
         select(Appearance.Skin.ZORRO);
         final Application application = ApplicationProvider.getApplicationContext();
         final var controller = open(application, new Intent(application, PrivateLibraryActivity.class));
@@ -167,13 +166,14 @@ public final class ActualHomeLibraryEntryHostTest {
             put(session, "liveCode", "");
             put(session, "state", constant(type, "State", "LIVE"));
             controller.recreate();
-            final View send = controller.get().findViewById(R.id.live_direction_send), receive = controller.get().findViewById(R.id.live_direction_receive);
-            assertNotNull("the pre-start screen has the joined Send segment", send);
-            assertNotNull("and the Receive segment", receive);
-            assertTrue("Receive is the selected direction", receive.isSelected());
+            assertNull("Receive setup is dedicated to receipt",controller.get().findViewById(R.id.live_direction_send));
+            assertTrue(controller.get().findViewById(R.id.library_back).performClick());
+            ShadowLooper.idleMainLooper();
+            assertEquals("Back returns to the Library before choosing a new file", "LIBRARY", String.valueOf(get(session, "state")));
+            final View send=controller.get().findViewById(R.id.library_send_kept);
+            assertNotNull("Library opens the Send file chooser",send);
             assertTrue(send.performClick());
             ShadowLooper.idleMainLooper();
-            assertEquals("the Send callback left live mode through the session", "LIBRARY", String.valueOf(get(session, "state")));
             final android.app.Dialog dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog();
             assertNotNull("the existing chooser shows", dialog);
             assertTrue(dialog.isShowing());

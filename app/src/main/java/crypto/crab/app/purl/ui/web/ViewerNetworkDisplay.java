@@ -5,14 +5,14 @@ import crypto.crab.app.purl.i2p.I2pVisitDisplay;
 
 /** A derived display, never a second readiness controller or request capability. */
 public final class ViewerNetworkDisplay {
-    public enum Stage { DIRECT, CONNECTING, PREPARING, READY, RETIRING, BLOCKED, NOT_STARTED, OFF }
+    public enum Stage { DIRECT, CONNECTING, PREPARING, READY, RETIRING, RECOVERY_BLOCKED, BLOCKED, NOT_STARTED, OFF }
     private ViewerNetworkDisplay() { }
 
     /** Presentation only: terminal observations dominate a stale renderer flag. */
     public static Stage i2pStage(I2pVisitDisplay.State observed, boolean viewerReady, boolean refused) {
         return switch (observed) {
             case OFF -> Stage.OFF;
-            case BLOCKED -> Stage.BLOCKED;
+            case BLOCKED -> Stage.RECOVERY_BLOCKED;
             case STOPPING -> Stage.RETIRING;
             case UNSTARTED -> refused ? Stage.BLOCKED : Stage.NOT_STARTED;
             case CONNECTING, PREPARING_VIEWER -> refused ? Stage.BLOCKED

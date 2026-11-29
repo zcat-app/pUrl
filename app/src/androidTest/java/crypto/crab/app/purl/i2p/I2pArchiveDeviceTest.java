@@ -369,10 +369,9 @@ public final class I2pArchiveDeviceTest {
                     final byte[] identity = I2pLifetimeDeviceTest.boundedIdentity(key);
                     if (priorIdentity != null) assertArrayEquals(priorIdentity, identity);
                     I2pLifetimeDeviceTest.main(() -> {
-                        assertTrue(child.findViewById(R.id.i2p_visit_stop).isEnabled());
-                        assertTrue(child.findViewById(R.id.i2p_visit_stop).performClick());
-                        final var confirmation = (AlertDialog) I2pBrowsingDeviceTest.field(child, "confirmation"); assertNotNull(confirmation);
-                        assertTrue(confirmation.getButton(AlertDialog.BUTTON_POSITIVE).performClick()); return null;
+                        final var confirmation = I2pBrowsingDeviceTest.stopDecision(child);
+                        assertTrue(confirmation.findViewById(R.id.i2p_connection_confirm_stop).performClick());
+                        return null;
                     });
                     await(() -> I2pLifetimeDeviceTest.main(() -> original.owner.snapshot().retirement == I2pGenerationOwner.Retirement.COMPLETE),
                             30000, "Original real child Stop retirement");

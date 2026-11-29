@@ -1,0 +1,17 @@
+<resources>
+    <string name="i2p_connection_options">Options</string>
+    <string name="i2p_connection_checks">Route check</string>
+    <string name="i2p_connection_privacy">I2P privacy</string>
+    <string name="i2p_connection_unchecked">No checks yet</string>
+    <string name="i2p_connection_start_guide">Start I2P, then load the site.</string>
+    <string name="i2p_connection_load">Load</string>
+    <string name="i2p_connection_page_waiting">Page waiting to load</string>
+    <string name="i2p_connection_stopping">Stopping I2P</string>
+    <string name="i2p_connection_connecting_guide">Load becomes available when the route is ready.</string>
+    <string name="i2p_connection_stopping_guide">Waiting for the route to stop.</string>
+    <string name="i2p_connection_dns_lead">Page DNS hints can use Android’s resolver outside I2P even with JavaScript off.</string>
+    <string name="i2p_connection_stop_label">Stop I2P</string>
+    <string name="i2p_connection_details_summary">Route status, VPN and limits</string>
+    <string name="i2p_connection_compact_connecting">I2P: Connecting</string>
+    <string name="i2p_connection_compact_ready">I2P: Ready</string>
+</resources>

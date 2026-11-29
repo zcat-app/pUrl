@@ -108,10 +108,18 @@ public final class NymVisitEntryDeviceTest {
                                 field.setText(hidden);
                                 assertTrue(nym.isChecked());
                                 assertFalse(nym.isEnabled());
-                                assertFalse(open.isEnabled());
+                                assertEquals(View.GONE, activity.findViewById(R.id.visit_route_group).getVisibility());
+                                assertTrue(open.isEnabled());
                                 field.onEditorAction(EditorInfo.IME_ACTION_GO);
-                                assertTrue(launches.isEmpty());
+                                assertEquals(1, launches.size());
+                                final Intent fixed = launches.remove(0);
+                                final Class<?> expected = hidden.equals(ONION) ? WebActivity.class
+                                        : crypto.crab.app.purl.i2p.I2pVisitActivity.class;
+                                assertEquals(expected.getName(), fixed.getComponent().getClassName());
+                                assertEquals(hidden, fixed.getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
                             }
+                            field.setText(url);
+                            assertTrue(nym.isChecked() && nym.isEnabled());
                             for (String refused : INELIGIBLE_WEB) {
                                 field.setText(refused);
                                 assertTrue(nym.isChecked());

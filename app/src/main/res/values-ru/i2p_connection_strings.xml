@@ -1,0 +1,17 @@
+<resources>
+    <string name="i2p_connection_options">Параметры</string>
+    <string name="i2p_connection_checks">Проверка маршрута</string>
+    <string name="i2p_connection_privacy">Конфиденциальность I2P</string>
+    <string name="i2p_connection_unchecked">Проверок ещё не было</string>
+    <string name="i2p_connection_start_guide">Запустите I2P, затем загрузите сайт.</string>
+    <string name="i2p_connection_load">Загрузить</string>
+    <string name="i2p_connection_page_waiting">Страница ждёт загрузки</string>
+    <string name="i2p_connection_stopping">Остановка I2P</string>
+    <string name="i2p_connection_connecting_guide">Загрузка станет доступна, когда маршрут будет готов.</string>
+    <string name="i2p_connection_stopping_guide">Ожидается подтверждение остановки маршрута.</string>
+    <string name="i2p_connection_dns_lead">DNS-подсказки страницы могут использовать резолвер Android вне I2P даже при выключенном JavaScript.</string>
+    <string name="i2p_connection_stop_label">Остановить I2P</string>
+    <string name="i2p_connection_details_summary">Состояние маршрута, VPN и ограничения</string>
+    <string name="i2p_connection_compact_connecting">I2P: Подключение</string>
+    <string name="i2p_connection_compact_ready">I2P: Готово</string>
+</resources>

@@ -11,10 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.constraintlayout.widget.ConstraintLayout;
-import androidx.constraintlayout.widget.ConstraintSet;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.textfield.TextInputLayout;
@@ -44,7 +41,8 @@ public final class VisitActivity extends AppearanceActivity {
     private boolean zorro;
     private boolean urlErrorShown;
     private String originalLanguage;
-    private final java.util.List<RowFlow> rowFlows = new java.util.ArrayList<>();
+    private android.app.Dialog presentationDialog;
+    private boolean resumed;
     private int hintBasis; // the edit-area width the current link label was chosen for
     /** Only the fact that the shown reason judged the saved text; the reason itself is always re-derived from the literal text. */
     private static final String STATE_URL_ERROR = "visit_url_error_shown";
@@ -58,10 +56,12 @@ public final class VisitActivity extends AppearanceActivity {
         originalLanguage = SharedPreferencesUtils.getAppLanguage(this);
         zorro = presentation().skin() == crypto.crab.app.purl.utils.Appearance.Skin.ZORRO;
         setContentView(R.layout.visit_activity);
+        if (zorro) arrangeZorroGuide();
         input = findViewById(R.id.visit_url);
-        // The link wraps to show the whole value but stays one logical line: Go/Enter opens, never inserts a newline.
+        // The draft stays one logical line. Its visible wrapped window scrolls independently when full.
         input.setHorizontallyScrolling(false);
-        input.setMaxLines(Integer.MAX_VALUE);
+        input.setMaxLines(5);
+        input.setVerticalScrollBarEnabled(true);
         // Android supplies a smaller single-line filter by default. Keep a Home draft exact.
         if (getIntent().hasExtra(HOME_ADDRESS))
             input.setFilters(new android.text.InputFilter[]{HomeDraftLimit.refuseOverlongEdits(this)});
@@ -106,29 +106,28 @@ public final class VisitActivity extends AppearanceActivity {
             return false;
         });
         findViewById(R.id.visit_open).setOnClickListener(view -> open());
-        rowFlows.add(new RowFlow(R.id.visit_snapshot, R.id.visit_snapshot_tile, R.id.visit_snapshot_text, R.id.visit_snapshot_chevron));
-        rowFlows.add(new RowFlow(R.id.visit_i2p, R.id.visit_i2p_tile, R.id.visit_i2p_text, R.id.visit_i2p_chevron));
-        rowFlows.add(new RowFlow(R.id.visit_i2p_names, R.id.visit_i2p_names_tile, R.id.visit_i2p_names_text, R.id.visit_i2p_names_chevron));
-        final View snapshot = findViewById(R.id.visit_snapshot);
-        button(snapshot);
-        snapshot.setOnClickListener(view ->
-                startActivity(new android.content.Intent(this, crypto.crab.app.purl.ui.web.WebActivity.class)));
-        // The I2P visit needs a destination: this entry only moves to the link field. It grants no Start, naming or request.
-        final View i2p = findViewById(R.id.visit_i2p);
-        button(i2p);
-        i2p.setContentDescription(getString(R.string.visit_i2p_row_description));
-        i2p.setOnClickListener(view -> {
-            input.requestFocus();
-            revealField(); // an already focused field that was scrolled away still has to come into view
-            WindowCompat.getInsetsController(getWindow(), input).show(WindowInsetsCompat.Type.ime());
-        });
-        final View names = findViewById(R.id.visit_i2p_names);
-        button(names);
-        names.setOnClickListener(view -> startActivity(new android.content.Intent(this, I2pNamesActivity.class)));
+        findViewById(R.id.visit_info).setOnClickListener(this::showInfo);
+        findViewById(R.id.visit_more).setOnClickListener(this::showMore);
         final var back = findViewById(R.id.back_arrow);
         if (back != null) back.setOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
         if (state == null) seedHomeDraft();
         renderRoute();
+    }
+
+    private void arrangeZorroGuide() {
+        final var configuration = getResources().getConfiguration();
+        if (configuration.fontScale < 1.3f && configuration.screenWidthDp >= 360) return;
+
+        final LinearLayout guide = findViewById(R.id.visit_zorro_guide);
+        guide.setOrientation(LinearLayout.VERTICAL);
+        final TextView message = findViewById(R.id.visit_zorro_guide_text);
+        message.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        message.setBackgroundResource(R.drawable.e_i2p_neutral_bubble_top);
+        final float density = getResources().getDisplayMetrics().density;
+        final int horizontalPadding = Math.round(12 * density);
+        message.setPaddingRelative(horizontalPadding, Math.round(18 * density),
+                horizontalPadding, Math.round(10 * density));
     }
 
     private void seedHomeDraft() {
@@ -155,6 +154,8 @@ public final class VisitActivity extends AppearanceActivity {
     }
 
     @Override protected void onPause() {
+        resumed = false;
+        if (presentationDialog != null) presentationDialog.dismiss();
         nymOpen.dismiss();
         super.onPause();
     }
@@ -165,28 +166,138 @@ public final class VisitActivity extends AppearanceActivity {
             recreate(); // ordinary saved hierarchy retains the draft, route and validation state
             return;
         }
+        resumed = true;
         renderRoute(); // refresh the saved default without changing this visit's selected route
     }
 
-    /**
-     * Brings the link field (label, text and caret as they are) into the scroll viewport; no focus, text or Intent change. A field that fits
-     * is shown whole; a longer wrapped link (large text, small screen) is shown at its caret line, as typing would.
-     */
-    private void revealField() {
-        final View box = findViewById(R.id.visit_url_layout);
-        final View viewport = findViewById(R.id.visit_scroll);
-        final Runnable reveal = () -> {
-            final var layout = input.getLayout();
-            if (box.getHeight() <= viewport.getHeight() || layout == null) {
-                box.requestRectangleOnScreen(new android.graphics.Rect(0, 0, box.getWidth(), box.getHeight()), true);
-                return;
+    /** Reading/navigation surfaces only. Neither opening nor dismissal grants a visit. */
+    private void track(android.app.Dialog dialog, View anchor) {
+        presentationDialog = dialog;
+        dialog.setOnDismissListener(ignored -> {
+            if (presentationDialog != dialog) return;
+            presentationDialog = null;
+            if (resumed && anchor.isAttachedToWindow()) {
+                anchor.requestFocus();
+                anchor.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
             }
-            final int line = layout.getLineForOffset(input.getSelectionEnd());
-            input.requestRectangleOnScreen(new android.graphics.Rect(0, input.getTotalPaddingTop() + layout.getLineTop(line),
-                    input.getWidth(), input.getTotalPaddingTop() + layout.getLineBottom(line)), true);
+        });
+        ScreenCapturePolicy.showDialog(dialog, this);
+    }
+
+    private void showInfo(View anchor) {
+        if (presentationDialog != null) presentationDialog.dismiss();
+        // Read the current literal draft and this visit's retained choice; help grants no route or action.
+        final String exact = input.getText().toString();
+        final var shown = OpeningPresentation.forInput(exact, routes.getCheckedButtonId() == R.id.visit_route_tor);
+        final int title;
+        final int[] sections;
+        if (exact.isEmpty()) {
+            title = R.string.visit_help_title;
+            sections = new int[]{R.string.visit_help_link_heading, R.string.visit_help_link,
+                    R.string.visit_help_route_heading, R.string.visit_help_routes};
+        } else if (!shown.supported()) {
+            title = R.string.visit_help_invalid_title;
+            sections = new int[]{R.string.visit_help_check_heading, R.string.visit_help_invalid,
+                    R.string.visit_help_route_heading, R.string.visit_help_invalid_route};
+        } else if (shown.route() == OpeningPresentation.Route.I2P) {
+            title = R.string.visit_help_i2p_title;
+            final var destination = crypto.crab.app.purl.i2p.I2pVisitDestination.parse(exact);
+            sections = new int[]{R.string.visit_help_next_heading, R.string.visit_help_i2p_steps,
+                    R.string.visit_help_address_heading,
+                    destination.kind == crypto.crab.app.purl.i2p.I2pVisitDestination.Kind.READABLE
+                            ? R.string.visit_help_i2p_name : R.string.visit_help_i2p_b32,
+                    R.string.visit_help_session_heading, R.string.visit_help_i2p_session};
+        } else if (shown.kind() == crypto.crab.app.purl.utils.ViewerDestination.Kind.ONION) {
+            title = R.string.visit_help_onion_title;
+            sections = new int[]{R.string.visit_help_next_heading, R.string.visit_help_onion,
+                    R.string.visit_help_privacy_heading, R.string.visit_help_tor_limits};
+        } else if (routes.getCheckedButtonId() == R.id.visit_route_nym) {
+            title = R.string.nym_route_name;
+            sections = new int[]{R.string.visit_help_route_heading,
+                    NymDestinationPolicy.permitsExplicitVisit(exact) ? R.string.nym_route_choice_description
+                            : R.string.nym_destination_unavailable,
+                    R.string.visit_help_privacy_heading, R.string.nym_route_details};
+        } else {
+            final boolean tor = shown.route() == OpeningPresentation.Route.TOR;
+            title = tor ? R.string.visit_help_tor_title : R.string.visit_help_direct_title;
+            sections = new int[]{R.string.visit_help_route_heading,
+                    tor ? R.string.visit_help_tor : R.string.visit_help_direct,
+                    R.string.visit_help_privacy_heading,
+                    tor ? R.string.visit_help_tor_limits : R.string.visit_help_direct_limits};
+        }
+        // The body alone scrolls; the dialog title and Close remain outside it at every text size.
+        final var scroll = new android.widget.ScrollView(this) {
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                final int ceiling = Math.round(getResources().getDisplayMetrics().heightPixels * 0.52f);
+                final int available = View.MeasureSpec.getMode(heightSpec) == View.MeasureSpec.UNSPECIFIED
+                        ? ceiling : Math.min(ceiling, View.MeasureSpec.getSize(heightSpec));
+                super.onMeasure(widthSpec, View.MeasureSpec.makeMeasureSpec(available, View.MeasureSpec.AT_MOST));
+            }
         };
-        reveal.run();
-        box.post(reveal); // again once the keyboard has resized the viewport
+        scroll.setId(R.id.visit_info_scroll);
+        scroll.setFillViewport(false);
+        final var column = new android.widget.LinearLayout(this);
+        column.setOrientation(android.widget.LinearLayout.VERTICAL);
+        final int pad = Math.round(24 * getResources().getDisplayMetrics().density);
+        column.setPadding(pad, pad / 3, pad, pad / 3);
+        scroll.addView(column);
+        final int[] ids = {R.id.visit_info_heading1, R.id.visit_info_body1, R.id.visit_info_heading2,
+                R.id.visit_info_body2, R.id.visit_info_heading3, R.id.visit_info_body3};
+        for (int i = 0; i < sections.length; i++) {
+            final boolean heading = i % 2 == 0;
+            final int style = zorro ? (heading ? R.style.E_Purl_Text_Section : R.style.E_Purl_Text_Body)
+                    : (heading ? R.style.B_Text_TitleSmall : R.style.B_Text_Body);
+            final var text = new TextView(this, null, 0, style);
+            text.setId(ids[i]);
+            text.setText(sections[i]);
+            text.setAccessibilityHeading(heading);
+            text.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_HIGH_QUALITY);
+            final var params = new android.widget.LinearLayout.LayoutParams(-1, -2);
+            params.topMargin = heading ? (i == 0 ? 0 : pad * 2 / 3) : pad / 4;
+            column.addView(text, params);
+        }
+        final var dialog = new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(title).setView(scroll)
+                .setPositiveButton(R.string.visit_close, null).create();
+        track(dialog, anchor);
+        crypto.crab.app.purl.ui.web.ViewerPresentation.adaptDialog(dialog, this);
+        final View heading = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
+        if (heading != null) {
+            heading.setAccessibilityHeading(true);
+            heading.setFocusableInTouchMode(true);
+            heading.requestFocus(); // input focus; accessibility uses the titled dialog's normal announcement and headings
+        }
+    }
+
+    private void showMore(View anchor) {
+        if (presentationDialog != null) presentationDialog.dismiss();
+        final var dialog = new com.google.android.material.bottomsheet.BottomSheetDialog(this);
+        final View sheet = getLayoutInflater().inflate(zorro ? R.layout.e_visit_options_sheet : R.layout.visit_options_sheet, null);
+        dialog.setContentView(sheet);
+        ViewCompat.setAccessibilityPaneTitle(sheet, getString(R.string.visit_more_title));
+        final View snapshot = sheet.findViewById(R.id.visit_snapshot);
+        button(snapshot);
+        snapshot.setOnClickListener(view -> {
+            dialog.dismiss();
+            startActivity(new android.content.Intent(this, crypto.crab.app.purl.ui.web.WebActivity.class));
+        });
+        final View names = sheet.findViewById(R.id.visit_i2p_names);
+        button(names);
+        names.setOnClickListener(view -> {
+            dialog.dismiss();
+            startActivity(new android.content.Intent(this, I2pNamesActivity.class));
+        });
+        sheet.findViewById(R.id.visit_options_close).setOnClickListener(view -> dialog.dismiss());
+        dialog.setOnShowListener(ignored -> {
+            final View frame = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (frame != null) {
+                frame.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                final var behavior = com.google.android.material.bottomsheet.BottomSheetBehavior.from(frame);
+                behavior.setMaxHeight(Math.round(getResources().getDisplayMetrics().heightPixels * 0.9f));
+                behavior.setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
+            }
+        });
+        track(dialog, anchor);
     }
 
     /**
@@ -202,63 +313,6 @@ public final class VisitActivity extends AppearanceActivity {
                 view.post(reveal); // after the pass that gave the reason its place
             }
         });
-    }
-
-    /**
-     * One saved-destination row (the three rows share one arrangement): the framed icon, the text column and the chevron sit side by side while every word of the title and summary fits
-     * the column; when a word would not, the text takes the row's full width under the icon (chevron stays at the end), so words are never split.
-     * The choice depends only on the row's width and the text's own paint, so it is stable and never changes the row's command or target.
-     */
-    private final class RowFlow {
-        private final ConstraintLayout row;
-        private final View tile, chevron;
-        private final TextView[] texts;
-        private final ConstraintSet beside = new ConstraintSet(), stacked = new ConstraintSet();
-        private final int besideExtra;
-        private boolean isStacked, placed;
-
-        RowFlow(int rowId, int tileId, int textId, int chevronId) {
-            row = findViewById(rowId);
-            tile = findViewById(tileId);
-            chevron = findViewById(chevronId);
-            final android.view.ViewGroup column = findViewById(textId);
-            texts = new TextView[]{(TextView) column.getChildAt(0), (TextView) column.getChildAt(1)};
-            final var textMargins = (android.view.ViewGroup.MarginLayoutParams) column.getLayoutParams();
-            besideExtra = tile.getLayoutParams().width + chevron.getLayoutParams().width + textMargins.getMarginStart() + textMargins.getMarginEnd();
-            beside.clone(row);
-            stacked.clone(row);
-            final int gap = Math.round(8 * getResources().getDisplayMetrics().density);
-            stacked.clear(tileId, ConstraintSet.BOTTOM);
-            stacked.connect(textId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, 0);
-            stacked.connect(textId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, 0);
-            stacked.connect(textId, ConstraintSet.TOP, tileId, ConstraintSet.BOTTOM, gap);
-            stacked.connect(chevronId, ConstraintSet.TOP, tileId, ConstraintSet.TOP, 0);
-            stacked.connect(chevronId, ConstraintSet.BOTTOM, tileId, ConstraintSet.BOTTOM, 0);
-            row.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-                if (right - left != oldRight - oldLeft || !placed) arrange();
-            });
-        }
-        /** True when a word of the title or summary is as wide as the column left beside the icon and chevron at this row width. */
-        boolean wordWouldSplit(int rowWidth) {
-            final int inner = rowWidth - row.getPaddingLeft() - row.getPaddingRight();
-            if (inner <= 0) return false;
-            final float room = inner - besideExtra;
-            float widest = 0;
-            for (TextView text : texts)
-                for (String word : text.getText().toString().split("\\s+")) widest = Math.max(widest, text.getPaint().measureText(word));
-            return widest >= room - 1;
-        }
-        /**
-         * The rows form one list and share one arrangement: all stacked as soon as any row needs the width, otherwise all beside. Every row reaches
-         * the same answer from its own width (the rows are equally wide) and applies it only to itself, inside its own layout callback.
-         */
-        private void arrange() {
-            boolean stack = false;
-            for (RowFlow flow : rowFlows) stack |= flow.wordWouldSplit(row.getWidth());
-            if (stack != isStacked || !placed) (stack ? stacked : beside).applyTo(row);
-            isStacked = stack;
-            placed = true;
-        }
     }
 
     private void fitHint(final TextInputLayout layout) {
@@ -278,52 +332,47 @@ public final class VisitActivity extends AppearanceActivity {
         if (!hint.contentEquals(layout.getHint() == null ? "" : layout.getHint())) layout.setHint(hint);
     }
 
-    private static int requiredRouteDescription(ViewerDestination.Kind kind) {
-        return switch (kind) {
-            case ONION -> R.string.design_route_forced_onion;
-            case UNSUPPORTED_I2P -> R.string.design_route_forced_i2p;
-            default -> 0;
-        };
-    }
-
-    /** Display the same Nym destination admission the fixed viewer enforces. */
+    /** Keep the ordinary choice while the destination temporarily selects a fixed route. */
     private void renderDestination() {
-        if (routes == null) return;
-        final String typed = input.getText().toString();
-        final var kind = ViewerDestination.classifyUrl(typed).kind();
-        final int requiredDescription = requiredRouteDescription(kind);
-        final var nymOption = findViewById(R.id.visit_route_nym);
-        final boolean nymEligible = NymDestinationPolicy.permitsExplicitVisit(typed);
+        final String exact = input.getText().toString();
+        final int selected = routes.getCheckedButtonId();
+        final var shown = OpeningPresentation.forInput(exact, selected == R.id.visit_route_tor);
+        final boolean ordinary = shown.kind() == ViewerDestination.Kind.ORDINARY;
+        final boolean nym = ordinary && selected == R.id.visit_route_nym;
+        final boolean nymEligible = NymDestinationPolicy.permitsExplicitVisit(exact);
+        final View nymOption = findViewById(R.id.visit_route_nym);
         nymOption.setEnabled(nymEligible);
         nymOption.setAlpha(nymEligible ? 1f : 0.5f);
-        final int nymDescription = requiredDescription != 0 ? requiredDescription : R.string.nym_destination_unavailable;
-        ViewCompat.setStateDescription(nymOption, nymEligible ? null : getString(nymDescription));
-        final int selected = routes.getCheckedButtonId();
-        final boolean nym = selected == R.id.visit_route_nym;
-        final int description = requiredDescription != 0 ? requiredDescription
-                : nym ? (nymEligible ? R.string.nym_route_choice_description : nymDescription)
-                : selected == R.id.visit_route_tor ? R.string.design_route_tor_desc : R.string.design_route_direct_desc;
-        ((TextView) findViewById(R.id.visit_route_desc)).setText(description);
-        findViewById(R.id.visit_route_note).setVisibility(nym ? View.GONE : View.VISIBLE);
+        ViewCompat.setStateDescription(nymOption, nymEligible ? null : getString(R.string.nym_destination_unavailable));
+        routes.setVisibility(exact.isEmpty() || ordinary ? View.VISIBLE : View.GONE);
+
+        final boolean i2p = shown.route() == OpeningPresentation.Route.I2P;
+        final boolean globalTor = SharedPreferencesUtils.isAppUseTor(this);
+        final String scope = shown.fixedByDestination()
+                ? getString(R.string.visit_required_short, getString(i2p ? R.string.design_route_i2p : R.string.archive_route_tor))
+                : !shown.supported() && !exact.isEmpty() ? getString(R.string.visit_route_unavailable)
+                : getString(R.string.visit_scope_short, getString(globalTor ? R.string.archive_route_tor : R.string.design_route_direct_short));
+        ((TextView) findViewById(R.id.visit_route_scope)).setText(scope);
+        final TextView description = findViewById(R.id.visit_route_desc);
+        final int explanation = exact.isEmpty() ? R.string.visit_route_empty
+                : nym ? nymEligible ? R.string.nym_route_choice_description : R.string.nym_destination_unavailable
+                : !shown.supported() ? R.string.visit_route_invalid
+                : i2p ? R.string.visit_i2p_next
+                : shown.fixedByDestination() ? R.string.visit_onion_next
+                : shown.route() == OpeningPresentation.Route.TOR
+                        ? R.string.design_route_tor_desc : R.string.design_route_direct_desc;
+        if (!android.text.TextUtils.equals(description.getText(), getText(explanation))) description.setText(explanation);
+        description.setVisibility(nym || !exact.isEmpty() && (shown.fixedByDestination() || !shown.supported())
+                ? View.VISIBLE : View.GONE);
 
         final var open = (com.google.android.material.button.MaterialButton) findViewById(R.id.visit_open);
-        open.setEnabled(!nym || nymOption.isEnabled());
-        if (nym) {
-            open.setText(R.string.nym_open);
-            open.setIconResource(R.drawable.ic_nym_mixnet);
-            return;
-        }
-        if (!zorro) {
-            open.setText(R.string.design_sheet_route_title);
-            open.setIconResource(R.drawable.b_ic_open);
-            return;
-        }
-        final boolean i2p = kind == ViewerDestination.Kind.UNSUPPORTED_I2P;
-        final boolean tor = kind == ViewerDestination.Kind.ONION || !i2p && selected == R.id.visit_route_tor;
-        // A link the field admits but the dispatcher refuses (e.g. an .onion with a bad identity) goes to no route, so no route is named.
-        final boolean refused = kind == ViewerDestination.Kind.INVALID && BookmarkUrlValidator.isValid(typed);
-        open.setText(refused ? R.string.design_sheet_route_title : i2p ? R.string.design_open_via_i2p : tor ? R.string.design_open_via_tor : R.string.design_open_via_direct);
-        open.setIconResource(refused ? R.drawable.e_ic_open : i2p ? R.drawable.e_ic_i2p : tor ? R.drawable.e_ic_tor : R.drawable.e_ic_direct);
+        final int label = nym ? R.string.nym_open : !shown.supported() ? R.string.visit_open_action
+                : i2p ? R.string.design_open_via_i2p : shown.route() == OpeningPresentation.Route.TOR
+                        ? R.string.design_open_via_tor : R.string.design_open_via_direct;
+        open.setText(R.string.visit_open_action);
+        open.setContentDescription(getString(label));
+        open.setIcon(null);
+        open.setEnabled(!nym || nymEligible);
     }
 
     /** Validates the literal text locally, then enters the existing viewer flow; no clipboard, connection or load before this. */
@@ -332,6 +381,7 @@ public final class VisitActivity extends AppearanceActivity {
         if (!BookmarkUrlValidator.isValid(url)) {
             renderUrlError(true);
             input.requestFocus();
+            if (input instanceof VisitLinkEditText edit) edit.prioritizeValidationFeedback(true);
             // The reason is the answer to the command: keep it on screen under a long wrapped link at large text.
             final View shown = findViewById(zorro ? R.id.visit_url_error_row : R.id.visit_url_error);
             revealAfterLayout(shown);
@@ -339,16 +389,18 @@ public final class VisitActivity extends AppearanceActivity {
         }
         renderUrlError(false);
         final int selected = routes.getCheckedButtonId();
-        if (selected == R.id.visit_route_nym) {
+        final var kind = ViewerDestination.classifyUrl(url).kind();
+        if (kind == ViewerDestination.Kind.ORDINARY && selected == R.id.visit_route_nym) {
             nymOpen.open(url, zorro, () -> routes.getCheckedButtonId() == R.id.visit_route_nym
                     && url.contentEquals(input.getText()) && !isFinishing());
-        } else if (selected == R.id.visit_route_direct || selected == R.id.visit_route_tor) {
+        } else {
             startActivity(RequestUtils.viewerIntent(this, url, selected == R.id.visit_route_tor));
         }
     }
 
     private void renderUrlError(final boolean error) {
         urlErrorShown = error;
+        if (!error && input instanceof VisitLinkEditText edit) edit.prioritizeValidationFeedback(false);
         final TextView reason = findViewById(R.id.visit_url_error);
         reason.setText(error ? getString(R.string.error_add_not_valid_url) : "");
         final TextInputLayout layout = findViewById(R.id.visit_url_layout);
@@ -374,9 +426,6 @@ public final class VisitActivity extends AppearanceActivity {
     /** Next-visit scope and the selected route's own meaning; the saved default is only read, never written. */
     private void renderRoute() {
         if (routes == null) return;
-        final boolean globalTor = SharedPreferencesUtils.isAppUseTor(this);
-        ((TextView) findViewById(R.id.visit_route_scope)).setText(getString(R.string.design_sheet_route_global,
-                getString(globalTor ? R.string.archive_route_tor : R.string.archive_route_direct)));
         if (!zorro) {
             // The chosen Clear segment is outlined (2dp primary, medium weight); the other keeps the thin neutral outline.
             final float density = getResources().getDisplayMetrics().density;

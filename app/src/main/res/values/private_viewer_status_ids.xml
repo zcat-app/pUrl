@@ -1,0 +1,6 @@
+<resources>
+    <item name="private_viewer_route_status" type="id" />
+    <item name="private_viewer_page_status" type="id" />
+    <item name="private_viewer_scripts_status" type="id" />
+    <item name="private_viewer_requests" type="id" />
+</resources>

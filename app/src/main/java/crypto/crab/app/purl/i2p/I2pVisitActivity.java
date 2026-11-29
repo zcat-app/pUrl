@@ -45,7 +45,7 @@ public final class I2pVisitActivity extends WebActivity {
         }
     }
     private I2pVisitDestination destination;
-    private TextView status, reason, notice, elapsed;
+    private TextView status;
     private boolean visible, readingNaming, runSubmitted, displayOnly;
     private final android.os.Handler retirementDisplayHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable retirementDisplay = new Runnable() {
@@ -60,6 +60,7 @@ public final class I2pVisitActivity extends WebActivity {
     private int localRefusal;
     private long startSerial;
     private AlertDialog confirmation;
+    private I2pVisitSheets sheets;
     private volatile I2pController.RendererRoute i2pRenderer;
     private I2pController.ReadyRoute preparedRoute;
     private final Consumer<I2pGenerationOwner.Snapshot> changed = snapshot -> {
@@ -78,12 +79,9 @@ public final class I2pVisitActivity extends WebActivity {
         final LinearLayout controls = findViewById(R.id.i2p_controls_container);
         getLayoutInflater().inflate(crypto.crab.app.purl.ui.AppearanceActivity.skinLayout(this, R.layout.i2p_visit_activity), controls, true);
         controls.setVisibility(View.VISIBLE);
-        crypto.crab.app.purl.ui.web.ViewerPresentation.pinI2pActions(findViewById(R.id.main));
-        status = findViewById(R.id.viewer_route_summary); reason = findViewById(R.id.viewer_route_reason);
-        notice = findViewById(R.id.i2p_visit_notice); elapsed = findViewById(R.id.i2p_visit_elapsed);
+        status = findViewById(R.id.viewer_route_summary);
         // The viewer's overline names what this destination is, instead of the ordinary viewer's "Preview".
         if (findViewById(R.id.label) instanceof TextView overline) overline.setText(R.string.destination_eepsite);
-        reason.setVisibility(View.GONE); elapsed.setVisibility(View.VISIBLE); // the Load reason line carries this text visibly
         final var exactUrl = getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW);
         ((TextView) findViewById(R.id.i2p_visit_destination)).setText(exactUrl == null ? "" : exactUrl);
         destination = I2pVisitDestination.parse(exactUrl);
@@ -94,6 +92,7 @@ public final class I2pVisitActivity extends WebActivity {
         else if (!I2pBrowsingCapabilities.supportsPort(destination.port)) localRefusal = R.string.i2p_visit_destination_refused;
         findViewById(R.id.i2p_visit_start).setOnClickListener(view -> confirmStart());
         findViewById(R.id.i2p_visit_cancel).setOnClickListener(view -> {
+            if (preparation == null && !readingNaming) { finish(); return; }
             startSerial++;
             if (preparation != null) {
                 localRefusal = R.string.i2p_visit_cancelled_owner;
@@ -102,17 +101,16 @@ public final class I2pVisitActivity extends WebActivity {
             }
             else { localRefusal = R.string.i2p_visit_stopped; render(null); }
         });
-        findViewById(R.id.i2p_visit_stop).setOnClickListener(view -> confirmStop());
         findViewById(R.id.i2p_visit_check_stop).setOnClickListener(view -> {
             if (preparation != null) controller.checkRetirement(preparation);
         });
-        findViewById(R.id.i2p_visit_names).setOnClickListener(view ->
-                startActivity(new Intent(this, crypto.crab.app.purl.ui.I2pNamesActivity.class)));
         findViewById(R.id.i2p_visit_load).setOnClickListener(view -> loadPageExplicitly());
-        findViewById(R.id.i2p_visit_route_details).setOnClickListener(view -> {
-            findViewById(R.id.viewer_network_details_toggle).performClick();
-            I2pVisitPresentation.syncDetails(findViewById(R.id.main)); // the chevron and spoken state follow the toggled details
-        });
+        sheets = new I2pVisitSheets(this);
+        crypto.crab.app.purl.ui.web.ViewerPresentation.pinI2pActions(findViewById(R.id.main), true);
+        status.setOnClickListener(sheets::optionsStatus);
+        status.setFocusable(true);
+        bindI2pStatusDetails(sheets::optionsStatus);
+        findViewById(R.id.viewer_network_details_toggle).setOnClickListener(sheets::optionsStatus);
         findViewById(R.id.i2p_visit_load).setEnabled(false);
         render(null);
         if (archiveEntryRequired && archiveEntry == null) finish();
@@ -140,9 +138,15 @@ public final class I2pVisitActivity extends WebActivity {
             }
         } else render(null);
     }
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && visible && sheets != null) sheets.restoreOpenerFocus();
+    }
+
     @Override protected void onStop() {
         visible = false; startSerial++;
         retirementDisplayHandler.removeCallbacks(retirementDisplay);
+        if (sheets != null) sheets.dismiss();
         if (confirmation != null) { confirmation.dismiss(); confirmation = null; }
         if (preparation != null) controller.removePreparationObserver(preparation, ownership, this, changed);
         super.onStop();
@@ -234,11 +238,69 @@ public final class I2pVisitActivity extends WebActivity {
         }
     }
 
-    private void confirmStop() {
-        if (!visible || !isSafeContext(this) || preparation == null || confirmation != null) return;
-        confirmation = I2pVisitDialogs.stop(this, () -> controller.stop(preparation, ownership, this));
-        confirmation.setOnDismissListener(dialog -> confirmation = null); ScreenCapturePolicy.showDialog(confirmation, this);
-        I2pVisitDialogs.decorate(confirmation, this, true);
+    int namedAddressCount() { return controller.cachedTrustedNameCount(); }
+
+    void openI2pNames() {
+        startActivity(new Intent(this, crypto.crab.app.purl.ui.I2pNamesActivity.class));
+    }
+
+    void openInspectFromOptions(View opener) {
+        openViewerInspector(opener);
+    }
+
+    void stopI2pFromSheet() {
+        if (visible && isSafeContext(this) && preparation != null && confirmation == null)
+            controller.stop(preparation, ownership, this);
+    }
+
+    CharSequence connectionFacts(I2pVisitPresentation.Panel panel) {
+        final TextView vpn = findViewById(R.id.viewer_vpn_details);
+        final TextView page = findViewById(R.id.viewer_page_summary);
+        return page.getText() + "\n\n" + i2pDetailsText() + "\n\n" + vpn.getText()
+                + "\n" + getString(R.string.viewer_vpn_scope)
+                + "\n" + getString(R.string.viewer_vpn_limits)
+                + "\n\n" + getString(R.string.viewer_active_tests_unavailable)
+                + (panel.elapsed().isEmpty() ? "" : "\n\n" + panel.elapsed())
+                + (panel.limit().isEmpty() ? "" : "\n\n" + panel.limit())
+                + "\n\n" + getString(R.string.i2p_visit_resource_notice);
+    }
+
+    int formsActionLabel() { return displayedNativeFormsAction(); }
+
+    boolean formsActionEnabled() { return canActivateDisplayedNativeFormsAction(); }
+
+    void activateFormsAction(int label, Runnable dismiss) {
+        activateDisplayedNativeFormsAction(label, dismiss);
+    }
+
+    CharSequence formsLimitation() { return i2pNativeFormsLimitation(); }
+
+    boolean showsForms() { return displaysI2pForms(); }
+
+    int scriptActionLabel() { return displayedI2pJavaScriptAction(); }
+
+    void activateScriptAction(int label, Runnable dismiss) { activateI2pJavaScriptAction(label, dismiss); }
+
+    String scriptStatus() { return displayedScriptsStatus(); }
+
+    @Override protected void onI2pScriptControlsChanged() {
+        if (sheets != null) sheets.refreshScriptControls();
+    }
+
+    @Override protected void onI2pScriptDetailsRequested(View anchor) {
+        if (sheets != null) sheets.scriptDetails(anchor);
+    }
+
+    @Override protected void onI2pPageDisplay(boolean navigationStarted) {
+        if (sheets == null) return;
+        final int visibility = navigationStarted ? View.VISIBLE : View.GONE;
+        // Options provides Inspect before the first Load. Bring back the viewer dock on navigation.
+        for (int id : new int[]{R.id.viewer_task_bar_wrap, R.id.action_reload, R.id.add_address}) {
+            final View view = findViewById(id);
+            if (view != null && view.getVisibility() != visibility) view.setVisibility(visibility);
+        }
+        sheets.setNavigationStarted(navigationStarted);
+        sheets.refreshConnectionFacts();
     }
 
     private void render(I2pGenerationOwner.Snapshot snapshot) {
@@ -247,14 +309,14 @@ public final class I2pVisitActivity extends WebActivity {
         final boolean fullReady = !withdrawn && i2pRenderer != null && i2pRenderer.isCurrent();
         final var networkStage = ViewerNetworkDisplay.i2pStage(stage, fullReady,
                 withdrawn || localRefusal != 0);
-        final String stageText = statusText(snapshot, stage, networkStage);
-        setChanged(status, stageText);
+        final String stageText = statusText(snapshot, networkStage);
         final boolean active = snapshot != null && snapshot.retirement == I2pGenerationOwner.Retirement.ACTIVE
                 && snapshot.cause == null;
         final boolean retired = snapshot == null || snapshot.retirement == I2pGenerationOwner.Retirement.COMPLETE;
         final int explanation = localRefusal != 0 ? localRefusal : fullReady ? R.string.i2p_visit_ready_load : snapshot == null || snapshot.cause == null
                 ? R.string.i2p_visit_load_unavailable : causeReason(snapshot);
-        setChanged(reason, getString(explanation));
+        final TextView reason = findViewById(R.id.viewer_route_reason);
+        if (!android.text.TextUtils.equals(reason.getText(), getText(explanation))) reason.setText(explanation);
         String elapsedText = "", limitText = "", trafficText = "";
         if (snapshot != null) {
             // The design's inline "Limits and traffic" line restates only the owner's last real wire observation (no clock of its
@@ -277,13 +339,14 @@ public final class I2pVisitActivity extends WebActivity {
             };
             limitText = warning == 0 ? "" : getString(warning);
         }
-        // Read-only restatement of the observed engine step; unknown/inactive observations draw no list.
-        crypto.crab.app.purl.ui.web.ViewerPresentation.showChecklist(findViewById(R.id.main), R.id.i2p_visit_checklist,
-                snapshot != null && snapshot.cause == null ? crypto.crab.app.purl.ui.web.ViewerChecklist.i2p(
+        // Read-only restatement of the observed engine step.
+        final var checks = snapshot != null && snapshot.cause == null
+                ? crypto.crab.app.purl.ui.web.ViewerChecklist.i2p(
                         I2pVisitDisplay.step(snapshot, preparation == null ? null : preparation.observedStage))
-                        : I2pVisitDisplay.stopRows(snapshot));
-        // The same decisions as before choose each flag; the shared presenter only draws them.
-        I2pVisitPresentation.apply(findViewById(R.id.main), new I2pVisitPresentation.Panel(stageText, getString(explanation),
+                : I2pVisitDisplay.stopRows(snapshot);
+        final boolean specificReason = explanation != R.string.i2p_visit_load_unavailable
+                && explanation != R.string.i2p_visit_ready_load;
+        final var panel = new I2pVisitPresentation.Panel(stageText, getString(explanation),
                 elapsedText, limitText, !(active && !withdrawn),
                 destination != null && I2pBrowsingCapabilities.supportsPort(destination.port) && retired && !readingNaming,
                 readingNaming || (!withdrawn && active && !fullReady),
@@ -300,8 +363,11 @@ public final class I2pVisitActivity extends WebActivity {
                     case OFF -> I2pVisitPresentation.Tone.OFF;
                     case NOT_STARTED -> I2pVisitPresentation.Tone.NEUTRAL;
                     default -> I2pVisitPresentation.Tone.PENDING; // connecting, preparing, stopping and every blocked/recovery warning are amber (B-12)
-                }), explanation != R.string.i2p_visit_load_unavailable && explanation != R.string.i2p_visit_ready_load);
-        I2pVisitPresentation.namesCount(findViewById(R.id.main), controller == null ? -1 : controller.cachedTrustedNameCount());
+                });
+        final View root = findViewById(R.id.main);
+        I2pVisitPresentation.apply(root, panel, specificReason);
+        sheets.update(panel, checks, specificReason);
+        crypto.crab.app.purl.ui.web.ViewerPresentation.arrangeStateBar(root);
         final var route = displayOnly || preparation == null ? null : controller.readyRoute(preparation, ownership, this);
         if (visible && route != null && route != preparedRoute) {
             preparedRoute = route; refreshI2pRoute(); // Prepare this empty viewer; never Load.
@@ -377,12 +443,11 @@ public final class I2pVisitActivity extends WebActivity {
 
     @Override protected String i2pStatusText() {
         final var snapshot = controller == null ? null : controller.preparationSnapshot(preparation);
-        return statusText(snapshot, I2pVisitDisplay.state(snapshot,
-                preparation == null ? null : preparation.observedStage), i2pNetworkStage());
+        return statusText(snapshot, i2pNetworkStage());
     }
-    private String statusText(I2pGenerationOwner.Snapshot snapshot, I2pVisitDisplay.State observed, ViewerNetworkDisplay.Stage stage) {
+    private String statusText(I2pGenerationOwner.Snapshot snapshot, ViewerNetworkDisplay.Stage stage) {
         return stage == ViewerNetworkDisplay.Stage.CONNECTING
-                ? getString(R.string.i2p_visit_connecting_phase, phaseText(snapshot)) : getString(statusResource(observed, stage));
+                ? getString(R.string.i2p_visit_connecting_phase, phaseText(snapshot)) : getString(statusResource(stage));
     }
     private String phaseText(I2pGenerationOwner.Snapshot snapshot) {
         return getString(switch (I2pVisitDisplay.phase(snapshot, preparation == null ? null : preparation.observedStage)) {
@@ -399,7 +464,7 @@ public final class I2pVisitActivity extends WebActivity {
             case VIEWER -> R.string.i2p_visit_preparing_viewer;
         });
     }
-    private static int statusResource(I2pVisitDisplay.State observed, ViewerNetworkDisplay.Stage stage) {
+    private static int statusResource(ViewerNetworkDisplay.Stage stage) {
         return switch (stage) {
             case NOT_STARTED -> R.string.i2p_visit_not_started;
             case CONNECTING -> R.string.i2p_visit_connecting;
@@ -407,14 +472,11 @@ public final class I2pVisitActivity extends WebActivity {
             case READY -> R.string.i2p_visit_ready;
             case RETIRING -> R.string.i2p_visit_stopping;
             case OFF -> R.string.i2p_visit_off;
-            default -> observed == I2pVisitDisplay.State.BLOCKED
-                    ? R.string.i2p_visit_recovery_blocked : R.string.i2p_visit_blocked;
+            case RECOVERY_BLOCKED -> R.string.i2p_visit_recovery_blocked;
+            default -> R.string.i2p_visit_blocked;
         };
     }
 
-    private static void setChanged(TextView view, String value) {
-        if (!view.getText().toString().equals(value)) view.setText(value);
-    }
     private static int startReason(I2pController.StartRefusal refusal) {
         return switch (refusal) {
             case UNSUPPORTED_PORT -> R.string.i2p_visit_destination_refused;

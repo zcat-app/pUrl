@@ -1,0 +1,17 @@
+<resources>
+    <string name="i2p_connection_options">Opciones</string>
+    <string name="i2p_connection_checks">Comprobación de ruta</string>
+    <string name="i2p_connection_privacy">Privacidad de I2P</string>
+    <string name="i2p_connection_unchecked">Aún sin comprobaciones</string>
+    <string name="i2p_connection_start_guide">Inicia I2P y luego carga el sitio.</string>
+    <string name="i2p_connection_load">Cargar</string>
+    <string name="i2p_connection_page_waiting">Página pendiente de carga</string>
+    <string name="i2p_connection_stopping">Deteniendo I2P</string>
+    <string name="i2p_connection_connecting_guide">Podrás cargar la página cuando la ruta esté lista.</string>
+    <string name="i2p_connection_stopping_guide">Esperando a que se cierre la ruta.</string>
+    <string name="i2p_connection_dns_lead">Las sugerencias DNS de la página pueden usar el resolvedor de Android fuera de I2P incluso con JavaScript desactivado.</string>
+    <string name="i2p_connection_stop_label">Detener I2P</string>
+    <string name="i2p_connection_details_summary">Estado de la ruta, VPN y límites</string>
+    <string name="i2p_connection_compact_connecting">I2P: Conectando</string>
+    <string name="i2p_connection_compact_ready">I2P: Listo</string>
+</resources>

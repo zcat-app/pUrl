@@ -217,12 +217,10 @@ public final class I2pSharedOwnersDeviceTest {
                             assertSame(original.get(), I2pBrowsingDeviceTest.preparation(a));
                             assertTrue(route(a).isCurrent()); assertNotSame(firstRoute.get(), route(a));
                             assertTrue(secondRoute.get().isCurrent()); empty(a);
-                            a.findViewById(R.id.i2p_visit_stop).performClick();
-                            final var confirmation = (AlertDialog) I2pBrowsingDeviceTest.field(a, "confirmation");
-                            assertNotNull(confirmation);
+                            final var confirmation = I2pBrowsingDeviceTest.stopDecision(a);
                             assertEquals(a.getString(R.string.i2p_visit_stop_shared),
                                     ((TextView) confirmation.findViewById(android.R.id.message)).getText().toString());
-                            confirmation.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                            confirmation.findViewById(R.id.i2p_connection_confirm_stop).performClick();
                         });
                         I2pBrowsingDeviceTest.awaitRetired(first);
                         assertFalse(secondRoute.get().isCurrent()); assertFalse(firstRoute.get().isCurrent());

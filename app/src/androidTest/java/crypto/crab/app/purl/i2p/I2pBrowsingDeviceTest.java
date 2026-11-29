@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 
 import android.content.Intent;
 import android.os.SystemClock;
+import android.view.View;
 import android.webkit.WebView;
 import android.widget.CheckBox;
 import android.widget.TextView;
@@ -301,8 +302,8 @@ public final class I2pBrowsingDeviceTest {
         assertNotNull(view);
         assertFalse(view.getSettings().getJavaScriptEnabled());
         final TextView notice = activity.findViewById(R.id.tor_javascript_notice);
-        assertTrue(notice.isShown());
         assertEquals(activity.getString(R.string.i2p_javascript_unavailable), notice.getText().toString());
+        assertEquals("Themed Options offers no unavailable JavaScript command", 0, activity.scriptActionLabel());
         assertEquals(android.view.View.GONE, activity.findViewById(R.id.tor_javascript_choice).getVisibility());
         final var dialog = (AlertDialog) field(activity, "torJavaScriptDialog");
         assertTrue(dialog == null || !dialog.isShowing());
@@ -330,12 +331,20 @@ public final class I2pBrowsingDeviceTest {
     static void stop(ActivityScenario<I2pVisitActivity> scenario) {
         BoundedActivityAction.onActivity(scenario, activity -> {
             final var p = preparation(activity); assertNotNull(p);
-            assertTrue("Explicit Stop reachable", activity.findViewById(R.id.i2p_visit_stop).isEnabled());
-            activity.findViewById(R.id.i2p_visit_stop).performClick();
-            final var dialog = (AlertDialog) field(activity, "confirmation"); assertNotNull(dialog);
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            stopDecision(activity).findViewById(R.id.i2p_connection_confirm_stop).performClick();
         });
     }
+
+    static android.app.Dialog stopDecision(I2pVisitActivity activity) {
+        final View action = activity.findViewById(R.id.i2p_visit_stop);
+        assertTrue("Explicit Stop reachable", action.isEnabled() && action.isShown());
+        assertTrue(action.performClick());
+        final var dialog = (android.app.Dialog) field(field(activity, "sheets"), "dialog");
+        assertNotNull(dialog);
+        assertTrue(dialog.findViewById(R.id.i2p_connection_close).isShown());
+        return dialog;
+    }
+
     static void awaitReady(ActivityScenario<I2pVisitActivity> scenario, long timeout) {
         final var lastStatus = new AtomicReference<String>();
         await(scenario, activity -> {
@@ -389,6 +398,25 @@ public final class I2pBrowsingDeviceTest {
         } while (SystemClock.elapsedRealtime() < deadline);
         fail(description + " did not complete within its functional deadline");
     }
+    static void openInspector(ActivityScenario<I2pVisitActivity> scenario) {
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            if (activity.findViewById(R.id.advanced_layout).isShown()) return;
+            final View dockInspect = activity.findViewById(R.id.advanced);
+            if (dockInspect.isShown()) {
+                assertTrue(dockInspect.performClick());
+            } else {
+                final View options = activity.findViewById(R.id.i2p_connection_options);
+                assertTrue(options.isShown());
+                assertTrue(options.performClick());
+                final var sheets = field(activity, "sheets");
+                final var dialog = (android.app.Dialog) field(sheets, "dialog");
+                final View inspect = dialog.findViewById(R.id.i2p_connection_inspect);
+                assertTrue(inspect.isShown());
+                assertTrue(inspect.performClick());
+            }
+        });
+    }
+
     static Object field(Object owner, String name) {
         for (Class<?> type = owner.getClass(); type != null; type = type.getSuperclass()) {
             try { final Field field = type.getDeclaredField(name); field.setAccessible(true); return field.get(owner); }

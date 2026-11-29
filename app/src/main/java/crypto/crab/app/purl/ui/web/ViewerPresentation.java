@@ -284,7 +284,8 @@ public final class ViewerPresentation {
      * untouched; visibility stays the Activity's) is carried by the notices scroller there instead. Idempotent.
      */
     static void placeNetworkPanel(View root) {
-        if (root.findViewById(R.id.nym_viewer_status_strip) != null) return;
+        if (root.findViewById(R.id.nym_viewer_status_strip) != null
+                || PrivateViewerStatusStrip.find(root) != null) return;
         final View panel = root.findViewById(R.id.viewer_network_panel);
         if (panel == null || !(panel.getParent() instanceof android.view.ViewGroup now)) return;
         final boolean zorro = zorro(root);
@@ -410,9 +411,11 @@ public final class ViewerPresentation {
      * change recreates the viewer, so no inverse is needed.
      */
     static void arrangeStatusBand(View root) {
-        if (root.findViewById(R.id.nym_viewer_status_strip) != null) return;
+        if (root.findViewById(R.id.nym_viewer_status_strip) != null
+                || PrivateViewerStatusStrip.find(root) != null) return;
         trimSeparators(root);
-        if (!zorro(root) || root.getResources().getConfiguration().fontScale < LARGEST_TEXT
+        if (root.findViewById(R.id.i2p_connection_options) != null
+                || !zorro(root) || root.getResources().getConfiguration().fontScale < LARGEST_TEXT
                 || !(root.findViewById(R.id.viewer_route_summary) instanceof TextView route)
                 || !(root.findViewById(R.id.viewer_page_summary) instanceof TextView page)
                 || !(root.findViewById(R.id.viewer_scripts_pill) instanceof TextView scripts) || page.getText().length() == 0) return;
@@ -561,10 +564,14 @@ public final class ViewerPresentation {
      * state's primary actions stay in view. Only parents change: ids, listeners, enabled flags and visibility are the
      * original controller's. Idempotent.
      */
-    public static void pinI2pActions(View root) {
+    public static void pinI2pActions(View root) { pinI2pActions(root, false); }
+
+    public static void pinI2pActions(View root, boolean taskActions) {
         if (!(root.findViewById(R.id.viewer_state_bar) instanceof LinearLayout bar)) return;
         final float density = root.getResources().getDisplayMetrics().density;
-        for (final int id : new int[] {R.id.i2p_visit_start, R.id.i2p_visit_cancel, R.id.i2p_visit_load, R.id.i2p_visit_check_stop}) {
+        final int[] pinned = taskActions ? new int[] {R.id.i2p_visit_stop, R.id.i2p_visit_cancel, R.id.i2p_visit_check_stop}
+                : new int[] {R.id.i2p_visit_start, R.id.i2p_visit_cancel, R.id.i2p_visit_load, R.id.i2p_visit_check_stop};
+        for (final int id : pinned) {
             final View button = root.findViewById(id);
             if (button == null || button.getParent() == bar || !(button.getParent() instanceof android.view.ViewGroup old)) continue;
             old.removeView(button);
@@ -679,7 +686,7 @@ public final class ViewerPresentation {
         // keeps its glyph (a wrapped MaterialButton label drops it); the I2P Start/Cancel/Load bar keeps its own two-up arrangement.
         final View retry = root.findViewById(R.id.tor_retry), load = root.findViewById(R.id.tor_load_page);
         final boolean routeCommands = retry != null && retry.getVisibility() == View.VISIBLE || load != null && load.getVisibility() == View.VISIBLE;
-        boolean stacked = visible > 2 || (visible > 1 && (routeCommands || root.getResources().getConfiguration().fontScale >= 1.3f) && !dense(root.getContext()));
+        boolean stacked = visible > 2 || (visible > 1 && shown(root, R.id.i2p_connection_options)) || (visible > 1 && (routeCommands || root.getResources().getConfiguration().fontScale >= 1.3f) && !dense(root.getContext()));
         if (dense(root.getContext()))
             for (int i = 0; i < bar.getChildCount(); i++) if (bar.getChildAt(i).getTag(R.id.viewer_state_bar) == null) {
                 bar.getChildAt(i).setTag(R.id.viewer_state_bar, Boolean.TRUE);
@@ -722,9 +729,13 @@ public final class ViewerPresentation {
      * existing observation with a skin icon and a spoken state; nothing here can start, retry or load anything.
      */
     public static void showChecklist(View root, int containerId, java.util.List<ViewerChecklist.Row> rows) {
+        showChecklist(root, containerId, rows, zorro(root), true);
+    }
+
+    public static void showChecklist(View root, int containerId, java.util.List<ViewerChecklist.Row> rows,
+            boolean zorro, boolean showTitle) {
         if (!(root.findViewById(containerId) instanceof LinearLayout box)) return;
         final Context c = root.getContext();
-        final boolean zorro = zorro(root);
         final String key = rows == null ? "" : rows.toString() + zorro + c.getResources().getConfiguration().getLocales();
         if (key.equals(box.getTag(R.id.viewer_state_details))) return;
         box.setTag(R.id.viewer_state_details, key);
@@ -732,11 +743,13 @@ public final class ViewerPresentation {
         box.setVisibility(rows == null || rows.isEmpty() ? View.GONE : View.VISIBLE);
         if (rows == null || rows.isEmpty()) return;
         final float density = c.getResources().getDisplayMetrics().density;
-        final var title = new TextView(c);
-        title.setText(R.string.checklist_title);
-        title.setTextAppearance(zorro ? R.style.E_Purl_Text_Label : R.style.B_Text_TitleSmall);
-        title.setAccessibilityHeading(true);
-        box.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        if (showTitle) {
+            final var title = new TextView(c);
+            title.setText(R.string.checklist_title);
+            title.setTextAppearance(zorro ? R.style.E_Purl_Text_Label : R.style.B_Text_TitleSmall);
+            title.setAccessibilityHeading(true);
+            box.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        }
         for (final var row : rows) {
             final var line = new TextView(c);
             line.setText(plain(c.getString(row.label())));
@@ -844,6 +857,13 @@ public final class ViewerPresentation {
             scriptsChevron(root);
             return;
         }
+        final var privateStrip = PrivateViewerStatusStrip.find(root);
+        if (privateStrip != null) {
+            changed(root.findViewById(R.id.viewer_route_summary), plain(routeText));
+            changed(root.findViewById(R.id.viewer_scripts_pill), scriptsText);
+            privateStrip.showRouteAndScripts(routeText, stage, scriptsText, scriptsOn);
+            return;
+        }
         if (zorro) {
             // One severity icon replaces the text glyph prefixes ("! ", "✓ ", "— "), as in the template's masthead line.
             changed(root.findViewById(R.id.viewer_route_summary), plain(routeText));
@@ -918,7 +938,7 @@ public final class ViewerPresentation {
                 || !(root.findViewById(R.id.viewer_page_summary) instanceof TextView page)
                 || !(route.getTag(R.id.viewer_scripts_pill) instanceof String base)) return;
         final Object outcome = page.getTag(R.id.viewer_page_summary);
-        final boolean combine = !independentStatuses(root)
+        final boolean combine = root.findViewById(R.id.i2p_connection_options) == null && !independentStatuses(root)
                 && root.getResources().getConfiguration().fontScale >= LARGEST_TEXT && base.indexOf('\n') < 0
                 && (outcome == ViewerPageState.Outcome.LOADED || outcome == ViewerPageState.Outcome.NOT_LOADED);
         changed(route, combine ? base + " · " + page.getText() : base);
@@ -966,6 +986,13 @@ public final class ViewerPresentation {
         final var strip = NymViewerStatusStrip.find(root);
         if (strip != null) {
             strip.showPage(pageText, outcome);
+            return;
+        }
+        final var privateStrip = PrivateViewerStatusStrip.find(root);
+        if (privateStrip != null) {
+            final String full = plain(pageText);
+            changed(root.findViewById(R.id.viewer_page_summary), full);
+            privateStrip.showPage(full, outcome);
             return;
         }
         if (zorro) { changed(root.findViewById(R.id.viewer_page_summary), plain(pageText)); arrangeStatusBand(root); return; }
@@ -1764,6 +1791,8 @@ public final class ViewerPresentation {
         final var strip = NymViewerStatusStrip.find(root);
         if (strip != null)
             strip.showRequests(count);
+        final var privateStrip = PrivateViewerStatusStrip.find(root);
+        if (privateStrip != null) privateStrip.showRequests(count);
         final String label = c.getResources().getQuantityString(R.plurals.viewer_requests_count, count, count);
         changed(root.findViewById(R.id.request_counter_value), String.valueOf(count));
         changed(root.findViewById(R.id.viewer_requests_summary), label);
@@ -1808,7 +1837,9 @@ public final class ViewerPresentation {
         // and, while the Inspector is open, at the largest text (where that row would push the debugger commands out of the first frame) the
         // count stays on the Inspect disc and in Inspect's spoken name. Import mode hides it permanently (showImportMode owns that).
         final View sep = root.findViewById(R.id.viewer_sep3);
-        final boolean squeeze = dense || inspecting && root.getResources().getConfiguration().fontScale >= LARGEST_TEXT;
+        final boolean beforeI2pLoad = shown(root, R.id.i2p_controls_container) && !shown(root, R.id.viewer_task_bar_wrap);
+        final boolean squeeze = beforeI2pLoad || dense
+                || inspecting && root.getResources().getConfiguration().fontScale >= LARGEST_TEXT;
         final boolean yielded = Boolean.TRUE.equals(summary.getTag(R.id.viewer_sep3));
         if (squeeze && summary.getVisibility() == View.VISIBLE) {
             summary.setTag(R.id.viewer_sep3, Boolean.TRUE);

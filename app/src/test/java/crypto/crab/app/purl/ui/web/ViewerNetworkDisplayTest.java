@@ -46,7 +46,7 @@ public class ViewerNetworkDisplayTest {
     @Test public void i2pStopAmbiguityAndVerifiedOffOverrideStaleRendererReadiness() {
         for (boolean staleLease : new boolean[]{false, true}) {
             assertEquals(ViewerNetworkDisplay.Stage.RETIRING, i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State.STOPPING, staleLease, false));
-            assertEquals(ViewerNetworkDisplay.Stage.BLOCKED, i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State.BLOCKED, staleLease, false));
+            assertEquals(ViewerNetworkDisplay.Stage.RECOVERY_BLOCKED, i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State.BLOCKED, staleLease, false));
             assertEquals(ViewerNetworkDisplay.Stage.OFF, i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State.OFF, staleLease, false));
             assertEquals(ViewerNetworkDisplay.Stage.NOT_STARTED, i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State.UNSTARTED, staleLease, false));
         }

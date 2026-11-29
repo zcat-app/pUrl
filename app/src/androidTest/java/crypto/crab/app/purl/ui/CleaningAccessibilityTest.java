@@ -44,7 +44,6 @@ import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.i2p.I2pVisitActivity;
 import crypto.crab.app.purl.nym.NymVisitActivity;
 import crypto.crab.app.purl.utils.Appearance;
-import crypto.crab.app.purl.ui.web.ViewerPresentation;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
@@ -397,13 +396,11 @@ public class CleaningAccessibilityTest {
 
     private static void assertI2pIdle(I2pVisitActivity viewer) {
         assertFalse("Load requires readiness and an explicit action", viewer.findViewById(R.id.i2p_visit_load).isEnabled());
-        // The shared presenter draws the leading glyph separately and folds page state into Clear's large-text summary.
-        String status = viewer.getString(R.string.i2p_visit_not_started).substring(2);
-        if (viewer.presentation().skin() == Appearance.Skin.CLEAR
-                && viewer.getResources().getConfiguration().fontScale >= ViewerPresentation.LARGEST_TEXT) {
-            status += " · " + viewer.getString(R.string.viewer_page_not_loaded).substring(2);
-        }
-        assertEquals(status, viewer.<TextView>findViewById(R.id.viewer_route_summary).getText().toString());
+        // The viewer keeps route and page facts separate and draws their decorative glyphs.
+        assertEquals(viewer.getString(R.string.i2p_visit_not_started).substring(2),
+                viewer.<TextView>findViewById(R.id.viewer_route_summary).getText().toString());
+        assertEquals(viewer.getString(R.string.viewer_page_not_loaded).substring(2),
+                viewer.<TextView>findViewById(R.id.viewer_page_summary).getText().toString());
         assertEquals("0", viewer.<TextView>findViewById(R.id.request_counter_value).getText().toString());
     }
 

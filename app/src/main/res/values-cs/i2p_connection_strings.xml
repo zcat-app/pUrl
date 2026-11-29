@@ -1,0 +1,17 @@
+<resources>
+    <string name="i2p_connection_options">Možnosti</string>
+    <string name="i2p_connection_checks">Kontrola trasy</string>
+    <string name="i2p_connection_privacy">Soukromí I2P</string>
+    <string name="i2p_connection_unchecked">Zatím neproběhla</string>
+    <string name="i2p_connection_start_guide">Spusťte I2P. Potom načtěte stránku.</string>
+    <string name="i2p_connection_load">Načíst</string>
+    <string name="i2p_connection_page_waiting">Stránka čeká na načtení</string>
+    <string name="i2p_connection_stopping">Ukončování I2P</string>
+    <string name="i2p_connection_connecting_guide">Načíst bude dostupné, až se trasa připraví.</string>
+    <string name="i2p_connection_stopping_guide">Čeká se na potvrzení ukončení trasy.</string>
+    <string name="i2p_connection_dns_lead">Dotazy DNS při přednačítání mohou jít mimo I2P i bez JavaScriptu.</string>
+    <string name="i2p_connection_stop_label">Zastavit I2P</string>
+    <string name="i2p_connection_details_summary">Stav trasy, VPN a limity</string>
+    <string name="i2p_connection_compact_connecting">I2P: Připojování</string>
+    <string name="i2p_connection_compact_ready">I2P: Připraveno</string>
+</resources>

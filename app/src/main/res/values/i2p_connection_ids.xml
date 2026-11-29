@@ -1,0 +1,21 @@
+<resources>
+    <item type="id" name="i2p_connection_options" />
+    <item type="id" name="i2p_connection_checks" />
+    <item type="id" name="i2p_connection_privacy" />
+    <item type="id" name="i2p_connection_close" />
+    <item type="id" name="i2p_connection_confirm_stop" />
+    <item type="id" name="i2p_connection_sheet" />
+    <item type="id" name="i2p_connection_phase" />
+    <item type="id" name="i2p_connection_guide" />
+    <item type="id" name="i2p_connection_facts" />
+    <item type="id" name="i2p_connection_inspect" />
+    <item type="id" name="i2p_connection_privacy_full" />
+    <item type="id" name="i2p_connection_scripts" />
+    <item type="id" name="i2p_connection_script_notice" />
+    <item type="id" name="i2p_connection_script_action" />
+    <item type="id" name="i2p_connection_forms_limits" />
+    <item type="id" name="i2p_connection_forms_state" />
+    <item type="id" name="i2p_connection_forms_action" />
+    <item type="id" name="i2p_connection_facts_text" />
+    <item type="id" name="i2p_connection_dns_warning" />
+</resources>

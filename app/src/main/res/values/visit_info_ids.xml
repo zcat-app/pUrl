@@ -1,0 +1,9 @@
+<resources>
+  <item name="visit_info_scroll" type="id" />
+  <item name="visit_info_heading1" type="id" />
+  <item name="visit_info_body1" type="id" />
+  <item name="visit_info_heading2" type="id" />
+  <item name="visit_info_body2" type="id" />
+  <item name="visit_info_heading3" type="id" />
+  <item name="visit_info_body3" type="id" />
+</resources>

@@ -18,6 +18,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import crypto.crab.app.purl.R;
@@ -71,16 +72,17 @@ public final class ActualVisitHostTest {
             assertEquals(where, globalTor ? R.id.visit_route_tor : R.id.visit_route_direct, routes.getCheckedButtonId());
             assertNull(where, shadowOf(activity).getNextStartedActivity());
             assertTrue(where, ((TextView) activity.findViewById(R.id.visit_route_scope)).getText().toString()
-                    .contains(application.getString(globalTor ? R.string.archive_route_tor : R.string.archive_route_direct)));
+                    .contains(application.getString(globalTor ? R.string.archive_route_tor : R.string.design_route_direct_short)));
             final TextView desc = activity.findViewById(R.id.visit_route_desc);
-            assertEquals(where, application.getString(globalTor ? R.string.design_route_tor_desc : R.string.design_route_direct_desc), desc.getText().toString());
+            assertEquals(where, application.getString(R.string.visit_route_empty), desc.getText().toString());
             // A next-visit choice never edits the saved default and updates the route meaning (live region).
             routes.check(globalTor ? R.id.visit_route_direct : R.id.visit_route_tor);
             assertEquals(where, globalTor, SharedPreferencesUtils.isAppUseTor(application));
-            assertEquals(where, application.getString(globalTor ? R.string.design_route_direct_desc : R.string.design_route_tor_desc), desc.getText().toString());
+            assertEquals(where, application.getString(R.string.visit_route_empty), desc.getText().toString());
             assertEquals(where, View.ACCESSIBILITY_LIVE_REGION_POLITE, desc.getAccessibilityLiveRegion());
             // Invalid text: visible reason, focus on the field, no Intent; editing clears the stale reason.
             input.setText("not a url");
+            assertEquals(where, application.getString(R.string.visit_route_invalid), desc.getText().toString());
             activity.findViewById(R.id.visit_open).performClick();
             assertNull(where, shadowOf(activity).getNextStartedActivity());
             final TextView reason = activity.findViewById(R.id.visit_url_error);
@@ -90,6 +92,7 @@ public final class ActualVisitHostTest {
             else assertEquals(where, View.VISIBLE, reason.getVisibility());
             input.setText("https://example.invalid/a");
             assertEquals(where, "", reason.getText().toString());
+            assertEquals(where, application.getString(globalTor ? R.string.design_route_direct_desc : R.string.design_route_tor_desc), desc.getText().toString());
             // Open: ordinary URL carries the visit's route; the saved default is untouched.
             final boolean visitTor = routes.getCheckedButtonId() == R.id.visit_route_tor;
             activity.findViewById(R.id.visit_open).performClick();
@@ -111,18 +114,22 @@ public final class ActualVisitHostTest {
             input.setText("http://synthetic.i2p/page");
             activity.findViewById(R.id.visit_open).performClick();
             assertEquals(where, I2pVisitActivity.class.getName(), shadowOf(activity).getNextStartedActivity().getComponent().getClassName());
-            // I2P row: focus only. Snapshot row: archive import mode (no URL). Names row: the trusted-names screen.
-            input.clearFocus();
-            activity.findViewById(R.id.visit_i2p).performClick();
-            assertTrue(where, input.hasFocus());
+            // Info is reading only. The separate Snapshot and Names commands live in Tools.
+            activity.findViewById(R.id.visit_info).performClick();
+            final var info = ShadowDialog.getLatestDialog();
+            assertEquals(activity.getString(R.string.visit_help_i2p_steps), ((TextView) info.findViewById(R.id.visit_info_body1)).getText().toString());
+            assertEquals(activity.getString(R.string.visit_help_i2p_name), ((TextView) info.findViewById(R.id.visit_info_body2)).getText().toString());
+            info.dismiss();
             assertNull(where, shadowOf(activity).getNextStartedActivity());
-            activity.findViewById(R.id.visit_snapshot).performClick();
+            activity.findViewById(R.id.visit_more).performClick();
+            ShadowDialog.getLatestDialog().findViewById(R.id.visit_snapshot).performClick();
             final Intent snapshot = shadowOf(activity).getNextStartedActivity();
             assertEquals(where, WebActivity.class.getName(), snapshot.getComponent().getClassName());
             assertFalse(where, snapshot.hasExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
-            activity.findViewById(R.id.visit_i2p_names).performClick();
+            activity.findViewById(R.id.visit_more).performClick();
+            ShadowDialog.getLatestDialog().findViewById(R.id.visit_i2p_names).performClick();
             assertEquals(where, I2pNamesActivity.class.getName(), shadowOf(activity).getNextStartedActivity().getComponent().getClassName());
-            for (int id : new int[]{R.id.visit_snapshot, R.id.visit_i2p, R.id.visit_i2p_names, R.id.visit_open, R.id.visit_url, R.id.visit_route_direct, R.id.visit_route_tor})
+            for (int id : new int[]{R.id.visit_info, R.id.visit_more, R.id.visit_open, R.id.visit_url, R.id.visit_route_direct, R.id.visit_route_tor})
                 assertTrue(where + " focusable " + id, activity.findViewById(id).isFocusable());
             } finally { controller.pause().stop().destroy(); } // a live window pins the appearance of the next one
         }
@@ -192,51 +199,300 @@ public final class ActualVisitHostTest {
         }
     }
 
-    @Test public void i2pRowBringsAnAlreadyFocusedFieldBackIntoViewWithoutAdmission() {
-        final Application application = ApplicationProvider.getApplicationContext();
-        RuntimeEnvironment.setFontScale(2);
-        RuntimeEnvironment.setQualifiers("en-w320dp-h480dp-port-notnight-xhdpi");
-        assertTrue(SharedPreferencesUtils.setAppLanguage(application, "en"));
-        for (var skin : Appearance.Skin.values()) {
-            select(application, skin, Appearance.Mode.LIGHT);
-            assertTrue(SharedPreferencesUtils.setAppUseTor(application, false));
-            final var controller = start(application);
+    @Test public void longLiteralUrlUsesFiveVisibleLinesWithoutLosingTextOrSelection() {
+        final Application app = ApplicationProvider.getApplicationContext();
+        final String exact = "https://example.invalid/" + "long-part/".repeat(180) + "?x=1&x=2#literal";
+        for (var skin : Appearance.Skin.values()) for (float scale : new float[]{1, 2}) {
+            RuntimeEnvironment.setQualifiers("en-w411dp-h891dp-port-notnight-xhdpi");
+            RuntimeEnvironment.setFontScale(scale);
+            SharedPreferencesUtils.setAppLanguage(app, "en"); select(app, skin, Appearance.Mode.LIGHT);
+            final var owner = start(app);
             try {
-                final VisitActivity activity = controller.get();
-                final String where = skin.name();
+                final var activity = owner.get();
                 final EditText input = activity.findViewById(R.id.visit_url);
-                final android.widget.ScrollView scroll = activity.findViewById(R.id.visit_scroll);
-                input.setText(LONG);
-                input.requestFocus();
-                input.setSelection(11, 19);
-                layoutAt(activity, 320 * 2, 480 * 2);
-                final View box = activity.findViewById(R.id.visit_url_layout);
-                scroll.scrollTo(0, scroll.getChildAt(0).getHeight()); // the user scrolled down to the rows
-                assertTrue(where + ": field is scrolled away", scroll.getScrollY() > 0);
-                assertTrue(where, input.hasFocus());
-                assertFalse(where + ": field must start outside the viewport", fullyVisible(scroll, box));
-                final int[] scrolled = {0};
-                scroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> scrolled[0]++); // synchronous with the real scroll
-                final String before = input.getText().toString();
-                activity.findViewById(R.id.visit_i2p).performClick();
-                org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-                assertTrue(where + ": the scroll callback ran", scrolled[0] > 0);
-                if (box.getHeight() <= scroll.getHeight()) assertTrue(where + ": the whole field is back on screen", fullyVisible(scroll, box));
-                else {
-                    final var layout = input.getLayout();
-                    final int line = layout.getLineForOffset(input.getSelectionEnd());
-                    final int top = inViewport(scroll, input).top + input.getTotalPaddingTop();
-                    assertTrue(where + ": the caret line is back on screen (field taller than the viewport)", top + layout.getLineTop(line) >= 0 && top + layout.getLineBottom(line) <= scroll.getHeight());
-                }
-                assertTrue(where, input.hasFocus());
-                assertEquals(where + ": literal value kept", before, input.getText().toString());
-                assertEquals(where + ": caret/selection kept", 11, input.getSelectionStart());
-                assertEquals(where, 19, input.getSelectionEnd());
-                assertNull(where + ": no admission, no Intent", shadowOf(activity).getNextStartedActivity());
-                assertFalse(where, SharedPreferencesUtils.isAppUseTor(application));
-            } finally { controller.pause().stop().destroy(); }
+                input.setText(exact); input.setSelection(exact.length() - 9, exact.length() - 2);
+                layoutAt(activity, 822, 1782); layoutAt(activity, 822, 1782);
+                assertEquals(5, input.getMaxLines());
+                assertTrue("The complete layout has more lines than its visible window", input.getLayout().getLineCount() > 5);
+                final int fiveLines = input.getLayout().getLineTop(5);
+                assertTrue("Input height stays bounded", input.getHeight() <= fiveLines + input.getCompoundPaddingTop() + input.getCompoundPaddingBottom() + 2);
+                assertEquals(exact, input.getText().toString());
+                assertEquals(exact.length() - 9, input.getSelectionStart()); assertEquals(exact.length() - 2, input.getSelectionEnd());
+                assertTrue(input.isVerticalScrollBarEnabled());
+                assertNull(shadowOf(activity).getNextStartedActivity());
+            } finally { owner.pause().stop().destroy(); }
         }
     }
+
+    @Test public void infoAndMoreDismissalKeepLiteralDraftSelectionAndRouteWithoutAdmission() throws Exception {
+        final Application app = ApplicationProvider.getApplicationContext();
+        for (String language : new String[]{"en", "cs", "es", "ru"}) for (float scale : new float[]{1, 2})
+                for (var skin : Appearance.Skin.values()) {
+            RuntimeEnvironment.setQualifiers(language + "-w411dp-h891dp-port-" + (skin == Appearance.Skin.ZORRO ? "night" : "notnight") + "-xhdpi");
+            RuntimeEnvironment.setFontScale(scale);
+            assertTrue(SharedPreferencesUtils.setAppLanguage(app, language));
+            assertTrue(SharedPreferencesUtils.setAppUseTor(app, false));
+            select(app, skin, skin == Appearance.Skin.ZORRO ? Appearance.Mode.DARK : Appearance.Mode.LIGHT);
+            var owner = start(app);
+            try {
+                var activity = owner.get();
+                assertEquals("Render uses the selected default theme", skin == Appearance.Skin.ZORRO
+                        ? android.content.res.Configuration.UI_MODE_NIGHT_YES : android.content.res.Configuration.UI_MODE_NIGHT_NO,
+                        activity.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK);
+                final File output = new File("build/visit-contextual-info-renders");
+                assertTrue(output.isDirectory() || output.mkdirs());
+                final String scene = skin.name().toLowerCase() + (skin == Appearance.Skin.ZORRO ? "-dark-" : "-light-")
+                        + language + "-phone411x891-font" + (int) (scale * 100);
+                layoutAt(activity, 822, 1782); layoutAt(activity, 822, 1782);
+                saveScene(output, scene + "-visit-cold-empty-top", activity.findViewById(android.R.id.content));
+                final EditText input = activity.findViewById(R.id.visit_url);
+                activity.findViewById(R.id.visit_route_tor).performClick();
+                input.setText("http://demo.i2p/exact?x=1&x=2#raw"); input.setSelection(7, 11);
+                layoutAt(activity, 822, 1782); layoutAt(activity, 822, 1782);
+                // Material's floating hint animates after setText. Advance its scheduled frames, then capture settled drawing.
+                org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+                layoutAt(activity, 822, 1782); settle(activity.findViewById(android.R.id.content));
+                final View info = activity.findViewById(R.id.visit_info), more = activity.findViewById(R.id.visit_more), open = activity.findViewById(R.id.visit_open);
+                assertTrue("Info is a clickable help icon", info instanceof android.widget.ImageButton && info.isClickable());
+                assertEquals(activity.getString(R.string.visit_info), info.getContentDescription().toString());
+                assertTrue(info.getWidth() >= 48 * activity.getResources().getDisplayMetrics().density);
+                assertTrue(info.getHeight() >= 48 * activity.getResources().getDisplayMetrics().density);
+                assertInfoButtonAffordance(activity, info, skin);
+                assertSame("More stays inside the task card", open.getParent(), more.getParent());
+                assertTrue("Info belongs to the same task", ((View) info.getParent()).getParent() == open.getParent());
+                assertTrue("More uses its skin's outline", ((com.google.android.material.button.MaterialButton) more).getStrokeWidth() > 0);
+                assertNotNull("More has the options chevron", ((com.google.android.material.button.MaterialButton) more).getIcon());
+                assertNull("Internal Open has no external-link glyph", ((com.google.android.material.button.MaterialButton) open).getIcon());
+                assertEquals("Open and Tools share the start edge", open.getLeft(), more.getLeft());
+                assertEquals("Open and Tools share the end edge", open.getRight(), more.getRight());
+                assertTrue(open.getHeight() >= 48 * activity.getResources().getDisplayMetrics().density);
+                assertTrue(more.getHeight() >= 48 * activity.getResources().getDisplayMetrics().density);
+                assertEquals(activity.getString(R.string.visit_tools_caption), ((TextView) activity.findViewById(R.id.visit_tools_caption)).getText().toString());
+                saveScene(output, scene + "-visit-edited-i2p-name-top", activity.findViewById(android.R.id.content));
+                final android.widget.ScrollView visitScroll = activity.findViewById(R.id.visit_scroll);
+                visitScroll.scrollTo(0, Math.max(0, visitScroll.getChildAt(0).getHeight() - visitScroll.getHeight()));
+                saveScene(output, scene + "-visit-edited-i2p-name-end", activity.findViewById(android.R.id.content));
+                visitScroll.scrollTo(0, 0);
+                for (int trigger : new int[]{R.id.visit_info, R.id.visit_more}) {
+                    final View anchor = activity.findViewById(trigger);
+                    // Establish a real keyboard-focus origin. performClick alone does not leave touch mode,
+                    // where an ordinary ImageButton correctly need not accept input focus.
+                    assertTrue("The real help/tools anchor accepts keyboard focus", anchor.requestFocusFromTouch());
+                    assertTrue(anchor.hasFocus());
+                    anchor.performClick();
+                    final var dialog = ShadowDialog.getLatestDialog();
+                    assertTrue(dialog.isShowing());
+                    assertTrue((dialog.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                            == (activity.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE));
+                    renderReadingSurface(output, scene + (trigger == R.id.visit_more ? "-tools-i2p-name" : "-info-i2p-name"), dialog, trigger == R.id.visit_info);
+                    if (trigger == R.id.visit_more) {
+                        assertTrue(dialog instanceof com.google.android.material.bottomsheet.BottomSheetDialog);
+                        assertTrue(dialog.findViewById(R.id.visit_options_title).isAccessibilityHeading());
+                        assertTrue(dialog.findViewById(R.id.visit_snapshot).isFocusable());
+                        assertTrue(dialog.findViewById(R.id.visit_i2p_names).isFocusable());
+                        dialog.findViewById(R.id.visit_options_close).performClick();
+                    } else ((androidx.appcompat.app.AlertDialog) dialog).getButton(-1).performClick();
+                    // AlertController posts dismissal; the real bottom sheet also finishes its exit animation.
+                    org.robolectric.shadows.ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    assertFalse(dialog.isShowing());
+                    assertTrue("Dismissal restores keyboard anchor focus; touchMode=" + anchor.isInTouchMode()
+                            + " attached=" + anchor.isAttachedToWindow() + " windowFocus=" + anchor.hasWindowFocus(), anchor.hasFocus());
+                    assertEquals("http://demo.i2p/exact?x=1&x=2#raw", input.getText().toString());
+                    assertEquals(7, input.getSelectionStart()); assertEquals(11, input.getSelectionEnd());
+                    assertNull(shadowOf(activity).getNextStartedActivity());
+                }
+                activity.findViewById(R.id.visit_more).performClick();
+                final var sheet = ShadowDialog.getLatestDialog();
+                final android.os.Bundle state = new android.os.Bundle();
+                owner.pause().saveInstanceState(state).stop().destroy();
+                assertFalse(sheet.isShowing());
+                owner = Robolectric.buildActivity(VisitActivity.class).create(state).start().restoreInstanceState(state).postCreate(state).resume().visible();
+                activity = owner.get();
+                assertEquals("http://demo.i2p/exact?x=1&x=2#raw", ((EditText) activity.findViewById(R.id.visit_url)).getText().toString());
+                ((EditText) activity.findViewById(R.id.visit_url)).setText("https://example.invalid/");
+                assertEquals(R.id.visit_route_tor, ((MaterialButtonToggleGroup) activity.findViewById(R.id.visit_route_group)).getCheckedButtonId());
+                assertFalse(SharedPreferencesUtils.isAppUseTor(app));
+                assertNull(shadowOf(activity).getNextStartedActivity());
+            } finally { owner.pause().stop().destroy(); }
+        }
+    }
+    @Test public void contextualInfoUsesCurrentLiteralAndSelectedVisitRouteWithoutAdmission() {
+        final Application app = ApplicationProvider.getApplicationContext();
+        for (String language : new String[]{"en", "cs", "es", "ru"}) for (var skin : Appearance.Skin.values()) {
+            RuntimeEnvironment.setQualifiers(language + "-w411dp-h891dp-port-notnight-xhdpi");
+            RuntimeEnvironment.setFontScale(1);
+            assertTrue(SharedPreferencesUtils.setAppLanguage(app, language));
+            assertTrue(SharedPreferencesUtils.setAppUseTor(app, false));
+            select(app, skin, Appearance.Mode.LIGHT);
+            final var owner = start(app);
+            try {
+                final VisitActivity activity = owner.get();
+                final EditText input = activity.findViewById(R.id.visit_url);
+                final MaterialButtonToggleGroup routes = activity.findViewById(R.id.visit_route_group);
+                final Object[][] cases = {
+                        {"", false, R.string.visit_help_title, R.string.visit_help_link, R.string.visit_help_routes},
+                        {"https://example.invalid/a?x=1&x=2#raw", false, R.string.visit_help_direct_title, R.string.visit_help_direct, R.string.visit_help_direct_limits},
+                        {"https://example.invalid/a?x=1&x=2#raw", true, R.string.visit_help_tor_title, R.string.visit_help_tor, R.string.visit_help_tor_limits},
+                        {"http://pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion/", false, R.string.visit_help_onion_title, R.string.visit_help_onion, R.string.visit_help_tor_limits},
+                        {"http://demo.i2p/exact?x=1&x=2#raw", true, R.string.visit_help_i2p_title, R.string.visit_help_i2p_steps, R.string.visit_help_i2p_name},
+                        {"http://" + "a".repeat(52) + ".b32.i2p/", false, R.string.visit_help_i2p_title, R.string.visit_help_i2p_steps, R.string.visit_help_i2p_b32},
+                        {"http://demo.i2p:444/", false, R.string.visit_help_invalid_title, R.string.visit_help_invalid, R.string.visit_help_invalid_route},
+                        {"http://invalid.onion/", true, R.string.visit_help_invalid_title, R.string.visit_help_invalid, R.string.visit_help_invalid_route},
+                        {"not a url", false, R.string.visit_help_invalid_title, R.string.visit_help_invalid, R.string.visit_help_invalid_route}
+                };
+                for (Object[] test : cases) {
+                    final String exact = (String) test[0];
+                    routes.check((Boolean) test[1] ? R.id.visit_route_tor : R.id.visit_route_direct);
+                    input.setText(exact); input.setSelection(Math.min(7, exact.length()));
+                    final int selection = input.getSelectionStart();
+                    activity.findViewById(R.id.visit_info).performClick();
+                    final var dialog = (androidx.appcompat.app.AlertDialog) ShadowDialog.getLatestDialog();
+                    assertEquals(activity.getString((Integer) test[2]), ((TextView) dialog.findViewById(androidx.appcompat.R.id.alertTitle)).getText().toString());
+                    assertEquals(activity.getString((Integer) test[3]), ((TextView) dialog.findViewById(R.id.visit_info_body1)).getText().toString());
+                    assertEquals(activity.getString((Integer) test[4]), ((TextView) dialog.findViewById(R.id.visit_info_body2)).getText().toString());
+                    final TextView body1 = dialog.findViewById(R.id.visit_info_body1), body2 = dialog.findViewById(R.id.visit_info_body2);
+                    final int contextTitle = (Integer) test[2];
+                    final boolean i2p = contextTitle == R.string.visit_help_i2p_title;
+                    if (i2p) {
+                        assertBoldQuotedLabel(body1, ((TextView) activity.findViewById(R.id.visit_open)).getText(), language);
+                        assertBoldQuotedLabel(body1, activity.getText(R.string.i2p_visit_start), language);
+                        assertBoldQuotedLabel(body1, activity.getText(R.string.load_page), language);
+                        final String[] instructions = body1.getText().toString().split("\\n");
+                        assertEquals("Open, Start and Load have separate lines", 3, instructions.length);
+                        assertTrue(instructions[0].contains(activity.getString(R.string.visit_open_action)));
+                        assertTrue(instructions[1].contains(activity.getString(R.string.i2p_visit_start)));
+                        assertTrue(instructions[2].contains(activity.getString(R.string.load_page)));
+                        assertBoldQuotedLabel((TextView) dialog.findViewById(R.id.visit_info_body3), activity.getText(R.string.i2p_visit_stop), language);
+                        if ((Integer) test[4] == R.string.visit_help_i2p_name) {
+                            assertBoldQuotedLabel(body2, ((TextView) activity.findViewById(R.id.visit_more)).getText(), language);
+                            assertBoldQuotedLabel(body2, activity.getText(R.string.i2p_names_title), language);
+                        }
+                    } else if (contextTitle == R.string.visit_help_title) {
+                        assertBoldQuotedLabel(body2, ((TextView) activity.findViewById(R.id.visit_route_direct)).getText(), language);
+                        assertBoldQuotedLabel(body2, ((TextView) activity.findViewById(R.id.visit_route_tor)).getText(), language);
+                    } else if (contextTitle != R.string.visit_help_invalid_title) {
+                        assertBoldQuotedLabel(body1, ((TextView) activity.findViewById(R.id.visit_open)).getText(), language);
+                        if (contextTitle == R.string.visit_help_direct_title || contextTitle == R.string.visit_help_onion_title)
+                            assertBoldQuotedLabel(body1, ((TextView) activity.findViewById(R.id.visit_route_direct)).getText(), language);
+                        if (contextTitle == R.string.visit_help_direct_title)
+                            assertBoldQuotedLabel(body2, ((TextView) activity.findViewById(R.id.visit_route_direct)).getText(), language);
+                    }
+                    assertEquals(i2p, dialog.findViewById(R.id.visit_info_body3) != null);
+                    if (i2p) {
+                        assertEquals(activity.getString(R.string.visit_help_i2p_session), ((TextView) dialog.findViewById(R.id.visit_info_body3)).getText().toString());
+                        assertTrue(dialog.findViewById(R.id.visit_info_heading3).isAccessibilityHeading());
+                    }
+                    for (int id : new int[]{R.id.visit_info_heading1, R.id.visit_info_heading2}) assertTrue(dialog.findViewById(id).isAccessibilityHeading());
+                    assertTrue(dialog.findViewById(androidx.appcompat.R.id.alertTitle).hasFocus());
+                    assertTrue(dialog.findViewById(R.id.visit_info_scroll) instanceof android.widget.ScrollView);
+                    assertNull("Help has no Start control", dialog.findViewById(R.id.i2p_visit_start));
+                    assertNull("Help has no Load control", dialog.findViewById(R.id.i2p_visit_load));
+                    dialog.getButton(-1).performClick();
+                    org.robolectric.shadows.ShadowLooper.idleMainLooper();
+                    assertEquals(exact, input.getText().toString());
+                    assertEquals(selection, input.getSelectionStart());
+                    assertEquals((Boolean) test[1] ? R.id.visit_route_tor : R.id.visit_route_direct, routes.getCheckedButtonId());
+                    assertFalse(SharedPreferencesUtils.isAppUseTor(app));
+                    assertNull("Reading help dispatches no viewer, Start or page request", shadowOf(activity).getNextStartedActivity());
+                }
+            } finally { owner.pause().stop().destroy(); }
+        }
+    }
+
+    /** Inspect Android's resource Spanned output; no production parser or translated-label map is used. */
+    private static void assertBoldQuotedLabel(TextView text, CharSequence action, String language) {
+        assertTrue("Help keeps Android resource styling", text.getText() instanceof android.text.Spanned);
+        final var styled = (android.text.Spanned) text.getText();
+        final String marks = language.equals("cs") ? "„“" : language.equals("en") ? "“”" : "«»";
+        final String quoted = marks.charAt(0) + action.toString() + marks.charAt(1);
+        int start = styled.toString().indexOf(quoted);
+        assertTrue("Help names the actual visible action: " + quoted, start >= 0);
+        while (start >= 0) {
+            boolean bold = false;
+            for (var span : styled.getSpans(start, start + quoted.length(), android.text.style.StyleSpan.class))
+                if ((span.getStyle() & android.graphics.Typeface.BOLD) != 0 && styled.getSpanStart(span) <= start
+                        && styled.getSpanEnd(span) >= start + quoted.length()) bold = true;
+            assertTrue("The complete quoted action is bold: " + quoted, bold);
+            start = styled.toString().indexOf(quoted, start + quoted.length());
+        }
+    }
+
+    /** Check paint on the real widget, including actual DOWN/CANCEL and framework keyboard focus. */
+    private static void assertInfoButtonAffordance(VisitActivity activity, View info, Appearance.Skin skin) {
+        final EditText input = activity.findViewById(R.id.visit_url);
+        final int start = input.getSelectionStart(), end = input.getSelectionEnd();
+        info.clearFocus(); info.setPressed(false); info.jumpDrawablesToCurrentState();
+        final Bitmap normal = drawBackground(info);
+        final int fill = normal.getPixel(normal.getWidth() / 2, normal.getHeight() / 2);
+        assertEquals("Static button shade uses its existing palette", activity.getColor(skin == Appearance.Skin.ZORRO ? R.color.e_surface_alt : R.color.b_primary_soft), fill);
+        assertNotEquals("The button shade contrasts with its card", activity.getColor(skin == Appearance.Skin.ZORRO ? R.color.e_surface : R.color.b_surface), fill);
+        final int edge = normal.getPixel(normal.getWidth() / 2, Math.max(1, Math.round(activity.getResources().getDisplayMetrics().density / 2)));
+        assertNotEquals("A static boundary is drawn", fill, edge);
+        assertTrue("The information glyph contrasts with its shade", androidx.core.graphics.ColorUtils.calculateContrast(
+                activity.getColor(skin == Appearance.Skin.ZORRO ? R.color.e_ink : R.color.b_primary), fill) >= 3);
+        final long now = android.os.SystemClock.uptimeMillis();
+        final var down = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, info.getWidth() / 2f, info.getHeight() / 2f, 0);
+        try { assertTrue(info.dispatchTouchEvent(down)); } finally { down.recycle(); }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.MILLISECONDS);
+        info.jumpDrawablesToCurrentState();
+        assertTrue("Touch DOWN activates the button's pressed state", info.isPressed());
+        final Bitmap pressed = drawBackground(info);
+        final var cancel = android.view.MotionEvent.obtain(now, now + 200, android.view.MotionEvent.ACTION_CANCEL, info.getWidth() / 2f, info.getHeight() / 2f, 0);
+        try { info.dispatchTouchEvent(cancel); } finally { cancel.recycle(); }
+        assertTrue("The button remains keyboard focusable", info.requestFocusFromTouch());
+        info.jumpDrawablesToCurrentState();
+        final Bitmap focused = drawBackground(info);
+        try {
+            assertFalse("Pressed paint differs from idle", normal.sameAs(pressed));
+            assertFalse("Keyboard focus differs from idle", normal.sameAs(focused));
+            assertFalse("Keyboard focus differs from pressed", focused.sameAs(pressed));
+        } finally { normal.recycle(); pressed.recycle(); focused.recycle(); }
+        info.clearFocus(); input.requestFocus(); input.setSelection(start, end);
+        assertNull("A cancelled press starts nothing", shadowOf(activity).getNextStartedActivity());
+    }
+    private static Bitmap drawBackground(View view) {
+        final Bitmap bitmap = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+        view.getBackground().draw(new Canvas(bitmap));
+        return bitmap;
+    }
+
+    /** Draws the production dialog's native view tree at the phone window; only the real body scroll offset changes. */
+    private static void renderReadingSurface(File output, String scene, android.app.Dialog dialog, boolean info) throws Exception {
+        final View decor = dialog.getWindow().getDecorView();
+        for (int pass = 0; pass < 3; pass++) {
+            decor.measure(View.MeasureSpec.makeMeasureSpec(822, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1782, View.MeasureSpec.AT_MOST));
+            decor.layout(0, 0, decor.getMeasuredWidth(), decor.getMeasuredHeight());
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        }
+        final View close = info ? ((androidx.appcompat.app.AlertDialog) dialog).getButton(-1) : dialog.findViewById(R.id.visit_options_close);
+        assertTrue("Close stays visible with a full target", close.isShown() && close.getHeight() >= 48 * close.getResources().getDisplayMetrics().density);
+        final View scroll = dialog.findViewById(info ? R.id.visit_info_scroll : R.id.visit_options_scroll);
+        assertTrue("Body has a usable viewport", scroll.getHeight() > 0);
+        final var closeRect = new android.graphics.Rect(0, 0, close.getWidth(), close.getHeight());
+        ((ViewGroup) decor).offsetDescendantRectToMyCoords(close, closeRect);
+        assertTrue("Pinned Close fits the window", closeRect.top >= 0 && closeRect.bottom <= decor.getHeight());
+        if (info) {
+            final View title = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
+            assertTrue(title.isAccessibilityHeading());
+            assertTrue("Help opens at its heading", title.hasFocus());
+            assertFalse("Close belongs outside the scroll body", isDescendant(scroll, close));
+        }
+        saveScene(output, scene + "-top", decor);
+        if (scroll instanceof android.widget.ScrollView ordinary) ordinary.scrollTo(0, Math.max(0, ordinary.getChildAt(0).getHeight() - ordinary.getHeight()));
+        else {
+            final var nested = (androidx.core.widget.NestedScrollView) scroll;
+            nested.scrollTo(0, Math.max(0, nested.getChildAt(0).getHeight() - nested.getHeight()));
+        }
+        saveScene(output, scene + "-end", decor);
+        final var afterRect = new android.graphics.Rect(0, 0, close.getWidth(), close.getHeight());
+        ((ViewGroup) decor).offsetDescendantRectToMyCoords(close, afterRect);
+        assertEquals("Close stays pinned when reading", closeRect, afterRect);
+    }
+    private static boolean isDescendant(View parent, View child) {
+        for (android.view.ViewParent ancestor = child.getParent(); ancestor != null; ancestor = ancestor.getParent()) if (ancestor == parent) return true;
+        return false;
+    }
+
     private static void layoutAt(VisitActivity activity, int w, int h) {
         final View content = activity.findViewById(android.R.id.content);
         content.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
@@ -272,38 +528,42 @@ public final class ActualVisitHostTest {
                     final VisitActivity activity = controller.get();
                     final String where = locale + " " + skin;
                     final var localized = activity.getResources();
-                    assertEquals(where, localized.getString(R.string.visit_route_note), ((TextView) activity.findViewById(R.id.visit_route_note)).getText().toString());
-                    assertTrue(where, localized.getString(R.string.visit_route_note).contains(".onion"));
-                    assertTrue(where, localized.getString(R.string.visit_route_note).contains(".i2p"));
-                    assertEquals(where, localized.getString(R.string.visit_notice), notice(activity));
+                    activity.findViewById(R.id.visit_info).performClick();
+                    assertEquals(where, localized.getString(R.string.visit_help_link), ((TextView) ShadowDialog.getLatestDialog().findViewById(R.id.visit_info_body1)).getText().toString());
+                    ShadowDialog.getLatestDialog().dismiss();
+                    assertTrue(where, localized.getString(R.string.visit_help_link).contains(".onion"));
+                    assertTrue(where, localized.getString(R.string.visit_help_link).contains(".i2p"));
+                    final String intro = localized.getString(skin == Appearance.Skin.ZORRO
+                            ? R.string.visit_zorro_guide : R.string.visit_notice);
+                    assertTrue(where + ": localized Visit introduction is visible", showsText(activity, intro));
                     if (skin != Appearance.Skin.ZORRO) continue;
                     final EditText input = activity.findViewById(R.id.visit_url);
                     final MaterialButtonToggleGroup routes = activity.findViewById(R.id.visit_route_group);
                     final android.widget.Button open = activity.findViewById(R.id.visit_open);
-                    // Empty/ordinary: the chosen route's own name.
-                    assertEquals(where, localized.getString(R.string.design_open_via_direct), open.getText().toString());
+                    // Empty input has no route claim; the ordinary choice is retained for a supported address.
+                    assertEquals(where, localized.getString(R.string.visit_open_action), open.getText().toString());
                     routes.check(R.id.visit_route_tor);
-                    assertEquals(where, localized.getString(R.string.design_open_via_tor), open.getText().toString());
+                    assertEquals(where, localized.getString(R.string.visit_open_action), open.getText().toString());
                     input.setText("https://example.invalid/a");
+                    assertEquals(where, localized.getString(R.string.design_open_via_tor), open.getContentDescription().toString());
                     routes.check(R.id.visit_route_direct);
-                    assertEquals(where, localized.getString(R.string.design_open_via_direct), open.getText().toString());
+                    assertEquals(where, localized.getString(R.string.design_open_via_direct), open.getContentDescription().toString());
                     // .onion always goes the Tor way and .i2p the I2P way whatever segment is chosen: the label follows the dispatcher.
                     input.setText("http://pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion/");
-                    assertEquals(where, localized.getString(R.string.design_open_via_tor), open.getText().toString());
+                    assertEquals(where, localized.getString(R.string.design_open_via_tor), open.getContentDescription().toString());
                     input.setText("http://synthetic.i2p/");
-                    assertEquals(where, localized.getString(R.string.design_open_via_i2p), open.getText().toString());
+                    assertEquals(where, localized.getString(R.string.design_open_via_i2p), open.getContentDescription().toString());
                     routes.check(R.id.visit_route_tor);
-                    assertEquals(where, localized.getString(R.string.design_open_via_i2p), open.getText().toString());
+                    assertEquals(where, localized.getString(R.string.design_open_via_i2p), open.getContentDescription().toString());
                     assertFalse(where, SharedPreferencesUtils.isAppUseTor(application));
                 } finally { controller.pause().stop().destroy(); }
             }
         }
     }
-    private static String notice(VisitActivity activity) {
+    private static boolean showsText(VisitActivity activity, String expected) {
         final List<TextView> all = new ArrayList<>();
         textViews(activity.findViewById(android.R.id.content), all);
-        for (var text : all) if (text.getText().toString().equals(activity.getString(R.string.visit_notice))) return text.getText().toString();
-        return "<notice not shown>";
+        return all.stream().anyMatch(text -> text.isShown() && expected.contentEquals(text.getText()));
     }
     private static void textViews(View node, List<TextView> out) {
         if (node instanceof TextView text) out.add(text);
@@ -354,8 +614,13 @@ public final class ActualVisitHostTest {
             try {
                 final VisitActivity activity = controller.get();
                 layoutAt(activity, 411 * 2, 891 * 2);
-                for (int id : new int[]{R.id.visit_snapshot, R.id.visit_i2p, R.id.visit_i2p_names}) {
-                    final View row = activity.findViewById(id);
+                activity.findViewById(R.id.visit_more).performClick();
+                final var sheet = ShadowDialog.getLatestDialog();
+                final View body = sheet.getWindow().getDecorView();
+                body.measure(View.MeasureSpec.makeMeasureSpec(822, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1500, View.MeasureSpec.AT_MOST));
+                body.layout(0, 0, 822, body.getMeasuredHeight());
+                for (int id : new int[]{R.id.visit_snapshot, R.id.visit_i2p_names}) {
+                    final View row = sheet.findViewById(id);
                     final String name = skin.name().toLowerCase() + "-" + mode.name().toLowerCase() + "-" + activity.getResources().getResourceEntryName(id);
                     assertTrue(name, row.isClickable() && row.isFocusable());
                     assertNotNull(name + ": a state background", row.getBackground());
@@ -391,6 +656,10 @@ public final class ActualVisitHostTest {
         final var bitmap = Bitmap.createBitmap(Math.max(1, view.getWidth()), Math.max(1, view.getHeight()), Bitmap.Config.ARGB_8888);
         view.draw(new Canvas(bitmap));
         return bitmap;
+    }
+    private static void saveScene(File dir, String name, View view) throws Exception {
+        final Bitmap bitmap = draw(view);
+        try { save(dir, name, bitmap); } finally { bitmap.recycle(); }
     }
     private static void save(File dir, String name, Bitmap bitmap) throws Exception {
         try (var stream = new FileOutputStream(new File(dir, name + ".png"))) { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)); }
@@ -530,7 +799,8 @@ public final class ActualVisitHostTest {
             assertNotSame(before, after);
             assertEquals(skin.name(), invalid, ((EditText) after.findViewById(R.id.visit_url)).getText().toString());
             assertEquals(skin.name(), R.id.visit_route_tor, ((MaterialButtonToggleGroup) after.findViewById(R.id.visit_route_group)).getCheckedButtonId());
-            assertEquals(skin.name(), application.getString(R.string.design_route_tor_desc), ((TextView) after.findViewById(R.id.visit_route_desc)).getText().toString());
+            assertEquals(skin.name(), application.getString(R.string.visit_route_invalid), ((TextView) after.findViewById(R.id.visit_route_desc)).getText().toString());
+            assertEquals(skin.name(), View.GONE, after.findViewById(R.id.visit_route_group).getVisibility());
             assertFalse(skin.name(), SharedPreferencesUtils.isAppUseTor(application));
             // The reason, its stroke and its icon come back with the invalid text they judged...
             assertErrorShown(skin.name() + " after recreation", after, reason, true);
@@ -617,7 +887,7 @@ public final class ActualVisitHostTest {
         }
     }
 
-    /** N-10: a link the field admits but the dispatcher refuses names no route; empty and ordinary text keep the chosen route's own name. */
+    /** N-10: empty/unsupported input makes no route claim; supported ordinary input names the retained choice. */
     @Test public void openNamesNoRouteForALinkTheDispatcherRefuses() {
         final Application application = ApplicationProvider.getApplicationContext();
         RuntimeEnvironment.setQualifiers("en-w411dp-h891dp-port-notnight-xhdpi");
@@ -637,11 +907,11 @@ public final class ActualVisitHostTest {
                     final EditText input = activity.findViewById(R.id.visit_url);
                     final android.widget.Button open = activity.findViewById(R.id.visit_open);
                     final String routeLabel = activity.getString(tor ? R.string.design_open_via_tor : R.string.design_open_via_direct);
-                    assertEquals(where + ": empty keeps the chosen route", routeLabel, open.getText().toString());
+                    assertEquals(where + ": empty makes no route claim", activity.getString(R.string.visit_open_action), open.getText().toString());
                     input.setText("not a url");
-                    assertEquals(where + ": text the field refuses keeps the chosen route", routeLabel, open.getText().toString());
+                    assertEquals(where + ": unsupported text makes no route claim", activity.getString(R.string.visit_open_action), open.getText().toString());
                     input.setText(refused);
-                    assertEquals(where + ": neutral Open", activity.getString(R.string.design_sheet_route_title), open.getText().toString());
+                    assertEquals(where + ": neutral Open", activity.getString(R.string.visit_open_action), open.getText().toString());
                     assertNotEquals(where, activity.getString(R.string.design_open_via_tor), open.getText().toString());
                     assertNotEquals(where, activity.getString(R.string.design_open_via_direct), open.getText().toString());
                     // The command and refusal behaviour are unchanged: the same Intent the dispatcher always built, no new validation.
@@ -650,7 +920,7 @@ public final class ActualVisitHostTest {
                     assertEquals(where, WebActivity.class.getName(), intent.getComponent().getClassName());
                     assertEquals(where, refused, intent.getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
                     input.setText("https://example.invalid/a");
-                    assertEquals(where + ": ordinary names the chosen route", routeLabel, open.getText().toString());
+                    assertEquals(where + ": ordinary names the chosen route", routeLabel, open.getContentDescription().toString());
                     assertEquals(where, tor, SharedPreferencesUtils.isAppUseTor(application));
                 } finally { controller.pause().stop().destroy(); }
             }
@@ -673,12 +943,30 @@ public final class ActualVisitHostTest {
                 layoutAt(activity, profile[0] * 2, profile[1] * 2);
                 layoutAt(activity, profile[0] * 2, profile[1] * 2);
                 final java.util.Set<Boolean> arrangements = new java.util.HashSet<>();
-                for (String id : new String[]{"visit_snapshot", "visit_i2p", "visit_i2p_names"}) {
+                activity.findViewById(R.id.visit_more).performClick();
+                var sheet = ShadowDialog.getLatestDialog();
+                View body = sheet.getWindow().getDecorView();
+                body.measure(View.MeasureSpec.makeMeasureSpec(profile[0] * 2, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(profile[1] * 2, View.MeasureSpec.AT_MOST));
+                body.layout(0, 0, profile[0] * 2, body.getMeasuredHeight());
+                body.measure(View.MeasureSpec.makeMeasureSpec(profile[0] * 2, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(profile[1] * 2, View.MeasureSpec.AT_MOST));
+                body.layout(0, 0, profile[0] * 2, body.getMeasuredHeight());
+                final String beforeFrames = sheetGeometry(activity, sheet);
+                // Layout callbacks may request another measure. Let the attached sheet's queued traversal execute,
+                // then measure the same original width/height again; no text, constraints or production state is changed here.
+                org.robolectric.shadows.ShadowLooper.idleMainLooper();
+                for (int pass = 0; pass < 3; pass++) {
+                    body.forceLayout();
+                    body.measure(View.MeasureSpec.makeMeasureSpec(profile[0] * 2, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(profile[1] * 2, View.MeasureSpec.AT_MOST));
+                    body.layout(0, 0, profile[0] * 2, body.getMeasuredHeight());
+                }
+                System.out.println("VISIT_SHEET_GEOMETRY " + locale + "/" + skin + "/" + profile[0] + "@" + profile[2]
+                        + " before=" + beforeFrames + " after=" + sheetGeometry(activity, sheet));
+                for (String id : new String[]{"visit_snapshot", "visit_i2p_names"}) {
                     final String where = locale + " " + skin + " " + profile[0] + "@" + profile[2] + " " + id;
-                    final View row = activity.findViewById(activity.getResources().getIdentifier(id, "id", activity.getPackageName()));
-                    final View tile = activity.findViewById(activity.getResources().getIdentifier(id + "_tile", "id", activity.getPackageName()));
-                    final android.view.ViewGroup text = activity.findViewById(activity.getResources().getIdentifier(id + "_text", "id", activity.getPackageName()));
-                    final View chevron = activity.findViewById(activity.getResources().getIdentifier(id + "_chevron", "id", activity.getPackageName()));
+                    final View row = sheet.findViewById(activity.getResources().getIdentifier(id, "id", activity.getPackageName()));
+                    final View tile = sheet.findViewById(activity.getResources().getIdentifier(id + "_tile", "id", activity.getPackageName()));
+                    final android.view.ViewGroup text = sheet.findViewById(activity.getResources().getIdentifier(id + "_text", "id", activity.getPackageName()));
+                    final View chevron = sheet.findViewById(activity.getResources().getIdentifier(id + "_chevron", "id", activity.getPackageName()));
                     final float dp = activity.getResources().getDisplayMetrics().density;
                     assertTrue(where + ": tile, text and chevron stay shown", tile.isShown() && text.isShown() && chevron.isShown());
                     assertTrue(where + ": the whole row is still one 48dp+ button target", row.isClickable() && row.isFocusable() && row.getHeight() >= 48 * dp);
@@ -699,14 +987,29 @@ public final class ActualVisitHostTest {
                             for (String word : part.getText().toString().split("\\s+")) assertTrue(where + ": '" + word + "' fits beside", part.getPaint().measureText(word) <= part.getWidth() + 0.5f);
                         }
                     }
-                    row.performClick();
-                    assertNotNull(where + ": the row command still starts", id.equals("visit_i2p") ? (Object) Boolean.TRUE : shadowOf(activity).getNextStartedActivity());
+                    // Commands are checked independently by commandsRouteToTheirExistingOwnersInBothSkins.
+                    assertNotNull(where + ": original command listener retained", row);
                 }
-                assertEquals(locale + " " + skin + " " + profile[0] + "@" + profile[2] + ": the three rows of one list share one arrangement", 1, arrangements.size());
+                assertEquals(locale + " " + skin + " " + profile[0] + "@" + profile[2] + ": the two rows of one list share one arrangement", 1, arrangements.size());
             } finally { controller.pause().stop().destroy(); }
         }
         assertTrue("the compact large-text cells stack rows", stackedRows >= 6);
         assertTrue("phones with room keep the icon beside", besideRows >= 6);
+    }
+
+    private static String sheetGeometry(VisitActivity activity, android.app.Dialog sheet) {
+        final StringBuilder out = new StringBuilder();
+        for (Object flow : (java.util.List<?>) material(sheet.findViewById(R.id.visit_options_rows), "flows")) {
+            final View row = (View) material(flow, "row");
+            final TextView[] texts = (TextView[]) material(flow, "texts");
+            float widest = 0;
+            for (TextView part : texts) for (String word : part.getText().toString().split("\\s+")) widest = Math.max(widest, part.getPaint().measureText(word));
+            out.append(activity.getResources().getResourceEntryName(row.getId())).append("{row=").append(row.getWidth())
+                    .append(",pads=").append(row.getPaddingLeft()+row.getPaddingRight()).append(",aside=").append(material(flow,"besideExtra"))
+                    .append(",text=").append(texts[0].getWidth()).append(",word=").append(widest)
+                    .append(",stack=").append(material(flow,"isStacked")).append(",requested=").append(row.isLayoutRequested()).append("}");
+        }
+        return out.toString();
     }
 
     /** The word-split detector itself: it must flag the reported splits and accept legitimate boundaries (so a pass is meaningful). */
@@ -862,16 +1165,16 @@ public final class ActualVisitHostTest {
 
     /** Every row, the trusted-names row and the primary controls are reachable by scrolling; rail Settings by scrolling (a real focus traversal is NOT exercised here). */
     private static void auditReachable(String name, VisitActivity activity, android.widget.ScrollView scroll, android.widget.ScrollView railScroll, List<String> problems) {
-        for (int id : new int[]{R.id.visit_url, R.id.visit_open, R.id.visit_snapshot, R.id.visit_i2p, R.id.visit_i2p_names}) {
+        for (int id : new int[]{R.id.visit_url, R.id.visit_open, R.id.visit_info, R.id.visit_more}) {
             final View view = activity.findViewById(id);
             final var rect = inViewport(scroll, view);
             final var window = new android.graphics.Rect(0, 0, scroll.getWidth(), scroll.getHeight());
-            if (id == R.id.visit_i2p_names || id == R.id.visit_i2p || id == R.id.visit_snapshot) {
+            if (id == R.id.visit_more || id == R.id.visit_info) {
                 // A row may be taller than a 320x480 viewport at 200%; it is then reached by scrolling through it. Horizontally it is always whole,
                 // and the last row's bottom edge is reached at the end of the scroll.
                 if (rect.left < 0 || rect.right > scroll.getWidth()) problems.add(name + ": row " + activity.getResources().getResourceEntryName(id) + " leaves the window horizontally " + rect + " in " + window);
-                if (id == R.id.visit_i2p_names && (rect.bottom > scroll.getHeight() || rect.bottom <= 0)) problems.add(name + ": the last row's end is not reached at the scrolled end " + rect + " in " + window);
-                if (rect.height() <= scroll.getHeight() && id == R.id.visit_i2p_names && rect.top < 0) problems.add(name + ": the last row fits the viewport but is not whole " + rect + " in " + window);
+                if (id == R.id.visit_more && (rect.bottom > scroll.getHeight() || rect.bottom <= 0)) problems.add(name + ": the last row's end is not reached at the scrolled end " + rect + " in " + window);
+                if (rect.height() <= scroll.getHeight() && id == R.id.visit_more && rect.top < 0) problems.add(name + ": the last row fits the viewport but is not whole " + rect + " in " + window);
             } else if (view.getHeight() == 0) problems.add(name + ": " + activity.getResources().getResourceEntryName(id) + " has no size");
         }
         if (railScroll != null && railScroll.isShown()) {

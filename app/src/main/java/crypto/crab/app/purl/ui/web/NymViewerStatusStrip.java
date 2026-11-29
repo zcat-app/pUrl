@@ -99,6 +99,13 @@ final class NymViewerStatusStrip {
     }
 
     private void addStatus(LinearLayout row, TextView label) {
+        styleLabel(label, ink);
+        final var params = new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT);
+        if (row.getChildCount() > 0) params.setMarginStart(dp(12));
+        row.addView(label, params);
+    }
+
+    static void styleLabel(TextView label, int ink) {
         label.setBackground(null);
         androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(label, null);
         label.setPaddingRelative(0, 0, 0, 0);
@@ -109,9 +116,6 @@ final class NymViewerStatusStrip {
         label.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         label.setTextSize(13);
         label.setTextColor(ink);
-        final var params = new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT);
-        if (row.getChildCount() > 0) params.setMarginStart(dp(12));
-        row.addView(label, params);
     }
 
     private void addRouteNotice(LinearLayout column) {
@@ -142,10 +146,10 @@ final class NymViewerStatusStrip {
         };
         showLabel(route, summary, stage == ViewerNetworkDisplay.Stage.BLOCKED ? summary : full);
         switch (stage) {
-            case READY -> dot(route, true, color(R.color.b_ok, R.color.e_route_ready));
-            case OFF, NOT_STARTED -> dot(route, false, ink);
-            case BLOCKED -> dot(route, true, color(R.color.b_error, R.color.e_route_blocked));
-            default -> dot(route, true, color(R.color.b_warn, R.color.e_route_pending));
+            case READY -> statusDot(route, true, color(R.color.b_ok, R.color.e_route_ready));
+            case OFF, NOT_STARTED -> statusDot(route, false, ink);
+            case BLOCKED -> statusDot(route, true, color(R.color.b_error, R.color.e_route_blocked));
+            default -> statusDot(route, true, color(R.color.b_warn, R.color.e_route_pending));
         }
         showNotice(routeReason, stage == ViewerNetworkDisplay.Stage.BLOCKED ? full : "");
         if (routeNotice != routeReason) routeNotice.setVisibility(routeReason.getVisibility());
@@ -161,10 +165,10 @@ final class NymViewerStatusStrip {
         final String summary = context.getString(label);
         showLabel(page, summary, summary);
         switch (outcome) {
-            case LOADED -> dot(page, true, color(R.color.b_ok, R.color.e_route_ready));
-            case NOT_LOADED -> dot(page, false, ink);
-            case LOADING -> dot(page, true, color(R.color.b_warn, R.color.e_route_pending));
-            case FAILED -> dot(page, true, color(R.color.b_error, R.color.e_route_blocked));
+            case LOADED -> statusDot(page, true, color(R.color.b_ok, R.color.e_route_ready));
+            case NOT_LOADED -> statusDot(page, false, ink);
+            case LOADING -> statusDot(page, true, color(R.color.b_warn, R.color.e_route_pending));
+            case FAILED -> statusDot(page, true, color(R.color.b_error, R.color.e_route_blocked));
         }
         final int reasonStart = detail.indexOf('\n');
         showNotice(pageReason, outcome == ViewerPageState.Outcome.FAILED && reasonStart >= 0
@@ -173,7 +177,7 @@ final class NymViewerStatusStrip {
 
     void showScripts(String label, boolean on) {
         showLabel(scripts, label, label);
-        dot(scripts, on, on ? color(R.color.b_warn, R.color.e_route_pending) : ink);
+        statusDot(scripts, on, on ? color(R.color.b_warn, R.color.e_route_pending) : ink);
     }
 
     void showRequests(int count) {
@@ -204,13 +208,15 @@ final class NymViewerStatusStrip {
         view.setVisibility(value.isEmpty() ? GONE : VISIBLE);
     }
 
-    private void dot(TextView label, boolean filled, int color) {
+    static void statusDot(TextView label, boolean filled, int color) {
+        final float density = label.getResources().getDisplayMetrics().density;
         final var dot = new GradientDrawable();
         dot.setShape(GradientDrawable.OVAL);
-        dot.setSize(dp(8), dp(8));
+        final int diameter = Math.round(8 * density);
+        dot.setSize(diameter, diameter);
         dot.setColor(filled ? color : Color.TRANSPARENT);
-        if (!filled) dot.setStroke(dp(2), color);
-        label.setCompoundDrawablePadding(dp(5));
+        if (!filled) dot.setStroke(Math.round(2 * density), color);
+        label.setCompoundDrawablePadding(Math.round(5 * density));
         label.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
     }
 

@@ -152,7 +152,7 @@ public final class I2pDebuggerDeviceTest {
         },timeout,"Original "+(sent?"response":"pre-send")+" checkpoint");return result.get();
     }
     private static void enable(ActivityScenario<I2pVisitActivity> scenario){
-        BoundedActivityAction.onActivity(scenario,a->{if(a.findViewById(R.id.advanced_layout).getVisibility()!=View.VISIBLE)assertTrue(a.findViewById(R.id.advanced).performClick());});
+        I2pBrowsingDeviceTest.openInspector(scenario);
         click(scenario,R.id.enable_debug_switch);
         BoundedActivityAction.onActivity(scenario,a->{assertTrue(((CompoundButton)a.findViewById(R.id.enable_debug_switch)).isChecked());assertTrue(((TextView)a.findViewById(R.id.i2p_debugger_unavailable)).getText().toString().equals(a.getString(R.string.i2p_debug_notice)));});
     }

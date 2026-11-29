@@ -128,6 +128,9 @@ public class WebActivity extends WebViewExportActivity {
     }
     protected void releaseI2pRendererAfterDestroy(WebView view) { }
     protected void authorizeI2pLoad(String exactUrl) throws IOException { throw new IOException("I2P Load unavailable"); }
+    protected void onI2pPageDisplay(boolean navigationStarted) { }
+    protected void onI2pScriptControlsChanged() { }
+    protected void onI2pScriptDetailsRequested(View anchor) { }
     protected String i2pDetailsText() { return getString(R.string.i2p_visit_details_text); }
     protected String i2pStatusText() { return getString(R.string.i2p_visit_not_started); }
     protected ViewerNetworkDisplay.Stage i2pNetworkStage() { return ViewerNetworkDisplay.Stage.BLOCKED; }
@@ -277,6 +280,7 @@ public class WebActivity extends WebViewExportActivity {
     private SwitchCompat enableDebugSwitch;
 
     private boolean showDebug;
+    private View inspectorOpener;
     private NymViewerLayout nymViewerLayout;
     private RequestInspectorWebViewClient webViewClient;
 
@@ -477,6 +481,11 @@ public class WebActivity extends WebViewExportActivity {
         }
         redirectExpiryHandler.removeCallbacks(expireRedirects); wakeRequestWaiters();
         cancelDebugPrompt(); dismissNativeDialogs(); dismissTorJavaScriptDialog(); hideCookieNotice();
+        if (isI2pViewer() && renderer == expected) {
+            effectiveJavaScriptEnabled = false;
+            updateScriptNotice();
+            updateNativeFormsNotice();
+        }
         try {
             expected.view.getSettings().setJavaScriptEnabled(false);
             expected.view.getSettings().setBlockNetworkLoads(true); expected.view.stopLoading();
@@ -603,8 +612,7 @@ public class WebActivity extends WebViewExportActivity {
         }
 
         if (!isImport) {
-            if (viewerRoute() == ViewerRoute.TOR)
-                ViewerPresentation.alignIndependentStatuses(findViewById(R.id.main));
+            if (viewerRoute() == ViewerRoute.TOR || isI2pViewer()) installPrivateStatusStrip();
             final var destination = ViewerDestination.classifyUrl(url);
             entryAdmitted = (isNymViewer() ? permitsNymEntryUrl(url)
                     : isI2pViewer() ? I2pVisitDestination.parse(url) != null : destination.permits(isTorEnabled)) && initialEntryAllowed();
@@ -701,6 +709,11 @@ public class WebActivity extends WebViewExportActivity {
         final String detailsAction = getString(details ? R.string.viewer_network_details_hide : R.string.viewer_network_details);
         if (!android.text.TextUtils.equals(detailsToggle.getContentDescription(), detailsAction))
             detailsToggle.setContentDescription(detailsAction);
+        if (isTorEnabled) {
+            final var strip = PrivateViewerStatusStrip.find(findViewById(R.id.main));
+            if (strip != null) strip.showRouteActionLabel(details
+                    ? R.string.viewer_network_details_hide : R.string.viewer_network_details);
+        }
         if (consoleLogPreviewAdapter != null) ViewerPresentation.syncConsoleEmpty(findViewById(R.id.main), consoleLogPreviewAdapter.getItemCount());
         syncScene();
         rehomeDebugPrompt();
@@ -760,29 +773,35 @@ public class WebActivity extends WebViewExportActivity {
         if (findViewById(R.id.advanced_layout).getVisibility() == VISIBLE) findViewById(R.id.advanced).performClick();
     }
 
-    private void setAdvancedLayout() {
-        final View advancedLayout = findViewById(R.id.advanced_layout);
-        advancedLayout.setVisibility(GONE);
-        TextView advancedLabel = findViewById(R.id.advanced_label);
+    protected final void openViewerInspector(View opener) {
+        inspectorOpener = opener;
+        setViewerInspectorVisible(true);
+    }
 
-        final View advancedButton = findViewById(R.id.advanced);
-        advancedButton.setOnClickListener(v-> {
+    private void setViewerInspectorVisible(boolean show) {
+        showDebug = show;
+        findViewById(R.id.advanced_layout).setVisibility(show ? VISIBLE : GONE);
+        this.<TextView>findViewById(R.id.advanced_label).setText(show ? R.string.hide : R.string.viewer_inspect);
+        syncDetailsSheet();
+        if (!show && inspectorOpener != null) {
+            final View opener = inspectorOpener;
+            inspectorOpener = null;
+            opener.post(() -> {
+                if (showDebug || !opener.isShown() || !opener.hasWindowFocus()) return;
+                opener.requestFocus();
+                opener.performAccessibilityAction(
+                        android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+            });
+        }
+    }
+
+    private void setAdvancedLayout() {
+        findViewById(R.id.advanced_layout).setVisibility(GONE);
+        findViewById(R.id.advanced).setOnClickListener(view -> {
             if (nymViewerLayout != null) {
                 showDebug = !showDebug;
                 syncDetailsSheet();
-                return;
-            }
-            if (showDebug) {
-                advancedLayout.setVisibility(GONE);
-                advancedLabel.setText(R.string.viewer_inspect);
-                showDebug = false;
-            }
-            else {
-                advancedLayout.setVisibility(VISIBLE);
-                advancedLabel.setText(R.string.hide);
-                showDebug = true;
-            }
-            syncDetailsSheet();
+            } else setViewerInspectorVisible(!showDebug);
         });
         findViewById(R.id.viewer_details_close).setOnClickListener(v -> closeDetailsSheet());
 
@@ -1147,8 +1166,7 @@ public class WebActivity extends WebViewExportActivity {
             return;
         }
         if (isI2pViewer()) {
-            final TextView privacy = findViewById(R.id.tor_privacy_notice);
-            ViewerPresentation.showPrivacy(findViewById(R.id.main), R.string.i2p_visit_privacy_lead, R.string.i2p_visit_privacy_limits); privacy.setVisibility(VISIBLE);
+            findViewById(R.id.tor_privacy_notice).setVisibility(GONE);
             ViewerPresentation.syncPrivacyDetails(findViewById(R.id.main));
             findViewById(R.id.tor_connection_panel).setVisibility(GONE);
             updateNetworkDisplay(); return;
@@ -1322,9 +1340,15 @@ public class WebActivity extends WebViewExportActivity {
         }
         ViewerPresentation.showPage(findViewById(R.id.main), isZorro(this), text, state);
         redrawChecklist();
+        if (isI2pViewer()) {
+            updateBodyInspectionNotice();
+            onI2pPageDisplay(state != ViewerPageState.Outcome.NOT_LOADED);
+        }
         syncScene();
-        findViewById(R.id.viewer_cancel_loading).setVisibility(state == ViewerPageState.Outcome.LOADING
-                || explicitRouteWait || initialNavigationPending || routeRecovery != null ? VISIBLE : GONE);
+        final boolean showCancel = state == ViewerPageState.Outcome.LOADING || explicitRouteWait
+                || initialNavigationPending || routeRecovery != null;
+        findViewById(R.id.viewer_cancel_loading).setVisibility(showCancel
+                && (!isI2pViewer() || state == ViewerPageState.Outcome.LOADING) ? VISIBLE : GONE);
     }
 
     private void cancelViewerLoad() {
@@ -2134,19 +2158,10 @@ public class WebActivity extends WebViewExportActivity {
         settings.setDomStorageEnabled(allowJsAndOthers);
         settings.setOffscreenPreRaster(allowJsAndOthers);
         settings.setSafeBrowsingEnabled(SharedPreferencesUtils.isAppUseSafeBrowsing(context));
-        findViewById(R.id.request_body_inspection_notice).setVisibility(isImport || allowJsAndOthers ? GONE : VISIBLE);
+        updateBodyInspectionNotice();
         final View scriptPanel = findViewById(R.id.tor_javascript_panel);
-        scriptPanel.setVisibility(privateViewer() && !isImport ? VISIBLE : GONE);
-        final TextView scriptNotice = findViewById(R.id.tor_javascript_notice);
-        scriptNotice.setText(!torScriptsContainable ? privateScriptText(R.string.tor_javascript_unavailable,
-                R.string.i2p_javascript_unavailable, R.string.i2p_javascript_unavailable)
-                : isNymViewer() && !renderer.scriptNetworkSupported ? R.string.nym_javascript_unverified
-                : allowJsAndOthers ? privateScriptText(R.string.tor_javascript_reduced_protection,
-                        R.string.i2p_javascript_reduced_protection, R.string.nym_javascript_reduced_protection)
-                : torScriptsRequested() ? privateScriptText(R.string.tor_javascript_next_document,
-                        R.string.i2p_javascript_next_document, R.string.nym_javascript_next_document)
-                : privateScriptText(R.string.tor_javascript_off_notice, R.string.i2p_javascript_off_notice,
-                        R.string.nym_javascript_off_notice));
+        scriptPanel.setVisibility(privateViewer() && !isImport && !isI2pViewer() ? VISIBLE : GONE);
+        updateScriptNotice();
         final boolean showScriptChoice = isNymViewer() ? renderer.scriptNetworkSupported : requestedJavaScript;
         findViewById(R.id.tor_javascript_choice).setVisibility(privateViewer() && showScriptChoice
                 && torScriptsContainable ? VISIBLE : GONE);
@@ -2161,6 +2176,27 @@ public class WebActivity extends WebViewExportActivity {
             settings.setBlockNetworkLoads(true);
         }
         refreshNativeForms();
+    }
+
+    private void updateBodyInspectionNotice() {
+        final boolean pageStarted = displayedPage != null && displayedPage.outcome() != ViewerPageState.Outcome.NOT_LOADED;
+        final boolean show = !isImport && !effectiveJavaScriptEnabled && (!isI2pViewer() || pageStarted);
+        final View notice = findViewById(R.id.request_body_inspection_notice);
+        final int visibility = show ? VISIBLE : GONE;
+        if (notice.getVisibility() != visibility) notice.setVisibility(visibility);
+    }
+
+    private void updateScriptNotice() {
+        final TextView notice = findViewById(R.id.tor_javascript_notice);
+        notice.setText(!torScriptsContainable ? privateScriptText(R.string.tor_javascript_unavailable,
+                R.string.i2p_javascript_unavailable, R.string.i2p_javascript_unavailable)
+                : isNymViewer() && !renderer.scriptNetworkSupported ? R.string.nym_javascript_unverified
+                : effectiveJavaScriptEnabled ? privateScriptText(R.string.tor_javascript_reduced_protection,
+                        R.string.i2p_javascript_reduced_protection, R.string.nym_javascript_reduced_protection)
+                : torScriptsRequested() ? privateScriptText(R.string.tor_javascript_next_document,
+                        R.string.i2p_javascript_next_document, R.string.nym_javascript_next_document)
+                : privateScriptText(R.string.tor_javascript_off_notice, R.string.i2p_javascript_off_notice,
+                        R.string.nym_javascript_off_notice));
     }
 
     private boolean wantsJavaScript() {
@@ -2211,7 +2247,10 @@ public class WebActivity extends WebViewExportActivity {
         if (owner.lease != null && nativeFormsProxy.isRouteReady(owner.view, owner.lease)) {
             nativeFormsReady = true; applyNativeLoadBlock(); updateNativeFormsNotice(); return;
         }
-        if (nativeFormsPreparing && identity.equals(owner.requestedIdentity)) return;
+        if (nativeFormsPreparing && identity.equals(owner.requestedIdentity)) {
+            if (isI2pViewer()) updateNativeFormsNotice();
+            return;
+        }
         if (nativeFormsFailure != 0 && !routeAttemptAllowed) return;
         suspendNativeForms(); nativeFormsPreparing = true; nativeFormsFailure = 0; displayedRouteFailure = null; displayedRouteProblem = 0;
         owner.requestedIdentity = identity; owner.transport = requestedTransport; final long epoch = nativeFormsEpoch;
@@ -2247,7 +2286,9 @@ public class WebActivity extends WebViewExportActivity {
                 displayedRouteFailure = reason;
                 displayedRouteProblem = 0;
                 initialNavigationPending = false; needsExplicitLoad = true; routeAttemptAllowed = false;
-                nativeFormsFailure = R.string.native_forms_connection_unavailable; retireRenderer(owner); updateTorPanel();
+                nativeFormsFailure = R.string.native_forms_connection_unavailable; retireRenderer(owner);
+                if (!isI2pViewer()) updateNativeFormsNotice();
+                updateTorPanel();
             }
         };
         if (isNymViewer()) acquireNymRenderer(owner.view, routeCallback);
@@ -2330,14 +2371,25 @@ public class WebActivity extends WebViewExportActivity {
         final View notice = findViewById(R.id.native_forms_notice);
         if (notice == null) return;
         final var owner = renderer;
-        notice.setVisibility(!isNymViewer() && !isImport && !effectiveJavaScriptEnabled ? VISIBLE : GONE);
+        notice.setVisibility(!isNymViewer() && !isI2pViewer() && !isImport && !effectiveJavaScriptEnabled ? VISIBLE : GONE);
         final boolean nymScriptsAvailable = currentRenderer(owner) && owner.scriptNetworkSupported && torScriptsContainable;
         if (isNymViewer()) {
             findViewById(R.id.native_forms_javascript).setEnabled(nymScriptsAvailable);
             findViewById(R.id.native_forms_help).setEnabled(nymScriptsAvailable);
         }
-        ViewerPresentation.scriptsAction(findViewById(R.id.main), !isNymViewer()
-                && !isImport && !effectiveJavaScriptEnabled);
+        final View root = findViewById(R.id.main);
+        final boolean scriptsOff = !isImport && !effectiveJavaScriptEnabled;
+        final boolean canEnable = !isI2pViewer() || canUseI2pJavaScript();
+        ViewerPresentation.scriptsAction(root, !isNymViewer() && scriptsOff && canEnable);
+        final var strip = PrivateViewerStatusStrip.find(root);
+        if (strip != null) {
+            if (isI2pViewer() && !canEnable) {
+                strip.bindScriptsAction(scriptsOff ? this::onI2pScriptDetailsRequested : null, R.string.enable_javascript);
+            } else {
+                strip.bindScriptsAction(scriptsOff ? anchor -> showNativeScriptExplanation(true) : null,
+                        R.string.native_forms_javascript);
+            }
+        }
         final TextView message = findViewById(R.id.native_forms_status);
         final CharSequence description = getText(nativeFormsConsent && nativeFormsReady
                 ? R.string.native_forms_enabled : nativeFormsConsent && nativeFormsFailure != 0
@@ -2355,11 +2407,60 @@ public class WebActivity extends WebViewExportActivity {
         enable.setText(actionLabel);
         enable.setEnabled(actionEnabled);
         if (isNymViewer()) {
-            final var strip = NymViewerStatusStrip.find(findViewById(R.id.main));
-            if (strip != null) strip.showScripts(scriptsStatusText(), effectiveJavaScriptEnabled);
+            final var nymStrip = NymViewerStatusStrip.find(root);
+            if (nymStrip != null) nymStrip.showScripts(scriptsStatusText(), effectiveJavaScriptEnabled);
         } else {
             ViewerPresentation.arrangeFormsNotice(findViewById(R.id.main));
         }
+        if (isI2pViewer()) onI2pScriptControlsChanged();
+    }
+
+    private boolean canUseI2pJavaScript() {
+        return !isImport && currentRenderer(renderer) && torScriptsContainable;
+    }
+
+    protected final int displayedI2pJavaScriptAction() {
+        if (!canUseI2pJavaScript()) return 0;
+        return findViewById(R.id.tor_javascript_choice).getVisibility() == VISIBLE
+                ? R.string.tor_javascript_review_choice : R.string.native_forms_javascript;
+    }
+
+    protected final void activateI2pJavaScriptAction(int expected, Runnable dismiss) {
+        if (expected == 0 || expected != displayedI2pJavaScriptAction() || !resumed || !isSafeContext(this)) return;
+        dismiss.run();
+        findViewById(expected == R.string.tor_javascript_review_choice
+                ? R.id.tor_javascript_choice : R.id.native_forms_javascript).performClick();
+    }
+
+    protected final String displayedScriptsStatus() { return scriptsStatusText(); }
+
+    protected final boolean displaysI2pForms() {
+        return !isImport && !effectiveJavaScriptEnabled
+                && (nativeFormsConsent || currentRenderer(renderer) && renderer.nativeFormsSupported);
+    }
+
+    protected final int displayedNativeFormsAction() {
+        return nativeFormsAction().label;
+    }
+
+    protected final boolean canActivateDisplayedNativeFormsAction() {
+        return resumed && isSafeContext(this) && !isImport
+                && !effectiveJavaScriptEnabled && !nativeFormsPreparing
+                && (!isI2pViewer() || currentRenderer(renderer) && renderer.nativeFormsSupported);
+    }
+
+    protected final void activateDisplayedNativeFormsAction(int expectedLabel, Runnable beforeAction) {
+        final var action = nativeFormsAction();
+        if (action.label != expectedLabel || !canActivateDisplayedNativeFormsAction()) return;
+        beforeAction.run();
+        applyNativeFormsAction(action);
+    }
+
+    protected final CharSequence i2pNativeFormsLimitation() {
+        if (!nativeFormsConsent || effectiveJavaScriptEnabled || isImport) return "";
+        if (nativeFormsReady) return getText(R.string.native_forms_enabled);
+        return android.text.TextUtils.concat(getText(R.string.native_forms_fact_inspection), " ",
+                getText(R.string.native_forms_fact_rules));
     }
 
     private enum NativeFormsAction {
@@ -2450,12 +2551,13 @@ public class WebActivity extends WebViewExportActivity {
             return;
         }
         if (!resumed || !isSafeContext(context) || nativeScriptDialog != null) return;
+        if (enableChoice && isI2pViewer() && !canUseI2pJavaScript()) return;
         // The existing explanation is the lead; a Tor/I2P viewer adds its existing warning as one icon fact (ViewerPresentation.nativeScriptDialog).
         final boolean zorro = isZorro(this);
         nativeScriptDialog = ViewerPresentation.nativeScriptDialog(this, zorro,
                 privateViewer() ? privateScriptText(R.string.tor_javascript_warning, R.string.i2p_javascript_warning, R.string.nym_javascript_warning) : 0, enableChoice,
                 (dialog, which) -> {
-                    if (dialog != nativeScriptDialog || !resumed) return;
+                    if (dialog != nativeScriptDialog || !resumed || isI2pViewer() && !canUseI2pJavaScript()) return;
                     dismissNativeDialogs();
                     suspendNativeForms();
                     if (webView != null) webView.stopLoading();
@@ -3176,7 +3278,13 @@ public class WebActivity extends WebViewExportActivity {
     private void adjustButton(View button, boolean enabled) {
         if (isSafeContext(context)) {
             ViewerPresentation.commandState(button, enabled); // the shared enabled look (alpha .6, not clickable)
-            if (button == actionReload) ViewerPresentation.syncInspectorBar(findViewById(R.id.main));
+            if (button == actionReload) {
+                ViewerPresentation.syncInspectorBar(findViewById(R.id.main));
+                if (isI2pViewer() && isZorro(this)) {
+                    // Zorro places this command inside Inspect, outside the pinned Clear bar.
+                    ViewerPresentation.commandState(findViewById(R.id.action_reload_command), enabled);
+                }
+            }
         }
     }
 
@@ -3305,6 +3413,20 @@ public class WebActivity extends WebViewExportActivity {
         if (dialog != null) dialog.dismiss();
     }
 
+    private void installPrivateStatusStrip() {
+        final View root = findViewById(R.id.main);
+        if (PrivateViewerStatusStrip.find(root) != null) return;
+        final boolean zorro = isZorro(this);
+        final var strip = new PrivateViewerStatusStrip(root, zorro, isI2pViewer());
+        if (!isI2pViewer() && zorro && getResources().getConfiguration().fontScale >= ViewerPresentation.LARGEST_TEXT)
+            strip.bindRouteAction(anchor -> findViewById(R.id.viewer_network_details_toggle).performClick());
+    }
+
+    protected final void bindI2pStatusDetails(java.util.function.Consumer<View> open) {
+        final var strip = PrivateViewerStatusStrip.find(findViewById(R.id.main));
+        if (strip != null) strip.bindRouteAction(open);
+    }
+
     protected boolean initialEntryAllowed() { return true; }
     protected int initialEntryRefusalMessage() {
         return ViewerDestination.classifyUrl(url).kind() == ViewerDestination.Kind.UNSUPPORTED_I2P
@@ -3323,7 +3445,7 @@ public class WebActivity extends WebViewExportActivity {
                     if (!resumed || dialog != onionOverrideDialog || !onionOverridePending || !destination.equals(url)) return;
                     onionOverridePending = false; onionOverrideDialog = null;
                     isTorEnabled = true; entryAdmitted = true; initialNavigationPending = true;
-                    ViewerPresentation.alignIndependentStatuses(findViewById(R.id.main));
+                    installPrivateStatusStrip();
                     retireRenderer(renderer);
                     if (!ensureRenderer()) return;
                     configureViewer(); beginTorObservation(); loadInitialPageIfReady();

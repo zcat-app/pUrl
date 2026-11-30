@@ -9,6 +9,7 @@ import static crypto.crab.app.purl.utils.LanguageUtils.updateBaseContextLocale;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -119,15 +120,87 @@ public class UserGuideActivity extends crypto.crab.app.purl.ui.AppearanceActivit
     }
 
     /** Read-only instructions use the actual localized controls, not independently maintained copies of their names. */
-    private void bindCurrentInstructions(View page) {
-        taskCopy(page, R.id.guide_i2p_body, R.string.guide_i2p_d, R.string.i2p_visit_start, R.string.load_page);
-        taskCopy(page, R.id.guide_debug_body, R.string.guide_debug_d, R.string.step, R.string.drop, R.string.run_all, R.string.reload);
-        taskCopy(page, R.id.guide_i2p_debug_body, R.string.guide_i2p_debug_d, R.string.step);
-        taskCopy(page, R.id.guide_cleanup_details, R.string.guide_adjustment_detail_description, R.string.design_keep, R.string.design_drop, R.string.cleaning_undo);
-        if (isZorro(this)) taskCopy(page, R.id.guide_cleanup_summary, R.string.guide_e1_s3_d, R.string.design_keep, R.string.cleaning_undo);
-        else taskCopy(page, R.id.guide_cleanup_summary, R.string.guide_b1_s2_d, R.string.design_keep, R.string.design_drop, R.string.cleaning_undo);
-        final View example = page.findViewById(R.id.guide_example_parameters);
-        if (example != null) example.setContentDescription(getString(R.string.guide_parameter_example_cd, getString(R.string.design_keep), getString(R.string.design_drop)));
+    private void bindCurrentInstructions(View view, Page page, boolean zorro) {
+        switch (page) {
+            case CLEAN -> {
+                instruction(view, R.id.guide_cleanup_summary, zorro ? R.string.guide_e1_s3_d : R.string.guide_b1_s2_d,
+                        R.string.design_undo_short);
+                instruction(view, R.id.guide_cleanup_details,
+                        zorro ? R.string.guide_zorro_detail_description : R.string.guide_adjustment_detail_description,
+                        R.string.design_undo_short, R.string.clean_reset_short, R.string.clean_original);
+                view.findViewById(R.id.guide_example_routes).setContentDescription(instructionText(
+                        R.string.guide_route_example_cd, R.string.archive_route_direct, R.string.archive_route_tor,
+                        R.string.nym_route_name, R.string.design_route_i2p));
+                view.findViewById(R.id.guide_example_parameters).setContentDescription(getString(
+                        R.string.guide_parameter_example_cd, getString(R.string.design_keep), getString(R.string.design_drop)));
+            }
+            case ROUTES -> bindRouteInstructions(view, zorro);
+            case SAVING -> bindSavingInstructions(view);
+            case LIVE -> bindLiveInstructions(view);
+            case LIBRARY -> {
+                bindSavingInstructions(view);
+                bindLiveInstructions(view);
+            }
+        }
+    }
+
+    private void bindRouteInstructions(View view, boolean zorro) {
+        instruction(view, R.id.guide_route_summary, R.string.guide_e2_s1_d,
+                R.string.appearance_visit, R.string.design_route_direct_short, R.string.archive_route_tor, R.string.nym_route_name);
+        instruction(view, R.id.guide_route_scripts, R.string.guide_e2_s4_d, R.string.tor_javascript_choose_off);
+        instruction(view, R.id.guide_opening_body, R.string.guide_opening_body,
+                R.string.appearance_visit, R.string.visit_open_action, R.string.clean_route_web,
+                R.string.archive_route_tor, R.string.nym_route_name, R.string.clean_browser);
+        instruction(view, R.id.guide_nym_body, R.string.guide_nym_body,
+                R.string.nym_sign_in_clean, R.string.nym_sign_in_continue, R.string.i2p_visit_cancel, R.string.nym_start,
+                R.string.nym_viewer_load, R.string.nym_viewer_tools, R.string.nym_stop);
+        taskCopy(view, R.id.guide_i2p_body, R.string.guide_i2p_d, R.string.i2p_visit_start, R.string.load_page);
+        instruction(view, R.id.guide_inspect_body, R.string.guide_inspect_body,
+                R.string.i2p_connection_options, R.string.viewer_inspect, R.string.viewer_debug_pause_title,
+                R.string.i2p_connection_privacy, R.string.js_title, R.string.viewer_network_details);
+        instruction(view, R.id.guide_names_body, R.string.guide_names_d,
+                R.string.appearance_visit, R.string.visit_more, R.string.i2p_names_title, R.string.purl_settings);
+        taskCopy(view, R.id.guide_debug_body, R.string.guide_debug_d, R.string.step, R.string.drop, R.string.run_all, R.string.reload);
+        taskCopy(view, R.id.guide_i2p_debug_body, R.string.guide_i2p_debug_d, R.string.step);
+        instruction(view, R.id.guide_settings_body, R.string.guide_settings_body,
+                R.string.settings_section_browsing, R.string.appearance_title, R.string.settings_section_system,
+                zorro ? R.string.appearance_zorro_light_short : R.string.appearance_light_short,
+                zorro ? R.string.appearance_zorro_dark_short : R.string.appearance_dark_short,
+                R.string.settings_section_protection);
+    }
+
+    private void bindSavingInstructions(View view) {
+        instruction(view, R.id.guide_archive_body, R.string.guide_archive_d,
+                R.string.appearance_visit, R.string.visit_more, R.string.design_offline_page);
+        instruction(view, R.id.guide_saved_body, R.string.guide_saved_d,
+                R.string.appearance_saved, R.string.saved_ui_topics, R.string.saved_ui_transfer);
+        instruction(view, R.id.guide_scan_warning_title, R.string.guide_scan_warning_title, R.string.live_received_scan_title);
+        instruction(view, R.id.guide_scan_warning_body, R.string.guide_scan_warning_body,
+                R.string.library_warning_details, R.string.library_warning_dismiss, R.string.live_received_scan_title);
+    }
+
+    private void bindLiveInstructions(View view) {
+        instruction(view, R.id.guide_live_overview, R.string.guide_e4_s1_d, R.string.live_send, R.string.live_receive);
+        instruction(view, R.id.guide_send_body, R.string.guide_send_body,
+                R.string.appearance_library, R.string.live_send, R.string.live_choose_file, R.string.library_display_raw,
+                R.string.live_review_send, R.string.live_create_reviewed_code);
+        instruction(view, R.id.guide_receive_body, R.string.guide_receive_body,
+                R.string.appearance_library, R.string.live_receive, R.string.live_file_only, R.string.live_review_connection,
+                R.string.live_receive_review_connect, R.string.live_accept, R.string.live_decline);
+        instruction(view, R.id.guide_received_body, R.string.guide_received_body,
+                R.string.library_title_received, R.string.live_save, R.string.library_keep,
+                R.string.library_delete_pending_short, R.string.live_received_scan_title);
+    }
+
+    private void instruction(View page, int viewId, int copyId, int... labelIds) {
+        page.<TextView>findViewById(viewId).setText(instructionText(copyId, labelIds));
+    }
+
+    /** Expand the localized caption slots without discarding the resource's emphasis spans. */
+    private CharSequence instructionText(int copyId, int... labelIds) {
+        final CharSequence[] labels = new CharSequence[labelIds.length];
+        for (int i = 0; i < labels.length; i++) labels[i] = getString(labelIds[i]).trim();
+        return TextUtils.expandTemplate(getText(copyId), labels);
     }
 
     private void taskCopy(View page, int viewId, int copyId, int... labelIds) {
@@ -172,7 +245,7 @@ public class UserGuideActivity extends crypto.crab.app.purl.ui.AppearanceActivit
 
         dynamicLayout.removeAllViews();
         View view = LayoutInflater.from(this).inflate(skinLayout(this, page.layoutId), dynamicLayout, false);
-        bindCurrentInstructions(view);
+        bindCurrentInstructions(view, page, zorro);
         dynamicLayout.addView(view);
         if (!last) {
             final TextView topic = new TextView(this);

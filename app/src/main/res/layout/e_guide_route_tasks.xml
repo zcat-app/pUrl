@@ -1,11 +1,41 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">
+<TextView style="@style/E.Purl.Text.Section"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:accessibilityHeading="true" android:text="@string/guide_opening_title" />
+<TextView style="@style/E.Purl.Text.Body"
+    android:id="@+id/guide_opening_body"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="8dp" android:text="@string/guide_opening_body" />
+</LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">
+<TextView style="@style/E.Purl.Text.Section"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:accessibilityHeading="true" android:text="@string/guide_nym_title" />
+<TextView style="@style/E.Purl.Text.Body"
+    android:id="@+id/guide_nym_body"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="8dp" android:text="@string/guide_nym_body" />
+</LinearLayout>
 <LinearLayout style="@style/E.Purl.Panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="vertical">
 <TextView style="@style/E.Purl.Text.Section" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_i2p_t" android:accessibilityHeading="true" />
 <TextView style="@style/E.Purl.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:id="@+id/guide_i2p_body" android:text="@string/guide_i2p_d" />
 </LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">
+<TextView style="@style/E.Purl.Text.Section"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:accessibilityHeading="true" android:text="@string/guide_inspect_title" />
+<TextView style="@style/E.Purl.Text.Body"
+    android:id="@+id/guide_inspect_body"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="8dp" android:text="@string/guide_inspect_body" />
+</LinearLayout>
 <LinearLayout style="@style/E.Purl.Panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="vertical">
 <TextView style="@style/E.Purl.Text.Section" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_names_t" android:accessibilityHeading="true" />
-<TextView style="@style/E.Purl.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/guide_names_d" />
+<TextView style="@style/E.Purl.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:id="@+id/guide_names_body" android:text="@string/guide_names_d" />
 </LinearLayout>
 <LinearLayout style="@style/E.Purl.Panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="vertical">
 <TextView style="@style/E.Purl.Text.Section" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_debug_t" android:accessibilityHeading="true" />
@@ -16,4 +46,14 @@
 <TextView style="@style/E.Purl.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/guide_forms_d" />
 </LinearLayout>
 <LinearLayout style="@style/E.Purl.Panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="vertical"><TextView style="@style/E.Purl.Text.Section" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_i2p_debug_t" android:accessibilityHeading="true" /><TextView style="@style/E.Purl.Text.Body" android:id="@+id/guide_i2p_debug_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/guide_i2p_debug_d" /></LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">
+<TextView style="@style/E.Purl.Text.Section"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:accessibilityHeading="true" android:text="@string/guide_settings_title" />
+<TextView style="@style/E.Purl.Text.Body"
+    android:id="@+id/guide_settings_body"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="8dp" android:text="@string/guide_settings_body" />
+</LinearLayout>
 </LinearLayout>

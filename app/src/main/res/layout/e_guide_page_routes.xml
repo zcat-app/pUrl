@@ -7,7 +7,7 @@
 <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
 <TextView style="@style/E.Purl.Text.Caption" android:text="@string/guide_n1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
 <TextView style="@style/E.Purl.Text.Section" android:tag="guide_step" android:text="@string/guide_e2_s1_t" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_height="wrap_content" android:accessibilityHeading="true" /></LinearLayout>
-<TextView style="@style/E.Purl.Text.Body" android:text="@string/guide_e2_s1_d" android:layout_marginTop="8dp" android:layout_width="match_parent" android:layout_height="wrap_content" /></LinearLayout>
+<TextView style="@style/E.Purl.Text.Body" android:id="@+id/guide_route_summary" android:text="@string/guide_e2_s1_d" android:layout_marginTop="8dp" android:layout_width="match_parent" android:layout_height="wrap_content" /></LinearLayout>
 <LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical" android:layout_marginTop="14dp" android:layout_width="match_parent" android:layout_height="wrap_content">
 <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
 <TextView style="@style/E.Purl.Text.Caption" android:text="@string/guide_n2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
@@ -22,7 +22,7 @@
 <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
 <TextView style="@style/E.Purl.Text.Caption" android:text="@string/guide_n4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
 <TextView style="@style/E.Purl.Text.Section" android:tag="guide_step" android:text="@string/guide_e2_s4_t" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_height="wrap_content" android:accessibilityHeading="true" /></LinearLayout>
-<TextView style="@style/E.Purl.Text.Body" android:text="@string/guide_e2_s4_d" android:layout_marginTop="8dp" android:layout_width="match_parent" android:layout_height="wrap_content" /></LinearLayout>
+<TextView style="@style/E.Purl.Text.Body" android:id="@+id/guide_route_scripts" android:text="@string/guide_e2_s4_d" android:layout_marginTop="8dp" android:layout_width="match_parent" android:layout_height="wrap_content" /></LinearLayout>
 <include layout="@layout/e_guide_dots" />
 <TextView style="@style/E.Purl.Text.Title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="26dp" android:text="@string/guide_more_detail" android:accessibilityHeading="true" />
 <include layout="@layout/e_guide_route_tasks" />

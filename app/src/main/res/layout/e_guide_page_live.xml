@@ -7,7 +7,7 @@
 <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
 <TextView style="@style/E.Purl.Text.Caption" android:text="@string/guide_n1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
 <TextView style="@style/E.Purl.Text.Section" android:tag="guide_step" android:text="@string/guide_e4_s1_t" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_height="wrap_content" android:accessibilityHeading="true" /></LinearLayout>
-<TextView style="@style/E.Purl.Text.Body" android:text="@string/guide_e4_s1_d" android:layout_marginTop="8dp" android:layout_width="match_parent" android:layout_height="wrap_content" /></LinearLayout>
+<TextView style="@style/E.Purl.Text.Body" android:id="@+id/guide_live_overview" android:text="@string/guide_e4_s1_d" android:layout_marginTop="8dp" android:layout_width="match_parent" android:layout_height="wrap_content" /></LinearLayout>
 <LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical" android:layout_marginTop="14dp" android:layout_width="match_parent" android:layout_height="wrap_content">
 <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
 <TextView style="@style/E.Purl.Text.Caption" android:text="@string/guide_n2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
@@ -24,4 +24,34 @@
 <TextView style="@style/E.Purl.Text.Section" android:tag="guide_step" android:text="@string/guide_e4_s4_t" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_height="wrap_content" android:accessibilityHeading="true" /></LinearLayout>
 <TextView style="@style/E.Purl.Text.Body" android:text="@string/guide_e4_s4_d" android:layout_marginTop="8dp" android:layout_width="match_parent" android:layout_height="wrap_content" /></LinearLayout>
 <include layout="@layout/e_guide_dots" />
+<LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">
+<TextView style="@style/E.Purl.Text.Section"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:accessibilityHeading="true" android:text="@string/guide_send_title" />
+<TextView style="@style/E.Purl.Text.Body"
+    android:id="@+id/guide_send_body"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="8dp" android:text="@string/guide_send_body" />
+</LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">
+<TextView style="@style/E.Purl.Text.Section"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:accessibilityHeading="true" android:text="@string/guide_receive_title" />
+<TextView style="@style/E.Purl.Text.Body"
+    android:id="@+id/guide_receive_body"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="8dp" android:text="@string/guide_receive_body" />
+</LinearLayout>
+<LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">
+<TextView style="@style/E.Purl.Text.Section"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:accessibilityHeading="true" android:text="@string/guide_received_title" />
+<TextView style="@style/E.Purl.Text.Body"
+    android:id="@+id/guide_received_body"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="8dp" android:text="@string/guide_received_body" />
+</LinearLayout>
 </LinearLayout>

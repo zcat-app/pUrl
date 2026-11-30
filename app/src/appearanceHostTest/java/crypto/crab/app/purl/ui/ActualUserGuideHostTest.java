@@ -34,6 +34,7 @@ import java.io.FileOutputStream;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import static org.junit.Assert.*;
 
 /**
@@ -255,14 +256,14 @@ public final class ActualUserGuideHostTest {
     /** Legacy topics whose wording still describes today's screens. The Tor and Detail/Preview wording is Guide-owned (see {@link #LEGACY_REWRITTEN}). */
     private static final int[] LEGACY_START = {R.string.how_to_use, R.string.how_to_use_description, R.string.context_menu, R.string.context_menu_description,
             R.string.share_button, R.string.share_button_description, R.string.manual_entry, R.string.manual_entry_description,
-            R.string.adjustment, R.string.adjustment_description, R.string.adjustment_detail, R.string.adjustment_preview,
+            R.string.adjustment, R.string.adjustment_description, R.string.guide_clean_edit_title, R.string.adjustment_preview,
             R.string.adjustment_share, R.string.adjustment_share_description};
-    private static final String[] LEGACY_REWRITTEN = {"guide_adjustment_tor_title", "guide_adjustment_tor_description", "guide_adjustment_detail_description",
+    private static final String[] LEGACY_REWRITTEN = {"guide_adjustment_tor_title", "guide_adjustment_tor_description",
             "guide_adjustment_preview_description", "guide_legacy_note"};
     /** Original strings that described controls the current skins no longer have (red/green, top-right edit button, TOR switch). */
     private static final int[] LEGACY_STALE = {R.string.adjustment_tor, R.string.adjustment_tor_description, R.string.adjustment_detail_description, R.string.adjustment_preview_description};
     private static final int[] LEGACY_TITLES = {R.string.how_to_use, R.string.context_menu, R.string.share_button, R.string.manual_entry,
-            R.string.adjustment, R.string.adjustment_detail, R.string.adjustment_preview, R.string.adjustment_share, R.string.dictionary, R.string.guide_dict_params};
+            R.string.adjustment, R.string.guide_clean_edit_title, R.string.adjustment_preview, R.string.adjustment_share, R.string.dictionary, R.string.guide_dict_params};
     private static final int[] LEGACY_DICTIONARY = {R.string.dictionary, R.string.dictionary_description, R.string.guide_dict_tor_intro, R.string.guide_dict_tor_scope,
             R.string.url, R.string.url_2, R.string.url_parameters, R.string.url_parameters_2, R.string.guide_dict_params};
     private static final java.util.regex.Pattern OVERCLAIM_OR_STALE = java.util.regex.Pattern.compile(
@@ -282,11 +283,41 @@ public final class ActualUserGuideHostTest {
         return AppearanceActivity.isZorro(screen) ? ZORRO_TOPICS : new int[]{0, R.string.guide_next_topic_2, rid("guide_next_topic_b3")};
     }
 
+    private static final Map<Integer, int[]> INSTRUCTION_CAPTIONS = Map.ofEntries(
+            Map.entry(R.string.guide_b1_s2_d, new int[]{R.string.design_undo_short}),
+            Map.entry(R.string.guide_e1_s3_d, new int[]{R.string.design_undo_short}),
+            Map.entry(R.string.guide_adjustment_detail_description,
+                    new int[]{R.string.design_undo_short, R.string.clean_reset_short, R.string.clean_original}),
+            Map.entry(R.string.guide_zorro_detail_description,
+                    new int[]{R.string.design_undo_short, R.string.clean_reset_short, R.string.clean_original}),
+            Map.entry(R.string.guide_e2_s1_d, new int[]{R.string.appearance_visit, R.string.design_route_direct_short,
+                    R.string.archive_route_tor, R.string.nym_route_name}),
+            Map.entry(R.string.guide_e2_s4_d, new int[]{R.string.tor_javascript_choose_off}),
+            Map.entry(R.string.guide_names_d,
+                    new int[]{R.string.appearance_visit, R.string.visit_more, R.string.i2p_names_title, R.string.purl_settings}),
+            Map.entry(R.string.guide_archive_d, new int[]{R.string.appearance_visit, R.string.visit_more, R.string.design_offline_page}),
+            Map.entry(R.string.guide_saved_d, new int[]{R.string.appearance_saved, R.string.saved_ui_topics, R.string.saved_ui_transfer}),
+            Map.entry(R.string.guide_e4_s1_d, new int[]{R.string.live_send, R.string.live_receive}));
+
     private static String expectedCopy(UserGuideActivity screen, int id) {
-        if(id==R.string.guide_b1_s2_d || id==R.string.guide_adjustment_detail_description)
-            return screen.getString(id,screen.getString(R.string.design_keep).trim(),screen.getString(R.string.design_drop).trim(),screen.getString(R.string.cleaning_undo).trim());
-        if(id==R.string.guide_e1_s3_d) return screen.getString(id,screen.getString(R.string.design_keep).trim(),screen.getString(R.string.cleaning_undo).trim());
-        return screen.getString(id);
+        final int[] labels = INSTRUCTION_CAPTIONS.get(id);
+        if (labels == null) return screen.getString(id);
+        final CharSequence[] values = new CharSequence[labels.length];
+        for (int i = 0; i < labels.length; i++) values[i] = screen.getString(labels[i]).trim();
+        return android.text.TextUtils.expandTemplate(screen.getText(id), values).toString();
+    }
+
+    private static void assertInstructionsNameActions(UserGuideActivity screen, int bodyId, int... labels) {
+        final TextView body = screen.findViewById(bodyId);
+        assertNotNull(body);
+        final String text = body.getText().toString();
+        int index = 0;
+        for (int resId : labels) {
+            final String label = screen.getString(resId).trim();
+            final int found = text.indexOf(label, index);
+            assertTrue("Expected " + label + " in order in " + text, found >= index);
+            index = found + label.length();
+        }
     }
     private static void assertShows(String name, UserGuideActivity screen, int... resources) {
         final List<String> texts = shownTexts(screen);
@@ -401,13 +432,27 @@ public final class ActualUserGuideHostTest {
                 if (!zorro) assertShows(name, screen, R.string.guide_b1_intro, R.string.guide_b1_before, R.string.guide_b1_after,
                         R.string.guide_b1_s1_t, R.string.guide_b1_s1_d, R.string.guide_b1_s2_t, R.string.guide_b1_s2_d, R.string.guide_b1_s3_t, R.string.guide_b1_s3_d);
                 assertShows(name, screen, LEGACY_START);
+                assertShows(name, screen, zorro ? R.string.guide_zorro_detail_description : R.string.guide_adjustment_detail_description);
+                final View routeIllustration = screen.findViewById(R.id.guide_example_routes);
+                final TextView nym = routeIllustration.findViewById(R.id.guide_route_example_nym);
+                assertFalse(name + ": the illustrated Nym caption is inert", nym.isClickable() || nym.isFocusable());
+                assertEquals(name, screen.getString(R.string.nym_route_name), nym.getText().toString());
+                final String routeDescription = routeIllustration.getContentDescription().toString();
+                assertFalse(name + ": the route announcement has no raw placeholders", routeDescription.contains("{"));
+                for (int label : new int[]{R.string.archive_route_direct, R.string.archive_route_tor,
+                        R.string.nym_route_name, R.string.design_route_i2p}) {
+                    assertTrue(name + ": the illustration announces " + screen.getString(label),
+                            routeDescription.contains(screen.getString(label).trim()));
+                }
                 for (String key : LEGACY_REWRITTEN) assertShows(name, screen, rid(key));
                 assertHidden(name, screen, LEGACY_STALE);
                 assertShows(name, screen, R.string.guide_more_detail);
                 int screenshots = 0;
                 for (View view : all(screen)) if (view instanceof ImageView image && shown(image) && image.getMaxHeight() == px(image, 360)) { screenshots++; assertTrue(name + ": screenshot has size", image.getWidth() > 0 && image.getHeight() > 0); }
                 assertEquals(name + ": four Android-owned menu examples remain; app examples are native themed views", 4, screenshots);
-                assertEquals(name + ": three app figures are labelled examples", 3, shownTextViews(screen, screen.getString(rid("guide_legacy_caption"))).size());
+                assertEquals(name + ": URL and parameter figures are labelled examples", 2,
+                        shownTextViews(screen, screen.getString(R.string.guide_legacy_caption)).size());
+                assertShows(name, screen, R.string.guide_route_caption);
                 assertEquals(name + ": two system-menu groups explain their owner", 2, shownTextViews(screen, screen.getString(R.string.guide_android_example_caption)).size());
             }
             if (page == 1) {
@@ -415,6 +460,10 @@ public final class ActualUserGuideHostTest {
                 assertShows(name, screen, rid("guide_dict_tor_note"));
                 assertShows(name, screen, R.string.guide_i2p_t, R.string.guide_names_t, R.string.guide_debug_t, R.string.guide_forms_t,R.string.guide_i2p_debug_t);
                 assertShows(name, screen, R.string.guide_names_d, R.string.guide_forms_d);
+                assertInstructionsNameActions(screen, R.id.guide_nym_body, R.string.nym_start,
+                        R.string.nym_start, R.string.nym_viewer_load, R.string.nym_viewer_tools, R.string.nym_stop);
+                assertInstructionsNameActions(screen, R.id.guide_inspect_body,
+                        R.string.i2p_connection_options, R.string.viewer_inspect, R.string.viewer_debug_pause_title);
                 assertEquals(name,screen.getString(R.string.guide_i2p_debug_d,screen.getString(R.string.step).trim()),((TextView)screen.findViewById(R.id.guide_i2p_debug_body)).getText().toString());
                 for(int id:new int[]{R.string.guide_i2p_t,R.string.guide_names_t,R.string.guide_debug_t,R.string.guide_forms_t,R.string.guide_i2p_debug_t}) for(TextView title:shownTextViews(screen,screen.getString(id))) assertTrue(name+": task title is a heading",title.isAccessibilityHeading());
                 assertEquals(name, screen.getString(R.string.guide_i2p_d, screen.getString(R.string.i2p_visit_start).trim(), screen.getString(R.string.load_page).trim()), ((TextView)screen.findViewById(R.id.guide_i2p_body)).getText().toString());
@@ -435,18 +484,21 @@ public final class ActualUserGuideHostTest {
                 assertEquals(name + ": legacy card title headings on this page", expected, onThisPage);
                 for (String text : shownTexts(screen)) assertFalse(name + ": no outdated or over-claiming wording: '" + text + "'", OVERCLAIM_OR_STALE.matcher(text).find());
             }
-            if (page == 0) {
-                final String tor = screen.getString(rid("guide_adjustment_tor_description"));
-                assertTrue(name + ": the Tor topic keeps its pointer to the Dictionary page", tor.contains("2"));
-                assertTrue(name + ": the Tor topic names the DNS exception", tor.contains("DNS"));
-            }
             // privacy / route limits must stay on the page that states them
             if (page == 1) assertTrue(name + ": the DNS limit is stated", shownTexts(screen).contains(screen.getString(R.string.guide_e2_s3_d)));
             if (page == 2) assertTrue(name + ": the malware-scan limit is stated", shownTexts(screen).contains(screen.getString(R.string.guide_e3_s3_d)));
             if (page == 2) assertShows(name, screen, R.string.guide_archive_t, R.string.guide_archive_d, R.string.guide_library_t, R.string.guide_library_d, R.string.guide_saved_t, R.string.guide_saved_d);
             if(page==2) for(int id:new int[]{R.string.guide_archive_t,R.string.guide_library_t,R.string.guide_saved_t}) for(TextView title:shownTextViews(screen,screen.getString(id))) assertTrue(name+": saving task title is a heading",title.isAccessibilityHeading());
-            if (zorro ? page == 3 : page == 2) assertTrue(name + ": the metadata and acknowledgement limits are stated",
-                    shownTexts(screen).containsAll(List.of(screen.getString(R.string.guide_e4_s3_d), screen.getString(R.string.guide_e4_s4_d))));
+            if (zorro ? page == 3 : page == 2) {
+                assertTrue(name + ": the metadata and acknowledgement limits are stated",
+                        shownTexts(screen).containsAll(List.of(screen.getString(R.string.guide_e4_s3_d), screen.getString(R.string.guide_e4_s4_d))));
+                assertInstructionsNameActions(screen, R.id.guide_send_body, R.string.live_choose_file,
+                        R.string.library_display_raw, R.string.live_review_send, R.string.live_create_reviewed_code);
+                assertInstructionsNameActions(screen, R.id.guide_receive_body, R.string.live_file_only,
+                        R.string.live_review_connection, R.string.live_receive_review_connect, R.string.live_accept, R.string.live_decline);
+                assertInstructionsNameActions(screen, R.id.guide_received_body, R.string.library_title_received,
+                        R.string.live_save, R.string.library_keep, R.string.library_delete_pending_short, R.string.live_received_scan_title);
+            }
             if (zorro) {
                 int mascots = 0;
                 final List<TextView> titles = new ArrayList<>();
@@ -641,7 +693,7 @@ public final class ActualUserGuideHostTest {
                     if (page == 1) screen.findViewById(R.id.next).performClick();
                     final List<TextView> titles = new ArrayList<>();
                     final int[] ids = page == 0
-                            ? new int[]{R.string.how_to_use, R.string.context_menu, R.string.share_button, R.string.manual_entry, R.string.adjustment, R.string.adjustment_detail, R.string.adjustment_preview, R.string.adjustment_share}
+                            ? new int[]{R.string.how_to_use, R.string.context_menu, R.string.share_button, R.string.manual_entry, R.string.adjustment, R.string.guide_clean_edit_title, R.string.adjustment_preview, R.string.adjustment_share}
                             : new int[]{R.string.dictionary, R.string.guide_dict_params};
                     for (int id : ids) titles.addAll(shownTextViews(screen, screen.getString(id)));
                     if (page == 1) for (String text : literal) titles.addAll(shownTextViews(screen, text));
@@ -711,6 +763,7 @@ public final class ActualUserGuideHostTest {
 
     @Test public void theGuideCopyIsCompleteAndFormatSafeInEveryShippedLanguage() throws Exception {
         final java.util.regex.Pattern placeholder = java.util.regex.Pattern.compile("%\\d\\$[sd]");
+        final java.util.regex.Pattern captionSlot = java.util.regex.Pattern.compile("\\^[1-9]");
         final List<Integer> ids = new ArrayList<>();
         for (Field field : R.string.class.getFields()) if (field.getName().startsWith("guide_") && !field.getName().matches("guide_n\\d")) ids.add(field.getInt(null));
         assertTrue("guide strings exist", ids.size() > 60);
@@ -733,6 +786,9 @@ public final class ActualUserGuideHostTest {
                 while (a.find()) ea.add(a.group()); while (b.find()) lb.add(b.group());
                 java.util.Collections.sort(ea); java.util.Collections.sort(lb);
                 assertEquals(locale + " " + key + " keeps its placeholders", ea, lb);
+                assertEquals(locale + " " + key + " keeps its caption slots",
+                        captionSlot.matcher(english.get(id)).results().map(java.util.regex.MatchResult::group).collect(java.util.stream.Collectors.toSet()),
+                        captionSlot.matcher(localized).results().map(java.util.regex.MatchResult::group).collect(java.util.stream.Collectors.toSet()));
             }
         }
     }

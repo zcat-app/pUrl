@@ -253,8 +253,8 @@ public final class ActualCleaningHostTest {
         matrix("error", all5(), new int[]{0, 2}, CLEAN, false, (activity, name) -> {
             ((EditText) activity.findViewById(R.id.base_url)).setText("");
             activity.findViewById(R.id.action_copy).performClick();
-            assertTrue(name + ": the error is shown", activity.findViewById(R.id.cleaning_error_text).isShown());
-            assertEquals(name, activity.getString(R.string.error_empty_url), ((TextView) activity.findViewById(R.id.cleaning_error_text)).getText().toString());
+            assertTrue(name + ": the error is shown", activity.findViewById(R.id.cleaning_input_feedback).isShown());
+            assertEquals(name, activity.getString(R.string.feedback_output_empty), ((TextView) activity.findViewById(R.id.cleaning_input_feedback)).getText().toString());
             assertTrue(name + ": the invalid field is marked", activity.findViewById(R.id.base_url).isActivated());
         });
         matrix("edited", all5(), new int[]{0}, CLEAN, false, (activity, name) -> {

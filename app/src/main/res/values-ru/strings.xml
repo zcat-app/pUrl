@@ -525,6 +525,7 @@ sear
     <string name="cleaning_reason_rule_later">По умолчанию удалено: встроенное правило %1$s сохраняет только первое совпадающее вхождение.</string>
     <string name="cleaning_reason_manual_keep">Сохранено по вашему явному выбору.</string>
     <string name="cleaning_reason_manual_drop">Удалено по вашему явному выбору.</string>
+    <string name="cleaning_dismiss_output_warning">Скрыть предупреждение об изменённой ссылке</string>
     <string name="cleaning_direct_output_warning">Изменённый URL отредактирован напрямую. Выбор параметров исходного URL может больше не описывать этот результат.</string>
     <string name="cleaning_undo_interrupted">Предыдущая история очищена: полный предыдущий текст превысил ограничение размера состояния. Следующие изменения могут начать новую историю.</string>
     <string name="archive_import_again">Импортируйте архив снова.</string>

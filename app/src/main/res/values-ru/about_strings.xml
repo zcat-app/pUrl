@@ -6,12 +6,6 @@
     <string name="about_summary_zorro">Очищает ссылки на этом устройстве. Хранит ссылки локально.\nОткрывает страницы с фиксированным маршрутом: напрямую, через Tor или I2P.</string>
     <string name="about_tagline">Обрезает параметры ссылок</string>
     <string name="about_what_it_does">Что он делает</string>
-    <string name="about_email">Эл. почта</string>
-    <string name="about_website">Сайт</string>
-    <string name="about_more_apps">Другие приложения</string>
-    <string name="about_other_apps">Другие приложения</string>
-    <string name="about_other_apps_detail">zCat и другие в Google Play</string>
-    <string name="about_apps_dialog_title">Приложения разработчика</string>
     <string name="about_credits_title">Благодарности и лицензии</string>
     <string name="about_credits_heading">Благодарности</string>
     <string name="about_credits_detail">Открытые компоненты pURL</string>

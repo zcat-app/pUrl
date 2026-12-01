@@ -18,18 +18,8 @@ import crypto.crab.app.purl.i2p.I2pVisitActivity;
  */
 public final class RequestUtils {
 
-    //contact links
-    public static final String WEBSITE_URL = "https://cryptocrab.wz.cz/";
-    public static final String TWITTER_URL = "https://twitter.com/zCat_App";
-
-    // app adds
-    public static final String ZCAT_URL = "https://play.google.com/store/apps/details?id=crypto.crab.app.zcat";
-    public static final String BTC_MAXI_URL = "https://play.google.com/store/apps/details?id=crypto.crab.app.btc.maxi";
-    public static final String TAPROT_URL = "https://play.google.com/store/apps/details?id=org.jarvis.squad.taprot";
-    public static final String WITCHER_URL = "https://play.google.com/store/apps/details?id=org.jarvis.squad.witcherapp";
-    public static final String DEFI_URL = "https://play.google.com/store/apps/details?id=crypto.crab.app.defioverview";
-    public static final String SYMBOL_SWAP_URL = "https://play.google.com/store/apps/details?id=crypto.crab.app.symbolswap";
-
+    public static final String PROJECT_GITHUB_URL = "https://github.com/zcat-app/android";
+    public static final String BLUESKY_URL = "https://bsky.app/profile/zcat-app.bsky.social";
 
     /**
      * Classify the destination before routing. Ordinary Tor-off visits use an explicit external

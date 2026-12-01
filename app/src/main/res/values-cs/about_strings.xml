@@ -6,12 +6,6 @@
     <string name="about_summary_zorro">Čistí odkazy v tomto zařízení. Odkazy ukládá místně.\nStránky otevírá přes pevnou trasu Přímo, Tor nebo I2P.</string>
     <string name="about_tagline">Ořezává parametry odkazů</string>
     <string name="about_what_it_does">Co dělá</string>
-    <string name="about_email">E-mail</string>
-    <string name="about_website">Web</string>
-    <string name="about_more_apps">Další aplikace</string>
-    <string name="about_other_apps">Další aplikace</string>
-    <string name="about_other_apps_detail">zCat a další na Google Play</string>
-    <string name="about_apps_dialog_title">Aplikace od vývojáře</string>
     <string name="about_credits_title">Poděkování a licence</string>
     <string name="about_credits_heading">Poděkování</string>
     <string name="about_credits_detail">Open-source součásti pURL</string>

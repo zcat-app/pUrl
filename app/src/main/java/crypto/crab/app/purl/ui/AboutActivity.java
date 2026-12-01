@@ -1,14 +1,8 @@
 package crypto.crab.app.purl.ui;
 
 import static crypto.crab.app.purl.utils.CustomTabsUtils.initChromeTabs;
-import static crypto.crab.app.purl.utils.RequestUtils.BTC_MAXI_URL;
-import static crypto.crab.app.purl.utils.RequestUtils.DEFI_URL;
-import static crypto.crab.app.purl.utils.RequestUtils.SYMBOL_SWAP_URL;
-import static crypto.crab.app.purl.utils.RequestUtils.TAPROT_URL;
-import static crypto.crab.app.purl.utils.RequestUtils.TWITTER_URL;
-import static crypto.crab.app.purl.utils.RequestUtils.WEBSITE_URL;
-import static crypto.crab.app.purl.utils.RequestUtils.WITCHER_URL;
-import static crypto.crab.app.purl.utils.RequestUtils.ZCAT_URL;
+import static crypto.crab.app.purl.utils.RequestUtils.BLUESKY_URL;
+import static crypto.crab.app.purl.utils.RequestUtils.PROJECT_GITHUB_URL;
 
 import android.app.Dialog;
 import android.content.Intent;
@@ -45,10 +39,8 @@ import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 
 
 public class AboutActivity extends TorActivity {
-    private static final String CONTACT_EMAIL = "zcat-app@tuta.io";
     private static final String STATE_DIALOG = "about.dialog";
     private static final int DIALOG_NONE = 0;
-    private static final int DIALOG_APPS = 1;
     private static final int DIALOG_CREDITS = 2;
     private static final int DIALOG_NOTICES = 3;
     /**
@@ -60,18 +52,6 @@ public class AboutActivity extends TorActivity {
     private static final String[] NOTICE_LABEL_ROOTS = {"licenses", "purl-live-delivery-notices", "third-party"};
     private static final int NOTICE_MAX_BYTES = 256 * 1024;
     private static final String KEEP_UNHYPHENATED = "about.keepUnhyphenated";
-
-    /** The developer's other apps; each row keeps its original id, its own logo and the same route-owned link command. */
-    private record App(int rowId, int logo, int name, int description, String url) { }
-
-    private static final App[] APPS = {
-            new App(R.id.about_zcat_ad, R.mipmap.zcat_round, R.string.about_app_zcat, R.string.ad_zcat_desc, ZCAT_URL),
-            new App(R.id.about_defi_ad, R.mipmap.defi_round, R.string.about_app_defi, R.string.ad_defi_overview_desc, DEFI_URL),
-            new App(R.id.about_btc_maxi_ad, R.mipmap.maxi_round, R.string.about_app_btc_maxi, R.string.ad_btc_maxi_desc, BTC_MAXI_URL),
-            new App(R.id.about_taprot_ad, R.mipmap.taprot_round, R.string.about_app_taprot, R.string.ad_taprot_desc, TAPROT_URL),
-            new App(R.id.about_witcher_ad, R.mipmap.witcher_round, R.string.about_app_witcher, R.string.ad_witcher_desc, WITCHER_URL),
-            new App(R.id.about_symbol_ad, R.mipmap.symbol_round, R.string.about_app_symbol, R.string.ad_symbol_swap_desc, SYMBOL_SWAP_URL),
-    };
 
     private Dialog dialog;
     private int shownDialog = DIALOG_NONE;
@@ -94,23 +74,14 @@ public class AboutActivity extends TorActivity {
         keepSettingsRailOnTop();
         widenRailForLargeText();
 
-        findViewById(R.id.twitter_button).setOnClickListener(createOnClickOpenUrl(TWITTER_URL));
-        findViewById(R.id.web_button).setOnClickListener(createOnClickOpenUrl(WEBSITE_URL));
-        findViewById(R.id.email_button).setOnClickListener(v->{
-            final Intent intent = new Intent(Intent.ACTION_SEND);
-            intent.setType("plain/text");
-            intent.putExtra(Intent.EXTRA_EMAIL, new String[] { CONTACT_EMAIL });
-            intent.putExtra(Intent.EXTRA_SUBJECT, "pURL");
-            intent.putExtra(Intent.EXTRA_TEXT, "");
-            startActivity(Intent.createChooser(intent, ""));
-        });
+        findViewById(R.id.about_bluesky).setOnClickListener(createOnClickOpenUrl(BLUESKY_URL));
+        findViewById(R.id.about_github).setOnClickListener(createOnClickOpenUrl(PROJECT_GITHUB_URL));
 
         findViewById(R.id.user_guide).setOnClickListener(v->{
             final var intent = new Intent(this, UserGuideActivity.class);
             startActivity(intent);
         });
 
-        findViewById(R.id.about_more_apps).setOnClickListener(v -> showAppsDialog());
         // Clear opens credits in a dialog; Zorro draws the same text inline, so only one of the two exists.
         final View credits = findViewById(R.id.about_credits);
         if (credits != null) credits.setOnClickListener(v -> showCreditsDialog());
@@ -119,8 +90,7 @@ public class AboutActivity extends TorActivity {
 
         if (savedInstanceState != null) {
             final int previous = savedInstanceState.getInt(STATE_DIALOG, DIALOG_NONE);
-            if (previous == DIALOG_APPS) showAppsDialog();
-            else if (previous == DIALOG_CREDITS && credits != null) showCreditsDialog();
+            if (previous == DIALOG_CREDITS && credits != null) showCreditsDialog();
             else if (previous == DIALOG_NOTICES) showNoticesDialog();
         }
     }
@@ -140,25 +110,11 @@ public class AboutActivity extends TorActivity {
     /** Version and contact lines come from the installed package and the same constants the commands use. */
     private void bindFacts() {
         ((TextView) findViewById(R.id.about_version)).setText(versionText());
-        ((TextView) findViewById(R.id.about_email_detail)).setText(breakableEmail(CONTACT_EMAIL));
-        final String host = Uri.parse(WEBSITE_URL).getHost();
-        ((TextView) findViewById(R.id.about_web_detail)).setText(host == null ? WEBSITE_URL : breakableHost(host));
-        final String handle = Uri.parse(TWITTER_URL).getLastPathSegment();
-        ((TextView) findViewById(R.id.about_twitter_detail)).setText(handle == null ? TWITTER_URL : "@" + handle);
-    }
-
-    /**
-     * Display only. An address that is too wide for a narrow, large-text screen wraps after the "@", so the local part and the
-     * domain each stay whole; the constants used by the commands are unchanged.
-     */
-    private static String breakableEmail(final String address) {
-        return address.replace("@", "@\u200B");
-    }
-
-    /** Display only: a host wraps after its first dot (name / rest), never after the last (which would orphan the suffix). */
-    private static String breakableHost(final String host) {
-        final int dot = host.indexOf('.');
-        return dot < 0 || host.indexOf('.', dot + 1) < 0 ? host : host.substring(0, dot + 1) + "\u200B" + host.substring(dot + 1);
+        ((TextView) findViewById(R.id.about_github_detail)).setText(Uri.parse(PROJECT_GITHUB_URL).getHost());
+        final String handle = Uri.parse(BLUESKY_URL).getLastPathSegment();
+        final int firstDot = handle.indexOf('.');
+        ((TextView) findViewById(R.id.about_bluesky_detail)).setText(
+                "@" + handle.substring(0, firstDot + 1) + "\u200B" + handle.substring(firstDot + 1));
     }
 
     private String versionText() {
@@ -223,32 +179,6 @@ public class AboutActivity extends TorActivity {
             for (int i = 0; i < group.getChildCount(); i++) hyphenateWhereAWordCannotFit(group.getChildAt(i));
     }
 
-    private void showAppsDialog() {
-        closeDialog();
-        final var created = createDialog(R.layout.about_apps_dialog, DIALOG_APPS);
-        final ViewGroup list = created.findViewById(R.id.about_apps_list);
-        final var inflater = LayoutInflater.from(this);
-        for (final App app : APPS) {
-            final View row = inflater.inflate(skinLayout(this, R.layout.about_app_row), list, false);
-            row.setId(app.rowId);
-            ((android.widget.ImageView) row.findViewById(R.id.about_app_logo)).setImageResource(app.logo);
-            ((TextView) row.findViewById(R.id.about_app_title)).setText(app.name);
-            final TextView description = row.findViewById(R.id.about_app_description);
-            description.setText(app.description);
-            if (stackedDialogRows()) {
-                // Narrow or large-text dialog: the description uses the full width under the logo line instead of a thin column.
-                final var margins = (ViewGroup.MarginLayoutParams) description.getLayoutParams();
-                margins.setMarginStart(0);
-                margins.setMarginEnd(0);
-                margins.topMargin = Math.round(6 * getResources().getDisplayMetrics().density);
-            }
-            row.setOnClickListener(createOnClickOpenUrl(app.url));
-            list.addView(row);
-        }
-        hyphenateWhereAWordCannotFit(list);
-        present(created);
-    }
-
     private void showCreditsDialog() {
         closeDialog();
         final var created = createDialog(R.layout.about_credits_dialog, DIALOG_CREDITS);
@@ -259,12 +189,6 @@ public class AboutActivity extends TorActivity {
         created.findViewById(R.id.about_notices).setOnClickListener(v -> showNoticesDialog());
         keepWordsWhole(created.findViewById(R.id.about_notices));
         present(created);
-    }
-
-    /** The dialog is at most 420dp wide and 16dp from each edge; below 340dp, or at large text, rows stack instead of squeezing a column. */
-    private boolean stackedDialogRows() {
-        final var config = getResources().getConfiguration();
-        return config.fontScale >= 1.3f || Math.min(420, config.screenWidthDp - 32) < 340;
     }
 
     private void showNoticesDialog() {
@@ -403,7 +327,8 @@ public class AboutActivity extends TorActivity {
             if (width <= 0 || button.getIcon() == null) return;
             float longest = 0;
             for (final String word : button.getText().toString().split("\\s+")) longest = Math.max(longest, button.getPaint().measureText(word));
-            final float besideIcon = width - designedLeft - designedRight - Math.max(button.getIconSize(), button.getIcon().getIntrinsicWidth()) - button.getIconPadding();
+            final int iconWidth = button.getIconSize() > 0 ? button.getIconSize() : button.getIcon().getIntrinsicWidth();
+            final float besideIcon = width - designedLeft - designedRight - iconWidth - button.getIconPadding();
             final boolean stacked = longest > besideIcon;
             final int room = (int) ((width - Math.ceil(longest)) / 2) - 1;
             final int padLeft = stacked ? Math.min(designedLeft, Math.max(floor, room)) : designedLeft;

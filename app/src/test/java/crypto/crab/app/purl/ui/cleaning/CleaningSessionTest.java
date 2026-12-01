@@ -104,18 +104,78 @@ public class CleaningSessionTest {
     }
 
     @Test public void exactPayloadCapAcceptedAndOneCodeUnitOverEvictsWholeSnapshot() {
-        final var first = CleaningSession.draft("", "a".repeat(65517), null, null, true, 0, 0, 0, 0);
-        assertEquals(131071, first.payload());
+        final var first = CleaningSession.draft("", "a".repeat(65517), null, null, true, true, 0, 0, 0, 0);
+        assertEquals(131072, first.payload());
         final var session = new CleaningSession(first);
-        session.edit(Field.OUTPUT, "b".repeat(65518)); session.closeField();
-        assertEquals(131073, session.state().payload());
+        session.edit(Field.OUTPUT, "b".repeat(65517)); session.closeField();
+        assertEquals(131072, session.state().payload());
         session.edit(Field.OUTPUT, "last");
         assertEquals(CleaningSession.MAX_PAYLOAD, session.historyPayload()); assertEquals(2, session.historySize());
         assertTrue(session.undo()); assertTrue(session.undo()); assertTrue(first.sameContent(session.state()));
         final var over = new CleaningSession(first);
-        over.edit(Field.OUTPUT, "b".repeat(65519)); over.closeField(); over.edit(Field.OUTPUT, "last");
-        assertEquals(1, over.historySize()); assertEquals(131075, over.historyPayload());
-        assertTrue(over.undo()); assertEquals(65519, over.state().output.length()); assertFalse(over.undo());
+        over.edit(Field.OUTPUT, "b".repeat(65518)); over.closeField(); over.edit(Field.OUTPUT, "last");
+        assertEquals(1, over.historySize()); assertEquals(131074, over.historyPayload());
+        assertTrue(over.undo()); assertEquals(65518, over.state().output.length()); assertFalse(over.undo());
+    }
+
+    @Test public void dismissalCreatesNoStepAndUndoRestoresItAfterEditResetOrToggle() {
+        final var session = new CleaningSession("https://example.org/?drop=1");
+        session.dismissOutputWarning();
+        assertFalse(session.state().outputWarningDismissed);
+        assertFalse(session.canUndo());
+
+        session.edit(Field.OUTPUT, "https://example.org/first");
+        final int stepsBeforeDismiss = session.historySize();
+        session.dismissOutputWarning();
+        session.dismissOutputWarning();
+        session.selections(2, 4, 3, 5);
+        final var dismissed = session.state();
+        assertTrue(dismissed.directOutput);
+        assertTrue(dismissed.outputWarningDismissed);
+        assertEquals(stepsBeforeDismiss, session.historySize());
+
+        session.edit(Field.OUTPUT, dismissed.output);
+        assertTrue(session.state().outputWarningDismissed);
+        session.edit(Field.OUTPUT, "https://example.org/second");
+        assertFalse(session.state().outputWarningDismissed);
+        assertTrue(session.undo());
+        assertSame(dismissed, session.state());
+
+        session.reset();
+        assertFalse(session.state().directOutput);
+        assertFalse(session.state().outputWarningDismissed);
+        assertTrue(session.undo());
+        assertSame(dismissed, session.state());
+
+        session.toggle(0);
+        assertFalse(session.state().directOutput);
+        assertFalse(session.state().outputWarningDismissed);
+        assertTrue(session.undo());
+        assertSame(dismissed, session.state());
+    }
+
+    @Test public void undoKeepsAnUndismissedWarningVisibleAndOnlyAnExactStateIsANetNoOp() {
+        final var session = new CleaningSession("https://example.org/");
+        session.edit(Field.OUTPUT, "https://example.org/first");
+        session.closeField();
+        final var first = session.state();
+        session.edit(Field.OUTPUT, "https://example.org/second");
+        session.edit(Field.OUTPUT, first.output);
+        assertEquals(1, session.historySize());
+        assertTrue(first.sameContent(session.state()));
+
+        session.edit(Field.OUTPUT, "https://example.org/second");
+        assertTrue(session.undo());
+        assertTrue(session.state().directOutput);
+        assertFalse(session.state().outputWarningDismissed);
+
+        session.dismissOutputWarning();
+        session.edit(Field.OUTPUT, "https://example.org/second");
+        session.edit(Field.OUTPUT, first.output);
+        assertFalse(session.state().outputWarningDismissed);
+        assertEquals(2, session.historySize());
+        assertTrue(session.undo());
+        assertTrue(session.state().outputWarningDismissed);
     }
 
     @Test public void oversizedPredecessorClearsContinuityWithoutTruncatingCurrentOrRestoredInput() {
@@ -143,13 +203,15 @@ public class CleaningSessionTest {
         final var session = new CleaningSession("https://youtube.com/watch?v=one&v=one");
         session.toggle(0); session.toggle(0); session.toggle(1);
         session.edit(Field.OUTPUT, "exact://manual?flag&empty=#opaque");
+        session.dismissOutputWarning();
         final var state = session.state();
         final var restored = new CleaningSession(CleaningSession.draft(state.source, state.output,
-                new boolean[]{true, true}, new boolean[]{true, true}, true, 1, 2, 3, 4));
+                new boolean[]{true, true}, new boolean[]{true, true}, true, true, 1, 2, 3, 4));
         assertTrue(restored.state().sameContent(state)); assertFalse(restored.canUndo());
         assertEquals(Reason.MANUAL_KEEP, restored.state().occurrences.get(0).reason);
         assertEquals(Reason.MANUAL_KEEP, restored.state().occurrences.get(1).reason);
         assertTrue(restored.state().directOutput); assertEquals(3, restored.state().outputStart);
+        assertTrue(restored.state().outputWarningDismissed);
         session.clear(); assertFalse(session.canUndo());
         assertEquals(state.output, session.state().output);
     }

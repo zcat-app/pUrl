@@ -6,12 +6,6 @@
     <string name="about_summary_zorro">Limpia enlaces en este dispositivo y guárdalos localmente.\nAbre páginas con una ruta fija Directa, Tor o I2P.</string>
     <string name="about_tagline">Recorta parámetros de enlaces</string>
     <string name="about_what_it_does">Qué hace</string>
-    <string name="about_email">Correo electrónico</string>
-    <string name="about_website">Sitio web</string>
-    <string name="about_more_apps">Más apps</string>
-    <string name="about_other_apps">Otras apps</string>
-    <string name="about_other_apps_detail">zCat y más, en Google Play</string>
-    <string name="about_apps_dialog_title">Apps del desarrollador</string>
     <string name="about_credits_title">Créditos y licencias</string>
     <string name="about_credits_heading">Créditos</string>
     <string name="about_credits_detail">Componentes de código abierto de pURL</string>

@@ -527,6 +527,7 @@
     <string name="cleaning_reason_rule_later">Výchozí volba: odstranit. Pravidlo %1$s ponechává jen první odpovídající výskyt.</string>
     <string name="cleaning_reason_manual_keep">Ponecháno na základě vaší výslovné volby.</string>
     <string name="cleaning_reason_manual_drop">Odstraněno na základě vaší výslovné volby.</string>
+    <string name="cleaning_dismiss_output_warning">Skrýt upozornění na upravený odkaz</string>
     <string name="cleaning_direct_output_warning">Upravená URL byla přímo změněna. Volby parametrů původní URL již nemusí popisovat tento výstup.</string>
     <string name="cleaning_undo_interrupted">Starší historie změn byla vymazána, protože úplný předchozí stav překročil limit velikosti. Další změny mohou zahájit novou historii.</string>
     <string name="archive_import_again">Importujte archiv znovu.</string>

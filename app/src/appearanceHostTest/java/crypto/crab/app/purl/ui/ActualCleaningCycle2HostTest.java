@@ -147,8 +147,8 @@ public final class ActualCleaningCycle2HostTest {
         }
     }
 
-    /** B2: the empty-output error is skin specific and goes away once the output exists again. */
-    @Test public void emptyOutputErrorIsSkinSpecificAndClearsWhenTheOutputReturns() {
+    /** B2: the inline correction owns empty-output feedback and clears once the output exists again. */
+    @Test public void emptyOutputCommandsReuseValidationAndDoNotDispatch() {
         final Application application = ApplicationProvider.getApplicationContext();
         for (var skin : Appearance.Skin.values()) {
             select(application, skin);
@@ -157,19 +157,25 @@ public final class ActualCleaningCycle2HostTest {
                 final PurlActivity activity = controller.get();
                 final var output = (EditText) activity.findViewById(R.id.base_url);
                 output.setText("");
-                activity.findViewById(R.id.action_save).performClick();
-                assertNull(skin + ": nothing is started", Shadows.shadowOf(activity).getNextStartedActivity());
-                assertTrue(skin.toString(), activity.findViewById(R.id.cleaning_error_text).isShown());
-                if (skin == Appearance.Skin.ZORRO) {
-                    assertTrue("stop mascot + Error bubble", activity.findViewById(R.id.cleaning_error_group).isShown());
-                    assertEquals(activity.getString(R.string.design_error_title), ((TextView) ((ViewGroup) ((ViewGroup) ((ViewGroup) activity.findViewById(R.id.cleaning_error_group)).getChildAt(1)).getChildAt(0)).getChildAt(1)).getText().toString());
-                } else {
-                    assertTrue("error icon on the field", activity.findViewById(R.id.cleaning_error_icon).isShown());
-                    assertTrue("error stroke state on the field", output.isActivated());
+                final TextView feedback = activity.findViewById(R.id.cleaning_input_feedback);
+                final var clipboard = activity.getSystemService(android.content.ClipboardManager.class);
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("fixture", "keep this"));
+                assertTrue(skin.toString(), feedback.isShown());
+                final String instruction = activity.getString(R.string.feedback_output_empty);
+                for (int action : new int[]{R.id.action_copy, R.id.action_save, R.id.action_share,
+                        R.id.action_preview, R.id.clean_open_tor, R.id.action_open_link}) {
+                    activity.findViewById(action).performClick();
+                    assertNull(skin + ": empty output starts nothing", Shadows.shadowOf(activity).getNextStartedActivity());
+                    assertEquals(skin.toString(), instruction, feedback.getText().toString());
                 }
+                assertEquals(skin.toString(), "keep this", clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+                assertTrue(skin.toString(), feedback.isShown());
+                assertTrue(skin + ": error stroke state on the field", output.isActivated());
+                if (skin == Appearance.Skin.CLEAR)
+                    assertTrue("error icon on the field", activity.findViewById(R.id.cleaning_error_icon).isShown());
                 assertEquals(skin + ": the parameter rows are not replaced by the error", 5, CleaningTestRows.childCountAfterTraversal(activity));
                 output.setText("https://example.invalid/");
-                assertFalse(skin + ": the error clears with a valid output", activity.findViewById(R.id.cleaning_error_text).isShown());
+                assertFalse(skin + ": the error clears with a valid output", feedback.isShown());
             } finally { controller.pause().stop().destroy(); }
         }
     }

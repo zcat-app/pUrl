@@ -527,6 +527,7 @@
     <string name="cleaning_reason_rule_later">Dropped by default: the bundled %1$s rule keeps only the first matching occurrence.</string>
     <string name="cleaning_reason_manual_keep">Kept by your explicit choice.</string>
     <string name="cleaning_reason_manual_drop">Dropped by your explicit choice.</string>
+    <string name="cleaning_dismiss_output_warning">Dismiss edited link warning</string>
     <string name="cleaning_direct_output_warning">Edited URL was changed directly. Source parameter choices may no longer describe this output.</string>
     <string name="cleaning_undo_interrupted">Earlier Undo history was cleared because a complete previous state exceeded its size limit. Later changes can start new history.</string>
     <string name="archive_import_again">Import the archive again.</string>

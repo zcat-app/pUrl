@@ -494,7 +494,7 @@ public final class ActualCleaningCycle3HostTest {
                         label.getLocationInWindow(labelPosition);
                         field.getLocationInWindow(fieldPosition);
                         assertTrue(cell, labelPosition[1] + label.getHeight() <= fieldPosition[1]);
-                        assertTrue(cell, activity.findViewById(R.id.cleaning_error_text).isShown());
+                        assertTrue(cell, activity.findViewById(R.id.cleaning_input_feedback).isShown());
                         assertNull(cell, Shadows.shadowOf(activity).getNextStartedActivity());
                         continue;
                     }

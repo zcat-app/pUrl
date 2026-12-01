@@ -523,6 +523,7 @@
     <string name="cleaning_reason_rule_later">Eliminado por defecto: la regla incluida %1$s conserva solo la primera aparición coincidente.</string>
     <string name="cleaning_reason_manual_keep">Conservado por tu elección explícita.</string>
     <string name="cleaning_reason_manual_drop">Eliminado por tu elección explícita.</string>
+    <string name="cleaning_dismiss_output_warning">Ocultar aviso de enlace editado</string>
     <string name="cleaning_direct_output_warning">La URL editada se cambió directamente. Las elecciones de parámetros de origen pueden dejar de describir esta salida.</string>
     <string name="cleaning_undo_interrupted">Se borró el historial anterior porque un estado previo completo superó el límite de tamaño. Los cambios posteriores pueden iniciar un nuevo historial.</string>
     <string name="archive_import_again">Importa el archivo de nuevo.</string>

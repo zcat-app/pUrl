@@ -47,14 +47,15 @@ public final class CleaningSession {
     public static final class State {
         public final String source, output, base, fragment;
         public final List<Occurrence> occurrences;
-        public final boolean directOutput;
+        public final boolean directOutput, outputWarningDismissed;
         public final int sourceStart, sourceEnd, outputStart, outputEnd;
         private State(String source, String output, String base, String fragment,
-                      List<Occurrence> occurrences, boolean directOutput,
+                      List<Occurrence> occurrences, boolean directOutput, boolean outputWarningDismissed,
                       int sourceStart, int sourceEnd, int outputStart, int outputEnd) {
             this.source = source; this.output = output; this.base = base; this.fragment = fragment;
             this.occurrences = Collections.unmodifiableList(new ArrayList<>(occurrences));
             this.directOutput = directOutput;
+            this.outputWarningDismissed = directOutput && outputWarningDismissed;
             this.sourceStart = sourceStart; this.sourceEnd = sourceEnd;
             this.outputStart = outputStart; this.outputEnd = outputEnd;
         }
@@ -63,19 +64,19 @@ public final class CleaningSession {
             for (final var o : occurrences) list.add(o.parameter());
             return new UrlWithParams(base, fragment, list);
         }
-        private State with(String output, List<Occurrence> rows, boolean direct) {
-            return new State(source, output, base, fragment, rows, direct,
+        private State with(String output, List<Occurrence> rows, boolean direct, boolean dismissed) {
+            return new State(source, output, base, fragment, rows, direct, dismissed,
                     sourceStart, sourceEnd, outputStart, outputEnd);
         }
         public State selections(int ss, int se, int os, int oe) {
-            return new State(source, output, base, fragment, occurrences, directOutput,
+            return new State(source, output, base, fragment, occurrences, directOutput, outputWarningDismissed,
                     clamp(ss, source.length()), clamp(se, source.length()),
                     clamp(os, output.length()), clamp(oe, output.length()));
         }
         /** Deterministic serialized payload accounting; never claims JVM allocation size. */
         public long payload() {
             long size = stringSize(source) + stringSize(output) + stringSize(base)
-                    + stringSize(fragment) + 1 + 4 * 4 + 4;
+                    + stringSize(fragment) + 2 + 4 * 4 + 4;
             for (final var o : occurrences)
                 size += stringSize(o.key) + stringSize(o.value) + stringSize(o.rule) + 2 + 4;
             return size;
@@ -83,7 +84,8 @@ public final class CleaningSession {
         public boolean sameContent(State other) {
             if (!source.equals(other.source) || !output.equals(other.output)
                     || !base.equals(other.base) || !fragment.equals(other.fragment)
-                    || directOutput != other.directOutput || occurrences.size() != other.occurrences.size()) return false;
+                    || directOutput != other.directOutput || outputWarningDismissed != other.outputWarningDismissed
+                    || occurrences.size() != other.occurrences.size()) return false;
             for (int i = 0; i < occurrences.size(); i++)
                 if (!occurrences.get(i).same(other.occurrences.get(i))) return false;
             return true;
@@ -109,7 +111,7 @@ public final class CleaningSession {
 
     public void edit(Field field, String text) {
         if (text.equals(field == Field.SOURCE ? current.source : current.output)) return;
-        final var next = field == Field.SOURCE ? defaults(text) : current.with(text, current.occurrences, true);
+        final var next = field == Field.SOURCE ? defaults(text) : current.with(text, current.occurrences, true, false);
         if (current.sameContent(next)) return;
         if (activeField != field) {
             closeField();
@@ -125,13 +127,21 @@ public final class CleaningSession {
         }
     }
     public void closeField() { activeField = null; activePredecessor = null; }
+    /** Closing the notice updates the current edit without creating an Undo step. */
+    public void dismissOutputWarning() {
+        closeField();
+        if (current.directOutput && !current.outputWarningDismissed)
+            current = current.with(current.output, current.occurrences, true, true);
+    }
+
     public void toggle(int index) {
         closeField();
         final var rows = new ArrayList<>(current.occurrences);
         rows.set(index, rows.get(index).choose(!rows.get(index).selected));
         final var parsed = new ArrayList<Parameter>();
         for (final var row : rows) parsed.add(row.parameter());
-        change(current.with(ParseURLUtils.rebuildURL(new UrlWithParams(current.base, current.fragment, parsed)), rows, false));
+        change(current.with(ParseURLUtils.rebuildURL(new UrlWithParams(current.base, current.fragment, parsed)),
+                rows, false, false));
     }
     public void reset() {
         closeField();
@@ -182,12 +192,12 @@ public final class CleaningSession {
                     reason, matching ? rule.name() : null));
         }
         final var output = ParseURLUtils.rebuildURL(parsed);
-        return new State(source, output, parsed.baseUrl, parsed.fragmentSuffix, rows, false,
+        return new State(source, output, parsed.baseUrl, parsed.fragmentSuffix, rows, false, false,
                 source.length(), source.length(), output.length(), output.length());
     }
     /** Restore current draft selections and explicit provenance without creating history. */
     public static State draft(String source, String output, boolean[] selected, boolean[] manual,
-                              boolean direct, int ss, int se, int os, int oe) {
+                              boolean direct, boolean dismissed, int ss, int se, int os, int oe) {
         final var initial = defaults(source == null ? "" : source);
         final var rows = new ArrayList<>(initial.occurrences);
         if (selected != null && manual != null && selected.length == rows.size() && manual.length == rows.size()) {
@@ -197,7 +207,7 @@ public final class CleaningSession {
                 // Automatic provenance must agree with the parser's actual default.
             }
         }
-        return initial.with(output == null ? initial.output : output, rows, direct).selections(ss, se, os, oe);
+        return initial.with(output == null ? initial.output : output, rows, direct, dismissed).selections(ss, se, os, oe);
     }
     private static int clamp(int n, int length) { return Math.max(0, Math.min(n, length)); }
     private static long stringSize(String text) { return 4L + (text == null ? 0 : 2L * text.length()); }

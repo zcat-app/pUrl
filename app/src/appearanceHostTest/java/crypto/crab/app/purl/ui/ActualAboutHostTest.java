@@ -33,7 +33,6 @@ import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.Appearance;
 import crypto.crab.app.purl.utils.AppearanceResources;
-import crypto.crab.app.purl.utils.RequestUtils;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -62,8 +61,6 @@ public final class ActualAboutHostTest {
     private static final String[] PROFILE_NAMES = {"phone", "font200", "compact320x480-font200", "wide", "wide-font200"};
     private static final String[] LOCALES = {"en", "cs", "es", "ru"};
     private static final Appearance.Mode[] MODES = {Appearance.Mode.LIGHT, Appearance.Mode.DARK};
-    private static final int[] APP_ROWS = {R.id.about_zcat_ad, R.id.about_defi_ad, R.id.about_btc_maxi_ad, R.id.about_taprot_ad, R.id.about_witcher_ad, R.id.about_symbol_ad};
-    private static final String[] APP_URLS = {RequestUtils.ZCAT_URL, RequestUtils.DEFI_URL, RequestUtils.BTC_MAXI_URL, RequestUtils.TAPROT_URL, RequestUtils.WITCHER_URL, RequestUtils.SYMBOL_SWAP_URL};
 
     private Application application;
 
@@ -380,21 +377,20 @@ public final class ActualAboutHostTest {
         assertNotNull("the host package record has a real version", versionName);
         matrix("actual-about-renders", LOCALES, new int[]{0, 1, 2, 3, 4}, (name, screen, p, w, h) -> {
             final boolean zorro = AppearanceActivity.isZorro(screen);
-            for (int id : new int[]{R.id.back_arrow, R.id.user_guide, R.id.twitter_button, R.id.email_button, R.id.web_button, R.id.about_more_apps, R.id.about_version})
+            for (int id : new int[]{R.id.back_arrow, R.id.user_guide, R.id.about_bluesky, R.id.about_github, R.id.about_version})
                 assertTrue(name + ": " + screen.getResources().getResourceEntryName(id) + " is shown", shown(screen.findViewById(id)));
             assertEquals(name + ": version is the real package version, localized",
                     screen.getString(R.string.about_version_format, versionName), ((TextView) screen.findViewById(R.id.about_version)).getText().toString());
-            assertEquals(name, "zcat-app@tuta.io", ((TextView) screen.findViewById(R.id.about_email_detail)).getText().toString().replace("\u200B", ""));
-            assertEquals(name, "cryptocrab.wz.cz", ((TextView) screen.findViewById(R.id.about_web_detail)).getText().toString().replace("\u200B", ""));
-            assertEquals(name, "@zCat_App", ((TextView) screen.findViewById(R.id.about_twitter_detail)).getText().toString());
-            assertNull(name + ": the six apps are not inline any more", screen.findViewById(R.id.about_zcat_ad));
+            assertEquals(name, "github.com", ((TextView) screen.findViewById(R.id.about_github_detail)).getText().toString());
+            assertEquals(name, "@zcat-app.bsky.social", ((TextView) screen.findViewById(R.id.about_bluesky_detail)).getText().toString().replace("\u200B", ""));
+            assertEquals(name + ": email is removed", 0, named(screen, "id", "email_button"));
+            assertEquals(name + ": promotion is removed", 0, named(screen, "id", "about_more_apps"));
             if (!zorro && p >= 3) soft("Clear rail items centred on the logo axis", () -> assertRailAxis(name, screen, content(screen), p >= 3 && PROFILES[p][2] == 1));
             soft("About-owned title and guide labels", () -> {
                 assertEquals(name + ": About-owned title", str(screen, "about_title"), ((TextView) screen.findViewById(R.id.label)).getText().toString());
                 assertEquals(name + ": About-owned guide label", str(screen, "about_user_guide"), ((TextView) screen.findViewById(R.id.user_guide)).getText().toString());
             });
-            soft("e-mail wraps only after the @", () -> assertWrapsOnlyAfterFirst(name + " e-mail", (TextView) screen.findViewById(R.id.about_email_detail), '@'));
-            soft("website wraps only after its first dot", () -> assertWrapsOnlyAfterFirst(name + " website", (TextView) screen.findViewById(R.id.about_web_detail), '.'));
+            soft("Bluesky handle wraps at a dot", () -> assertWrapsOnlyAfterFirst(name + " Bluesky", (TextView) screen.findViewById(R.id.about_bluesky_detail), '.'));
             if (zorro) {
                 assertNull(name + ": Zorro draws credits inline", screen.findViewById(R.id.about_credits));
                 assertTrue(name + ": credits text shown", shown(screen.findViewById(R.id.about_credits_body)));
@@ -465,38 +461,20 @@ public final class ActualAboutHostTest {
                 final var shadow = Shadows.shadowOf(screen);
                 screen.findViewById(R.id.user_guide).performClick();
                 assertEquals(skin + ": guide", UserGuideActivity.class.getName(), shadow.getNextStartedActivity().getComponent().getClassName());
-                screen.findViewById(R.id.email_button).performClick();
-                final Intent chooser = shadow.getNextStartedActivity();
-                assertEquals(Intent.ACTION_CHOOSER, chooser.getAction());
-                final Intent send = chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
-                assertEquals(Intent.ACTION_SEND, send.getAction());
-                assertEquals("plain/text", send.getType());
-                assertArrayEquals(new String[]{"zcat-app@tuta.io"}, send.getStringArrayExtra(Intent.EXTRA_EMAIL));
-                assertEquals("pURL", send.getStringExtra(Intent.EXTRA_SUBJECT));
                 // Direct route (the saved global choice): the link leaves through the route owner's Custom Tabs launch
-                screen.findViewById(R.id.twitter_button).performClick();
-                assertOfflineFallback(shadow.getNextStartedActivity(), RequestUtils.TWITTER_URL, false);
-                screen.findViewById(R.id.web_button).performClick();
-                assertOfflineFallback(shadow.getNextStartedActivity(), RequestUtils.WEBSITE_URL, false);
+                screen.findViewById(R.id.about_bluesky).performClick();
+                assertOfflineFallback(shadow.getNextStartedActivity(), "https://bsky.app/profile/zcat-app.bsky.social", false);
+                screen.findViewById(R.id.about_github).performClick();
+                assertOfflineFallback(shadow.getNextStartedActivity(), "https://github.com/zcat-app/android", false);
                 // The Activity's fixed route chosen at creation is Tor: the same owner opens the in-app viewer, never a direct launch
                 final Field tor = crypto.crab.app.purl.tor.TorActivity.class.getDeclaredField("isTorEnabled");
                 tor.setAccessible(true);
                 tor.setBoolean(screen, true);
-                screen.findViewById(R.id.web_button).performClick();
+                screen.findViewById(R.id.about_github).performClick();
                 final Intent viewer = shadow.getNextStartedActivity();
-                assertOfflineFallback(viewer, RequestUtils.WEBSITE_URL, true);
-                assertEquals(RequestUtils.WEBSITE_URL, viewer.getStringExtra(crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW));
+                assertOfflineFallback(viewer, "https://github.com/zcat-app/android", true);
+                assertEquals("https://github.com/zcat-app/android", viewer.getStringExtra(crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW));
                 tor.setBoolean(screen, false);
-                // the dialog lists all six and each row is the same link command
-                screen.findViewById(R.id.about_more_apps).performClick();
-                final Dialog dialog = ShadowDialog.getLatestDialog();
-                assertTrue(dialog.isShowing());
-                for (int i = 0; i < APP_ROWS.length; i++) {
-                    dialog.findViewById(APP_ROWS[i]).performClick();
-                    assertOfflineFallback(shadow.getNextStartedActivity(), APP_URLS[i], false);
-                }
-                dialog.findViewById(R.id.about_dialog_close).performClick();
-                assertFalse(dialog.isShowing());
                 assertNull(shadow.getNextStartedActivity());
                 screen.findViewById(R.id.back_arrow).performClick();
                 assertTrue(skin + ": back finishes", screen.isFinishing());
@@ -776,53 +754,8 @@ public final class ActualAboutHostTest {
     }
 
     /** Words per line of a description at its width: a column so thin that text is a stack of syllables is not readable. */
-    private static void assertReadableColumn(String name, TextView text, int minimumChars) {
-        final float width = text.getWidth() - text.getCompoundPaddingLeft() - text.getCompoundPaddingRight();
-        final float chars = width / text.getPaint().measureText("n");
-        assertTrue(name + ": about " + chars + " characters per line, need " + minimumChars, chars >= minimumChars);
-    }
-
-    @Test public void developerAppsAndCreditsDialogsAreCompleteInEverySkinLocaleAndHardState() throws Exception {
+    @Test public void creditsAndLicencesAreCompleteInEverySkinLocaleAndHardState() throws Exception {
         matrix("actual-about-dialog-renders", LOCALES, new int[]{0, 1, 2, 3, 4}, (name, screen, p, w, h) -> {
-            screen.findViewById(R.id.about_more_apps).performClick();
-            final Dialog apps = ShadowDialog.getLatestDialog();
-            assertTrue(name, apps.isShowing());
-            soft("FLAG_SECURE on dialog windows", () -> assertSecure(name + " apps", apps));
-            final ViewGroup list = apps.findViewById(R.id.about_apps_list);
-            assertEquals(name + ": every one of the six apps", 6, list.getChildCount());
-            final int[] titles = {R.string.about_app_zcat, R.string.about_app_defi, R.string.about_app_btc_maxi, R.string.about_app_taprot, R.string.about_app_witcher, R.string.about_app_symbol};
-            final int[] descriptions = {R.string.ad_zcat_desc, R.string.ad_defi_overview_desc, R.string.ad_btc_maxi_desc, R.string.ad_taprot_desc, R.string.ad_witcher_desc, R.string.ad_symbol_swap_desc};
-            final int[] logos = {R.mipmap.zcat_round, R.mipmap.defi_round, R.mipmap.maxi_round, R.mipmap.taprot_round, R.mipmap.witcher_round, R.mipmap.symbol_round};
-            final List<ImageView> seen = new ArrayList<>();
-            for (int i = 0; i < 6; i++) {
-                final View row = apps.findViewById(APP_ROWS[i]);
-                assertEquals(name, screen.getString(titles[i]), ((TextView) row.findViewById(R.id.about_app_title)).getText().toString());
-                final TextView description = row.findViewById(R.id.about_app_description);
-                assertEquals(name + ": the complete original description", screen.getString(descriptions[i]), description.getText().toString());
-                final int index = i;
-                soft("app logo present, decorative and its own original mipmap", () -> {
-                    final ImageView logo = (ImageView) byName(row, "about_app_logo");
-                    assertNotNull(name + ": app " + index + " has its logo", logo);
-                    assertTrue(name + ": app " + index + " shows its own original mipmap", sameImage(logo.getDrawable(), screen.getDrawable(logos[index])));
-                    assertEquals(name + ": decorative logo", View.IMPORTANT_FOR_ACCESSIBILITY_NO, logo.getImportantForAccessibility());
-                    seen.add(logo);
-                });
-            }
-            soft("six distinct logos", () -> {
-                assertEquals(name + ": six logos", 6, seen.size());
-                for (int i = 0; i < 6; i++) for (int j = i + 1; j < 6; j++)
-                    assertFalse(name + ": logos " + i + " and " + j + " are distinct", sameImage(seen.get(i).getDrawable(), seen.get(j).getDrawable()));
-            });
-            renderDialog("actual-about-dialog-renders", name + "-apps", screen, apps, p);
-            for (int i = 0; i < 6; i++) {
-                final View row = apps.findViewById(APP_ROWS[i]);
-                final int index = i;
-                soft("logo shown whole (>=32dp)", () -> assertTrue(name + ": logo shown whole at >=32dp", seen.get(index).getWidth() >= px(row, 32) && seen.get(index).getHeight() >= px(row, 32)));
-                soft("readable text column (>=14 characters per line)", () -> assertReadableColumn(name + " app " + index, row.findViewById(R.id.about_app_description), 14));
-            }
-            apps.cancel();
-            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-            assertFalse(name + ": cancel closes", apps.isShowing());
             final View credits = screen.findViewById(R.id.about_credits);
             if (credits != null) {
                 credits.performClick();
@@ -1138,39 +1071,16 @@ public final class ActualAboutHostTest {
         }
     }
 
-    @Test public void anOpenDialogSurvivesRecreationAndNothingIsReplayed() throws Exception {
-        for (var skin : Appearance.Skin.values()) {
-            final var selected = Appearance.defaults().select(skin);
-            assertTrue(SharedPreferencesUtils.updateAppearance(application, old -> selected));
-            final var controller = Robolectric.buildActivity(AboutActivity.class, new Intent(application, AboutActivity.class)).setup();
-            try {
-                controller.get().findViewById(R.id.about_more_apps).performClick();
-                final Dialog before = ShadowDialog.getLatestDialog();
-                assertTrue(before.isShowing());
-                controller.recreate();
-                final Dialog after = ShadowDialog.getLatestDialog();
-                assertNotSame(before, after);
-                assertTrue(skin + ": the same dialog is back after recreation", after.isShowing() && after.findViewById(R.id.about_apps_list) != null);
-                assertNull(skin + ": recreation starts no external visit", Shadows.shadowOf(controller.get()).getNextStartedActivity());
-                after.findViewById(R.id.about_dialog_close).performClick();
-                controller.recreate();
-                final Dialog closed = ShadowDialog.getLatestDialog();
-                assertFalse(skin + ": a closed dialog stays closed", closed != null && closed.isShowing());
-            } finally { controller.pause().stop().destroy(); }
-        }
-    }
-
     @Test public void openDialogsRemainReadableAcrossNarrowWideAndShortRecreation() throws Exception {
         final File dir=new File("build/actual-about-resize-renders"); assertTrue(dir.isDirectory()||dir.mkdirs());
-        for(Appearance.Skin skin:Appearance.Skin.values()) for(int font:new int[]{1,2}) for(String kind:new String[]{"apps","notices","credits"}) {
+        for(Appearance.Skin skin:Appearance.Skin.values()) for(int font:new int[]{1,2}) for(String kind:new String[]{"notices","credits"}) {
             if(kind.equals("credits")&&skin==Appearance.Skin.ZORRO) continue; // credits are inline in E
             assertTrue(SharedPreferencesUtils.setAppLanguage(application,"ru"));
             RuntimeEnvironment.setQualifiers("ru-w320dp-h480dp-port-notnight-xhdpi");RuntimeEnvironment.setFontScale(font);
             assertTrue(SharedPreferencesUtils.updateAppearance(application,old->Appearance.defaults().select(skin).mode(Appearance.Mode.LIGHT)));
             var controller=Robolectric.buildActivity(AboutActivity.class,new Intent(application,AboutActivity.class)).setup();
             try {
-                if(kind.equals("apps")) controller.get().findViewById(R.id.about_more_apps).performClick();
-                else if(kind.equals("notices")) openNotices(controller.get());
+                if(kind.equals("notices")) openNotices(controller.get());
                 else controller.get().findViewById(R.id.about_credits).performClick();
                 for(int[] size:new int[][]{{600,800},{900,600},{800,360},{320,480}}) {
                     final Dialog before=ShadowDialog.getLatestDialog();assertTrue(before.isShowing());
@@ -1180,7 +1090,7 @@ public final class ActualAboutHostTest {
                     final String tag=skin+"-"+kind+"-"+size[0]+"x"+size[1]+"-font"+font*100;
                     assertNotSame(tag+": restored dialog",before,dialog);assertTrue(tag,dialog.isShowing());
                     assertNull(tag+": no action replay",Shadows.shadowOf(screen).getNextStartedActivity());
-                    final int contentId=kind.equals("apps")?R.id.about_apps_list:kind.equals("credits")?R.id.about_credits_body:named(screen,"id","about_notices_list");
+                    final int contentId=kind.equals("credits")?R.id.about_credits_body:named(screen,"id","about_notices_list");
                     assertNotNull(tag+": same content",dialog.findViewById(contentId));
                     final float density=screen.getResources().getDisplayMetrics().density;
                     final int w=Math.min(Math.round(420*density),Math.round((size[0]-32)*density)),h=Math.round(size[1]*density);

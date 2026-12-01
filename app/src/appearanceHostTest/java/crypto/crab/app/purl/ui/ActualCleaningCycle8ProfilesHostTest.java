@@ -44,7 +44,7 @@ public final class ActualCleaningCycle8ProfilesHostTest {
         ActualCleaningHostTest.matrix("error", both, new int[]{7}, ActualCleaningHostTest.CLEAN, false, (activity, name) -> {
             ((android.widget.EditText) activity.findViewById(R.id.base_url)).setText("");
             activity.findViewById(R.id.action_copy).performClick();
-            assertTrue(name + ": the error is shown", activity.findViewById(R.id.cleaning_error_text).isShown());
+            assertTrue(name + ": the error is shown", activity.findViewById(R.id.cleaning_input_feedback).isShown());
         }, new String[]{"ru", "cs"});
         ActualCleaningHostTest.matrix("edited", both, new int[]{}, ActualCleaningHostTest.CLEAN, false, (activity, name) -> {
             final var output = (android.widget.EditText) activity.findViewById(R.id.base_url);

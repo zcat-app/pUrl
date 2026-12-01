@@ -509,8 +509,8 @@ public final class NymVisitEntryDeviceTest {
                     instrumentation.addMonitor(monitor);
                     try {
                         BoundedActivityAction.onActivity(about, activity -> {
-                            assertTrue(activity.findViewById(R.id.web_button).performClick());
-                            assertBrowserLaunch(context, launches, RequestUtils.WEBSITE_URL);
+                            assertTrue(activity.findViewById(R.id.about_github).performClick());
+                            assertBrowserLaunch(context, launches, "https://github.com/zcat-app/android");
                         });
                     } finally { instrumentation.removeMonitor(monitor); }
                 }

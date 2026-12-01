@@ -37,13 +37,120 @@ public final class ActualCleaningCycle9CoverageHostTest {
     static final ActualCleaningHostTest.Scenario ERROR = (activity, name) -> {
         ((EditText) activity.findViewById(R.id.base_url)).setText("");
         activity.findViewById(R.id.action_copy).performClick();
-        assertTrue(name + ": the error is shown", activity.findViewById(R.id.cleaning_error_text).isShown());
+        assertTrue(name + ": the error is shown", activity.findViewById(R.id.cleaning_input_feedback).isShown());
     };
     static final ActualCleaningHostTest.Scenario ORIGINAL_EDITING = (activity, name) -> {
         activity.findViewById(R.id.original_edit).performClick();
         assertTrue(name + ": the editable original is shown", activity.findViewById(R.id.original_url).isShown());
         assertFalse(name + ": the read-only original is hidden", activity.findViewById(R.id.original_view).isShown());
     };
+
+    @Test public void dismissingTheEditWarningKeepsValidationAndTheOriginalLinkExplanation() {
+        final Application application = ApplicationProvider.getApplicationContext();
+        for (var skin : Appearance.Skin.values()) {
+            ActualCleaningHostTest.select(application, "en", 1, skin, Appearance.Mode.LIGHT);
+            final var intent = new Intent(application, PurlActivity.class)
+                    .putExtra(ViewUtils.URL_TO_PROCESS, ActualCleaningHostTest.CLEAN);
+            final var controller = Robolectric.buildActivity(PurlActivity.class, intent).setup();
+            try {
+                PurlActivity activity = controller.get();
+                EditText output = activity.findViewById(R.id.base_url);
+                assertFalse(skin.toString(), output.isActivated());
+                output.setText("");
+                assertTrue(skin.toString(), output.isActivated());
+                final View dismiss = activity.findViewById(R.id.cleaning_dismiss_output_warning);
+                assertTrue(skin.toString(), dismiss.isShown());
+                assertTrue(skin.toString(), dismiss.performClick());
+                assertFalse(skin.toString(), dismiss.isShown());
+                assertTrue(skin.toString(), output.isActivated());
+                assertTrue(skin.toString(), activity.findViewById(R.id.cleaning_input_feedback).isShown());
+                controller.recreate();
+                activity = controller.get();
+                output = activity.findViewById(R.id.base_url);
+                assertFalse(skin.toString(), activity.findViewById(R.id.cleaning_dismiss_output_warning).isShown());
+                assertTrue(skin.toString(), output.isActivated());
+                final TextView detail = activity.findViewById(R.id.cleaning_output_warning_detail);
+                if (!detail.isShown()) activity.findViewById(R.id.original_toggle).performClick();
+                assertTrue(skin.toString(), detail.isShown());
+                assertEquals(skin.toString(), activity.getString(R.string.cleaning_direct_output_warning), detail.getText().toString());
+                output.setText("https://example.invalid/edited");
+                assertTrue(skin.toString(), activity.findViewById(R.id.cleaning_dismiss_output_warning).isShown());
+                assertFalse(skin.toString(), output.isActivated());
+                assertFalse(skin.toString(), detail.isShown());
+            } finally { controller.pause().stop().destroy(); }
+        }
+    }
+
+    @Test public void undoAcrossRecreationRestoresDismissalAndTheOriginalLinkExplanation() {
+        final Application application = ApplicationProvider.getApplicationContext();
+        final String first = "https://example.invalid/first";
+        final String second = "https://example.invalid/second";
+        for (var skin : Appearance.Skin.values()) {
+            ActualCleaningHostTest.select(application, "en", 1, skin, Appearance.Mode.LIGHT);
+            final var intent = new Intent(application, PurlActivity.class)
+                    .putExtra(ViewUtils.URL_TO_PROCESS, ActualCleaningHostTest.CLEAN);
+            final var controller = Robolectric.buildActivity(PurlActivity.class, intent).setup();
+            try {
+                PurlActivity activity = controller.get();
+                final EditText output = activity.findViewById(R.id.base_url);
+                output.setText(first);
+                assertTrue(skin.toString(), activity.findViewById(R.id.cleaning_dismiss_output_warning).performClick());
+                assertFalse(skin.toString(), activity.findViewById(R.id.cleaning_output_notice).isShown());
+                output.setText(second);
+                assertTrue(skin.toString(), activity.findViewById(R.id.cleaning_output_notice).isShown());
+
+                controller.recreate();
+                activity = controller.get();
+                assertEquals(second, activity.<EditText>findViewById(R.id.base_url).getText().toString());
+                assertTrue(skin.toString(), activity.findViewById(R.id.cleaning_output_notice).isShown());
+                assertTrue(skin.toString(), activity.findViewById(R.id.action_undo).performClick());
+                assertDismissedRestoredEdit(activity, first);
+
+                controller.recreate();
+                assertDismissedRestoredEdit(controller.get(), first);
+            } finally { controller.pause().stop().destroy(); }
+        }
+    }
+
+    private static void assertDismissedRestoredEdit(PurlActivity activity, String expected) {
+        assertEquals(expected, activity.<EditText>findViewById(R.id.base_url).getText().toString());
+        assertFalse(activity.findViewById(R.id.cleaning_output_notice).isShown());
+        if (!activity.findViewById(R.id.original_source).isShown()) {
+            assertTrue(activity.findViewById(R.id.original_toggle).performClick());
+        }
+        final TextView explanation = activity.findViewById(R.id.cleaning_output_warning_detail);
+        assertTrue(explanation.isShown());
+        assertEquals(activity.getString(R.string.cleaning_direct_output_warning), explanation.getText().toString());
+    }
+
+    @Test public void clearWarningTextUsesTheFullWidthBelowTheCloseButtonAtLargeText() throws Exception {
+        final Application application = ApplicationProvider.getApplicationContext();
+        for (int profile : new int[]{0, 1, 2}) {
+            ActualCleaningHostTest.select(application, "en", profile, Appearance.Skin.CLEAR, Appearance.Mode.LIGHT);
+            final var intent = new Intent(application, PurlActivity.class)
+                    .putExtra(ViewUtils.URL_TO_PROCESS, ActualCleaningHostTest.CLEAN);
+            final var controller = Robolectric.buildActivity(PurlActivity.class, intent).setup();
+            try {
+                final var activity = controller.get();
+                EDITED.run(activity, "profile " + profile);
+                ActualCleaningHostTest.layoutContent(activity.findViewById(android.R.id.content), profile);
+                final TextView body = activity.findViewById(R.id.cleaning_output_explanation);
+                final View dismiss = activity.findViewById(R.id.cleaning_dismiss_output_warning);
+                final View notice = activity.findViewById(R.id.cleaning_output_notice);
+                final int minTarget = Math.round(48 * dismiss.getResources().getDisplayMetrics().density);
+                assertTrue(dismiss.getWidth() >= minTarget && dismiss.getHeight() >= minTarget);
+                assertEquals(activity.getString(R.string.cleaning_direct_output_warning), body.getText().toString());
+                if (profile == 0) {
+                    assertEquals(dismiss.getTop(), body.getTop());
+                    assertTrue(body.getRight() <= dismiss.getLeft());
+                } else {
+                    assertTrue(body.getTop() >= dismiss.getBottom());
+                    assertEquals(notice.getPaddingLeft(), body.getLeft());
+                    assertEquals(notice.getWidth() - notice.getPaddingRight(), body.getRight());
+                }
+            } finally { controller.pause().stop().destroy(); }
+        }
+    }
 
     @Test public void czechAndSpanishWarningsAndNoParametersAt130And150() throws Exception {
         ActualCleaningHostTest.matrix("c9-edited", new int[]{6, 7}, new int[]{}, ActualCleaningHostTest.CLEAN, false, EDITED, new String[]{"cs", "es"});

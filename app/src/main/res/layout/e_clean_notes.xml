@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Zorro clean_error (stop mascot + Error bubble) and clean_clean (Nothing to cut Tip). Both are hidden until the real state asks for them. -->
+<!-- Zorro Nothing to cut tip. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-  <ViewStub android:id="@+id/cleaning_error_stub" android:inflatedId="@+id/cleaning_error_group" android:layout="@layout/e_clean_error" android:layout_width="match_parent" android:layout_height="wrap_content" />
   <LinearLayout android:id="@+id/cleaning_clean_note" style="@style/E.Purl.Bubble" android:background="@drawable/e_bg_bubble_banner_tip" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="12dp" android:paddingBottom="14dp" android:visibility="gone">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
       <ImageView style="@style/E.Purl.BubbleIcon" android:src="@drawable/e_ic_tip" app:tint="@color/e_label_tip" />

@@ -15,6 +15,8 @@ public final class ResponsiveIllustrationRow extends LinearLayout {
     private final boolean centerStackedProse;
     private final boolean useProseInsets;
     private Drawable sideBackground;
+    private int sideTopPadding;
+    private int stackedProseTopInset;
     private boolean capturedBackground;
     private Boolean backgroundStacked;
     public ResponsiveIllustrationRow(Context context, AttributeSet attrs) {
@@ -31,14 +33,24 @@ public final class ResponsiveIllustrationRow extends LinearLayout {
         this.centerStackedProse=centerStackedProse;
         useProseInsets=true;
     }
+    /** Additional inset for the body of a top-tailed speech bubble. */
+    public void setStackedProseTopInset(int inset) {
+        stackedProseTopInset=inset;
+        backgroundStacked=null;
+        requestLayout();
+    }
     /** Opt-in speech panels switch their backdrop when the portrait is above the text. */
     private void proseBackground(TextView text,boolean stacked) {
         if(stackedProseBackground==0)return;
-        if(!capturedBackground){sideBackground=text.getBackground();capturedBackground=true;}
+        if(!capturedBackground){
+            sideBackground=text.getBackground();
+            sideTopPadding=text.getPaddingTop();
+            capturedBackground=true;
+        }
         if(backgroundStacked!=null&&backgroundStacked==stacked)return;
-        int start=text.getPaddingStart(),top=text.getPaddingTop(),end=text.getPaddingEnd(),bottom=text.getPaddingBottom();
+        int start=text.getPaddingStart(),end=text.getPaddingEnd(),bottom=text.getPaddingBottom();
         text.setBackground(stacked?getContext().getDrawable(stackedProseBackground):sideBackground);
-        text.setPaddingRelative(start,top,end,bottom);
+        text.setPaddingRelative(start,sideTopPadding+(stacked?stackedProseTopInset:0),end,bottom);
         backgroundStacked=stacked;
     }
     @Override protected void onMeasure(int widthSpec, int heightSpec) {

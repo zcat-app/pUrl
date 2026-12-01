@@ -13,6 +13,7 @@ import static crypto.crab.app.purl.utils.ViewUtils.isSafeContext;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.SpannableString;
@@ -35,6 +36,8 @@ import android.widget.Toast;
 
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.constraintlayout.widget.ConstraintLayout;
+import androidx.constraintlayout.widget.ConstraintSet;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -122,10 +125,11 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         bindCountUnits(findViewById(R.id.cleaning_kept_count));
         bindCountUnits(findViewById(R.id.cleaning_dropped_count));
         bindOriginalControls();
+        bindOutputWarning();
         initTextFields();
         processIntent();
         initButtons();
-        // The entry panel and (in Zorro) the error bubble carry mascots: they are inflated only when the state actually needs them.
+        // The entry panel carries a mascot and is inflated only when entry is needed.
         if (entryMode) inflateStub(R.id.clean_entry_stub);
         initEntry();
         if (!zorro()) {
@@ -390,6 +394,30 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         if (edit != null) edit.setOnClickListener(view -> { session.closeField(); focusAndShowKeyboard(editedURLEditText); });
     }
 
+    private void bindOutputWarning() {
+        final View dismiss = findViewById(R.id.cleaning_dismiss_output_warning);
+        dismiss.setOnClickListener(view -> {
+            session.dismissOutputWarning();
+            renderOutputWarning(session.state());
+            if (view.isInTouchMode()) return;
+            final View next = findViewById(originalOpen ? R.id.original_edit : R.id.original_toggle);
+            next.requestFocus();
+        });
+        if (findViewById(R.id.cleaning_output_notice) instanceof ConstraintLayout notice
+                && getResources().getConfiguration().fontScale >= 1.5f) {
+            final var layout = new ConstraintSet();
+            layout.clone(notice);
+            final int text = R.id.cleaning_output_explanation;
+            final int icon = R.id.cleaning_output_warning_icon;
+            layout.connect(text, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, 0);
+            layout.connect(text, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, 0);
+            layout.connect(text, ConstraintSet.TOP, dismiss.getId(), ConstraintSet.BOTTOM);
+            layout.connect(icon, ConstraintSet.BOTTOM, dismiss.getId(), ConstraintSet.BOTTOM);
+            layout.applyTo(notice);
+            notice.setPaddingRelative(dp(12), dp(4), dp(12), dp(12));
+        }
+    }
+
     private void focusAndShowKeyboard(final EditText field) {
         field.requestFocus();
         field.setSelection(field.getText().length());
@@ -636,7 +664,6 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         for (var parameter : urlWithParams.parameters) if (parameter.shouldBeAdded) kept++;
         final int dropped = urlWithParams.parameters.size() - kept;
         renderCounts(kept, dropped);
-        setNotice(outputExplanation, R.id.cleaning_output_notice, state.directOutput);
         undoAction.setEnabled(session.canUndo());
         if (session.takeInterruption()) {
             setNotice(historyNotice, R.id.cleaning_history_box, true);
@@ -665,12 +692,20 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final var state = session.state();
         if (zorro() && state.output.isEmpty()) setShown(R.id.clean_dock, false);
         if (entryMode) {
-            if (!state.source.isEmpty()) setErrorVisible(true, false);
+            if (!state.source.isEmpty()) setEntryErrorVisible(false);
             updateEntry();
-        } else if (!state.output.isEmpty()) setErrorVisible(false, false);
+        }
         final int total = urlWithParams.parameters.size();
         final boolean sourceSupported = OpeningPresentation.forInput(state.source, false).supported();
         final boolean outputSupported = openingPresentation().supported();
+        final boolean outputError = !entryMode && !outputSupported;
+        if (editedURLEditText.isActivated() != outputError) {
+            editedURLEditText.setActivated(outputError);
+            editedURLEditText.setPaddingRelative(outputError ? dp(12) : 0, editedURLEditText.getPaddingTop(),
+                    outputError ? dp(zorro() ? 12 : 40) : 0, editedURLEditText.getPaddingBottom());
+        }
+        setShown(R.id.cleaning_error_icon, outputError);
+        renderOutputWarning(state);
         final TextView feedback = findViewById(R.id.cleaning_input_feedback);
         feedback.setText(state.output.isEmpty() ? R.string.feedback_output_empty
                 : !outputSupported ? R.string.feedback_output_invalid : R.string.feedback_source_invalid);
@@ -877,14 +912,14 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         captureSelections();
         session.closeField();
         if (session.state().source.isEmpty()) {
-            showError(R.string.error_empty_url);
+            showEntryError(R.string.design_entry_error_empty);
             return;
         }
         entryMode = false;
         originalOpen = getResources().getBoolean(R.bool.clean_original_expanded);
         originalEditing = false;
         detailsVisible = true;
-        setErrorVisible(true, false);
+        setEntryErrorVisible(false);
         originalUrlEditText.clearFocus();
         final var manager = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         if (manager != null) manager.hideSoftInputFromWindow(originalUrlEditText.getWindowToken(), 0);
@@ -896,8 +931,8 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final var clipboard = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         final var clip = clipboard == null ? null : clipboard.getPrimaryClip();
         final CharSequence text = clip != null && clip.getItemCount() > 0 ? clip.getItemAt(0).getText() : null;
-        if (text == null || text.length() == 0) { showError(R.string.design_entry_clip_empty); return; }
-        if (text.length() > CleaningSession.MAX_PAYLOAD / 8) { showError(R.string.design_entry_clip_long); return; }
+        if (text == null || text.length() == 0) { showEntryError(R.string.design_entry_clip_empty); return; }
+        if (text.length() > CleaningSession.MAX_PAYLOAD / 8) { showEntryError(R.string.design_entry_clip_long); return; }
         originalUrlEditText.setText(text.toString());
         originalUrlEditText.setSelection(originalUrlEditText.getText().length());
         originalUrlEditText.requestFocus();
@@ -907,25 +942,37 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         if (findViewById(id) instanceof android.view.ViewStub stub) stub.inflate();
     }
 
-    private void showError(final int resource) {
-        final boolean entry = entryMode;
-        if (!entry) inflateStub(R.id.cleaning_error_stub);
-        final TextView text = findViewById(entry ? R.id.entry_error_text : R.id.cleaning_error_text);
-        if (text == null) return;
-        // On the entry panel nothing has been edited yet: the refusal says that no link was entered.
-        text.setText(entry && resource == R.string.error_empty_url ? R.string.design_entry_error_empty : resource);
-        setErrorVisible(entry, true);
+    private void showEntryError(final int resource) {
+        final TextView text = findViewById(R.id.entry_error_text);
+        text.setText(resource);
+        setEntryErrorVisible(true);
     }
 
-    /** Clear marks the field itself (error stroke, icon, message under it); Zorro shows the stop mascot and an Error bubble. */
-    private void setErrorVisible(final boolean entry, final boolean on) {
-        final View group = findViewById(entry ? R.id.entry_error_group : R.id.cleaning_error_group);
-        final View text = findViewById(entry ? R.id.entry_error_text : R.id.cleaning_error_text);
-        final View icon = findViewById(entry ? R.id.entry_error_icon : R.id.cleaning_error_icon);
+    private void setEntryErrorVisible(final boolean on) {
+        final View group = findViewById(R.id.entry_error_group);
         if (group != null) group.setVisibility(on ? VISIBLE : GONE);
-        else if (text != null) text.setVisibility(on ? VISIBLE : GONE);
-        if (icon != null) icon.setVisibility(on ? VISIBLE : GONE);
-        (entry ? originalUrlEditText : editedURLEditText).setActivated(on);
+        else setShown(R.id.entry_error_text, on);
+        setShown(R.id.entry_error_icon, on);
+        originalUrlEditText.setActivated(on);
+    }
+
+    private boolean hasOutputForAction() {
+        if (resultUrl != null && !resultUrl.isEmpty()) return true;
+        if (entryMode) {
+            showEntryError(R.string.design_entry_error_empty);
+        } else {
+            // The same correction serves both validation and an explicit refusal. Bring it
+            // into view and repeat it for accessibility without adding a second message.
+            final TextView feedback = findViewById(R.id.cleaning_input_feedback);
+            feedback.requestRectangleOnScreen(new Rect(0, 0, feedback.getWidth(), feedback.getHeight()), true);
+            feedback.announceForAccessibility(feedback.getText());
+        }
+        return false;
+    }
+
+    private void renderOutputWarning(final CleaningSession.State state) {
+        setNotice(outputExplanation, R.id.cleaning_output_notice, state.directOutput && !state.outputWarningDismissed);
+        setShown(R.id.cleaning_output_warning_detail, state.outputWarningDismissed);
     }
 
     /** A notice body and, when its skin wraps it in a titled card, that card: one visibility owner. */
@@ -1034,20 +1081,14 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         });
         bindCommand(R.id.action_copy, R.id.action_copy_round, view -> {
             session.closeField();
-            if (resultUrl == null || resultUrl.isEmpty()) {
-                showError(R.string.error_empty_url);
-                return;
-            }
+            if (!hasOutputForAction()) return;
             final var manager = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
             manager.setPrimaryClip(android.content.ClipData.newPlainText("text", resultUrl));
             Toast.makeText(this, R.string.url_copied_private, Toast.LENGTH_SHORT).show();
         });
         bindCommand(R.id.action_save, R.id.action_save_round, view -> {
             session.closeField();
-            if (resultUrl == null || resultUrl.isEmpty()) {
-                showError(R.string.error_empty_url);
-                return;
-            }
+            if (!hasOutputForAction()) return;
             startActivity(new Intent(this, crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity.class)
                     .putExtra(crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity.EDIT_URL_DETAIL, resultUrl));
         });
@@ -1064,10 +1105,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         });
         bindCommand(R.id.action_share, R.id.action_share_round, v->{
             session.closeField();
-            if (resultUrl == null || resultUrl.isEmpty()) {
-                showError(R.string.error_empty_url);
-                return;
-            }
+            if (!hasOutputForAction()) return;
             share();
         });
         findViewById(R.id.action_info).setOnClickListener(v->{
@@ -1136,7 +1174,6 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             resultUrl = state.output;
             rendering = true;
             editedURLEditText.setText(resultUrl);
-            setNotice(outputExplanation, R.id.cleaning_output_notice, false);
             updateParameterControl(view, actionView, parameter, occurrence);
             updateExplanation(view, occurrence - 1);
             refreshCounts();
@@ -1406,10 +1443,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private void openExplicitViewer(final boolean tor) {
         session.closeField();
         nymOpen.dismiss();
-        if (resultUrl == null || resultUrl.isEmpty()) {
-            showError(R.string.error_empty_url);
-            return;
-        }
+        if (!hasOutputForAction()) return;
         if (isSafeContext(this)) startActivity(RequestUtils.viewerIntent(this, resultUrl, tor));
     }
 
@@ -1423,10 +1457,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     /** Browser discovery is explicit and local; the shared dispatcher retains special-route gates. */
     private void dispatchBrowser() {
         nymOpen.dismiss();
-        if (resultUrl == null || resultUrl.isEmpty()) {
-            showError(R.string.error_empty_url);
-            return;
-        }
+        if (!hasOutputForAction()) return;
         if (isSafeContext(context)) RequestUtils.websiteVisitRequest(
                 this, resultUrl, false);
     }
@@ -1458,6 +1489,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         state.putBoolean("cleaning.details", detailsVisible);
         state.putBoolean("cleaning.originalOpen", originalOpen);
         state.putBoolean("cleaning.originalEditing", originalEditing);
+        state.putBoolean("cleaning.outputWarningDismissed", draft.outputWarningDismissed);
         state.putBoolean(ENTRY_MODE, entryMode);
         state.putBoolean("cleaning.direct", draft.directOutput);
         final var selected = new boolean[draft.occurrences.size()];
@@ -1476,7 +1508,8 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final var carets = state.getIntArray("cleaning.carets");
         return CleaningSession.draft(state.getString("cleaning.source", ""), state.getString("cleaning.output"),
                 state.getBooleanArray("cleaning.selected"), state.getBooleanArray("cleaning.manual"),
-                state.getBoolean("cleaning.direct"), carets == null ? 0 : carets[0],
+                state.getBoolean("cleaning.direct"), state.getBoolean("cleaning.outputWarningDismissed"),
+                carets == null ? 0 : carets[0],
                 carets == null ? 0 : carets[1], carets == null ? 0 : carets[2], carets == null ? 0 : carets[3]);
     }
 

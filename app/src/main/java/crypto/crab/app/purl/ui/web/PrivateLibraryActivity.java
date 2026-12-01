@@ -1333,11 +1333,14 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         guidance.setId(R.id.live_code_share_guidance);
         guidance.setText(android.text.TextUtils.expandTemplate(getText(R.string.live_code_share_guidance),
             getText(R.string.live_receive)));
-        if(zorro)holder.add(neutralSpeech(guidance,false));
-        else{
-            final var note=clearWarningNote(guidance.getText());
-            note.setId(R.id.live_code_share_guidance);
-            holder.add(note);
+        if(zorro){
+            final var speech=neutralSpeech(guidance,false);
+            speech.setStackedProseTopInset(dp(8));
+            holder.add(speech);
+        }else{
+            final var panel=reviewPanel();
+            panel.addView(guidance);
+            holder.add(panel);
         }
 
         addShareableCode(holder,code);
@@ -1558,10 +1561,10 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         panel.addView(LibraryViews.line(this,getText(label),14,false,true));
         panel.addView(LibraryViews.line(this,value,16,false,false));
     }
-    private View neutralSpeech(TextView line,boolean cue){
+    private crypto.crab.app.purl.ui.ResponsiveIllustrationRow neutralSpeech(TextView line,boolean cue){
         return neutralSpeech(line,cue,R.drawable.settings_zorro_calm,true);
     }
-    private View neutralSpeech(TextView line,boolean cue,int portraitResource,boolean center){
+    private crypto.crab.app.purl.ui.ResponsiveIllustrationRow neutralSpeech(TextView line,boolean cue,int portraitResource,boolean center){
         final var frame=new crypto.crab.app.purl.ui.ResponsiveIllustrationRow(this,R.drawable.e_library_neutral_bubble_top,center);
         frame.setLayoutParams(LibraryViews.match(this,8));
         final var portrait=new ImageView(this);
@@ -2108,16 +2111,6 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         final String relay=servers.fileRelay().host();
         addReviewEndpoint(facts,R.string.sharing_label_relay,(relay.contains(":")?"["+relay+"]":relay)+":"+servers.fileRelay().port());
         return facts;
-    }
-    private View clearWarningNote(CharSequence body){
-        final View notice=LibraryViews.note(this,R.drawable.b_ic_warning,body,true);
-        final var surface=new android.graphics.drawable.GradientDrawable();
-        surface.setColor(getColor(R.color.b_warn_container));
-        surface.setStroke(dp(1),getColor(R.color.library_warning_utility_border));
-        surface.setCornerRadius(dp(10));
-        notice.setBackgroundTintList(null);
-        notice.setBackground(surface);
-        return notice;
     }
     private LinearLayout reviewPanel(){
         final var panel=LibraryViews.card(this,false);

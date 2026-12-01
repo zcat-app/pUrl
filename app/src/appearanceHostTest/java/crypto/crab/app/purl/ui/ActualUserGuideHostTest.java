@@ -449,11 +449,11 @@ public final class ActualUserGuideHostTest {
                 assertShows(name, screen, R.string.guide_more_detail);
                 int screenshots = 0;
                 for (View view : all(screen)) if (view instanceof ImageView image && shown(image) && image.getMaxHeight() == px(image, 360)) { screenshots++; assertTrue(name + ": screenshot has size", image.getWidth() > 0 && image.getHeight() > 0); }
-                assertEquals(name + ": four Android-owned menu examples remain; app examples are native themed views", 4, screenshots);
+                assertEquals(name + ": obsolete Android screenshots are absent; app examples stay native themed views", 0, screenshots);
                 assertEquals(name + ": URL and parameter figures are labelled examples", 2,
                         shownTextViews(screen, screen.getString(R.string.guide_legacy_caption)).size());
                 assertShows(name, screen, R.string.guide_route_caption);
-                assertEquals(name + ": two system-menu groups explain their owner", 2, shownTextViews(screen, screen.getString(R.string.guide_android_example_caption)).size());
+                assertEquals(name + ": obsolete picture captions are absent", 0, shownTextViews(screen, screen.getString(R.string.guide_android_example_caption)).size());
             }
             if (page == 1) {
                 assertShows(name, screen, LEGACY_DICTIONARY);

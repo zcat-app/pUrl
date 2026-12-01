@@ -185,15 +185,18 @@ public class RequestDebuggerDeviceTest {
             });
             await(scenario, activity -> "Archive link fixture".equals(web(activity).getTitle())
                     && web(activity).getProgress() == 100 && web(activity).getContentHeight() > 0, "Archive rendered");
-            setDebug(scenario, true);
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertFalse("Offline snapshot offers no Inspect action", activity.findViewById(R.id.advanced).isShown());
+                debugger(activity).setPausing(true); // Exercise archive refusal even if debugger state is injected.
+            });
             tapArchiveLink(scenario);
             SystemClock.sleep(500);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertEquals("Snapshot navigation never enters the debugger", 0, debugger(activity).pendingCount());
                 assertEquals("Archive link fixture", web(activity).getTitle());
             });
-            reload(scenario);
-            setDebug(scenario, false);
+            click(scenario, R.id.action_reload);
+            BoundedActivityAction.onActivity(scenario, activity -> debugger(activity).setPausing(false));
             SystemClock.sleep(500);
             assertEquals("Reload and debug off cannot authorize an archive visit", 0, count("/page"));
         }
@@ -201,13 +204,22 @@ public class RequestDebuggerDeviceTest {
 
     @Test public void pageStartKeepsReloadReachableWhilePaused() throws Exception {
         try (final var scenario = launchLoaded()) {
+            await(scenario, activity -> usableControl(activity, R.id.action_reload)
+                    && !activity.findViewById(R.id.tor_load_page).isShown(), "Loaded Direct page offers dock Reload");
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final androidx.recyclerview.widget.RecyclerView status = activity.findViewById(R.id.private_viewer_status_strip);
+                assertTrue(status.isShown());
+                assertTrue(status.getLayoutManager().canScrollHorizontally());
+                assertFalse(status.getLayoutManager().canScrollVertically());
+                assertFalse(activity.findViewById(R.id.viewer_direct_checks).isShown());
+            });
             setDebug(scenario, true);
             reload(scenario);
             await(scenario, activity -> debugger(activity).pendingCount() == 1, "Page request paused");
             BoundedActivityAction.onActivity(scenario, activity -> {
                 final var view = web(activity);
                 view.getWebViewClient().onPageStarted(view, BASE + "/page", null);
-                assertTrue("Page start must keep Reload enabled", activity.findViewById(R.id.action_reload).isEnabled());
+                assertTrue("Page start must keep compact Reload available", usableControl(activity, R.id.action_reload_command));
             });
             reload(scenario);
             await(scenario, activity -> debugger(activity).pendingCount() > 0
@@ -223,12 +235,16 @@ public class RequestDebuggerDeviceTest {
             @Override public void onComplete(final long requestId) { ready.countDown(); }
         }));
         assertTrue("Archive painted", ready.await(5, TimeUnit.SECONDS));
-        BoundedActivityAction.onActivity(scenario, activity -> {
+        await(scenario, activity -> {
             final var view = web(activity);
             final var visible = new Rect();
-            assertTrue("Archive link visible", view.getGlobalVisibleRect(visible));
-            point[0] = visible.exactCenterX(); point[1] = visible.exactCenterY();
-        });
+            if (!activity.hasWindowFocus() || !view.getLocalVisibleRect(visible)) return false;
+            final int[] location = new int[2];
+            view.getLocationOnScreen(location);
+            point[0] = location[0] + visible.exactCenterX();
+            point[1] = location[1] + visible.exactCenterY();
+            return true;
+        }, "Archive link is visible in the focused window");
         final long downAt = SystemClock.uptimeMillis();
         final var down = MotionEvent.obtain(downAt, downAt, MotionEvent.ACTION_DOWN, point[0], point[1], 0);
         down.setSource(InputDevice.SOURCE_TOUCHSCREEN);
@@ -243,11 +259,19 @@ public class RequestDebuggerDeviceTest {
         try (final var scenario = launchLoaded()) {
             final int pagesBefore = count("/page"), aBefore = count("/a"), bBefore = count("/b");
             setDebug(scenario, true);
+            final var oldCheckedState = new android.util.SparseArray<android.os.Parcelable>();
+            BoundedActivityAction.onActivity(scenario,
+                    activity -> activity.findViewById(R.id.enable_debug_switch).saveHierarchyState(oldCheckedState));
+            assertNotNull(oldCheckedState.get(R.id.enable_debug_switch));
             scenario.recreate();
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertEquals(View.GONE, activity.findViewById(R.id.advanced_layout).getVisibility());
-                assertFalse(((CompoundButton) activity.findViewById(R.id.enable_debug_switch)).isChecked());
+                final CompoundButton pause = activity.findViewById(R.id.enable_debug_switch);
+                assertFalse(pause.isChecked());
                 assertFalse("Recreation cannot restore hidden pausing", debugger(activity).isPausing());
+                ((View) pause.getParent()).restoreHierarchyState(oldCheckedState);
+                assertFalse("Older saved widget state cannot restore the checked switch", pause.isChecked());
+                assertFalse("Older saved widget state cannot restore hidden pausing", debugger(activity).isPausing());
             });
             await(scenario, activity -> usableControl(activity, R.id.tor_load_page)
                     || usableControl(activity, R.id.tor_retry), "Recreation offers an explicit route action");
@@ -291,20 +315,19 @@ public class RequestDebuggerDeviceTest {
             final int pagesBefore = count("/page");
             setDebug(scenario, true);
             reload(scenario);
-            await(scenario, activity -> prompt(activity) != null, "Prompt after the delay");
+            await(scenario, RequestDebuggerDeviceTest::promptShowing, "Prompt after the delay");
             assertPromptNamesBoundPause(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
-                final var indicator = (android.widget.TextView) activity.findViewById(R.id.debug_paused);
-                assertEquals(View.VISIBLE, indicator.getVisibility());
-                assertEquals(activity.getResources().getQuantityString(R.plurals.debug_paused_head, 1, 1, "GET " + BASE + "/page"),
-                        indicator.getText().toString());
                 // Keep waiting: the request stays paused and is asked about again later.
                 clickPrompt(activity, DialogInterface.BUTTON_POSITIVE);
             });
-            BoundedActivityAction.onActivity(scenario, activity -> assertNull(prompt(activity)));
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertFalse(promptShowing(activity));
+                assertPausedStatus(activity, 1, false, "GET " + BASE + "/page");
+            });
             SystemClock.sleep(500);
             assertEquals("Keep waiting sends nothing", pagesBefore, count("/page"));
-            await(scenario, activity -> prompt(activity) != null, "Prompt again after another delay");
+            await(scenario, RequestDebuggerDeviceTest::promptShowing, "Prompt again after another delay");
             assertEquals("A paused request is never sent by elapsed time", pagesBefore, count("/page"));
             final var named = new AtomicReference<Object>();
             BoundedActivityAction.onActivity(scenario, activity -> {
@@ -326,7 +349,7 @@ public class RequestDebuggerDeviceTest {
             final int pagesBefore = count("/page");
             setDebug(scenario, true);
             reload(scenario);
-            await(scenario, activity -> prompt(activity) != null, "Prompt after the delay");
+            await(scenario, RequestDebuggerDeviceTest::promptShowing, "Prompt after the delay");
             BoundedActivityAction.onActivity(scenario, activity -> clickPrompt(activity, DialogInterface.BUTTON_NEUTRAL));
             await(scenario, activity -> "debug-page".equals(web(activity).getTitle()) && count("/page") == pagesBefore + 1,
                     "Page loaded after prompt Run");
@@ -347,6 +370,7 @@ public class RequestDebuggerDeviceTest {
             reload(scenario);
             stepWhileHead(scenario, BASE + "/page");
             await(scenario, activity -> debugger(activity).pendingCount() == 2, "Both frame requests paused");
+            click(scenario, R.id.debugger_heading);
             await(scenario, activity -> prompt(activity) != null, "First prompt");
             assertPromptNamesBoundPause(scenario);
             final var named = new AtomicReference<RequestDebugger.Pause>();
@@ -441,11 +465,8 @@ public class RequestDebuggerDeviceTest {
             final var heldBody = bodies.get(path);
             assertNotNull(heldBody);
             assertEquals("Paused response is still owned", 0, heldBody.closeCalls.get());
-            BoundedActivityAction.onActivity(scenario, activity -> assertEquals(
-                    activity.getResources().getQuantityString(R.plurals.debug_paused_head, 2, 2,
-                            activity.getString(R.string.debug_paused_response, label)),
-                    ((android.widget.TextView) activity.findViewById(R.id.debug_paused)).getText().toString()));
-            await(scenario, activity -> prompt(activity) != null, "Response-side prompt");
+            BoundedActivityAction.onActivity(scenario, activity -> assertPausedStatus(activity, 2, true, label));
+            await(scenario, RequestDebuggerDeviceTest::promptShowing, "Response-side prompt");
             assertPromptNamesBoundPause(scenario);
             final var named = new AtomicReference<Object>();
             BoundedActivityAction.onActivity(scenario, activity -> {
@@ -518,10 +539,27 @@ public class RequestDebuggerDeviceTest {
             final var named = promptedPause(activity);
             assertNotNull(named);
             assertTrue(debugger(activity).isPaused(named));
-            final var message = (android.widget.TextView) prompt(activity).findViewById(android.R.id.message);
+            final var dialog = prompt(activity);
+            final android.widget.TextView message = dialog == null
+                    ? activity.findViewById(R.id.debug_prompt_message)
+                    : dialog.findViewById(android.R.id.message);
+            assertTrue(message.isShown());
             assertEquals(activity.getString(named.sent ? R.string.debug_prompt_message_sent : R.string.debug_prompt_message,
-                    named.label), message.getText().toString());
+                    named.label) + "\n\n" + activity.getString(R.string.debug_prompt_run_effect),
+                    ViewerUrlBreaks.canonicalOf(message));
         });
+    }
+
+    private static void assertPausedStatus(final WebActivity activity, final int count,
+            final boolean sent, final String label) {
+        assertEquals(count, debugger(activity).pendingCount());
+        final android.widget.TextView phase = activity.findViewById(R.id.ux_viewer_workspace_state);
+        final android.widget.TextView url = activity.findViewById(R.id.debug_paused);
+        assertTrue(phase.isShown());
+        assertTrue(url.isShown());
+        assertEquals(activity.getString(sent ? R.string.debugger_sent : R.string.debugger_pending),
+                phase.getText().toString());
+        assertEquals(label, ViewerUrlBreaks.canonicalOf(url));
     }
 
     private ActivityScenario<WebActivity> launchLoaded() {
@@ -548,14 +586,13 @@ public class RequestDebuggerDeviceTest {
     }
 
     private static void reload(final ActivityScenario<WebActivity> scenario) {
-        click(scenario, R.id.action_reload);
+        click(scenario, R.id.action_reload_command);
     }
 
-    /** Run uses the modal dialog if it is covering the panel. */
+    /** Run uses the active reminder if one is asking for a decision. */
     private static void run(final ActivityScenario<WebActivity> scenario) {
         BoundedActivityAction.onActivity(scenario, activity -> {
-            final var dialog = prompt(activity);
-            if (dialog != null) {
+            if (promptShowing(activity)) {
                 clickPrompt(activity, DialogInterface.BUTTON_NEUTRAL);
             } else clickControl(activity, R.id.action_run);
         });
@@ -563,7 +600,16 @@ public class RequestDebuggerDeviceTest {
 
     private static void clickPrompt(final WebActivity activity, final int which) {
         final var dialog = prompt(activity);
-        assertNotNull(dialog);
+        if (dialog == null) {
+            assertTrue(promptShowing(activity));
+            clickControl(activity, switch (which) {
+                case DialogInterface.BUTTON_POSITIVE -> R.id.debug_prompt_keep;
+                case DialogInterface.BUTTON_NEGATIVE -> R.id.debug_prompt_drop;
+                case DialogInterface.BUTTON_NEUTRAL -> R.id.debug_prompt_run;
+                default -> throw new AssertionError("Unexpected reminder action " + which);
+            });
+            return;
+        }
         assertTrue(dialog.isShowing());
         final var button = dialog.getButton(which);
         assertTrue(button.isEnabled());
@@ -693,6 +739,12 @@ public class RequestDebuggerDeviceTest {
             field.setAccessible(true);
             return (AlertDialog) field.get(activity);
         } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+    }
+
+    private static boolean promptShowing(final WebActivity activity) {
+        final var dialog = prompt(activity);
+        return (dialog != null && dialog.isShowing())
+                || activity.findViewById(R.id.debug_prompt_panel).isShown();
     }
 
     private static WebView web(final WebActivity activity) { return activity.findViewById(R.id.activity_web_view); }

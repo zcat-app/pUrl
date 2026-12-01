@@ -6,6 +6,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
@@ -18,6 +20,8 @@ import android.webkit.WebView;
 import android.widget.TextView;
 
 import androidx.lifecycle.Lifecycle;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -41,6 +45,7 @@ import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.TorFixtureController;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
+import crypto.crab.app.purl.utils.Appearance;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
 import okhttp3.MediaType;
@@ -140,12 +145,13 @@ public class ViewerNetworkDisplayDeviceTest {
         backend.stall = true;
         try (final var scenario = launch(false); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
             await(scenario, a -> backend.held != null, "Delayed native admission");
+            assertDirectStatus(scenario, R.id.viewer_strip_dns, R.string.viewer_dns_not_tested);
+            assertDirectStatus(scenario, R.id.viewer_strip_webrtc, R.string.viewer_webrtc_not_tested);
+            revealDirectStatus(scenario, R.id.private_viewer_route_status);
             BoundedActivityAction.onActivity(scenario, a -> {
-                assertEquals(statusLabel(a, R.string.viewer_route_direct), text(a, R.id.viewer_route_summary));
-                assertEquals(a.getString(R.string.viewer_dns_not_tested), text(a, R.id.viewer_dns_compact));
-                assertEquals(a.getString(R.string.viewer_webrtc_not_tested), text(a, R.id.viewer_webrtc_compact));
+                assertEquals(statusLabel(a, R.string.viewer_route_direct), text(a, R.id.private_viewer_route_status));
                 assertFalse(a.findViewById(R.id.tor_connection_message).isShown());
-                assertTrue(a.findViewById(R.id.viewer_network_details_toggle).isShown());
+                assertTrue(a.findViewById(R.id.private_viewer_route_status).isClickable());
                 assertTrue(a.findViewById(R.id.viewer_cancel_loading).performClick());
             });
             onMain(backend::release);
@@ -153,6 +159,24 @@ public class ViewerNetworkDisplayDeviceTest {
             assertEquals("Cancel and delayed grant do not send GET", 0, requests.get());
             click(scenario, R.id.tor_load_page);
             await(scenario, a -> text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)), "Explicit Direct load");
+            revealDirectStatus(scenario, R.id.private_viewer_scripts_status);
+            BoundedActivityAction.onActivity(scenario, a -> {
+                assertFalse(a.findViewById(R.id.debugger_heading).isShown());
+                assertFalse(a.findViewById(R.id.native_forms_notice).isShown());
+                assertTrue(a.findViewById(R.id.request_body_inspection_notice).isShown());
+                assertTrue(a.findViewById(R.id.private_viewer_scripts_status).performClick());
+            });
+            final var title = new AtomicReference<String>();
+            BoundedActivityAction.onActivity(scenario, a -> title.set(a.getString(R.string.debugger_page_controls)));
+            final var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+            final long deadline = SystemClock.elapsedRealtime() + 5000;
+            boolean found = false;
+            do {
+                final var window = automation.getRootInActiveWindow();
+                found = window != null && !window.findAccessibilityNodeInfosByText(title.get()).isEmpty();
+                if (!found) SystemClock.sleep(25);
+            } while (!found && SystemClock.elapsedRealtime() < deadline);
+            assertTrue("First loaded Direct page opens Page controls before Inspect", found);
             assertEquals(1, requests.get());
         }
     }
@@ -248,13 +272,20 @@ public class ViewerNetworkDisplayDeviceTest {
         backend.supported = false;
         try (final var scenario = launch(false); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
             await(scenario, a -> text(a, R.id.viewer_route_summary).contains(a.getString(R.string.archive_direct_unsupported)), "Direct actual lease refusal");
+            assertDirectStatus(scenario, R.id.viewer_strip_dns, R.string.viewer_dns_not_tested);
+            assertDirectStatus(scenario, R.id.viewer_strip_webrtc, R.string.viewer_webrtc_not_tested);
+            revealDirectStatus(scenario, R.id.private_viewer_page_status);
             BoundedActivityAction.onActivity(scenario, a -> {
-                assertTrue(a.findViewById(R.id.viewer_direct_checks).isShown());
                 assertTrue(a.findViewById(R.id.tor_retry).isShown());
+                assertTrue(a.findViewById(R.id.viewer_route_reason).isShown());
+                assertEquals(a.getString(R.string.archive_direct_unsupported), text(a, R.id.viewer_route_reason));
                 assertFalse(a.hasRendererForTests());
-                assertEquals(statusLabel(a, R.string.viewer_page_not_loaded), text(a, R.id.viewer_page_summary));
+                assertEquals(a.getString(R.string.nym_viewer_page_not_loaded), text(a, R.id.private_viewer_page_status));
             });
-            click(scenario, R.id.viewer_network_details_toggle); assertEquals(0, requests.get());
+            revealDirectStatus(scenario, R.id.private_viewer_route_status);
+            click(scenario, R.id.private_viewer_route_status);
+            await(scenario, a -> a.findViewById(R.id.viewer_network_details).isShown(), "Direct Details opens from route status");
+            assertEquals(0, requests.get());
         }
     }
 
@@ -313,25 +344,48 @@ public class ViewerNetworkDisplayDeviceTest {
     }
 
     @Test public void controlledVpnResultsAndAllLocalesArePresentationOnly() throws Exception {
-        // Inject only the already-derived observation for presentation; this is not a real VPN.
+        final Appearance original = SharedPreferencesUtils.getAppearance(context);
+        try {
+            for (final var skin : Appearance.Skin.values()) {
+                SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin)
+                        .mode(skin == Appearance.Skin.CLEAR ? Appearance.Mode.LIGHT : Appearance.Mode.DARK));
+                checkLocalizedDirectStatuses();
+            }
+        } finally {
+            SharedPreferencesUtils.updateAppearance(context, current -> original);
+        }
+    }
+
+    private void checkLocalizedDirectStatuses() throws Exception {
+        // The VPN values are already-derived observations injected for presentation.
         for (final String locale : new String[]{"en", "cs", "es", "ru"}) {
             SharedPreferencesUtils.setAppLanguage(context, locale);
             backend.stall = true;
             try (final var scenario = launch(false); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
                 await(scenario, a -> backend.held != null, "Empty localized viewer");
                 BoundedActivityAction.onActivity(scenario, a -> {
-                    try {
-                        final var field = WebActivity.class.getDeclaredField("vpnResult"); field.setAccessible(true);
-                        final var render = WebActivity.class.getDeclaredMethod("updateNetworkDisplay"); render.setAccessible(true);
-                        final int[] expected = {R.string.viewer_vpn_unknown, R.string.viewer_vpn_no_default, R.string.viewer_vpn_reported, R.string.viewer_vpn_none};
-                        int i = 0;
-                        for (final var result : VpnObservation.Result.values()) {
-                            field.set(a, result); render.invoke(a);
-                            assertEquals(a.getString(expected[i++]), text(a, R.id.viewer_vpn_compact));
-                        }
-                        assertTrue(a.findViewById(R.id.viewer_network_details_toggle).getHeight() >= 48 * a.getResources().getDisplayMetrics().density);
-                        assertEquals(a.getString(R.string.viewer_dns_not_tested), text(a, R.id.viewer_dns_compact));
-                    } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+                    final var configuration = a.getResources().getConfiguration();
+                    assertEquals(locale, configuration.getLocales().get(0).getLanguage());
+                    final String expectedScale = InstrumentationRegistry.getArguments().getString("purlStatusFontScale");
+                    if (expectedScale != null) {
+                        assertEquals(Float.parseFloat(expectedScale), configuration.fontScale, 0f);
+                    }
+                    android.util.Log.i("P052NetworkLayout", "locale=" + locale
+                            + " skin=" + SharedPreferencesUtils.getAppearance(context).skin() + " font=" + configuration.fontScale);
+                });
+                final int[] expected = {R.string.viewer_vpn_unknown, R.string.viewer_vpn_no_default,
+                        R.string.viewer_vpn_reported, R.string.viewer_vpn_none};
+                int i = 0;
+                for (final var result : VpnObservation.Result.values()) {
+                    BoundedActivityAction.onActivity(scenario, a -> publishVpnResult(a, result));
+                    assertDirectStatus(scenario, R.id.viewer_strip_vpn, expected[i++]);
+                }
+                assertDirectStatus(scenario, R.id.viewer_strip_dns, R.string.viewer_dns_not_tested);
+                assertDirectStatus(scenario, R.id.viewer_strip_webrtc, R.string.viewer_webrtc_not_tested);
+                revealDirectStatus(scenario, R.id.private_viewer_route_status);
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    assertTrue(a.findViewById(R.id.private_viewer_route_status).getHeight()
+                            >= Math.round(48 * a.getResources().getDisplayMetrics().density));
                 });
                 assertEquals("Localized status never sends an endpoint probe", 0, requests.get());
             }
@@ -410,40 +464,48 @@ public class ViewerNetworkDisplayDeviceTest {
                             android.util.Log.i("P052NetworkLayout", "locale=" + locale + " font=" + config.fontScale
                                     + " orientation=" + config.orientation + " widthDp=" + config.screenWidthDp
                                     + " heightDp=" + config.screenHeightDp);
-                            for (int id : new int[]{R.id.viewer_route_summary, R.id.viewer_vpn_compact,
-                                    R.id.viewer_dns_compact, R.id.viewer_webrtc_compact, R.id.viewer_page_summary,
-                                    R.id.tor_connection_message}) assertTextFits((TextView) a.findViewById(id));
+                            final TextView reason = a.findViewById(R.id.viewer_route_reason);
+                            assertTrue(reason.isShown());
+                            assertTextFits(reason);
                         });
+                        for (int id : new int[]{R.id.private_viewer_route_status, R.id.private_viewer_page_status,
+                                R.id.viewer_strip_vpn, R.id.viewer_strip_dns, R.id.viewer_strip_webrtc}) {
+                            revealDirectStatus(scenario, id);
+                            BoundedActivityAction.onActivity(scenario, a -> assertTextFits(a.findViewById(id)));
+                        }
                         revealControl(scenario, R.id.tor_retry);
                         onMain(() -> { backend.supported = true; backend.stall = true; });
                         click(scenario, R.id.tor_retry);
                         await(scenario, a -> backend.held != null, "Empty recovered viewer with controlled pending admission");
                         final int beforePresentation = requests.get();
-                        revealControl(scenario, R.id.viewer_network_details_toggle);
-                        keyboardActivate(scenario, R.id.viewer_network_details_toggle);
+                        revealDirectStatus(scenario, R.id.private_viewer_route_status);
+                        revealControl(scenario, R.id.private_viewer_route_status);
+                        keyboardActivate(scenario, R.id.private_viewer_route_status);
                         await(scenario, a -> a.findViewById(R.id.viewer_network_details).getVisibility() == View.VISIBLE, "Keyboard opened Details");
                         BoundedActivityAction.onActivity(scenario, a -> {
-                            assertTrue(a.findViewById(R.id.viewer_network_details_toggle).isFocused());
-                            try {
-                                final var field = WebActivity.class.getDeclaredField("vpnResult"); field.setAccessible(true);
-                                field.set(a, VpnObservation.Result.VPN_REPORTED);
-                                final var render = WebActivity.class.getDeclaredMethod("updateNetworkDisplay"); render.setAccessible(true); render.invoke(a);
-                            } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+                            assertTrue(a.findViewById(R.id.private_viewer_route_status).isFocused());
+                            publishVpnResult(a, VpnObservation.Result.VPN_REPORTED);
                         });
                         await(scenario, a -> !a.findViewById(R.id.main).isLayoutRequested(), "Status wrapping after passive presentation input");
                         BoundedActivityAction.onActivity(scenario, a -> {
-                            assertTrue("Presentation update does not steal keyboard focus", a.findViewById(R.id.viewer_network_details_toggle).isFocused());
-                            assertTextFits((TextView) a.findViewById(R.id.viewer_vpn_compact));
+                            assertTrue("Presentation update does not steal keyboard focus",
+                                    a.findViewById(R.id.private_viewer_route_status).isFocused());
                             final ViewGroup details = a.findViewById(R.id.viewer_network_details);
-                            assertTrue("Actual localized Details includes wrapped prose", ((TextView) details.getChildAt(0)).getLineCount() > 1);
+                            final TextView routeDetails = details.findViewById(R.id.viewer_route_details);
+                            assertTrue("Actual localized route details include wrapped prose", routeDetails.getLineCount() > 1);
                             for (int i = 0; i < details.getChildCount(); i++) {
                                 final TextView row = (TextView) details.getChildAt(i);
+                                if (row.getId() == R.id.viewer_privacy_full) {
+                                    assertEquals("Direct Details hide the Tor-only DNS warning", View.GONE, row.getVisibility());
+                                    continue;
+                                }
                                 assertEquals("Every Direct Details row is visible", View.VISIBLE, row.getVisibility());
                                 assertTextFits(row);
                             }
                             final View i2pClock = a.findViewById(R.id.i2p_visit_elapsed);
                             assertTrue("Direct must not show the I2P session clock", i2pClock == null || !i2pClock.isShown());
                         });
+                        assertDirectStatus(scenario, R.id.viewer_strip_vpn, R.string.viewer_vpn_reported);
                         assertEquals("Status and keyboard Details send no request", beforePresentation, requests.get());
                         BoundedActivityAction.onActivity(scenario, a -> {
                             assertEquals(statusLabel(a, R.string.viewer_page_not_loaded), text(a, R.id.viewer_page_summary));
@@ -470,12 +532,17 @@ public class ViewerNetworkDisplayDeviceTest {
                         revealControl(scenario, R.id.tor_load_page); keyboardActivate(scenario, R.id.tor_load_page);
                         await(scenario, a -> text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)), "Keyboard Load is explicit fresh GET");
                         assertEquals("Only separate fresh Load adds one GET", beforePresentation + 2, requests.get());
-                        revealControl(scenario, R.id.viewer_close);
                         // Restore the per-Activity orientation request and finish in this same short UI action;
                         // no global rotation setting or app Configuration object is changed.
                         BoundedActivityAction.onActivity(scenario, a -> {
+                            assertFalse("The recovery Close is hidden beside a loaded page", a.findViewById(R.id.viewer_close).isShown());
+                            final View close = a.findViewById(R.id.back_arrow);
+                            final float minimum = 48 * a.getResources().getDisplayMetrics().density;
+                            assertTrue("The header Close is fully visible", fullyVisible(a, close));
+                            assertTrue(close.getWidth() + 1 >= minimum && close.getHeight() + 1 >= minimum);
                             a.setRequestedOrientation(originalOrientation.get());
-                            assertTrue(a.findViewById(R.id.viewer_close).performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null));
+                            assertTrue(close.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null));
+                            assertTrue("The header Close finishes the viewer", a.isFinishing());
                         });
                         closedByControl = true;
                     } finally {
@@ -493,6 +560,194 @@ public class ViewerNetworkDisplayDeviceTest {
         } finally {
             SharedPreferencesUtils.setAppLanguage(context, oldLanguage);
             java.util.Locale.setDefault(previousLocale);
+        }
+    }
+
+    private void revealDirectStatus(ActivityScenario<WebActivity> scenario, int id) {
+        BoundedActivityAction.onActivity(scenario, a -> {
+            final RecyclerView strip = a.findViewById(R.id.private_viewer_status_strip);
+            assertTrue(strip.isShown());
+            final var adapter = strip.getAdapter();
+            int position = 0;
+            while (position < adapter.getItemCount() && adapter.getItemId(position) != id) position++;
+            assertTrue("Status is in the Direct row: " + id, position < adapter.getItemCount());
+            final View leadingChevron = a.findViewById(R.id.viewer_strip_scroll_left);
+            // Reserve room for the leading overlay, which can appear after the scroll.
+            ((LinearLayoutManager) strip.getLayoutManager()).scrollToPositionWithOffset(
+                    position, leadingChevron.getLayoutParams().width);
+        });
+        await(scenario, a -> {
+            final View item = a.findViewById(id);
+            return item != null && item.isShown() && !a.findViewById(R.id.main).isLayoutRequested()
+                    && (hasNetworkMarker(id) ? markerClearsChevrons(a, (TextView) item)
+                    : unobscuredStatusBounds(a, item).contains(boundsOnScreen(item)));
+        }, "Status scrolls into view clear of the chevrons: " + context.getResources().getResourceEntryName(id), id);
+    }
+
+    private static boolean hasNetworkMarker(int id) {
+        return id == R.id.viewer_strip_vpn || id == R.id.viewer_strip_dns || id == R.id.viewer_strip_webrtc;
+    }
+
+    private static Rect boundsOnScreen(View view) {
+        final int[] position = new int[2];
+        view.getLocationOnScreen(position);
+        return new Rect(position[0], position[1], position[0] + view.getWidth(), position[1] + view.getHeight());
+    }
+
+    private static boolean markerClearsChevrons(WebActivity activity, TextView item) {
+        final var layout = item.getLayout();
+        if (layout == null || item.length() == 0) return false;
+        // The localized VPN, DNS and WebRTC strings each start with their indicator.
+        final int afterMarker = Character.charCount(Character.codePointAt(item.getText(), 0));
+        final float first = layout.getPrimaryHorizontal(0);
+        final float last = layout.getPrimaryHorizontal(afterMarker);
+        final Rect marker = statusLineBounds(item, Math.min(first, last), Math.max(first, last));
+        return !marker.isEmpty() && unobscuredStatusBounds(activity, item).contains(marker);
+    }
+
+    private static Rect statusLineBounds(TextView item, float first, float last) {
+        final Rect itemBounds = boundsOnScreen(item);
+        final int left = itemBounds.left + item.getTotalPaddingLeft() - item.getScrollX();
+        final int top = itemBounds.top + item.getTotalPaddingTop() - item.getScrollY();
+        final var layout = item.getLayout();
+        return new Rect(left + (int) Math.floor(first), top + layout.getLineTop(0),
+                left + (int) Math.ceil(last), top + layout.getLineBottom(0));
+    }
+
+    private static Rect unobscuredStatusBounds(WebActivity activity, View item) {
+        final Rect visible = new Rect(), window = new Rect();
+        activity.getWindow().getDecorView().getWindowVisibleDisplayFrame(window);
+        if (!item.getGlobalVisibleRect(visible) || !visible.intersect(window)) return new Rect();
+        for (int id : new int[]{R.id.viewer_strip_scroll_left, R.id.viewer_strip_scroll_right}) {
+            final View chevron = activity.findViewById(id);
+            final var buttonBounds = new Rect();
+            if (!chevron.isShown() || !chevron.getGlobalVisibleRect(buttonBounds)
+                    || !Rect.intersects(visible, buttonBounds)) continue;
+            if (id == R.id.viewer_strip_scroll_left) visible.left = Math.max(visible.left, buttonBounds.right);
+            else visible.right = Math.min(visible.right, buttonBounds.left);
+        }
+        return visible;
+    }
+
+    private static Rect statusTextBounds(TextView item) {
+        // The adapter sizes each passive label to its localized text. Check the entire
+        // text drawing area against the viewport in addition to the TextView layout.
+        final int width = item.getWidth() - item.getTotalPaddingLeft() - item.getTotalPaddingRight();
+        return statusLineBounds(item, 0, width);
+    }
+
+    private static Rect statusInkBounds(TextView item) {
+        final var layout = item.getLayout();
+        final int margin = (int) Math.ceil(item.getTextSize());
+        final int width = Math.max(statusTextBounds(item).width(), (int) Math.ceil(layout.getLineRight(0)));
+        final Bitmap reference = Bitmap.createBitmap(width + 2 * margin, layout.getHeight(), Bitmap.Config.ARGB_8888);
+        try {
+            // Draw the same shaped line with space beyond the TextView's clipping edge.
+            final Canvas canvas = new Canvas(reference);
+            canvas.translate(margin, 0);
+            layout.draw(canvas);
+            final int[] row = new int[reference.getWidth()];
+            int first = row.length;
+            int last = -1;
+            for (int y = 0; y < reference.getHeight(); y++) {
+                reference.getPixels(row, 0, row.length, 0, y, row.length, 1);
+                for (int x = 0; x < row.length; x++) {
+                    if ((row[x] >>> 24) == 0) continue;
+                    first = Math.min(first, x);
+                    last = Math.max(last, x);
+                }
+            }
+            assertTrue("Unclipped reference contains glyphs", first <= last);
+            return statusLineBounds(item, first - margin, last + 1 - margin);
+        } finally {
+            reference.recycle();
+        }
+    }
+
+    private static void assertStatusInkFitsBox(Rect textBox, Rect ink, CharSequence label) {
+        assertTrue("Status text clips inside its own box for " + label + ": box=" + textBox + ", ink=" + ink,
+                textBox.contains(ink));
+    }
+
+    private static Rect visibleStatusText(WebActivity activity, TextView item, Rect text) {
+        final Rect visible = unobscuredStatusBounds(activity, item);
+        if (visible.top > text.top || visible.bottom < text.bottom || !visible.intersect(text)) return new Rect();
+        visible.offset(-text.left, 0);
+        return visible;
+    }
+
+    private void assertDirectStatus(ActivityScenario<WebActivity> scenario, int id, int expected) {
+        revealDirectStatus(scenario, id);
+        final var leadingEnd = new AtomicInteger();
+        final var textWidth = new AtomicInteger();
+        final var latestCoverage = new AtomicReference<String>();
+        BoundedActivityAction.onActivity(scenario, a -> {
+            final TextView item = a.findViewById(id);
+            assertTrue("The drawn network marker clears both chevrons", markerClearsChevrons(a, item));
+            assertEquals(a.getString(expected), item.getText().toString());
+            assertEquals(a.getString(expected), item.createAccessibilityNodeInfo().getContentDescription().toString());
+            assertTextFits(item);
+            assertEquals("The status renders in one horizontal line", 1, item.getLayout().getLineCount());
+            final Rect text = statusTextBounds(item);
+            final Rect ink = statusInkBounds(item);
+            assertStatusInkFitsBox(text, ink, item.getText());
+            if (expected == R.string.viewer_vpn_no_default
+                    && "cs".equals(a.getResources().getConfiguration().getLocales().get(0).getLanguage())) {
+                final Rect shortBoxOnScreen = new Rect(text.left, text.top, ink.centerX(), text.bottom);
+                assertTrue("The narrowed box would pass the viewport check",
+                        unobscuredStatusBounds(a, item).contains(shortBoxOnScreen));
+                final TextView narrowed = new TextView(item.getContext());
+                NymViewerStatusStrip.styleLabel(narrowed, item.getCurrentTextColor());
+                narrowed.setText(item.getText());
+                final int narrowWidth = shortBoxOnScreen.width();
+                narrowed.measure(View.MeasureSpec.makeMeasureSpec(narrowWidth, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(item.getHeight(), View.MeasureSpec.EXACTLY));
+                narrowed.layout(0, 0, narrowWidth, item.getHeight());
+                assertTextFits(narrowed);
+                final Rect narrowInk = statusInkBounds(narrowed);
+                assertThrows("The visible narrowed box must still fail the ink check", AssertionError.class,
+                        () -> assertStatusInkFitsBox(statusTextBounds(narrowed), narrowInk, narrowed.getText()));
+            }
+            final Rect leading = visibleStatusText(a, item, text);
+            assertFalse("The leading text is unobscured", leading.isEmpty());
+            assertEquals("The visible run starts at the first glyph", 0, leading.left);
+            leadingEnd.set(leading.right);
+            textWidth.set(text.width());
+            if (leading.right < text.width()) {
+                final RecyclerView strip = a.findViewById(R.id.private_viewer_status_strip);
+                strip.scrollBy(text.width() - leading.right + 2, 0);
+            }
+        });
+        if (leadingEnd.get() == textWidth.get()) return;
+        try {
+            await(scenario, a -> {
+                final TextView item = a.findViewById(id);
+                if (item == null || !item.isShown() || item.getLayout() == null) return false;
+                final Rect text = statusTextBounds(item);
+                final Rect trailing = visibleStatusText(a, item, text);
+                latestCoverage.set("leading=0–" + leadingEnd.get() + " trailing=" + trailing.left
+                        + "–" + trailing.right + " width=" + text.width() + " text=" + text.toShortString()
+                        + " label=" + boundsOnScreen(item).toShortString()
+                        + " viewport=" + unobscuredStatusBounds(a, item).toShortString());
+                return text.width() == textWidth.get() && !trailing.isEmpty()
+                        && trailing.left <= leadingEnd.get() && trailing.right == textWidth.get();
+            }, "The second scroll position shows the rest of the status text with no gap", id);
+        } catch (AssertionError failure) {
+            throw new AssertionError(failure.getMessage() + "; " + latestCoverage.get(), failure);
+        }
+        android.util.Log.i("P052NetworkLayout", context.getResources().getResourceEntryName(id) + " " + latestCoverage.get());
+    }
+
+    private static void publishVpnResult(WebActivity activity, VpnObservation.Result result) {
+        try {
+            final var field = WebActivity.class.getDeclaredField("vpnResult");
+            field.setAccessible(true);
+            field.set(activity, result);
+            final var render = WebActivity.class.getDeclaredMethod("updateNetworkDisplay");
+            render.setAccessible(true);
+            render.invoke(activity);
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError(error);
         }
     }
 

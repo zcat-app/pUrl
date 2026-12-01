@@ -571,6 +571,7 @@ public class ViewerRouteOwnershipDeviceTest {
             assertTrue(SharedPreferencesUtils.setAppLanguage(context,language)); SharedPreferencesUtils.setAppUseJavascript(context,false);
             final int beforeOff=count("/one"); final var localized=launch(true,"/one"); rendered(localized,"one");
             BoundedActivityAction.onActivity(localized,a -> { assertEquals(language,a.getResources().getConfiguration().getLocales().get(0).getLanguage()); assertPrivacyNotice(a,true); });
+            verifyFullPrivacyWarning(localized);
             assertEquals("Notice does not add a request",beforeOff+1,count("/one")); closeScenario(localized);
             await(() -> onMainRead(() -> coordinator.availability()==NativeFormProxyCoordinator.Availability.IDLE),"Localized off owner drains");
             SharedPreferencesUtils.setAppUseJavascript(context,true); final int beforeOn=count("/two"); final var enabled=launch(true,"/two");
@@ -581,6 +582,7 @@ public class ViewerRouteOwnershipDeviceTest {
                 assertNotNull(dialog); assertTrue(dialog.isShowing()); dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick();
             });
             rendered(enabled,"two"); BoundedActivityAction.onActivity(enabled,a -> { assertTrue(web(a).getSettings().getJavaScriptEnabled()); assertPrivacyNotice(a,true); });
+            verifyFullPrivacyWarning(enabled);
             assertEquals("Choice completes only original explicit visit",beforeOn+1,count("/two")); closeScenario(enabled);
             await(() -> onMainRead(() -> coordinator.availability()==NativeFormProxyCoordinator.Availability.IDLE),"Localized on owner drains");
         }
@@ -619,13 +621,27 @@ public class ViewerRouteOwnershipDeviceTest {
     }
     private static void assertPrivacyNotice(WebActivity activity,boolean visible) {
         final TextView notice=activity.findViewById(R.id.tor_privacy_notice); assertNotNull(notice);
-        assertEquals(activity.getString(R.string.tor_network_privacy_limits),notice.getText().toString());
+        assertEquals(activity.getString(R.string.tor_network_privacy_lead),notice.getText().toString());
+        assertEquals(activity.getString(R.string.tor_network_privacy_limits),notice.getContentDescription().toString());
         assertEquals(visible?View.VISIBLE:View.GONE,notice.getVisibility());
         if(visible) {
             notice.requestRectangleOnScreen(new android.graphics.Rect(0,0,notice.getWidth(),notice.getHeight()),true);
             final var rectangle=new android.graphics.Rect();
             assertTrue(notice.isShown()); assertTrue("Native notice text intersects actual viewport",notice.getGlobalVisibleRect(rectangle) && rectangle.width()>0 && rectangle.height()>0);
         }
+    }
+
+    private void verifyFullPrivacyWarning(ActivityScenario<WebActivity> viewer) {
+        BoundedActivityAction.onActivity(viewer, a -> assertTrue(a.findViewById(R.id.tor_privacy_notice).performClick()));
+        await(() -> read(viewer, a -> {
+            final TextView warning = a.findViewById(R.id.viewer_privacy_full);
+            assertEquals(a.getString(R.string.tor_network_privacy_limits), warning.getText().toString());
+            if (!warning.isShown() || warning.getWidth() <= 0 || warning.getHeight() <= 0) return false;
+            warning.requestRectangleOnScreen(new android.graphics.Rect(0, 0, warning.getWidth(), warning.getHeight()), true);
+            final var visible = new android.graphics.Rect();
+            return warning.getGlobalVisibleRect(visible) && !visible.isEmpty();
+        }), "Details reached from the banner shows the complete Tor warning");
+        BoundedActivityAction.onActivity(viewer, a -> assertTrue(a.findViewById(R.id.viewer_details_close).performClick()));
     }
 
     private void installRecovery(int mode,java.util.concurrent.CountDownLatch entered,java.util.concurrent.CountDownLatch release) throws Exception {

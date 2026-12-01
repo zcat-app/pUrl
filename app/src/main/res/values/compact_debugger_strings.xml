@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="id" name="viewer_strip_scroll_left" />
+    <item type="id" name="viewer_strip_scroll_right" />
+    <string name="viewer_strip_scroll_left">Scroll statuses left</string>
+    <string name="viewer_strip_scroll_right">Scroll statuses right</string>
+    <item type="id" name="native_forms_actions" />
+    <string name="tor_privacy_dismiss">Dismiss DNS warning</string>
+    <item type="id" name="tor_privacy_banner" />
+    <item type="id" name="tor_privacy_dismiss_button" />
+    <string name="debugger_page_controls">Page controls</string>
+    <string name="ux_viewer_inspector_view">View</string>
+    <string name="ux_viewer_queue_view">Queue</string>
+    <string name="ux_viewer_console_view">Console</string>
+    <string name="ux_viewer_requests_view">Requests</string>
+    <string name="ux_viewer_queue_count">Paused requests: %1$d</string>
+    <string name="ux_viewer_queue_empty">No paused requests.</string>
+    <item type="id" name="ux_viewer_workspace" />
+    <item type="id" name="ux_viewer_workspace_picker" />
+    <item type="id" name="ux_viewer_workspace_state" />
+    <item type="id" name="ux_viewer_workspace_queue_count" />
+    <item type="id" name="ux_viewer_workspace_privacy_info" />
+    <string name="ux_viewer_time_info">Time limits</string>
+    <string name="ux_debugger_help">Debugger help</string>
+    <string name="ux_debugger_wait">Keep waiting for this paused request or response</string>
+    <string name="ux_debugger_reload">Reload the page, cancelling any paused work</string>
+    <item type="id" name="ux_debugger_help_button" />
+    <string name="debugger_heading">Debugging</string>
+    <string name="debugger_enabled">Enabled</string>
+    <string name="debugger_disabled">Disabled</string>
+    <string name="debugger_pending">Paused · Not sent</string>
+    <string name="debugger_sent">Sent · Dropping cannot undo the request</string>
+    <string name="debugger_warning">Network warnings</string>
+    <string name="debugger_log">Log</string>
+    <string name="debugger_collapse">Collapse debugging</string>
+    <string name="debugger_js_on">JavaScript on</string>
+    <string name="debugger_js_off">JavaScript off</string>
+    <plurals name="debugger_events">
+        <item quantity="one">%1$d event</item>
+        <item quantity="other">%1$d events</item>
+    </plurals>
+    <item type="id" name="debugger_heading" />
+    <item type="id" name="debugger_log_bar" />
+    <item type="id" name="debugger_log_count" />
+    <item type="id" name="debugger_dialog_body" />
+    <item type="id" name="debugger_dialog_close" />
+    <item type="id" name="viewer_strip_vpn" />
+    <item type="id" name="viewer_strip_dns" />
+    <item type="id" name="viewer_strip_webrtc" />
+</resources>

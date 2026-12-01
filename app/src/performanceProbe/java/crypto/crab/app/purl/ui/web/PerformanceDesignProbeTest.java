@@ -280,6 +280,9 @@ public class PerformanceDesignProbeTest {
     @Test public void measureControlledViewerAndFrames() throws Exception {
         var field = TorUtils.class.getDeclaredField("httpClientNoTor"); field.setAccessible(true);
         Object oldClient = field.get(null);
+        final boolean oldProtection = SharedPreferencesUtils.isAppProtectScreenContent(context);
+        assertTrue("Enable capture of the controlled viewer fixture",
+                SharedPreferencesUtils.setAppProtectScreenContent(context, false));
         try (var fixture = new ArchivePolicyFixture()) {
             field.set(null, fixture.client);
             StringBuilder html = new StringBuilder("<!doctype html><title>P044-READY</title><link rel='icon' href='data:,'><body style='background:#224466;color:white'><h1>P044 rendered marker</h1>");
@@ -301,19 +304,35 @@ public class PerformanceDesignProbeTest {
                     capture("viewer-"+pass+"-compact");
                     shell("dumpsys gfxinfo "+context.getPackageName()+" reset", "viewer-"+pass+"-scroll-reset.txt");
                     int before=read(s,a -> a.findViewById(R.id.activity_web_view).getScrollY());
-                    swipe(s,true);
+                    final Rect page = read(s, a -> visibleBounds(a.findViewById(R.id.activity_web_view)));
+                    drag(page, page.centerX(), true);
+                    await(() -> read(s, a -> a.findViewById(R.id.activity_web_view).getScrollY()) > before,
+                            "Real touch scrolls the controlled page");
                     int after=read(s,a -> a.findViewById(R.id.activity_web_view).getScrollY());
                     note("viewer scrollY "+before+" -> "+after);
                     assertTrue("Viewer actual page scroll",after>before);
                     capture("viewer-"+pass+"-scrolled");
                     shell("dumpsys gfxinfo "+context.getPackageName()+" framestats", "viewer-"+pass+"-scroll-frames.txt");
-                    touch(s,a -> a.findViewById(R.id.advanced)); capture("viewer-"+pass+"-advanced");
-                    touch(s,a -> a.findViewById(R.id.advanced)); capture("viewer-"+pass+"-collapsed");
+                    touch(s, a -> a.findViewById(R.id.advanced));
+                    await(() -> read(s, a -> a.findViewById(R.id.debugger_heading).isShown()
+                            && !a.findViewById(R.id.advanced).isShown()), "Inspect opens and hides the dock");
+                    capture("viewer-" + pass + "-advanced");
+                    touch(s, a -> a.findViewById(R.id.debugger_heading));
+                    await(() -> read(s, a -> !a.findViewById(R.id.debugger_heading).isShown()
+                            && a.findViewById(R.id.advanced).isShown()), "Inspect closes and restores the dock");
+                    capture("viewer-" + pass + "-collapsed");
                 });
             }
             fixture.healthy();
             write("viewer-receipts.txt",String.join("\n",fixture.receipts()));
-        } finally { field.set(null,oldClient); }
+        } finally {
+            try {
+                field.set(null, oldClient);
+            } finally {
+                assertTrue("Restore the fixture's screen protection preference",
+                        SharedPreferencesUtils.setAppProtectScreenContent(context, oldProtection));
+            }
+        }
         shell("dumpsys meminfo "+context.getPackageName(),"viewer-memory.txt");
     }
 
@@ -545,12 +564,9 @@ public class PerformanceDesignProbeTest {
     private void tap(float x,float y){long down=SystemClock.uptimeMillis();event(down,MotionEvent.ACTION_DOWN,x,y);SystemClock.sleep(35);event(down,MotionEvent.ACTION_UP,x,y);}
     private void key(int key){assertTrue(automation.injectInputEvent(new KeyEvent(KeyEvent.ACTION_DOWN,key),true));assertTrue(automation.injectInputEvent(new KeyEvent(KeyEvent.ACTION_UP,key),true));SystemClock.sleep(150);}
     private <A extends Activity> void showIme(ActivityScenario<A> scenario,int id){
-        // The URL EditText can be taller than its intentional 75dp scrolling viewport.
-        // Reveal the viewport, then touch the actual visible part of the editable field.
-        // Full visibility remains required for action buttons, not the whole long document.
+        // The editable URL fields now own their bounded scrolling viewports.
         if(id==R.id.original_url || id==R.id.base_url) {
-            int viewport=id==R.id.original_url?R.id.original_url_layout:R.id.coin_rate_amount_layout;
-            reveal(scenario,a -> a.findViewById(viewport));
+            reveal(scenario, a -> a.findViewById(id));
             Rect visible=read(scenario,a -> {View field=a.findViewById(id);assertTrue(field.isEnabled());return visibleBounds(field);});
             tap(visible.centerX(),visible.centerY());
         } else touch(scenario,a -> a.findViewById(id));

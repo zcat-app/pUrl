@@ -510,7 +510,7 @@ public class TorPrivacyDnsSafeBrowsingTest {
             final long layoutStarted = SystemClock.elapsedRealtime();
             while (SystemClock.elapsedRealtime() - layoutStarted < 3000) {
                 BoundedActivityAction.onActivity(viewer.scenario, activity -> {
-                    final var reload = activity.findViewById(R.id.action_reload);
+                    final var reload = activity.findViewById(R.id.action_reload_command);
                     final var rect = new Rect();
                     reloadReady.set(reload.isShown() && reload.isEnabled() && reload.getGlobalVisibleRect(rect)
                             && rect.width() > 0 && rect.height() > 0 ? 1 : 0);
@@ -525,12 +525,12 @@ public class TorPrivacyDnsSafeBrowsingTest {
             BoundedActivityAction.onActivity(viewer.scenario, activity -> {
                 final var view = web(activity);
                 final var client = wrapped.get();
-                final var reload = activity.findViewById(R.id.action_reload);
+                final var reload = activity.findViewById(R.id.action_reload_command);
                 final var rect = new Rect();
                 assertTrue("Explicit Reload has no visible bounds", reload.isShown() && reload.isEnabled()
                         && reload.getGlobalVisibleRect(rect) && rect.width() > 0 && rect.height() > 0);
                 client.reset();
-                reload.performClick();
+                assertTrue("Inspect Reload dispatches its command", reload.performClick());
                 final boolean detached = view.getWebViewClient() != client;
                 assertSame("Reload must preserve the original single production inspector", client.delegate, view.getWebViewClient());
                 view.setWebViewClient(client);

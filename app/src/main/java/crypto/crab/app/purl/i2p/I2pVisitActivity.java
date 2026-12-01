@@ -295,7 +295,8 @@ public final class I2pVisitActivity extends WebActivity {
         if (sheets == null) return;
         final int visibility = navigationStarted ? View.VISIBLE : View.GONE;
         // Options provides Inspect before the first Load. Bring back the viewer dock on navigation.
-        for (int id : new int[]{R.id.viewer_task_bar_wrap, R.id.action_reload, R.id.add_address}) {
+        setViewerDockRequested(navigationStarted);
+        for (int id : new int[]{R.id.action_reload, R.id.add_address}) {
             final View view = findViewById(id);
             if (view != null && view.getVisibility() != visibility) view.setVisibility(visibility);
         }

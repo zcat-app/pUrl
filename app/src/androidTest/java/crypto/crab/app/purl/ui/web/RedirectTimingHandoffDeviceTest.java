@@ -47,10 +47,13 @@ public final class RedirectTimingHandoffDeviceTest {
                  final ActivityScenario<WebActivity> scenario=ActivityScenario.launch(new Intent(context,WebActivity.class)
                          .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW,RedirectTimingFixture.ORIGIN+"/start"));
                  final var finish=BoundedActivityAction.finishBeforeClose(scenario)) {
-                await(scenario,a -> "timing-bootstrap".equals(((WebView)a.findViewById(R.id.activity_web_view)).getTitle()),"Initial controlled document");
+                await(scenario, a -> {
+                    final WebView view = a.findViewById(R.id.activity_web_view);
+                    return view != null && "timing-bootstrap".equals(view.getTitle());
+                }, "Initial controlled document");
                 clientField.set(null,fixture.client);
                 BoundedActivityAction.onActivity(scenario,a -> { if(a.findViewById(R.id.advanced_layout).getVisibility()!=View.VISIBLE)assertTrue(a.findViewById(R.id.advanced).performClick()); });
-                click(scenario,R.id.enable_debug_switch); click(scenario,R.id.action_reload);
+                click(scenario,R.id.enable_debug_switch); click(scenario,R.id.action_reload_command);
                 final var requestId=new AtomicReference<Long>();
                 for(int i=0;i<2;i++) {
                     final var before=new AtomicReference<RequestDebugger.Pause>();
@@ -74,7 +77,7 @@ public final class RedirectTimingHandoffDeviceTest {
                 assertEquals(held.incarnation,fixture.connection().incarnation);
                 fixture.releaseBody.countDown(); click(scenario,R.id.action_run);
                 await(scenario,a -> { final WebView view=a.findViewById(R.id.activity_web_view);
-                    return (RedirectTimingFixture.ORIGIN+"/final").equals(view.getUrl()) && "retained-timing-final".equals(view.getTitle())
+                    return view != null && (RedirectTimingFixture.ORIGIN+"/final").equals(view.getUrl()) && "retained-timing-final".equals(view.getTitle())
                             && debugger(a).pendingCount()==0 && ((ViewerRequestScope)field(a,"requestScope")).activeCount()==0;
                 },"Retained final bytes delivered once at destination URL");
                 assertEquals(I2pRequestTiming.Kind.RELEASED,fixture.timing.get().snapshot().kind);

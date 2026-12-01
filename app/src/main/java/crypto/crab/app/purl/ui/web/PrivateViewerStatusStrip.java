@@ -1,26 +1,35 @@
 package crypto.crab.app.purl.ui.web;
 
+import android.graphics.Rect;
 import android.text.Layout;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import androidx.constraintlayout.helper.widget.Flow;
+import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import crypto.crab.app.purl.R;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** Presents the existing Tor and I2P observations as one scrollable row. */
+/** Presents the existing Direct, Tor and I2P observations as one scrollable row. */
 final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerStatusStrip.StatusHolder> {
     private record Status(int id, String label, String spoken, boolean dot, boolean filled, int color, int action) { }
 
     private final View root;
     private final RecyclerView recycler;
+    private final ViewerStatusScrollControls scrollControls;
+    private final TextView sizingLabel;
+    private ConstraintLayout compactBand;
+    private TextView[] compactLabels;
+    private boolean compact, pageControls, direct;
     private final TextView routeReason, pageReason;
     private final boolean zorro, i2p;
     private final int ink, inset;
@@ -32,6 +41,7 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
     private Status route, page, scripts, requests;
     private boolean includeRequests;
     private List<Status> displayed = List.of();
+    private List<Status> directChecks = List.of();
 
     static PrivateViewerStatusStrip find(View root) {
         final View view = root.findViewById(R.id.private_viewer_status_strip);
@@ -65,7 +75,14 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
         recycler.setItemAnimator(null);
         setHasStableIds(true);
         recycler.setAdapter(this);
-        header.addView(recycler, 1);
+
+        sizingLabel = new TextView(root.getContext());
+        NymViewerStatusStrip.styleLabel(sizingLabel, ink);
+        scrollControls = new ViewerStatusScrollControls(recycler, recycler, zorro, ink);
+        header.addView(scrollControls.view(), 1, new LinearLayout.LayoutParams(-1, -2));
+        scrollControls.view().addOnLayoutChangeListener((v, l, t, r, b, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (r - l != oldRight - oldLeft) v.post(this::publish);
+        });
 
         final var notices = (ViewGroup) root.findViewById(R.id.viewer_notices);
         final var content = (LinearLayout) notices.getChildAt(0);
@@ -86,6 +103,22 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
         final var params = new LinearLayout.LayoutParams(-1, -2);
         params.topMargin = dp(6);
         content.addView(reason, index, params);
+    }
+
+    void setDirect(boolean direct) {
+        this.direct = direct;
+        publish();
+    }
+
+    void showDirectChecks(String vpn) {
+        directChecks = List.of(check(R.id.viewer_strip_vpn, vpn),
+                check(R.id.viewer_strip_dns, text(R.string.viewer_dns_not_tested)),
+                check(R.id.viewer_strip_webrtc, text(R.string.viewer_webrtc_not_tested)));
+        publish();
+    }
+
+    private Status check(int id, String text) {
+        return new Status(id, text, text, false, false, ink, 0);
     }
 
     void bindRouteAction(Consumer<View> action) {
@@ -163,6 +196,63 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
         publish();
     }
 
+    /** Direct keeps its status row when Inspect opens. */
+    void setCompact(boolean active, boolean pageControls) {
+        final boolean wrap = active && !direct;
+        if (compact == wrap && this.pageControls == pageControls) return;
+        compact = wrap;
+        this.pageControls = pageControls;
+        if (wrap && compactBand == null) {
+            final LinearLayout header = (LinearLayout) scrollControls.view().getParent();
+            compactBand = new ConstraintLayout(root.getContext());
+            compactBand.setPaddingRelative(dp(12), 0, dp(12), dp(4));
+            final Flow flow = new Flow(root.getContext());
+            flow.setId(View.generateViewId());
+            flow.setWrapMode(Flow.WRAP_CHAIN);
+            flow.setHorizontalStyle(ConstraintLayout.LayoutParams.CHAIN_PACKED);
+            flow.setHorizontalBias(0f);
+            flow.setHorizontalGap(dp(root.getResources().getConfiguration().fontScale >= 1.5f ? 16 : 8));
+            final var width = new ConstraintLayout.LayoutParams(0, -2);
+            width.startToStart = width.endToEnd = width.topToTop = width.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
+            compactBand.addView(flow, width);
+            int[] ids = {R.id.private_viewer_route_status, R.id.private_viewer_scripts_status,
+                    R.id.private_viewer_page_status, R.id.private_viewer_requests};
+            compactLabels = new TextView[ids.length];
+            for (int i = 0; i < ids.length; i++) {
+                final TextView label = new TextView(root.getContext());
+                NymViewerStatusStrip.styleLabel(label, ink);
+                label.setSingleLine(false);
+                label.setTextSize(12);
+                label.setTypeface(android.graphics.Typeface.DEFAULT);
+                label.setId(ids[i]);
+                compactLabels[i] = label;
+                compactBand.addView(label, new ConstraintLayout.LayoutParams(-2, -2));
+            }
+            flow.setReferencedIds(ids);
+            header.addView(compactBand, header.indexOfChild(scrollControls.view()));
+        }
+        scrollControls.setVisible(!wrap);
+        ViewerPresentation.setVisible(compactBand, wrap);
+        if (wrap) renderCompact();
+        publish();
+    }
+
+    private void renderCompact() {
+        if (route == null || page == null || scripts == null || requests == null) return;
+        final Status shortScripts = new Status(scripts.id(),
+                text(scripts.filled() ? R.string.debugger_js_on : R.string.debugger_js_off),
+                scripts.spoken(), scripts.dot(), scripts.filled(), scripts.color(),
+                pageControls ? R.string.debugger_page_controls : scripts.action());
+        final Status[] items = {route, shortScripts, page, requests};
+        for (int i = 0; i < items.length; i++) {
+            final TextView label = compactLabels[i];
+            ViewerPresentation.setVisible(label, i != 3 || includeRequests);
+            bindLabel(label, items[i], true);
+            label.setMinimumWidth(items[i].action() == 0 ? 0 : dp(48));
+            label.setMinimumHeight(items[i].action() == 0 ? dp(28) : dp(48));
+        }
+    }
+
     private static void setReason(TextView view, String detail) {
         if (!detail.contentEquals(view.getText())) view.setText(detail);
         view.setVisibility(detail.isEmpty() ? View.GONE : View.VISIBLE);
@@ -174,10 +264,16 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
 
     private void publish() {
         if (route == null || page == null || scripts == null || requests == null) return;
-        final List<Status> next = includeRequests ? List.of(route, page, scripts, requests) : List.of(route, page, scripts);
+        final Status scriptItem = direct && pageControls
+                ? withAction(scripts, R.string.debugger_page_controls) : scripts;
+        final var next = new ArrayList<>(List.of(route, page, scriptItem));
+        if (includeRequests) next.add(requests);
+        if (direct) next.addAll(directChecks);
+        prioritizeDirectPageControls(next);
         final List<Status> previous = displayed;
         if (previous.equals(next)) return;
         displayed = next;
+        if (compact) renderCompact();
         final boolean heightChanged = hasAction(previous) != hasAction(next);
         DiffUtil.calculateDiff(new DiffUtil.Callback() {
             @Override public int getOldListSize() { return previous.size(); }
@@ -188,7 +284,26 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
             @Override public boolean areContentsTheSame(int oldPosition, int newPosition) {
                 return !heightChanged && previous.get(oldPosition).equals(next.get(newPosition));
             }
-        }, false).dispatchUpdatesTo(this);
+        }, direct).dispatchUpdatesTo(this);
+    }
+
+    private void prioritizeDirectPageControls(List<Status> items) {
+        final int width = scrollControls.view().getWidth();
+        if (direct && pageControls && width > 0 && rowWidth(items) > width
+                && rowWidth(items.subList(0, 3)) > width - scrollControls.targetWidth()) {
+            // Keep the actionable Page controls ahead of the passive page status when it would be clipped.
+            final Status pageStatus = items.remove(1);
+            items.add(2, pageStatus);
+        }
+    }
+
+    private int rowWidth(List<Status> items) {
+        int width = 2 * inset + Math.max(0, items.size() - 1) * dp(12);
+        for (Status item : items) {
+            bindLabel(sizingLabel, item, false);
+            width += itemWidth(sizingLabel, item);
+        }
+        return width;
     }
 
     private static boolean hasAction(List<Status> items) {
@@ -207,6 +322,7 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
         final int padding = inset + extra;
         if (recycler.getPaddingStart() != padding)
             recycler.setPaddingRelative(padding, 0, padding, dp(6));
+        scrollControls.refresh();
     }
 
     @Override public StatusHolder onCreateViewHolder(ViewGroup parent, int viewType) {
@@ -218,22 +334,49 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
     @Override public void onBindViewHolder(StatusHolder holder, int position) {
         final Status item = displayed.get(position);
         final TextView label = (TextView) holder.itemView;
+        bindLabel(label, item, false);
+        label.setMinimumHeight(hasAction(displayed) ? dp(48) : 0);
+        final var params = new RecyclerView.LayoutParams(itemWidth(label, item), -2);
+        if (position > 0) params.setMarginStart(dp(12));
+        label.setLayoutParams(params);
+    }
+
+    private int itemWidth(TextView label, Status item) {
+        int width = (int) Math.ceil(Layout.getDesiredWidth(label.getText(), label.getPaint()));
+        if (item.id() == R.id.viewer_strip_vpn || item.id() == R.id.viewer_strip_dns
+                || item.id() == R.id.viewer_strip_webrtc) {
+            // Reserve the trailing antialias pixel when the final glyph outgrows its advance.
+            final Rect ink = new Rect();
+            label.getPaint().getTextBounds(item.label(), 0, item.label().length(), ink);
+            width = Math.max(width, ink.right + 1);
+        }
+        for (final var drawable : label.getCompoundDrawablesRelative())
+            if (drawable != null) width += drawable.getBounds().width() + label.getCompoundDrawablePadding();
+        return direct && item.action() != 0 ? Math.max(width, dp(48)) : width;
+    }
+
+    private void bindLabel(TextView label, Status item, boolean wrapped) {
         label.setId(item.id());
         if (!item.label().contentEquals(label.getText())) label.setText(item.label());
         if (!item.spoken().equals(label.getContentDescription())) label.setContentDescription(item.spoken());
-        label.setAccessibilityLiveRegion(item.dot() ? View.ACCESSIBILITY_LIVE_REGION_POLITE : View.ACCESSIBILITY_LIVE_REGION_NONE);
-        label.setMinimumHeight(hasAction(displayed) ? dp(48) : 0);
+        label.setAccessibilityLiveRegion(item.dot() || item.id() == R.id.viewer_strip_vpn
+                ? View.ACCESSIBILITY_LIVE_REGION_POLITE : View.ACCESSIBILITY_LIVE_REGION_NONE);
         if (item.dot()) NymViewerStatusStrip.statusDot(label, item.filled(), item.color());
         else label.setCompoundDrawablesRelative(null, null, null, null);
-        // A status item keeps its full intrinsic width, including the marker.
-        final int dotWidth = item.dot() ? label.getCompoundDrawablesRelative()[0].getIntrinsicWidth()
-                + label.getCompoundDrawablePadding() : 0;
-        final int width = (int) Math.ceil(Layout.getDesiredWidth(label.getText(), label.getPaint())) + dotWidth;
-        final var params = new RecyclerView.LayoutParams(width, -2);
-        if (position > 0) params.setMarginStart(dp(12));
-        label.setLayoutParams(params);
+        if ((wrapped || direct) && item.action() != 0) {
+            final var icon = root.getContext().getDrawable(zorro ? R.drawable.e_ic_chevron_right : R.drawable.b_ic_chevron_right_s).mutate();
+            icon.setTint(ink);
+            icon.setBounds(0, 0, dp(16), dp(16));
+            label.setCompoundDrawablesRelative(label.getCompoundDrawablesRelative()[0], null, icon, null);
+        }
         label.setOnClickListener(item.action() == 0 ? null : clicked -> {
             final boolean onRoute = item.id() == R.id.private_viewer_route_status;
+            if (item.id() == R.id.private_viewer_scripts_status && pageControls
+                    && item.action() == R.string.debugger_page_controls) {
+                final var workspace = InspectorWorkspace.find(root);
+                if (workspace != null) workspace.showPageControls(clicked);
+                return;
+            }
             final Status current = onRoute ? route : scripts;
             if (current == null || current.action() != item.action()) return;
             final Consumer<View> action = onRoute ? routeAction : scriptsAction;

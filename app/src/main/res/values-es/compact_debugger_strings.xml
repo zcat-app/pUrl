@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_strip_scroll_left">Desplazar estados a la izquierda</string>
+    <string name="viewer_strip_scroll_right">Desplazar estados a la derecha</string>
+    <string name="tor_privacy_dismiss">Ocultar el aviso de DNS</string>
+    <string name="debugger_page_controls">Controles de la página</string>
+    <string name="ux_viewer_inspector_view">Vista</string>
+    <string name="ux_viewer_queue_view">Cola</string>
+    <string name="ux_viewer_console_view">Consola</string>
+    <string name="ux_viewer_requests_view">Solicitudes</string>
+    <string name="ux_viewer_queue_count">Solicitudes en pausa: %1$d</string>
+    <string name="ux_viewer_queue_empty">No hay solicitudes en pausa.</string>
+    <string name="ux_viewer_time_info">Límites de tiempo</string>
+    <string name="ux_debugger_help">Ayuda del depurador</string>
+    <string name="ux_debugger_wait">Seguir esperando esta solicitud o respuesta en pausa</string>
+    <string name="ux_debugger_reload">Volver a cargar la página y cancelar todo lo que esté en pausa</string>
+    <string name="debugger_heading">Depuración</string>
+    <string name="debugger_enabled">Activada</string>
+    <string name="debugger_disabled">Desactivada</string>
+    <string name="debugger_pending">En pausa · Sin enviar</string>
+    <string name="debugger_sent">Enviada · Descartarla no anula la solicitud</string>
+    <string name="debugger_warning">Avisos de red</string>
+    <string name="debugger_log">Registro</string>
+    <string name="debugger_collapse">Contraer depuración</string>
+    <string name="debugger_js_on">JS activado</string>
+    <string name="debugger_js_off">JS desactivado</string>
+    <plurals name="debugger_events">
+        <item quantity="one">%1$d evento</item>
+        <item quantity="other">%1$d eventos</item>
+    </plurals>
+</resources>

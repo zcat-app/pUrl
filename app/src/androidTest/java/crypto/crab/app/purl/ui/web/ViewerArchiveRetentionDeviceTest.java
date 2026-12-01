@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
 import android.webkit.WebView;
+import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
@@ -208,12 +209,22 @@ public class ViewerArchiveRetentionDeviceTest {
             await(() -> onMainRead(() -> shown.hasRendererForTests() && "ONION_CHILD".equals(web(shown).getTitle())),"Child actual renderer");
             assertEquals(1,destroys.get());
             await(() -> onMainRead(() -> {
-                final android.widget.TextView notice=shown.findViewById(R.id.tor_privacy_notice);
-                assertNotNull(notice); assertEquals(shown.getString(R.string.tor_network_privacy_limits),notice.getText().toString());
+                final TextView notice=shown.findViewById(R.id.tor_privacy_notice);
+                assertEquals(shown.getString(R.string.tor_network_privacy_lead),notice.getText().toString());
+                assertEquals(shown.getString(R.string.tor_network_privacy_limits),notice.getContentDescription().toString());
                 if(!notice.isShown() || notice.getWidth()<=0 || notice.getHeight()<=0) return false;
                 notice.requestRectangleOnScreen(new android.graphics.Rect(0,0,notice.getWidth(),notice.getHeight()),true);
                 final var rectangle=new android.graphics.Rect(); return notice.getGlobalVisibleRect(rectangle) && rectangle.width()>0 && rectangle.height()>0;
-            }),"Archive-launched Tor child has reachable native privacy disclosure");
+            }),"Archive-launched Tor child has a reachable privacy banner");
+            onMain(() -> assertTrue(shown.findViewById(R.id.tor_privacy_notice).performClick()));
+            await(() -> onMainRead(() -> {
+                final TextView warning=shown.findViewById(R.id.viewer_privacy_full);
+                assertEquals(shown.getString(R.string.tor_network_privacy_limits),warning.getText().toString());
+                if(!warning.isShown() || warning.getWidth()<=0 || warning.getHeight()<=0) return false;
+                warning.requestRectangleOnScreen(new android.graphics.Rect(0,0,warning.getWidth(),warning.getHeight()),true);
+                final var rectangle=new android.graphics.Rect(); return warning.getGlobalVisibleRect(rectangle) && !rectangle.isEmpty();
+            }),"The child banner opens Details with the complete original Tor warning");
+            onMain(() -> assertTrue(shown.findViewById(R.id.viewer_details_close).performClick()));
             assertEquals("Viewing notice adds no destination request",1,childRequests.get());
             long childGeneration=tor.controller().snapshot().generation;
             WebActivity exactParent=read(parent,aParent -> aParent); int parentTask=exactParent.getTaskId();
@@ -336,7 +347,7 @@ public class ViewerArchiveRetentionDeviceTest {
             await(() -> onMainRead(() -> {
                 recoveryState.set(childRecoveryDiagnostic(recreated));
                 View retry=recreated.findViewById(R.id.tor_retry);
-                return held.clearPending!=null && recreated.hasRendererForTests()
+                return held.clearPending!=null && !recreated.hasRendererForTests()
                         && androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getLifecycleStageOf(recreated)
                             ==androidx.test.runner.lifecycle.Stage.RESUMED
                         && recreated.hasWindowFocus() && (Boolean)field(WebActivity.class,recreated,"resumed")
@@ -358,10 +369,8 @@ public class ViewerArchiveRetentionDeviceTest {
                 assertTrue((Boolean)field(WebActivity.class,recreated,"resumed"));
                 assertTrue((Boolean)field(crypto.crab.app.purl.tor.TorActivity.class,recreated,"isTorEnabled"));
                 assertNull(field(ArchiveOnlineActivity.class,recreated,"grant"));
-                assertTrue(recreated.hasRendererForTests()); assertNull(childLease(web(recreated)));
-                assertNull("Empty recreated renderer has no committed navigation",web(recreated).getUrl());
-                assertFalse(web(recreated).getSettings().getJavaScriptEnabled());
-                assertTrue(web(recreated).getSettings().getBlockNetworkLoads());
+                assertFalse("Route conflict retires the recreated renderer before Retry",recreated.hasRendererForTests());
+                assertNull("No renderer can receive a lease while the clear is held",web(recreated));
                 assertTrue((Boolean)field(WebActivity.class,recreated,"needsExplicitLoad"));
                 assertFalse((Boolean)field(WebActivity.class,recreated,"initialNavigationPending"));
                 assertFalse((Boolean)field(WebActivity.class,recreated,"explicitRouteWait"));
@@ -405,6 +414,11 @@ public class ViewerArchiveRetentionDeviceTest {
                 assertEquals(generation,recoveryTransport().generation);
                 assertSame(originalTransport.client(),recoveryTransport().client());
                 assertNull("Consumed startup grant stays absent",field(ArchiveOnlineActivity.class,recreated,"grant"));
+                WebView replacement=web(recreated);
+                assertNotSame(retiredView,replacement);
+                assertNull("The replacement renderer has no committed navigation",replacement.getUrl());
+                assertFalse(replacement.getSettings().getJavaScriptEnabled());
+                assertTrue(replacement.getSettings().getBlockNetworkLoads());
                 View load=recreated.findViewById(R.id.tor_load_page);
                 assertTrue("Explicit Load shown; "+activityDiagnostic(recreated),load.isShown());
                 assertTrue(load.isEnabled()); assertTrue(load.performClick());
@@ -434,8 +448,9 @@ public class ViewerArchiveRetentionDeviceTest {
                 View advanced=recreated.findViewById(R.id.advanced);
                 assertTrue("Actual Advanced control shown; "+activityDiagnostic(recreated),advanced.isShown());
                 assertTrue(advanced.isEnabled()); assertTrue(advanced.performClick());
-                View reload=recreated.findViewById(R.id.action_reload);
-                assertTrue("User can request a load through the visible toolbar during acquisition; "+activityDiagnostic(recreated),reload.isShown());
+                assertFalse("Inspect replaces the dock Reload",recreated.findViewById(R.id.action_reload).isShown());
+                View reload=recreated.findViewById(R.id.action_reload_command);
+                assertTrue("User can request a load through visible Inspect during acquisition; "+activityDiagnostic(recreated),reload.isShown());
                 assertTrue("Completed explicit page enabled real Reload; "+activityDiagnostic(recreated),reload.isEnabled());
                 assertNull(field(ArchiveOnlineActivity.class,recreated,"grant"));
                 android.util.Log.i("P049ViewerFixture","heldReload "+activityDiagnostic(recreated)+" held="+held.heldCount
@@ -591,13 +606,29 @@ public class ViewerArchiveRetentionDeviceTest {
     }
     private void confirm(ActivityScenario<WebActivity> parent) {
         BoundedActivityAction.onActivity(parent,a -> assertTrue(a.findViewById(R.id.archive_links).performClick()));
-        await(() -> read(parent,a -> linksDialog(a)!=null && linksDialog(a).isShowing()),"Native Links list");
-        BoundedActivityAction.onActivity(parent,a -> { AlertDialog list=linksDialog(a); assertEquals(1,list.getListView().getCount());
-            list.getListView().performItemClick(list.getListView().getChildAt(0),0,list.getListView().getAdapter().getItemId(0)); });
-        await(() -> read(parent,a -> linksDialog(a)!=null && linksDialog(a).getButton(DialogInterface.BUTTON_POSITIVE)!=null),"Exact destination confirmation");
-        BoundedActivityAction.onActivity(parent,a -> {
-            AlertDialog dialog=linksDialog(a); String text=((TextView)dialog.findViewById(android.R.id.message)).getText().toString();
-            assertTrue(text.contains(ONION)); assertTrue(text.contains(a.getString(R.string.archive_route_tor)));
+        await(() -> read(parent, a -> {
+            final AlertDialog dialog = linksDialog(a);
+            final View row = dialog == null ? null : dialog.findViewById(android.R.id.text1);
+            return dialog != null && dialog.isShowing() && row != null && row.isShown()
+                    && row.getParent() instanceof ListView;
+        }), "Native Links row in the custom list");
+        BoundedActivityAction.onActivity(parent, a -> {
+            final View row = linksDialog(a).findViewById(android.R.id.text1);
+            final ListView list = (ListView) row.getParent();
+            assertEquals(1, list.getCount());
+            assertEquals(0, list.getPositionForView(row));
+            assertTrue(row.getContentDescription().toString().contains(ONION));
+            assertTrue(list.performItemClick(row, 0, list.getAdapter().getItemId(0)));
+        });
+        await(() -> read(parent, a -> linksDialog(a) != null
+                && linksDialog(a).getButton(DialogInterface.BUTTON_POSITIVE) != null), "Exact destination confirmation");
+        BoundedActivityAction.onActivity(parent, a -> {
+            final AlertDialog dialog = linksDialog(a);
+            final View custom = dialog.findViewById(androidx.appcompat.R.id.custom);
+            final TextView message = custom.findViewById(android.R.id.message);
+            final String torRoute = a.getString(R.string.archive_confirm_route, a.getString(R.string.archive_route_tor));
+            assertTrue("The confirmation shows the exact address and Tor route",
+                    message.getText().toString().startsWith(ONION + "\n\n" + torRoute + "\n"));
             assertTrue(dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick());
         });
     }

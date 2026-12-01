@@ -48,6 +48,8 @@ public final class ViewerPresentation {
     /** A side pane needs room for a useful page beside it; otherwise use the existing phone-style overlay. */
     static void arrangeDetailsPane(View root) {
         if (root.findViewById(R.id.nym_debug_view_switch) != null) return;
+        final var compact = InspectorWorkspace.find(root);
+        if (compact != null && compact.arrange()) return;
         final View stage = root.findViewById(R.id.viewer_stage), sheet = root.findViewById(R.id.viewer_details_sheet);
         if (stage == null || sheet == null || !(stage.getLayoutParams() instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams page)
                 || !(sheet.getLayoutParams() instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams panel)) return;
@@ -132,12 +134,15 @@ public final class ViewerPresentation {
         arrangeDetailsPane(root);
         final var notices = (ShareScrollView) root.findViewById(R.id.viewer_notices);
         final float density = root.getResources().getDisplayMetrics().density;
-        final float share = plan.scene() != Scene.PAGE ? plan.noticeShare() : Math.min(pageShare(root), importEntryCap(root));
+        final var inspector = InspectorWorkspace.find(root);
+        final boolean preparingI2p = plan.scene() == Scene.STATE && inspector != null && inspector.showingI2pPreparation();
+        final float share = preparingI2p ? 1f
+                : plan.scene() != Scene.PAGE ? plan.noticeShare() : Math.min(pageShare(root), importEntryCap(root));
         notices.setShare(share, Math.round(MINIMUM_DP * density));
         // A displayed page: the window ends between notices/rows, never through a button row. Not on a 320x480@200% screen, where the page
         // has no strip anyway and the cut must keep the (long) lead visible at the top of the window instead of dropping it below the fold.
         notices.setSnap(plan.scene() == Scene.PAGE && !dense(root.getContext()));
-        setVisible(root.findViewById(R.id.viewer_body), plan.bodyVisible());
+        setVisible(root.findViewById(R.id.viewer_body), !preparingI2p && plan.bodyVisible());
         // Over a state scene there is no page to show: the sheet floats on the stage instead of on an empty white page pane.
         setVisible(root.findViewById(R.id.viewer_page_pane), plan.scene() == Scene.PAGE);
         final View close = root.findViewById(R.id.viewer_close);
@@ -259,7 +264,9 @@ public final class ViewerPresentation {
      * Idempotent.
      */
     static void arrangeNoticeOrder(View root, Plan plan) {
-        final View dns = root.findViewById(R.id.tor_privacy_notice), forms = root.findViewById(R.id.native_forms_notice);
+        final View banner = root.findViewById(R.id.tor_privacy_banner);
+        final View dns = banner == null ? root.findViewById(R.id.tor_privacy_notice) : banner;
+        final View forms = root.findViewById(R.id.native_forms_notice);
         final View panel = root.findViewById(R.id.tor_connection_panel), anchor = root.findViewById(R.id.archive_panel);
         final View after = root.findViewById(R.id.request_body_inspection_notice);
         if (dns == null || forms == null || panel == null || anchor == null || after == null
@@ -361,10 +368,12 @@ public final class ViewerPresentation {
         syncPrivacyDetails(root);
     }
 
-    /** The complete warning in the details pane is drawn exactly while the standing notice is. */
+    /** The complete warning stays available in Details while the viewer requires the warning. */
     static void syncPrivacyDetails(View root) {
         final View notice = root.findViewById(R.id.tor_privacy_notice);
-        if (notice != null) setVisible(root.findViewById(R.id.viewer_privacy_full), notice.getVisibility() == View.VISIBLE);
+        final var compact = InspectorWorkspace.find(root);
+        if (notice != null) setVisible(root.findViewById(R.id.viewer_privacy_full),
+                compact == null ? notice.getVisibility() == View.VISIBLE : compact.warningRequired());
         if (notice != null && notice.hasOnClickListeners()) detailsAction(root, notice);
     }
 
@@ -505,6 +514,7 @@ public final class ViewerPresentation {
         if (scripts.getParent() instanceof android.view.ViewGroup parent) parent.removeView(scripts);
         if (help != null && help.getParent() instanceof android.view.ViewGroup parent) parent.removeView(help);
         row.removeAllViews(); row.setOrientation(LinearLayout.VERTICAL);
+        row.setId(R.id.native_forms_actions);
         row.addView(formChoice(root, enable, R.string.forms_section_title, R.string.forms_section_description, null), new LinearLayout.LayoutParams(-1, -2));
         final View separator = new View(context);
         separator.setBackgroundColor(context.getColor(zorro(root) ? R.color.e_outline_soft : R.color.b_outline_variant));
@@ -792,7 +802,7 @@ public final class ViewerPresentation {
         return configuration.fontScale >= 1.3f && configuration.screenHeightDp < 600;
     }
 
-    private static boolean zorro(View root) { return root.findViewById(R.id.viewer_sep1) != null; }
+    static boolean zorro(View root) { return root.findViewById(R.id.viewer_sep1) != null; }
 
     /**
      * A blocked route gets the selected design's severity panel (Clear: tonal red with an error icon; Zorro: the
@@ -843,7 +853,7 @@ public final class ViewerPresentation {
 
     private record RouteMessageDecoration(ColorStateList textColors, int padding, boolean blocked) { }
 
-    private static void setVisible(View view, boolean visible) {
+    static void setVisible(View view, boolean visible) {
         if (view != null && (view.getVisibility() == View.VISIBLE) != visible) view.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
@@ -1540,10 +1550,12 @@ public final class ViewerPresentation {
         setVisible(panel, true);
         setVisible(root.findViewById(R.id.debug_prompt_keep), true);
         // Zorro's single Run button is the prompt's third answer: while asked it states its whole consequence, as the canonical dialog does.
-        if (root.findViewById(R.id.inspector_command_bar) == null && root.findViewById(R.id.action_run) instanceof TextView run)
+        if (InspectorWorkspace.find(root) == null && root.findViewById(R.id.inspector_command_bar) == null && root.findViewById(R.id.action_run) instanceof TextView run)
             changed(run, root.getContext().getString(R.string.debug_prompt_run));
         arrangePromptActions(root);
         if (fresh) {
+            final var compact = InspectorWorkspace.find(root);
+            if (compact != null) compact.dismissDialogs();
             panel.setTag(R.id.debug_prompt_panel, Boolean.TRUE); // reveal once, when the first laid-out frame knows the slot's bounds
             if (panel.isAttachedToWindow()) panel.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
                 @Override public void onGlobalLayout() {
@@ -1561,7 +1573,7 @@ public final class ViewerPresentation {
         if (panel != null) panel.setTag(R.id.debug_prompt_panel, null);
         setVisible(panel, false);
         setVisible(root.findViewById(R.id.debug_prompt_keep), false);
-        if (root.findViewById(R.id.inspector_command_bar) == null && root.findViewById(R.id.action_run) instanceof TextView run)
+        if (InspectorWorkspace.find(root) == null && root.findViewById(R.id.inspector_command_bar) == null && root.findViewById(R.id.action_run) instanceof TextView run)
             changed(run, root.getContext().getString(R.string.run_all));
         syncInspectorBar(root);
     }
@@ -1586,7 +1598,8 @@ public final class ViewerPresentation {
         // Zorro's answers follow the bubble in the command group below it (Keep waiting last): keep them with the question when they fit.
         final View keep = root.findViewById(R.id.debug_prompt_keep);
         int span = bottom;
-        if (keep != null && keep.getVisibility() == View.VISIBLE && keep.getHeight() > 0 && keep.getParent() != panel && !isInside(keep, panel)) {
+        if (keep != null && keep.getVisibility() == View.VISIBLE && keep.getHeight() > 0
+                && isInside(keep, sv) && !isInside(keep, panel)) {
             int ky = 0;
             for (View v = keep; v != null && v != sv.getChildAt(0); v = v.getParent() instanceof View p ? p : null) ky += v.getTop();
             span = Math.max(span, ky + keep.getHeight());
@@ -1646,6 +1659,11 @@ public final class ViewerPresentation {
      * original views with their ids and listeners; Reload forwards to the dock's Reload command and copies its enabled look. Idempotent.
      */
     public static void syncInspectorBar(View root) {
+        final var compact = InspectorWorkspace.find(root);
+        if (compact != null) {
+            compact.render();
+            return;
+        }
         final boolean nym = root.findViewById(R.id.nym_debug_commands) != null;
         for (int[] item : new int[][] {{R.id.action_step, R.string.viewer_step_description}, {R.id.action_drop, R.string.viewer_drop_description},
                 {R.id.action_run, R.string.viewer_run_description}, {R.id.debug_prompt_step, R.string.viewer_step_description},
@@ -1820,9 +1838,8 @@ public final class ViewerPresentation {
         }
         if (summary == null) return;
         final boolean inspecting = shown(root, R.id.advanced_layout), dense = dense(root.getContext());
+        if (PrivateViewerStatusStrip.find(root) != null) return;
         if (!zorro(root)) {
-            // Clear's request pill lives in the Inspector header and opens the Requests section (B DESIGN: the "N requests" pill). A short screen at
-            // large text keeps the count beside the Inspect icon only: the pill would squeeze the pane's title there.
             setVisible(summary, inspecting && !dense);
             if (summary.getTag(R.id.viewer_requests_summary) == null) {
                 summary.setTag(R.id.viewer_requests_summary, Boolean.TRUE);
@@ -1833,9 +1850,7 @@ public final class ViewerPresentation {
             }
             return;
         }
-        // Zorro: "N requests" is the last item of the masthead status line (E template). It yields its row, never its number: on a short screen
-        // and, while the Inspector is open, at the largest text (where that row would push the debugger commands out of the first frame) the
-        // count stays on the Inspect disc and in Inspect's spoken name. Import mode hides it permanently (showImportMode owns that).
+        // The masthead count can yield to the dock wherever the dock is still shown.
         final View sep = root.findViewById(R.id.viewer_sep3);
         final boolean beforeI2pLoad = shown(root, R.id.i2p_controls_container) && !shown(root, R.id.viewer_task_bar_wrap);
         final boolean squeeze = beforeI2pLoad || dense
@@ -1854,6 +1869,12 @@ public final class ViewerPresentation {
 
     /** Selects an Inspector section and scrolls to it (the same movement as tapping its button); a section already selected is scrolled to again. */
     static void openInspectorSection(View root, int sectionButton) {
+        final var compact = InspectorWorkspace.find(root);
+        if (compact != null) {
+            if (sectionButton != R.id.inspector_section_debugger)
+                compact.log.open(sectionButton == R.id.inspector_section_console ? InspectorLog.CONSOLE : InspectorLog.REQUESTS);
+            return;
+        }
         if (root.findViewById(R.id.inspector_sections) instanceof com.google.android.material.button.MaterialButtonToggleGroup group) {
             if (group.getCheckedButtonId() == sectionButton) jumpToInspectorSection(root, sectionButton);
             else group.check(sectionButton);
@@ -2188,7 +2209,9 @@ public final class ViewerPresentation {
      * the others numbered. Observation only; the rows hold text, never a Pause, and no row is a command.
      */
     public static void showQueue(View root, java.util.List<String> labels) {
-        if (!(root.findViewById(R.id.debug_queue) instanceof LinearLayout box)) return;
+        final var compact = InspectorWorkspace.find(root);
+        final LinearLayout box = compact == null ? root.findViewById(R.id.debug_queue) : compact.log.queue;
+        if (box == null) return;
         final Context c = root.getContext();
         final boolean zorro = zorro(root);
         final float density = c.getResources().getDisplayMetrics().density;

@@ -286,8 +286,8 @@ public class TorStartupTest {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 previousIntercepted.set(interceptedRequests(activity));
                 showDebuggerControls(activity).setChecked(true);
-                final View reload = activity.findViewById(R.id.action_reload);
-                assertTrue("Reload is visible after Advanced", reload.isShown());
+                final View reload = activity.findViewById(R.id.action_reload_command);
+                assertTrue("Reload is visible in Inspect", reload.isShown());
                 assertTrue("The completed document enables Reload", reload.isEnabled());
                 assertTrue("Visible Reload dispatches its actual action", reload.performClick());
             });

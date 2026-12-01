@@ -83,7 +83,8 @@ final class NymViewerStatusStrip {
         addPageNotice(noticeColumn);
 
         final var header = (LinearLayout) root.findViewById(R.id.viewer_top);
-        header.addView(scroll, 1, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+        final var controls = new ViewerStatusScrollControls(scroll, row, zorro, ink);
+        header.addView(controls.view(), 1, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
     }
 
     static NymViewerStatusStrip find(View root) {

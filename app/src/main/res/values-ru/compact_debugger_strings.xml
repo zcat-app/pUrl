@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_strip_scroll_left">Прокрутить состояния влево</string>
+    <string name="viewer_strip_scroll_right">Прокрутить состояния вправо</string>
+    <string name="tor_privacy_dismiss">Скрыть предупреждение о DNS</string>
+    <string name="debugger_page_controls">Управление страницей</string>
+    <string name="ux_viewer_inspector_view">Раздел</string>
+    <string name="ux_viewer_queue_view">Очередь</string>
+    <string name="ux_viewer_console_view">Консоль</string>
+    <string name="ux_viewer_requests_view">Запросы</string>
+    <string name="ux_viewer_queue_count">Запросы на паузе: %1$d</string>
+    <string name="ux_viewer_queue_empty">Нет запросов на паузе.</string>
+    <string name="ux_viewer_time_info">Лимиты времени</string>
+    <string name="ux_debugger_help">Справка по отладчику</string>
+    <string name="ux_debugger_wait">Продолжить ожидание этого запроса или ответа на паузе</string>
+    <string name="ux_debugger_reload">Перезагрузить страницу и отменить все запросы и ответы на паузе</string>
+    <string name="debugger_heading">Отладка</string>
+    <string name="debugger_enabled">Включена</string>
+    <string name="debugger_disabled">Выключена</string>
+    <string name="debugger_pending">Пауза · Не отправлен</string>
+    <string name="debugger_sent">Отправлен · Отмена не отзовёт запрос</string>
+    <string name="debugger_warning">Сетевые предупреждения</string>
+    <string name="debugger_log">Журнал</string>
+    <string name="debugger_collapse">Свернуть отладку</string>
+    <string name="debugger_js_on">JS включён</string>
+    <string name="debugger_js_off">JS выключен</string>
+    <plurals name="debugger_events">
+        <item quantity="one">%1$d событие</item>
+        <item quantity="few">%1$d события</item>
+        <item quantity="many">%1$d событий</item>
+        <item quantity="other">%1$d события</item>
+    </plurals>
+</resources>

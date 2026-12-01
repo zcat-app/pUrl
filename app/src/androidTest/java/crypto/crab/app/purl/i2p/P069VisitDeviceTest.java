@@ -145,7 +145,7 @@ public final class P069VisitDeviceTest {
                 I2pBrowsingDeviceTest.await(viewer, activity ->
                         !activity.<android.widget.CompoundButton>findViewById(R.id.enable_debug_switch).isChecked(),
                         10000, "physical touch disables Inspect again");
-                touchI2p(viewer, R.id.viewer_details_close, false, true);
+                touchI2p(viewer, R.id.debugger_heading, false, true);
                 touchI2p(viewer, R.id.i2p_connection_options, false, true);
                 touchI2p(viewer, R.id.i2p_connection_facts, true, true);
                 BoundedActivityAction.onActivity(viewer, activity -> {
@@ -516,7 +516,7 @@ public final class P069VisitDeviceTest {
                     assertTrue(control(automation, appId(R.id.i2p_connection_inspect))
                             .performAction(AccessibilityNodeInfo.ACTION_CLICK));
                     assertNotNull(control(automation, appId(R.id.enable_debug_switch)));
-                    assertTrue(control(automation, appId(R.id.viewer_details_close))
+                    assertTrue(control(automation, appId(R.id.debugger_heading))
                             .performAction(AccessibilityNodeInfo.ACTION_CLICK));
                     await(() -> {
                         final var active = automation.getRootInActiveWindow();

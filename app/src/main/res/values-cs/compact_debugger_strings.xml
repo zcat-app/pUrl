@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_strip_scroll_left">Posunout stavy doleva</string>
+    <string name="viewer_strip_scroll_right">Posunout stavy doprava</string>
+    <string name="tor_privacy_dismiss">Skrýt upozornění na DNS</string>
+    <string name="debugger_page_controls">Ovládání stránky</string>
+    <string name="ux_viewer_inspector_view">Zobrazení</string>
+    <string name="ux_viewer_queue_view">Fronta</string>
+    <string name="ux_viewer_console_view">Konzole</string>
+    <string name="ux_viewer_requests_view">Požadavky</string>
+    <string name="ux_viewer_queue_count">Pozastavené požadavky: %1$d</string>
+    <string name="ux_viewer_queue_empty">Žádné pozastavené požadavky.</string>
+    <string name="ux_viewer_time_info">Časové limity</string>
+    <string name="ux_debugger_help">Nápověda k ladění</string>
+    <string name="ux_debugger_wait">Čekat dál na tento pozastavený požadavek nebo odpověď</string>
+    <string name="ux_debugger_reload">Znovu načíst stránku a zrušit všechny pozastavené požadavky a odpovědi</string>
+    <string name="debugger_heading">Ladění</string>
+    <string name="debugger_enabled">Zapnuto</string>
+    <string name="debugger_disabled">Vypnuto</string>
+    <string name="debugger_pending">Čeká · Neodesláno</string>
+    <string name="debugger_sent">Odesláno · Zahození požadavek nevrátí</string>
+    <string name="debugger_warning">Síťová upozornění</string>
+    <string name="debugger_log">Záznam</string>
+    <string name="debugger_collapse">Sbalit ladění</string>
+    <string name="debugger_js_on">JS zapnutý</string>
+    <string name="debugger_js_off">JS vypnutý</string>
+    <plurals name="debugger_events">
+        <item quantity="one">%1$d událost</item>
+        <item quantity="few">%1$d události</item>
+        <item quantity="many">%1$d události</item>
+        <item quantity="other">%1$d událostí</item>
+    </plurals>
+</resources>

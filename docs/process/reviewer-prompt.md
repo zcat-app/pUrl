@@ -57,6 +57,17 @@ what ran without suggesting the verdict.
 > the correction. Reuse prior review evidence for paths with matching hashes when
 > the correction leaves that evidence applicable.
 >
+> When a UI control moves, changes identity, or becomes hidden, inventory
+> every test caller of the former and replacement controls, including tests
+> outside the diff and isolated suites. If setup fails before a changed
+> control is reached, trace the downstream assertions and name the focused
+> check still needed to verify them.
+>
+> When an assertion is replaced, identify the behavior it used to verify
+> and the current assertion or run that preserves that coverage. Check an
+> edge case where a narrower assertion could pass while the original
+> behavior fails.
+>
 > Every blocking finding must cite reachable file:line evidence, explain the wrong
 > behavior and expected behavior, and name a repeatable check. Test your own finding
 > against plausible guards or counterexamples before reporting it. Passing a build

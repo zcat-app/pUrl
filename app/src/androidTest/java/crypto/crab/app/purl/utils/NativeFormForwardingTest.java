@@ -9,6 +9,7 @@ import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.Assert.*;
 
 import android.content.Context;
@@ -164,7 +165,7 @@ public class NativeFormForwardingTest {
     @Test public void defaultAndDeclinedConsentReturnBlockedResponseWithoutSendingPost() throws Exception {
         try (final var scenario = launch("/form")) {
             scenario.onActivity(activity -> assertFalse(web(activity).getSettings().getJavaScriptEnabled()));
-            assertVisible(scenario, "native_forms_notice");
+            verifyConsentChoiceOffered();
             tapForm(scenario, false);
             assertTrue(scenario.client().postCompleted.await(5, TimeUnit.SECONDS));
             assertFalse("Default path must return a blocking response", scenario.client().nativePost.get());
@@ -202,12 +203,18 @@ public class NativeFormForwardingTest {
     @Test public void scriptAlternativeExplainsChoiceAndEnablesOnlyThisViewerWithoutReplay() throws Exception {
         try (final var scenario = launch("/form")) {
             final int before = fixture.receipts().size();
-            onView(withId(R.id.native_forms_help)).perform(scrollTo(), click());
-            onView(withText(R.string.native_forms_javascript_explanation)).inRoot(isDialog()).check(matches(isDisplayed()));
+            openPageControls();
+            choosePageControl(R.string.native_forms_javascript);
+            onView(withId(R.id.consent_details)).inRoot(isDialog()).perform(click());
+            onView(withId(android.R.id.message)).inRoot(isDialog()).check(matches(
+                    withText(containsString(context.getString(R.string.native_forms_javascript_explanation)))));
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click());
             scenario.onActivity(activity -> assertFalse(web(activity).getSettings().getJavaScriptEnabled()));
-            onView(withId(R.id.native_forms_javascript)).perform(scrollTo(), click());
-            onView(withText(R.string.native_forms_javascript_explanation)).inRoot(isDialog()).check(matches(isDisplayed()));
+            assertEquals("Reading the explanation must not load or submit", before, fixture.receipts().size());
+            openPageControls();
+            choosePageControl(R.string.native_forms_javascript);
+            onView(withId(R.id.consent_details)).inRoot(isDialog()).check(matches(isDisplayed()));
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
             scenario.onActivity(activity -> assertTrue(web(activity).getSettings().getJavaScriptEnabled()));
             assertFalse("Viewer choice must not change the global script preference", SharedPreferencesUtils.isAppUseJavascript(context));
@@ -452,7 +459,7 @@ public class NativeFormForwardingTest {
             scenario.scenario.moveToState(Lifecycle.State.CREATED);
             scenario.scenario.moveToState(Lifecycle.State.RESUMED);
             assertNoDialog();
-            assertVisible(scenario, "native_forms_enable");
+            assertVisible(scenario, "native_forms_notice");
             scenario.scenario.recreate();
             assertNoDialog();
             scenario.onActivity(activity -> {
@@ -477,7 +484,6 @@ public class NativeFormForwardingTest {
             assertEquals(0, adapterPosts.get());
         }
         try (final var nextViewer = launch("/form")) {
-            assertVisible(nextViewer, "native_forms_enable");
             requestConsent(nextViewer);
             onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click());
         }
@@ -535,7 +541,7 @@ public class NativeFormForwardingTest {
             assertEquals(0, count("GET", "/destination"));
         }
         try (final var nextViewer = launch("/form")) {
-            assertVisible(nextViewer, "native_forms_enable");
+            verifyConsentChoiceOffered();
             assertEquals("A new viewer cannot inherit or replay old native work", 0, count("POST", "/post"));
         }
     }
@@ -1296,16 +1302,52 @@ public class NativeFormForwardingTest {
         assertTrue("Missing candidate UI resource: " + name, result != 0);
         return result;
     }
+    private static void openPageControls() {
+        onView(withId(R.id.private_viewer_scripts_status)).perform(click());
+        onView(withText(R.string.debugger_page_controls)).inRoot(isDialog()).check(matches(isDisplayed()));
+    }
+
+    private static void choosePageControl(int label) {
+        onView(withText(label)).inRoot(isDialog()).perform(scrollTo(), click());
+    }
+
+    private static void verifyConsentChoiceOffered() {
+        openPageControls();
+        onView(withText(R.string.native_forms_enable)).inRoot(isDialog()).check(matches(isDisplayed()));
+        onView(withId(R.id.debugger_dialog_close)).inRoot(isDialog()).perform(click());
+    }
+
     private void requestConsent(final NativeScenario scenario) {
-        onView(withId(id("native_forms_enable"))).perform(scrollTo());
+        final var inline = new AtomicBoolean();
         scenario.onActivity(activity -> {
             assertEquals(false, readField(activity, "nativeFormsConsent"));
             assertFalse(web(activity).getSettings().getJavaScriptEnabled());
-            final var button = activity.findViewById(R.id.native_forms_enable);
-            assertTrue(button.isShown()); assertTrue(button.isEnabled());
-            assertTrue(button.performClick());
+        });
+        await(scenario, activity -> {
+            final TextView page = activity.findViewById(R.id.private_viewer_page_status);
+            if (page == null || !activity.getString(R.string.nym_viewer_page_loaded).contentEquals(page.getText())) return false;
+            inline.set(activity.findViewById(R.id.native_forms_actions).isShown());
+            return true;
+        }, "Loaded viewer has its Forms controls");
+        if (inline.get()) {
+            await(scenario, activity -> {
+                final View button = activity.findViewById(R.id.native_forms_enable);
+                if (!button.isShown() || !button.isEnabled() || button.getHeight() == 0) return false;
+                final var visible = new Rect();
+                button.requestRectangleOnScreen(new Rect(0, 0, button.getWidth(), button.getHeight()), true);
+                return button.getGlobalVisibleRect(visible) && visible.width() == button.getWidth()
+                        && visible.height() == button.getHeight();
+            }, "Inline Tor Forms consent action is fully visible");
+            onView(withId(R.id.native_forms_enable)).perform(click());
+        } else {
+            await(scenario, activity -> !activity.findViewById(R.id.native_forms_actions).isShown(),
+                    "Loaded viewer offers compact Page controls");
+            openPageControls();
+            choosePageControl(R.string.native_forms_enable);
+        }
+        scenario.onActivity(activity -> {
             final var dialog = (androidx.appcompat.app.AlertDialog) readField(activity, "nativeFormsDialog");
-            assertNotNull("The actual button must open its confirmation", dialog);
+            assertNotNull("The visible Forms action must open its confirmation", dialog);
             assertTrue(dialog.isShowing());
         });
         onView(androidx.test.espresso.matcher.ViewMatchers.withContentDescription(text("native_forms_warning"))).inRoot(isDialog()).check(matches(isDisplayed()));

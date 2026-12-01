@@ -1409,6 +1409,20 @@ New screens participate in the existing locale handling.
    routing policy and does not alter the scripts-off forms notice or the adjacent
    Enable JavaScript option.
 
+   *Approved debugger clarification (user, 2026-11-13).* While the compact
+   debugger is open on a visible Tor page, both skins may present the warning
+   through a persistent, accessible caution button marked “!”. It opens the
+   complete unchanged localized warning in a protected dialog with a reachable
+   Close action. Its accessible name identifies the network warning. The
+   ordinary viewer warning presentation resumes when the debugger closes,
+   subject to the per-visit dismissal exception below.
+
+   *Approved Tor dismissal exception (user, 2026-11-30).* The user may dismiss the
+   standing DNS-hint banner for the current Tor visit, including recreation of the
+   same viewer. Network details continues to draw the complete unchanged
+   localized warning after dismissal. A new Tor visit shows the banner under the
+   existing visibility conditions.
+
 ## Privacy boundaries and verification
 
 Relevant inputs include externally supplied URLs and intents, remote pages and

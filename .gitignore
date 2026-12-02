@@ -1,9 +1,9 @@
 # Build output
 .gradle
-/build
+build/
 /captures
-.externalNativeBuild
-.cxx
+.externalNativeBuild/
+.cxx/
 __pycache__/
 
 # IDE
@@ -18,8 +18,18 @@ local.properties
 purlKeystore.jks
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.key
+*.pem
 keystore.properties
 signing.properties
+
+# Local secrets and environment files - never commit
+.env
+.env.*
+id_rsa
+id_ed25519
 
 # Packaged artifacts
 *.apk
@@ -30,7 +40,7 @@ signing.properties
 /screens/
 
 # Local analysis and working notes
-/.scratch/
+.scratch/
 
 # Optional I2P binary-maintenance outputs
 /tools/i2p-relocation/build/

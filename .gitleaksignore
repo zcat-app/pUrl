@@ -1,0 +1,49 @@
+# Known false positives, reviewed 2026-12-02 before the first push of this
+# repository. Every entry is a `generic-api-key` hit on something that is not
+# a credential: a Cargo dependency named libcrux-secrets, SHA-256 digests of
+# source files whose names contain key/token, published SPAKE2 interop vectors
+# in the third-party gospake2 README, prose ("challenge credentials",
+# "API26, simulated"), and the labelled synthetic fixture key for
+# a.purl.invalid in RedirectAdmissionWireTest (audited in P-043).
+# Format: path:rule:line. Remove an entry if the file's nature changes.
+app/src/main/nym/Cargo.lock:generic-api-key:3268
+app/src/main/nym/Cargo.lock:generic-api-key:3282
+app/src/test/java/crypto/crab/app/purl/utils/RedirectAdmissionWireTest.java:generic-api-key:709
+docs/plan/tickets/P-046-embedded-i2p-feasibility.md:generic-api-key:2202
+docs/verification/P-036-device-compatibility.md:generic-api-key:10
+docs/verification/P-054/final-production-source-hashes.json:generic-api-key:388
+docs/verification/P-054/final-production-source-hashes.json:generic-api-key:389
+docs/verification/P-054/final-production-source-hashes.json:generic-api-key:556
+docs/verification/P-056/approved-production-source-hashes.json:generic-api-key:43
+docs/verification/P-056/approved-production-source-hashes.json:generic-api-key:180
+docs/verification/P-056/approved-production-source-hashes.json:generic-api-key:289
+liveDeliveryNative/src/main/assets/purl-live-delivery-notices/salsa.debian.org/vasudev/gospake2/README.md:generic-api-key:91
+liveDeliveryNative/src/main/assets/purl-live-delivery-notices/salsa.debian.org/vasudev/gospake2/README.md:generic-api-key:92
+liveDeliveryNative/src/main/assets/purl-live-delivery-notices/salsa.debian.org/vasudev/gospake2/README.md:generic-api-key:98
+liveDeliveryNative/src/main/assets/purl-live-delivery-notices/salsa.debian.org/vasudev/gospake2/README.md:generic-api-key:99
+liveDeliveryNative/src/main/assets/purl-live-delivery-notices/salsa.debian.org/vasudev/gospake2/README.md:generic-api-key:105
+liveDeliveryNative/src/main/assets/purl-live-delivery-notices/salsa.debian.org/vasudev/gospake2/README.md:generic-api-key:106
+liveDeliveryNative/src/main/assets/purl-live-delivery-notices/salsa.debian.org/vasudev/gospake2/README.md:generic-api-key:112
+liveDeliveryNative/src/main/assets/purl-live-delivery-notices/salsa.debian.org/vasudev/gospake2/README.md:generic-api-key:113
+liveDeliveryNative/src/main/go/vendor/salsa.debian.org/vasudev/gospake2/README.md:generic-api-key:91
+liveDeliveryNative/src/main/go/vendor/salsa.debian.org/vasudev/gospake2/README.md:generic-api-key:92
+liveDeliveryNative/src/main/go/vendor/salsa.debian.org/vasudev/gospake2/README.md:generic-api-key:98
+liveDeliveryNative/src/main/go/vendor/salsa.debian.org/vasudev/gospake2/README.md:generic-api-key:99
+liveDeliveryNative/src/main/go/vendor/salsa.debian.org/vasudev/gospake2/README.md:generic-api-key:105
+liveDeliveryNative/src/main/go/vendor/salsa.debian.org/vasudev/gospake2/README.md:generic-api-key:106
+liveDeliveryNative/src/main/go/vendor/salsa.debian.org/vasudev/gospake2/README.md:generic-api-key:112
+liveDeliveryNative/src/main/go/vendor/salsa.debian.org/vasudev/gospake2/README.md:generic-api-key:113
+liveDeliveryNative/tools/production-baseline-provenance.json:generic-api-key:32
+liveDeliveryNative/tools/production-baseline-provenance.json:generic-api-key:66
+liveDeliveryNative/tools/source-inputs.json:generic-api-key:83
+liveDeliveryNative/tools/source-inputs.json:generic-api-key:122
+liveDeliveryNative/tools/source-inputs.json:generic-api-key:259
+liveDeliveryNative/tools/source-inputs.json:generic-api-key:427
+tools/nym-prototype/native/Cargo.lock:generic-api-key:3216
+tools/nym-prototype/native/Cargo.lock:generic-api-key:3230
+vendor/i2p/provenance/class-name-map.json:generic-api-key:18
+vendor/i2p/provenance/source-original-manifest.json:generic-api-key:19
+vendor/i2p/provenance/source-original-manifest.json:generic-api-key:20
+vendor/i2p/provenance/source-original-manifest.json:generic-api-key:36
+vendor/i2p/provenance/source-original-manifest.json:generic-api-key:49
+vendor/i2p/provenance/source-original-manifest.json:generic-api-key:51

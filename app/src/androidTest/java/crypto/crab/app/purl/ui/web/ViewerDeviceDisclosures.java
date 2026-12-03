@@ -42,7 +42,13 @@ public final class ViewerDeviceDisclosures {
             inspection.requestRectangleOnScreen(new Rect(0, 0, inspection.getWidth(), inspection.getHeight()), true);
             return inspection.getGlobalVisibleRect(new Rect());
         }, "Request inspection heading is reachable in Network details");
-        onActivity.accept(activity -> assertTrue(activity.findViewById(R.id.viewer_details_request_inspection).performClick()));
+        onActivity.accept(activity -> {
+            final View inspection = activity.findViewById(R.id.viewer_details_request_inspection);
+            if (activity.getText(R.string.design_disclosure_collapsed).equals(inspection.getStateDescription())) {
+                assertTrue(inspection.performClick());
+            }
+            assertEquals(activity.getText(R.string.design_disclosure_expanded), inspection.getStateDescription());
+        });
         await(onActivity, activity -> {
             final String expected = activity.getString(R.string.tor_javascript_unavailable);
             final var matches = new ArrayList<View>();

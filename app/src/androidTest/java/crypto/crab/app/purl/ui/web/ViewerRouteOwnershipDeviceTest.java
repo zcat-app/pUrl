@@ -690,16 +690,15 @@ public class ViewerRouteOwnershipDeviceTest {
                 final var pane = new android.graphics.Rect();
                 assertTrue(scroll.getGlobalVisibleRect(pane));
                 assertFalse("The Details pane leaves the warning tap target exposed", pane.contains(tapTarget.centerX(), tapTarget.centerY()));
+                assertTrue("The fixed warning row fits both lines", banner.getLayout().getHeight()
+                        <= banner.getHeight() - banner.getTotalPaddingTop() - banner.getTotalPaddingBottom());
             });
             tapTorWarning(automation, tapTarget);
-            await(() -> read(viewer, a -> {
-                final android.widget.ScrollView scroll = a.findViewById(R.id.viewer_details_scroll);
-                final TextView full = a.findViewById(R.id.viewer_privacy_full);
-                assertTrue("Details stays open throughout reveal", scroll.isShown());
-                assertEquals(a.getString(R.string.tor_network_privacy_limits), full.getText().toString());
-                return scroll.getScrollY() < initialScroll.get() && full.getGlobalVisibleRect(new android.graphics.Rect());
-            }), "Banner action automatically reveals the full warning in the existing pane");
+            await(() -> read(viewer, a -> torWarningStartVisible(a, initialScroll.get())),
+                    "Banner action automatically reveals the first line of the full warning in the existing pane");
             if (capture) captureTorWide(automation, imagePrefix + "-details");
+            assertTrue("The full DNS warning stays in view after layout settles",
+                    read(viewer, a -> torWarningStartVisible(a, initialScroll.get())));
             assertEquals("Reveal never loads another page", requests, count("/one"));
             closeScenario(viewer);
             await(() -> onMainRead(() -> coordinator.availability() == NativeFormProxyCoordinator.Availability.IDLE),
@@ -712,7 +711,22 @@ public class ViewerRouteOwnershipDeviceTest {
         }
     }
 
+    private static boolean torWarningStartVisible(WebActivity activity, int priorScroll) {
+        final android.widget.ScrollView scroll = activity.findViewById(R.id.viewer_details_scroll);
+        final TextView full = activity.findViewById(R.id.viewer_privacy_full);
+        assertTrue("Details stays open throughout reveal", scroll.isShown());
+        assertEquals(activity.getString(R.string.tor_network_privacy_limits), full.getText().toString());
+        final var bounds = new android.graphics.Rect();
+        final var origin = new android.graphics.Point();
+        final var layout = full.getLayout();
+        if (scroll.getScrollY() >= priorScroll || layout == null || !full.getGlobalVisibleRect(bounds, origin)) return false;
+        final int textTop = origin.y + full.getTotalPaddingTop();
+        return textTop >= bounds.top - 1 && textTop + layout.getLineBottom(0) <= bounds.bottom + 1;
+    }
+
     private void captureTorWide(android.app.UiAutomation automation, String name) throws Exception {
+        // The layout assertions run before SurfaceFlinger publishes the composed frame.
+        SystemClock.sleep(350);
         final var screen = automation.takeScreenshot();
         assertNotNull("Capture the actual viewer", screen);
         try (final var output = context.openFileOutput(name + ".png", Context.MODE_PRIVATE)) {

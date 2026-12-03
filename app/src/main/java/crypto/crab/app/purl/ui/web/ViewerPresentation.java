@@ -340,7 +340,8 @@ public final class ViewerPresentation {
         if (!(root.findViewById(R.id.tor_privacy_notice) instanceof TextView notice)) return;
         final Context c = root.getContext();
         final String fullText = c.getString(full);
-        changed(notice, c.getString(lead));
+        if (notice instanceof TorWarningLead torLead) torLead.setLead(c.getText(lead));
+        else changed(notice, c.getString(lead));
         if (!fullText.contentEquals(notice.getContentDescription() == null ? "" : notice.getContentDescription())) notice.setContentDescription(fullText);
         changed(root.findViewById(R.id.viewer_privacy_full), fullText);
         if (c.getResources().getConfiguration().fontScale >= 1.3f) {
@@ -351,8 +352,10 @@ public final class ViewerPresentation {
         notice.setMinHeight(Math.round(48 * c.getResources().getDisplayMetrics().density));
         notice.setGravity(android.view.Gravity.CENTER_VERTICAL);
         // A long localized word breaks at a syllable with a hyphen (like the dock and inspector), and lines fill the width instead of balancing short.
-        notice.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
-        notice.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_HIGH_QUALITY);
+        if (!(notice instanceof TorWarningLead torLead) || !torLead.isCompact()) {
+            notice.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
+            notice.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_HIGH_QUALITY);
+        }
         final Drawable[] now = notice.getCompoundDrawablesRelative();
         if (now[2] == null) {
             final Drawable chevron = c.getDrawable(zorro(root) ? R.drawable.e_ic_chevron_right : R.drawable.b_ic_chevron_right_s);
@@ -363,9 +366,27 @@ public final class ViewerPresentation {
         notice.setFocusable(toggle != null);
         if (toggle != null && notice.getTag(R.id.tor_privacy_notice) == null) {
             notice.setTag(R.id.tor_privacy_notice, Boolean.TRUE);
-            notice.setOnClickListener(v -> toggle.performClick());
+            notice.setOnClickListener(v -> {
+                toggle.performClick();
+                if (notice instanceof TorWarningLead torLead && torLead.isCompact())
+                    revealPrivacyWarning(root);
+            });
         }
         syncPrivacyDetails(root);
+    }
+
+    private static void revealPrivacyWarning(View root) {
+        if (!shown(root, R.id.viewer_network_details)
+                || !(root.findViewById(R.id.viewer_details_scroll) instanceof android.widget.ScrollView scroll)) return;
+        final View warning = root.findViewById(R.id.viewer_privacy_full);
+        if (warning == null) return;
+        androidx.core.view.OneShotPreDrawListener.add(scroll, () -> {
+            if (!shown(root, R.id.viewer_network_details) || !warning.isShown()) return;
+            final var position = new android.graphics.Rect();
+            warning.getDrawingRect(position);
+            scroll.offsetDescendantRectToMyCoords(warning, position);
+            scroll.scrollTo(0, Math.max(0, position.top));
+        });
     }
 
     /** The complete warning stays available in Details while the viewer requires the warning. */

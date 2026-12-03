@@ -19,14 +19,15 @@ import crypto.crab.app.purl.ui.web.WebActivity.ViewerRoute;
 
 /** Collapses the loaded viewer's diagnostics while keeping its active disclosures and actions reachable. */
 final class LoadedViewerNotices {
-    private final LinearLayout warnings;
+    private final LinearLayout stage, warnings;
+    private final TorWarningLead torLead;
     private final ShareScrollView scroller;
     private final Notice dns, script, forms, cookies, inspectionFailure;
     private final TextView i2pWarning;
 
     LoadedViewerNotices(View root, ViewerRoute route, Consumer<View> openI2pPrivacy) {
         scroller = root.findViewById(R.id.viewer_notices);
-        final var stage = (LinearLayout) scroller.getParent();
+        stage = (LinearLayout) scroller.getParent();
         warnings = new LinearLayout(root.getContext());
         warnings.setOrientation(LinearLayout.VERTICAL);
         warnings.setVisibility(GONE);
@@ -34,6 +35,7 @@ final class LoadedViewerNotices {
                 new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 
         final View banner = root.findViewById(R.id.tor_privacy_banner);
+        torLead = route == ViewerRoute.TOR ? root.findViewById(R.id.tor_privacy_notice) : null;
         dns = new Notice(route != ViewerRoute.TOR ? null
                 : banner != null ? banner : root.findViewById(R.id.tor_privacy_notice));
         script = new Notice(root.findViewById(R.id.tor_javascript_panel));
@@ -44,6 +46,7 @@ final class LoadedViewerNotices {
     }
 
     void update(boolean collapsed, boolean scriptDisclosure, boolean formsDisclosure) {
+        if (torLead != null) torLead.setLoadedStageHeight(collapsed ? stage.getHeight() : 0);
         dns.place(collapsed);
         script.place(collapsed && scriptDisclosure);
         forms.place(collapsed && formsDisclosure);

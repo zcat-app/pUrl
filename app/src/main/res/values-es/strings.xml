@@ -400,6 +400,7 @@
     <string name="load_page">Cargar</string>
     <string name="tor_network_privacy_limits">Advertencia de DNS: las sugerencias de la página pueden usar el resolvedor de Android fuera de Tor, incluso con JavaScript desactivado. Una VPN externa puede proteger el DNS; pURL no ha verificado esta sesión. No se ha verificado la ruta de las consultas de Navegación segura.</string>
     <string name="tor_network_privacy_lead">Advertencia de DNS: las sugerencias de la página pueden usar el resolvedor de Android fuera de Tor, incluso con JavaScript desactivado.</string>
+    <string name="tor_network_privacy_compact">El DNS puede salir de Tor si las sugerencias de la página usan el resolvedor de Android, incluso con JavaScript desactivado.</string>
     <string name="tor_javascript_warning_title">JavaScript con Tor</string>
     <string name="tor_javascript_warning">Con JavaScript activado, algunas conexiones de la página pueden eludir Tor y revelar tu dirección IP. Recomendamos mantener JavaScript desactivado. Activarlo puede ayudar a que los sitios funcionen, pero reduce la protección. Desactivar JavaScript no garantiza el anonimato. Esta elección solo se aplica a este visor.</string>
     <string name="tor_javascript_choose_off">Desactivar</string>

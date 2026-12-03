@@ -1423,6 +1423,13 @@ New screens participate in the existing locale handling.
    localized warning after dismissal. A new Tor visit shows the banner under the
    existing visibility conditions.
 
+   *Approved compact Tor exception (user, 2026-12-03).* When the standing
+   Tor DNS-hint lead would crowd out a loaded webpage, the banner may show a
+   shorter localized lead on at most two lines, with an ellipsis at a word
+   boundary. Tapping the warning brings the complete unchanged warning into
+   view in Network details. The full warning remains its accessibility
+   description, and Dismiss retains the current-visit behavior above.
+
 ## Privacy boundaries and verification
 
 Relevant inputs include externally supplied URLs and intents, remote pages and

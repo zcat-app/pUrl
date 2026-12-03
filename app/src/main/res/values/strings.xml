@@ -405,6 +405,7 @@
     <string name="load_page">Load</string>
     <string name="tor_network_privacy_limits">DNS warning: page hints can use Android’s resolver outside Tor, even with JavaScript off. An external VPN may protect DNS; pURL has not verified this session. Safe Browsing lookup routing is unverified.</string>
     <string name="tor_network_privacy_lead">DNS warning: page hints can use Android’s resolver outside Tor, even with JavaScript off.</string>
+    <string name="tor_network_privacy_compact">DNS can leave Tor when page hints use Android’s resolver, even with JavaScript off.</string>
     <string name="tor_javascript_warning_title">JavaScript with Tor</string>
     <string name="tor_javascript_warning">Some page connections can bypass Tor and reveal your IP address when JavaScript is enabled. We recommend leaving JavaScript disabled. Enabling it may help sites work, but reduces protection. JavaScript off does not guarantee anonymity. This choice applies only to this viewer.</string>
     <string name="tor_javascript_choose_off">Disable</string>

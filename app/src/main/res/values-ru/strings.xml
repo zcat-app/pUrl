@@ -401,6 +401,7 @@ sear
     <string name="load_page">Загрузить</string>
     <string name="tor_network_privacy_limits">Предупреждение о DNS: подсказки страницы могут использовать резолвер Android вне Tor даже при выключенном JavaScript. Внешний VPN может защитить DNS; pURL не проверял эту сессию. Маршрут запросов Безопасного просмотра не проверен.</string>
     <string name="tor_network_privacy_lead">Предупреждение о DNS: подсказки страницы могут использовать резолвер Android вне Tor даже при выключенном JavaScript.</string>
+    <string name="tor_network_privacy_compact">DNS может идти вне Tor, если подсказки страницы используют резолвер Android, даже при выключенном JavaScript.</string>
     <string name="tor_javascript_warning_title">JavaScript с Tor</string>
     <string name="tor_javascript_warning">Когда JavaScript включён, некоторые соединения страницы могут обходить Tor и раскрывать ваш IP-адрес. Рекомендуем оставить JavaScript выключенным. Включение может улучшить работу сайтов, но снижает защиту. Выключение JavaScript не гарантирует анонимность. Выбор действует только в этом окне просмотра.</string>
     <string name="tor_javascript_choose_off">Выключить</string>

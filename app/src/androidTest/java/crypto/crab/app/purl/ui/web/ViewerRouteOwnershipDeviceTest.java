@@ -577,11 +577,20 @@ public class ViewerRouteOwnershipDeviceTest {
             SharedPreferencesUtils.setAppUseJavascript(context,true); final int beforeOn=count("/two"); final var enabled=launch(true,"/two");
             await(() -> read(enabled,a -> fieldValue(a,"torJavaScriptDialog")!=null),"Visible actual script decision");
             awaitNativeNotice(enabled);
+            recordTorHandoff(enabled, language, "pending");
             BoundedActivityAction.onActivity(enabled,a -> {
                 assertPrivacyNotice(a,true); final var dialog=(androidx.appcompat.app.AlertDialog)fieldValue(a,"torJavaScriptDialog");
-                assertNotNull(dialog); assertTrue(dialog.isShowing()); dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick();
+                assertNotNull(dialog); assertTrue(dialog.isShowing());
+                final var enable = dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
+                assertTrue("The actual Enable action is shown and enabled", enable.isShown() && enable.isEnabled());
+                assertTrue(enable.performClick());
             });
-            rendered(enabled,"two"); BoundedActivityAction.onActivity(enabled,a -> { assertTrue(web(a).getSettings().getJavaScriptEnabled()); assertPrivacyNotice(a,true); });
+            try {
+                rendered(enabled,"two");
+            } finally {
+                recordTorHandoff(enabled, language, "renderer");
+            }
+            BoundedActivityAction.onActivity(enabled,a -> { assertTrue(web(a).getSettings().getJavaScriptEnabled()); assertPrivacyNotice(a,true); });
             verifyFullPrivacyWarning(enabled);
             assertEquals("Choice completes only original explicit visit",beforeOn+1,count("/two")); closeScenario(enabled);
             await(() -> onMainRead(() -> coordinator.availability()==NativeFormProxyCoordinator.Availability.IDLE),"Localized on owner drains");
@@ -601,6 +610,77 @@ public class ViewerRouteOwnershipDeviceTest {
         SharedPreferencesUtils.setAppUseJavascript(context,false); final var direct=launch(false,"/two"); rendered(direct,"two");
         BoundedActivityAction.onActivity(direct,a -> assertPrivacyNotice(a,false));
         android.util.Log.i("P053PrivacyNotice","completed=en,cs,es,ru;scripts=off,pending,on;direct=hidden");
+    }
+
+    private void recordTorHandoff(ActivityScenario<WebActivity> viewer, String language, String stage) {
+        BoundedActivityAction.onActivity(viewer, a -> {
+            final WebView view = web(a);
+            final var acquired = view == null ? null : lease(view);
+            android.util.Log.i("P053PrivacyNotice", language + "/" + stage
+                    + " title=" + (view == null ? "no renderer" : view.getTitle())
+                    + " progress=" + (view == null ? -1 : view.getProgress())
+                    + " scripts=" + (view != null && view.getSettings().getJavaScriptEnabled())
+                    + " choice=" + fieldValue(a, "torJavaScriptChoice")
+                    + " initial=" + fieldValue(a, "initialNavigationPending")
+                    + " loadRequired=" + fieldValue(a, "needsExplicitLoad")
+                    + " routeFailure=" + fieldValue(a, "displayedRouteFailure")
+                    + " lease=" + (acquired != null && acquired.isCurrent())
+                    + " proxy=" + coordinator.availability()
+                    + " transport=" + tor.controller().snapshot().state
+                    + " gets=" + count("/two"));
+        });
+    }
+
+    @Test public void compactTorWarningRevealsFullTextWhileDetailsAlreadyOpen() throws Exception {
+        assertEquals(36, android.os.Build.VERSION.SDK_INT);
+        assertEquals("36", InstrumentationRegistry.getArguments().getString("purlExpectedSdk"));
+        requireProvider();
+        controlledTor();
+        final var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        assertTrue(automation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90));
+        try {
+            assertTrue(SharedPreferencesUtils.setAppLanguage(context, "cs"));
+            final var viewer = launch(true, "/one");
+            rendered(viewer, "one");
+            await(() -> read(viewer, a -> {
+                final var config = a.getResources().getConfiguration();
+                final TorWarningLead banner = a.findViewById(R.id.tor_privacy_notice);
+                return config.screenWidthDp > config.screenHeightDp && config.fontScale >= 1.99f
+                        && banner.isShown() && banner.isCompact();
+            }), "Loaded Czech compact Tor banner in landscape at 200 percent");
+            final int requests = count("/one");
+            final var initialScroll = new java.util.concurrent.atomic.AtomicInteger();
+            BoundedActivityAction.onActivity(viewer, a -> {
+                final View open = a.findViewById(R.id.viewer_network_details_toggle);
+                assertTrue(open.isShown() && open.performClick());
+            });
+            await(() -> read(viewer, a -> {
+                final android.widget.ScrollView scroll = a.findViewById(R.id.viewer_details_scroll);
+                return scroll.isShown() && scroll.canScrollVertically(1);
+            }), "Real open Details scroll viewport");
+            BoundedActivityAction.onActivity(viewer, a -> {
+                final android.widget.ScrollView scroll = a.findViewById(R.id.viewer_details_scroll);
+                scroll.scrollTo(0, scroll.getChildAt(0).getHeight());
+                initialScroll.set(scroll.getScrollY());
+                final View full = a.findViewById(R.id.viewer_privacy_full);
+                assertTrue("The full warning starts out of view", !full.getGlobalVisibleRect(new android.graphics.Rect()));
+                final TorWarningLead banner = a.findViewById(R.id.tor_privacy_notice);
+                assertEquals(a.getString(R.string.tor_network_privacy_limits), banner.getContentDescription().toString());
+                assertTrue("Compact warning exposes its click action",
+                        banner.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null));
+            });
+            await(() -> read(viewer, a -> {
+                final android.widget.ScrollView scroll = a.findViewById(R.id.viewer_details_scroll);
+                final TextView full = a.findViewById(R.id.viewer_privacy_full);
+                assertTrue("Details stays open throughout reveal", scroll.isShown());
+                assertEquals(a.getString(R.string.tor_network_privacy_limits), full.getText().toString());
+                return scroll.getScrollY() < initialScroll.get() && full.getGlobalVisibleRect(new android.graphics.Rect());
+            }), "Banner action automatically reveals the full warning in the existing pane");
+            assertEquals("Reveal never loads another page", requests, count("/one"));
+            android.util.Log.i("P053PrivacyNotice", "existing wide Details automated reveal completed at 200 percent; no replay");
+        } finally {
+            automation.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE);
+        }
     }
 
     private static boolean brokerStopped(NativeRouteBroker broker) {

@@ -5,7 +5,6 @@ import static android.view.View.VISIBLE;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
-import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -22,7 +21,7 @@ final class NymNetworkPanel {
     private final WebActivity activity;
     private final boolean zorro;
     private final TextView resolver, route, vpn, resolution;
-    private final TextView resolutionHeading;
+    private final TextView resolutionHeading, requestInspection;
 
     NymNetworkPanel(WebActivity activity, LinearLayout panel, boolean zorro) {
         this.activity = activity;
@@ -62,6 +61,15 @@ final class NymNetworkPanel {
         address.setTextIsSelectable(true);
         if (address instanceof ViewerUrlTextView url) url.unbounded();
         page.body().addView(address);
+
+        requestInspection = text(14, false);
+        requestInspection.setVisibility(GONE);
+        panel.addView(requestInspection);
+    }
+
+    void showRequestInspection(CharSequence notice) {
+        if (!android.text.TextUtils.equals(requestInspection.getText(), notice)) requestInspection.setText(notice);
+        ViewerPresentation.setVisible(requestInspection, notice.length() != 0);
     }
 
     void showConnection(String status, String resolverName, String dnsDetails, VpnObservation.Result originalVpn) {
@@ -177,27 +185,4 @@ final class NymNetworkPanel {
 
     private int color(int clear, int comic) { return activity.getColor(zorro ? comic : clear); }
     private int dp(int value) { return Math.round(value * activity.getResources().getDisplayMetrics().density); }
-
-    /** Let a wide fact fall below its label as a whole when the paired line cannot fit. */
-    private static final class ViewerFactRow extends LinearLayout {
-        ViewerFactRow(Context context) { super(context); }
-
-        @Override protected void onMeasure(int widthSpec, int heightSpec) {
-            final var name = (TextView) getChildAt(0);
-            final var value = (TextView) getChildAt(1);
-            final int width = MeasureSpec.getSize(widthSpec) - getPaddingStart() - getPaddingEnd();
-            final int gap = Math.round(8 * getResources().getDisplayMetrics().density);
-            final float nameWidth = android.text.Layout.getDesiredWidth(name.getText(), name.getPaint());
-            final float valueWidth = android.text.Layout.getDesiredWidth(value.getText(), value.getPaint());
-            final boolean stacked = nameWidth + valueWidth + gap > width;
-            if (getOrientation() != (stacked ? VERTICAL : HORIZONTAL)) setOrientation(stacked ? VERTICAL : HORIZONTAL);
-            final var labelParams = (LayoutParams) name.getLayoutParams();
-            labelParams.width = stacked ? MATCH_PARENT : 0;
-            labelParams.weight = stacked ? 0 : 1;
-            final int endPadding = stacked ? 0 : gap;
-            if (name.getPaddingEnd() != endPadding) name.setPaddingRelative(0, 0, endPadding, 0);
-            ((LayoutParams) value.getLayoutParams()).width = stacked ? MATCH_PARENT : WRAP_CONTENT;
-            super.onMeasure(widthSpec, heightSpec);
-        }
-    }
 }

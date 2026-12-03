@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_request_inspection">Request inspection</string>
+    <string name="viewer_i2p_dns_warning_short">DNS hints may leave I2P</string>
+</resources>

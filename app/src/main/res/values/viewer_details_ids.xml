@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="id" name="viewer_details_connection" />
+    <item type="id" name="viewer_details_route_checks" />
+    <item type="id" name="viewer_details_leak_checks" />
+    <item type="id" name="viewer_details_address" />
+    <item type="id" name="viewer_details_request_inspection" />
+    <item type="id" name="viewer_loaded_i2p_warning" />
+</resources>

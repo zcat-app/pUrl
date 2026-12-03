@@ -129,6 +129,7 @@ public class WebActivity extends WebViewExportActivity {
     protected void releaseI2pRendererAfterDestroy(WebView view) { }
     protected void authorizeI2pLoad(String exactUrl) throws IOException { throw new IOException("I2P Load unavailable"); }
     protected void onI2pPageDisplay(boolean navigationStarted) { }
+    protected void onI2pPrivacyDetailsRequested(View anchor) { }
     protected void onI2pScriptControlsChanged() { }
     protected void onI2pScriptDetailsRequested(View anchor) { }
     protected String i2pDetailsText() { return getString(R.string.i2p_visit_details_text); }
@@ -283,6 +284,9 @@ public class WebActivity extends WebViewExportActivity {
     private boolean showDebug;
     private View inspectorOpener;
     private NymViewerLayout nymViewerLayout;
+    private LoadedViewerNotices loadedNotices;
+    private DirectTorNetworkDetails networkDetails;
+    private ViewerNetworkDisplay.Stage networkStage;
     private RequestInspectorWebViewClient webViewClient;
 
     private int requestCounter, responseCounter;
@@ -591,6 +595,7 @@ public class WebActivity extends WebViewExportActivity {
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
                 @Override public void afterTextChanged(android.text.Editable s) {
                     statusRow.setVisibility(s.length() == 0 ? GONE : VISIBLE);
+                    if (networkDetails != null) networkDetails.showDiagnostics(findViewById(R.id.main));
                 }
             });
         }
@@ -620,6 +625,11 @@ public class WebActivity extends WebViewExportActivity {
 
         if (!isImport) {
             if (!isNymViewer()) installPrivateStatusStrip();
+            final View root = findViewById(R.id.main);
+            loadedNotices = new LoadedViewerNotices(root, viewerRoute(), this::onI2pPrivacyDetailsRequested);
+            if (!isNymViewer() && !isI2pViewer()) {
+                networkDetails = new DirectTorNetworkDetails(root, isZorro(this));
+            }
             final var destination = ViewerDestination.classifyUrl(url);
             entryAdmitted = (isNymViewer() ? permitsNymEntryUrl(url)
                     : isI2pViewer() ? I2pVisitDestination.parse(url) != null : destination.permits(isTorEnabled)) && initialEntryAllowed();
@@ -711,6 +721,7 @@ public class WebActivity extends WebViewExportActivity {
         final View sheet = findViewById(R.id.viewer_details_sheet);
         final boolean show = !isImport && (details || inspect);
         sheet.setVisibility(show ? VISIBLE : GONE);
+        ViewerPresentation.syncDetailsSubtitle(findViewById(R.id.main));
         ((TextView) findViewById(R.id.viewer_details_title)).setText(inspect && !details ? R.string.viewer_inspect : R.string.viewer_network_details);
         findViewById(R.id.advanced).setSelected(inspect);
         final View detailsToggle = findViewById(R.id.viewer_network_details_toggle);
@@ -733,7 +744,22 @@ public class WebActivity extends WebViewExportActivity {
         final View root = findViewById(R.id.main);
         if (root == null || findViewById(R.id.viewer_notices) == null) return;
         if (nymViewerLayout != null) nymViewerLayout.render(showDebug);
-        ViewerPresentation.apply(root, ViewerPresentation.observe(root, webView != null && webView.getVisibility() == VISIBLE));
+        final boolean pageVisible = webView != null && webView.getVisibility() == VISIBLE;
+        if (loadedNotices != null) {
+            final boolean collapsed = !needsExplicitLoad && !explicitRouteWait && routeRecovery == null
+                    && LoadedViewerNotices.canCollapse(pageVisible,
+                            displayedPage == null ? null : displayedPage.outcome(), networkStage);
+            final boolean scriptDisclosure = effectiveJavaScriptEnabled
+                    || findViewById(R.id.tor_javascript_choice).getVisibility() == VISIBLE;
+            loadedNotices.update(collapsed, scriptDisclosure, nativeFormsConsent);
+            if (compactDebugger != null) compactDebugger.setNoticesCollapsed(collapsed);
+        }
+        ViewerPresentation.apply(root, ViewerPresentation.observe(root, pageVisible));
+        if (networkDetails != null) {
+            networkDetails.showWarning(findViewById(R.id.viewer_privacy_full).getVisibility() == VISIBLE);
+            networkDetails.showDiagnostics(root);
+        }
+        if (nymViewerLayout != null) nymViewerLayout.showRequestInspection(viewerInspectionNotice());
     }
 
     protected final void setViewerDockRequested(boolean visible) {
@@ -1232,16 +1258,20 @@ public class WebActivity extends WebViewExportActivity {
             message.setText(isTorEnabled ? R.string.tor_ready_load_explicitly : R.string.page_load_explicitly);
             load.setVisibility(VISIBLE);
         }
-        if ((isTorEnabled && torRouteReady())
+        if ((isTorEnabled && torRouteReady() && !hasLoadedHttpPage())
                 || (!isTorEnabled && entryAdmitted && !routeFailed(snapshot) && !hasLoadedDirectPage())) {
             panel.setVisibility(VISIBLE); load.setVisibility(VISIBLE); load.setEnabled(resumed && torRouteReady());
         } else load.setEnabled(true);
     }
 
     private boolean hasLoadedDirectPage() {
-        return viewerRoute() == ViewerRoute.DIRECT && !needsExplicitLoad && !explicitRouteWait && routeRecovery == null
+        return viewerRoute() == ViewerRoute.DIRECT && hasLoadedHttpPage() && torRouteReady();
+    }
+
+    private boolean hasLoadedHttpPage() {
+        return !needsExplicitLoad && !explicitRouteWait && routeRecovery == null
                 && webView != null && webView.getVisibility() == VISIBLE && displayedPage != null
-                && displayedPage.outcome() == ViewerPageState.Outcome.LOADED && torRouteReady();
+                && displayedPage.outcome() == ViewerPageState.Outcome.LOADED;
     }
 
     /** All reads here are observational. This method cannot acquire/retry a route or load a page. */
@@ -1281,6 +1311,8 @@ public class WebActivity extends WebViewExportActivity {
                 ? displayedRouteFailure != null : nativeFormsFailure != 0) || !entryAdmitted || staleLease;
         final var stage = isNymViewer() ? nymNetworkStage() : isI2pViewer() ? i2pNetworkStage() : ViewerNetworkDisplay.stage(isTorEnabled, snapshot.state, matchingLease, verifiedTransport,
                 routeFailed, availability);
+        // The Direct label can appear during admission, so it alone cannot hide a connection explanation.
+        networkStage = stage == ViewerNetworkDisplay.Stage.DIRECT && !matchingLease ? null : stage;
         // Read-only restatement of the same observations for the Route checks list (Tor viewers only).
         checklistEngine = isTorEnabled && !isI2pViewer() ? snapshot.state : null;
         checklistTransport = verifiedTransport; checklistMatching = matchingLease; checklistFailed = routeFailed;
@@ -1311,6 +1343,7 @@ public class WebActivity extends WebViewExportActivity {
                 && findViewById(R.id.viewer_network_details).getVisibility() == VISIBLE
                 ? View.ACCESSIBILITY_LIVE_REGION_POLITE : View.ACCESSIBILITY_LIVE_REGION_NONE);
         setNetworkText(R.id.viewer_vpn_details, getString(vpn));
+        if (networkDetails != null) networkDetails.showConnection(routeText, vpnResult);
         final var statusStrip = PrivateViewerStatusStrip.find(findViewById(R.id.main));
         if (!privateViewer() && statusStrip != null)
             statusStrip.showDirectChecks(getString(vpn));
@@ -1343,9 +1376,11 @@ public class WebActivity extends WebViewExportActivity {
     private void redrawChecklist() {
         final View root = findViewById(R.id.main);
         if (root == null) return;
-        ViewerPresentation.showChecklist(root, R.id.viewer_checklist, checklistEngine == null ? null
+        final var rows = checklistEngine == null ? null
                 : ViewerChecklist.tor(checklistEngine, checklistTransport, checklistMatching, checklistFailed,
-                        displayedPage == null ? null : displayedPage.outcome()));
+                        displayedPage == null ? null : displayedPage.outcome());
+        ViewerPresentation.showChecklist(root, R.id.viewer_checklist, rows);
+        if (networkDetails != null) ViewerPresentation.showChecklist(root, R.id.viewer_details_route_checks, rows);
     }
 
     private void setNetworkText(int id, String text) {
@@ -1374,6 +1409,9 @@ public class WebActivity extends WebViewExportActivity {
         if (hasLoadedDirectPage()) {
             if (compactDebugger != null) compactDebugger.keepPageControls();
             findViewById(R.id.tor_connection_panel).setVisibility(GONE);
+            findViewById(R.id.tor_load_page).setVisibility(GONE);
+        }
+        if (isTorEnabled && !isI2pViewer() && !isNymViewer() && hasLoadedHttpPage() && torRouteReady()) {
             findViewById(R.id.tor_load_page).setVisibility(GONE);
         }
         syncScene();
@@ -2423,8 +2461,11 @@ public class WebActivity extends WebViewExportActivity {
             if (isI2pViewer() && !canEnable) {
                 strip.bindScriptsAction(scriptsOff ? this::onI2pScriptDetailsRequested : null, R.string.enable_javascript);
             } else {
-                strip.bindScriptsAction(scriptsOff ? anchor -> showNativeScriptExplanation(true) : null,
-                        R.string.native_forms_javascript);
+                strip.bindScriptsAction(scriptsOff ? anchor -> {
+                    if (isI2pViewer() && loadedNotices != null && loadedNotices.isCollapsed()) {
+                        onI2pScriptDetailsRequested(anchor);
+                    } else showNativeScriptExplanation(true);
+                } : null, R.string.native_forms_javascript);
             }
         }
         final TextView message = findViewById(R.id.native_forms_status);
@@ -2453,6 +2494,12 @@ public class WebActivity extends WebViewExportActivity {
                 nativeFormsAction().label);
         updateBodyInspectionNotice();
         if (isI2pViewer()) onI2pScriptControlsChanged();
+        syncScene();
+    }
+
+    protected final CharSequence viewerInspectionNotice() {
+        final TextView notice = findViewById(R.id.request_body_inspection_notice);
+        return notice.getVisibility() == VISIBLE ? notice.getText() : "";
     }
 
     private boolean canUseI2pJavaScript() {

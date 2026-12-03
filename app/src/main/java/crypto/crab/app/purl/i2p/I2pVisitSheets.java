@@ -135,6 +135,10 @@ final class I2pVisitSheets {
         open(Page.FACTS, anchor);
     }
 
+    void privacyDetails(View anchor) {
+        open(Page.PRIVACY, anchor);
+    }
+
     void scriptDetails(View anchor) {
         open(Page.SCRIPTS, anchor);
     }

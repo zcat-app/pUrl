@@ -264,7 +264,7 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
 
     private void publish() {
         if (route == null || page == null || scripts == null || requests == null) return;
-        final Status scriptItem = direct && pageControls
+        final Status scriptItem = pageControls
                 ? withAction(scripts, R.string.debugger_page_controls) : scripts;
         final var next = new ArrayList<>(List.of(route, page, scriptItem));
         if (includeRequests) next.add(requests);
@@ -363,7 +363,7 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
                 ? View.ACCESSIBILITY_LIVE_REGION_POLITE : View.ACCESSIBILITY_LIVE_REGION_NONE);
         if (item.dot()) NymViewerStatusStrip.statusDot(label, item.filled(), item.color());
         else label.setCompoundDrawablesRelative(null, null, null, null);
-        if ((wrapped || direct) && item.action() != 0) {
+        if ((wrapped || direct || item.action() == R.string.debugger_page_controls) && item.action() != 0) {
             final var icon = root.getContext().getDrawable(zorro ? R.drawable.e_ic_chevron_right : R.drawable.b_ic_chevron_right_s).mutate();
             icon.setTint(ink);
             icon.setBounds(0, 0, dp(16), dp(16));

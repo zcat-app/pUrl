@@ -61,7 +61,7 @@ final class InspectorWorkspace {
     private final LinearLayout commands, commandFooter;
     private ConstraintLayout.LayoutParams savedSheet, savedStage, savedBar;
     private boolean attached, torWarningRequired, formsNoticeRequired, keepCompactStatus;
-    private boolean torWarningDismissed;
+    private boolean torWarningDismissed, noticesCollapsed;
     private boolean formsLimitationsRequired;
     private int events;
     private record Disclosure(Dialog dialog, int title, TextView heading, TextView message) { }
@@ -318,7 +318,13 @@ final class InspectorWorkspace {
     }
 
     boolean offersPageControls() {
-        return showingCompactPage() && formsNoticeRequired;
+        return formsNoticeRequired && (showingCompactPage() || noticesCollapsed && hasVisiblePage());
+    }
+
+    void setNoticesCollapsed(boolean collapsed) {
+        if (noticesCollapsed == collapsed) return;
+        noticesCollapsed = collapsed;
+        syncPageControls();
     }
 
     private boolean hasVisiblePage() {

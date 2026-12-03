@@ -53,6 +53,17 @@ public class ViewerNetworkDisplayTest {
         assertEquals(ViewerNetworkDisplay.Stage.BLOCKED, i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State.UNSTARTED, false, true));
     }
 
+    @Test public void diagnosticsYieldSpaceOnlyToAVisibleLoadedPageOnAnAvailableRoute() {
+        for (final var stage : ViewerNetworkDisplay.Stage.values()) {
+            final boolean available = stage == ViewerNetworkDisplay.Stage.READY || stage == ViewerNetworkDisplay.Stage.DIRECT;
+            assertEquals(available, LoadedViewerNotices.canCollapse(true, ViewerPageState.Outcome.LOADED, stage));
+            assertFalse(LoadedViewerNotices.canCollapse(false, ViewerPageState.Outcome.LOADED, stage));
+            assertFalse(LoadedViewerNotices.canCollapse(true, ViewerPageState.Outcome.LOADING, stage));
+            assertFalse(LoadedViewerNotices.canCollapse(true, ViewerPageState.Outcome.FAILED, stage));
+            assertFalse(LoadedViewerNotices.canCollapse(true, ViewerPageState.Outcome.NOT_LOADED, stage));
+        }
+    }
+
     private ViewerNetworkDisplay.Stage i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State state,
                                            boolean lease, boolean refused) {
         return ViewerNetworkDisplay.i2pStage(state, lease, refused);

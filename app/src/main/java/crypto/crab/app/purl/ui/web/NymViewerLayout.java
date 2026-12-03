@@ -475,6 +475,10 @@ final class NymViewerLayout {
         menu = null;
     }
 
+    void showRequestInspection(CharSequence notice) {
+        networkPanel.showRequestInspection(notice);
+    }
+
     void showConnection(String route, String resolver, String resolution, VpnObservation.Result vpn) {
         networkPanel.showConnection(route, resolver, resolution, vpn);
     }

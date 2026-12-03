@@ -1800,8 +1800,13 @@ public final class ViewerPresentation {
             final Context c = root.getContext();
             final String text = c.getString(routeName) + " · " + c.getResources().getQuantityString(R.plurals.viewer_requests_count, count, count);
             changed(subtitle, text);
-            setVisible(subtitle, true);
+            syncDetailsSubtitle(root);
         }
+    }
+
+    static void syncDetailsSubtitle(View root) {
+        if (root.findViewById(R.id.nym_viewer_tools) == null)
+            setVisible(root.findViewById(R.id.viewer_details_subtitle), !shown(root, R.id.viewer_details_connection));
     }
 
     public static void showRequestCount(View root, int count) {

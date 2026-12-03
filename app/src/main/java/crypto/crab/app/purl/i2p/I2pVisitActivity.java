@@ -256,13 +256,19 @@ public final class I2pVisitActivity extends WebActivity {
     CharSequence connectionFacts(I2pVisitPresentation.Panel panel) {
         final TextView vpn = findViewById(R.id.viewer_vpn_details);
         final TextView page = findViewById(R.id.viewer_page_summary);
+        final CharSequence inspection = viewerInspectionNotice();
         return page.getText() + "\n\n" + i2pDetailsText() + "\n\n" + vpn.getText()
                 + "\n" + getString(R.string.viewer_vpn_scope)
                 + "\n" + getString(R.string.viewer_vpn_limits)
                 + "\n\n" + getString(R.string.viewer_active_tests_unavailable)
                 + (panel.elapsed().isEmpty() ? "" : "\n\n" + panel.elapsed())
                 + (panel.limit().isEmpty() ? "" : "\n\n" + panel.limit())
-                + "\n\n" + getString(R.string.i2p_visit_resource_notice);
+                + "\n\n" + getString(R.string.i2p_visit_resource_notice)
+                + (inspection.length() == 0 ? "" : "\n\n" + inspection);
+    }
+
+    @Override protected void onI2pPrivacyDetailsRequested(View anchor) {
+        if (sheets != null) sheets.privacyDetails(anchor);
     }
 
     int formsActionLabel() { return displayedNativeFormsAction(); }

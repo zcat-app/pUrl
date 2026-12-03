@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -80,6 +81,18 @@ final class I2pVisitSheets {
         optionSpacing.topMargin = dp(11);
         task.addView(options, task.indexOfChild(load) + 1, optionSpacing);
 
+        final var loadedOptions = new ImageButton(host);
+        loadedOptions.setId(R.id.i2p_loaded_options);
+        loadedOptions.setVisibility(View.GONE);
+        loadedOptions.setImageResource(zorro ? R.drawable.e_ic_more : R.drawable.b_ic_more_vert);
+        loadedOptions.setBackgroundResource(zorro ? R.drawable.e_bg_icon_button_bar : R.drawable.b_bg_icon_btn);
+        loadedOptions.setImageTintList(ColorStateList.valueOf(host.getColor(zorro ? R.color.e_on_header_band : R.color.b_on_bg)));
+        loadedOptions.setContentDescription(host.getText(R.string.i2p_connection_options));
+        loadedOptions.setTooltipText(loadedOptions.getContentDescription());
+        loadedOptions.setOnClickListener(view -> open(Page.OPTIONS, view));
+        final View heading = host.findViewById(R.id.viewer_header_text);
+        ((ViewGroup) heading.getParent()).addView(loadedOptions, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
         // The original notices remain owned by the viewer. Standalone disclosures open their themed sheets.
         for (int id : new int[]{R.id.i2p_visit_names, R.id.i2p_visit_route_details,
                 R.id.i2p_visit_stop_scope, R.id.i2p_visit_resource_band}) {
@@ -107,6 +120,7 @@ final class I2pVisitSheets {
         privacyLead.setId(R.id.i2p_connection_dns_warning);
         privacyLead.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         formsNotice = column();
+        formsNotice.setId(R.id.i2p_connection_forms_notice);
         formsNotice.setBackground(shape(zorro ? R.color.e_surface : R.color.b_surface,
                 zorro ? R.color.e_outline_soft : R.color.b_outline_variant, zorro ? 3 : 14));
         formsNotice.setPadding(dp(12), dp(10), dp(12), dp(8));

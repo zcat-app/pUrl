@@ -1,5 +1,7 @@
 <resources>
     <item type="id" name="i2p_connection_options" />
+    <item type="id" name="i2p_loaded_options" />
+    <item type="id" name="i2p_connection_forms_notice" />
     <item type="id" name="i2p_connection_checks" />
     <item type="id" name="i2p_connection_privacy" />
     <item type="id" name="i2p_connection_close" />

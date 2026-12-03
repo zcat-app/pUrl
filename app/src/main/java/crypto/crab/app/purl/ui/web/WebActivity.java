@@ -1411,8 +1411,14 @@ public class WebActivity extends WebViewExportActivity {
             findViewById(R.id.tor_connection_panel).setVisibility(GONE);
             findViewById(R.id.tor_load_page).setVisibility(GONE);
         }
-        if (isTorEnabled && !isI2pViewer() && !isNymViewer() && hasLoadedHttpPage() && torRouteReady()) {
-            findViewById(R.id.tor_load_page).setVisibility(GONE);
+        if (isTorEnabled && !isI2pViewer() && !isNymViewer() && entryAdmitted && torRouteReady()) {
+            final View load = findViewById(R.id.tor_load_page);
+            if (hasLoadedHttpPage()) load.setVisibility(GONE);
+            else if (state == ViewerPageState.Outcome.FAILED && !explicitRouteWait && routeRecovery == null) {
+                findViewById(R.id.tor_connection_panel).setVisibility(VISIBLE);
+                load.setVisibility(VISIBLE);
+                load.setEnabled(resumed);
+            }
         }
         syncScene();
         final boolean showCancel = state == ViewerPageState.Outcome.LOADING || explicitRouteWait

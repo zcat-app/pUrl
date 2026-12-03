@@ -6,6 +6,7 @@ import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,19 +20,31 @@ import crypto.crab.app.purl.ui.web.WebActivity.ViewerRoute;
 
 /** Collapses the loaded viewer's diagnostics while keeping its active disclosures and actions reachable. */
 final class LoadedViewerNotices {
+    private final View root;
     private final LinearLayout stage, warnings;
     private final TorWarningLead torLead;
-    private final ShareScrollView scroller;
+    private final ShareScrollView scroller, warningScroll;
     private final Notice dns, script, forms, cookies, inspectionFailure;
     private final TextView i2pWarning;
+    private Notice i2pLimit, i2pForms;
+    private CharSequence currentI2pLimit = "";
 
     LoadedViewerNotices(View root, ViewerRoute route, Consumer<View> openI2pPrivacy) {
+        this.root = root;
         scroller = root.findViewById(R.id.viewer_notices);
         stage = (LinearLayout) scroller.getParent();
+        warningScroll = new ShareScrollView(root.getContext());
+        warningScroll.setId(R.id.viewer_active_warnings);
+        warningScroll.setVisibility(GONE);
+        warningScroll.setShare(ViewerPresentation.PAGE_SHARE_LARGE, 0);
+        warningScroll.setNextNoticePeek(dp(20));
+        warningScroll.setCollapseWhenEmpty(true);
+        warningScroll.setVerticalScrollBarEnabled(true);
+        warningScroll.setScrollbarFadingEnabled(false);
         warnings = new LinearLayout(root.getContext());
         warnings.setOrientation(LinearLayout.VERTICAL);
-        warnings.setVisibility(GONE);
-        stage.addView(warnings, stage.indexOfChild(scroller),
+        warningScroll.addView(warnings, new android.widget.ScrollView.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+        stage.addView(warningScroll, stage.indexOfChild(scroller),
                 new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 
         final View banner = root.findViewById(R.id.tor_privacy_banner);
@@ -46,15 +59,37 @@ final class LoadedViewerNotices {
     }
 
     void update(boolean collapsed, boolean scriptDisclosure, boolean formsDisclosure) {
+        if (collapsed != isCollapsed()) warningScroll.scrollTo(0, 0);
         if (torLead != null) torLead.setLoadedStageHeight(collapsed ? stage.getHeight() : 0);
+        if (i2pWarning != null) updateI2pNotices(collapsed);
         dns.place(collapsed);
         script.place(collapsed && scriptDisclosure);
         forms.place(collapsed && formsDisclosure);
         cookies.place(collapsed);
         inspectionFailure.place(collapsed);
         ViewerPresentation.setVisible(i2pWarning, collapsed);
-        ViewerPresentation.setVisible(warnings, collapsed);
+        ViewerPresentation.setVisible(warningScroll, collapsed);
         ViewerPresentation.setVisible(scroller, !collapsed);
+    }
+
+    private void updateI2pNotices(boolean collapsed) {
+        // I2P creates these views after the common Activity has installed this presenter.
+        final View limitPanel = root.findViewById(R.id.i2p_visit_limit_panel);
+        final View forms = root.findViewById(R.id.i2p_connection_forms_notice);
+        if (i2pLimit == null && limitPanel != null) i2pLimit = new Notice(limitPanel);
+        if (i2pForms == null && forms != null) i2pForms = new Notice(forms);
+        if (i2pLimit != null) {
+            i2pLimit.place(collapsed, 0, dp(6));
+            final TextView text = root.findViewById(R.id.i2p_visit_notice);
+            final CharSequence limit = collapsed && i2pLimit.view.getVisibility() == View.VISIBLE
+                    ? text.getText() : "";
+            if (!TextUtils.equals(currentI2pLimit, limit)) {
+                currentI2pLimit = limit;
+                if (limit.length() != 0) warningScroll.scrollTo(0, 0);
+            }
+        }
+        if (i2pForms != null) i2pForms.place(collapsed);
+        ViewerPresentation.setVisible(root.findViewById(R.id.i2p_loaded_options), collapsed);
     }
 
     boolean isCollapsed() {
@@ -98,18 +133,21 @@ final class LoadedViewerNotices {
     }
 
     private int dp(int value) {
-        return Math.round(value * warnings.getResources().getDisplayMetrics().density);
+        return Math.round(value * root.getResources().getDisplayMetrics().density);
     }
 
     private final class Notice {
         private final View view;
         private View marker;
+        private int originalTopPadding, originalBottomPadding;
 
         Notice(View view) {
             this.view = view;
         }
 
-        void place(boolean standalone) {
+        void place(boolean standalone) { place(standalone, -1, -1); }
+
+        void place(boolean standalone, int position, int verticalPadding) {
             if (view == null || standalone == (marker != null)) return;
             if (standalone) {
                 final var owner = (ViewGroup) view.getParent();
@@ -119,7 +157,14 @@ final class LoadedViewerNotices {
                 marker.setVisibility(GONE);
                 owner.removeView(view);
                 owner.addView(marker, index, size);
-                warnings.addView(view, warningSpacing());
+                final var spacing = warningSpacing();
+                if (verticalPadding >= 0) {
+                    originalTopPadding = view.getPaddingTop();
+                    originalBottomPadding = view.getPaddingBottom();
+                    view.setPaddingRelative(view.getPaddingStart(), verticalPadding, view.getPaddingEnd(), verticalPadding);
+                    spacing.bottomMargin = dp(2);
+                }
+                warnings.addView(view, position, spacing);
             } else {
                 final var owner = (ViewGroup) marker.getParent();
                 final int index = owner.indexOfChild(marker);
@@ -127,6 +172,8 @@ final class LoadedViewerNotices {
                 warnings.removeView(view);
                 owner.removeView(marker);
                 owner.addView(view, index, size);
+                if (verticalPadding >= 0)
+                    view.setPaddingRelative(view.getPaddingStart(), originalTopPadding, view.getPaddingEnd(), originalBottomPadding);
                 marker = null;
             }
         }

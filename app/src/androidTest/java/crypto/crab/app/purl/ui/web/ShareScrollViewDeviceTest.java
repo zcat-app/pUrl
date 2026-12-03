@@ -110,6 +110,95 @@ public final class ShareScrollViewDeviceTest {
         });
     }
 
+    @Test public void activeWarningsShowTheNextCardAndScrollToItsEnd() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+            final var scroll = new ShareScrollView(context);
+            final var content = column(context);
+            content.addView(row(context, 100));
+            final View next = row(context, 170);
+            content.addView(next);
+            scroll.addView(content);
+            scroll.setShare(.5f, 0);
+            scroll.setNextNoticePeek(20);
+            scroll.measure(View.MeasureSpec.makeMeasureSpec(320, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.AT_MOST));
+            scroll.layout(0, 0, scroll.getMeasuredWidth(), scroll.getMeasuredHeight());
+
+            assertEquals(120, scroll.getHeight());
+            assertEquals(20, scroll.getHeight() - next.getTop());
+            assertTrue(scroll.canScrollVertically(1));
+            scroll.scrollTo(0, 400);
+            assertEquals(next.getBottom(), scroll.getScrollY() + scroll.getHeight());
+        });
+    }
+
+    @Test public void loadedI2pKeepsExpiryAndFormsInTheActiveWarningsAndRestoresTheirOwners() {
+        final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        try (ActivityScenario<VisitActivity> scenario = ActivityScenario.launch(new Intent(context, VisitActivity.class))) {
+            scenario.onActivity(activity -> {
+                final var inflater = activity.getLayoutInflater();
+                final View root = inflater.inflate(AppearanceActivity.skinLayout(activity, R.layout.webview_activity), null);
+                activity.setContentView(root);
+                final var loaded = new LoadedViewerNotices(root, WebActivity.ViewerRoute.I2P, view -> {});
+                final ViewGroup controls = root.findViewById(R.id.i2p_controls_container);
+                inflater.inflate(AppearanceActivity.skinLayout(activity, R.layout.i2p_visit_activity), controls, true);
+                final View limit = root.findViewById(R.id.i2p_visit_limit_panel);
+                final var oldOwner = limit.getParent();
+                final String warning = activity.getString(R.string.i2p_visit_one_minute);
+                final TextView label = root.findViewById(R.id.i2p_visit_notice);
+                label.setText(warning);
+                limit.setVisibility(View.VISIBLE);
+                final var forms = new TextView(activity);
+                forms.setId(R.id.i2p_connection_forms_notice);
+                forms.setText(R.string.native_forms_enabled);
+                controls.addView(forms);
+
+                loaded.update(true, false, false);
+                final var warnings = (ShareScrollView) root.findViewById(R.id.viewer_active_warnings);
+                final var stack = (LinearLayout) warnings.getChildAt(0);
+                assertEquals(warnings, limit.getParent().getParent());
+                assertEquals(warnings, forms.getParent().getParent());
+                assertEquals(limit, stack.getChildAt(0));
+                assertTrue(limit.isShown());
+                assertTrue(forms.isShown());
+                assertEquals(warning, label.getText().toString());
+
+                loaded.update(false, false, false);
+                assertEquals(oldOwner, limit.getParent());
+                assertEquals(controls, forms.getParent());
+                assertEquals(View.GONE, warnings.getVisibility());
+            });
+        }
+    }
+
+    @Test public void compactWarningDoesNotCloseAlreadyOpenDetails() {
+        final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            final LinearLayout root = column(context);
+            final var lead = new TorWarningLead(context, null);
+            lead.setId(R.id.tor_privacy_notice);
+            lead.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 26);
+            root.addView(lead);
+            final View details = new View(context);
+            details.setId(R.id.viewer_network_details);
+            root.addView(details);
+            final View toggle = new View(context);
+            toggle.setId(R.id.viewer_network_details_toggle);
+            toggle.setOnClickListener(v -> details.setVisibility(View.GONE));
+            root.addView(toggle);
+            ViewerPresentation.showPrivacy(root, R.string.tor_network_privacy_lead, R.string.tor_network_privacy_limits);
+            lead.setLoadedStageHeight(220);
+            lead.measure(View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.AT_MOST));
+
+            assertTrue(lead.isCompact());
+            assertTrue(lead.performClick());
+            assertEquals(View.VISIBLE, details.getVisibility());
+            assertEquals(context.getString(R.string.tor_network_privacy_limits), lead.getContentDescription());
+        });
+    }
+
     private static LinearLayout column(Context context) {
         LinearLayout layout = new LinearLayout(context);
         layout.setOrientation(LinearLayout.VERTICAL);

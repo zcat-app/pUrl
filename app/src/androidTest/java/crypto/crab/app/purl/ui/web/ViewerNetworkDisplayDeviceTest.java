@@ -159,11 +159,25 @@ public class ViewerNetworkDisplayDeviceTest {
             assertEquals("Cancel and delayed grant do not send GET", 0, requests.get());
             click(scenario, R.id.tor_load_page);
             await(scenario, a -> text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)), "Explicit Direct load");
+            click(scenario, R.id.viewer_network_details_toggle);
+            await(scenario, a -> a.findViewById(R.id.viewer_details_request_inspection).isShown(),
+                    "Request inspection is reachable in Network details");
+            click(scenario, R.id.viewer_details_request_inspection);
+            BoundedActivityAction.onActivity(scenario, a -> {
+                final var disclosures = (ViewGroup) a.findViewById(R.id.viewer_network_details);
+                final var text = a.findViewById(R.id.request_body_inspection_notice);
+                assertFalse("The original inline notice is outside the loaded page", text.isShown());
+                final var copy = new java.util.ArrayList<View>();
+                disclosures.findViewsWithText(copy, ((TextView)text).getText(), View.FIND_VIEWS_WITH_TEXT);
+                assertTrue("The full original inspection notice is visible in Details",
+                        copy.stream().anyMatch(v -> v instanceof TextView row && row.isShown()
+                                && row.getText().toString().contentEquals(((TextView)text).getText())));
+            });
+            click(scenario, R.id.viewer_details_close);
             revealDirectStatus(scenario, R.id.private_viewer_scripts_status);
             BoundedActivityAction.onActivity(scenario, a -> {
                 assertFalse(a.findViewById(R.id.debugger_heading).isShown());
                 assertFalse(a.findViewById(R.id.native_forms_notice).isShown());
-                assertTrue(a.findViewById(R.id.request_body_inspection_notice).isShown());
                 assertTrue(a.findViewById(R.id.private_viewer_scripts_status).performClick());
             });
             final var title = new AtomicReference<String>();
@@ -286,6 +300,29 @@ public class ViewerNetworkDisplayDeviceTest {
             click(scenario, R.id.private_viewer_route_status);
             await(scenario, a -> a.findViewById(R.id.viewer_network_details).isShown(), "Direct Details opens from route status");
             assertEquals(0, requests.get());
+        }
+    }
+
+    @Test public void laterTorHttpFailureRestoresExplicitLoadOnTheSameRoute() throws Exception {
+        try (final var scenario = launch(true); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            await(scenario, a -> text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)),
+                    "Owned first Tor page loaded");
+            responseCode = 503;
+            BoundedActivityAction.onActivity(scenario, a -> {
+                assertFalse(a.findViewById(R.id.tor_load_page).isShown());
+                a.<WebView>findViewById(R.id.activity_web_view).loadUrl(URL + "/later");
+            });
+            await(scenario, a -> text(a, R.id.viewer_page_summary).contains(a.getString(R.string.viewer_page_http_error, 503))
+                    && a.findViewById(R.id.tor_load_page).isShown() && a.findViewById(R.id.tor_load_page).isEnabled(),
+                    "A later Tor HTTP failure restores the explicit Load control");
+            BoundedActivityAction.onActivity(scenario, a ->
+                    assertEquals(statusLabel(a, R.string.viewer_tor_ready), text(a, R.id.viewer_route_summary)));
+            assertEquals("No replay when the next page fails", 2, requests.get());
+            responseCode = 200;
+            click(scenario, R.id.tor_load_page);
+            await(scenario, a -> text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)),
+                    "Explicit Load after the later failure");
+            assertEquals("Explicit Load sends exactly one fresh request", 3, requests.get());
         }
     }
 

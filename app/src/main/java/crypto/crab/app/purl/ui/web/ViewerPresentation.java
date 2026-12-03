@@ -367,9 +367,10 @@ public final class ViewerPresentation {
         if (toggle != null && notice.getTag(R.id.tor_privacy_notice) == null) {
             notice.setTag(R.id.tor_privacy_notice, Boolean.TRUE);
             notice.setOnClickListener(v -> {
-                toggle.performClick();
-                if (notice instanceof TorWarningLead torLead && torLead.isCompact())
+                if (notice instanceof TorWarningLead torLead && torLead.isCompact()) {
+                    if (!shown(root, R.id.viewer_network_details)) toggle.performClick();
                     revealPrivacyWarning(root);
+                } else toggle.performClick();
             });
         }
         syncPrivacyDetails(root);
@@ -387,6 +388,8 @@ public final class ViewerPresentation {
             scroll.offsetDescendantRectToMyCoords(warning, position);
             scroll.scrollTo(0, Math.max(0, position.top));
         });
+        // The pane can already be open and idle, including when activated by accessibility.
+        scroll.postInvalidateOnAnimation();
     }
 
     /** The complete warning stays available in Details while the viewer requires the warning. */
@@ -405,11 +408,13 @@ public final class ViewerPresentation {
     static void detailsAction(View root, View forwarder) {
         final View details = root.findViewById(R.id.viewer_network_details);
         final boolean open = details != null && details.getVisibility() == View.VISIBLE;
-        if (Boolean.valueOf(open).equals(forwarder.getTag(R.id.viewer_network_details))) return;
-        forwarder.setTag(R.id.viewer_network_details, open);
+        final boolean warningJump = forwarder instanceof TorWarningLead torLead && torLead.isCompact();
+        final int label = open && !warningJump ? R.string.viewer_network_details_hide : R.string.viewer_network_details;
+        if (Integer.valueOf(label).equals(forwarder.getTag(R.id.viewer_network_details))) return;
+        forwarder.setTag(R.id.viewer_network_details, label);
         androidx.core.view.ViewCompat.replaceAccessibilityAction(forwarder,
                 androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
-                root.getContext().getString(open ? R.string.viewer_network_details_hide : R.string.viewer_network_details), null);
+                root.getContext().getString(label), null);
     }
 
     /** Keep the Tor and Nym route, page, and script statuses visible as peers, including at large text. */

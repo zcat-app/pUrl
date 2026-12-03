@@ -117,7 +117,7 @@ public final class I2pLoadedDisclosureDeviceTest {
             enableForms(scenario);
 
             final var simulatedTime = new AtomicLong();
-            BoundedActivityAction.onActivity(scenario, a -> {
+            I2pLifetimeDeviceTest.main(() -> {
                 final var owner = original.get().owner;
                 final var current = owner.snapshot();
                 assertNotNull(current.firstReady);
@@ -126,6 +126,7 @@ public final class I2pLoadedDisclosureDeviceTest {
                 assertTrue(simulatedTime.get() >= SystemClock.elapsedRealtime());
                 assign(I2pBrowsingDeviceTest.field(owner, "deadlines"), "elapsedRealtimeMs",
                         (LongSupplier) simulatedTime::get);
+                return null;
             });
             I2pBrowsingDeviceTest.await(scenario, a -> timerText(a, R.string.i2p_visit_five_minutes)
                     && preview(a, R.id.i2p_visit_limit_panel).isShown(), 8000, "Five-minute notice from exact loaded owner");

@@ -7,4 +7,5 @@
     <item type="id" name="viewer_details_request_inspection" />
     <item type="id" name="viewer_loaded_i2p_warning" />
     <item type="id" name="viewer_active_warnings" />
+    <item type="id" name="viewer_notice_details_text" />
 </resources>

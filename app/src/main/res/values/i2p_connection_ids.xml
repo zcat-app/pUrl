@@ -20,4 +20,5 @@
     <item type="id" name="i2p_connection_forms_action" />
     <item type="id" name="i2p_connection_facts_text" />
     <item type="id" name="i2p_connection_dns_warning" />
+    <item type="id" name="i2p_connection_forms_script" />
 </resources>

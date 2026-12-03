@@ -128,6 +128,7 @@ final class I2pVisitSheets {
         formsLimits.setId(R.id.i2p_connection_forms_limits);
         formsNotice.addView(formsLimits, block());
         formsScriptButton = button(R.string.native_forms_javascript, false);
+        formsScriptButton.setId(R.id.i2p_connection_forms_script);
         formsScriptButton.setOnClickListener(view -> host.findViewById(R.id.native_forms_javascript).performClick());
         formsNotice.addView(formsScriptButton, block());
         formsNotice.setVisibility(View.GONE);

@@ -2,7 +2,6 @@ package crypto.crab.app.purl.ui.web;
 
 import android.content.Context;
 import android.graphics.text.LineBreaker;
-import android.icu.text.BreakIterator;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextUtils;
@@ -14,14 +13,13 @@ import crypto.crab.app.purl.R;
 
 /** The visible Tor warning lead. Details and the accessibility description own the full warning. */
 public final class TorWarningLead extends AppCompatTextView {
-    private static final int COMPACT_LINES = 2;
-    private static final String ELLIPSIS = "…";
+    private static final int COMPACT_LINES = ViewerWarningRow.LINE_COUNT;
 
     private final int normalEndPadding;
     private final int normalDrawableGap;
     private CharSequence lead;
     private int loadedStageHeight;
-    private boolean compact;
+    private boolean compact, fixedPreview;
 
     public TorWarningLead(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -43,13 +41,20 @@ public final class TorWarningLead extends AppCompatTextView {
         requestLayout();
     }
 
+    void setFixedPreview(boolean value) {
+        if (fixedPreview == value) return;
+        fixedPreview = value;
+        setMinLines(value ? COMPACT_LINES : 0);
+        requestLayout();
+    }
+
     boolean isCompact() { return compact; }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         final int width = MeasureSpec.getSize(widthSpec);
         if (width > 0) {
             final int normalWidth = textWidth(width, normalEndPadding, normalDrawableGap);
-            final boolean useCompact = loadedStageHeight > 0 && normalWidth > 0
+            final boolean useCompact = fixedPreview || loadedStageHeight > 0 && normalWidth > 0
                     && layout(lead, normalWidth, LineBreaker.BREAK_STRATEGY_HIGH_QUALITY).getHeight()
                     + getPaddingTop() + getPaddingBottom() > loadedStageHeight / 2;
             if (compact != useCompact) {
@@ -61,10 +66,11 @@ public final class TorWarningLead extends AppCompatTextView {
                 setBreakStrategy(compact ? LineBreaker.BREAK_STRATEGY_SIMPLE : LineBreaker.BREAK_STRATEGY_HIGH_QUALITY);
                 setHyphenationFrequency(compact ? Layout.HYPHENATION_FREQUENCY_NONE : Layout.HYPHENATION_FREQUENCY_NORMAL);
             }
-            final CharSequence visible = compact
-                    ? compactText(getResources().getString(R.string.tor_network_privacy_compact),
-                            Math.max(1, textWidth(width, getPaddingEnd(), getCompoundDrawablePadding())))
-                    : lead;
+            final int compactWidth = Math.max(1, textWidth(width, getPaddingEnd(), getCompoundDrawablePadding()));
+            CharSequence visible = lead;
+            if (compact && layout(lead, compactWidth, LineBreaker.BREAK_STRATEGY_SIMPLE).getLineCount() > COMPACT_LINES) {
+                visible = ViewerWarningRow.twoLineText(this, getResources().getText(R.string.tor_network_privacy_compact), compactWidth);
+            }
             if (!TextUtils.equals(getText(), visible)) setText(visible);
         }
         super.onMeasure(widthSpec, heightSpec);
@@ -76,21 +82,6 @@ public final class TorWarningLead extends AppCompatTextView {
         if (drawables[0] != null) remaining -= drawables[0].getBounds().width() + drawableGap;
         if (drawables[2] != null) remaining -= drawables[2].getBounds().width() + drawableGap;
         return remaining;
-    }
-
-    private String compactText(String text, int width) {
-        final var fullLayout = layout(text, width, LineBreaker.BREAK_STRATEGY_SIMPLE);
-        if (fullLayout.getLineCount() <= COMPACT_LINES) return text;
-
-        final var words = BreakIterator.getLineInstance(getTextLocale());
-        words.setText(text);
-        // Start at the last break visible in two lines and leave room for the ellipsis.
-        final int limit = Math.min(text.length(), fullLayout.getLineEnd(COMPACT_LINES - 1) + 1);
-        for (int end = words.preceding(limit); end > 0; end = words.previous()) {
-            final String preview = text.substring(0, end).trim() + ELLIPSIS;
-            if (layout(preview, width, LineBreaker.BREAK_STRATEGY_SIMPLE).getLineCount() <= COMPACT_LINES) return preview;
-        }
-        return ELLIPSIS;
     }
 
     private StaticLayout layout(CharSequence text, int width, int breakStrategy) {

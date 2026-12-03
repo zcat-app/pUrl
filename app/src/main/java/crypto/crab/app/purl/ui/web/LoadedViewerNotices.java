@@ -7,7 +7,6 @@ import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.text.TextUtils;
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -21,7 +20,7 @@ import crypto.crab.app.purl.ui.web.WebActivity.ViewerRoute;
 /** Collapses the loaded viewer's diagnostics while keeping its active disclosures and actions reachable. */
 final class LoadedViewerNotices {
     private final View root;
-    private final LinearLayout stage;
+    private final boolean zorro;
     private final TorWarningLead torLead;
     private final ShareScrollView scroller;
     private final ViewerWarningRow warnings;
@@ -32,8 +31,9 @@ final class LoadedViewerNotices {
 
     LoadedViewerNotices(View root, ViewerRoute route, Consumer<View> openI2pPrivacy) {
         this.root = root;
+        zorro = ViewerPresentation.zorro(root);
         scroller = root.findViewById(R.id.viewer_notices);
-        stage = (LinearLayout) scroller.getParent();
+        final LinearLayout stage = (LinearLayout) scroller.getParent();
         warnings = new ViewerWarningRow(root.getContext());
         warnings.setId(R.id.viewer_active_warnings);
         warnings.setVisibility(GONE);
@@ -43,17 +43,21 @@ final class LoadedViewerNotices {
         final View banner = root.findViewById(R.id.tor_privacy_banner);
         torLead = route == ViewerRoute.TOR ? root.findViewById(R.id.tor_privacy_notice) : null;
         dns = new Notice(route != ViewerRoute.TOR ? null
-                : banner != null ? banner : root.findViewById(R.id.tor_privacy_notice));
-        script = new Notice(root.findViewById(R.id.tor_javascript_panel));
-        forms = new Notice(root.findViewById(R.id.native_forms_notice));
-        cookies = new Notice(root.findViewById(R.id.redirect_cookie_notice));
-        inspectionFailure = new Notice(root.findViewById(R.id.request_body_failure_notice));
-        i2pWarning = route == ViewerRoute.I2P ? i2pWarning(root.getContext(), ViewerPresentation.zorro(root), openI2pPrivacy) : null;
+                : banner != null ? banner : root.findViewById(R.id.tor_privacy_notice), 0, 0, false);
+        script = new Notice(root.findViewById(R.id.tor_javascript_panel), R.id.tor_javascript_notice,
+                R.string.js_title, false, R.id.tor_javascript_choice);
+        forms = new Notice(root.findViewById(R.id.native_forms_notice), R.id.native_forms_status,
+                R.string.forms_section_title, false, R.id.native_forms_enable, R.id.native_forms_javascript, R.id.native_forms_help);
+        cookies = new Notice(root.findViewById(R.id.redirect_cookie_notice), R.id.info_view,
+                R.string.viewer_details_short, false);
+        inspectionFailure = new Notice(root.findViewById(R.id.request_body_failure_notice), R.id.info_view,
+                R.string.viewer_request_inspection, false);
+        i2pWarning = route == ViewerRoute.I2P ? i2pWarning(root.getContext(), zorro, openI2pPrivacy) : null;
     }
 
     void update(boolean collapsed, boolean scriptDisclosure, boolean formsDisclosure) {
         if (collapsed != isCollapsed()) warnings.showFirst();
-        if (torLead != null) torLead.setLoadedStageHeight(collapsed ? stage.getHeight() : 0);
+        if (torLead != null) torLead.setFixedPreview(collapsed);
         if (i2pWarning != null) updateI2pNotices(collapsed);
         dns.place(collapsed);
         script.place(collapsed && scriptDisclosure);
@@ -69,10 +73,12 @@ final class LoadedViewerNotices {
         // I2P creates these views after the common Activity has installed this presenter.
         final View limitPanel = root.findViewById(R.id.i2p_visit_limit_panel);
         final View forms = root.findViewById(R.id.i2p_connection_forms_notice);
-        if (i2pLimit == null && limitPanel != null) i2pLimit = new Notice(limitPanel);
-        if (i2pForms == null && forms != null) i2pForms = new Notice(forms);
+        if (i2pLimit == null && limitPanel != null) i2pLimit = new Notice(limitPanel,
+                R.id.i2p_visit_notice, R.string.i2p_visit_title, true);
+        if (i2pForms == null && forms != null) i2pForms = new Notice(forms,
+                R.id.i2p_connection_forms_limits, R.string.forms_section_title, false, R.id.i2p_connection_forms_script);
         if (i2pLimit != null) {
-            i2pLimit.place(collapsed, 0, dp(6));
+            i2pLimit.place(collapsed, 0);
             final TextView text = root.findViewById(R.id.i2p_visit_notice);
             final CharSequence limit = collapsed && i2pLimit.view.getVisibility() == View.VISIBLE
                     ? text.getText() : "";
@@ -99,10 +105,9 @@ final class LoadedViewerNotices {
         notice.setId(R.id.viewer_loaded_i2p_warning);
         notice.setText(R.string.viewer_i2p_dns_warning_short);
         notice.setContentDescription(context.getText(R.string.i2p_visit_privacy_limits));
-        notice.setTextSize(13);
-        notice.setGravity(Gravity.CENTER_VERTICAL);
-        notice.setMinHeight(dp(48));
-        notice.setPaddingRelative(dp(12), dp(6), dp(12), dp(6));
+        ViewerWarningRow.fitPreview(notice);
+        notice.setEllipsize(TextUtils.TruncateAt.END);
+        notice.setPaddingRelative(dp(12), dp(8), dp(12), dp(8));
         notice.setCompoundDrawablePadding(dp(10));
         notice.setBackgroundResource(zorro ? R.drawable.e_bg_bubble_banner_limit : R.drawable.b_bg_round12);
         if (!zorro) notice.setBackgroundTintList(ColorStateList.valueOf(context.getColor(R.color.b_warn_container)));
@@ -115,7 +120,7 @@ final class LoadedViewerNotices {
         notice.setFocusable(true);
         notice.setOnClickListener(open::accept);
         notice.setVisibility(GONE);
-        warnings.addNotice(notice, -1);
+        warnings.addNotice(notice, notice, -1);
         return notice;
     }
 
@@ -125,16 +130,23 @@ final class LoadedViewerNotices {
 
     private final class Notice {
         private final View view;
+        private final int messageId, title;
+        private final boolean warning;
+        private final int[] actions;
         private View marker;
-        private int originalTopPadding, originalBottomPadding;
+        private ViewerNoticePreview preview;
 
-        Notice(View view) {
+        Notice(View view, int messageId, int title, boolean warning, int... actions) {
             this.view = view;
+            this.messageId = messageId;
+            this.title = title;
+            this.warning = warning;
+            this.actions = actions;
         }
 
-        void place(boolean standalone) { place(standalone, -1, -1); }
+        void place(boolean standalone) { place(standalone, -1); }
 
-        void place(boolean standalone, int position, int verticalPadding) {
+        void place(boolean standalone, int position) {
             if (view == null || standalone == (marker != null)) return;
             if (standalone) {
                 final var owner = (ViewGroup) view.getParent();
@@ -144,22 +156,20 @@ final class LoadedViewerNotices {
                 marker.setVisibility(GONE);
                 owner.removeView(view);
                 owner.addView(marker, index, size);
-                if (verticalPadding >= 0) {
-                    originalTopPadding = view.getPaddingTop();
-                    originalBottomPadding = view.getPaddingBottom();
-                    view.setPaddingRelative(view.getPaddingStart(), verticalPadding, view.getPaddingEnd(), verticalPadding);
-                }
-                warnings.addNotice(view, position);
+                TextView message = messageId == 0 ? null : view.findViewById(messageId);
+                if (message == null && messageId != 0 && view instanceof TextView text) message = text;
+                preview = message == null ? null : new ViewerNoticePreview(view, message, zorro, title, warning, actions);
+                warnings.addNotice(view, preview == null ? view : preview, position);
             } else {
                 final var owner = (ViewGroup) marker.getParent();
                 final int index = owner.indexOfChild(marker);
                 final var size = marker.getLayoutParams();
+                if (preview != null) preview.dispose();
                 warnings.removeNotice(view);
                 owner.removeView(marker);
                 owner.addView(view, index, size);
-                if (verticalPadding >= 0)
-                    view.setPaddingRelative(view.getPaddingStart(), originalTopPadding, view.getPaddingEnd(), originalBottomPadding);
                 marker = null;
+                preview = null;
             }
         }
     }

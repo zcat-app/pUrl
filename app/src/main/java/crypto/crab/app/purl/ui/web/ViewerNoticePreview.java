@@ -1,0 +1,152 @@
+package crypto.crab.app.purl.ui.web;
+
+import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
+import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+
+import android.text.Editable;
+import android.text.TextUtils;
+import android.text.TextWatcher;
+import android.view.ContextThemeWrapper;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.widget.AppCompatTextView;
+import com.google.android.material.button.MaterialButton;
+import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.utils.ScreenCapturePolicy;
+
+/** A bounded lead for a live notice. Its existing views keep ownership of the message and actions. */
+final class ViewerNoticePreview extends AppCompatTextView implements TextWatcher {
+    private final View source;
+    private final TextView message;
+    private final boolean zorro;
+    private final int title;
+    private final int[] actions;
+    private final int originalImportance;
+    private AlertDialog details;
+
+    ViewerNoticePreview(View source, TextView message, boolean zorro, int title, boolean warning, int[] actions) {
+        super(source.getContext());
+        this.source = source;
+        this.message = message;
+        this.zorro = zorro;
+        this.title = title;
+        this.actions = actions;
+        originalImportance = source.getImportantForAccessibility();
+        source.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        setAccessibilityLiveRegion(message.getAccessibilityLiveRegion());
+        setBackgroundResource(zorro ? warning ? R.drawable.e_bg_bubble_banner_limit : R.drawable.e_bg_panel_alt
+                : warning ? R.drawable.b_bg_round12 : R.drawable.b_bg_round16_outline);
+        if (warning && !zorro) setBackgroundTintList(getContext().getColorStateList(R.color.b_warn_container));
+        final int ink = getContext().getColor(warning ? zorro ? R.color.e_on_bubble : R.color.b_on_warn_container
+                : zorro ? R.color.e_ink : R.color.b_on_bg);
+        setTextColor(ink);
+        setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(ink));
+        final int glyph = warning ? zorro ? R.drawable.e_ic_warning : R.drawable.b_ic_warning : 0;
+        setCompoundDrawablesRelativeWithIntrinsicBounds(glyph, 0,
+                zorro ? R.drawable.e_ic_chevron_right : R.drawable.b_ic_chevron_right_s, 0);
+        setCompoundDrawablePadding(dp(10));
+        setPaddingRelative(dp(12), dp(8), dp(12), dp(8));
+        ViewerWarningRow.fitPreview(this);
+        setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);
+        setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+        setFocusable(true);
+        setOnClickListener(v -> showDetails());
+        message.addTextChangedListener(this);
+        syncMessage();
+    }
+
+    void dispose() {
+        closeDetails();
+        message.removeTextChangedListener(this);
+        source.setImportantForAccessibility(originalImportance);
+    }
+
+    private void showDetails() {
+        if (details != null || !source.isShown() || !isShown()) return;
+        final var body = new LinearLayout(getContext());
+        body.setOrientation(LinearLayout.VERTICAL);
+        final var copy = new TextView(getContext());
+        copy.setTextAppearance(zorro ? R.style.E_Purl_Text_Body : R.style.B_Text_Body);
+        copy.setId(R.id.viewer_notice_details_text);
+        copy.setText(message.getText());
+        body.addView(copy, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+        for (int id : actions) {
+            final View original = source.findViewById(id);
+            if (original == null || !original.isShown()) continue;
+            final CharSequence label = actionLabel(original);
+            final var button = new MaterialButton(new ContextThemeWrapper(getContext(),
+                    zorro ? R.style.E_DialogSecondary : R.style.B_DialogSecondary));
+            button.setText(label);
+            button.setMinHeight(dp(48));
+            button.setEnabled(original.isEnabled());
+            button.setOnClickListener(v -> {
+                closeDetails();
+                if (source.isShown() && original.isShown() && original.isEnabled()
+                        && TextUtils.equals(label, actionLabel(original))) original.performClick();
+            });
+            final var spacing = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+            spacing.topMargin = dp(8);
+            body.addView(button, spacing);
+        }
+        final var dialog = new AlertDialog.Builder(getContext(), zorro ? R.style.E_Dialog_Pinned : R.style.B_Dialog_Pinned)
+                .setTitle(title).setView(body).setPositiveButton(R.string.visit_close, null).create();
+        details = dialog;
+        dialog.setOnDismissListener(ignored -> { if (details == dialog) details = null; });
+        ScreenCapturePolicy.showDialog(dialog, getContext());
+        ViewerPresentation.adaptDialog(dialog, getContext());
+        if (zorro) ViewerPresentation.actionsDivider(dialog);
+        ViewerPresentation.pinActions(dialog, null);
+    }
+
+    private static CharSequence actionLabel(View action) {
+        if (!TextUtils.isEmpty(action.getContentDescription())) return action.getContentDescription().toString();
+        return action instanceof TextView text ? text.getText().toString() : "";
+    }
+
+    private void closeDetails() {
+        if (details != null) details.dismiss();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        closeDetails();
+        super.onDetachedFromWindow();
+    }
+
+    @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+    @Override public void onTextChanged(CharSequence text, int start, int before, int count) { }
+    @Override public void afterTextChanged(Editable text) { syncMessage(); }
+
+    private void syncMessage() {
+        setContentDescription(message.getText());
+        requestLayout();
+    }
+
+    @Override protected void onMeasure(int widthSpec, int heightSpec) {
+        final int textWidth = MeasureSpec.getSize(widthSpec) - getCompoundPaddingLeft() - getCompoundPaddingRight();
+        if (textWidth > 0) {
+            final CharSequence visible = ViewerWarningRow.twoLineText(this, previewMessage(), textWidth);
+            if (!TextUtils.equals(getText(), visible)) setText(visible);
+        }
+        super.onMeasure(widthSpec, heightSpec);
+    }
+
+    private CharSequence previewMessage() {
+        final CharSequence full = message.getText();
+        if (message.getId() != R.id.i2p_visit_notice) return full;
+        final var context = getContext();
+        // Both deadline thresholds must remain distinguishable through the two-line limit.
+        if (TextUtils.equals(full, context.getText(R.string.i2p_visit_one_minute))) {
+            return context.getString(R.string.i2p_visit_time_preview, 1);
+        }
+        if (TextUtils.equals(full, context.getText(R.string.i2p_visit_five_minutes))) {
+            return context.getString(R.string.i2p_visit_time_preview, 5);
+        }
+        return full;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+}

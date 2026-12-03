@@ -327,12 +327,15 @@ public class TorStartupTest {
                 final androidx.appcompat.widget.SwitchCompat debug = showDebuggerControls(activity);
                 debug.setChecked(true);
                 if (scripts) webView(activity).evaluateJavascript("sendFixture()", ignored -> { });
-                else {
-                    final var reload = activity.findViewById(R.id.action_reload);
-                    assertTrue("Loaded viewer Reload is shown", reload.isShown());
-                    assertTrue(reload.performClick());
-                }
             });
+            if (!scripts) {
+                awaitUi(scenario, "The open debugger exposes its Reload command", activity -> {
+                    final var reload = activity.findViewById(R.id.action_reload_command);
+                    return reload.isShown() && reload.isEnabled();
+                });
+                BoundedActivityAction.onActivity(scenario,
+                        activity -> assertTrue(activity.findViewById(R.id.action_reload_command).performClick()));
+            }
             awaitUi(scenario, "The explicitly authorized request did not pause at its first checkpoint", activity ->
                     activity.findViewById(R.id.action_run).isEnabled());
             awaitUi(scenario, "Paused POST was not registered as owned work", activity -> activeViewerRequests(activity) > 0);

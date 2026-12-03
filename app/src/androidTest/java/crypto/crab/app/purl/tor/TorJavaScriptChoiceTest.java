@@ -41,6 +41,7 @@ import java.util.function.BooleanSupplier;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator;
+import crypto.crab.app.purl.ui.web.ViewerDeviceDisclosures;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
@@ -315,28 +316,30 @@ public class TorJavaScriptChoiceTest {
     }
 
     @Test public void reviewingChoiceReusesInspectorWithoutReloadOrDuplicatePost() {
+        requireDocumentStart();
         try (final var scenario = launch(); final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             onView(withId(android.R.id.button1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
             awaitPage(scenario, false, 1);
             final var originalClient = new AtomicReference<android.webkit.WebViewClient>();
-            BoundedActivityAction.onActivity(scenario, activity -> {
-                originalClient.set(webView(activity).getWebViewClient());
-                activity.findViewById(R.id.tor_javascript_choice).performClick();
-                assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
-            });
+            BoundedActivityAction.onActivity(scenario, activity -> originalClient.set(webView(activity).getWebViewClient()));
+            ViewerDeviceDisclosures.reviewLoadedTorScripts(action -> BoundedActivityAction.onActivity(scenario, action),
+                    R.string.tor_javascript_off_notice);
             onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertSame(originalClient.get(), webView(activity).getWebViewClient());
-                activity.findViewById(R.id.tor_javascript_choice).performClick();
+                assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
             });
+            ViewerDeviceDisclosures.reviewInlineTorScripts(action -> BoundedActivityAction.onActivity(scenario, action));
             onView(withId(android.R.id.button1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
-            BoundedActivityAction.onActivity(scenario, activity -> activity.findViewById(R.id.tor_javascript_choice).performClick());
+            ViewerDeviceDisclosures.reviewInlineTorScripts(action -> BoundedActivityAction.onActivity(scenario, action));
             onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
             settle();
             assertEquals("Changing the choice must not navigate", 1, pages.get());
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertSame("One inspector registration per WebView", originalClient.get(), webView(activity).getWebViewClient());
-                activity.findViewById(R.id.tor_load_page).performClick();
+                final View load = activity.findViewById(R.id.tor_load_page);
+                assertTrue("Explicit Load is shown and enabled", load.isShown() && load.isEnabled());
+                assertTrue(load.performClick());
             });
             awaitPage(scenario, true, 2);
             BoundedActivityAction.onActivity(scenario, activity -> webView(activity).evaluateJavascript("sendFixture()", ignored -> { }));
@@ -515,12 +518,15 @@ public class TorJavaScriptChoiceTest {
     }
 
     @Test public void localizedChoicesAndNoticesRemainReadable() throws Exception {
+        requireDocumentStart();
         final String originalLanguage = SharedPreferencesUtils.getAppLanguage(context);
         final java.util.Locale originalLocale = java.util.Locale.getDefault();
         try {
             for (final String language : new String[]{"en", "cs", "es", "ru"}) {
                 SharedPreferencesUtils.setAppLanguage(context, language);
-                try (final var scenario = launch()) {
+                final int beforePages = pages.get();
+                final int beforeExecutions = executions.get();
+                try (final var scenario = launch(); final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
                     for (final int id : new int[]{android.R.id.button1, android.R.id.button2, android.R.id.button3}) {
                         onView(withId(id)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).check((view, error) -> {
                             if (error != null) throw error;
@@ -529,19 +535,34 @@ public class TorJavaScriptChoiceTest {
                     }
                     capture("dialog-" + language);
                     onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
-                    await("Localized viewer did not load", () -> executions.get() >= 1);
-                    scenario.onActivity(activity -> assertReadable(activity.findViewById(R.id.tor_javascript_notice)));
+                    awaitPage(scenario, true, beforePages + 1);
+                    await("Localized document executed its script", () -> executions.get() > beforeExecutions);
+                    BoundedActivityAction.onActivity(scenario, activity -> assertEquals(language,
+                            activity.getResources().getConfiguration().getLocales().get(0).getLanguage()));
                     capture("enabled-" + language);
-                    scenario.onActivity(activity -> activity.findViewById(R.id.tor_javascript_choice).performClick());
+                    ViewerDeviceDisclosures.reviewLoadedTorScripts(action -> BoundedActivityAction.onActivity(scenario, action),
+                            R.string.tor_javascript_reduced_protection);
                     onView(withId(android.R.id.button1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
-                    scenario.onActivity(activity -> assertReadable(activity.findViewById(R.id.tor_javascript_notice)));
+                    BoundedActivityAction.onActivity(scenario, activity -> {
+                        ViewerDeviceDisclosures.assertInlineTorScriptNotice(activity, R.string.tor_javascript_off_notice);
+                        assertReadable(activity.findViewById(R.id.tor_javascript_notice));
+                        assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
+                    });
+                    assertEquals("Review and Disable do not replay the localized page", beforePages + 1, pages.get());
                     capture("disabled-" + language);
+                    android.util.Log.i("P052ScriptChoiceOwner", "completed localized disclosure locale=" + language);
                 }
             }
         } finally {
             SharedPreferencesUtils.setAppLanguage(context, originalLanguage);
             java.util.Locale.setDefault(originalLocale);
         }
+    }
+
+    private static void requireDocumentStart() {
+        final boolean supported = androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT);
+        assertTrue("The selected WebView supports document-start scripts", supported);
+        android.util.Log.i("P052ScriptChoiceOwner", "documentStart=true sdk=" + android.os.Build.VERSION.SDK_INT);
     }
 
     private static void assertReadable(final TextView view) {

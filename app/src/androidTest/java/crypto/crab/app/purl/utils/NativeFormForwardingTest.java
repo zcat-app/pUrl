@@ -756,13 +756,12 @@ public class NativeFormForwardingTest {
                 return;
             }
             awaitTitle(tor, "native-form-ready");
-            tor.onActivity(activity -> assertTrue(activity.findViewById(R.id.tor_javascript_choice).performClick()));
+            ViewerDeviceDisclosures.reviewLoadedTorScripts(tor::onActivity, R.string.tor_javascript_off_notice);
             onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click()); // Review: enable scripts
             SystemClock.sleep(1000);
             tor.onActivity(activity -> {
                 assertFalse("The scriptless document must not gain scripts", web(activity).getSettings().getJavaScriptEnabled());
-                assertEquals(text("tor_javascript_next_document"),
-                        ((TextView) activity.findViewById(R.id.tor_javascript_notice)).getText().toString());
+                ViewerDeviceDisclosures.assertInlineTorScriptNotice(activity, R.string.tor_javascript_next_document);
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.tor_load_page).getVisibility());
             });
             assertEquals("Review does not reload", 1, count("GET", "/form"));
@@ -985,7 +984,7 @@ public class NativeFormForwardingTest {
                 return;
             }
             awaitTitle(tor, "native-form-ready");
-            tor.onActivity(activity -> assertTrue(activity.findViewById(R.id.tor_javascript_choice).performClick()));
+            ViewerDeviceDisclosures.reviewLoadedTorScripts(tor::onActivity, R.string.tor_javascript_off_notice);
             onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click()); // Review: enable scripts
             await(tor, activity -> activity.findViewById(R.id.tor_load_page).getVisibility() == View.VISIBLE, "Explicit Load offered");
             assertEquals(1, count("GET", "/form"));
@@ -1033,7 +1032,7 @@ public class NativeFormForwardingTest {
             }
             await(tor, activity -> web(activity).getSettings().getJavaScriptEnabled()
                     && "inflight-a".equals(web(activity).getTitle()), "Contained scripted document");
-            tor.onActivity(activity -> assertTrue(activity.findViewById(R.id.tor_javascript_choice).performClick()));
+            ViewerDeviceDisclosures.reviewLoadedTorScripts(tor::onActivity, R.string.tor_javascript_reduced_protection);
             onView(withId(android.R.id.button2)).inRoot(isDialog()).check(matches(isDisplayed()));
             final var progress = new java.util.concurrent.atomic.AtomicInteger();
             tor.onActivity(activity -> {
@@ -1052,8 +1051,7 @@ public class NativeFormForwardingTest {
             SystemClock.sleep(1000);
             tor.onActivity(activity -> {
                 assertFalse("Scripts stay off for the in-flight document", web(activity).getSettings().getJavaScriptEnabled());
-                assertEquals(text("tor_javascript_next_document"),
-                        ((TextView) activity.findViewById(R.id.tor_javascript_notice)).getText().toString());
+                ViewerDeviceDisclosures.assertInlineTorScriptNotice(activity, R.string.tor_javascript_next_document);
             });
             tapForm(tor, false);
             SystemClock.sleep(1000);
@@ -1391,7 +1389,6 @@ public class NativeFormForwardingTest {
             final var status = new android.os.Bundle(); status.putString("p053_native_scripts", report);
             InstrumentationRegistry.getInstrumentation().sendStatus(2, status);
         });
-        if (!supported.get()) ViewerDeviceDisclosures.assertUnsupportedScripts(scenario::onActivity);
         return supported.get();
     }
 
@@ -1406,7 +1403,6 @@ public class NativeFormForwardingTest {
         assertFalse(web(activity).getSettings().getJavaScriptEnabled());
         assertTrue("Local refusal preserves the ordinary preference", SharedPreferencesUtils.isAppUseJavascript(activity));
         final TextView notice = activity.findViewById(R.id.tor_javascript_notice);
-        if (activity.findViewById(R.id.viewer_notices).isShown()) assertTrue(notice.isShown());
         assertEquals(activity.getString(R.string.tor_javascript_unavailable), notice.getText().toString());
         assertEquals(View.GONE, activity.findViewById(R.id.tor_javascript_choice).getVisibility());
         final var dialog = (androidx.appcompat.app.AlertDialog) readField(activity, "torJavaScriptDialog");
@@ -1415,7 +1411,7 @@ public class NativeFormForwardingTest {
 
     private void verifyPrivateScriptsUnavailable(final NativeScenario scenario) {
         scenario.onActivity(this::assertPrivateScriptsUnavailable);
-        ViewerDeviceDisclosures.assertUnsupportedScripts(scenario::onActivity);
+        ViewerDeviceDisclosures.assertLoadedUnsupportedScripts(scenario::onActivity);
     }
 
     /** Unsupported providers execute refusal, route-loss, no-replay and explicit recovery checks. */
@@ -1448,6 +1444,7 @@ public class NativeFormForwardingTest {
         assertEquals("Retry prepares without replay", before, fixture.receipts().size());
         scenario.onActivity(activity -> {
             assertPrivateScriptsUnavailable(activity);
+            ViewerDeviceDisclosures.assertInlineTorScriptNotice(activity, R.string.tor_javascript_unavailable);
             assertTrue(activity.findViewById(R.id.tor_load_page).performClick());
         });
         awaitTitle(scenario, title);

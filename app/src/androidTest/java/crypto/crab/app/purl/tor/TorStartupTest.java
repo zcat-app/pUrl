@@ -627,7 +627,7 @@ public class TorStartupTest {
             final var status = new android.os.Bundle(); status.putString("p053_tor_startup", report);
             InstrumentationRegistry.getInstrumentation().sendStatus(2, status);
         });
-        if (!supported.get()) ViewerDeviceDisclosures.assertUnsupportedScripts(
+        if (!supported.get()) ViewerDeviceDisclosures.assertLoadedUnsupportedScripts(
                 action -> BoundedActivityAction.onActivity(scenario, action));
         return supported.get();
     }
@@ -646,6 +646,11 @@ public class TorStartupTest {
             assertTrue(retry.isShown()); assertTrue(retry.isEnabled()); assertTrue(retry.performClick());
         });
         awaitFreshScriptsOffLease(scenario, previous);
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            if (!(boolean) field(activity, "torScriptsContainable")) {
+                ViewerDeviceDisclosures.assertInlineTorScriptNotice(activity, R.string.tor_javascript_unavailable);
+            }
+        });
     }
 
     private void awaitFreshScriptsOffLease(ActivityScenario<WebActivity> scenario,WebView previous) {
@@ -665,7 +670,6 @@ public class TorStartupTest {
     private static void assertScriptsUnavailable(WebActivity activity) {
         assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
         final var notice = (TextView) activity.findViewById(R.id.tor_javascript_notice);
-        if (activity.findViewById(R.id.viewer_notices).isShown()) assertTrue(notice.isShown());
         assertEquals(activity.getString(R.string.tor_javascript_unavailable), notice.getText().toString());
         final var dialog = (androidx.appcompat.app.AlertDialog) field(activity, "torJavaScriptDialog");
         assertTrue(dialog == null || !dialog.isShowing());

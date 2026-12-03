@@ -7,6 +7,7 @@ import android.icu.text.BreakIterator;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.TextView;
+import androidx.appcompat.app.AlertDialog;
 import androidx.test.core.app.ActivityScenario;
 import crypto.crab.app.purl.R;
 import java.util.ArrayList;
@@ -18,25 +19,23 @@ import java.util.function.Predicate;
 public final class ViewerDeviceDisclosures {
     private ViewerDeviceDisclosures() { }
 
-    public static void assertUnsupportedScripts(Consumer<ActivityScenario.ActivityAction<WebActivity>> onActivity) {
-        final var openedDetails = new AtomicBoolean();
+    public static void assertInlineTorScriptNotice(WebActivity activity, int message) {
+        final TextView inline = activity.findViewById(R.id.tor_javascript_notice);
+        assertTrue("The inline warning is shown", inline.isShown());
+        assertEquals(activity.getString(message), inline.getText().toString());
+    }
+
+    public static void assertLoadedUnsupportedScripts(Consumer<ActivityScenario.ActivityAction<WebActivity>> onActivity) {
+        await(onActivity, ViewerDeviceDisclosures::pageLoaded, "Tor viewer reports Loaded");
         onActivity.accept(activity -> {
-            final TextView inline = activity.findViewById(R.id.tor_javascript_notice);
-            final String expected = activity.getString(R.string.tor_javascript_unavailable);
-            assertEquals(expected, inline.getText().toString());
-            if (activity.findViewById(R.id.viewer_notices).isShown()) {
-                assertTrue("Empty and recovery viewers show the inline warning", inline.isShown());
-                return;
-            }
-            assertFalse(inline.isShown());
+            assertFalse("A loaded unsupported viewer hides the inline notices", activity.findViewById(R.id.viewer_notices).isShown());
+            assertFalse(activity.findViewById(R.id.tor_javascript_notice).isShown());
             final View details = activity.findViewById(R.id.viewer_network_details);
             assertFalse("The check starts in the viewer", details.isShown());
             final View open = activity.findViewById(R.id.viewer_network_details_toggle);
             assertTrue("Details dock action is shown", open.isShown());
             assertTrue(open.performClick());
-            openedDetails.set(true);
         });
-        if (!openedDetails.get()) return;
         await(onActivity, activity -> {
             final View inspection = activity.findViewById(R.id.viewer_details_request_inspection);
             if (inspection == null || !inspection.isShown() || inspection.getWidth() == 0) return false;
@@ -59,6 +58,116 @@ public final class ViewerDeviceDisclosures {
         }, "Expanded Request inspection shows the original unsupported-script warning");
         onActivity.accept(activity -> assertTrue(activity.findViewById(R.id.viewer_details_close).performClick()));
         await(onActivity, activity -> !activity.findViewById(R.id.viewer_network_details).isShown(), "Details closed");
+    }
+
+    public static void reviewLoadedTorScripts(Consumer<ActivityScenario.ActivityAction<WebActivity>> onActivity, int message) {
+        await(onActivity, ViewerDeviceDisclosures::pageLoaded, "Tor viewer reports Loaded before opening its script warning");
+        onActivity.accept(activity -> {
+            assertFalse("Loaded Tor hides the inline notices", activity.findViewById(R.id.viewer_notices).isShown());
+            final ViewerNoticePreview preview = scriptPreview(activity);
+            assertNotNull("Loaded script warning has a displayed preview", preview);
+            assertEquals(activity.getString(message), preview.getContentDescription().toString());
+            scrollIntoView(preview);
+        });
+        await(onActivity, activity -> reachable(scriptPreview(activity)), "The script warning preview is reachable");
+        onActivity.accept(activity -> assertTrue(scriptPreview(activity).performClick()));
+        await(onActivity, activity -> {
+            final AlertDialog dialog = scriptDisclosure(activity);
+            if (dialog == null || !dialog.isShowing()) return false;
+            final TextView copy = dialog.findViewById(R.id.viewer_notice_details_text);
+            return copy != null && copy.isShown() && copy.getLayout() != null && copy.getWidth() > 0;
+        }, "Full script warning is laid out in its disclosure");
+        onActivity.accept(activity -> {
+            final AlertDialog dialog = scriptDisclosure(activity);
+            final TextView copy = dialog.findViewById(R.id.viewer_notice_details_text);
+            assertEquals(activity.getString(message), copy.getText().toString());
+            assertReadable(copy);
+            final TextView review = dialogReviewAction(activity);
+            assertNotNull("Full disclosure has its own Review action", review);
+            assertTrue(review.isShown() && review.isEnabled());
+            scrollIntoView(review);
+        });
+        await(onActivity, activity -> reachable(dialogReviewAction(activity)), "The disclosure Review action scrolls into view");
+        onActivity.accept(activity -> {
+            final TextView review = dialogReviewAction(activity);
+            assertReadable(review);
+            assertTrue(review.performClick());
+        });
+    }
+
+    public static void reviewInlineTorScripts(Consumer<ActivityScenario.ActivityAction<WebActivity>> onActivity) {
+        onActivity.accept(activity -> {
+            assertTrue("Explicit-Load state shows inline notices", activity.findViewById(R.id.viewer_notices).isShown());
+            final View review = activity.findViewById(R.id.tor_javascript_choice);
+            assertTrue(review.isShown() && review.isEnabled());
+            scrollIntoView(review);
+        });
+        await(onActivity, activity -> reachable(activity.findViewById(R.id.tor_javascript_choice)),
+                "The explicit-Load Review action scrolls into view");
+        onActivity.accept(activity -> assertTrue(activity.findViewById(R.id.tor_javascript_choice).performClick()));
+    }
+
+    private static boolean pageLoaded(WebActivity activity) {
+        final TextView state = activity.findViewById(R.id.viewer_page_summary);
+        final View page = activity.findViewById(R.id.activity_web_view);
+        return page != null && page.isShown() && state != null
+                && ViewerPresentation.plain(activity.getString(R.string.viewer_page_loaded)).contentEquals(state.getText());
+    }
+
+    private static ViewerNoticePreview scriptPreview(WebActivity activity) {
+        final View original = activity.findViewById(R.id.tor_javascript_panel);
+        if (!(original.getParent() instanceof android.view.ViewGroup card)) return null;
+        for (int i = 0; i < card.getChildCount(); i++) {
+            if (card.getChildAt(i) instanceof ViewerNoticePreview preview) return preview;
+        }
+        return null;
+    }
+
+    private static AlertDialog scriptDisclosure(WebActivity activity) {
+        final ViewerNoticePreview preview = scriptPreview(activity);
+        if (preview == null) return null;
+        // Inspect the actual dialog created by the preview, rather than a hidden original control.
+        try {
+            final var field = ViewerNoticePreview.class.getDeclaredField("details");
+            field.setAccessible(true);
+            return (AlertDialog) field.get(preview);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Cannot inspect the script disclosure", e);
+        }
+    }
+
+    private static TextView dialogReviewAction(WebActivity activity) {
+        final AlertDialog dialog = scriptDisclosure(activity);
+        if (dialog == null || !dialog.isShowing()) return null;
+        final String expected = activity.getString(R.string.tor_javascript_review_choice);
+        final var matches = new ArrayList<View>();
+        dialog.getWindow().getDecorView().findViewsWithText(matches, expected, View.FIND_VIEWS_WITH_TEXT);
+        for (View match : matches) {
+            if (match instanceof TextView text && expected.contentEquals(text.getText()) && text.isClickable()) return text;
+        }
+        return null;
+    }
+
+    private static void scrollIntoView(View view) {
+        view.requestRectangleOnScreen(new Rect(0, 0, view.getWidth(), view.getHeight()), true);
+    }
+
+    private static boolean reachable(View view) {
+        final var bounds = new Rect();
+        return view != null && view.isShown() && view.getWidth() > 0 && view.getHeight() > 0
+                && view.getGlobalVisibleRect(bounds) && !bounds.isEmpty();
+    }
+
+    private static void assertReadable(TextView view) {
+        final var layout = view.getLayout();
+        assertNotNull("Visible text has a layout", layout);
+        assertTrue(view.isShown() && view.getWidth() > 0 && layout.getLineCount() > 0);
+        for (int line = 0; line < layout.getLineCount(); line++) {
+            assertEquals("Full text has no ellipsis", 0, layout.getEllipsisCount(line));
+            assertTrue("Each line fits: " + view.getText(), layout.getLineMax(line) <= layout.getWidth() + 1);
+        }
+        assertTrue("Full text fits its measured view", layout.getHeight()
+                <= view.getHeight() - view.getCompoundPaddingTop() - view.getCompoundPaddingBottom() + 1);
     }
 
     static void assertTorLead(WebActivity activity, TorWarningLead notice) {

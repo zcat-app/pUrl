@@ -517,42 +517,52 @@ public class TorJavaScriptChoiceTest {
         // Imported snapshots keep a fixed policy independent of ordinary browsing choices.
     }
 
-    @Test public void localizedChoicesAndNoticesRemainReadable() throws Exception {
+    @Test public void englishChoicesAndNoticesRemainReadable() throws Exception {
+        assertLocalizedChoicesAndNotices("en");
+    }
+
+    @Test public void czechChoicesAndNoticesRemainReadable() throws Exception {
+        assertLocalizedChoicesAndNotices("cs");
+    }
+
+    @Test public void spanishChoicesAndNoticesRemainReadable() throws Exception {
+        assertLocalizedChoicesAndNotices("es");
+    }
+
+    @Test public void russianChoicesAndNoticesRemainReadable() throws Exception {
+        assertLocalizedChoicesAndNotices("ru");
+    }
+
+    private void assertLocalizedChoicesAndNotices(String language) throws Exception {
         startReadyDisclosureFixture();
         final String originalLanguage = SharedPreferencesUtils.getAppLanguage(context);
         final java.util.Locale originalLocale = java.util.Locale.getDefault();
-        try {
-            for (final String language : new String[]{"en", "cs", "es", "ru"}) {
-                SharedPreferencesUtils.setAppLanguage(context, language);
-                final int beforePages = pages.get();
-                final int beforeExecutions = executions.get();
-                try (final var scenario = launch(); final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
-                    for (final int id : new int[]{android.R.id.button1, android.R.id.button2, android.R.id.button3}) {
-                        onView(withId(id)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).check((view, error) -> {
-                            if (error != null) throw error;
-                            assertReadable((TextView) view);
-                        });
-                    }
-                    capture("dialog-" + language);
-                    onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
-                    awaitPage(scenario, true, beforePages + 1);
-                    await("Localized document executed its script", () -> executions.get() > beforeExecutions);
-                    BoundedActivityAction.onActivity(scenario, activity -> assertEquals(language,
-                            activity.getResources().getConfiguration().getLocales().get(0).getLanguage()));
-                    capture("enabled-" + language);
-                    ViewerDeviceDisclosures.reviewLoadedTorScripts(action -> BoundedActivityAction.onActivity(scenario, action),
-                            R.string.tor_javascript_reduced_protection);
-                    onView(withId(android.R.id.button1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
-                    BoundedActivityAction.onActivity(scenario, activity -> {
-                        ViewerDeviceDisclosures.assertInlineTorScriptNotice(activity, R.string.tor_javascript_off_notice);
-                        assertReadable(activity.findViewById(R.id.tor_javascript_notice));
-                        assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
-                    });
-                    assertEquals("Review and Disable do not replay the localized page", beforePages + 1, pages.get());
-                    capture("disabled-" + language);
-                    android.util.Log.i("P052ScriptChoiceOwner", "completed localized disclosure locale=" + language);
-                }
+        SharedPreferencesUtils.setAppLanguage(context, language);
+        try (final var scenario = launch(); final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            for (final int id : new int[]{android.R.id.button1, android.R.id.button2, android.R.id.button3}) {
+                onView(withId(id)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).check((view, error) -> {
+                    if (error != null) throw error;
+                    assertReadable((TextView) view);
+                });
             }
+            capture("dialog-" + language);
+            onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+            awaitPage(scenario, true, 1);
+            await("Localized document executed its script", () -> executions.get() == 1);
+            BoundedActivityAction.onActivity(scenario, activity -> assertEquals(language,
+                    activity.getResources().getConfiguration().getLocales().get(0).getLanguage()));
+            capture("enabled-" + language);
+            ViewerDeviceDisclosures.reviewLoadedTorScripts(action -> BoundedActivityAction.onActivity(scenario, action),
+                    R.string.tor_javascript_reduced_protection);
+            onView(withId(android.R.id.button1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                ViewerDeviceDisclosures.assertInlineTorScriptNotice(activity, R.string.tor_javascript_off_notice);
+                assertReadable(activity.findViewById(R.id.tor_javascript_notice));
+                assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
+            });
+            assertEquals("Review and Disable do not replay the localized page", 1, pages.get());
+            capture("disabled-" + language);
+            android.util.Log.i("P052ScriptChoiceOwner", "completed localized disclosure locale=" + language);
         } finally {
             SharedPreferencesUtils.setAppLanguage(context, originalLanguage);
             java.util.Locale.setDefault(originalLocale);

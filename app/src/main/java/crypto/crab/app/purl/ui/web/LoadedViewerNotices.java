@@ -21,9 +21,10 @@ import crypto.crab.app.purl.ui.web.WebActivity.ViewerRoute;
 /** Collapses the loaded viewer's diagnostics while keeping its active disclosures and actions reachable. */
 final class LoadedViewerNotices {
     private final View root;
-    private final LinearLayout stage, warnings;
+    private final LinearLayout stage;
     private final TorWarningLead torLead;
-    private final ShareScrollView scroller, warningScroll;
+    private final ShareScrollView scroller;
+    private final ViewerWarningRow warnings;
     private final Notice dns, script, forms, cookies, inspectionFailure;
     private final TextView i2pWarning;
     private Notice i2pLimit, i2pForms;
@@ -33,18 +34,10 @@ final class LoadedViewerNotices {
         this.root = root;
         scroller = root.findViewById(R.id.viewer_notices);
         stage = (LinearLayout) scroller.getParent();
-        warningScroll = new ShareScrollView(root.getContext());
-        warningScroll.setId(R.id.viewer_active_warnings);
-        warningScroll.setVisibility(GONE);
-        warningScroll.setShare(ViewerPresentation.PAGE_SHARE_LARGE, 0);
-        warningScroll.setNextNoticePeek(dp(20));
-        warningScroll.setCollapseWhenEmpty(true);
-        warningScroll.setVerticalScrollBarEnabled(true);
-        warningScroll.setScrollbarFadingEnabled(false);
-        warnings = new LinearLayout(root.getContext());
-        warnings.setOrientation(LinearLayout.VERTICAL);
-        warningScroll.addView(warnings, new android.widget.ScrollView.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-        stage.addView(warningScroll, stage.indexOfChild(scroller),
+        warnings = new ViewerWarningRow(root.getContext());
+        warnings.setId(R.id.viewer_active_warnings);
+        warnings.setVisibility(GONE);
+        stage.addView(warnings, stage.indexOfChild(scroller),
                 new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 
         final View banner = root.findViewById(R.id.tor_privacy_banner);
@@ -59,7 +52,7 @@ final class LoadedViewerNotices {
     }
 
     void update(boolean collapsed, boolean scriptDisclosure, boolean formsDisclosure) {
-        if (collapsed != isCollapsed()) warningScroll.scrollTo(0, 0);
+        if (collapsed != isCollapsed()) warnings.showFirst();
         if (torLead != null) torLead.setLoadedStageHeight(collapsed ? stage.getHeight() : 0);
         if (i2pWarning != null) updateI2pNotices(collapsed);
         dns.place(collapsed);
@@ -68,7 +61,7 @@ final class LoadedViewerNotices {
         cookies.place(collapsed);
         inspectionFailure.place(collapsed);
         ViewerPresentation.setVisible(i2pWarning, collapsed);
-        ViewerPresentation.setVisible(warningScroll, collapsed);
+        ViewerPresentation.setVisible(warnings, collapsed);
         ViewerPresentation.setVisible(scroller, !collapsed);
     }
 
@@ -85,7 +78,7 @@ final class LoadedViewerNotices {
                     ? text.getText() : "";
             if (!TextUtils.equals(currentI2pLimit, limit)) {
                 currentI2pLimit = limit;
-                if (limit.length() != 0) warningScroll.scrollTo(0, 0);
+                if (limit.length() != 0) warnings.showFirst();
             }
         }
         if (i2pForms != null) i2pForms.place(collapsed);
@@ -122,14 +115,8 @@ final class LoadedViewerNotices {
         notice.setFocusable(true);
         notice.setOnClickListener(open::accept);
         notice.setVisibility(GONE);
-        warnings.addView(notice, warningSpacing());
+        warnings.addNotice(notice, -1);
         return notice;
-    }
-
-    private LinearLayout.LayoutParams warningSpacing() {
-        final var size = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
-        size.setMargins(dp(16), dp(6), dp(16), dp(6));
-        return size;
     }
 
     private int dp(int value) {
@@ -157,19 +144,17 @@ final class LoadedViewerNotices {
                 marker.setVisibility(GONE);
                 owner.removeView(view);
                 owner.addView(marker, index, size);
-                final var spacing = warningSpacing();
                 if (verticalPadding >= 0) {
                     originalTopPadding = view.getPaddingTop();
                     originalBottomPadding = view.getPaddingBottom();
                     view.setPaddingRelative(view.getPaddingStart(), verticalPadding, view.getPaddingEnd(), verticalPadding);
-                    spacing.bottomMargin = dp(2);
                 }
-                warnings.addView(view, position, spacing);
+                warnings.addNotice(view, position);
             } else {
                 final var owner = (ViewGroup) marker.getParent();
                 final int index = owner.indexOfChild(marker);
                 final var size = marker.getLayoutParams();
-                warnings.removeView(view);
+                warnings.removeNotice(view);
                 owner.removeView(marker);
                 owner.addView(view, index, size);
                 if (verticalPadding >= 0)

@@ -258,27 +258,30 @@ final class I2pVisitSheets {
         if (footer.getChildCount() > 1) footer.removeViewAt(0);
         switch (page) {
             case OPTIONS -> {
-                final int count = host.namedAddressCount();
-                final TextView names = row(body, View.NO_ID, R.string.i2p_names_title, R.string.i2p_visit_names_hint,
-                        zorro ? R.drawable.e_ic_key : R.drawable.b_ic_i2p, anchor -> {
-                            dismiss();
-                            host.openI2pNames();
-                        });
-                if (count >= 0) names.setText(host.getString(R.string.i2p_visit_names_count, count));
-                scriptSummary = row(body, R.id.i2p_connection_scripts, R.string.enable_javascript, 0,
+                final LinearLayout controls = optionsSection(R.string.debugger_page_controls);
+                scriptSummary = option(controls, R.id.i2p_connection_scripts, R.string.enable_javascript, 0,
                         zorro ? R.drawable.e_ic_code : R.drawable.b_ic_code,
                         anchor -> showPage(Page.SCRIPTS, heading, footer, close));
                 scriptSummary.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-                row(body, R.id.i2p_connection_facts, R.string.viewer_network_details,
-                        R.string.i2p_connection_details_summary, zorro ? R.drawable.e_ic_info : R.drawable.b_ic_info,
-                        anchor -> showPage(Page.FACTS, heading, footer, close));
-                row(body, R.id.i2p_connection_inspect, R.string.viewer_inspect, 0,
+                option(controls, R.id.i2p_connection_inspect, R.string.viewer_inspect, 0,
                         zorro ? R.drawable.e_ic_tune : R.drawable.b_ic_bug, anchor -> {
                             final View opener = returnFocus;
                             dismiss();
                             host.openInspectFromOptions(opener);
                         });
                 updateInspectOption();
+
+                final LinearLayout connection = optionsSection(R.string.settings_section_connection);
+                final int count = host.namedAddressCount();
+                final TextView names = option(connection, View.NO_ID, R.string.i2p_names_title,
+                        R.string.i2p_visit_names_hint, zorro ? R.drawable.e_ic_key : R.drawable.b_ic_i2p, anchor -> {
+                            dismiss();
+                            host.openI2pNames();
+                        });
+                if (count >= 0) names.setText(host.getString(R.string.i2p_visit_names_count, count));
+                option(connection, R.id.i2p_connection_facts, R.string.viewer_network_details,
+                        R.string.i2p_connection_details_summary, zorro ? R.drawable.e_ic_info : R.drawable.b_ic_info,
+                        anchor -> showPage(Page.FACTS, heading, footer, close));
             }
             case FACTS -> {
                 phase = addPhase();
@@ -338,13 +341,16 @@ final class I2pVisitSheets {
         // The row already owns its gap. An unavailable command leaves no empty row.
         body.addView(scriptActionSlot, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         formsSection = column();
+        final var formsSpace = block();
+        formsSpace.topMargin = dp(8);
+        addSectionHeading(formsSection, R.string.forms_section_title);
         formsState = text(false);
         formsState.setId(R.id.i2p_connection_forms_state);
         formsState.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         formsSection.addView(formsState, block());
         formsActionSlot = column();
         formsSection.addView(formsActionSlot, block());
-        body.addView(formsSection, block());
+        body.addView(formsSection, formsSpace);
     }
 
     void refreshScriptControls() {
@@ -444,14 +450,45 @@ final class I2pVisitSheets {
         body.findViewById(R.id.i2p_connection_inspect).setVisibility(navigationStarted ? View.GONE : View.VISIBLE);
     }
 
+    private void addSectionHeading(LinearLayout parent, int label) {
+        final TextView heading = text(false);
+        heading.setText(label);
+        heading.setTypeface(heading.getTypeface(), Typeface.BOLD);
+        heading.setAccessibilityHeading(true);
+        parent.addView(heading, block());
+    }
+
+    private LinearLayout optionsSection(int label) {
+        addSectionHeading(body, label);
+        final LinearLayout group = column();
+        final int border = zorro ? R.color.e_outline_soft : R.color.b_outline_variant;
+        group.setBackground(shape(zorro ? R.color.e_surface : R.color.b_surface, border, zorro ? 3 : 14));
+        group.setDividerDrawable(shape(border, 0, 0));
+        group.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+        final var spacing = block();
+        spacing.bottomMargin = dp(16);
+        body.addView(group, spacing);
+        return group;
+    }
+
+    private TextView option(LinearLayout parent, int id, int label, int summary, int icon,
+            java.util.function.Consumer<View> action) {
+        return row(parent, id, label, summary, icon, action, true);
+    }
+
     private TextView row(LinearLayout parent, int id, int label, int summary, int icon,
             java.util.function.Consumer<View> action) {
+        return row(parent, id, label, summary, icon, action, false);
+    }
+
+    private TextView row(LinearLayout parent, int id, int label, int summary, int icon,
+            java.util.function.Consumer<View> action, boolean grouped) {
         final LinearLayout target = new LinearLayout(host);
         target.setId(id);
         target.setMinimumHeight(dp(54));
         target.setGravity(Gravity.CENTER_VERTICAL);
         target.setPaddingRelative(dp(10), dp(8), dp(10), dp(8));
-        target.setBackground(shape(zorro ? R.color.e_surface : R.color.b_surface,
+        if (!grouped) target.setBackground(shape(zorro ? R.color.e_surface : R.color.b_surface,
                 zorro ? R.color.e_outline_soft : R.color.b_outline_variant, zorro ? 3 : 14));
         final var value = new android.util.TypedValue();
         if (host.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, value, true) && value.resourceId != 0)
@@ -466,17 +503,21 @@ final class I2pVisitSheets {
                 info.setClassName(android.widget.Button.class.getName());
             }
         });
-        final ImageView badge = new ImageView(host);
-        badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        badge.setImageResource(icon);
-        badge.setColorFilter(host.getColor(zorro ? R.color.e_primary : R.color.b_primary));
-        badge.setBackground(shape(zorro ? R.color.e_signal : R.color.b_primary_soft,
-                zorro ? R.color.e_outline_soft : 0, zorro ? 3 : 18));
-        badge.setPadding(dp(8), dp(8), dp(8), dp(8));
-        target.addView(badge, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        final var config = host.getResources().getConfiguration();
+        final boolean showBadge = !grouped || config.screenWidthDp > 360 || config.fontScale < 1.5f;
+        if (showBadge) {
+            final ImageView badge = new ImageView(host);
+            badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            badge.setImageResource(icon);
+            badge.setColorFilter(host.getColor(zorro ? R.color.e_primary : R.color.b_primary));
+            badge.setBackground(shape(zorro ? R.color.e_signal : R.color.b_primary_soft,
+                    zorro ? R.color.e_outline_soft : 0, zorro ? 3 : 18));
+            badge.setPadding(dp(8), dp(8), dp(8), dp(8));
+            target.addView(badge, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        }
         final LinearLayout copy = column();
         final var center = new LinearLayout.LayoutParams(0, -2, 1);
-        center.setMarginStart(dp(12));
+        if (showBadge) center.setMarginStart(dp(12));
         center.setMarginEnd(dp(8));
         target.addView(copy, center);
         final TextView title = text(false);
@@ -494,7 +535,7 @@ final class I2pVisitSheets {
         chevron.setImageResource(zorro ? R.drawable.e_ic_chevron_right : R.drawable.b_ic_chevron_right_s);
         chevron.setColorFilter(host.getColor(zorro ? R.color.e_primary : R.color.b_primary));
         target.addView(chevron, new LinearLayout.LayoutParams(dp(20), dp(20)));
-        parent.addView(target, block());
+        parent.addView(target, grouped ? new LinearLayout.LayoutParams(-1, -2) : block());
         return detail;
     }
 

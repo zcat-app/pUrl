@@ -19,7 +19,6 @@ public final class ShareScrollView extends ScrollView {
     private int minimumPx;
     private boolean snap;
     private boolean collapseWhenEmpty;
-    private int nextNoticePeekPx;
 
     public ShareScrollView(Context context) { super(context); }
     public ShareScrollView(Context context, AttributeSet attributes) { super(context, attributes); }
@@ -44,13 +43,6 @@ public final class ShareScrollView extends ScrollView {
         requestLayout();
     }
 
-    /** Limit the first view of a stack to one notice and a visible start of the next. */
-    void setNextNoticePeek(int pixels) {
-        if (nextNoticePeekPx == pixels) return;
-        nextNoticePeekPx = pixels;
-        requestLayout();
-    }
-
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         if (collapseWhenEmpty && !hasVisibleContent(this)) {
             super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY));
@@ -63,13 +55,6 @@ public final class ShareScrollView extends ScrollView {
             heightSpec = MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST);
         }
         super.onMeasure(widthSpec, heightSpec);
-        if (nextNoticePeekPx > 0) {
-            final int peekEnd = nextNoticePeekEnd();
-            if (peekEnd > 0 && peekEnd < getMeasuredHeight())
-                super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(peekEnd, MeasureSpec.EXACTLY));
-            if (isVerticalFadingEdgeEnabled()) setVerticalFadingEdgeEnabled(false);
-            return;
-        }
         boolean clean = false;
         if (snap && getChildCount() == 1 && getChildAt(0).getMeasuredHeight() > getMeasuredHeight()) {
             final int boundary = boundary(getChildAt(0), getMeasuredHeight());
@@ -82,25 +67,6 @@ public final class ShareScrollView extends ScrollView {
         }
         // A window that ends on a notice boundary needs no fade over its last line (the always-drawn scrollbar says more follows).
         if (isVerticalFadingEdgeEnabled() == clean) setVerticalFadingEdgeEnabled(!clean);
-    }
-
-    private int nextNoticePeekEnd() {
-        if (getChildCount() != 1 || !(getChildAt(0) instanceof LinearLayout stack)) return 0;
-        int y = stack.getPaddingTop() + getPaddingTop();
-        boolean first = true;
-        for (int i = 0; i < stack.getChildCount(); i++) {
-            final View child = stack.getChildAt(i);
-            if (child.getVisibility() != View.VISIBLE || child.getMeasuredHeight() == 0) continue;
-            final var margins = (LinearLayout.LayoutParams) child.getLayoutParams();
-            y += margins.topMargin;
-            if (!first) {
-                final int peekEnd = child.getPaddingTop() + nextNoticePeekPx;
-                return child.getMeasuredHeight() > peekEnd ? y + peekEnd : 0;
-            }
-            y += child.getMeasuredHeight() + margins.bottomMargin;
-            first = false;
-        }
-        return 0;
     }
 
     private static boolean hasVisibleContent(View view) {

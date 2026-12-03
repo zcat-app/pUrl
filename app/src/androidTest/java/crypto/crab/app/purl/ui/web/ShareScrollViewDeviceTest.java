@@ -25,6 +25,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /** Exercise the viewport boundary on the actual Android View implementation, without network access. */
@@ -113,23 +114,51 @@ public final class ShareScrollViewDeviceTest {
     @Test public void activeWarningsShowTheNextCardAndScrollToItsEnd() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
             Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-            final var scroll = new ShareScrollView(context);
-            final var content = column(context);
-            content.addView(row(context, 100));
-            final View next = row(context, 170);
-            content.addView(next);
-            scroll.addView(content);
-            scroll.setShare(.5f, 0);
-            scroll.setNextNoticePeek(20);
-            scroll.measure(View.MeasureSpec.makeMeasureSpec(320, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.AT_MOST));
+            final var scroll = new ViewerWarningRow(context);
+            final View first = row(context, 100);
+            final View next = row(context, 240);
+            first.setMinimumHeight(100);
+            next.setMinimumHeight(240);
+            scroll.addNotice(first, -1);
+            scroll.addNotice(next, -1);
+            final int width = View.MeasureSpec.makeMeasureSpec(320, View.MeasureSpec.EXACTLY);
+            final int height = View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.AT_MOST);
+            scroll.measure(width, height);
             scroll.layout(0, 0, scroll.getMeasuredWidth(), scroll.getMeasuredHeight());
 
-            assertEquals(120, scroll.getHeight());
-            assertEquals(20, scroll.getHeight() - next.getTop());
-            assertTrue(scroll.canScrollVertically(1));
-            scroll.scrollTo(0, 400);
-            assertEquals(next.getBottom(), scroll.getScrollY() + scroll.getHeight());
+            final var firstCard = (android.widget.ScrollView) first.getParent();
+            final var nextCard = (android.widget.ScrollView) next.getParent();
+            final int peek = Math.round(32 * context.getResources().getDisplayMetrics().density);
+            assertTrue(firstCard.getRight() < scroll.getWidth());
+            assertEquals(peek, scroll.getWidth() - nextCard.getLeft());
+            final int padding = 2 * Math.round(6 * context.getResources().getDisplayMetrics().density);
+            assertEquals(first.getMinimumHeight() + padding, scroll.getHeight());
+            assertTrue(scroll.canScrollHorizontally(1));
+            assertFalse(scroll.canScrollVertically(1));
+            scroll.scrollTo(scroll.getChildAt(0).getWidth(), 0);
+            assertTrue(scroll.isLayoutRequested());
+            scroll.measure(width, height);
+            scroll.layout(0, 0, scroll.getMeasuredWidth(), scroll.getMeasuredHeight());
+            assertEquals(180, scroll.getHeight());
+            assertTrue(nextCard.getRight() <= scroll.getScrollX() + scroll.getWidth());
+            assertFalse(scroll.canScrollHorizontally(1));
+            assertTrue(nextCard.canScrollVertically(1));
+            nextCard.scrollTo(0, next.getHeight());
+            assertFalse(nextCard.canScrollVertically(1));
+
+            first.setVisibility(View.GONE);
+            scroll.measure(width, height);
+            scroll.layout(0, 0, scroll.getMeasuredWidth(), scroll.getMeasuredHeight());
+            assertFalse(scroll.canScrollHorizontally(-1));
+            assertFalse(scroll.canScrollHorizontally(1));
+            next.setVisibility(View.GONE);
+            scroll.measure(width, height);
+            assertEquals(0, scroll.getMeasuredHeight());
+            scroll.layout(0, 0, scroll.getMeasuredWidth(), scroll.getMeasuredHeight());
+            first.setVisibility(View.VISIBLE);
+            assertTrue(scroll.isLayoutRequested());
+            scroll.measure(width, height);
+            assertTrue(scroll.getMeasuredHeight() >= first.getMinimumHeight());
         });
     }
 
@@ -155,11 +184,11 @@ public final class ShareScrollViewDeviceTest {
                 controls.addView(forms);
 
                 loaded.update(true, false, false);
-                final var warnings = (ShareScrollView) root.findViewById(R.id.viewer_active_warnings);
-                final var stack = (LinearLayout) warnings.getChildAt(0);
-                assertEquals(warnings, limit.getParent().getParent());
-                assertEquals(warnings, forms.getParent().getParent());
-                assertEquals(limit, stack.getChildAt(0));
+                final var warnings = (ViewerWarningRow) root.findViewById(R.id.viewer_active_warnings);
+                final var row = (LinearLayout) warnings.getChildAt(0);
+                assertEquals(row, limit.getParent().getParent());
+                assertEquals(row, forms.getParent().getParent());
+                assertEquals(limit.getParent(), row.getChildAt(0));
                 assertTrue(limit.isShown());
                 assertTrue(forms.isShown());
                 assertEquals(warning, label.getText().toString());

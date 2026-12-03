@@ -120,7 +120,7 @@ public class TorJavaScriptChoiceTest {
                 return ready ? TorController.ProbeResult.ready(new InetSocketAddress("127.0.0.1", 19050))
                         : TorController.ProbeResult.waitingForControl();
             }
-        }, SystemClock::elapsedRealtime, new TorController.Timing(15000, 15000, 3000, 50, 60000),
+        }, SystemClock::elapsedRealtime, new TorController.Timing(15_000, 15_000, 5_000, 1_000, 60_000),
                 // Like production, the Tor client proxies through the endpoint (P-028 leases it);
                 // the interceptor still answers before any connection is made.
                 endpoint -> client.newBuilder().proxy(new java.net.Proxy(java.net.Proxy.Type.SOCKS, endpoint)).build());
@@ -316,7 +316,7 @@ public class TorJavaScriptChoiceTest {
     }
 
     @Test public void reviewingChoiceReusesInspectorWithoutReloadOrDuplicatePost() {
-        requireDocumentStart();
+        startReadyDisclosureFixture();
         try (final var scenario = launch(); final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             onView(withId(android.R.id.button1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
             awaitPage(scenario, false, 1);
@@ -518,7 +518,7 @@ public class TorJavaScriptChoiceTest {
     }
 
     @Test public void localizedChoicesAndNoticesRemainReadable() throws Exception {
-        requireDocumentStart();
+        startReadyDisclosureFixture();
         final String originalLanguage = SharedPreferencesUtils.getAppLanguage(context);
         final java.util.Locale originalLocale = java.util.Locale.getDefault();
         try {
@@ -559,10 +559,13 @@ public class TorJavaScriptChoiceTest {
         }
     }
 
-    private static void requireDocumentStart() {
+    private void startReadyDisclosureFixture() {
         final boolean supported = androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT);
         assertTrue("The selected WebView supports document-start scripts", supported);
         android.util.Log.i("P052ScriptChoiceOwner", "documentStart=true sdk=" + android.os.Build.VERSION.SDK_INT);
+        fixtureMain(controller::start);
+        await("Controlled Tor transport did not become ready before opening the viewer",
+                () -> controller.snapshot().state == TorController.State.READY);
     }
 
     private static void assertReadable(final TextView view) {

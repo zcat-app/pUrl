@@ -39,6 +39,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 import crypto.crab.app.purl.BoundedActivityAction;
@@ -498,6 +499,7 @@ public class ViewerNetworkDisplayDeviceTest {
                         BoundedActivityAction.onActivity(scenario, a -> {
                             final var config = a.getResources().getConfiguration();
                             assertTrue(config.fontScale >= 1.6f);
+                            assertEquals("Actual viewer resource language", locale, config.getLocales().get(0).getLanguage());
                             android.util.Log.i("P052NetworkLayout", "locale=" + locale + " font=" + config.fontScale
                                     + " orientation=" + config.orientation + " widthDp=" + config.screenWidthDp
                                     + " heightDp=" + config.screenHeightDp);
@@ -527,21 +529,43 @@ public class ViewerNetworkDisplayDeviceTest {
                         BoundedActivityAction.onActivity(scenario, a -> {
                             assertTrue("Presentation update does not steal keyboard focus",
                                     a.findViewById(R.id.private_viewer_route_status).isFocused());
-                            final ViewGroup details = a.findViewById(R.id.viewer_network_details);
-                            final TextView routeDetails = details.findViewById(R.id.viewer_route_details);
-                            assertTrue("Actual localized route details include wrapped prose", routeDetails.getLineCount() > 1);
-                            for (int i = 0; i < details.getChildCount(); i++) {
-                                final TextView row = (TextView) details.getChildAt(i);
-                                if (row.getId() == R.id.viewer_privacy_full) {
-                                    assertEquals("Direct Details hide the Tor-only DNS warning", View.GONE, row.getVisibility());
-                                    continue;
-                                }
-                                assertEquals("Every Direct Details row is visible", View.VISIBLE, row.getVisibility());
-                                assertTextFits(row);
-                            }
+                            assertFalse("Connection starts collapsed", a.findViewById(R.id.viewer_route_details).isShown());
+                            assertFalse("Direct Details hide the Tor-only DNS warning",
+                                    a.findViewById(R.id.viewer_privacy_full).isShown());
                             final View i2pClock = a.findViewById(R.id.i2p_visit_elapsed);
                             assertTrue("Direct must not show the I2P session clock", i2pClock == null || !i2pClock.isShown());
                         });
+                        expandDetailsSection(scenario, R.id.viewer_details_connection);
+                        BoundedActivityAction.onActivity(scenario, a -> {
+                            final TextView route = a.findViewById(R.id.viewer_route_details);
+                            assertTrue("Actual localized route details include wrapped prose", route.getLineCount() > 1);
+                            assertEquals(a.getString(R.string.viewer_direct_details), route.getText().toString());
+                            assertEquals(a.getString(R.string.viewer_vpn_reported), text(a, R.id.viewer_vpn_details));
+                            publishVpnResult(a, VpnObservation.Result.NO_VPN_REPORTED);
+                        });
+                        await(scenario, a -> a.findViewById(R.id.viewer_details_connection).isFocused()
+                                && a.findViewById(R.id.viewer_route_details).isShown()
+                                && text(a, R.id.viewer_vpn_details).equals(a.getString(R.string.viewer_vpn_none))
+                                && !a.findViewById(R.id.main).isLayoutRequested(),
+                                "VPN update retains focus and expanded Connection section");
+                        BoundedActivityAction.onActivity(scenario, a -> publishVpnResult(a, VpnObservation.Result.VPN_REPORTED));
+                        assertReachableDetailsText(scenario, a -> a.findViewById(R.id.viewer_route_details), "Direct route details");
+                        assertReachableDetailsText(scenario, a -> a.findViewById(R.id.viewer_vpn_details), "VPN observation");
+                        for (int copy : new int[]{R.string.viewer_vpn_scope, R.string.viewer_vpn_limits, R.string.viewer_external_scope}) {
+                            assertDetailsCopy(scenario, copy);
+                        }
+                        expandDetailsSection(scenario, R.id.viewer_details_leak_checks);
+                        assertDetailsCopy(scenario, R.string.viewer_active_tests_unavailable);
+                        assertDetailsCopy(scenario, R.string.viewer_leak_limits);
+                        expandDetailsSection(scenario, R.id.viewer_details_address);
+                        BoundedActivityAction.onActivity(scenario, a -> assertEquals(URL,
+                                ViewerUrlBreaks.canonicalOf(a.<TextView>findViewById(R.id.viewer_details_url))));
+                        assertReachableDetailsText(scenario, a -> a.findViewById(R.id.viewer_details_url), "Complete page address");
+                        assertDetailsCopy(scenario, R.string.viewer_page_scope);
+                        expandDetailsSection(scenario, R.id.viewer_details_request_inspection);
+                        assertDetailsCopy(scenario, R.string.request_body_inspection_unavailable);
+                        keyboardActivate(scenario, R.id.viewer_details_close);
+                        await(scenario, a -> !a.findViewById(R.id.viewer_network_details).isShown(), "Keyboard closed Details");
                         assertDirectStatus(scenario, R.id.viewer_strip_vpn, R.string.viewer_vpn_reported);
                         assertEquals("Status and keyboard Details send no request", beforePresentation, requests.get());
                         BoundedActivityAction.onActivity(scenario, a -> {
@@ -592,12 +616,64 @@ public class ViewerNetworkDisplayDeviceTest {
                     }
                 }
                 awaitIdle();
+                android.util.Log.i("P053NetworkLayout", "completed locale=" + locale);
             }
-            android.util.Log.i("P053NetworkLayout", "completed=en,cs,es,ru;font>=1.6;landscape=true;keyboard=details,retry,load;accessibility=cancel,close");
+            android.util.Log.i("P053NetworkLayout", "completed=en,cs,es,ru;font>=1.6;landscape=true;keyboard=details,disclosures,load;accessibility=cancel,close");
         } finally {
             SharedPreferencesUtils.setAppLanguage(context, oldLanguage);
             java.util.Locale.setDefault(previousLocale);
         }
+    }
+
+    private void expandDetailsSection(ActivityScenario<WebActivity> scenario, int id) {
+        revealControl(scenario, id);
+        keyboardActivate(scenario, id);
+        await(scenario, a -> {
+            final View header = a.findViewById(id);
+            return header.isFocused() && a.getString(R.string.design_disclosure_expanded).contentEquals(header.getStateDescription())
+                    && !a.findViewById(R.id.main).isLayoutRequested();
+        }, "Keyboard expanded Details section", id);
+    }
+
+    private void assertDetailsCopy(ActivityScenario<WebActivity> scenario, int resource) {
+        assertReachableDetailsText(scenario, a -> {
+            final String expected = a.getString(resource);
+            final var matches = new java.util.ArrayList<View>();
+            a.findViewById(R.id.viewer_network_details).findViewsWithText(matches, expected, View.FIND_VIEWS_WITH_TEXT);
+            for (View match : matches) {
+                if (match instanceof TextView text && text.isShown() && expected.contentEquals(text.getText())) return text;
+            }
+            return null;
+        }, context.getResources().getResourceEntryName(resource));
+    }
+
+    private void assertReachableDetailsText(ActivityScenario<WebActivity> scenario, Function<WebActivity, TextView> find,
+            String description) {
+        BoundedActivityAction.onActivity(scenario, a -> {
+            final TextView text = find.apply(a);
+            assertNotNull(description, text);
+            assertTrue(description + " is shown", text.isShown());
+            assertTextFits(text);
+        });
+        for (boolean lastLine : new boolean[]{false, true}) {
+            BoundedActivityAction.onActivity(scenario, a -> {
+                final TextView text = find.apply(a);
+                text.requestRectangleOnScreen(detailLine(text, lastLine), true);
+            });
+            await(scenario, a -> {
+                final TextView text = find.apply(a);
+                final var visible = new Rect();
+                return text != null && text.getLocalVisibleRect(visible) && visible.contains(detailLine(text, lastLine));
+            }, description + (lastLine ? " final line is reachable" : " first line is reachable"));
+        }
+    }
+
+    private static Rect detailLine(TextView text, boolean lastLine) {
+        final var bounds = new Rect();
+        text.getLineBounds(lastLine ? text.getLineCount() - 1 : 0, bounds);
+        bounds.left = text.getCompoundPaddingLeft();
+        bounds.right = text.getWidth() - text.getCompoundPaddingRight();
+        return bounds;
     }
 
     private void revealDirectStatus(ActivityScenario<WebActivity> scenario, int id) {

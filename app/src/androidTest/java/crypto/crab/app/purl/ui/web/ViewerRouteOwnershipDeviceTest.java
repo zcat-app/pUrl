@@ -39,6 +39,7 @@ import java.util.function.Function;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.TorFixtureController;
+import crypto.crab.app.purl.utils.Appearance;
 import crypto.crab.app.purl.utils.RequestUtils;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
@@ -635,31 +636,48 @@ public class ViewerRouteOwnershipDeviceTest {
 
     @Test public void compactTorWarningRevealsFullTextWhileDetailsAlreadyOpen() throws Exception {
         assertEquals(36, android.os.Build.VERSION.SDK_INT);
-        assertEquals("36", InstrumentationRegistry.getArguments().getString("purlExpectedSdk"));
+        final var args = InstrumentationRegistry.getArguments();
+        assertEquals("36", args.getString("purlExpectedSdk"));
+        final var skin = Appearance.Skin.valueOf(args.getString("purlTorWideSkin", "CLEAR"));
+        final float scale = Float.parseFloat(args.getString("purlTorWideScale", "2.0"));
+        final boolean capture = "true".equals(args.getString("purlTorWideCapture"));
+        final var oldAppearance = SharedPreferencesUtils.getAppearance(context);
+        final boolean oldProtection = SharedPreferencesUtils.isAppProtectScreenContent(context);
         requireProvider();
         controlledTor();
         final var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        assertTrue(automation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90));
         try {
+            SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin)
+                    .mode(skin == Appearance.Skin.ZORRO ? Appearance.Mode.DARK : Appearance.Mode.LIGHT));
+            if (capture) SharedPreferencesUtils.setAppProtectScreenContent(context, false);
+            assertTrue(automation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90));
             assertTrue(SharedPreferencesUtils.setAppLanguage(context, "cs"));
             final var viewer = launch(true, "/one");
             rendered(viewer, "one");
             await(() -> read(viewer, a -> {
                 final var config = a.getResources().getConfiguration();
                 final TorWarningLead banner = a.findViewById(R.id.tor_privacy_notice);
-                return config.screenWidthDp > config.screenHeightDp && config.fontScale >= 1.99f
-                        && banner.isShown() && banner.isCompact();
-            }), "Loaded Czech compact Tor banner in landscape at 200 percent");
+                return config.screenWidthDp >= 600 && config.screenWidthDp > config.screenHeightDp
+                        && Math.abs(config.fontScale - scale) < .01f && banner.isShown() && banner.isCompact()
+                        && banner.getGlobalVisibleRect(new android.graphics.Rect());
+            }), "Loaded Czech compact Tor banner in the selected landscape profile");
+            final String imagePrefix = "tor-wide-" + skin.name().toLowerCase(java.util.Locale.ROOT) + "-" + Math.round(100 * scale);
+            if (capture) captureTorWide(automation, imagePrefix + "-viewer");
             final int requests = count("/one");
             final var initialScroll = new java.util.concurrent.atomic.AtomicInteger();
             BoundedActivityAction.onActivity(viewer, a -> {
                 final View open = a.findViewById(R.id.viewer_network_details_toggle);
                 assertTrue(open.isShown() && open.performClick());
+                final View address = a.findViewById(R.id.viewer_details_address);
+                assertTrue(address.isShown() && address.performClick());
+                final View inspection = a.findViewById(R.id.viewer_details_request_inspection);
+                assertTrue(inspection.isShown() && inspection.performClick());
             });
             await(() -> read(viewer, a -> {
                 final android.widget.ScrollView scroll = a.findViewById(R.id.viewer_details_scroll);
                 return scroll.isShown() && scroll.canScrollVertically(1);
             }), "Real open Details scroll viewport");
+            final var tapTarget = new android.graphics.Rect();
             BoundedActivityAction.onActivity(viewer, a -> {
                 final android.widget.ScrollView scroll = a.findViewById(R.id.viewer_details_scroll);
                 scroll.scrollTo(0, scroll.getChildAt(0).getHeight());
@@ -668,9 +686,12 @@ public class ViewerRouteOwnershipDeviceTest {
                 assertTrue("The full warning starts out of view", !full.getGlobalVisibleRect(new android.graphics.Rect()));
                 final TorWarningLead banner = a.findViewById(R.id.tor_privacy_notice);
                 assertEquals(a.getString(R.string.tor_network_privacy_limits), banner.getContentDescription().toString());
-                assertTrue("Compact warning exposes its click action",
-                        banner.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null));
+                assertTrue("The warning remains a visible tap target beside the open pane", banner.getGlobalVisibleRect(tapTarget));
+                final var pane = new android.graphics.Rect();
+                assertTrue(scroll.getGlobalVisibleRect(pane));
+                assertFalse("The Details pane leaves the warning tap target exposed", pane.contains(tapTarget.centerX(), tapTarget.centerY()));
             });
+            tapTorWarning(automation, tapTarget);
             await(() -> read(viewer, a -> {
                 final android.widget.ScrollView scroll = a.findViewById(R.id.viewer_details_scroll);
                 final TextView full = a.findViewById(R.id.viewer_privacy_full);
@@ -678,10 +699,40 @@ public class ViewerRouteOwnershipDeviceTest {
                 assertEquals(a.getString(R.string.tor_network_privacy_limits), full.getText().toString());
                 return scroll.getScrollY() < initialScroll.get() && full.getGlobalVisibleRect(new android.graphics.Rect());
             }), "Banner action automatically reveals the full warning in the existing pane");
+            if (capture) captureTorWide(automation, imagePrefix + "-details");
             assertEquals("Reveal never loads another page", requests, count("/one"));
-            android.util.Log.i("P053PrivacyNotice", "existing wide Details automated reveal completed at 200 percent; no replay");
+            closeScenario(viewer);
+            await(() -> onMainRead(() -> coordinator.availability() == NativeFormProxyCoordinator.Availability.IDLE),
+                    "Original Tor route and proxy retire");
+            android.util.Log.i("P053PrivacyNotice", imagePrefix + " existing Details physical reveal completed; no replay");
         } finally {
             automation.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE);
+            SharedPreferencesUtils.updateAppearance(context, current -> oldAppearance);
+            if (capture) SharedPreferencesUtils.setAppProtectScreenContent(context, oldProtection);
+        }
+    }
+
+    private void captureTorWide(android.app.UiAutomation automation, String name) throws Exception {
+        final var screen = automation.takeScreenshot();
+        assertNotNull("Capture the actual viewer", screen);
+        try (final var output = context.openFileOutput(name + ".png", Context.MODE_PRIVATE)) {
+            assertTrue(screen.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output));
+        } finally {
+            screen.recycle();
+        }
+    }
+
+    private static void tapTorWarning(android.app.UiAutomation automation, android.graphics.Rect target) {
+        final long down = SystemClock.uptimeMillis();
+        for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) {
+            final var event = android.view.MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                    target.centerX(), target.centerY(), 0);
+            event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+            try {
+                assertTrue("Physical tap reaches the viewer window", automation.injectInputEvent(event, true));
+            } finally {
+                event.recycle();
+            }
         }
     }
 

@@ -155,10 +155,16 @@ public final class I2pLoadedDisclosureDeviceTest {
             });
             I2pBrowsingDeviceTest.awaitRetired(scenario);
             BoundedActivityAction.onActivity(scenario, a -> {
-                assertFalse(timer.get().isShowing());
-                assertFalse(a.findViewById(R.id.i2p_visit_limit_panel).isShown());
-                assertFalse(a.findViewById(R.id.i2p_connection_forms_notice).isShown());
-                assertFalse(route.get().isCurrent());
+                assertFalse("Stop closes the open timer", timer.get().isShowing());
+                assertFalse("Stop removes the timer", a.findViewById(R.id.i2p_visit_limit_panel).isShown());
+                assertFalse("The loaded warning row is withdrawn", a.findViewById(R.id.viewer_active_warnings).isShown());
+                assertFalse("The loaded Options button is withdrawn", a.findViewById(R.id.i2p_loaded_options).isShown());
+                assertFalse("The stopped view offers no Forms or script action", a.formsActionEnabled());
+                assertFalse(a.findViewById(R.id.i2p_connection_forms_script).isShown());
+                final TextView inactiveForms = a.findViewById(R.id.i2p_connection_forms_limits);
+                assertEquals(a.getString(R.string.native_forms_fact_inspection) + " "
+                        + a.getString(R.string.native_forms_fact_rules), inactiveForms.getText().toString());
+                assertFalse("The original route is no longer current", route.get().isCurrent());
                 assertFalse(a.findViewById(R.id.i2p_visit_load).isEnabled());
                 assertTrue(a.findViewById(R.id.i2p_visit_start).isEnabled());
                 assertNull(staleDisable.get().getWindowToken());

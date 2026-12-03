@@ -555,6 +555,8 @@ public class ViewerNetworkDisplayDeviceTest {
                             assertDetailsCopy(scenario, copy);
                         }
                         expandDetailsSection(scenario, R.id.viewer_details_leak_checks);
+                        assertLeakFact(scenario, R.string.nym_viewer_dns_leak);
+                        assertLeakFact(scenario, R.string.nym_viewer_webrtc_leak);
                         assertDetailsCopy(scenario, R.string.viewer_active_tests_unavailable);
                         assertDetailsCopy(scenario, R.string.viewer_leak_limits);
                         expandDetailsSection(scenario, R.id.viewer_details_address);
@@ -635,16 +637,30 @@ public class ViewerNetworkDisplayDeviceTest {
         }, "Keyboard expanded Details section", id);
     }
 
-    private void assertDetailsCopy(ActivityScenario<WebActivity> scenario, int resource) {
+    private void assertLeakFact(ActivityScenario<WebActivity> scenario, int label) {
+        final String name = context.getResources().getResourceEntryName(label);
+        assertReachableDetailsText(scenario, a -> detailCopy(a, label), name);
         assertReachableDetailsText(scenario, a -> {
-            final String expected = a.getString(resource);
-            final var matches = new java.util.ArrayList<View>();
-            a.findViewById(R.id.viewer_network_details).findViewsWithText(matches, expected, View.FIND_VIEWS_WITH_TEXT);
-            for (View match : matches) {
-                if (match instanceof TextView text && text.isShown() && expected.contentEquals(text.getText())) return text;
-            }
-            return null;
-        }, context.getResources().getResourceEntryName(resource));
+            final TextView title = detailCopy(a, label);
+            if (title == null || !(title.getParent() instanceof ViewerFactRow row) || row.getChildCount() != 2) return null;
+            if (!(row.getChildAt(1) instanceof TextView value) || !value.isShown()) return null;
+            assertEquals(a.getString(R.string.nym_viewer_not_tested), value.getText().toString());
+            return value;
+        }, name + " result");
+    }
+
+    private void assertDetailsCopy(ActivityScenario<WebActivity> scenario, int resource) {
+        assertReachableDetailsText(scenario, a -> detailCopy(a, resource), context.getResources().getResourceEntryName(resource));
+    }
+
+    private static TextView detailCopy(WebActivity a, int resource) {
+        final String expected = a.getString(resource);
+        final var matches = new java.util.ArrayList<View>();
+        a.findViewById(R.id.viewer_network_details).findViewsWithText(matches, expected, View.FIND_VIEWS_WITH_TEXT);
+        for (View match : matches) {
+            if (match instanceof TextView text && text.isShown() && expected.contentEquals(text.getText())) return text;
+        }
+        return null;
     }
 
     private void assertReachableDetailsText(ActivityScenario<WebActivity> scenario, Function<WebActivity, TextView> find,

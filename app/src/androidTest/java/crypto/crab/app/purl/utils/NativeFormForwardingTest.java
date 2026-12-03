@@ -73,6 +73,7 @@ import crypto.crab.app.purl.ui.web.NativeRouteIdentity;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.TorFixtureController;
 import crypto.crab.app.purl.tor.TorController;
+import crypto.crab.app.purl.ui.web.ViewerDeviceDisclosures;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import okhttp3.OkHttpClient;
 import okhttp3.tls.HandshakeCertificates;
@@ -682,7 +683,7 @@ public class NativeFormForwardingTest {
                         onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click()); // own choice: keep scripts off
                     }
                     awaitTitle(child, "native-form-ready");
-                    if (!supported) child.onActivity(this::assertPrivateScriptsUnavailable);
+                    if (!supported) verifyPrivateScriptsUnavailable(child);
                 }
             } finally { instrumentation.removeMonitor(monitor); }
             archive.onActivity(activity -> {
@@ -1390,6 +1391,7 @@ public class NativeFormForwardingTest {
             final var status = new android.os.Bundle(); status.putString("p053_native_scripts", report);
             InstrumentationRegistry.getInstrumentation().sendStatus(2, status);
         });
+        if (!supported.get()) ViewerDeviceDisclosures.assertUnsupportedScripts(scenario::onActivity);
         return supported.get();
     }
 
@@ -1404,11 +1406,16 @@ public class NativeFormForwardingTest {
         assertFalse(web(activity).getSettings().getJavaScriptEnabled());
         assertTrue("Local refusal preserves the ordinary preference", SharedPreferencesUtils.isAppUseJavascript(activity));
         final TextView notice = activity.findViewById(R.id.tor_javascript_notice);
-        assertTrue(notice.isShown());
+        if (activity.findViewById(R.id.viewer_notices).isShown()) assertTrue(notice.isShown());
         assertEquals(activity.getString(R.string.tor_javascript_unavailable), notice.getText().toString());
         assertEquals(View.GONE, activity.findViewById(R.id.tor_javascript_choice).getVisibility());
         final var dialog = (androidx.appcompat.app.AlertDialog) readField(activity, "torJavaScriptDialog");
         assertTrue(dialog == null || !dialog.isShowing());
+    }
+
+    private void verifyPrivateScriptsUnavailable(final NativeScenario scenario) {
+        scenario.onActivity(this::assertPrivateScriptsUnavailable);
+        ViewerDeviceDisclosures.assertUnsupportedScripts(scenario::onActivity);
     }
 
     /** Unsupported providers execute refusal, route-loss, no-replay and explicit recovery checks. */
@@ -1419,11 +1426,12 @@ public class NativeFormForwardingTest {
         final int pageBefore = count("GET", path);
         final int directBefore = fixture.directConnections.get();
         final var original = new AtomicReference<WebView>();
-        scenario.onActivity(activity -> { assertPrivateScriptsUnavailable(activity); original.set(web(activity)); });
+        verifyPrivateScriptsUnavailable(scenario);
+        scenario.onActivity(activity -> original.set(web(activity)));
         scenario.scenario.moveToState(Lifecycle.State.CREATED);
         scenario.scenario.moveToState(Lifecycle.State.RESUMED);
         await(scenario, this::ownedTorReady, "Unavailable scripts retain a current route after resume");
-        scenario.onActivity(this::assertPrivateScriptsUnavailable);
+        verifyPrivateScriptsUnavailable(scenario);
         assertEquals("Resume never replays the scripts-off page", before, fixture.receipts().size());
         scenario.scenario.moveToState(Lifecycle.State.CREATED);
         fakeTor.markUnavailable();
@@ -1444,7 +1452,8 @@ public class NativeFormForwardingTest {
         });
         awaitTitle(scenario, title);
         await(scenario, this::ownedTorReady, "Explicit new scripts-off page has its own current lease");
-        scenario.onActivity(activity -> { assertPrivateScriptsUnavailable(activity); assertNotSame(original.get(), web(activity)); });
+        verifyPrivateScriptsUnavailable(scenario);
+        scenario.onActivity(activity -> assertNotSame(original.get(), web(activity)));
         assertEquals("Explicit Load fetches exactly once", pageBefore + 1, count("GET", path));
         for (final var receipt : fixture.receipts().subList(before, fixture.receipts().size())) assertTrue(receipt.proxied);
         assertEquals("Unsupported scripts never use direct transport", directBefore, fixture.directConnections.get());

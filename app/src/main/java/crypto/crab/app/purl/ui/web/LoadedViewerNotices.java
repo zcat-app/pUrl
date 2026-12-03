@@ -101,12 +101,22 @@ final class LoadedViewerNotices {
     }
 
     private TextView i2pWarning(Context context, boolean zorro, Consumer<View> open) {
-        final var notice = new TextView(context);
+        final var notice = new androidx.appcompat.widget.AppCompatTextView(context) {
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                final int contentWidth = MeasureSpec.getSize(widthSpec) - getCompoundPaddingLeft() - getCompoundPaddingRight();
+                if (contentWidth > 0) {
+                    final CharSequence preview = ViewerWarningRow.twoLineText(this,
+                            getContext().getText(R.string.viewer_i2p_dns_warning_short), contentWidth);
+                    if (!TextUtils.equals(getText(), preview)) setText(preview);
+                }
+                super.onMeasure(widthSpec, heightSpec);
+            }
+        };
         notice.setId(R.id.viewer_loaded_i2p_warning);
-        notice.setText(R.string.viewer_i2p_dns_warning_short);
         notice.setContentDescription(context.getText(R.string.i2p_visit_privacy_limits));
         ViewerWarningRow.fitPreview(notice);
-        notice.setEllipsize(TextUtils.TruncateAt.END);
+        notice.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);
+        notice.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
         notice.setPaddingRelative(dp(12), dp(8), dp(12), dp(8));
         notice.setCompoundDrawablePadding(dp(10));
         notice.setBackgroundResource(zorro ? R.drawable.e_bg_bubble_banner_limit : R.drawable.b_bg_round12);

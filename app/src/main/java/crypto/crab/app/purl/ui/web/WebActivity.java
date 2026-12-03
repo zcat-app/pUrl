@@ -752,6 +752,7 @@ public class WebActivity extends WebViewExportActivity {
             final boolean scriptDisclosure = effectiveJavaScriptEnabled
                     || findViewById(R.id.tor_javascript_choice).getVisibility() == VISIBLE;
             loadedNotices.update(collapsed, scriptDisclosure, nativeFormsConsent);
+            if (isI2pViewer()) bindI2pScriptsShortcut(root, collapsed);
             if (compactDebugger != null) compactDebugger.setNoticesCollapsed(collapsed);
         }
         ViewerPresentation.apply(root, ViewerPresentation.observe(root, pageVisible));
@@ -2463,16 +2464,9 @@ public class WebActivity extends WebViewExportActivity {
         final boolean canEnable = !isI2pViewer() || canUseI2pJavaScript();
         ViewerPresentation.scriptsAction(root, !isNymViewer() && scriptsOff && canEnable);
         final var strip = PrivateViewerStatusStrip.find(root);
-        if (strip != null) {
-            if (isI2pViewer() && !canEnable) {
-                strip.bindScriptsAction(scriptsOff ? this::onI2pScriptDetailsRequested : null, R.string.enable_javascript);
-            } else {
-                strip.bindScriptsAction(scriptsOff ? anchor -> {
-                    if (isI2pViewer() && loadedNotices != null && loadedNotices.isCollapsed()) {
-                        onI2pScriptDetailsRequested(anchor);
-                    } else showNativeScriptExplanation(true);
-                } : null, R.string.native_forms_javascript);
-            }
+        if (strip != null && !isI2pViewer()) {
+            strip.bindScriptsAction(scriptsOff ? anchor -> showNativeScriptExplanation(true) : null,
+                    R.string.native_forms_javascript);
         }
         final TextView message = findViewById(R.id.native_forms_status);
         final CharSequence description = getText(nativeFormsConsent && nativeFormsReady
@@ -2501,6 +2495,15 @@ public class WebActivity extends WebViewExportActivity {
         updateBodyInspectionNotice();
         if (isI2pViewer()) onI2pScriptControlsChanged();
         syncScene();
+    }
+
+    private void bindI2pScriptsShortcut(View root, boolean loaded) {
+        final var strip = PrivateViewerStatusStrip.find(root);
+        if (strip == null) return;
+        final boolean opensSettings = loaded || !canUseI2pJavaScript();
+        strip.bindScriptsAction(effectiveJavaScriptEnabled ? null
+                : opensSettings ? this::onI2pScriptDetailsRequested : anchor -> showNativeScriptExplanation(true),
+                opensSettings ? R.string.js_title : R.string.native_forms_javascript);
     }
 
     protected final CharSequence viewerInspectionNotice() {

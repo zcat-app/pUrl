@@ -209,10 +209,10 @@ public class ViewerArchiveRetentionDeviceTest {
             await(() -> onMainRead(() -> shown.hasRendererForTests() && "ONION_CHILD".equals(web(shown).getTitle())),"Child actual renderer");
             assertEquals(1,destroys.get());
             await(() -> onMainRead(() -> {
-                final TextView notice=shown.findViewById(R.id.tor_privacy_notice);
-                assertEquals(shown.getString(R.string.tor_network_privacy_lead),notice.getText().toString());
+                final TorWarningLead notice=shown.findViewById(R.id.tor_privacy_notice);
+                if(!notice.isShown() || notice.getWidth()<=0 || notice.getHeight()<=0 || notice.isLayoutRequested()) return false;
+                ViewerDeviceDisclosures.assertTorLead(shown, notice);
                 assertEquals(shown.getString(R.string.tor_network_privacy_limits),notice.getContentDescription().toString());
-                if(!notice.isShown() || notice.getWidth()<=0 || notice.getHeight()<=0) return false;
                 notice.requestRectangleOnScreen(new android.graphics.Rect(0,0,notice.getWidth(),notice.getHeight()),true);
                 final var rectangle=new android.graphics.Rect(); return notice.getGlobalVisibleRect(rectangle) && rectangle.width()>0 && rectangle.height()>0;
             }),"Archive-launched Tor child has a reachable privacy banner");

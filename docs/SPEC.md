@@ -1430,6 +1430,14 @@ New screens participate in the existing locale handling.
    view in Network details. The full warning remains its accessibility
    description, and Dismiss retains the current-visit behavior above.
 
+   *Approved fixed warning row exception (user, 2026-12-03).* In the loaded
+   viewer's fixed two-line horizontal warning row, Tor and I2P DNS warnings may
+   show a short localized preview at any available height. Truncate only at a
+   word boundary if an ellipsis is needed. Tapping the preview opens the full,
+   unchanged localized DNS warning in the route's existing Details disclosure.
+   The full warning remains its accessibility description. Tor Dismiss retains
+   its current-visit behavior. This exception only changes presentation.
+
 ## Privacy boundaries and verification
 
 Relevant inputs include externally supplied URLs and intents, remote pages and

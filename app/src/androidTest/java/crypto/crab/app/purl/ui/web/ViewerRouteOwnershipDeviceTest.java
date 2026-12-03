@@ -620,8 +620,8 @@ public class ViewerRouteOwnershipDeviceTest {
         }),"Native limitation notice is laid out and reachable by scrolling");
     }
     private static void assertPrivacyNotice(WebActivity activity,boolean visible) {
-        final TextView notice=activity.findViewById(R.id.tor_privacy_notice); assertNotNull(notice);
-        assertEquals(activity.getString(R.string.tor_network_privacy_lead),notice.getText().toString());
+        final TorWarningLead notice=activity.findViewById(R.id.tor_privacy_notice); assertNotNull(notice);
+        if (visible) ViewerDeviceDisclosures.assertTorLead(activity, notice);
         assertEquals(activity.getString(R.string.tor_network_privacy_limits),notice.getContentDescription().toString());
         assertEquals(visible?View.VISIBLE:View.GONE,notice.getVisibility());
         if(visible) {

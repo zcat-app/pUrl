@@ -38,6 +38,7 @@ import java.util.function.BooleanSupplier;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.ui.web.ViewerDeviceDisclosures;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
@@ -326,7 +327,11 @@ public class TorStartupTest {
                 final androidx.appcompat.widget.SwitchCompat debug = showDebuggerControls(activity);
                 debug.setChecked(true);
                 if (scripts) webView(activity).evaluateJavascript("sendFixture()", ignored -> { });
-                else assertTrue(activity.findViewById(R.id.tor_load_page).performClick());
+                else {
+                    final var reload = activity.findViewById(R.id.action_reload);
+                    assertTrue("Loaded viewer Reload is shown", reload.isShown());
+                    assertTrue(reload.performClick());
+                }
             });
             awaitUi(scenario, "The explicitly authorized request did not pause at its first checkpoint", activity ->
                     activity.findViewById(R.id.action_run).isEnabled());
@@ -619,6 +624,8 @@ public class TorStartupTest {
             final var status = new android.os.Bundle(); status.putString("p053_tor_startup", report);
             InstrumentationRegistry.getInstrumentation().sendStatus(2, status);
         });
+        if (!supported.get()) ViewerDeviceDisclosures.assertUnsupportedScripts(
+                action -> BoundedActivityAction.onActivity(scenario, action));
         return supported.get();
     }
 
@@ -655,7 +662,7 @@ public class TorStartupTest {
     private static void assertScriptsUnavailable(WebActivity activity) {
         assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
         final var notice = (TextView) activity.findViewById(R.id.tor_javascript_notice);
-        assertTrue(notice.isShown());
+        if (activity.findViewById(R.id.viewer_notices).isShown()) assertTrue(notice.isShown());
         assertEquals(activity.getString(R.string.tor_javascript_unavailable), notice.getText().toString());
         final var dialog = (androidx.appcompat.app.AlertDialog) field(activity, "torJavaScriptDialog");
         assertTrue(dialog == null || !dialog.isShowing());

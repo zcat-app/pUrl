@@ -8,6 +8,7 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.ContextThemeWrapper;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
@@ -25,6 +26,8 @@ final class ViewerNoticePreview extends AppCompatTextView implements TextWatcher
     private final int[] actions;
     private final int originalImportance;
     private AlertDialog details;
+    private TextView detailCopy;
+    private record DetailAction(View target, CharSequence label, boolean enabled) {}
 
     ViewerNoticePreview(View source, TextView message, boolean zorro, int title, boolean warning, int[] actions) {
         super(source.getContext());
@@ -71,16 +74,17 @@ final class ViewerNoticePreview extends AppCompatTextView implements TextWatcher
         copy.setTextAppearance(zorro ? R.style.E_Purl_Text_Body : R.style.B_Text_Body);
         copy.setId(R.id.viewer_notice_details_text);
         copy.setText(message.getText());
+        copy.setAccessibilityLiveRegion(message.getAccessibilityLiveRegion());
         body.addView(copy, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-        for (int id : actions) {
-            final View original = source.findViewById(id);
-            if (original == null || !original.isShown()) continue;
-            final CharSequence label = actionLabel(original);
+        final var openedActions = visibleActions();
+        for (DetailAction action : openedActions) {
+            final View original = action.target();
+            final CharSequence label = action.label();
             final var button = new MaterialButton(new ContextThemeWrapper(getContext(),
                     zorro ? R.style.E_DialogSecondary : R.style.B_DialogSecondary));
             button.setText(label);
             button.setMinHeight(dp(48));
-            button.setEnabled(original.isEnabled());
+            button.setEnabled(action.enabled());
             button.setOnClickListener(v -> {
                 closeDetails();
                 if (source.isShown() && original.isShown() && original.isEnabled()
@@ -93,11 +97,35 @@ final class ViewerNoticePreview extends AppCompatTextView implements TextWatcher
         final var dialog = new AlertDialog.Builder(getContext(), zorro ? R.style.E_Dialog_Pinned : R.style.B_Dialog_Pinned)
                 .setTitle(title).setView(body).setPositiveButton(R.string.visit_close, null).create();
         details = dialog;
-        dialog.setOnDismissListener(ignored -> { if (details == dialog) details = null; });
+        detailCopy = copy;
+        final ViewTreeObserver observer = getViewTreeObserver();
+        final ViewTreeObserver.OnPreDrawListener current = () -> {
+            if (!source.isShown() || !openedActions.equals(visibleActions())) closeDetails();
+            return true;
+        };
+        observer.addOnPreDrawListener(current);
+        dialog.setOnDismissListener(ignored -> {
+            if (observer.isAlive()) observer.removeOnPreDrawListener(current);
+            if (details == dialog) {
+                details = null;
+                detailCopy = null;
+            }
+        });
         ScreenCapturePolicy.showDialog(dialog, getContext());
         ViewerPresentation.adaptDialog(dialog, getContext());
         if (zorro) ViewerPresentation.actionsDivider(dialog);
         ViewerPresentation.pinActions(dialog, null);
+    }
+
+    private java.util.List<DetailAction> visibleActions() {
+        final var visible = new java.util.ArrayList<DetailAction>();
+        for (int id : actions) {
+            final View action = source.findViewById(id);
+            if (action != null && action.isShown()) {
+                visible.add(new DetailAction(action, actionLabel(action), action.isEnabled()));
+            }
+        }
+        return visible;
     }
 
     private static CharSequence actionLabel(View action) {
@@ -119,7 +147,9 @@ final class ViewerNoticePreview extends AppCompatTextView implements TextWatcher
     @Override public void afterTextChanged(Editable text) { syncMessage(); }
 
     private void syncMessage() {
-        setContentDescription(message.getText());
+        final CharSequence current = message.getText();
+        setContentDescription(current);
+        if (detailCopy != null && !TextUtils.equals(detailCopy.getText(), current)) detailCopy.setText(current);
         requestLayout();
     }
 

@@ -48,6 +48,10 @@ public final class I2pLoadedDisclosureDeviceTest {
         final boolean previousScripts = SharedPreferencesUtils.isAppUseJavascript(context);
         SharedPreferencesUtils.setAppUseJavascript(context, false);
         final var original = new AtomicReference<I2pController.Preparation>();
+        final var previousOwner = I2pLifetimeDeviceTest.main(() -> (I2pController.Preparation)
+                I2pBrowsingDeviceTest.field(I2pController.get(), "active"));
+        assertTrue(previousOwner == null || I2pLifetimeDeviceTest.main(() ->
+                previousOwner.owner.snapshot().retirement == I2pGenerationOwner.Retirement.COMPLETE));
         final var route = new AtomicReference<I2pController.RendererRoute>();
         final var requests = new AtomicInteger();
         try (final var naming = AndroidI2pNamingFiles.open(context)) {
@@ -165,7 +169,11 @@ public final class I2pLoadedDisclosureDeviceTest {
             assertEquals("Owner withdrawal and stale action never replay", 1, requests.get());
             android.util.Log.i("PurlI2pLoadedVerification", "five-to-one-open,forms-enable-action-disable,original-stop-retired,one-get");
         } finally {
-            SharedPreferencesUtils.setAppUseJavascript(context, previousScripts);
+            try {
+                I2pLifetimeDeviceTest.awaitControllerRetirement(previousOwner);
+            } finally {
+                SharedPreferencesUtils.setAppUseJavascript(context, previousScripts);
+            }
         }
     }
 
@@ -185,7 +193,7 @@ public final class I2pLoadedDisclosureDeviceTest {
         final View options = activity.findViewById(R.id.i2p_loaded_options);
         assertTrue(options.isShown() && options.performClick());
         final var sheets = I2pBrowsingDeviceTest.field(activity, "sheets");
-        final var dialog = (AlertDialog) I2pBrowsingDeviceTest.field(sheets, "dialog");
+        final var dialog = (android.app.Dialog) I2pBrowsingDeviceTest.field(sheets, "dialog");
         assertTrue(dialog.findViewById(R.id.i2p_connection_scripts).performClick());
         final View action = dialog.findViewById(R.id.i2p_connection_forms_action);
         assertNotNull(action);

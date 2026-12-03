@@ -570,6 +570,7 @@ public class ViewerRouteOwnershipDeviceTest {
         for(String language:new String[]{"en","cs","es","ru"}) {
             assertTrue(SharedPreferencesUtils.setAppLanguage(context,language)); SharedPreferencesUtils.setAppUseJavascript(context,false);
             final int beforeOff=count("/one"); final var localized=launch(true,"/one"); rendered(localized,"one");
+            awaitNativeNotice(localized);
             BoundedActivityAction.onActivity(localized,a -> { assertEquals(language,a.getResources().getConfiguration().getLocales().get(0).getLanguage()); assertPrivacyNotice(a,true); });
             verifyFullPrivacyWarning(localized);
             assertEquals("Notice does not add a request",beforeOff+1,count("/one")); closeScenario(localized);
@@ -590,6 +591,7 @@ public class ViewerRouteOwnershipDeviceTest {
             } finally {
                 recordTorHandoff(enabled, language, "renderer");
             }
+            awaitNativeNotice(enabled);
             BoundedActivityAction.onActivity(enabled,a -> { assertTrue(web(a).getSettings().getJavaScriptEnabled()); assertPrivacyNotice(a,true); });
             verifyFullPrivacyWarning(enabled);
             assertEquals("Choice completes only original explicit visit",beforeOn+1,count("/two")); closeScenario(enabled);

@@ -30,6 +30,7 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
     private ConstraintLayout compactBand;
     private TextView[] compactLabels;
     private boolean compact, pageControls, direct;
+    private boolean hiddenForProviderFailure;
     private final TextView routeReason, pageReason;
     private final boolean zorro, i2p;
     private final int ink, inset;
@@ -196,8 +197,16 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
         publish();
     }
 
+    void hideForProviderFailure() {
+        if (hiddenForProviderFailure) return;
+        hiddenForProviderFailure = true;
+        scrollControls.setVisible(false);
+        ViewerPresentation.setVisible(compactBand, false);
+    }
+
     /** Direct keeps its status row when Inspect opens. */
     void setCompact(boolean active, boolean pageControls) {
+        if (hiddenForProviderFailure) return;
         final boolean wrap = active && !direct;
         if (compact == wrap && this.pageControls == pageControls) return;
         compact = wrap;
@@ -352,7 +361,8 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
         }
         for (final var drawable : label.getCompoundDrawablesRelative())
             if (drawable != null) width += drawable.getBounds().width() + label.getCompoundDrawablePadding();
-        return direct && item.action() != 0 ? Math.max(width, dp(48)) : width;
+        return item.action() == R.string.debugger_page_controls || direct && item.action() != 0
+                ? Math.max(width, dp(48)) : width;
     }
 
     private void bindLabel(TextView label, Status item, boolean wrapped) {
@@ -371,11 +381,13 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
         }
         label.setOnClickListener(item.action() == 0 ? null : clicked -> {
             final boolean onRoute = item.id() == R.id.private_viewer_route_status;
-            if (item.id() == R.id.private_viewer_scripts_status && pageControls
-                    && item.action() == R.string.debugger_page_controls) {
+            if (item.id() == R.id.private_viewer_scripts_status) {
                 final var workspace = InspectorWorkspace.find(root);
-                if (workspace != null) workspace.showPageControls(clicked);
-                return;
+                // The current viewer state owns this choice even during a queued strip rebind.
+                if (workspace != null && workspace.offersPageControls()) {
+                    workspace.showPageControls(clicked);
+                    return;
+                }
             }
             final Status current = onRoute ? route : scripts;
             if (current == null || current.action() != item.action()) return;

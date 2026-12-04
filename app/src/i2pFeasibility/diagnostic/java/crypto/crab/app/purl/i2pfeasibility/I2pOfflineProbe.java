@@ -9,6 +9,8 @@ import android.os.Process;
 import android.os.SystemClock;
 import android.util.Log;
 
+import crypto.crab.app.purl.BuildConfig;
+
 import net.i2p.CoreVersion;
 import net.i2p.I2PAppContext;
 import net.i2p.client.I2PClient;
@@ -86,8 +88,8 @@ final class I2pOfflineProbe {
             System.setProperty("jbigi.enable", "false");
             phase = "pinned-classes";
             require(SystemVersion.isAndroid(), "upstream Android detection failed");
-            require("2.13.0".equals(CoreVersion.VERSION), "wrong core version");
-            require("2.13.0".equals(RouterVersion.VERSION), "wrong router version");
+            require(BuildConfig.I2P_RUNTIME_VERSION.equals(CoreVersion.getVersion()), "wrong core version");
+            require(BuildConfig.I2P_RUNTIME_VERSION.equals(RouterVersion.VERSION), "wrong router version");
             require(!NativeBigInteger.isNative(), "native jbigi unexpectedly active");
             result.putString("version", RouterVersion.FULL_VERSION);
             phase = "router-constructor";

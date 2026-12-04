@@ -112,7 +112,7 @@ port the upstream app, bootstrap, switch versions or claim real-router readiness
 
 
 The diagnostic router jar includes its pinned Bouncy Castle subset. The init script
-excludes P-049's extra full bcprov1.86 from debug classpaths only, preventing duplicate
+excludes P-049's extra full bcprov1.87 from debug classpaths only, preventing duplicate
 classes without rewriting any pinned jar. Diagnostic checksum calls consequently
-use the router's bundled digest; ordinary/release use their production1.86 module.
+use the router's bundled digest; ordinary/release use their production1.87 module.
 Production I2P/onion dependency coexistence remains unverified, not solved here.

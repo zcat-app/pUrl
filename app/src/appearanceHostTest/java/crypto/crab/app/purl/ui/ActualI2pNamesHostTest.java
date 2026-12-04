@@ -430,6 +430,10 @@ public final class ActualI2pNamesHostTest {
                         owner.drain();
                         settle(screen, w, h);
                         draw("13-add-review-" + key, screen, w, h, null);
+                        assertTrue(shown(view(screen, R.id.i2p_names_confirm)));
+                        assertTrue(shown(view(screen, R.id.i2p_names_cancel)));
+                        assertEquals("delta.i2p", wellValue(screen, R.id.i2p_names_new_container, R.id.i2p_names_entry_name));
+                        assertEquals(destination(4), wellValue(screen, R.id.i2p_names_new_container, R.id.i2p_names_entry_dest));
                         assertEquals(1, stored(owner).generation);
                         openGate(screen, w, h);
                         tap(screen, R.id.i2p_names_confirm);
@@ -478,6 +482,10 @@ public final class ActualI2pNamesHostTest {
                         owner.drain();
                         settle(screen, w, h);
                         draw("16-delete-review-" + key, screen, w, h, null);
+                        assertTrue(shown(view(screen, R.id.i2p_names_confirm)));
+                        assertTrue(shown(view(screen, R.id.i2p_names_cancel)));
+                        assertEquals("delta.i2p", wellValue(screen, R.id.i2p_names_old_container, R.id.i2p_names_entry_name));
+                        assertEquals(destination(5), wellValue(screen, R.id.i2p_names_old_container, R.id.i2p_names_entry_dest));
                         tap(screen, R.id.i2p_names_cancel);
                         assertTrue(shown(view(screen, R.id.i2p_names_selected)));
                         tap(screen, R.id.i2p_names_delete);

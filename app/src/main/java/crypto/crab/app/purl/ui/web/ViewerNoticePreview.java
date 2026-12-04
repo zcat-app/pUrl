@@ -7,7 +7,9 @@ import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.ContextThemeWrapper;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -27,6 +29,15 @@ final class ViewerNoticePreview extends AppCompatTextView implements TextWatcher
     private final int originalImportance;
     private AlertDialog details;
     private TextView detailCopy;
+    private TrailingAction trailingAction;
+
+    private record TrailingAction(View view, ViewGroup parent, int index, ViewGroup.LayoutParams params) {
+        void restore() {
+            ((ViewGroup) view.getParent()).removeView(view);
+            parent.addView(view, index, params);
+        }
+    }
+
     private record DetailAction(View target, CharSequence label, boolean enabled) {}
 
     ViewerNoticePreview(View source, TextView message, boolean zorro, int title, boolean warning, int[] actions) {
@@ -60,7 +71,26 @@ final class ViewerNoticePreview extends AppCompatTextView implements TextWatcher
         syncMessage();
     }
 
+    View withDismissButton(View dismiss) {
+        if (dismiss == null) return this;
+        final var parent = (ViewGroup) dismiss.getParent();
+        trailingAction = new TrailingAction(dismiss, parent, parent.indexOfChild(dismiss), dismiss.getLayoutParams());
+        parent.removeView(dismiss);
+
+        final var row = new LinearLayout(getContext());
+        row.setBaselineAligned(false);
+        row.setBackground(getBackground());
+        setBackground(null);
+        setPaddingRelative(dp(12), dp(8), dp(12), dp(8));
+        row.addView(this, new LinearLayout.LayoutParams(0, MATCH_PARENT, 1));
+        final var target = new LinearLayout.LayoutParams(dp(48), dp(48));
+        target.gravity = Gravity.CENTER_VERTICAL;
+        row.addView(dismiss, target);
+        return row;
+    }
+
     void dispose() {
+        if (trailingAction != null) trailingAction.restore();
         closeDetails();
         message.removeTextChangedListener(this);
         source.setImportantForAccessibility(originalImportance);

@@ -172,6 +172,7 @@ public final class I2pFirstUseDeviceTest {
             }
         }
         final var injectedRoutes = new RevokingRoutes();
+        I2pBrowsingDeviceTest.awaitStartControl(scenario);
         try {
             I2pLifetimeDeviceTest.main(() -> {
                 assertTrue(((java.util.Map<?, ?>) originalRoutes).isEmpty());
@@ -224,6 +225,7 @@ public final class I2pFirstUseDeviceTest {
     }
 
     private static void uncheckedOpen(ActivityScenario<I2pVisitActivity> scenario) {
+        I2pBrowsingDeviceTest.awaitStartControl(scenario);
         BoundedActivityAction.onActivity(scenario, a -> {
             assertTrue(a.findViewById(R.id.i2p_visit_start).performClick());
             final var dialog = (AlertDialog) I2pBrowsingDeviceTest.field(a, "confirmation"); assertNotNull(dialog);

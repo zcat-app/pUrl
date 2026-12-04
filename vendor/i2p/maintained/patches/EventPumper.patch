@@ -1,6 +1,6 @@
 --- vendor/i2p/maintained/upstream/net/i2p/router/transport/ntcp/EventPumper.java
 +++ vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/EventPumper.java
-@@ -44,6 +44,7 @@
+@@ -45,6 +45,7 @@
   *  The main NTCP NIO thread.
   */
  class EventPumper implements Runnable {
@@ -8,7 +8,7 @@
      private final RouterContext _context;
      private final Log _log;
      private volatile boolean _alive;
-@@ -138,6 +139,7 @@
+@@ -139,6 +140,7 @@
      }
      
      public synchronized void startPumping() {
@@ -16,7 +16,7 @@
          if (_log.shouldLog(Log.INFO))
              _log.info("Starting pumper");
          try {
-@@ -183,7 +185,9 @@
+@@ -184,7 +186,9 @@
          if (_log.shouldLog(Log.DEBUG))
              _log.debug("Registering " + con);
          _context.statManager().addRateData("ntcp.registerConnect", 1);
@@ -27,7 +27,7 @@
          _selector.wakeup();
      }
      
-@@ -449,9 +453,11 @@
+@@ -450,9 +454,11 @@
       *  Only wakeup if new.
       */
      public void wantsWrite(NTCPConnection con) {
@@ -42,7 +42,7 @@
      }
  
      /**
-@@ -460,13 +466,24 @@
+@@ -461,13 +467,24 @@
       *  so we don't need to check for dups or make _wantsRead a Set.
       */
      public void wantsRead(NTCPConnection con) {
@@ -68,7 +68,7 @@
      private ByteBuffer acquireBuf() {
          return _bufferCache.acquire();
      }
-@@ -488,11 +505,13 @@
+@@ -489,11 +506,13 @@
      
      private void processAccept(SelectionKey key) {
          ServerSocketChannel servChan = (ServerSocketChannel)key.attachment();
@@ -82,7 +82,7 @@
              chan.configureBlocking(false);
  
              byte[] ip = chan.socket().getInetAddress().getAddress();
-@@ -500,14 +519,14 @@
+@@ -501,14 +520,14 @@
              if (_context.blocklist().isBlocklisted(ip)) {
                  if (_log.shouldLog(Log.WARN))
                      _log.warn("Receive session request from blocklisted IP: " + ba);
@@ -99,7 +99,7 @@
                      return;
                  }
  
-@@ -517,12 +536,12 @@
+@@ -518,12 +537,12 @@
                      if (_log.shouldLog(Log.WARN))
                         _log.warn("Blocking accept of IP with count " + count + ": " + ba);
                      _context.statManager().addRateData("ntcp.dropInboundNoMessage", count);
@@ -114,7 +114,7 @@
                      return;
                  }
              }
-@@ -535,11 +554,14 @@
+@@ -536,11 +555,14 @@
                  chan.socket().setTcpNoDelay(true);
  
              SelectionKey ckey = chan.register(_selector, SelectionKey.OP_READ);
@@ -130,7 +130,7 @@
          }
      }
  
-@@ -656,7 +678,7 @@
+@@ -657,7 +679,7 @@
                  int read = 0;
                  int readThisTime;
                  int readCount = 0;
@@ -139,7 +139,7 @@
                      read += readThisTime;
                      readCount++;
                  }
-@@ -816,7 +838,7 @@
+@@ -827,7 +849,7 @@
                              con.removeWriteBuf(buf);
                              continue;
                          }
@@ -148,7 +148,7 @@
                          //totalWritten += written;
                          if (written == 0) {
                              if ( (buf.remaining() > 0) || (!con.isWriteBufEmpty()) ) {
-@@ -946,6 +968,7 @@
+@@ -957,6 +979,7 @@
                      if (port <= 0 || ip == null)
                          throw new IOException("Invalid NTCP address: " + naddr);
                      InetSocketAddress saddr = new InetSocketAddress(InetAddress.getByAddress(ip), port);

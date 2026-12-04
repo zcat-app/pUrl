@@ -18,7 +18,7 @@ import crypto.crab.app.purl.i2p.I2pVisitActivity;
  */
 public final class RequestUtils {
 
-    public static final String PROJECT_GITHUB_URL = "https://github.com/zcat-app/android";
+    public static final String PROJECT_GITHUB_URL = "https://github.com/zcat-app/pUrl";
     public static final String BLUESKY_URL = "https://bsky.app/profile/zcat-app.bsky.social";
 
     /**

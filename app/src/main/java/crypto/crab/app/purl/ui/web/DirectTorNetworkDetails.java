@@ -23,7 +23,7 @@ import crypto.crab.app.purl.R;
 final class DirectTorNetworkDetails {
     private final Context context;
     private final boolean zorro;
-    private final TextView route, vpn, warning, scripts, bodyInspection, pageStatus;
+    private final TextView route, vpn, warning, scripts, bodyInspection, formsLimitations, pageStatus;
     private final View warningCard, inspectionCard;
     private final LinearLayout routeChecks;
 
@@ -35,6 +35,7 @@ final class DirectTorNetworkDetails {
         final TextView routeDescription = take(panel, R.id.viewer_route_details);
         final TextView vpnDetails = take(panel, R.id.viewer_vpn_details);
         warning = take(panel, R.id.viewer_privacy_full);
+        formsLimitations = take(panel, R.id.viewer_forms_full);
         panel.removeAllViews();
         panel.setBackground(null);
         panel.setPadding(0, 0, 0, dp(4));
@@ -78,6 +79,8 @@ final class DirectTorNetworkDetails {
         bodyInspection = body();
         add(inspection.body(), scripts);
         add(inspection.body(), bodyInspection);
+        styleBody(formsLimitations);
+        add(inspection.body(), formsLimitations);
         showDiagnostics(root);
     }
 
@@ -105,7 +108,7 @@ final class DirectTorNetworkDetails {
         setDiagnostic(bodyInspection, requestBody.getVisibility() == VISIBLE ? requestBody.getText() : "");
         setDiagnostic(pageStatus, ((TextView) root.findViewById(R.id.status)).getText());
         ViewerPresentation.setVisible(inspectionCard, scripts.getVisibility() == VISIBLE
-                || bodyInspection.getVisibility() == VISIBLE);
+                || bodyInspection.getVisibility() == VISIBLE || formsLimitations.getVisibility() == VISIBLE);
     }
 
     private static void setDiagnostic(TextView view, CharSequence content) {

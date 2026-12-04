@@ -12,10 +12,14 @@ if (ownedRecoveryDiagnostic && !project.ext.has('purlOwnedContentRecoveryInit'))
     throw new GradleException('Recovery native fixtures require scripts/test-owned-content-recovery.init.gradle')
 }
 
+// The relocated coordinate keeps the upstream version before the pURL revision suffix.
+def i2pRuntimeVersion = libs.versions.i2pVendored.get().split('-purl-', 2)[0]
+
 android {
+    buildFeatures { buildConfig = true }
     // Java-only module; do not create unused Kotlin compiler tasks.
     enableKotlin = false
-    ndkVersion '29.0.14206865'
+    ndkVersion '30.0.16248370'
     // Optional local untracked Gradle property; ordinary clones use the SDK NDK installation.
     if (providers.gradleProperty('purlNdkPath').isPresent()) {
         ndkPath providers.gradleProperty('purlNdkPath').get()
@@ -34,6 +38,7 @@ android {
         targetSdk 36
         versionCode 10
         versionName "2.0.0"
+        buildConfigField 'String', 'I2P_RUNTIME_VERSION', '"' + i2pRuntimeVersion + '"'
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
@@ -100,7 +105,6 @@ dependencies {
     implementation libs.browser
 
     implementation libs.tor.android
-    implementation libs.jtorctl
     implementation libs.webkit
 
     implementation libs.android.request.inspector.webview
@@ -120,8 +124,10 @@ apply from: rootProject.file('gradle/i2p-vendor.gradle')
 
 // Opt-in real presentation-context host tests; never an app/runtime source overlay.
 if (providers.gradleProperty('purlAppearanceHost').orNull == 'true' || providers.gradleProperty('purlSettingsHost').orNull == 'true') {
-    if (providers.gradleProperty('purlAppearanceHost').orNull == 'true')
+    if (providers.gradleProperty('purlAppearanceHost').orNull == 'true') {
         android.sourceSets.test.java.srcDir 'src/appearanceHostTest/java'
+        android.sourceSets.test.java.srcDir rootProject.file('appearanceHost/src/test/java')
+    }
     android.sourceSets.test.java.srcDir 'src/settingsHostTest/java'
     android.testOptions.unitTests.includeAndroidResources = true
     android.testOptions.unitTests.all {
@@ -129,7 +135,7 @@ if (providers.gradleProperty('purlAppearanceHost').orNull == 'true' || providers
         jvmArgs '--add-exports=java.base/jdk.internal.access=ALL-UNNAMED', '--add-opens=java.base/java.io=ALL-UNNAMED', '--add-opens=java.base/jdk.internal.access=ALL-UNNAMED', '--enable-native-access=ALL-UNNAMED'
     }
     dependencies {
-        testImplementation 'org.robolectric:robolectric:4.17'
+        testImplementation libs.robolectric
         testImplementation 'androidx.test:core:1.7.0'
     }
 }

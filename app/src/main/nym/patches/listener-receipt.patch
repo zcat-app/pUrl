@@ -1,5 +1,5 @@
---- a/nym-socks5-client-core-3.0.0/src/lib.rs
-+++ b/nym-socks5-client-core-3.0.0/src/lib.rs
+--- a/nym-socks5-client-core-3.0.1/src/lib.rs
++++ b/nym-socks5-client-core-3.0.1/src/lib.rs
 @@ -23,6 +23,8 @@
  use nym_validator_client::UserAgent;
  use std::error::Error;
@@ -31,8 +31,8 @@
      }
  
      /// blocking version of `start` method. Will run forever (or until SIGINT is sent)
---- a/nym-socks5-client-core-3.0.0/src/socks/server.rs
-+++ b/nym-socks5-client-core-3.0.0/src/socks/server.rs
+--- a/nym-socks5-client-core-3.0.1/src/socks/server.rs
++++ b/nym-socks5-client-core-3.0.1/src/socks/server.rs
 @@ -62,10 +62,14 @@
          input_sender: InputMessageSender,
          buffer_requester: ReceivedBufferRequestSender,
@@ -48,8 +48,8 @@
          info!("Serving Connections...");
  
          // controller for managing all active connections
---- a/nym-sdk-3.0.0/src/mixnet/client.rs
-+++ b/nym-sdk-3.0.0/src/mixnet/client.rs
+--- a/nym-sdk-3.0.1/src/mixnet/client.rs
++++ b/nym-sdk-3.0.1/src/mixnet/client.rs
 @@ -905,7 +905,7 @@
          let client_output = started_client.client_output.register_consumer();
          let client_state = started_client.client_state;
@@ -67,8 +67,8 @@
          })
      }
  
---- a/nym-sdk-3.0.0/src/mixnet/socks5_client.rs
-+++ b/nym-sdk-3.0.0/src/mixnet/socks5_client.rs
+--- a/nym-sdk-3.0.1/src/mixnet/socks5_client.rs
++++ b/nym-sdk-3.0.1/src/mixnet/socks5_client.rs
 @@ -1,4 +1,6 @@
  use std::net::SocketAddr;
  use std::time::Duration;

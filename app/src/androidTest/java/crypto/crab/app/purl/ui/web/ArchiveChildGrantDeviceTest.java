@@ -16,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.i2p.I2pController;
+import crypto.crab.app.purl.i2p.I2pBrowsingDeviceTest;
 import crypto.crab.app.purl.i2p.I2pVisitActivity;
 import crypto.crab.app.purl.tor.TorActivity;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
@@ -111,9 +112,11 @@ public final class ArchiveChildGrantDeviceTest {
         final var intent = main(this::mint);
         try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(intent);
              final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            I2pBrowsingDeviceTest.awaitStart(scenario);
             final var entry = new java.util.concurrent.atomic.AtomicReference<Object>();
             BoundedActivityAction.onActivity(scenario, activity -> { assertLocalEntry(activity, previous); entry.set(field(activity, "archiveEntry")); assertNotNull(entry.get()); });
             scenario.recreate();
+            I2pBrowsingDeviceTest.awaitStart(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertLocalEntry(activity, previous); assertSame(entry.get(), field(activity, "archiveEntry"));
                 assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
@@ -132,6 +135,7 @@ public final class ArchiveChildGrantDeviceTest {
         final Object previous = main(() -> field(controller(), "active")); final var intent = main(this::mint);
         try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(intent);
              final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            I2pBrowsingDeviceTest.awaitStart(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertLocalEntry(activity, previous);
                 activity.setIntent(new Intent(intent).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, "http://other.i2p/"));

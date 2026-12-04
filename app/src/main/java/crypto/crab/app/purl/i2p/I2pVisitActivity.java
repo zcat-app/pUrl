@@ -6,7 +6,10 @@ import static crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW;
 
 import android.content.Context;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import crypto.crab.app.purl.ui.web.WebActivity;
@@ -18,6 +21,7 @@ import android.webkit.WebView;
 import android.widget.LinearLayout;
 import android.content.Intent;
 import androidx.core.graphics.Insets;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import java.io.IOException;
@@ -61,6 +65,13 @@ public final class I2pVisitActivity extends WebActivity {
     private long startSerial;
     private AlertDialog confirmation;
     private I2pVisitSheets sheets;
+    private final Handler preparationHandler = new Handler(Looper.getMainLooper());
+    private long preparationFrameEpoch;
+    private boolean preparationResumed;
+    private OneShotPreDrawListener preparationPreDraw;
+    private ViewTreeObserver preparationFrameObserver;
+    private Runnable preparationFrameCommit;
+    static volatile Consumer<I2pVisitActivity> beforePreparationMountForTests;
     private volatile I2pController.RendererRoute i2pRenderer;
     private I2pController.ReadyRoute preparedRoute;
     private final Consumer<I2pGenerationOwner.Snapshot> changed = snapshot -> {
@@ -76,20 +87,82 @@ public final class I2pVisitActivity extends WebActivity {
             if (archiveEntry != null && !archiveEntry.matches(getIntent())) archiveEntry = null;
         }
         super.onCreate(savedInstanceState);
-        final LinearLayout controls = findViewById(R.id.i2p_controls_container);
-        getLayoutInflater().inflate(crypto.crab.app.purl.ui.AppearanceActivity.skinLayout(this, R.layout.i2p_visit_activity), controls, true);
-        controls.setVisibility(View.VISIBLE);
+        setViewerDockRequested(false);
+        findViewById(R.id.tor_javascript_panel).setVisibility(View.GONE);
         status = findViewById(R.id.viewer_route_summary);
         // The viewer's overline names what this destination is, instead of the ordinary viewer's "Preview".
         if (findViewById(R.id.label) instanceof TextView overline) overline.setText(R.string.destination_eepsite);
         final var exactUrl = getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW);
-        ((TextView) findViewById(R.id.i2p_visit_destination)).setText(exactUrl == null ? "" : exactUrl);
         destination = I2pVisitDestination.parse(exactUrl);
         controller = I2pController.get();
         if (retained instanceof RetainedOwner value) { preparation = value.preparation; ownership = value.owner; }
         if (savedInstanceState != null) localRefusal = savedInstanceState.getInt("i2p.localRefusal");
-        if (destination == null) localRefusal = R.string.i2p_visit_destination_refused;
-        else if (!I2pBrowsingCapabilities.supportsPort(destination.port)) localRefusal = R.string.i2p_visit_destination_refused;
+        if (destination == null || !I2pBrowsingCapabilities.supportsPort(destination.port))
+            localRefusal = R.string.i2p_visit_destination_refused;
+        if (archiveEntryRequired && archiveEntry == null) finish();
+    }
+
+    @Override public void onResume() {
+        super.onResume();
+        preparationResumed = true;
+        watchPreparationShell();
+    }
+
+    @Override protected void onPause() {
+        preparationResumed = false;
+        stopWatchingPreparationShell();
+        super.onPause();
+    }
+
+    private boolean preparingShell() {
+        return sheets == null && preparationResumed && !isFinishing() && !isDestroyed();
+    }
+
+    private boolean preparingFocusedShell() {
+        return preparingShell() && findViewById(R.id.main).hasWindowFocus();
+    }
+
+    private void watchPreparationShell() {
+        if (!preparingShell() || preparationPreDraw != null || preparationFrameCommit != null) return;
+        final View root = findViewById(R.id.main);
+        final long epoch = ++preparationFrameEpoch;
+        // A recreated Activity can retain the window's focus without receiving a new focus callback.
+        // Confirm focus on the actual first drawn frame before inflating its preparation controls.
+        preparationPreDraw = OneShotPreDrawListener.add(root, () -> {
+            preparationPreDraw = null;
+            if (!preparingFocusedShell()) return;
+            preparationFrameCommit = () -> preparationHandler.post(() -> mountPreparationControls(epoch));
+            if (root.isHardwareAccelerated()) {
+                preparationFrameObserver = root.getViewTreeObserver();
+                preparationFrameObserver.registerFrameCommitCallback(preparationFrameCommit);
+            } else {
+                // Software traversal has no frame-commit callback. Post beyond the current draw.
+                preparationFrameCommit.run();
+            }
+        });
+        root.invalidate();
+    }
+
+    private void stopWatchingPreparationShell() {
+        preparationFrameEpoch++;
+        preparationHandler.removeCallbacksAndMessages(null);
+        if (preparationPreDraw != null) preparationPreDraw.removeListener();
+        if (preparationFrameObserver != null && preparationFrameObserver.isAlive())
+            preparationFrameObserver.unregisterFrameCommitCallback(preparationFrameCommit);
+        preparationPreDraw = null;
+        preparationFrameObserver = null;
+        preparationFrameCommit = null;
+    }
+
+    private void mountPreparationControls(long epoch) {
+        if (epoch != preparationFrameEpoch || !preparingFocusedShell()) return;
+        stopWatchingPreparationShell();
+        final var observation = beforePreparationMountForTests;
+        if (observation != null) observation.accept(this);
+        final LinearLayout controls = findViewById(R.id.i2p_controls_container);
+        getLayoutInflater().inflate(crypto.crab.app.purl.ui.AppearanceActivity.skinLayout(this, R.layout.i2p_visit_activity), controls, true);
+        controls.setVisibility(View.VISIBLE);
+        ((TextView) findViewById(R.id.i2p_visit_destination)).setText(getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW));
         findViewById(R.id.i2p_visit_start).setOnClickListener(view -> confirmStart());
         findViewById(R.id.i2p_visit_cancel).setOnClickListener(view -> {
             if (preparation == null && !readingNaming) { finish(); return; }
@@ -112,9 +185,11 @@ public final class I2pVisitActivity extends WebActivity {
         bindI2pStatusDetails(sheets::optionsStatus);
         findViewById(R.id.viewer_network_details_toggle).setOnClickListener(sheets::optionsStatus);
         findViewById(R.id.i2p_visit_load).setEnabled(false);
-        render(null);
-        if (archiveEntryRequired && archiveEntry == null) finish();
+        render(controller.preparationSnapshot(preparation));
+        resumeViewerShell();
     }
+
+    @Override protected boolean viewerShellReady() { return sheets != null; }
 
     @Override protected void onStart() {
         super.onStart(); visible = true;
@@ -140,7 +215,10 @@ public final class I2pVisitActivity extends WebActivity {
     }
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus && visible && sheets != null) sheets.restoreOpenerFocus();
+        if (sheets == null) {
+            if (hasFocus) watchPreparationShell();
+            else stopWatchingPreparationShell();
+        } else if (hasFocus && visible) sheets.restoreOpenerFocus();
     }
 
     @Override protected void onStop() {
@@ -152,6 +230,7 @@ public final class I2pVisitActivity extends WebActivity {
         super.onStop();
     }
     @Override protected void onDestroy() {
+        stopWatchingPreparationShell();
         super.onDestroy(); // Shared viewer invalidates work and destroys its actual renderer first.
         if (preparation != null && !isChangingConfigurations()) controller.closeOwner(preparation, ownership, this);
     }
@@ -167,8 +246,13 @@ public final class I2pVisitActivity extends WebActivity {
         state.putInt("i2p.localRefusal", localRefusal); super.onSaveInstanceState(state);
     }
 
+    @Override protected void onViewerProviderCompleted() {
+        if (viewerProviderFailed() && localRefusal == 0) localRefusal = R.string.viewer_provider_start_failed;
+        if (controller != null) render(controller.preparationSnapshot(preparation));
+    }
+
     private void confirmStart() {
-        if (!visible || !isSafeContext(this) || !initialEntryAllowed() || destination == null || readingNaming || confirmation != null) return;
+        if (!viewerProviderAvailable() || !visible || !isSafeContext(this) || !initialEntryAllowed() || destination == null || readingNaming || confirmation != null) return;
         final var observed = controller.preparationSnapshot(preparation);
         if (observed != null && observed.retirement != I2pGenerationOwner.Retirement.COMPLETE) return;
         final var start = I2pVisitDialogs.start(this, destination.exactUrl, this::startConfirmed);
@@ -178,7 +262,7 @@ public final class I2pVisitActivity extends WebActivity {
     }
 
     private void startConfirmed(boolean explicitFirstIdentity) {
-        if (!visible || !isSafeContext(this) || !initialEntryAllowed() || destination == null) return;
+        if (!viewerProviderAvailable() || !visible || !isSafeContext(this) || !initialEntryAllowed() || destination == null) return;
         final var refusal = controller.startRefusal(this, destination);
         if (refusal != I2pController.StartRefusal.NONE) {
             localRefusal = startReason(refusal); render(controller.preparationSnapshot(preparation)); return;
@@ -311,6 +395,7 @@ public final class I2pVisitActivity extends WebActivity {
     }
 
     private void render(I2pGenerationOwner.Snapshot snapshot) {
+        if (sheets == null) return;
         final var stage = I2pVisitDisplay.state(snapshot, preparation == null ? null : preparation.observedStage);
         final boolean withdrawn = displayOnly || (controller != null && controller.ownerWithdrawn(preparation, ownership, this));
         final boolean fullReady = !withdrawn && i2pRenderer != null && i2pRenderer.isCurrent();
@@ -355,7 +440,8 @@ public final class I2pVisitActivity extends WebActivity {
                 && explanation != R.string.i2p_visit_ready_load;
         final var panel = new I2pVisitPresentation.Panel(stageText, getString(explanation),
                 elapsedText, limitText, !(active && !withdrawn),
-                destination != null && I2pBrowsingCapabilities.supportsPort(destination.port) && retired && !readingNaming,
+                viewerProviderAvailable() && destination != null && I2pBrowsingCapabilities.supportsPort(destination.port)
+                        && retired && !readingNaming,
                 readingNaming || (!withdrawn && active && !fullReady),
                 networkStage == ViewerNetworkDisplay.Stage.READY && visible,
                 active && !withdrawn,

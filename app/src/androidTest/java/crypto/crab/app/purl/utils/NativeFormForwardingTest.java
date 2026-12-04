@@ -35,6 +35,8 @@ import android.widget.CompoundButton;
 import android.widget.TextView;
 
 import androidx.lifecycle.Lifecycle;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -68,6 +70,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 
 import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.CleanupPreview;
+import crypto.crab.app.purl.ui.AppearanceActivity;
 import crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator;
 import crypto.crab.app.purl.ui.web.NativeRouteIdentity;
 import crypto.crab.app.purl.R;
@@ -166,7 +170,7 @@ public class NativeFormForwardingTest {
     @Test public void defaultAndDeclinedConsentReturnBlockedResponseWithoutSendingPost() throws Exception {
         try (final var scenario = launch("/form")) {
             scenario.onActivity(activity -> assertFalse(web(activity).getSettings().getJavaScriptEnabled()));
-            verifyConsentChoiceOffered();
+            verifyConsentChoiceOffered(scenario);
             tapForm(scenario, false);
             assertTrue(scenario.client().postCompleted.await(5, TimeUnit.SECONDS));
             assertFalse("Default path must return a blocking response", scenario.client().nativePost.get());
@@ -201,10 +205,388 @@ public class NativeFormForwardingTest {
         }
     }
 
+    @Test public void formsWarningDismissalKeepsDetailsAndConsentAcrossRecreation() throws Exception {
+        final Appearance originalAppearance = SharedPreferencesUtils.getAppearance(context);
+        final boolean screenProtection = SharedPreferencesUtils.isAppProtectScreenContent(context);
+        try {
+            if (CleanupPreview.enabled()) assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, false));
+            for (Appearance.Skin skin : Appearance.Skin.values()) {
+                final Appearance.Mode mode = skin == Appearance.Skin.ZORRO ? Appearance.Mode.DARK : Appearance.Mode.LIGHT;
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin).mode(mode)));
+                final String capture = skin.name().toLowerCase(java.util.Locale.ROOT) + "-direct-forms";
+                try (final var scenario = launch("/form")) {
+                    assertDismissalHidden(scenario);
+                    final int receipts = fixture.receipts().size();
+                    final int requests = viewerRequests(scenario);
+                    scenario.onActivity(activity -> assertTrue(activity.findViewById(R.id.advanced).performClick()));
+                    openPageControls(scenario);
+                    choosePageControl(R.string.native_forms_enable);
+                    onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+                    awaitReadyNotice(scenario);
+                    revealCleanupControl(scenario, R.id.native_forms_dismiss);
+                    await(scenario, activity -> drawn(activity.findViewById(R.id.debugger_heading)),
+                            "The Inspector heading is drawn beside the Forms warning");
+                    captureViewer(scenario, capture + "-before");
+                    onView(withId(R.id.native_forms_dismiss)).perform(click());
+                    await(scenario, activity -> !activity.findViewById(R.id.native_forms_notice).isShown()
+                                    && drawn(activity.findViewById(R.id.debugger_heading)) && drawn(web(activity)),
+                            "Dismissal hides the standing Forms warning while the page and Inspect stay visible");
+                    assertEquals(receipts, fixture.receipts().size());
+                    assertEquals(requests, viewerRequests(scenario));
+                    captureViewer(scenario, capture + "-dismissed-inspect");
+
+                    scenario.onActivity(activity -> assertTrue(activity.findViewById(R.id.debugger_heading).performClick()));
+                    awaitClosedDetailsSheet(scenario);
+                    assertDismissalHidden(scenario);
+                    captureViewer(scenario, capture + "-dismissed-page");
+                    scenario.onActivity(activity ->
+                            assertTrue(activity.findViewById(R.id.viewer_network_details_toggle).performClick()));
+                    revealCleanupControl(scenario, R.id.viewer_details_request_inspection);
+                    scenario.onActivity(activity -> assertTrue(
+                            activity.findViewById(R.id.viewer_details_request_inspection).performClick()));
+                    await(scenario, activity -> {
+                        final TextView heading = activity.findViewById(R.id.viewer_details_title);
+                        final TextView detail = activity.findViewById(R.id.viewer_forms_full);
+                        if (!drawn(heading) || !activity.getString(R.string.viewer_network_details).contentEquals(heading.getText())
+                                || !detail.isLaidOut()) return false;
+                        detail.requestRectangleOnScreen(new Rect(0, 0, detail.getWidth(),
+                                Math.min(detail.getHeight(), detail.getLineHeight())), true);
+                        return drawn(detail) && !activity.findViewById(R.id.debugger_heading).isShown()
+                                && !activity.findViewById(R.id.native_forms_notice).isShown();
+                    }, "Network details heading and Forms disclosure are on screen without the Inspector");
+                    scenario.onActivity(activity -> {
+                        final TextView detail = activity.findViewById(R.id.viewer_forms_full);
+                        assertEquals(activity.getString(R.string.native_forms_enabled), detail.getText().toString());
+                        assertEquals(true, readField(activity, "nativeFormsConsent"));
+                        assertFalse(web(activity).getSettings().getJavaScriptEnabled());
+                    });
+                    captureViewer(scenario, capture + "-network-details");
+                    scenario.onActivity(activity ->
+                            assertTrue(activity.findViewById(R.id.viewer_network_details_toggle).performClick()));
+                    awaitClosedDetailsSheet(scenario);
+                    assertCleanupPageControls(scenario, capture + "-page-controls");
+                    assertEquals(receipts, fixture.receipts().size());
+                    assertEquals(requests, viewerRequests(scenario));
+
+                    scenario.scenario.recreate();
+                    await(scenario, activity -> Boolean.TRUE.equals(readField(activity, "nativeFormsReady"))
+                                    || activity.findViewById(R.id.tor_retry).isShown(),
+                            "Recreated visit has its empty route or offers Retry");
+                    if (requiresEmptyRouteRetry(scenario)) prepareEmptyRoute(scenario);
+                    scenario.onActivity(activity -> {
+                        assertNull("Recreation does not replay the page", web(activity).getUrl());
+                        assertEquals(true, readField(activity, "nativeFormsConsent"));
+                        assertFalse(activity.findViewById(R.id.native_forms_notice).isShown());
+                    });
+                    assertCleanupPageControls(scenario, capture + "-empty-page-controls");
+                    openPageControls(scenario);
+                    choosePageControl(R.string.native_forms_disable);
+                    scenario.onActivity(activity -> assertEquals(false, readField(activity, "nativeFormsConsent")));
+                    assertDismissalHidden(scenario);
+                    assertEquals(receipts, fixture.receipts().size());
+                }
+                try (final var fresh = launch("/form")) {
+                    assertDismissalHidden(fresh);
+                    fresh.onActivity(activity -> assertEquals(false, readField(activity, "nativeFormsConsent")));
+                    await(fresh, activity -> {
+                        final TextView page = activity.findViewById(R.id.private_viewer_page_status);
+                        return page.getText().toString().contains(activity.getString(R.string.nym_viewer_page_loaded))
+                                && drawn(web(activity));
+                    }, "Fresh Direct visit is visibly loaded before capture");
+                    captureViewer(fresh, capture + "-fresh-visit");
+                    openPageControls(fresh);
+                    choosePageControl(R.string.native_forms_enable);
+                    onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+                    awaitReadyNotice(fresh);
+                    revealCleanupControl(fresh, R.id.native_forms_dismiss);
+                    assertEquals("No presentation action submits a form", 0, count("POST", "/post"));
+                }
+            }
+        } finally {
+            SharedPreferencesUtils.updateAppearance(context, current -> originalAppearance);
+            if (CleanupPreview.enabled()) assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, screenProtection));
+        }
+    }
+
+    @Test public void dismissedFormsWarningDoesNotHideTorFailureOrReplacementRetry() throws Exception {
+        useOwnedTor(TorFixtureController::withProductionTiming);
+        final Appearance originalAppearance = SharedPreferencesUtils.getAppearance(context);
+        final boolean capture = CleanupPreview.enabled();
+        final boolean screenProtection = capture && SharedPreferencesUtils.isAppProtectScreenContent(context);
+        try {
+            if (capture) assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, false));
+            for (Appearance.Skin skin : Appearance.Skin.values()) {
+                final Appearance.Mode mode = skin == Appearance.Skin.ZORRO ? Appearance.Mode.DARK : Appearance.Mode.LIGHT;
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin).mode(mode)));
+                checkTorFormsRecovery(skin.name().toLowerCase(java.util.Locale.ROOT) + "-tor-forms");
+                awaitInactive(ownedCoordinator, "The preceding skin's renderer and proxy are retired");
+            }
+        } finally {
+            SharedPreferencesUtils.updateAppearance(context, current -> originalAppearance);
+            if (capture) assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, screenProtection));
+        }
+    }
+
+    private void checkTorFormsRecovery(String capture) throws Exception {
+        try (final var scenario = launch("/form")) {
+            await(scenario, this::ownedTorReady, "The original Tor renderer owns its exact ready route");
+            approveConsent(scenario);
+            final var original = new AtomicReference<WebView>();
+            scenario.onActivity(activity -> {
+                original.set(web(activity));
+                assertFalse("The loaded viewer uses its dock Load", activity.findViewById(R.id.tor_load_page).isShown());
+            });
+            final int receipts = fixture.receipts().size();
+            revealCleanupControl(scenario, R.id.native_forms_dismiss);
+            captureViewer(scenario, capture + "-before");
+            onView(withId(R.id.native_forms_dismiss)).perform(click());
+            await(scenario, activity -> !activity.findViewById(R.id.native_forms_notice).isShown() && drawn(web(activity)),
+                    "Tor Forms warning is dismissed and the page remains drawn");
+            captureViewer(scenario, capture + "-dismissed-page");
+
+            fakeTor.markUnavailable();
+            await(scenario, activity -> web(activity) == null
+                            && activity.findViewById(R.id.tor_retry).isShown(),
+                    "Tor route loss presents explicit connection Retry");
+            awaitInactive(ownedCoordinator, "False readiness is retired before Retry");
+            captureRecoveryOpening(scenario, capture + "-route-failure");
+            revealCleanupControl(scenario, R.id.tor_retry);
+            scenario.onActivity(activity -> {
+                assertEquals(true, readField(activity, "nativeFormsConsent"));
+                assertFalse("Route recovery owns the only Retry", activity.findViewById(R.id.native_forms_notice).isShown());
+                assertEmptyTorPagePresentation(activity);
+            });
+            assertDismissalHidden(scenario);
+
+            fakeTor.recover();
+            await(scenario, activity -> activity.findViewById(R.id.tor_retry).isShown(), "Route Retry remains explicit");
+            scenario.onActivity(activity ->
+                    assertNull("Transport recovery alone must leave the retired renderer absent", web(activity)));
+            assertEquals("Transport recovery alone must send no requests", receipts, fixture.receipts().size());
+
+            revealCleanupControl(scenario, R.id.tor_retry);
+            onView(withId(R.id.tor_retry)).perform(click());
+            await(scenario, activity -> {
+                final var current = web(activity);
+                if (current == null || !ownedTorReady(activity)) return false;
+                assertNotSame(original.get(), current);
+                assertNull(current.getUrl());
+                final View load = activity.findViewById(R.id.tor_load_page);
+                return load.isShown() && load.isEnabled() && !activity.findViewById(R.id.native_forms_notice).isShown();
+            }, "Replacement renderer is ready with no page or limitations banner");
+            captureRecoveryOpening(scenario, capture + "-after-retry");
+            revealCleanupControl(scenario, R.id.tor_load_page);
+            scenario.onActivity(activity -> {
+                assertEmptyTorPagePresentation(activity);
+                assertFalse(activity.findViewById(R.id.tor_retry).isShown());
+                assertEquals(true, readField(activity, "nativeFormsConsent"));
+            });
+            assertCleanupPageControls(scenario, capture + "-replacement-page-controls");
+            assertEquals("Failure and Retry never replay the earlier page", receipts, fixture.receipts().size());
+            final int earlierGets = count("GET", "/form");
+            revealCleanupControl(scenario, R.id.tor_load_page);
+            onView(withId(R.id.tor_load_page)).perform(click());
+            awaitTitle(scenario, "native-form-ready");
+            await(scenario, activity -> drawn(web(activity))
+                            && !activity.findViewById(R.id.tor_load_page).isShown()
+                            && activity.findViewById(R.id.action_reload).isShown(),
+                    "A loaded recovery page replaces the primary Load with the dock action");
+            assertEquals("Explicit Load sends exactly one GET", earlierGets + 1, count("GET", "/form"));
+            assertEquals("Recovery does not send a form", 0, count("POST", "/post"));
+            assertDismissalHidden(scenario);
+            scenario.onActivity(activity -> assertTrue(activity.findViewById(R.id.advanced).performClick()));
+            final var loadedRenderer = new AtomicReference<WebView>();
+            scenario.onActivity(activity -> loadedRenderer.set(web(activity)));
+            // Inspect may cover the viewport on a short screen. Verify the current
+            // page is retained under it and fully reappears when the sheet closes.
+            await(scenario, activity -> drawn(activity.findViewById(R.id.debugger_heading))
+                            && web(activity) == loadedRenderer.get()
+                            && "native-form-ready".equals(web(activity).getTitle()),
+                    "Inspect shows its heading and retains the loaded replacement");
+            captureViewer(scenario, capture + "-replacement-loaded-inspect");
+            scenario.onActivity(activity -> {
+                assertFalse("Inspect on the recovered page stays clear of the old Load",
+                        activity.findViewById(R.id.tor_load_page).isShown());
+                final var size = activity.getResources().getConfiguration();
+                if (AppearanceActivity.isZorro(activity) && size.screenWidthDp <= 360
+                        && size.screenHeightDp >= 560 && size.fontScale >= 1.8f) {
+                    final var page = new Rect();
+                    final int minimum = Math.round(26 * activity.getResources().getDisplayMetrics().density);
+                    final boolean visible = web(activity).getGlobalVisibleRect(page);
+                    assertTrue("The recovered page preview keeps its space above Inspect: " + page,
+                            visible && page.height() >= minimum);
+                }
+            });
+            scenario.onActivity(activity -> assertTrue(activity.findViewById(R.id.debugger_heading).performClick()));
+            awaitClosedDetailsSheet(scenario);
+            await(scenario, activity -> web(activity) == loadedRenderer.get() && drawn(web(activity)),
+                    "Closing Inspect reveals the same loaded replacement");
+            scenario.onActivity(activity -> {
+                assertFalse("Closing Inspect does not restore the primary recovery Load",
+                        activity.findViewById(R.id.tor_load_page).isShown());
+                final RecyclerView strip = activity.findViewById(R.id.private_viewer_status_strip);
+                assertTrue("Closing Inspect restores the horizontal status row", drawn(strip)
+                        && strip.getLayoutManager().canScrollHorizontally());
+                final View reload = activity.findViewById(R.id.action_reload);
+                assertTrue("The remaining Load is reachable", drawn(reload) && reload.isEnabled());
+                final var size = activity.getResources().getConfiguration();
+                if (size.screenWidthDp <= 360 && size.fontScale >= 1.8f) {
+                    final int target = Math.round(48 * activity.getResources().getDisplayMetrics().density);
+                    assertTrue(reload.getWidth() >= target && reload.getHeight() >= target);
+                    assertNotNull(reload.getContentDescription());
+                }
+            });
+            captureViewer(scenario, capture + "-replacement-loaded-return");
+
+        }
+    }
+
+    private void captureRecoveryOpening(NativeScenario scenario, String name) {
+        try {
+            awaitFullRecoveryPresentation(scenario);
+        } catch (AssertionError unreachable) {
+            captureViewer(scenario, name + "-diagnostic");
+            throw unreachable;
+        }
+        captureViewer(scenario, name);
+    }
+
+    private static void awaitFullRecoveryPresentation(NativeScenario scenario) {
+        final var observation = new AtomicReference<String>();
+        try {
+            await(scenario, activity -> {
+                final TextView message = activity.findViewById(R.id.tor_connection_message);
+                final var layout = message.getLayout();
+                final var textBounds = new Rect();
+                final int top = message.getTotalPaddingTop();
+                final View retry = activity.findViewById(R.id.tor_retry);
+                final View action = retry.isShown() ? retry : activity.findViewById(R.id.tor_load_page);
+                final var actionBounds = new Rect();
+                final boolean messageDrawn = message.getLocalVisibleRect(textBounds);
+                final boolean actionDrawn = action.getLocalVisibleRect(actionBounds);
+                final int bottom = layout == null || layout.getLineCount() == 0 ? Integer.MAX_VALUE
+                        : top + layout.getLineBottom(layout.getLineCount() - 1);
+                final int minimum = Math.round(48 * activity.getResources().getDisplayMetrics().density);
+                observation.set("message " + textBounds + "; text height " + bottom + "; action " + actionBounds);
+                return activity.hasWindowFocus() && message.isShown() && messageDrawn
+                        && textBounds.top <= top && textBounds.bottom >= bottom
+                        && actionDrawn && action.isShown() && action.isEnabled()
+                        && actionBounds.width() == action.getWidth() && actionBounds.height() == action.getHeight()
+                        && actionBounds.height() >= minimum;
+            }, "The entire recovery message and primary action fit in the same viewport without scrolling");
+        } catch (AssertionError failure) {
+            throw new AssertionError(failure.getMessage() + " [" + observation.get() + "]", failure);
+        }
+    }
+
+    private static void assertEmptyTorPagePresentation(WebActivity activity) {
+        final TextView page = activity.findViewById(R.id.private_viewer_page_status);
+        assertTrue("The horizontal row reports Not loaded", page.getText().toString()
+                .contains(activity.getString(R.string.nym_viewer_page_not_loaded)));
+        final TextView status = activity.findViewById(R.id.status);
+        assertEquals("The old page completion is cleared", 0, status.length());
+        assertFalse("The panel owns the route explanation", activity.findViewById(R.id.viewer_route_reason).isShown());
+        assertFalse("The pinned action owns Load while the replacement is empty",
+                activity.findViewById(R.id.action_reload).isShown());
+        assertFalse(activity.findViewById(R.id.tor_javascript_panel).isShown());
+        assertFalse(activity.findViewById(R.id.request_body_inspection_notice).isShown());
+    }
+
+    private boolean requiresEmptyRouteRetry(NativeScenario scenario) {
+        final var retry = new AtomicBoolean();
+        scenario.onActivity(activity -> retry.set(!Boolean.TRUE.equals(readField(activity, "nativeFormsReady"))));
+        return retry.get();
+    }
+
+    private static void assertDismissalHidden(NativeScenario scenario) {
+        scenario.onActivity(activity -> assertFalse(activity.findViewById(R.id.native_forms_dismiss).isShown()));
+    }
+
+    private static int viewerRequests(NativeScenario scenario) {
+        final var requests = new AtomicInteger();
+        scenario.onActivity(activity -> requests.set((int) readField(activity, "requestCounter")));
+        return requests.get();
+    }
+
+    private void assertCleanupPageControls(NativeScenario scenario, String capture) {
+        openPageControls(scenario);
+        onView(withId(R.id.viewer_forms_full)).inRoot(isDialog()).check(matches(withText(R.string.native_forms_enabled)));
+        onView(withText(R.string.native_forms_disable)).inRoot(isDialog()).check(matches(isDisplayed()));
+        final var dialog = new AtomicReference<View>();
+        if (CleanupPreview.enabled()) {
+            onView(withId(R.id.debugger_dialog_close)).inRoot(isDialog()).check((view, error) -> {
+                assertNull(error);
+                assertTrue(drawn(view));
+                dialog.set(view.getRootView());
+            });
+            CleanupPreview.capture(context, capture, dialog.get());
+        }
+        onView(withText(R.string.native_forms_javascript)).inRoot(isDialog()).perform(scrollTo())
+                .check(matches(isDisplayed()));
+        CleanupPreview.capture(context, capture + "-scripts", dialog.get());
+        onView(withId(R.id.debugger_dialog_close)).inRoot(isDialog()).perform(click());
+    }
+
+    private void captureViewer(NativeScenario scenario, String name) {
+        if (!CleanupPreview.enabled()) return;
+        final var window = new AtomicReference<View>();
+        scenario.onActivity(activity -> window.set(activity.getWindow().getDecorView()));
+        CleanupPreview.capture(context, name, window.get());
+    }
+
+    private static boolean drawn(View view) {
+        return view != null && view.isShown() && view.isLaidOut() && !view.isLayoutRequested()
+                && view.getGlobalVisibleRect(new Rect());
+    }
+
+    private static void awaitClosedDetailsSheet(NativeScenario scenario) {
+        await(scenario, activity -> !activity.findViewById(R.id.viewer_details_sheet).isShown()
+                        && !activity.findViewById(R.id.debugger_heading).isShown() && drawn(web(activity)),
+                "The full page is drawn with both Details and Inspect closed");
+    }
+
+    private void openPageControls(NativeScenario scenario) {
+        await(scenario, activity -> activity.findViewById(R.id.native_forms_actions).getVisibility() == View.GONE,
+                "The viewer has switched from inline Forms actions to Page controls");
+        scenario.onActivity(activity -> {
+            final RecyclerView strip = activity.findViewById(R.id.private_viewer_status_strip);
+            if (!strip.isShown()) return;
+            final var adapter = strip.getAdapter();
+            int position = 0;
+            while (position < adapter.getItemCount()
+                    && adapter.getItemId(position) != R.id.private_viewer_scripts_status) position++;
+            assertTrue(position < adapter.getItemCount());
+            ((LinearLayoutManager) strip.getLayoutManager()).scrollToPositionWithOffset(position,
+                    activity.findViewById(R.id.viewer_strip_scroll_left).getLayoutParams().width);
+        });
+        await(scenario, activity -> {
+            final View status = activity.findViewById(R.id.private_viewer_scripts_status);
+            if (status == null || !status.isShown()) return false;
+            final String label = activity.getString(R.string.debugger_page_controls);
+            return status.createAccessibilityNodeInfo().getActionList().stream().anyMatch(action ->
+                    action.getId() == android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK
+                            && label.contentEquals(action.getLabel() == null ? "" : action.getLabel()));
+        }, "The visible script status advertises the Page controls action");
+        revealCleanupControl(scenario, R.id.private_viewer_scripts_status);
+        onView(org.hamcrest.Matchers.allOf(withId(R.id.private_viewer_scripts_status), isDisplayed())).perform(click());
+        onView(withText(R.string.debugger_page_controls)).inRoot(isDialog()).check(matches(isDisplayed()));
+    }
+
+    private void revealCleanupControl(NativeScenario scenario, int id) {
+        await(scenario, activity -> {
+            final View view = activity.findViewById(id);
+            if (view == null || !view.isLaidOut() || !view.isShown() || !view.isEnabled()) return false;
+            view.requestRectangleOnScreen(new Rect(0, 0, view.getWidth(), view.getHeight()), true);
+            final var visible = new Rect();
+            return activity.hasWindowFocus() && view.getLocalVisibleRect(visible)
+                    && visible.width() == view.getWidth() && visible.height() == view.getHeight();
+        }, "Fully visible cleanup control " + id);
+    }
+
     @Test public void scriptAlternativeExplainsChoiceAndEnablesOnlyThisViewerWithoutReplay() throws Exception {
         try (final var scenario = launch("/form")) {
             final int before = fixture.receipts().size();
-            openPageControls();
+            openPageControls(scenario);
             choosePageControl(R.string.native_forms_javascript);
             onView(withId(R.id.consent_details)).inRoot(isDialog()).perform(click());
             onView(withId(android.R.id.message)).inRoot(isDialog()).check(matches(
@@ -213,7 +595,7 @@ public class NativeFormForwardingTest {
             onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click());
             scenario.onActivity(activity -> assertFalse(web(activity).getSettings().getJavaScriptEnabled()));
             assertEquals("Reading the explanation must not load or submit", before, fixture.receipts().size());
-            openPageControls();
+            openPageControls(scenario);
             choosePageControl(R.string.native_forms_javascript);
             onView(withId(R.id.consent_details)).inRoot(isDialog()).check(matches(isDisplayed()));
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
@@ -542,7 +924,7 @@ public class NativeFormForwardingTest {
             assertEquals(0, count("GET", "/destination"));
         }
         try (final var nextViewer = launch("/form")) {
-            verifyConsentChoiceOffered();
+            verifyConsentChoiceOffered(nextViewer);
             assertEquals("A new viewer cannot inherit or replay old native work", 0, count("POST", "/post"));
         }
     }
@@ -618,7 +1000,10 @@ public class NativeFormForwardingTest {
                 .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, fixture.url(0, "/form"))
                 .putExtra("crypto.crab.app.purl.archive.ROUTE_TOR", false);
         try (var viewer = new NativeScenario(ActivityScenario.<WebActivity>launch(intent))) {
-            await(viewer, a -> a.findViewById(R.id.tor_retry).getVisibility() == View.VISIBLE, "Global Tor still blocks public viewer");
+            await(viewer, activity -> {
+                final View retry = activity.findViewById(R.id.tor_retry);
+                return web(activity) != null && retry.isShown() && retry.isEnabled();
+            }, "Global Tor blocks public viewer and offers Retry after provider startup");
             viewer.onActivity(a -> assertNull(web(a).getUrl()));
             assertTrue(fixture.receipts().isEmpty());assertEquals(0, fixture.directConnections.get());
             var info = context.getPackageManager().getActivityInfo(new android.content.ComponentName(context,
@@ -635,8 +1020,11 @@ public class NativeFormForwardingTest {
         try (final var archive = new NativeScenario(ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)))) {
             deliverImport(archive, crypto.crab.app.purl.tor.ArchiveFixtureProvider.linkUri(fixture.url(0, "/form")));
             // Ordinary archive rendering does not need the network route.
-            await(archive, activity -> "Archive link fixture".equals(web(activity).getTitle())
-                    && web(activity).getProgress() == 100 && web(activity).getContentHeight() > 0, "Synthetic link archive rendered");
+            await(archive, activity -> {
+                final WebView view = web(activity);
+                return view != null && "Archive link fixture".equals(view.getTitle())
+                        && view.getProgress() == 100 && view.getContentHeight() > 0;
+            }, "Synthetic link archive rendered");
             final var archiveUrl = new AtomicReference<String>();
             final var retained = new AtomicReference<Object>();
             archive.onActivity(activity -> {
@@ -699,7 +1087,10 @@ public class NativeFormForwardingTest {
     }
 
     private static void awaitArchivePaint(NativeScenario archive) throws Exception {
-        await(archive, a -> a.hasWindowFocus() && web(a).getProgress() == 100, "Archive foreground and load complete");
+        await(archive, activity -> {
+            final WebView view = web(activity);
+            return view != null && activity.hasWindowFocus() && view.getProgress() == 100;
+        }, "Archive foreground and load complete");
         var painted = new CountDownLatch(1);
         archive.onActivity(a -> web(a).postVisualStateCallback(1, new WebView.VisualStateCallback() {
             @Override public void onComplete(long id) { painted.countDown(); }
@@ -844,8 +1235,10 @@ public class NativeFormForwardingTest {
             final var archive = new NativeScenario(started);
             try {
                 deliverImport(archive, htmlUri);
-                await(archive, activity -> "iframe-probe".equals(web(activity).getTitle())
-                        && web(activity).getProgress() == 100, "Imported page rendered without its route");
+                await(archive, activity -> {
+                    final WebView view = web(activity);
+                    return view != null && "iframe-probe".equals(view.getTitle()) && view.getProgress() == 100;
+                }, "Imported page rendered without its route");
                 SystemClock.sleep(1500);
                 assertEquals("The iframe fetches nothing before this viewer's Tor route", before, fixture.receipts().size());
                 directViewer.onActivity(activity -> activity.finish());
@@ -1073,8 +1466,10 @@ public class NativeFormForwardingTest {
         final int directBefore = fixture.directConnections.get();
         try (final var archive = new NativeScenario(ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)))) {
             deliverImport(archive, android.net.Uri.fromFile(first));
-            await(archive, activity -> !web(activity).getSettings().getJavaScriptEnabled()
-                    && "picker-a".equals(web(activity).getTitle()), "First contained document");
+            await(archive, activity -> {
+                final WebView view = web(activity);
+                return view != null && !view.getSettings().getJavaScriptEnabled() && "picker-a".equals(view.getTitle());
+            }, "First contained document");
             final int socksBefore = fixture.socksConnections.get();
             archive.scenario.moveToState(Lifecycle.State.STARTED); // paused for the picker
             deliverImport(archive, android.net.Uri.fromFile(html)); // result before resume
@@ -1301,17 +1696,12 @@ public class NativeFormForwardingTest {
         assertTrue("Missing candidate UI resource: " + name, result != 0);
         return result;
     }
-    private static void openPageControls() {
-        onView(withId(R.id.private_viewer_scripts_status)).perform(click());
-        onView(withText(R.string.debugger_page_controls)).inRoot(isDialog()).check(matches(isDisplayed()));
-    }
-
     private static void choosePageControl(int label) {
         onView(withText(label)).inRoot(isDialog()).perform(scrollTo(), click());
     }
 
-    private static void verifyConsentChoiceOffered() {
-        openPageControls();
+    private void verifyConsentChoiceOffered(NativeScenario scenario) {
+        openPageControls(scenario);
         onView(withText(R.string.native_forms_enable)).inRoot(isDialog()).check(matches(isDisplayed()));
         onView(withId(R.id.debugger_dialog_close)).inRoot(isDialog()).perform(click());
     }
@@ -1341,7 +1731,7 @@ public class NativeFormForwardingTest {
         } else {
             await(scenario, activity -> !activity.findViewById(R.id.native_forms_actions).isShown(),
                     "Loaded viewer offers compact Page controls");
-            openPageControls();
+            openPageControls(scenario);
             choosePageControl(R.string.native_forms_enable);
         }
         scenario.onActivity(activity -> {
@@ -1482,6 +1872,16 @@ public class NativeFormForwardingTest {
     }
     /** Temporary actual production coordinator for the controlled Tor method. */
     private void useOwnedTor() {
+        useOwnedTor(TorFixtureController::new);
+    }
+
+    @FunctionalInterface
+    private interface TorFixtureFactory {
+        TorFixtureController create(InetSocketAddress endpoint,
+                java.util.function.Function<InetSocketAddress, OkHttpClient> clientFactory);
+    }
+
+    private void useOwnedTor(TorFixtureFactory fixtureFactory) {
         assertFalse("A selected method may allocate one owned coordinator", ownedTorSelected);
         ownedTorSelected = true;
         ownedMain(() -> {
@@ -1490,7 +1890,7 @@ public class NativeFormForwardingTest {
         });
         awaitInactive(previousCoordinator, "Previous actual coordinator must drain before replacement");
         SharedPreferencesUtils.setAppUseTor(context, true);
-        fakeTor = new TorFixtureController(new InetSocketAddress("127.0.0.1", fixture.proxyPort()),
+        fakeTor = fixtureFactory.create(new InetSocketAddress("127.0.0.1", fixture.proxyPort()),
                 endpoint -> fixtureClient.newBuilder().proxy(new Proxy(Proxy.Type.SOCKS, endpoint)).build());
         ownedMain(() -> {
             assertTrue("Previous coordinator is still inactive and detached", detached(previousCoordinator));
@@ -1753,7 +2153,10 @@ public class NativeFormForwardingTest {
     private static void onMain(final Runnable action) { InstrumentationRegistry.getInstrumentation().runOnMainSync(action); }
     private void awaitTitle(final NativeScenario scenario, final String title) {
         try {
-            await(scenario, activity -> title.equals(web(activity).getTitle()), "Renderer title " + title);
+            await(scenario, activity -> {
+                final WebView view = web(activity);
+                return view != null && title.equals(view.getTitle());
+            }, "Renderer title " + title);
         } catch (AssertionError timeout) {
             throw new AssertionError(timeout.getMessage() + "; " + describe(scenario), timeout);
         }
@@ -1764,8 +2167,10 @@ public class NativeFormForwardingTest {
         try {
             scenario.onActivity(activity -> {
                 final var view = web(activity);
-                state.append("url=").append(view.getUrl()).append(" title=").append(view.getTitle())
-                        .append(" progress=").append(view.getProgress()).append(" visibleText=[");
+                if (view == null) state.append("renderer=absent");
+                else state.append("url=").append(view.getUrl()).append(" title=").append(view.getTitle())
+                        .append(" progress=").append(view.getProgress());
+                state.append(" visibleText=[");
                 appendVisibleText(activity.getWindow().getDecorView(), state);
                 state.append(']');
             });

@@ -6,15 +6,12 @@ import crypto.crab.app.purl.ui.web.I2pRouteConnector;
 import crypto.crab.app.purl.ui.web.I2pRoutePolicy;
 import crypto.crab.app.purl.ui.web.NativeRouteBroker;
 
-import net.i2p.CoreVersion;
 import net.i2p.I2PAppContext;
 import net.i2p.router.Router;
 import net.i2p.router.RouterContext;
-import net.i2p.router.RouterVersion;
 import net.i2p.router.transport.ntcp.NTCPWireBudget;
 import net.i2p.router.transport.ntcp.WireBudget;
 import net.i2p.util.NativeBigInteger;
-import net.i2p.util.SystemVersion;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -79,8 +76,8 @@ final class I2pRouterRuntime {
             state.config(); // Reject persisted path/type/rebuild/unknown overrides before constructor.
             if (!state.initializing) state.validateAuthority();
             generation.requireAlive();
-            if (!SystemVersion.isAndroid() || !"2.13.0".equals(CoreVersion.VERSION) || !"2.13.0".equals(RouterVersion.VERSION)
-                    || NativeBigInteger.isNative()) throw new IOException("Pinned pure-Java runtime required");
+            I2pRunAdmission.requireAvailable();
+            if (NativeBigInteger.isNative()) throw new IOException("Pinned pure-Java runtime required");
             // Constructor may already write config metadata. Parent claimRun preceded this responsibility.
             writer.requireCurrent(); generation.requireAlive();
             final var router = new Router(I2pRouterPolicy.environment(state.root)); router.setKillVMOnEnd(false);

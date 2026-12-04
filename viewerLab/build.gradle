@@ -2,7 +2,7 @@ plugins { alias(libs.plugins.android.application) }
 
 android {
     namespace 'crypto.crab.purl.lab'
-    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         applicationId "crypto.crab.purl.lab"
         minSdk 26

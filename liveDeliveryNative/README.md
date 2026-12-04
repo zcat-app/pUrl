@@ -6,7 +6,7 @@ composes these through its private transfer service and owned storage/library un
 P-051. The module alone grants no preview, Keep, export or scanner authority.
 Scanning is optional/deferred; the app discloses Not scanned.
 
-Use JDK25, Android SDK37.1, Go1.26.9 and Android NDK29.0.14206865. Configure
+Use JDK25, Android SDK37.1, Go1.27.4 and Android NDK30.0.16248370. Configure
 `purlGoPath` as the local Go SDK root in untracked Gradle configuration;
 `purlNdkPath` can select an existing NDK. No machine paths, SDKs, caches, generated
 bindings or binaries are committed. Generation is offline, selects only vendored

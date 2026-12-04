@@ -70,7 +70,7 @@ explicitly changes it.
 ## Build and validation
 
 Use the checked-in Gradle wrapper from the repository root. Current configuration:
-Gradle 9.8.1, AGP 9.4.1, Java 25 source/target, compile SDK 37.2, target SDK 36,
+Gradle 9.9.3, AGP 9.5.3, Java 25 source/target, compile SDK 37.2, target SDK 36,
 minimum SDK 30 (Android11), approved during P-053. Historical API26 results do not
 establish the new minimum cell; actual API30/current-Android checks remain required.
 Java source compatibility is separate from the JDK that runs Gradle.
@@ -79,14 +79,14 @@ Use JDK 25 for Gradle, with an Android SDK configured through `ANDROID_HOME` or 
 untracked `local.properties`. Install platform `android-37.2` for the app and
 `android-37.1` for modules that still compile against it. The workstation JDK
 is `/usr/lib/jvm/java-25-openjdk-amd64`; use your own installation path elsewhere.
-Gradle 9.8.1 supports this JDK. The small owned-storage native guard additionally
-requires Android NDK `29.0.14206865` (r29), built with its bundled ndk-build; no
+Gradle 9.9.3 supports this JDK. The small owned-storage native guard additionally
+requires Android NDK `30.0.16248370` (r30), built with its bundled ndk-build; no
 CMake or extra JNI framework is required. Install that NDK through the SDK or set
 `purlNdkPath` in an untracked local Gradle properties file. Do not commit a machine
 path. The owned-storage guard library contains only that guard; owned-recovery fixtures/native
 crash controls require the explicit recovery init script/property and are not
 release artifacts. The separate ordinary `liveDeliveryNative` module additionally
-requires a local Go **1.26.9** SDK, selected with `purlGoPath` in untracked Gradle
+requires a local Go **1.27.4** SDK, selected with `purlGoPath` in untracked Gradle
 configuration. Its offline task generates the Java bindings and JNI library for
 four ABIs using the same NDK; it refuses toolchain downloads and source drift.
 Do not commit the Go SDK, generated bindings, native binaries or machine paths.
@@ -285,7 +285,7 @@ owned guest and8192MiB launch floor; see the local runner guide. It investigates
 a possible original MEMORY_BEGIN cancellation/receipt race without changing the
 production service. No allocation is refunded from a cancellation ACK or missing
 client receipt. Preserve original charges until actual retirement is proved.
-P-048's separate raster library source-builds pinned scalar libjpeg-turbo3.1.4.1
+P-048's separate raster library source-builds pinned scalar libjpeg-turbo 3.2.1
 from `vendor/libjpeg-turbo/`, verified/extracted offline by `gradle/jpeg-vendor.gradle`
 using the version catalog and existing NDK. Native compilation uses one job; no
 CMake, downloaded codec binary or additional SDK is needed. Warning-fatal JPEG

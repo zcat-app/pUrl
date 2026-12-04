@@ -10,8 +10,8 @@ import tarfile
 
 
 CRATE_ARCHIVES = {
-    "nym-sdk-3.0.0": "e88ba7a03d988766b50cf9f702f8596f320c7c6a2bf30b878aab8d4a6393dbce",
-    "nym-socks5-client-core-3.0.0": "4c18fc3e4be108d0cc612bc1977f677078f887b3737ba4109f22eccec863a37d",
+    "nym-sdk-3.0.1": "d13fd4376589a7e999c0bcf867b7d1170fbae85a051bcbe31d64a21abe89c409",
+    "nym-socks5-client-core-3.0.1": "a0018400fdb1c58a18ab3ca8eb8496fa860c396a46cf3b6924f5efb02b237e77",
 }
 ROOT = Path(__file__).resolve().parent
 

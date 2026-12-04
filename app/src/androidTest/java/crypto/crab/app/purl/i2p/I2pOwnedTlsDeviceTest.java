@@ -164,14 +164,7 @@ public final class I2pOwnedTlsDeviceTest {
             original.set(I2pBrowsingDeviceTest.preparation(activity));
             assertTrue(activity.findViewById(R.id.tor_javascript_choice).performClick());
         });
-        I2pBrowsingDeviceTest.await(scenario, activity -> I2pBrowsingDeviceTest.field(activity, "torJavaScriptDialog") != null,
-                5000, "Actual I2P script-choice dialog");
-        BoundedActivityAction.onActivity(scenario, activity -> {
-            final var dialog = (androidx.appcompat.app.AlertDialog) I2pBrowsingDeviceTest.field(activity, "torJavaScriptDialog");
-            assertEquals(activity.getString(R.string.i2p_javascript_warning),
-                    ((TextView) dialog.findViewById(android.R.id.message)).getText().toString());
-            assertTrue(dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).performClick());
-        });
+        I2pBrowsingDeviceTest.selectScriptChoice(scenario, false);
         I2pBrowsingDeviceTest.await(scenario, activity -> {
             assertSame(original.get(), I2pBrowsingDeviceTest.preparation(activity));
             assertTrue("Viewer choice preserves the global preference", SharedPreferencesUtils.isAppUseJavascript(activity));

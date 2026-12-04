@@ -555,10 +555,59 @@ public class ViewerRouteOwnershipDeviceTest {
             release.countDown();
             await(() -> brokerStopped(recoveryBackend.oldBroker),"Actual owned broker workers finish before next Retry");
             BoundedActivityAction.onActivity(viewer,a -> a.findViewById(R.id.tor_retry).performClick());
-            await(() -> read(viewer,a -> a.findViewById(R.id.tor_load_page).isShown()),"Production Retry performs retained retirement recheck");
+            await(() -> read(viewer, activity -> {
+                final View load = activity.findViewById(R.id.tor_load_page);
+                return load.isShown() && load.isEnabled();
+            }), "Verified retirement makes the separate Load usable");
             assertEquals(2,recoveryFactories.get()); assertEquals("Recovery sends no request",1,count("/one"));
             BoundedActivityAction.onActivity(viewer,a -> a.findViewById(R.id.tor_load_page).performClick()); rendered(viewer,"one"); assertEquals(2,count("/one"));
         } finally { release.countDown(); socket.close(); }
+    }
+
+    @Test public void freshDirectVisitChecksRetainedBrokerAndLoadsOnlyAfterRetirement() throws Exception {
+        requireProvider();
+        final var entered = new java.util.concurrent.CountDownLatch(1);
+        final var release = new java.util.concurrent.CountDownLatch(1);
+        installRecovery(4, entered, release);
+        try (final var socket = new java.net.Socket()) {
+            final var original = launch(false, "/one");
+            rendered(original, "one");
+            final var oldLease = read(original, activity -> lease(web(activity)));
+            socket.connect(oldLease.endpoint(), 1000);
+            socket.setSoTimeout(1000);
+            socket.getOutputStream().write(new byte[]{5, 1, 0});
+            assertEquals(5, socket.getInputStream().read());
+            assertEquals(0, socket.getInputStream().read());
+            socket.getOutputStream().write(new byte[]{5, 1, 0, 1, 127, 0, 0, 1, 1, (byte) 187});
+            assertTrue("The original broker owns a held connector",
+                    entered.await(2, java.util.concurrent.TimeUnit.SECONDS));
+            closeScenario(original);
+            await(() -> onMainRead(coordinator::availability) == NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED,
+                    "Closing retained the original unverified broker");
+            assertFalse(oldLease.isCurrent());
+
+            final var refused = launch(false, "/two");
+            await(() -> read(refused, activity -> !activity.hasRendererForTests()
+                            && activity.findViewById(R.id.tor_retry).isShown()),
+                    "A fresh visit still refuses while the same broker has an occupied worker");
+            closeScenario(refused);
+            assertEquals(1, recoveryFactories.get());
+            assertEquals(0, count("/two"));
+
+            release.countDown();
+            await(() -> brokerStopped(recoveryBackend.oldBroker), "The original owned broker actually stopped");
+            assertEquals(NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED, onMainRead(coordinator::availability));
+
+            final var fresh = launch(false, "/two");
+            rendered(fresh, "two");
+            assertEquals(2, recoveryFactories.get());
+            assertEquals("The old page was never replayed", 1, count("/one"));
+            assertEquals("Only the fresh visit loaded", 1, count("/two"));
+            assertFalse(oldLease.isCurrent());
+            assertTrue(read(fresh, activity -> lease(web(activity)).isCurrent()));
+        } finally {
+            release.countDown();
+        }
     }
 
     @Test public void torPrivacyNoticeIsReachableWithScriptsOffAndChoicePendingAndHiddenInDirect() throws Exception {

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>crypto.crab.app.purl.vendor.i2p</groupId><artifactId>router</artifactId><version>2.14.1-purl-bc213.1-wire2</version>
+  <packaging>jar</packaging><name>pURL binary-relocated I2P router</name>
+  <description>I2P 2.13.0 binary with six maintained NTCP transport source files and selected embedded BC namespace relocated. See vendor/i2p provenance and incomplete distribution status.</description>
+  <url>https://github.com/i2p/i2p.i2p</url>
+  <dependencies>
+    <dependency><groupId>crypto.crab.app.purl.vendor.i2p</groupId><artifactId>i2p</artifactId><version>2.14.1-purl-bc213.1-wire2</version></dependency>
+  </dependencies>
+</project>

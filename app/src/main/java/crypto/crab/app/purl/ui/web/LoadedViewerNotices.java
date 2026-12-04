@@ -169,7 +169,8 @@ final class LoadedViewerNotices {
                 TextView message = messageId == 0 ? null : view.findViewById(messageId);
                 if (message == null && messageId != 0 && view instanceof TextView text) message = text;
                 preview = message == null ? null : new ViewerNoticePreview(view, message, zorro, title, warning, actions);
-                warnings.addNotice(view, preview == null ? view : preview, position);
+                warnings.addNotice(view, preview == null ? view
+                        : preview.withDismissButton(view.findViewById(R.id.native_forms_dismiss)), position);
             } else {
                 final var owner = (ViewGroup) marker.getParent();
                 final int index = owner.indexOfChild(marker);

@@ -465,15 +465,15 @@ public final class ActualAboutHostTest {
                 screen.findViewById(R.id.about_bluesky).performClick();
                 assertOfflineFallback(shadow.getNextStartedActivity(), "https://bsky.app/profile/zcat-app.bsky.social", false);
                 screen.findViewById(R.id.about_github).performClick();
-                assertOfflineFallback(shadow.getNextStartedActivity(), "https://github.com/zcat-app/android", false);
+                assertOfflineFallback(shadow.getNextStartedActivity(), "https://github.com/zcat-app/pUrl", false);
                 // The Activity's fixed route chosen at creation is Tor: the same owner opens the in-app viewer, never a direct launch
                 final Field tor = crypto.crab.app.purl.tor.TorActivity.class.getDeclaredField("isTorEnabled");
                 tor.setAccessible(true);
                 tor.setBoolean(screen, true);
                 screen.findViewById(R.id.about_github).performClick();
                 final Intent viewer = shadow.getNextStartedActivity();
-                assertOfflineFallback(viewer, "https://github.com/zcat-app/android", true);
-                assertEquals("https://github.com/zcat-app/android", viewer.getStringExtra(crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW));
+                assertOfflineFallback(viewer, "https://github.com/zcat-app/pUrl", true);
+                assertEquals("https://github.com/zcat-app/pUrl", viewer.getStringExtra(crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW));
                 tor.setBoolean(screen, false);
                 assertNull(shadow.getNextStartedActivity());
                 screen.findViewById(R.id.back_arrow).performClick();

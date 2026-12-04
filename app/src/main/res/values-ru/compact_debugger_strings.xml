@@ -30,4 +30,5 @@
         <item quantity="many">%1$d событий</item>
         <item quantity="other">%1$d события</item>
     </plurals>
+    <string name="native_forms_dismiss_warning">Скрыть предупреждение об ограничениях форм</string>
 </resources>

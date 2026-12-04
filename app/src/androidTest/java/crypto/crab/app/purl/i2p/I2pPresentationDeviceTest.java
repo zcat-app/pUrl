@@ -333,6 +333,9 @@ public final class I2pPresentationDeviceTest {
         return out.toString();
     }
     private static boolean stateBarSettled(Activity activity) {
+        final View start = activity.findViewById(R.id.i2p_visit_start);
+        final View load = activity.findViewById(R.id.i2p_visit_load);
+        if (start == null || load == null || !start.isLaidOut() || !load.isLaidOut()) return false;
         final var bar = (android.widget.LinearLayout)activity.findViewById(R.id.viewer_state_bar);
         if (activity.findViewById(R.id.main).isLayoutRequested() || bar.isLayoutRequested() || bar.getWidth() == 0) return false;
         for (int i = 0; i < bar.getChildCount(); i++) {

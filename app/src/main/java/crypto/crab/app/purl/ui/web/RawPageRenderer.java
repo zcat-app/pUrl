@@ -21,6 +21,8 @@ final class RawPageRenderer {
     private final Consumer<Boolean> ready;
     @SuppressWarnings("deprecation")
     RawPageRenderer(Context context,RawSavedPage page,Consumer<Boolean> ready) throws IOException {
+        if (ViewerProviderStartup.PROCESS.state() == ViewerProviderStartup.State.FAILED)
+            throw new IOException("WebView provider startup failed");
         this.page=page;this.ready=ready;generation=page.beginRenderer();
         WebView created=null;
         try {

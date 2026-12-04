@@ -5,6 +5,7 @@
     <string name="viewer_strip_scroll_left">Scroll statuses left</string>
     <string name="viewer_strip_scroll_right">Scroll statuses right</string>
     <item type="id" name="native_forms_actions" />
+    <item type="id" name="native_forms_dismiss" />
     <string name="tor_privacy_dismiss">Dismiss DNS warning</string>
     <item type="id" name="tor_privacy_banner" />
     <item type="id" name="tor_privacy_dismiss_button" />
@@ -47,4 +48,5 @@
     <item type="id" name="viewer_strip_vpn" />
     <item type="id" name="viewer_strip_dns" />
     <item type="id" name="viewer_strip_webrtc" />
+    <string name="native_forms_dismiss_warning">Dismiss forms warning</string>
 </resources>

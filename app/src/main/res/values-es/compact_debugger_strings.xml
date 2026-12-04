@@ -28,4 +28,5 @@
         <item quantity="one">%1$d evento</item>
         <item quantity="other">%1$d eventos</item>
     </plurals>
+    <string name="native_forms_dismiss_warning">Ocultar el aviso sobre los formularios</string>
 </resources>

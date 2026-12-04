@@ -37,6 +37,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -73,6 +75,23 @@ public final class P069ViewerCorrectionsHostTest {
     private static final InetSocketAddress ENDPOINT = new InetSocketAddress(InetAddress.getLoopbackAddress(), 11401);
     private static Fixture input;
     private static boolean supportsScripts;
+    private Object providerStartup;
+    private Object previousProviderState;
+
+    @Before public void useReadyProviderFixture() {
+        // This suite controls the renderer capabilities and route. The real provider startup is device-tested.
+        final Class<?> startup = ReflectionHelpers.loadClass(WebActivity.class.getClassLoader(),
+                "crypto.crab.app.purl.ui.web.ViewerProviderStartup");
+        providerStartup = ReflectionHelpers.getStaticField(startup, "PROCESS");
+        previousProviderState = ReflectionHelpers.getField(providerStartup, "state");
+        for (Object state : previousProviderState.getClass().getEnumConstants()) {
+            if ("READY".equals(state.toString())) ReflectionHelpers.setField(providerStartup, "state", state);
+        }
+    }
+
+    @After public void restoreProviderFixture() {
+        if (providerStartup != null) ReflectionHelpers.setField(providerStartup, "state", previousProviderState);
+    }
 
     @Test public void rendererInvalidationRefreshesTheOpenFormsSheet() throws Exception {
         forEachProfile(profile -> {
@@ -406,6 +425,12 @@ public final class P069ViewerCorrectionsHostTest {
         SharedPreferencesUtils.setAppUseJavascript(app, scripts);
         final var visit = Robolectric.buildActivity(I2pVisitActivity.class, new Intent(app, I2pVisitActivity.class)
                 .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, I2P)).setup();
+        if (visit.get().findViewById(R.id.i2p_visit_start) == null) {
+            // The host fixture has no Android swap chain. Drive the same completed shell turn.
+            visit.get().onWindowFocusChanged(true);
+            final long epoch = ReflectionHelpers.getField(visit.get(), "preparationFrameEpoch");
+            ReflectionHelpers.callInstanceMethod(visit.get(), "mountPreparationControls", from(long.class, epoch));
+        }
         if (supported && scripts) {
             final AlertDialog choice = ReflectionHelpers.getField(visit.get(), "torJavaScriptDialog");
             assertNotNull(choice);

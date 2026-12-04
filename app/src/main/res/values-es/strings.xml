@@ -578,6 +578,7 @@
     <string name="viewer_route_quarantined">No se pudo limpiar la ruta nativa. Sigue en cuarentena; la carga está bloqueada.</string>
     <string name="viewer_route_retirement_blocked">No se ha verificado la retirada de la ruta nativa. La carga sigue bloqueada.</string>
     <string name="viewer_route_stale">La ruta nativa o el transporte Tor de este visor ya no es actual. Reintentar prepara un visor vacío sin repetir solicitudes.</string>
+    <string name="viewer_provider_start_failed">WebView no se inició. En Ajustes de Android, fuerza la detención de pURL y vuelve a abrirlo.</string>
     <string name="viewer_route_configuration_failed">Falló la configuración de la ruta nativa. La carga sigue bloqueada.</string>
     <string name="viewer_route_broker_failed">No se pudo iniciar el trabajador local de rutas. La carga sigue bloqueada.</string>
     <string name="viewer_route_timeout">La preparación de la ruta nativa de este visor agotó el tiempo. No se repite ninguna página.</string>

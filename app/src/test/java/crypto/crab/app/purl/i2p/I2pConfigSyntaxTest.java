@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.i2p;
 
+import crypto.crab.app.purl.BuildConfig;
 import net.i2p.data.Base64;
 import org.junit.Test;
 import java.io.InputStream;
@@ -38,6 +39,21 @@ public final class I2pConfigSyntaxTest {
         assertEquals(first.get("router.sigType"), later.get("router.sigType"));
         // This tests syntax acceptance of supported fields, not upstream rotation timing or provenance.
     }
+    @Test public void initializedStateAcceptsPreviousPinAndCurrentRouterMetadata() throws Exception {
+        var fields = initialized(1);
+        var phase = I2pConfigSyntax.Phase.INITIALIZED_FIELDS;
+        assertEquals("2.13.0", I2pConfigSyntax.parse(encode(fields), phase).get("router.firstVersion"));
+        fields.put("router.previousVersion", BuildConfig.I2P_RUNTIME_VERSION);
+        assertEquals(fields, I2pConfigSyntax.parse(encode(fields), phase));
+        fields.put("router.firstVersion", BuildConfig.I2P_RUNTIME_VERSION);
+        assertEquals(fields, I2pConfigSyntax.parse(encode(fields), phase));
+        for (String key : new String[]{"router.firstVersion", "router.previousVersion"}) {
+            var unsupported = new LinkedHashMap<>(fields);
+            unsupported.put(key, "9.99.0");
+            reject(encode(unsupported), phase, I2pConfigSyntax.Reason.MUTABLE_VALUE);
+        }
+    }
+
     @Test public void optionalFullVersionIsTheOnlyOptionalMutableField() throws Exception {
         var fields = initialized(1);
         fields.put("router.previousFullVersion", "2.13.0-0");

@@ -2,6 +2,8 @@ package crypto.crab.app.purl.i2p;
 
 import static org.junit.Assert.*;
 
+import crypto.crab.app.purl.BuildConfig;
+
 import net.i2p.crypto.EncType;
 import net.i2p.crypto.KeyGenerator;
 import net.i2p.crypto.SigType;
@@ -64,6 +66,31 @@ public class I2pRouterStateTest {
         Files.write(fixture.root.resolve("router.config"), (new String(old, StandardCharsets.US_ASCII) + "i2p.dir.config=/borrowed\n").getBytes(StandardCharsets.US_ASCII));
         final var before = bytes(fixture.root); refuses(() -> I2pRouterState.admit(fixture.root.getParent(), true)); assertEquals(before, bytes(fixture.root));
     }
+    @Test public void enrollmentAndReopenAcceptSelectedAndPreviousRuntimeMetadata() throws Exception {
+        final var state = fixture();
+        final var config = state.root.resolve("router.config");
+        final String old = Files.readString(config);
+        final String mixed = old.replace("router.previousVersion=2.13.0",
+                "router.previousVersion=" + BuildConfig.I2P_RUNTIME_VERSION)
+                + "router.previousFullVersion=" + BuildConfig.I2P_RUNTIME_VERSION + "-0\n";
+        final String current = mixed.replace("router.firstVersion=2.13.0",
+                "router.firstVersion=" + BuildConfig.I2P_RUNTIME_VERSION);
+        for (final var text : new String[]{old, mixed, current}) {
+            Files.writeString(config, text);
+            final var before = bytes(state.root);
+            state.validateInitialAuthorityWhenReady();
+            assertTrue(state.validateInitialAuthorityWhenReady());
+            I2pRouterState.admit(state.root.getParent(), false);
+            assertEquals(before, bytes(state.root));
+        }
+        Files.writeString(config, current.replace("router.previousVersion=" + BuildConfig.I2P_RUNTIME_VERSION,
+                "router.previousVersion=9.99.0"));
+        final var before = bytes(state.root);
+        refuses(state::validateInitialAuthorityWhenReady);
+        refuses(() -> I2pRouterState.admit(state.root.getParent(), false));
+        assertEquals(before, bytes(state.root));
+    }
+
     @Test public void realKeyPairsAndSignedDescriptorAdmitButCorruptionTrailingAndConflictPreserveBytes() throws Exception {
         final var fixture = fixture(); I2pRouterState.admit(fixture.root.getParent(), false);
         final var keyPath = fixture.root.resolve("router.keys.dat"); final byte[] good = Files.readAllBytes(keyPath);

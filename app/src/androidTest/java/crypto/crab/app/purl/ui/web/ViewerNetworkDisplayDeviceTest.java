@@ -43,9 +43,11 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.CleanupPreview;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.TorFixtureController;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
+import crypto.crab.app.purl.ui.AppearanceActivity;
 import crypto.crab.app.purl.utils.Appearance;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
@@ -140,6 +142,281 @@ public class ViewerNetworkDisplayDeviceTest {
             SharedPreferencesUtils.setAppUseTor(context, oldTor); SharedPreferencesUtils.setAppUseJavascript(context, oldJs);
             SharedPreferencesUtils.setAppUseSafeBrowsing(context, oldSafe); SharedPreferencesUtils.setAppLanguage(context, oldLanguage);
         }
+    }
+
+    @Test public void backDuringProviderStartupLeavesOnlyAFreshDirectVisitEligibleToLoad() {
+        final var release = holdProviderStartup(true);
+        final var first = new AtomicReference<WebActivity>();
+        try {
+            try (final var scenario = launchExplicitDirect()) {
+                await(scenario, a -> release.get() != null && a.hasWindowFocus(), "Focused viewer shell while provider is pending");
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    first.set(a);
+                    assertFalse(a.hasRendererForTests());
+                    assertTrue(a.findViewById(R.id.back_arrow).isShown());
+                    a.getOnBackPressedDispatcher().onBackPressed();
+                    assertTrue(a.isFinishing());
+                });
+            }
+            assertEquals(0, requests.get());
+            try (final var scenario = launchExplicitDirect(); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+                BoundedActivityAction.onActivity(scenario, a -> assertFalse(a.hasRendererForTests()));
+                onMain(release.get());
+                await(scenario, a -> text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)),
+                        "Fresh Direct visit loaded through its own lease");
+                onMain(() -> {
+                    assertTrue(first.get().isDestroyed());
+                    assertEquals(0L, first.get().rendererGenerationForTests());
+                });
+                assertTlsRequestIdentities();
+            }
+        } finally {
+            onMain(() -> WebActivity.providerStartupForTests = null);
+        }
+    }
+
+    @Test public void recreationDuringProviderStartupRequiresAFreshExplicitLoad() {
+        final var release = holdProviderStartup(true);
+        try (final var scenario = launchExplicitDirect(); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            await(scenario, a -> release.get() != null, "Provider startup held before recreation");
+            scenario.recreate();
+            BoundedActivityAction.onActivity(scenario, a -> assertFalse(a.hasRendererForTests()));
+            onMain(release.get());
+            await(scenario, a -> a.hasRendererForTests() && a.findViewById(R.id.tor_load_page).isEnabled(),
+                    "Recreated viewer prepares an empty route and offers Load");
+            assertEquals(0, requests.get());
+            click(scenario, R.id.tor_load_page);
+            await(scenario, a -> text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)),
+                    "Explicit Load reaches the recreated renderer");
+            assertTlsRequestIdentities();
+        } finally {
+            onMain(() -> WebActivity.providerStartupForTests = null);
+        }
+    }
+
+    @Test public void failedProviderKeepsDirectTorAndArchiveClosedUntilProcessRestart() throws Exception {
+        final boolean capture = "1".equals(InstrumentationRegistry.getArguments().getString("purlViewerProviderFailureCapture"));
+        final Appearance original = SharedPreferencesUtils.getAppearance(context);
+        final boolean protectedScreen = SharedPreferencesUtils.isAppProtectScreenContent(context);
+        if (capture) assertFalse(SharedPreferencesUtils.didScreenCaptureLoadFail(context));
+        try {
+            if (capture) {
+                assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, false));
+                for (final var skin : Appearance.Skin.values()) {
+                    assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin)
+                            .mode(skin == Appearance.Skin.CLEAR ? Appearance.Mode.LIGHT : Appearance.Mode.DARK)));
+                    checkFailedProvider(true);
+                }
+            } else checkFailedProvider(false);
+        } finally {
+            if (capture) {
+                try { assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> original)); }
+                finally { assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, protectedScreen)); }
+            }
+        }
+    }
+
+    @Test public void offlineArchiveRestartTitleFitsAllAppLanguages() throws Exception {
+        final Appearance original = SharedPreferencesUtils.getAppearance(context);
+        final String originalLanguage = SharedPreferencesUtils.getAppLanguage(context);
+        try {
+            for (final var skin : Appearance.Skin.values()) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin)
+                        .mode(skin == Appearance.Skin.CLEAR ? Appearance.Mode.LIGHT : Appearance.Mode.DARK)));
+                for (String language : new String[]{"en", "cs", "es", "ru"}) {
+                    assertTrue(SharedPreferencesUtils.setAppLanguage(context, language));
+                    final var fail = holdProviderStartup(false);
+                    try (final var archive = ActivityScenario.launch(WebActivity.class);
+                            final var cleanup = BoundedActivityAction.finishBeforeClose(archive)) {
+                        await(archive, a -> fail.get() != null, "Offline archive shell starts provider");
+                        onMain(fail.get());
+                        await(archive, a -> {
+                            final TextView message = a.findViewById(R.id.tor_connection_message);
+                            final View close = a.findViewById(R.id.viewer_close);
+                            return a.hasWindowFocus() && a.viewerProviderFailed() && message.isShown()
+                                    && message.getLayout() != null && fullyVisible(a, close)
+                                    && a.getString(R.string.viewer_provider_start_failed).contentEquals(message.getText())
+                                    && !a.findViewById(R.id.main).isLayoutRequested();
+                        }, skin + " " + language + " archive refusal is laid out", R.id.tor_connection_message);
+                        BoundedActivityAction.onActivity(archive, this::assertArchiveRestartTitle);
+                    } finally {
+                        onMain(() -> WebActivity.providerStartupForTests = null);
+                    }
+                }
+            }
+        } finally {
+            try { assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> original)); }
+            finally { assertTrue(SharedPreferencesUtils.setAppLanguage(context, originalLanguage)); }
+        }
+    }
+
+    private void assertArchiveRestartTitle(WebActivity activity) {
+        final TextView title = activity.findViewById(R.id.viewer_host_title);
+        final int label = AppearanceActivity.isZorro(activity) ? R.string.archive_import_title_short : R.string.archive_import_title;
+        assertEquals(activity.getString(label), title.getText().toString());
+        assertTrue("Archive restart title fits: " + viewportDiagnostic(activity, title), fullyVisible(activity, title));
+        assertTextFits(title);
+        final var layout = title.getLayout();
+        assertEquals(title.length(), layout.getLineEnd(layout.getLineCount() - 1));
+        assertTrue("Close is visible below the full title", fullyVisible(activity, activity.findViewById(R.id.viewer_close)));
+        final TextView notice = activity.findViewById(R.id.tor_connection_message);
+        assertTextFits(notice);
+        final var noticeLayout = notice.getLayout();
+        final int lastLine = noticeLayout.getLineCount() - 1;
+        assertEquals(notice.length(), noticeLayout.getLineEnd(lastLine));
+
+        // Long translations can use the existing notice scroller without moving the fixed Close action.
+        for (int line : new int[]{0, lastLine}) {
+            final int contentTop = notice.getTotalPaddingTop();
+            final var lineBounds = new Rect(0, contentTop + noticeLayout.getLineTop(line),
+                    notice.getWidth(), contentTop + noticeLayout.getLineBottom(line));
+            notice.requestRectangleOnScreen(new Rect(lineBounds), true);
+            final var visible = new Rect();
+            assertTrue("Restart instruction line " + line + " is reachable: " + viewportDiagnostic(activity, notice),
+                    notice.getLocalVisibleRect(visible) && visible.contains(lineBounds));
+            assertTrue("Close stays visible while reading the instruction",
+                    fullyVisible(activity, activity.findViewById(R.id.viewer_close)));
+        }
+    }
+
+    private void checkFailedProvider(boolean capture) throws Exception {
+        final var failStartup = holdProviderStartup(false);
+        try {
+            try (final var direct = launchExplicitDirect(); final var cleanup = BoundedActivityAction.finishBeforeClose(direct)) {
+                await(direct, a -> failStartup.get() != null, "Direct shell started a single provider attempt");
+                onMain(failStartup.get());
+                checkProviderRefusal(direct, "direct", capture);
+            }
+            try (final var tor = launch(true); final var cleanup = BoundedActivityAction.finishBeforeClose(tor)) {
+                checkProviderRefusal(tor, "tor", capture);
+            }
+            try (final var archive = ActivityScenario.launch(WebActivity.class);
+                    final var cleanup = BoundedActivityAction.finishBeforeClose(archive)) {
+                checkProviderRefusal(archive, "archive", capture);
+            }
+            assertEquals(0, requests.get());
+        } finally {
+            onMain(() -> WebActivity.providerStartupForTests = null);
+        }
+    }
+
+    private void captureProviderRefusal(ActivityScenario<WebActivity> scenario, String mode) throws Exception {
+        final var scene = new AtomicReference<View>();
+        BoundedActivityAction.onActivity(scenario, a -> scene.set(a.getWindow().getDecorView()));
+        final int font = Math.round(scene.get().getResources().getConfiguration().fontScale * 100);
+        final Appearance appearance = SharedPreferencesUtils.getAppearance(context);
+        final String skin = appearance.skin() == Appearance.Skin.CLEAR ? "clear-light" : "zorro-dark";
+        final var bitmap = CleanupPreview.takeSettledScreenshot(scene.get());
+        try {
+            CleanupPreview.streamScreenshot(bitmap, "webview-provider-failure", skin + "-" + mode + "-font" + font + ".png");
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
+    private void checkProviderRefusal(ActivityScenario<WebActivity> scenario, String mode, boolean capture)
+            throws Exception {
+        await(scenario, a -> {
+            final TextView message = a.findViewById(R.id.tor_connection_message);
+            final View close = a.findViewById(R.id.viewer_close);
+            return a.hasWindowFocus() && message.isShown() && message.getLayout() != null
+                    && close.isShown() && close.getWidth() > 0 && close.getHeight() > 0
+                    && a.getString(R.string.viewer_provider_start_failed).contentEquals(message.getText());
+        }, mode + " provider failure screen has focus and measured controls", R.id.tor_connection_message);
+        if (capture) captureProviderRefusal(scenario, mode);
+        final var activity = new AtomicReference<WebActivity>();
+        final int[] unavailable = {R.id.tor_retry, R.id.tor_load_page, R.id.tor_javascript_choice,
+                R.id.open_archive, R.id.archive_panel, R.id.action_reload, R.id.add_address, R.id.advanced,
+                R.id.viewer_network_panel, R.id.viewer_network_details_toggle, R.id.viewer_url_chevron,
+                R.id.native_forms_notice, R.id.request_body_inspection_notice, R.id.archive_import_again,
+                R.id.archive_display_snapshot};
+        BoundedActivityAction.onActivity(scenario, a -> {
+            activity.set(a);
+            assertFalse(a.hasRendererForTests());
+            final View root = a.findViewById(R.id.main);
+            final TextView notice = a.findViewById(R.id.tor_connection_message);
+            final View close = a.findViewById(R.id.viewer_close);
+            assertTrue(mode + " failure instruction fits in the initial viewport; "
+                    + viewportDiagnostic(a, notice), fullyVisible(a, notice));
+            assertTrue(mode + " Close fits in the initial viewport; "
+                    + viewportDiagnostic(a, close), fullyVisible(a, close));
+            assertEquals(1, countVisibleText(root, a.getString(R.string.viewer_provider_start_failed)));
+            assertEquals(1, countVisibleText(root, a.getString(R.string.viewer_close)));
+            assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, notice.getAccessibilityLiveRegion());
+            assertTextFits(notice);
+            assertEquals("The layout includes the entire recovery instruction", notice.length(),
+                    notice.getLayout().getLineEnd(notice.getLayout().getLineCount() - 1));
+            assertTextFits((TextView) close);
+            final int target = Math.round(48 * a.getResources().getDisplayMetrics().density);
+            assertTrue(mode + " Close preserves a 48dp target; " + viewportDiagnostic(a, close),
+                    close.getWidth() >= target && close.getHeight() >= target);
+            assertTrue(mode + " Close is enabled and clickable", close.isEnabled() && close.isClickable());
+            assertTrue(mode + " Close is keyboard focusable", close.isFocusable());
+            for (int id : unavailable) {
+                assertFalse(a.getResources().getResourceEntryName(id), a.findViewById(id).isShown());
+            }
+            assertFalse(a.findViewById(R.id.open_archive).isEnabled());
+            assertTrue(a.findViewById(R.id.back_arrow).isShown());
+            if (mode.equals("archive")) assertArchiveRestartTitle(a);
+            if (!mode.equals("archive")) {
+                final View strip = a.findViewById(R.id.private_viewer_status_strip);
+                assertEquals(mode + " status strip reserves no header space",
+                        View.GONE, ((View) strip.getParent()).getVisibility());
+                assertFalse(a.findViewById(R.id.viewer_strip_scroll_left).isShown());
+                assertFalse(a.findViewById(R.id.viewer_strip_scroll_right).isShown());
+            }
+        });
+
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var touchMode = new AtomicReference<Boolean>();
+        BoundedActivityAction.onActivity(scenario, a -> touchMode.set(a.findViewById(R.id.main).isInTouchMode()));
+        try {
+            // Traverse from the screen's initial focus with actual keystrokes, without requesting
+            // focus on Close or making it take focus in touch mode.
+            final var reached = new AtomicReference<Boolean>(false);
+            for (int press = 0; press < 5 && !reached.get(); press++) {
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB);
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    final View close = a.findViewById(R.id.viewer_close);
+                    reached.set(!close.isInTouchMode() && close.isFocused());
+                });
+            }
+            BoundedActivityAction.onActivity(scenario, a -> {
+                assertTrue(mode + " TAB traverses to Close; " + controlDiagnostic(a, R.id.viewer_close), reached.get());
+                final var focusable = a.findViewById(R.id.main).getFocusables(View.FOCUS_FORWARD);
+                assertTrue(focusable.contains(a.findViewById(R.id.viewer_close)));
+                for (int id : unavailable) {
+                    assertFalse(a.getResources().getResourceEntryName(id), focusable.contains(a.findViewById(id)));
+                }
+            });
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+            onMain(() -> assertTrue(mode + " keyboard Close finishes the viewer",
+                    activity.get().isFinishing() || activity.get().isDestroyed()));
+        } finally {
+            instrumentation.setInTouchMode(touchMode.get());
+        }
+    }
+
+    private static int countVisibleText(View view, String text) {
+        if (!view.isShown()) return 0;
+        if (view instanceof TextView label) return text.contentEquals(label.getText()) ? 1 : 0;
+        int count = 0;
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) count += countVisibleText(group.getChildAt(i), text);
+        }
+        return count;
+    }
+
+    private AtomicReference<Runnable> holdProviderStartup(boolean succeeds) {
+        final var release = new AtomicReference<Runnable>();
+        onMain(() -> WebActivity.providerStartupForTests = new ViewerProviderStartup((context, ready, failed) -> {
+            assertNull("Only one provider startup attempt per process owner", release.getAndSet(succeeds ? ready : failed));
+        }));
+        return release;
+    }
+
+    private ActivityScenario<WebActivity> launchExplicitDirect() {
+        return ActivityScenario.launch(crypto.crab.app.purl.utils.RequestUtils.viewerIntent(context, URL, false));
     }
 
     @Test public void directHasChecksWithoutRoutineStagesAndCancelCannotReplay() throws Exception {
@@ -256,14 +533,70 @@ public class ViewerNetworkDisplayDeviceTest {
         } while (SystemClock.elapsedRealtime() < deadline);
     }
     private android.webkit.WebResourceRequest refusalRequest(java.util.Map<String, String> headers) {
+        return ownedResource(URL, true, headers);
+    }
+
+    private static android.webkit.WebResourceRequest ownedResource(
+            String url, boolean main, java.util.Map<String, String> headers) {
         return new android.webkit.WebResourceRequest() {
-            @Override public android.net.Uri getUrl() { return android.net.Uri.parse(URL); }
-            @Override public boolean isForMainFrame() { return true; }
+            @Override public android.net.Uri getUrl() { return android.net.Uri.parse(url); }
+            @Override public boolean isForMainFrame() { return main; }
             @Override public boolean isRedirect() { return false; }
             @Override public boolean hasGesture() { return false; }
             @Override public String getMethod() { return "GET"; }
             @Override public java.util.Map<String, String> getRequestHeaders() { return headers; }
         };
+    }
+
+    @Test public void successfulDocumentAndFailedFaviconHaveSeparateAdapterOutcomes() throws Exception {
+        assertAdapterOutcomes(200, 408, ViewerPageState.Outcome.LOADED);
+    }
+
+    @Test public void failedDocumentAndSuccessfulFaviconHaveSeparateAdapterOutcomes() throws Exception {
+        assertAdapterOutcomes(408, 200, ViewerPageState.Outcome.FAILED);
+    }
+
+    private void assertAdapterOutcomes(int documentStatus, int faviconStatus, ViewerPageState.Outcome expected) throws Exception {
+        try (final var scenario = launch(false); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            await(scenario, a -> text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)),
+                    "Bootstrap document through the current Direct renderer");
+            final var probe = new AtomicReference<ViewerAdapterProbe>();
+            final var view = new AtomicReference<WebView>();
+            final var callback = new AtomicReference<android.webkit.WebViewClient>();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                view.set(activity.findViewById(R.id.activity_web_view));
+                callback.set(view.get().getWebViewClient());
+                probe.set(ViewerAdapterProbe.install(activity));
+            });
+            try {
+                // Exercise the real adapter with controlled WebView callbacks. In particular,
+                // the test does not depend on Chromium deciding to request an icon for a failed page.
+                final String documentUrl = URL + "?synthetic-outcome=1";
+                responseCode = documentStatus;
+                final var document = callback.get().shouldInterceptRequest(view.get(), ownedResource(documentUrl, true, java.util.Map.of()));
+                assertNotNull(document);
+                assertEquals(documentStatus, document.getStatusCode());
+                document.getData().close();
+
+                responseCode = faviconStatus;
+                final var favicon = callback.get().shouldInterceptRequest(view.get(),
+                        ownedResource("https://purl.invalid/favicon.ico", false, java.util.Map.of()));
+                assertNotNull(favicon);
+                assertEquals(faviconStatus, favicon.getStatusCode());
+                favicon.getData().close();
+                BoundedActivityAction.onActivity(scenario, ignored -> callback.get().onPageFinished(view.get(), documentUrl));
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    assertEquals(expected, a.findViewById(R.id.viewer_page_summary).getTag(R.id.viewer_page_summary));
+                    assertEquals(expected == ViewerPageState.Outcome.FAILED ? documentStatus : 0,
+                            ((ViewerPageState) field(a, "displayedPage")).httpStatus());
+                });
+                assertEquals(new ViewerAdapterProbe.Outcome(documentStatus, "NONE"), probe.get().main());
+                assertEquals(new ViewerAdapterProbe.Outcome(faviconStatus, "NONE"), probe.get().favicon());
+                assertEquals(0, probe.get().otherResponses());
+            } finally {
+                BoundedActivityAction.onActivity(scenario, probe.get()::uninstall);
+            }
+        }
     }
 
     @Test public void torEngineReadyWithPendingLeaseIsPreparingAndDetailsSendsNothing() throws Exception {
@@ -905,10 +1238,29 @@ public class ViewerNetworkDisplayDeviceTest {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
     }
     private boolean fullyVisible(WebActivity activity, View view) {
-        final var visible = new Rect(); final var frame = new Rect(); final int[] xy = new int[2];
-        activity.getWindow().getDecorView().getWindowVisibleDisplayFrame(frame); view.getLocationOnScreen(xy);
-        final var full = new Rect(xy[0], xy[1], xy[0] + view.getWidth(), xy[1] + view.getHeight());
-        return view.getGlobalVisibleRect(visible) && visible.intersect(frame) && visible.contains(full);
+        final var visible = new Rect();
+        final var frame = new Rect();
+        activity.getWindow().getDecorView().getWindowVisibleDisplayFrame(frame);
+        return view.isShown() && view.getWidth() > 0 && view.getHeight() > 0 && view.getLocalVisibleRect(visible)
+                && visible.contains(0, 0, view.getWidth(), view.getHeight()) && frame.contains(screenBounds(view));
+    }
+
+    private static Rect screenBounds(View view) {
+        final int[] xy = new int[2];
+        view.getLocationOnScreen(xy);
+        return new Rect(xy[0], xy[1], xy[0] + view.getWidth(), xy[1] + view.getHeight());
+    }
+
+    private String viewportDiagnostic(WebActivity activity, View view) {
+        final var frame = new Rect();
+        final var local = new Rect();
+        activity.getWindow().getDecorView().getWindowVisibleDisplayFrame(frame);
+        view.getLocalVisibleRect(local);
+        return "screen=" + screenBounds(view) + " localVisible=" + local + " frame=" + frame
+                + " stage=" + screenBounds(activity.findViewById(R.id.viewer_stage))
+                + " notices=" + screenBounds(activity.findViewById(R.id.viewer_notices))
+                + " stateBar=" + screenBounds(activity.findViewById(R.id.viewer_state_bar))
+                + "; " + controlDiagnostic(activity, view.getId());
     }
     private void assertTextFits(TextView view) {
         final var layout = view.getLayout(); assertNotNull("Actual text layout id=" + view.getId() + " visibility=" + view.getVisibility(), layout); assertTrue(view.getWidth() > 0);
@@ -955,6 +1307,8 @@ public class ViewerNetworkDisplayDeviceTest {
         return activity.getResources().getResourceEntryName(id) + " visibility=" + view.getVisibility()
                 + " shown=" + view.isShown() + " enabled=" + view.isEnabled() + " focused=" + view.isFocused()
                 + " focusable=" + view.isFocusable() + " touchMode=" + view.isInTouchMode()
+                + " windowFocus=" + activity.hasWindowFocus() + " laidOut=" + view.isLaidOut()
+                + " layoutRequested=" + view.isLayoutRequested()
                 + " width=" + view.getWidth() + " height=" + view.getHeight() + "; " + diagnostic(activity);
     }
     private void assertTlsRequestIdentities() {

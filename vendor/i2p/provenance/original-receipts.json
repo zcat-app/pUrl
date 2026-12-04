@@ -1,73 +1,62 @@
 {
-  "scope": "Public upstream receipts; no downloaded code executed",
-  "retrieved_on": "2026-10-08",
-  "historical_receipt_sha256": "c9fa7798a8f67b45a37562d9ad15aa3a4293e89c61856bd8cefb1ce13074ce19",
+  "scope": "Exact published I2P packages and source tag archive",
+  "retrieved_on": "2026-12-02",
+  "source_commit": "a1c317c73c9cbd0b25c210dd5bd7b6baa71197c7",
   "files": [
     {
-      "file": "i2p-2.13.0.jar",
-      "bytes": 1305266,
-      "sha256": "d76b3c4c4fa7043c2a3553ab3209954e63151dfd1a90f7c020fbc58b33c89896"
+      "file": "i2p-2.14.1.jar",
+      "source": "https://repo.maven.apache.org/maven2/net/i2p/i2p/2.14.1/i2p-2.14.1.jar",
+      "bytes": 1306619,
+      "sha256": "2ac4eede0658d82bcb939b8b54defda159be86657a10007ef133e1113c351a43"
     },
     {
-      "file": "i2p-2.13.0.jar.sha1",
-      "bytes": 41,
-      "sha256": "caf22be0d7c626ad83051315ff1152cd2db80b6d41c2c0f4cc488715d19afcb9"
-    },
-    {
-      "file": "i2p-2.13.0.pom",
+      "file": "i2p-2.14.1.pom",
+      "source": "https://repo.maven.apache.org/maven2/net/i2p/i2p/2.14.1/i2p-2.14.1.pom",
       "bytes": 1194,
-      "sha256": "b0e744f13e70f6de95fb6a4420bafde8bfc67d40718bd2309c209cb4c6d1f6b7"
+      "sha256": "1fbd386392b8b87442e31858552fc37d5af0914c7933fd84717b767d64582ad5"
     },
     {
-      "file": "license-bsd-2.13.0.txt",
-      "bytes": 1515,
-      "sha256": "fcf8459529292e9e10a94aa6d1c4f8cf059188ec7ea54fb4e7423e690074e0bc"
+      "file": "mstreaming-2.14.1.jar",
+      "source": "https://repo.maven.apache.org/maven2/net/i2p/client/mstreaming/2.14.1/mstreaming-2.14.1.jar",
+      "bytes": 101116,
+      "sha256": "97dd5b034e35a44c59d73b606115fbe77eb477de0558a05a76327a44e139d043"
     },
     {
-      "file": "mstreaming-2.13.0.jar",
-      "bytes": 101119,
-      "sha256": "367ed811081c3bbf574cafe245d94b1dc7bc7838c390934a2f9674651a611758"
-    },
-    {
-      "file": "mstreaming-2.13.0.jar.sha1",
-      "bytes": 41,
-      "sha256": "9f62c8560926fa8cbedaa6969eda230c42d75514027d209e8d0bb903f72481ab"
-    },
-    {
-      "file": "mstreaming-2.13.0.pom",
+      "file": "mstreaming-2.14.1.pom",
+      "source": "https://repo.maven.apache.org/maven2/net/i2p/client/mstreaming/2.14.1/mstreaming-2.14.1.pom",
       "bytes": 1477,
-      "sha256": "48d736a9ad33af6f6a086db01f2e64193b842b77d1e8fc35e5dc97fa24b5f174"
+      "sha256": "584964d03990f0e5078f8c7e5d1d1cc1e3f34cff9394f3515de514f4d756dae0"
     },
     {
-      "file": "router-2.13.0.jar",
-      "bytes": 2416314,
-      "sha256": "703b1e0af5a7695a85558d19fe936958e0834c34912d5ea1786575d0209011f4"
+      "file": "router-2.14.1.jar",
+      "source": "https://repo.maven.apache.org/maven2/net/i2p/router/2.14.1/router-2.14.1.jar",
+      "bytes": 2421386,
+      "sha256": "1f11512c82abc881d2880a4fd993b467bf9cf01886276b365653c0aefd485f4f"
     },
     {
-      "file": "router-2.13.0.jar.sha1",
-      "bytes": 41,
-      "sha256": "1e6d708fce37d770c6e6d965c4d25317cc28537d0c9a0914d23b9c23400d5753"
-    },
-    {
-      "file": "router-2.13.0.pom",
+      "file": "router-2.14.1.pom",
+      "source": "https://repo.maven.apache.org/maven2/net/i2p/router/2.14.1/router-2.14.1.pom",
       "bytes": 1366,
-      "sha256": "3a7b2513f2bc73738c3e0cb75b2d9cf03fae3ef70f897b6cac69ac80397f11ce"
+      "sha256": "1b8d545764ec2ded99c1ceab9505891f6e15e2c2b6f56ce151a4250cf0efefb4"
     },
     {
-      "file": "streaming-2.13.0.jar",
-      "bytes": 171744,
-      "sha256": "59122ef6b81d77a36d2d94031803ef0a3877ada0e26655bd942c9e7c96883f77"
+      "file": "streaming-2.14.1.jar",
+      "source": "https://repo.maven.apache.org/maven2/net/i2p/client/streaming/2.14.1/streaming-2.14.1.jar",
+      "bytes": 172259,
+      "sha256": "c1a284d241551c2b76c426beaab604680a80d9e5deb966b2d955020cdd2c3d0a"
     },
     {
-      "file": "streaming-2.13.0.jar.sha1",
-      "bytes": 41,
-      "sha256": "4fc5a8701199cff08d133098ef84f68465b56bfe11c21999e29631eab44625c4"
-    },
-    {
-      "file": "streaming-2.13.0.pom",
+      "file": "streaming-2.14.1.pom",
+      "source": "https://repo.maven.apache.org/maven2/net/i2p/client/streaming/2.14.1/streaming-2.14.1.pom",
       "bytes": 1606,
-      "sha256": "3bb65f5d8ea7b1db1faa95621a6e0310863ab5fa524c53cba8c0157aa0fca621"
+      "sha256": "196b58ae4aa1c9846728d3402d4a564185ecd976155b4167243ddbbc458809a0"
     }
   ],
-  "authority": "Existing local upstream receipt; no new acquisition/signature authentication. Original POM group graph retained verbatim."
+  "upstream_source": {
+    "file": "i2p-a1c317c73c9cbd0b25c210dd5bd7b6baa71197c7.tar.gz",
+    "source": "https://codeload.github.com/i2p/i2p.i2p/tar.gz/a1c317c73c9cbd0b25c210dd5bd7b6baa71197c7",
+    "bytes": 44630296,
+    "sha256": "4e425ce97fc2bb7ded1280b87d46bf6f0026d9f841b282a67efce5a15f150fee"
+  },
+  "authority": "Maven Central hashes and upstream tag. Package signatures and source-to-binary reproducibility were outside this check."
 }

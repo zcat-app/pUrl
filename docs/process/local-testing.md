@@ -398,7 +398,7 @@ in AGENTS.md and `$HOME/Android/Sdk`. The selected AVD must already exist; defau
 `Medium_Phone_API_36.0`, overridable with `PURL_TEST_AVD`.
 
 Ordinary app builds also generate the `liveDeliveryNative` dependency offline.
-Configure local Go1.26.9 with untracked `purlGoPath` and NDK29.0.14206865 through
+Configure local Go1.27.4 with untracked `purlGoPath` and NDK30.0.16248370 through
 the SDK or untracked `purlNdkPath`, as described in [AGENTS.md](../../AGENTS.md).
 Generated Java/JNI outputs are build artifacts. A successful cross-build supplies
 no device, transfer, scanner or privacy-containment evidence.
@@ -829,7 +829,7 @@ Stop coverage remains in that exact method.
 
 `scripts/test-local.sh --live-delivery` builds the ordinary APK/test APK and a small
 synthetic Linux counterpart before starting its owned emulator. Export
-`ORG_GRADLE_PROJECT_purlGoPath` as the same pinned Go1.26.9 SDK root used by the native
+`ORG_GRADLE_PROJECT_purlGoPath` as the same pinned Go1.27.4 SDK root used by the native
 build. The profile requires public network access to the official mailbox/transit
 servers and real native Tor for its Tor cases. It selects exactly nine
 `LiveDeliveryDeviceTest` methods and accepts no failure/error/skip. The expanded

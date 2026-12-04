@@ -46,7 +46,7 @@ final class InspectorWorkspace {
     private final LinearLayout sheet, advanced, headingRow, logBar, controls, clock, switchRow;
     private final TextView heading, state, request, empty, switchLabel, count;
     private final CompoundButton toggle;
-    private final ImageButton help, warning;
+    private final ImageButton help, warning, dismissFormsWarning;
     private final View normalHeader, dock, stage, stateBar, pane, originalSheetHeader, handle;
     private final TextView privacyNotice;
     private final View torWarningBanner;
@@ -60,9 +60,9 @@ final class InspectorWorkspace {
     private boolean dockRequested;
     private final LinearLayout commands, commandFooter;
     private ConstraintLayout.LayoutParams savedSheet, savedStage, savedBar;
-    private boolean attached, torWarningRequired, formsNoticeRequired, keepCompactStatus;
+    private boolean attached, torWarningRequired, formsNoticeRequired, keepPageControlsAvailable;
     private boolean torWarningDismissed, noticesCollapsed;
-    private boolean formsLimitationsRequired;
+    private boolean formsConsent, formsReady, formsWarningDismissed, routeHandlesFormsRecovery;
     private int events;
     private record Disclosure(Dialog dialog, int title, TextView heading, TextView message) { }
 
@@ -99,6 +99,7 @@ final class InspectorWorkspace {
         torWarningBanner = i2p ? privacyNotice : createTorWarningBanner();
         formsNotice = root.findViewById(R.id.native_forms_notice);
         formsNoticeRequired = formsNotice.getVisibility() == View.VISIBLE;
+        dismissFormsWarning = i2p ? null : createFormsWarningDismissal();
         pane = root.findViewById(R.id.viewer_page_pane);
         pageBackground = pane.getBackground();
         sheetBackground = sheet.getBackground();
@@ -310,15 +311,29 @@ final class InspectorWorkspace {
         return i2p ? privacyNotice.getVisibility() == View.VISIBLE : torWarningRequired;
     }
 
-    void setFormsNoticeRequired(boolean required, boolean limitationsRequired, int actionLabel) {
+    void setFormsNoticeRequired(boolean required, boolean consent, boolean ready, int actionLabel,
+                                boolean routeHandlesRecovery) {
         formsNoticeRequired = required;
-        formsLimitationsRequired = limitationsRequired;
+        formsConsent = consent;
+        formsReady = ready;
+        routeHandlesFormsRecovery = routeHandlesRecovery;
         formsActionLabel = actionLabel;
+        setVisible(root.findViewById(R.id.viewer_forms_full), required && consent);
+        syncPageControls();
+    }
+
+    boolean formsWarningDismissed() {
+        return formsWarningDismissed;
+    }
+
+    void restoreFormsWarningDismissal(boolean dismissed) {
+        formsWarningDismissed = dismissed;
         syncPageControls();
     }
 
     boolean offersPageControls() {
-        return formsNoticeRequired && (showingCompactPage() || noticesCollapsed && hasVisiblePage());
+        return formsNoticeRequired && (hasVisiblePage() && (attached || keepPageControlsAvailable || noticesCollapsed)
+                || formsReady && formsWarningDismissed);
     }
 
     void setNoticesCollapsed(boolean collapsed) {
@@ -337,17 +352,19 @@ final class InspectorWorkspace {
         return i2p && isOpen() && !hasVisiblePage();
     }
 
-    private boolean showingCompactPage() {
-        return (attached || keepCompactStatus) && hasVisiblePage();
-    }
-
     private void syncPageControls() {
-        boolean compactPage = showingCompactPage();
         boolean available = offersPageControls();
-        setVisible(formsNotice, formsNoticeRequired && (!available || formsLimitationsRequired));
+        final boolean dismissed = formsReady && formsWarningDismissed;
+        // The Tor route panel already describes the blocked connection and owns Retry.
+        // Keep a standing limitations warning when forwarding is ready and the user kept it.
+        final boolean showNotice = !routeHandlesFormsRecovery || formsReady;
+        setVisible(formsNotice, showNotice && formsNoticeRequired && (!available || formsConsent) && !dismissed);
+        setVisible(dismissFormsWarning, formsNoticeRequired && formsReady && !formsWarningDismissed);
         setVisible(root.findViewById(R.id.native_forms_actions), !available);
         var strip = PrivateViewerStatusStrip.find(root);
-        if (strip != null) strip.setCompact(compactPage, available);
+        // A visit can keep Page controls after Inspect closes. Only the open Inspector
+        // uses the compact band. Return to the approved horizontal row on the page.
+        if (strip != null) strip.setCompact(attached && hasVisiblePage(), available);
         if (pageControls == null) return;
         if (!available) {
             pageControls.dismiss();
@@ -358,8 +375,11 @@ final class InspectorWorkspace {
         formsChoice.target().setEnabled(root.findViewById(R.id.native_forms_enable).isEnabled());
         scriptsChoice.target().setEnabled(root.findViewById(R.id.native_forms_javascript).isEnabled());
         final TextView status = root.findViewById(R.id.native_forms_status);
-        setVisible(formsDetail, !context.getText(R.string.forms_choice_intro).equals(status.getText()));
-        setText(formsDetail, status.getText());
+        final CharSequence detail = status.getText();
+        setVisible(formsDetail, !TextUtils.equals(context.getText(R.string.forms_choice_intro), detail));
+        setText(formsDetail, formsConsent && !formsReady ? TextUtils.concat(detail, "\n\n",
+                context.getText(R.string.native_forms_fact_inspection), " ",
+                context.getText(R.string.native_forms_fact_rules)) : detail);
     }
 
     void showPageControls(View opener) {
@@ -389,6 +409,7 @@ final class InspectorWorkspace {
                 zorro ? R.drawable.e_ic_file : R.drawable.b_ic_file, R.string.forms_section_description, accent);
         choices.addView(formsChoice.target(), pageControlBlock(8));
         formsDetail = new TextView(context);
+        formsDetail.setId(R.id.viewer_forms_full);
         formsDetail.setTextAppearance(zorro ? R.style.E_Purl_Text_Body : R.style.B_Text_Body);
         formsDetail.setTextColor(pageControlColor(R.color.b_on_warn_container, R.color.e_ink));
         formsDetail.setBackground(shape(pageControlColor(R.color.b_warn_container, R.color.e_surface),
@@ -551,13 +572,8 @@ final class InspectorWorkspace {
         privacyNotice.setPaddingRelative(start, top, end, bottom);
         banner.addView(privacyNotice, weight());
 
-        ImageButton hide = icon(zorro ? R.drawable.e_ic_close : R.drawable.b_ic_close,
-                R.string.tor_privacy_dismiss, false);
-        hide.setId(R.id.tor_privacy_dismiss_button);
-        hide.setBackground(clickFace(Color.TRANSPARENT, zorro ? 4 : 24, 0));
-        hide.setImageTintList(ColorStateList.valueOf(privacyNotice.getCurrentTextColor()));
-        int inset = dp(15);
-        hide.setPadding(inset, inset, inset, inset);
+        ImageButton hide = warningDismissButton(R.id.tor_privacy_dismiss_button,
+                R.string.tor_privacy_dismiss, privacyNotice.getCurrentTextColor());
         hide.setOnClickListener(v -> {
             if (!torWarningRequired || torWarningDismissed || !banner.isShown()) return;
             torWarningDismissed = true;
@@ -569,6 +585,51 @@ final class InspectorWorkspace {
         banner.addView(hide, hideSize);
         parent.addView(banner, index, originalSize);
         return banner;
+    }
+
+    private ImageButton createFormsWarningDismissal() {
+        final TextView status = root.findViewById(R.id.native_forms_status);
+        final LinearLayout parent = (LinearLayout) status.getParent();
+        final int index = parent.indexOfChild(status);
+        final var size = status.getLayoutParams();
+        parent.removeView(status);
+        final LinearLayout lead = row();
+        lead.setBaselineAligned(false);
+        lead.addView(status, weight());
+        final ImageButton hide = warningDismissButton(R.id.native_forms_dismiss, R.string.native_forms_dismiss_warning,
+                status.getCurrentTextColor());
+        hide.setVisibility(View.GONE);
+        hide.setOnClickListener(v -> {
+            if (!formsNoticeRequired || !formsReady || formsWarningDismissed || !hide.isShown()) return;
+            final boolean restoreKeyboardFocus = hide.isFocused();
+            formsWarningDismissed = true;
+            syncPageControls();
+            // The accessibility service owns its cursor. Restore keyboard focus only if the
+            // dismissed button held it and the framework has not moved it to another control.
+            if (restoreKeyboardFocus) root.post(() -> {
+                final View focused = root.findFocus();
+                if (focused != null && focused != root && focused != hide) return;
+                final View scripts = root.findViewById(R.id.private_viewer_scripts_status);
+                final View next = scripts != null && scripts.isShown() ? scripts
+                        : root.findViewById(R.id.viewer_network_details_toggle);
+                if (next.isShown() && next.hasWindowFocus()) next.requestFocus();
+            });
+        });
+        final var hideSize = target();
+        hideSize.gravity = Gravity.TOP;
+        lead.addView(hide, hideSize);
+        parent.addView(lead, index, size);
+        return hide;
+    }
+
+    private ImageButton warningDismissButton(int id, int label, int tint) {
+        final ImageButton button = icon(zorro ? R.drawable.e_ic_close : R.drawable.b_ic_close, label, false);
+        button.setId(id);
+        button.setBackground(clickFace(Color.TRANSPARENT, zorro ? 4 : 24, 0));
+        button.setImageTintList(ColorStateList.valueOf(tint));
+        final int inset = dp(15);
+        button.setPadding(inset, inset, inset, inset);
+        return button;
     }
 
     private void syncPrivacyLead() {
@@ -598,7 +659,7 @@ final class InspectorWorkspace {
     }
 
     void keepPageControls() {
-        keepCompactStatus = true;
+        keepPageControlsAvailable = true;
     }
 
     boolean arrange() {
@@ -652,14 +713,16 @@ final class InspectorWorkspace {
             final boolean preparingI2p = showingI2pPreparation();
             if (preparingI2p) restorePadding(stage, savedStagePadding);
             else stage.setPadding(dp(7), dp(6), dp(7), dp(6));
+            placeCommands(preparingI2p || ViewerPresentation.inlinePromptShown(root));
             final int stageSpace = preparingI2p ? preparationSpace(available) : Math.min(dp(170), available / 3);
-            ((ViewerInspectorSheet)sheet).setInspectorLimit(Math.max(dp(152), available - stageSpace));
+            final int preparationLimit = preparingI2p ? available - Math.min(dp(48), available / 2) : 0;
+            ((ViewerInspectorSheet)sheet).setInspectorLimit(
+                    Math.max(dp(152), available - stageSpace), preparationLimit);
             int gutter = Math.max(0,(root.getWidth()-dp(600))/2);
             if (controls.getPaddingStart()!=gutter) controls.setPaddingRelative(gutter,0,gutter,dp(4));
-            placeCommands(preparingI2p || ViewerPresentation.inlinePromptShown(root));
             setVisible(dock, false);
             syncPrivacyLead();
-        } else ((ViewerInspectorSheet)sheet).setInspectorLimit(0);
+        } else ((ViewerInspectorSheet)sheet).setInspectorLimit(0, 0);
         syncPageControls();
         return open;
     }
@@ -672,9 +735,10 @@ final class InspectorWorkspace {
         options.getDrawingRect(bounds);
         notices.offsetDescendantRectToMyCoords(options, bounds);
         final int cardActions = bounds.bottom + stage.getPaddingTop() + stage.getPaddingBottom() + dp(12);
-        // Keep the connection actions together while leaving space for the debugger's pinned rows and switch.
-        final int minimumInspector = Math.min(dp(224), available / 2);
-        return Math.min(cardActions, available - minimumInspector);
+        // Prefer leaving the connection actions together. The sheet can reserve the additional space
+        // its measured switch needs, with the remaining preparation actions reachable by scrolling.
+        final int preferredInspector = Math.min(dp(224), available / 2);
+        return Math.min(cardActions, available - preferredInspector);
     }
 
     void dismissDialogs() {

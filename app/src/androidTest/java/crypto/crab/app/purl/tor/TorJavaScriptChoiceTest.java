@@ -6,6 +6,8 @@ import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.*;
+import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
 import android.content.Intent;
@@ -20,6 +22,7 @@ import androidx.lifecycle.Lifecycle;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.webkit.WebViewFeature;
 
 import org.junit.After;
 import org.junit.Before;
@@ -56,12 +59,14 @@ import okio.Buffer;
 @RunWith(AndroidJUnit4.class)
 public class TorJavaScriptChoiceTest {
     private static final String URL = "https://purl.invalid/choice";
+    private static final String AUTO_POST_URL = URL + "?post=auto";
     private static final String BODY = "choice=synthetic";
     private static final String HTML = "<!doctype html><html><head><title>scripts-off</title></head><body>Fixture"
             + "<script>document.title='scripts-on';var marker=new Image();marker.src='/executed';"
             + "function sendFixture(){var x=new XMLHttpRequest();x.open('POST','/body');"
             + "x.setRequestHeader('Content-Type','application/x-www-form-urlencoded');x.send('" + BODY + "');}"
             + "</script></body></html>";
+    private static final String AUTO_POST_HTML = HTML.replace("</script>", "sendFixture();</script>");
     private Context context;
     private boolean oldTor;
     private boolean oldJs;
@@ -105,9 +110,10 @@ public class TorJavaScriptChoiceTest {
                 receivedBody.set(buffer.readUtf8());
                 posts.incrementAndGet();
             }
+            final String html = AUTO_POST_URL.equals(request.url().toString()) ? AUTO_POST_HTML : HTML;
             return new Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                     .header("Content-Type", "text/html; charset=UTF-8").header("Cache-Control", "no-store")
-                    .body(ResponseBody.create(MediaType.parse("text/html"), "/choice".equals(path) ? HTML : "ok")).build();
+                    .body(ResponseBody.create(MediaType.parse("text/html"), "/choice".equals(path) ? html : "ok")).build();
         }).build();
         directField = TorUtils.class.getDeclaredField("httpClientNoTor");
         directField.setAccessible(true);
@@ -188,6 +194,7 @@ public class TorJavaScriptChoiceTest {
     }
 
     @Test public void initiallyEnabledPreferenceWaitsForChoiceAndRecommendedOffRemainsLocal() {
+        requireDocumentStartSupport();
         try (final var scenario = launch()) {
             assertPending(scenario);
             onView(withId(android.R.id.button1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
@@ -199,17 +206,20 @@ public class TorJavaScriptChoiceTest {
             scenario.moveToState(Lifecycle.State.RESUMED);
             onView(withText(R.string.tor_javascript_warning_title)).check(doesNotExist());
             scenario.recreate();
+            prepareEmptyTorRoute(scenario);
             onView(withText(R.string.tor_javascript_warning_title)).check(doesNotExist());
-            scenario.onActivity(activity -> assertFalse(webView(activity).getSettings().getJavaScriptEnabled()));
+            BoundedActivityAction.onActivity(scenario, activity ->
+                    assertFalse(webView(activity).getSettings().getJavaScriptEnabled()));
             settle();
-            assertEquals("Recreation must not replay navigation", 1, pages.get());
-            scenario.onActivity(activity -> activity.findViewById(R.id.tor_load_page).performClick());
+            assertEquals("Recreation and Retry must not replay navigation", 1, pages.get());
+            activateVisibleControl(scenario, R.id.tor_load_page);
             awaitPage(scenario, false, 2);
             assertEquals(0, executions.get());
         }
     }
 
     @Test public void explicitContinuePreservesBodyInspectionAndConsentAcrossSameViewerLifecycle() {
+        requireDocumentStartSupport();
         try (final var scenario = launch()) {
             assertPending(scenario);
             onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
@@ -223,14 +233,16 @@ public class TorJavaScriptChoiceTest {
             scenario.moveToState(Lifecycle.State.RESUMED);
             onView(withText(R.string.tor_javascript_warning_title)).check(doesNotExist());
             scenario.recreate();
+            prepareEmptyTorRoute(scenario);
             onView(withText(R.string.tor_javascript_warning_title)).check(doesNotExist());
             assertNotice(scenario, R.string.tor_javascript_reduced_protection);
             settle();
-            assertEquals(1, pages.get());
-            assertEquals(1, posts.get());
-            scenario.onActivity(activity -> activity.findViewById(R.id.tor_load_page).performClick());
+            assertEquals("Recreation and Retry must not replay navigation", 1, pages.get());
+            assertEquals("Recreation and Retry must not replay POST", 1, posts.get());
+            activateVisibleControl(scenario, R.id.tor_load_page);
             awaitPage(scenario, true, 2);
             await("Recreated viewer did not execute its newly loaded script", () -> executions.get() == 2);
+            assertNotice(scenario, R.string.tor_javascript_reduced_protection);
         }
         try (final var newViewer = launch()) {
             newViewer.onActivity(activity -> assertFalse(webView(activity).getSettings().getJavaScriptEnabled()));
@@ -241,6 +253,7 @@ public class TorJavaScriptChoiceTest {
     }
 
     @Test public void cancelKeepsScriptsOffAndRequiresExplicitLoad() {
+        requireDocumentStartSupport();
         try (final var scenario = launch()) {
             assertPending(scenario);
             onView(withId(android.R.id.button3)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
@@ -257,9 +270,19 @@ public class TorJavaScriptChoiceTest {
     }
 
     @Test public void backDismissalAndRecreationWhilePendingNeverEnableScripts() {
+        requireDocumentStartSupport();
         try (final var scenario = launch()) {
             assertPending(scenario);
             scenario.recreate();
+            prepareEmptyTorRoute(scenario);
+            final var dialogAlreadyOpen = new AtomicBoolean();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final var dialog = (androidx.appcompat.app.AlertDialog) field(activity, "torJavaScriptDialog");
+                dialogAlreadyOpen.set(dialog != null && dialog.isShowing());
+                assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
+            });
+            assertEquals("Recreation and Retry must not replay navigation", 0, pages.get());
+            if (!dialogAlreadyOpen.get()) activateVisibleControl(scenario, R.id.tor_load_page);
             assertPending(scenario);
             onView(androidx.test.espresso.matcher.ViewMatchers.isRoot())
                         .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
@@ -272,6 +295,7 @@ public class TorJavaScriptChoiceTest {
     }
 
     @Test public void changedPreferenceRequiresConsentUsingRetainedTorRouteWithoutReplay() {
+        requireDocumentStartSupport();
         SharedPreferencesUtils.setAppUseJavascript(context, false);
         try (final var scenario = launch()) {
             awaitPage(scenario, false, 1);
@@ -303,6 +327,7 @@ public class TorJavaScriptChoiceTest {
     }
 
     @Test public void approvedScriptsStillWaitForTorReadiness() {
+        requireDocumentStartSupport();
         ready = false;
         try (final var scenario = launch()) {
             onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
@@ -348,6 +373,101 @@ public class TorJavaScriptChoiceTest {
             assertEquals("Repeated choices must not stack inspector wrappers", 1, posts.get());
             assertEquals(BODY, receivedBody.get());
         }
+    }
+
+    @Test public void providerWithoutDocumentStartKeepsTorScriptsOffAndNeverSendsPagePost() {
+        assumeFalse("Installed WebView supports document-start scripts", supportsDocumentStart());
+        ready = false;
+        try (final var scenario = launch(AUTO_POST_URL);
+             final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            assertScriptChoiceUnavailable(scenario);
+            settle();
+            assertEquals("Tor readiness still gates the initial document", 0, pages.get());
+            assertEquals(0, executions.get());
+            assertEquals(0, posts.get());
+
+            ready = true;
+            awaitPage(scenario, false, 1);
+            scenario.recreate();
+            final boolean retryRequired = awaitEmptyTorRoute(scenario, true);
+            settle();
+            assertEquals("Recreation must not replay navigation", 1, pages.get());
+            assertEquals(0, executions.get());
+            assertEquals(0, posts.get());
+            if (retryRequired) {
+                onView(withId(R.id.tor_retry)).perform(click());
+                awaitEmptyTorRoute(scenario, false);
+                assertEquals("Retry must not replay navigation", 1, pages.get());
+            }
+            assertScriptChoiceUnavailable(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> assertNull(webView(activity).getUrl()));
+            onView(withId(R.id.tor_load_page)).perform(click());
+            awaitPage(scenario, false, 2);
+            settle();
+            assertEquals(0, executions.get());
+            assertEquals(0, posts.get());
+            assertNull(receivedBody.get());
+            assertTrue("The ordinary browsing preference remains enabled",
+                    SharedPreferencesUtils.isAppUseJavascript(context));
+        }
+
+        // Exercise the same provider and document after the exact Tor lease and proxy have retired.
+        awaitInactive(ownedCoordinator, "Tor route retired before the Direct positive control");
+        SharedPreferencesUtils.setAppUseTor(context, false);
+        try (final var scenario = launch(AUTO_POST_URL);
+             final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitPage(scenario, true, 3);
+            await("Direct control did not send the fixture's scripted POST", () -> posts.get() == 1);
+            assertEquals(BODY, receivedBody.get());
+        }
+    }
+
+    private static void prepareEmptyTorRoute(final ActivityScenario<WebActivity> scenario) {
+        if (awaitEmptyTorRoute(scenario, true)) {
+            activateVisibleControl(scenario, R.id.tor_retry);
+            awaitEmptyTorRoute(scenario, false);
+        }
+    }
+
+    private static void activateVisibleControl(final ActivityScenario<WebActivity> scenario, final int id) {
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            final View control = activity.findViewById(id);
+            assertTrue(control.isShown() && control.isEnabled());
+            assertTrue(control.performClick());
+        });
+    }
+
+    private static boolean awaitEmptyTorRoute(final ActivityScenario<WebActivity> scenario, final boolean canRetry) {
+        final var retryRequired = new AtomicBoolean();
+        final var available = new AtomicBoolean();
+        await(canRetry ? "Recreated viewer offers explicit Tor Load or Retry"
+                : "Explicit Retry prepares an empty Tor route", () -> {
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final View retry = activity.findViewById(R.id.tor_retry);
+                final View load = activity.findViewById(R.id.tor_load_page);
+                retryRequired.set(canRetry && retry.isShown() && retry.isEnabled());
+                available.set(retryRequired.get() || webView(activity) != null && load.isShown() && load.isEnabled());
+            });
+            return available.get();
+        });
+        return retryRequired.get();
+    }
+
+    private static void assertScriptChoiceUnavailable(final ActivityScenario<WebActivity> scenario) {
+        final var checked = new AtomicBoolean();
+        await("Tor renderer configured with scripts unavailable", () -> {
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final var view = webView(activity);
+                checked.set(view != null && activity.findViewById(R.id.tor_javascript_panel).getVisibility() == View.VISIBLE);
+            });
+            return checked.get();
+        });
+        onView(withText(R.string.tor_javascript_warning_title)).check(doesNotExist());
+        assertNotice(scenario, R.string.tor_javascript_unavailable);
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
+            assertEquals(View.GONE, activity.findViewById(R.id.tor_javascript_choice).getVisibility());
+        });
     }
 
     @Test public void ordinaryViewerKeepsPreferenceAndBodyInspectionWithoutTorPrompt() {
@@ -404,7 +524,7 @@ public class TorJavaScriptChoiceTest {
         } finally { context.getContentResolver().call(blocked, "release", null, null); }
     }
 
-    @Test public void archiveResumeKeepsScriptsOffAndRecreationRequiresNewSelection() {
+    @Test public void archiveResumeAndRecreationKeepAcceptedSnapshotScriptless() {
         try (var scenario = launchArchive()) {
             deliverArchiveResult(scenario);awaitArchive(scenario);
             scenario.moveToState(Lifecycle.State.CREATED);
@@ -414,13 +534,14 @@ public class TorJavaScriptChoiceTest {
             SharedPreferencesUtils.setAppUseJavascript(context, true);
             scenario.moveToState(Lifecycle.State.RESUMED);awaitArchive(scenario);
             onView(withText(R.string.tor_javascript_warning_title)).check(doesNotExist());
-            scenario.recreate();assertArchiveNotLoaded(scenario);
+            scenario.recreate();
+            awaitArchive(scenario);
             onView(withText(R.string.tor_javascript_warning_title)).check(doesNotExist());
-            deliverArchiveResult(scenario);awaitArchive(scenario);
         }
     }
 
     @Test public void dismissedWarningCannotCancelNewOrdinaryBrowsingChoice() {
+        requireDocumentStartSupport();
         try (var scenario = launch()) {
             assertPending(scenario);
             var oldDialog = new AtomicReference<androidx.appcompat.app.AlertDialog>();
@@ -432,8 +553,21 @@ public class TorJavaScriptChoiceTest {
             });
             scenario.moveToState(Lifecycle.State.CREATED);scenario.moveToState(Lifecycle.State.RESUMED);
             scenario.onActivity(activity -> oldDialog.get().cancel());
-            tapConsentAfterTransition(android.R.id.button1);awaitPage(scenario, false, 1);
-            assertEquals(0, executions.get());assertNotice(scenario, R.string.tor_javascript_off_notice);
+            tapConsentAfterTransition(android.R.id.button1);
+            awaitEmptyTorRoute(scenario, false);
+            settle();
+            assertEquals("Interrupted startup requires an explicit Load", 0, pages.get());
+            assertEquals(0, executions.get());
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
+                final View load = activity.findViewById(R.id.tor_load_page);
+                assertTrue(load.isShown() && load.isEnabled());
+                assertTrue(load.performClick());
+            });
+            awaitPage(scenario, false, 1);
+            assertEquals(1, pages.get());
+            assertEquals(0, executions.get());
+            assertNotice(scenario, R.string.tor_javascript_off_notice);
         }
     }
 
@@ -484,7 +618,8 @@ public class TorJavaScriptChoiceTest {
     }
     private static void assertArchiveNotLoaded(final ActivityScenario<WebActivity> scenario) {
         scenario.onActivity(activity -> {
-            assertNull("Pending/discarded archive must not navigate", webView(activity).getUrl());
+            final var view = webView(activity);
+            assertNull("Pending/discarded archive must not navigate", view == null ? null : view.getUrl());
             assertEquals(View.VISIBLE, activity.findViewById(R.id.open_archive).getVisibility());
         });
     }
@@ -492,15 +627,18 @@ public class TorJavaScriptChoiceTest {
         final var rendered = new AtomicBoolean();
         try {
             await("Synthetic MHT did not render through the import-result path", () -> {
-                scenario.onActivity(activity -> rendered.set("Archive fixture".equals(webView(activity).getTitle())
-                        && webView(activity).getProgress() == 100 && webView(activity).getContentHeight() > 0));
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    final var view = webView(activity);
+                    rendered.set(view != null && "Archive fixture".equals(view.getTitle())
+                            && view.getProgress() == 100 && view.getContentHeight() > 0);
+                });
                 return rendered.get();
             });
         } catch (AssertionError failure) {
             final var observed = new AtomicReference<String>();
             scenario.onActivity(activity -> {
                 final var view = webView(activity);
-                observed.set("title=" + view.getTitle() + " progress=" + view.getProgress()
+                observed.set(view == null ? "no renderer" : "title=" + view.getTitle() + " progress=" + view.getProgress()
                         + " contentHeight=" + view.getContentHeight() + " viewHeight=" + view.getHeight()
                         + " shown=" + view.isShown() + " urlPresent=" + (view.getUrl() != null)
                         + " scripts=" + view.getSettings().getJavaScriptEnabled());
@@ -510,6 +648,8 @@ public class TorJavaScriptChoiceTest {
         scenario.onActivity(activity -> {
             assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
             assertTrue(webView(activity).getSettings().getLoadsImagesAutomatically());
+            assertTrue(webView(activity).getSettings().getBlockNetworkLoads());
+            assertFalse(webView(activity).getSettings().getAllowContentAccess());
             assertEquals(View.GONE, activity.findViewById(R.id.open_archive).getVisibility());
             assertEquals(View.VISIBLE, webView(activity).getVisibility());
         });
@@ -570,9 +710,7 @@ public class TorJavaScriptChoiceTest {
     }
 
     private void startReadyDisclosureFixture() {
-        final boolean supported = androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT);
-        assertTrue("The selected WebView supports document-start scripts", supported);
-        android.util.Log.i("P052ScriptChoiceOwner", "documentStart=true sdk=" + android.os.Build.VERSION.SDK_INT);
+        requireDocumentStartSupport();
         fixtureMain(controller::start);
         await("Controlled Tor transport did not become ready before opening the viewer",
                 () -> controller.snapshot().state == TorController.State.READY);
@@ -600,9 +738,33 @@ public class TorJavaScriptChoiceTest {
         } finally { bitmap.recycle(); }
     }
 
+    private static boolean supportsDocumentStart() {
+        final boolean supported = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
+        android.util.Log.i("P052ScriptChoiceOwner", "documentStart=" + supported
+                + " sdk=" + android.os.Build.VERSION.SDK_INT);
+        return supported;
+    }
+
+    private static void requireDocumentStartSupport() {
+        assumeTrue("Installed WebView must support document-start scripts for the Tor consent path",
+                supportsDocumentStart());
+    }
+
     private ActivityScenario<WebActivity> launch() {
-        final ActivityScenario<WebActivity> scenario = ActivityScenario.launch(new Intent(context, WebActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, URL));
-        ownedScenarios.add(scenario); return scenario;
+        return launch(URL);
+    }
+
+    private ActivityScenario<WebActivity> launch(final String url) {
+        final ActivityScenario<WebActivity> scenario = ActivityScenario.launch(new Intent(context, WebActivity.class)
+                .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, url));
+        ownedScenarios.add(scenario);
+        // The first Activity can be resumed before provider startup binds its renderer.
+        final var rendererPresent = new AtomicBoolean();
+        await("Initial viewer renderer", () -> {
+            BoundedActivityAction.onActivity(scenario, activity -> rendererPresent.set(webView(activity) != null));
+            return rendererPresent.get();
+        });
+        return scenario;
     }
     private void assertPending(final ActivityScenario<WebActivity> scenario) {
         onView(withText(R.string.tor_javascript_warning_title))

@@ -6,6 +6,7 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -158,18 +159,68 @@ public class ViewerArchiveRetentionDeviceTest {
     }
 
     @Test public void savedBundleWithoutRetainedReceiptRequiresImportAgainAndCannotAutoload() throws Exception {
-        ActivityScenario<WebActivity> viewer=launch(); select(viewer,ArchiveTransferProvider.uri("import")); title(viewer,"archive-probe");
-        int opened=provider("status").getInt("opened");
-        WebViewExportActivity.omitArchiveRetentionForTests=true;
-        viewer.recreate();
-        WebViewExportActivity.omitArchiveRetentionForTests=false;
-        await(() -> read(viewer,a -> ((TextView)a.findViewById(R.id.archive_recovery_status)).getText()
-                .toString().equals(a.getString(R.string.archive_import_again))),"Visible saved-state import-again recovery");
-        assertNull(read(viewer,WebActivity::archiveSnapshotForTests));
-        assertEquals(opened,provider("status").getInt("opened"));
-        assertEquals("Lost process authority never visits",0,childRequests.get());
-        assertTrue("Lost receipt may only show an empty renderer",read(viewer,a -> !a.hasRendererForTests()
-                || web(a).getUrl()==null || "about:blank".equals(web(a).getUrl())));
+        final ActivityScenario<WebActivity> viewer = launch();
+        final Uri source = ArchiveTransferProvider.uri("raw-links");
+        select(viewer, source);
+        title(viewer, "archive-probe");
+        final var original = read(viewer, WebActivity::archiveSnapshotForTests);
+        assertNotNull(original);
+        final byte[] exact = Files.readAllBytes(original.file.toPath());
+        final List<String> expectedLinks = List.of("https://purl.invalid/fixture");
+        assertEquals(expectedLinks, index(original));
+        final int opened = provider("status").getInt("opened");
+        assertEquals(1, opened);
+        final WebView oldRenderer = read(viewer, ViewerArchiveRetentionDeviceTest::web);
+        final var destroyed = new AtomicReference<WebView>();
+        WebActivity.afterRendererDestroyForTests = destroyed::set;
+        WebViewExportActivity.omitArchiveRetentionForTests = true;
+        try {
+            viewer.recreate();
+        } finally {
+            WebViewExportActivity.omitArchiveRetentionForTests = false;
+            WebActivity.afterRendererDestroyForTests = null;
+        }
+        assertSame("The renderer of the lost snapshot was destroyed", oldRenderer, destroyed.get());
+        await(() -> read(viewer, activity -> {
+            final TextView message = activity.findViewById(R.id.archive_recovery_status);
+            return message.isShown() && activity.getString(R.string.archive_import_again)
+                    .contentEquals(message.getText());
+        }), "Visible saved-state import-again recovery");
+        assertNull(read(viewer, WebActivity::archiveSnapshotForTests));
+        assertEquals(opened, provider("status").getInt("opened"));
+        assertEquals("Lost process authority never visits", 0, childRequests.get());
+        assertTrue("Lost receipt may only show an empty renderer", read(viewer, activity ->
+                !activity.hasRendererForTests() || web(activity).getUrl() == null
+                        || "about:blank".equals(web(activity).getUrl())));
+
+        // Route the actual Import again picker launch to a synthetic document selection.
+        final var filter = new IntentFilter(Intent.ACTION_OPEN_DOCUMENT);
+        filter.addCategory(Intent.CATEGORY_OPENABLE);
+        filter.addDataType("*/*");
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var picker = instrumentation.addMonitor(filter,
+                new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_OK,
+                        new Intent().setData(source)), true);
+        try {
+            BoundedActivityAction.onActivity(viewer, activity -> {
+                final View importAgain = activity.findViewById(R.id.archive_import_again);
+                assertTrue(importAgain.isShown());
+                assertTrue(importAgain.performClick());
+            });
+            title(viewer, "archive-probe");
+            assertEquals("Exactly one explicit document selection", 1, picker.getHits());
+            assertEquals("Only explicit reselection reopens the provider", opened + 1,
+                    provider("status").getInt("opened"));
+            final var reimported = read(viewer, WebActivity::archiveSnapshotForTests);
+            assertNotNull(reimported);
+            assertNotSame(original, reimported);
+            assertArrayEquals(exact, Files.readAllBytes(reimported.file.toPath()));
+            assertEquals(expectedLinks, index(reimported));
+            assertSnapshotSettings(viewer);
+            assertEquals(0, childRequests.get());
+        } finally {
+            instrumentation.removeMonitor(picker);
+        }
     }
 
     @Test public void localRecreationWithTorUnavailableDoesNotWaitForOrBootstrapRecovery() throws Exception {

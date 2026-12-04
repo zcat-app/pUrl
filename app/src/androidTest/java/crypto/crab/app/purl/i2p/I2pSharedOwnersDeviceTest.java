@@ -102,6 +102,7 @@ public final class I2pSharedOwnersDeviceTest {
                      final var closeFirst = BoundedActivityAction.finishBeforeClose(first)) {
                     I2pBrowsingDeviceTest.await(first, a -> I2pController.get().startRefusal(a,
                             I2pVisitDestination.parse(URL)) == I2pController.StartRefusal.NONE, 15000, "Default-display admission");
+                    I2pBrowsingDeviceTest.awaitStart(first);
                     final var original = new AtomicReference<I2pController.Preparation>();
                     final var firstRoute = new AtomicReference<I2pController.RendererRoute>();
                     final var firstActivity = new AtomicReference<I2pVisitActivity>();
@@ -117,6 +118,7 @@ public final class I2pSharedOwnersDeviceTest {
                             assertEquals(displayId, a.getDisplay().getDisplayId()); secondActivity.set(a);
                             return I2pController.get().startRefusal(a, I2pVisitDestination.parse(URL)) == I2pController.StartRefusal.NONE;
                         }, 15000, "Owned-display admission");
+                        I2pBrowsingDeviceTest.awaitStart(second);
                         assertNotSame(firstActivity.get(), secondActivity.get());
                         final var controller = I2pLifetimeDeviceTest.main(I2pController::get);
                         final var observations = (java.util.concurrent.Executor) I2pBrowsingDeviceTest.field(controller, "observations");

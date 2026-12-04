@@ -1,12 +1,12 @@
 package crypto.crab.app.purl.model;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
+import android.app.Instrumentation;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Point;
 import android.os.SystemClock;
 import android.util.Log;
-import android.view.View;
 import android.view.WindowManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
@@ -22,7 +22,7 @@ import io.realm.RealmConfiguration;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import static androidx.test.espresso.Espresso.onView;
@@ -30,7 +30,30 @@ import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class) public class SavedMenuProtectionDeviceTest {
- private static boolean marker(android.app.Instrumentation inst,int x,int y){Bitmap shot=inst.getUiAutomation().takeScreenshot();assertNotNull(shot);int pixel=shot.getPixel(x,y);shot.recycle();return Color.red(pixel)>225&&Color.blue(pixel)>225&&Color.green(pixel)<30;}
+ private static void assertCapture(Instrumentation instrumentation, Point marker, boolean secure) {
+  instrumentation.waitForIdleSync();
+  SystemClock.sleep(700); // Let the window and its updated security flag reach the compositor.
+  for (int attempt = 0; attempt < 5; attempt++) {
+   awaitFlag(secure);
+   final Bitmap shot = instrumentation.getUiAutomation().takeScreenshot();
+   if (shot == null) {
+    assertTrue("Capture may be denied only with the menu window secured", secure);
+    return;
+   }
+   final boolean visible;
+   try {
+    assertTrue(marker.x >= 0 && marker.x < shot.getWidth() && marker.y >= 0 && marker.y < shot.getHeight());
+    final int pixel = shot.getPixel(marker.x, marker.y);
+    visible = Color.red(pixel) > 225 && Color.blue(pixel) > 225 && Color.green(pixel) < 30;
+   } finally {
+    shot.recycle();
+   }
+   if (secure) assertFalse("Protected menu marker appears in a screenshot", visible);
+   else if (visible) return;
+   SystemClock.sleep(200);
+  }
+  assertTrue("Unprotected positive control must show the synthetic menu marker", secure);
+ }
  private static void awaitFlag(boolean expected){long until=SystemClock.uptimeMillis()+5000;AtomicBoolean reached=new AtomicBoolean();while(SystemClock.uptimeMillis()<until&&!reached.get()){onView(withId(R.id.address_menu_visit)).inRoot(isDialog()).check((v,no)->{assertNull(no);var lp=(WindowManager.LayoutParams)v.getRootView().getLayoutParams();reached.set(((lp.flags&WindowManager.LayoutParams.FLAG_SECURE)!=0)==expected);});if(!reached.get())SystemClock.sleep(50);}assertTrue("live menu secure flag changed",reached.get());}
  @Test public void menuProtectionFollowsSettingBeforeAndAfterShow() throws Exception {
   var inst=InstrumentationRegistry.getInstrumentation();Context c=inst.getTargetContext();boolean oldPolicy=SharedPreferencesUtils.isAppProtectScreenContent(c);Appearance oldAppearance=SharedPreferencesUtils.getAppearance(c);String oldLanguage=SharedPreferencesUtils.getAppLanguage(c);assertTrue(SharedPreferencesUtils.setAppLanguage(c,"en"));
@@ -41,9 +64,22 @@ import static org.junit.Assert.*;
     try(var sc=ActivityScenario.<AddressBookActivity>launch(new Intent(c,AddressBookActivity.class));var cleanup=BoundedActivityAction.finishBeforeClose(sc)){
      SavedMenuResponsiveDeviceTest.enterRequestedLandscape(sc);AtomicBoolean ready=new AtomicBoolean();long until=SystemClock.uptimeMillis()+10000;while(SystemClock.uptimeMillis()<until&&!ready.get()){BoundedActivityAction.onActivity(sc,a->{RecyclerView r=a.findViewById(R.id.address_list);ready.set(r.getAdapter()!=null&&r.getAdapter().getItemCount()==1&&r.findViewHolderForAdapterPosition(0)!=null);});if(!ready.get())SystemClock.sleep(50);}assertTrue(ready.get());
      BoundedActivityAction.onActivity(sc,a->{assertEquals(protect,(a.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)!=0);RecyclerView r=a.findViewById(R.id.address_list);assertTrue(r.findViewHolderForAdapterPosition(0).itemView.findViewById(R.id.address_more).performClick());});
-     AtomicInteger x=new AtomicInteger(),y=new AtomicInteger(),flags=new AtomicInteger();onView(withId(R.id.address_menu_visit)).inRoot(isDialog()).check((v,no)->{assertNull(no);v.setBackgroundColor(Color.MAGENTA);int[] xy=new int[2];v.getLocationOnScreen(xy);x.set(xy[0]+v.getWidth()/2);y.set(xy[1]+Math.max(3,v.getHeight()/8));var lp=v.getRootView().getLayoutParams();assertTrue(lp instanceof WindowManager.LayoutParams);flags.set(((WindowManager.LayoutParams)lp).flags);});inst.waitForIdleSync();SystemClock.sleep(700);boolean marker=false;int pixel=0;for(int attempt=0;attempt<5;attempt++){Bitmap screenshot=inst.getUiAutomation().takeScreenshot();assertNotNull(screenshot);assertTrue(x.get()>=0&&x.get()<screenshot.getWidth()&&y.get()>=0&&y.get()<screenshot.getHeight());pixel=screenshot.getPixel(x.get(),y.get());screenshot.recycle();marker=Color.red(pixel)>225&&Color.blue(pixel)>225&&Color.green(pixel)<30;if(marker)break;SystemClock.sleep(200);}Log.i("PurlSavedMenuProtection","skin="+skin+" protect="+protect+" popupSecure="+((flags.get()&WindowManager.LayoutParams.FLAG_SECURE)!=0)+" syntheticMarkerVisible="+marker+" xy="+x.get()+","+y.get()+" rgba="+Integer.toHexString(pixel));
-     assertEquals("dialog window follows protection setting",protect,(flags.get()&WindowManager.LayoutParams.FLAG_SECURE)!=0);if(protect)assertFalse("protected menu does not appear in screenshot",marker);else assertTrue("unprotected positive control shows synthetic popup marker",marker);
-     if(!protect){assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(c,true));awaitFlag(true);SystemClock.sleep(700);assertFalse("open menu protected after setting enabled",marker(inst,x.get(),y.get()));assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(c,false));awaitFlag(false);SystemClock.sleep(700);assertTrue("open menu visible after protection disabled",marker(inst,x.get(),y.get()));Log.i("PurlSavedMenuProtection","skin="+skin+" live protection enabled and disabled while menu remained open");}
+     final var marker = new AtomicReference<Point>();
+     onView(withId(R.id.address_menu_visit)).inRoot(isDialog()).check((view, error) -> {
+      if (error != null) throw error;
+      view.setBackgroundColor(Color.MAGENTA);
+      final var location = new int[2];
+      view.getLocationOnScreen(location);
+      marker.set(new Point(location[0] + view.getWidth() / 2, location[1] + Math.max(3, view.getHeight() / 8)));
+     });
+     assertCapture(inst, marker.get(), protect);
+     if (!protect) {
+      assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(c, true));
+      assertCapture(inst, marker.get(), true);
+      assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(c, false));
+      assertCapture(inst, marker.get(), false);
+      Log.i("PurlSavedMenuProtection", "skin=" + skin + " live protection enabled and disabled while menu remained open");
+     }
      inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
     }
    }

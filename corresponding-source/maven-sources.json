@@ -1,0 +1,143 @@
+{
+  "coordinates": [
+    {
+      "coordinate": "androidx.webkit:webkit:1.18.0",
+      "offline_notices": [
+        {
+          "asset": "app/src/main/assets/licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0",
+          "upstream_notice_file": "notices/webkit/LICENSE.txt"
+        }
+      ],
+      "source_archive": {
+        "bytes": 300339,
+        "filename": "androidx.webkit__webkit__1.18.0-sources.jar",
+        "sha256": "a40727d856919e4af057708a4f7871c996d9e643171a6d68472dcafbccecd294"
+      },
+      "verified_binary_sha256": "f15a0bd7d51f4bb8dffdd3a2cf5829f9a7de9ad4ba2682fa85d619032050581f"
+    },
+    {
+      "coordinate": "com.github.acsbendi:Android-Request-Inspector-WebView:1.1.4",
+      "offline_notices": [
+        {
+          "asset": "app/src/main/assets/licenses/Maven/Android-Request-Inspector-WebView-1.1.4/LICENSE.txt",
+          "bytes": 1054,
+          "sha256": "ea8225376d6fe9bf0e6e59ba47ec096258d37ef8e2fc0089c30656de39bf878c",
+          "upstream_notice_file": "notices/inspector/LICENSE"
+        }
+      ],
+      "source_archive": {
+        "bytes": 12042,
+        "filename": "com.github.acsbendi__Android-Request-Inspector-WebView__1.1.4-sources.jar",
+        "sha256": "d334054355bfd2ec31e71ff0af5a4c80f035a290486616e374b7f723a44e2e50"
+      },
+      "verified_binary_sha256": "27087a4453c66240b58999354e992b0a67686db67849591db80e8f101ae60eaa"
+    },
+    {
+      "coordinate": "com.squareup.okhttp3:okhttp-android:5.5.1",
+      "offline_notices": [
+        {
+          "asset": "app/src/main/assets/licenses/Maven/OkHttp-5.5.1/LICENSE.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "upstream_notice_file": "notices/okhttp/LICENSE.txt"
+        },
+        {
+          "asset": "app/src/main/assets/licenses/Maven/OkHttp-5.5.1/MPL-2.0.txt",
+          "bytes": 16726,
+          "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
+          "upstream_notice_file": "notices/okhttp/MPL-2.0.txt"
+        },
+        {
+          "asset": "app/src/main/assets/licenses/Maven/OkHttp-5.5.1/Public-Suffix-List-NOTICE.txt",
+          "bytes": 223,
+          "sha256": "362ad8b05fc7042f86ac08a5747452052fe422d35cd19a36a28da3f42efffa01",
+          "upstream_notice_file": "notices/okhttp/PSL-NOTICE"
+        },
+        {
+          "asset": "app/src/main/assets/licenses/Maven/OkHttp-5.5.1/Unicode-LICENSE.txt",
+          "bytes": 1995,
+          "sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
+          "upstream_notice_file": "notices/okhttp/Unicode-LICENSE.txt"
+        }
+      ],
+      "source_archive": {
+        "bytes": 440937,
+        "filename": "com.squareup.okhttp3__okhttp-android__5.5.1-sources.jar",
+        "sha256": "8d811457934e2f1aeeecae77d124abdd3aed9ca31829fc5d15cc70b1abd13c10"
+      },
+      "verified_binary_sha256": "ce00fd7751cf7e4f28ba73a0287b3cc0c62b8b83f038e428592eeef189513ee1"
+    },
+    {
+      "coordinate": "com.squareup.okhttp3:okhttp:5.5.1",
+      "offline_notices": [
+        {
+          "asset": "app/src/main/assets/licenses/Maven/OkHttp-5.5.1/LICENSE.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "upstream_notice_file": "notices/okhttp/LICENSE.txt"
+        }
+      ],
+      "source_archive": {
+        "bytes": 412217,
+        "filename": "com.squareup.okhttp3__okhttp__5.5.1-sources.jar",
+        "sha256": "36142476f16056b2fc6dcec198131403e581afb6c33b5d5e68f5a6f44a7a4088"
+      },
+      "verified_binary_sha256": "aebaab3fe77633befcf69fd0ee3052083999a7eaa98d6f2f7c4b498e7bdbb732"
+    },
+    {
+      "coordinate": "dnsjava:dnsjava:3.7.1",
+      "offline_notices": [
+        {
+          "asset": "app/src/main/assets/licenses/Maven/dnsjava-3.7.1/LICENSE.txt",
+          "bytes": 1599,
+          "sha256": "728425063f391e5afae6feb669dd74d61477d749d37baa001938a0f2700fd200",
+          "upstream_notice_file": "notices/dnsjava/LICENSE"
+        }
+      ],
+      "source_archive": {
+        "bytes": 374814,
+        "filename": "dnsjava__dnsjava__3.7.1-sources.jar",
+        "sha256": "c943aeec79febb056ee1f029a6f16e53f8950d4eb0ac850d4a3f0c61e89c20e8"
+      },
+      "verified_binary_sha256": "aaa254e46bc92161296ac52678e617e028c62947fface075508df2210875558c"
+    },
+    {
+      "coordinate": "org.bouncycastle:bcprov-jdk15to18:1.87",
+      "offline_notices": [
+        {
+          "asset": "app/src/main/assets/licenses/Maven/Bouncy-Castle-1.87/LICENSE.txt",
+          "bytes": 1171,
+          "sha256": "0e01f1549c9022f406392ac2947d32223b7c2e977d21ea2f8c182fdeb4dae5fd",
+          "upstream_notice_file": "notices/bouncycastle/LICENSE.md"
+        }
+      ],
+      "source_archive": {
+        "bytes": 5114305,
+        "filename": "org.bouncycastle__bcprov-jdk15to18__1.87-sources.jar",
+        "sha256": "3cb76df4dfb4b33b828a01792032371d80142047deb6cdab773baaa94f1dcd1e"
+      },
+      "verified_binary_sha256": "0f1ae1e90adbdf1804f53c5bd3b5e43085ae367c0bd82f1035911a810d9e796d"
+    },
+    {
+      "coordinate": "org.jsoup:jsoup:1.24.1",
+      "offline_notices": [
+        {
+          "asset": "app/src/main/assets/licenses/Maven/jsoup-1.24.1/LICENSE.txt",
+          "bytes": 1102,
+          "sha256": "f5d724c5818010c61bff2e177f5b6452434bc054807522bf241940bca8b1d6b1",
+          "upstream_notice_file": "notices/jsoup/LICENSE"
+        }
+      ],
+      "source_archive": {
+        "bytes": 313223,
+        "filename": "org.jsoup__jsoup__1.24.1-sources.jar",
+        "sha256": "c3fb396a945371e62dd3749e18e8cf235532353d5c98ff67681914a36a61e92e"
+      },
+      "verified_binary_sha256": "fabbb4aaf7fb5340aed0613826ecd110427999d765d8e0367cedde2950d7097c"
+    }
+  ],
+  "source_verification_apk_sha256": "c8c045b30bdb5972de24954aedf09a2777ffd0f1b0bb819f73e397d6734d6f2e",
+  "source_verification_commit": "7f4d9ca656b4cf491374a1ace803392cfe89105f"
+}

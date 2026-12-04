@@ -391,6 +391,13 @@ belongs to this viewer's Activity session, survives recreation, and is not repea
 for each request, navigation or resume; a new viewer requires a new choice.
 Confirmation, proxy readiness and recovery never replay a blocked form.
 
+After the user enables form forwarding and sees the limitations, allow them to
+dismiss the standing Forms banner for that Direct or Tor visit. Keep the full
+limitations reachable in Details and retain access to Page controls and the
+JavaScript option. Preserve the dismissal through recreation of the same visit
+and show the notice again on a new visit. The dismissal applies to limitations
+only. Preparation failures and actionable recovery must remain visible.
+
 Provide an adjacent option to enable JavaScript for this viewer, with an explanation
 of supported body inspection and the risks of running site code. Preserve Tor's
 informed choice before scripts execute and do not change the global preference.

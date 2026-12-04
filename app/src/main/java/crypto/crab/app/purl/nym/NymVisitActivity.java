@@ -305,13 +305,15 @@ public final class NymVisitActivity extends WebActivity {
         return NymRequesterPolicy.PRODUCTION.select(NymRequesterPolicy.DEFAULT_RESOLVER);
     }
 
+    @Override protected void onViewerProviderCompleted() { render(); }
+
     private boolean eligibleRelease() {
         if (releaseEligible == null) releaseEligible = NymReleaseAdmission.permits(this);
         return releaseEligible;
     }
 
     private boolean mayStart(NymRequesterPolicy.Profile profile) {
-        return initialEntryAllowed() && permitsNymEntryUrl(viewerDestinationUrl())
+        return viewerProviderAvailable() && initialEntryAllowed() && permitsNymEntryUrl(viewerDestinationUrl())
                 && profile != null && eligibleRelease() && !proxyRetirementBlocked()
                 && (controller == null || controller.state() == NymVisitController.State.STOPPED);
     }
@@ -516,7 +518,8 @@ public final class NymVisitActivity extends WebActivity {
     private NymVisitPresentation visitPresentation() {
         final var current = controller;
         final boolean hasProfile = selectedProfile() != null;
-        final int refusal = hasProfile && !eligibleRelease() ? R.string.nym_start_unavailable
+        final int refusal = viewerProviderFailed() ? R.string.viewer_provider_start_failed
+                : hasProfile && !eligibleRelease() ? R.string.nym_start_unavailable
                 : proxyRetirementBlocked() ? R.string.nym_retirement_unproved : localFailure;
         return NymVisitPresentation.from(current == null ? null : current.state(),
                 current == null ? NymVisitController.Failure.NONE : current.failure(),

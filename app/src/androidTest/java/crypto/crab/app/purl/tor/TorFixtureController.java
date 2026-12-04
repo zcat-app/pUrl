@@ -22,9 +22,21 @@ public final class TorFixtureController implements AutoCloseable {
 
     public TorFixtureController(final InetSocketAddress endpoint,
                                 final Function<InetSocketAddress, OkHttpClient> clientFactory) {
+        this(endpoint, clientFactory, new TorController.Timing(2_000, 4_000, 1_000, 250, 10_000));
+    }
+
+    /** The Forms recovery journey uses the application's probe lease and polling cadence. */
+    public static TorFixtureController withProductionTiming(
+            InetSocketAddress endpoint, Function<InetSocketAddress, OkHttpClient> clientFactory) {
+        return new TorFixtureController(endpoint, clientFactory,
+                new TorController.Timing(30_000, 90_000, 5_000, 5_000, 10_000));
+    }
+
+    private TorFixtureController(InetSocketAddress endpoint, Function<InetSocketAddress, OkHttpClient> clientFactory,
+                                 TorController.Timing timing) {
         backend = new ReadyBackend(endpoint);
         controller = new TorController(new Handler(Looper.getMainLooper()), backend,
-                SystemClock::elapsedRealtime, new TorController.Timing(2000, 4000, 1000, 250, 10000), clientFactory);
+                SystemClock::elapsedRealtime, timing, clientFactory);
         previous = TorController.setInstanceForTests(controller);
         onMain(controller::start);
         await(TorController.State.READY);

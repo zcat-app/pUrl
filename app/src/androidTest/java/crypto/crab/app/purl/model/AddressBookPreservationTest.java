@@ -2,10 +2,13 @@ package crypto.crab.app.purl.model;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.RootMatchers.withDecorView;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static org.hamcrest.CoreMatchers.sameInstance;
 import static org.junit.Assert.*;
 
 import android.content.Context;
@@ -28,6 +31,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Collections;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.utils.Appearance;
@@ -186,17 +190,7 @@ public class AddressBookPreservationTest {
             // The real Realm transaction rejects UI-thread writes; reads still succeed.
             Realm.setDefaultConfiguration(matching(1, true));
             scenario.onActivity(activity -> activity.findViewById(R.id.remove_address).performClick());
-            // A coordinate tap can miss the animating dialog and cancel it as an outside touch;
-            // this test covers storage-failure handling, so invoke the confirmed button directly.
-            onView(withId(R.id.address_remove_yes)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
-                    .check(matches(isDisplayed())).perform(new androidx.test.espresso.ViewAction() {
-                        @Override public org.hamcrest.Matcher<View> getConstraints() { return isDisplayed(); }
-                        @Override public String getDescription() { return "performClick"; }
-                        @Override public void perform(final androidx.test.espresso.UiController controller, final View view) {
-                            assertTrue(view.performClick());
-                            controller.loopMainThreadUntilIdle();
-                        }
-                    });
+            clickDisplayedDialogAction(R.id.address_remove_yes);
             scenario.onActivity(activity -> {
                 assertFalse(activity.isFinishing());
                 assertDetailError(activity, R.string.address_book_delete_failed);
@@ -209,24 +203,42 @@ public class AddressBookPreservationTest {
 
     @Test public void failedListDeleteKeepsVisibleRowAndExplainsFailure() {
         seed(production);
+        final var listWindow = new AtomicReference<View>();
         try (final var scenario = ActivityScenario.launch(AddressBookActivity.class)) {
+            scenario.onActivity(activity -> listWindow.set(activity.getWindow().getDecorView()));
             // The real Realm transaction rejects UI-thread writes; reads still succeed.
             Realm.setDefaultConfiguration(matching(1, true));
             onView(withId(R.id.address_more)).perform(click());
-            onView(withText(R.string.address_menu_delete)).inRoot(androidx.test.espresso.matcher.RootMatchers.isPlatformPopup()).perform(click());
-            onView(withId(R.id.address_remove_yes)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
-            onView(withId(R.id.address_remove_error)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).check((view, error) -> {
+            clickDisplayedDialogAction(R.id.address_menu_delete);
+            clickDisplayedDialogAction(R.id.address_remove_yes);
+            onView(withId(R.id.address_remove_error)).inRoot(isDialog()).check((view, error) -> {
                 if (error != null) throw error;
                 assertEquals(View.VISIBLE, view.getVisibility());
                 assertEquals(view.getContext().getString(R.string.address_book_delete_failed), ((TextView) view).getText().toString());
             });
-            onView(withId(R.id.address_remove_no)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+            clickDisplayedDialogAction(R.id.address_remove_no);
+            onView(withId(R.id.address_name)).inRoot(withDecorView(sameInstance(listWindow.get())))
+                    .check(matches(isDisplayed()));
             scenario.onActivity(activity -> {
                 final androidx.recyclerview.widget.RecyclerView rows = activity.findViewById(R.id.address_list);
                 assertEquals(1, rows.getAdapter().getItemCount());
+                assertTrue(rows.isShown());
             });
         }
         assertRecordUnchanged(production);
+    }
+
+    private static void clickDisplayedDialogAction(final int id) {
+        // The confirmation may still animate. This test exercises the actual action's storage path.
+        onView(withId(id)).inRoot(isDialog()).check(matches(isDisplayed()))
+                .perform(new androidx.test.espresso.ViewAction() {
+                    @Override public org.hamcrest.Matcher<View> getConstraints() { return isDisplayed(); }
+                    @Override public String getDescription() { return "performClick"; }
+                    @Override public void perform(final androidx.test.espresso.UiController controller, final View view) {
+                        assertTrue(view.performClick());
+                        controller.loopMainThreadUntilIdle();
+                    }
+                });
     }
 
     private ActivityScenario<AddressBookDetailActivity> launchDetail() {

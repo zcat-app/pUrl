@@ -111,6 +111,7 @@ public final class I2pParentLossDeviceTest {
         assertEquals(proof.getString("identity"), hash(I2pLifetimeDeviceTest.boundedIdentity(root().resolve("router.keys.dat"))));
         assertEquals(proof.getString("names"), names());
         try (final ActivityScenario<I2pVisitActivity> scenario = viewer(); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            I2pBrowsingDeviceTest.awaitStart(scenario);
             BoundedActivityAction.onActivity(scenario, a -> { empty(a); assertNull(I2pBrowsingDeviceTest.preparation(a)); assertFalse(a.findViewById(R.id.i2p_visit_load).isEnabled()); });
             I2pBrowsingDeviceTest.await(scenario, a -> I2pController.get().startRefusal(a,
                     I2pVisitDestination.parse(URL)) == I2pController.StartRefusal.NONE, 15000, "Cold actual admission");

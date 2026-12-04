@@ -14,6 +14,8 @@ import android.system.Os;
 import android.system.OsConstants;
 import android.util.Log;
 
+import crypto.crab.app.purl.BuildConfig;
+
 import net.i2p.CoreVersion;
 import net.i2p.crypto.EncType;
 import net.i2p.data.Certificate;
@@ -142,8 +144,8 @@ final class I2pLocalStartupProbe {
             System.setProperty("jbigi.enable", "false");
             phase = "pinned-classes";
             require(SystemVersion.isAndroid(), "Upstream Android detection failed");
-            require("2.13.0".equals(CoreVersion.VERSION)
-                    && "2.13.0".equals(RouterVersion.VERSION), "Wrong pinned version");
+            require(BuildConfig.I2P_RUNTIME_VERSION.equals(CoreVersion.getVersion())
+                    && BuildConfig.I2P_RUNTIME_VERSION.equals(RouterVersion.VERSION), "Wrong pinned version");
             require(!NativeBigInteger.isNative(), "Native jbigi unexpectedly active");
             Set<String> socketsBefore = socketDescriptors();
             phase = "router-constructor";

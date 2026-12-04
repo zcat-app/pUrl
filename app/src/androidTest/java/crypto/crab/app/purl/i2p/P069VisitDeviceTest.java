@@ -9,6 +9,7 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Rect;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityEvent;
@@ -22,6 +23,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.CleanupPreview;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
 import crypto.crab.app.purl.ui.I2pNamesActivity;
@@ -43,9 +45,82 @@ public final class P069VisitDeviceTest {
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
     private final android.content.Context app = instrumentation.getTargetContext();
     private Appearance original;
+    private String originalLanguage;
+    private boolean originalScreenProtection;
 
-    @Before public void rememberAppearance() { original = SharedPreferencesUtils.getAppearance(app); }
-    @After public void restoreAppearance() { SharedPreferencesUtils.updateAppearance(app, current -> original); }
+    @Before public void rememberAppearance() {
+        original = SharedPreferencesUtils.getAppearance(app);
+        if ("cs".equals(InstrumentationRegistry.getArguments().getString("purlFidelityLocale"))) {
+            originalLanguage = SharedPreferencesUtils.getAppLanguage(app);
+            assertTrue(SharedPreferencesUtils.setAppLanguage(app, "cs"));
+        }
+        if (CleanupPreview.enabled()) {
+            originalScreenProtection = SharedPreferencesUtils.isAppProtectScreenContent(app);
+            assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(app, false));
+        }
+    }
+
+    @After public void restoreAppearance() {
+        SharedPreferencesUtils.updateAppearance(app, current -> original);
+        if ("cs".equals(InstrumentationRegistry.getArguments().getString("purlFidelityLocale"))) {
+            assertTrue(SharedPreferencesUtils.setAppLanguage(app, originalLanguage));
+        }
+        if (CleanupPreview.enabled())
+            assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(app, originalScreenProtection));
+    }
+
+    @Test public void i2pPreparationControlsFollowTheFocusedViewerShell() {
+        final boolean configuredScripts = SharedPreferencesUtils.isAppUseJavascript(app);
+        SharedPreferencesUtils.setAppUseJavascript(app, false);
+        try {
+            for (final var skin : Appearance.Skin.values()) {
+                choose(skin);
+                final var shells = new ArrayList<I2pVisitActivity>();
+                final var phase = new java.util.concurrent.atomic.AtomicReference<String>();
+                I2pVisitActivity.beforePreparationMountForTests = activity -> {
+                    assertTrue("The native shell already owns window focus", activity.hasWindowFocus());
+                    assertTrue(activity.findViewById(R.id.main).isLaidOut());
+                    assertTrue(activity.findViewById(R.id.back_arrow).isShown());
+                    assertNull(activity.findViewById(R.id.i2p_visit_start));
+                    assertNull(activity.findViewById(R.id.i2p_visit_load));
+                    assertFalse(I2pBrowsingDeviceTest.canStart(activity));
+                    assertFalse(I2pBrowsingDeviceTest.observeLoadReadiness(activity, phase));
+                    assertNull(activity.findViewById(R.id.activity_web_view));
+                    assertNull(I2pBrowsingDeviceTest.preparation(activity));
+                    shells.add(activity);
+                };
+                try (final var viewer = ActivityScenario.<I2pVisitActivity>launch(new Intent(app, I2pVisitActivity.class)
+                        .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, "http://local-check.i2p/exact"));
+                        final var cleanup = BoundedActivityAction.finishBeforeClose(viewer)) {
+                    awaitUnstartedPreparation(viewer);
+                    BoundedActivityAction.onActivity(viewer, a -> {
+                        assertEquals(java.util.List.of(a), shells);
+                        assertFalse(I2pBrowsingDeviceTest.observeLoadReadiness(a, phase));
+                    });
+                    viewer.recreate();
+                    awaitUnstartedPreparation(viewer);
+                    BoundedActivityAction.onActivity(viewer, a -> {
+                        assertEquals(2, shells.size());
+                        assertTrue(shells.get(0).isDestroyed());
+                        assertSame(a, shells.get(1));
+                        assertFalse(I2pBrowsingDeviceTest.observeLoadReadiness(a, phase));
+                    });
+                }
+            }
+        } finally {
+            I2pVisitActivity.beforePreparationMountForTests = null;
+            SharedPreferencesUtils.setAppUseJavascript(app, configuredScripts);
+        }
+    }
+
+    private void awaitUnstartedPreparation(ActivityScenario<I2pVisitActivity> viewer) {
+        I2pBrowsingDeviceTest.awaitStart(viewer);
+        BoundedActivityAction.onActivity(viewer, a -> {
+            assertFalse(a.findViewById(R.id.i2p_visit_load).isEnabled());
+            assertNull(I2pBrowsingDeviceTest.preparation(a));
+            assertEquals("0", a.<TextView>findViewById(R.id.request_counter_value).getText().toString());
+        });
+    }
 
     @Test public void contextualInfoAndToolsKeepTheExactDraftAndSelection() {
         final var launches = new ArrayList<Intent>();
@@ -132,7 +207,16 @@ public final class P069VisitDeviceTest {
                 });
                 touchI2p(viewer, R.id.i2p_connection_options, false, true);
                 touchI2p(viewer, R.id.i2p_connection_inspect, true, true);
-                touchI2p(viewer, R.id.enable_debug_switch, false, true);
+                if (CleanupPreview.enabled()) {
+                    I2pBrowsingDeviceTest.await(viewer, activity -> {
+                        final View heading = activity.findViewById(R.id.debugger_heading);
+                        return activity.hasWindowFocus() && heading.isShown() && heading.getGlobalVisibleRect(new Rect());
+                    }, 10000, "Initial Inspect heading is visible");
+                    CleanupPreview.capture(app, skin.name().toLowerCase(java.util.Locale.ROOT) + "-i2p-prepare-inspect-first");
+                }
+                final Rect pauseBounds = i2pTarget(viewer, R.id.enable_debug_switch, false, true);
+                CleanupPreview.capture(app, skin.name().toLowerCase(java.util.Locale.ROOT) + "-i2p-prepare-inspect");
+                injectTap(instrumentation.getUiAutomation(), "enable_debug_switch", pauseBounds);
                 I2pBrowsingDeviceTest.await(viewer, activity ->
                         activity.<android.widget.CompoundButton>findViewById(R.id.enable_debug_switch).isChecked(),
                         10000, "physical touch enables Inspect before Load");
@@ -145,6 +229,8 @@ public final class P069VisitDeviceTest {
                 I2pBrowsingDeviceTest.await(viewer, activity ->
                         !activity.<android.widget.CompoundButton>findViewById(R.id.enable_debug_switch).isChecked(),
                         10000, "physical touch disables Inspect again");
+                i2pTarget(viewer, R.id.i2p_visit_start, false, true);
+                i2pTarget(viewer, R.id.i2p_connection_options, false, true);
                 touchI2p(viewer, R.id.debugger_heading, false, true);
                 touchI2p(viewer, R.id.i2p_connection_options, false, true);
                 touchI2p(viewer, R.id.i2p_connection_facts, true, true);
@@ -218,6 +304,8 @@ public final class P069VisitDeviceTest {
                 try (final var viewer = ActivityScenario.<I2pVisitActivity>launch(new Intent(app, I2pVisitActivity.class)
                         .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, "http://local-check.i2p/exact"));
                         final var cleanup = BoundedActivityAction.finishBeforeClose(viewer)) {
+                    I2pBrowsingDeviceTest.await(viewer, activity -> activity.findViewById(R.id.activity_web_view) != null,
+                            10000, "The I2P renderer reports the provider's actual capabilities");
                     touchI2p(viewer, R.id.i2p_connection_options, false, true);
                     touchI2p(viewer, R.id.i2p_connection_scripts, true, true);
                     BoundedActivityAction.onActivity(viewer, P069VisitDeviceTest::assertUnavailableScripts);
@@ -344,6 +432,7 @@ public final class P069VisitDeviceTest {
                                         boolean withTalkBack) {
         final var decision = new java.util.concurrent.atomic.AtomicReference<Rect>();
         I2pBrowsingDeviceTest.await(viewer, activity -> {
+            if (activity.findViewById(R.id.activity_web_view) == null) return false;
             final Dialog prompt = (Dialog) I2pBrowsingDeviceTest.field(activity, "torJavaScriptDialog");
             if (prompt == null) return activity.hasWindowFocus();
             final TextView disable = prompt.findViewById(android.R.id.button1);
@@ -356,7 +445,7 @@ public final class P069VisitDeviceTest {
             bounds.offset(origin[0], origin[1]);
             decision.set(bounds);
             return true;
-        }, 10000, "I2P viewer or its JavaScript consent owns the window");
+        }, 10000, "The I2P viewer has a renderer and it or its JavaScript consent owns the window");
         if (decision.get() != null) {
             if (withTalkBack) {
                 final var disable = control(automation, "android:id/button1");
@@ -369,6 +458,7 @@ public final class P069VisitDeviceTest {
             android.util.Log.i("P069Device", "Explicitly chose Disable in the I2P JavaScript consent dialog");
         }
         I2pBrowsingDeviceTest.await(viewer, activity -> activity.hasWindowFocus()
+                && activity.findViewById(R.id.activity_web_view) != null
                 && I2pBrowsingDeviceTest.field(activity, "torJavaScriptDialog") == null,
                 10000, "I2P viewer is focused after the consent step");
         BoundedActivityAction.onActivity(viewer, activity -> {
@@ -379,31 +469,53 @@ public final class P069VisitDeviceTest {
     }
 
     private void touchI2p(ActivityScenario<I2pVisitActivity> viewer, int id, boolean inSheet, boolean reveal) {
+        final Rect bounds = i2pTarget(viewer, id, inSheet, reveal);
+        injectTap(instrumentation.getUiAutomation(), app.getResources().getResourceEntryName(id), bounds);
+    }
+
+    private Rect i2pTarget(ActivityScenario<I2pVisitActivity> viewer, int id, boolean inSheet, boolean reveal) {
         final var bounds = new Rect();
         final var observation = new java.util.concurrent.atomic.AtomicReference<>("target was absent");
+        final String name = app.getResources().getResourceEntryName(id);
         try {
             I2pBrowsingDeviceTest.await(viewer, activity -> {
                 final Dialog dialog = inSheet ? sheet(activity) : null;
                 final View view = inSheet ? dialog == null ? null : dialog.findViewById(id) : activity.findViewById(id);
                 if (view == null) return false;
                 final boolean focused = inSheet ? dialog.getWindow().getDecorView().hasWindowFocus() : activity.hasWindowFocus();
-                if (reveal && view.isLaidOut()) {
+                if (reveal && view.isLaidOut())
                     view.requestRectangleOnScreen(new Rect(0, 0, view.getWidth(), view.getHeight()), true);
-                }
                 final boolean visible = view.getLocalVisibleRect(bounds);
                 observation.set("shown=" + view.isShown() + " enabled=" + view.isEnabled() + " focused=" + focused
-                        + " size=" + view.getWidth() + "x" + view.getHeight() + " localVisible=" + (visible ? bounds : "empty"));
-                if (!view.isLaidOut() || !view.isShown() || !view.isEnabled()
-                        || !focused || !visible || bounds.height() < view.getHeight()) return false;
+                        + " localVisible=" + (visible ? bounds : "empty")
+                        + (id == R.id.enable_debug_switch ? describeBounds(view) : ""));
+                if (!view.isLaidOut() || !view.isShown() || !view.isEnabled() || !focused || !visible
+                        || bounds.width() < view.getWidth() || bounds.height() < view.getHeight()) return false;
                 final int[] xy = new int[2];
                 view.getLocationOnScreen(xy);
                 bounds.offset(xy[0], xy[1]);
                 return true;
-            }, 10000, "Visible touch target " + app.getResources().getResourceEntryName(id));
+            }, 10000, "Visible touch target " + name);
         } catch (AssertionError failure) {
             throw new AssertionError(failure.getMessage() + " [" + observation.get() + "]", failure);
         }
-        injectTap(instrumentation.getUiAutomation(), app.getResources().getResourceEntryName(id), bounds);
+        if (id == R.id.enable_debug_switch) Log.i("PurlInspectTarget", observation.get());
+        return bounds;
+    }
+
+    private static String describeBounds(View target) {
+        final var description = new StringBuilder();
+        final var global = new Rect();
+        for (View view = target; view != null; view = view.getParent() instanceof View parent ? parent : null) {
+            final String name = view.getId() == View.NO_ID ? view.getClass().getSimpleName()
+                    : view.getResources().getResourceEntryName(view.getId());
+            description.append(" ").append(name).append(" measured=").append(view.getMeasuredWidth())
+                    .append("x").append(view.getMeasuredHeight()).append(" laidOut=").append(view.getWidth())
+                    .append("x").append(view.getHeight()).append(" globalVisible=")
+                    .append(view.getGlobalVisibleRect(global) ? global.toShortString() : "empty");
+            if (view.getId() == R.id.main) break;
+        }
+        return description.toString();
     }
 
     private void choose(Appearance.Skin skin) {

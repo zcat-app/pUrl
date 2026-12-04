@@ -607,6 +607,11 @@ public final class NativeFormProxyCoordinator {
                 && member.ready && member.lease == lease && lease != null && lease.isCurrent();
     }
 
+    boolean retiringDirectRoute() {
+        backend.assertMainThread();
+        return fixedMode && fixedRetired && NativeRouteIdentity.direct().equals(routeIdentity);
+    }
+
     /** Explicit resource check only. No retained acquisition or navigation is resumed. */
     public void retryRetirement() {
         backend.assertMainThread();

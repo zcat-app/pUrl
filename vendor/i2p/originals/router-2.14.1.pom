@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd" xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>net.i2p</groupId>
+  <artifactId>router</artifactId>
+  <version>2.14.1</version>
+  <name>I2P Router</name>
+  <description>The I2P router</description>
+  <url>https://i2p.net/</url>
+  <licenses>
+    <license>
+      <name>Public Domain</name>
+      <url>http://en.wikipedia.org/wiki/Public_domain</url>
+    </license>
+  </licenses>
+  <developers>
+    <developer>
+      <name>zzz</name>
+      <organization>I2P</organization>
+      <organizationUrl>https://i2p.net/</organizationUrl>
+    </developer>
+    <developer>
+      <name>eyedeekay</name>
+      <organization>I2P</organization>
+      <organizationUrl>https://i2p.net/</organizationUrl>
+    </developer>
+  </developers>
+  <scm>
+    <connection>scm:git:git@github.com:i2p/i2p.i2p.git</connection>
+    <developerConnection>scm:git:git@github.com:i2p/i2p.i2p.git</developerConnection>
+    <url>git@github.com:i2p/i2p.i2p.git</url>
+  </scm>
+  <dependencies>
+    <dependency>
+      <groupId>net.i2p</groupId>
+      <artifactId>i2p</artifactId>
+      <version>2.14.1</version>
+    </dependency>
+  </dependencies>
+</project>

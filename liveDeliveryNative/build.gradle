@@ -1,8 +1,8 @@
 plugins { id 'com.android.library' }
 
 // The root application plugin owns the shared AGP classpath for this build.
-if (androidComponents.pluginVersion != new com.android.build.api.AndroidPluginVersion(9, 4, 1)) {
-    throw new GradleException('liveDeliveryNative requires root-selected Android Gradle Plugin 9.4.1')
+if (androidComponents.pluginVersion != new com.android.build.api.AndroidPluginVersion(9, 5, 3)) {
+    throw new GradleException('liveDeliveryNative requires root-selected Android Gradle Plugin 9.5.3')
 }
 
 def nativeOutput = layout.buildDirectory.dir('purlNative')
@@ -23,14 +23,14 @@ def generatePurlNative = tasks.register('generatePurlNative', GeneratePurlNative
     inputs.files(fileTree(projectDir) { exclude 'build/**', '.gradle/**' })
     inputs.property('configuredGoRoot', providers.gradleProperty('purlGoPath').orElse('missing'))
     inputs.property('configuredNdkRoot', providers.gradleProperty('purlNdkPath').orElse('sdk-default'))
-    inputs.property('goVersion', '1.26.9')
-    inputs.property('ndkVersion', '29.0.14206865')
+    inputs.property('goVersion', '1.27.4')
+    inputs.property('ndkVersion', '30.0.16248370')
     outputs.dir(nativeOutput)
     doFirst {
         def goRoot = providers.gradleProperty('purlGoPath').orNull
         def configuredNdk = providers.gradleProperty('purlNdkPath').orNull
-        if (goRoot == null) throw new GradleException('Set purlGoPath to a local Go 1.26.9 SDK root (untracked configuration).')
-        def ndkRoot = configuredNdk ?: new File(androidComponents.sdkComponents.sdkDirectory.get().asFile, 'ndk/29.0.14206865').path
+        if (goRoot == null) throw new GradleException('Set purlGoPath to a local Go 1.27.4 SDK root (untracked configuration).')
+        def ndkRoot = configuredNdk ?: new File(androidComponents.sdkComponents.sdkDirectory.get().asFile, 'ndk/30.0.16248370').path
         delete(nativeOutput)
         commandLine 'python3', toolsRoot.file('build.py').asFile,
                 '--go-root', goRoot, '--ndk-root', ndkRoot,
@@ -40,7 +40,7 @@ def generatePurlNative = tasks.register('generatePurlNative', GeneratePurlNative
 
 android {
     enableKotlin = false
-    ndkVersion '29.0.14206865'
+    ndkVersion '30.0.16248370'
     if (providers.gradleProperty('purlNdkPath').isPresent()) {
         ndkPath providers.gradleProperty('purlNdkPath').get()
     }

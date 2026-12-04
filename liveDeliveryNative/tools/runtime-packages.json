@@ -1,6 +1,8 @@
 [
   "github.com/klauspost/compress/flate",
   "github.com/klauspost/compress/internal/godebug",
+  "github.com/klauspost/compress/internal/le",
+  "github.com/klauspost/compress/internal/regmask",
   "github.com/klauspost/compress/zip",
   "github.com/psanford/wormhole-william/internal/crypto",
   "github.com/psanford/wormhole-william/rendezvous",

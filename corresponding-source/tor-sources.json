@@ -1,0 +1,302 @@
+{
+  "artifact": "info.guardianproject:tor-android:0.4.9.17.1",
+  "aar_sha256": "74d007c4ed6b5ff4fdadf3e2c3113fe7d7b4026717e633230cd8936a141a9ac3",
+  "source_components": [
+    {
+      "component": "tor-android",
+      "repository": "guardianproject/tor-android",
+      "commit": "52b6dc400c3de5f683f67c4b5ed31f9470a84f09",
+      "upstream_archive": "https://codeload.github.com/guardianproject/tor-android/tar.gz/52b6dc400c3de5f683f67c4b5ed31f9470a84f09",
+      "file": "tor-android-52b6dc400c3de5f683f67c4b5ed31f9470a84f09.tar.gz",
+      "upstream_archive_sha256": "2f5847fd053bd5581da81b644deaf26d5ad016784d4064afe6f2f3f274974ec9",
+      "excluded_prebuilt_artifacts": [
+        {
+          "path": "gradle/wrapper/gradle-wrapper.jar",
+          "sha256": "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8"
+        }
+      ],
+      "sha256": "eccb3fd297834dcfc98fe5e372d0a4ddb35734de8d9be7a8bf53432296fd6541",
+      "bytes": 57602,
+      "notices": [
+        {
+          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/tor-android/LICENSE",
+          "source_path": "LICENSE",
+          "bytes": 7331,
+          "sha256": "ead918e4ca90496c08cae119d90ddd832753139c89d61d0718e8b48bc97d7802"
+        }
+      ]
+    },
+    {
+      "component": "tor",
+      "repository": "bitmold/tor",
+      "commit": "d9c0d454456128d146d9da00164be1cf6c1eef89",
+      "upstream_archive": "https://codeload.github.com/bitmold/tor/tar.gz/d9c0d454456128d146d9da00164be1cf6c1eef89",
+      "file": "tor-d9c0d454456128d146d9da00164be1cf6c1eef89.tar.gz",
+      "upstream_archive_sha256": "d2aa56cd55892ce9139c06691280ee8ddb5b4506dae011b86bcfac212406ac91",
+      "excluded_prebuilt_artifacts": [],
+      "sha256": "d2aa56cd55892ce9139c06691280ee8ddb5b4506dae011b86bcfac212406ac91",
+      "bytes": 11169239,
+      "notices": [
+        {
+          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/tor/LICENSE",
+          "source_path": "LICENSE",
+          "bytes": 21086,
+          "sha256": "5dc29ea302cc75db6db4a7c88d7b5d4638b4e0f5f1d2e6d21ce71f707470b766"
+        },
+        {
+          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/tor/src/ext/equix/LICENSE",
+          "source_path": "src/ext/equix/LICENSE",
+          "bytes": 7652,
+          "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
+        },
+        {
+          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/tor/src/ext/equix/hashx/LICENSE",
+          "source_path": "src/ext/equix/hashx/LICENSE",
+          "bytes": 7652,
+          "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
+        },
+        {
+          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/tor/src/ext/mulodi/LICENSE.TXT",
+          "source_path": "src/ext/mulodi/LICENSE.TXT",
+          "bytes": 4289,
+          "sha256": "415ec2b15961f8b34859a50af386663f552bb62b9fffd69e8eb676c792ea022e"
+        }
+      ]
+    },
+    {
+      "component": "libevent",
+      "repository": "libevent/libevent",
+      "commit": "79ddfb460847999b807cba76d04e73891f29c6ee",
+      "upstream_archive": "https://codeload.github.com/libevent/libevent/tar.gz/79ddfb460847999b807cba76d04e73891f29c6ee",
+      "file": "libevent-79ddfb460847999b807cba76d04e73891f29c6ee.tar.gz",
+      "upstream_archive_sha256": "b2f050a2e5b0631ca851de514c19739896b1ef0f7f0b79a1bc5a81f63db1335b",
+      "excluded_prebuilt_artifacts": [],
+      "sha256": "b2f050a2e5b0631ca851de514c19739896b1ef0f7f0b79a1bc5a81f63db1335b",
+      "bytes": 747434,
+      "notices": [
+        {
+          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/libevent/LICENSE",
+          "source_path": "LICENSE",
+          "bytes": 4528,
+          "sha256": "ff02effc9b331edcdac387d198691bfa3e575e7d244ad10cb826aa51ef085670"
+        },
+        {
+          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/libevent/cmake/COPYING-CMAKE-SCRIPTS",
+          "source_path": "cmake/COPYING-CMAKE-SCRIPTS",
+          "bytes": 1326,
+          "sha256": "8c33ed647ccfaa4e682ffe56b677f4d5d0dc51e2ccc40038015df784c7be51dd"
+        },
+        {
+          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/libevent/cmake/Copyright.txt",
+          "source_path": "cmake/Copyright.txt",
+          "bytes": 2655,
+          "sha256": "c0164fd32c6dd4ae663dc5e830a943880a7bb49fcb18faa257c3cc84d41a878c"
+        }
+      ]
+    },
+    {
+      "component": "openssl",
+      "repository": "openssl/openssl",
+      "commit": "45e844fa2a14ec92d146bd8f5778ac130b6625fb",
+      "upstream_archive": "https://codeload.github.com/openssl/openssl/tar.gz/45e844fa2a14ec92d146bd8f5778ac130b6625fb",
+      "file": "openssl-45e844fa2a14ec92d146bd8f5778ac130b6625fb.tar.gz",
+      "upstream_archive_sha256": "f54250b21795bb01240f3f9b42c384868d04460e339e39275aaaf93487f2d903",
+      "excluded_prebuilt_artifacts": [],
+      "sha256": "f54250b21795bb01240f3f9b42c384868d04460e339e39275aaaf93487f2d903",
+      "bytes": 53468565,
+      "notices": [
+        {
+          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/openssl/LICENSE.txt",
+          "source_path": "LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+        },
+        {
+          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/openssl/external/perl/Text-Template-1.56/LICENSE",
+          "source_path": "external/perl/Text-Template-1.56/LICENSE",
+          "bytes": 18412,
+          "sha256": "9837f05336ef3cbacb6a96e1672a0426d81ad01191f214b8d48e22ca62338181"
+        }
+      ]
+    },
+    {
+      "component": "zlib",
+      "repository": "madler/zlib",
+      "commit": "99623ef7097352da7993ba614161fd6a311e046e",
+      "upstream_archive": "https://codeload.github.com/madler/zlib/tar.gz/99623ef7097352da7993ba614161fd6a311e046e",
+      "file": "zlib-99623ef7097352da7993ba614161fd6a311e046e.tar.gz",
+      "upstream_archive_sha256": "f0d590dd90243a12f551ee13359bf6c634249c55b316fa2b7dbecabe7ae9a904",
+      "excluded_prebuilt_artifacts": [],
+      "sha256": "f0d590dd90243a12f551ee13359bf6c634249c55b316fa2b7dbecabe7ae9a904",
+      "bytes": 1569285,
+      "notices": [
+        {
+          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/zlib/LICENSE",
+          "source_path": "LICENSE",
+          "bytes": 1002,
+          "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2"
+        },
+        {
+          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/zlib/contrib/dotzlib/LICENSE_1_0.txt",
+          "source_path": "contrib/dotzlib/LICENSE_1_0.txt",
+          "bytes": 1359,
+          "sha256": "36266a8fd073568394cb81cdb2b124f7fdae2c64c1a7ed09db34b4d22efa2951"
+        },
+        {
+          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/zlib/contrib/minizip/LICENSE.Info-Zip",
+          "source_path": "contrib/minizip/LICENSE.Info-Zip",
+          "bytes": 3509,
+          "sha256": "fc686023047ce5ce3a18a9b8a777156f0e475929d3de06bac279f3c025d2b2ca"
+        }
+      ]
+    },
+    {
+      "component": "zstd",
+      "repository": "facebook/zstd",
+      "commit": "f8745da6ff1ad1e7bab384bd1f9d742439278e99",
+      "upstream_archive": "https://codeload.github.com/facebook/zstd/tar.gz/f8745da6ff1ad1e7bab384bd1f9d742439278e99",
+      "file": "zstd-f8745da6ff1ad1e7bab384bd1f9d742439278e99.tar.gz",
+      "upstream_archive_sha256": "4b0bd1f0cfb25e61b9103c35f27395530ff5b4c0d2513a00fd745849e85ea52c",
+      "excluded_prebuilt_artifacts": [],
+      "sha256": "4b0bd1f0cfb25e61b9103c35f27395530ff5b4c0d2513a00fd745849e85ea52c",
+      "bytes": 2453329,
+      "empty_upstream_license_paths": [
+        "build/LICENSE"
+      ],
+      "notices": [
+        {
+          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/zstd/COPYING",
+          "source_path": "COPYING",
+          "bytes": 18091,
+          "sha256": "f9c375a1be4a41f7b70301dd83c91cb89e41567478859b77eef375a52d782505"
+        },
+        {
+          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/zstd/LICENSE",
+          "source_path": "LICENSE",
+          "bytes": 1549,
+          "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8"
+        }
+      ]
+    },
+    {
+      "component": "elf-cleaner",
+      "repository": "termux/termux-elf-cleaner",
+      "commit": "e4f87f8d13541779756f4907c6957d2a000653da",
+      "upstream_archive": "https://codeload.github.com/termux/termux-elf-cleaner/tar.gz/e4f87f8d13541779756f4907c6957d2a000653da",
+      "file": "elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da.tar.gz",
+      "upstream_archive_sha256": "a5bde478365ca7916f16a6263b3a7abdc7d2ac39e440c4ef4717a22becfc7064",
+      "excluded_prebuilt_artifacts": [
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/curl-7.83.1-aarch64-api21-cleaned",
+          "sha256": "95b783f61de067b1218d4a1b0402424a10f6d5eb6d1369e2238f131dfb9d7bde",
+          "bytes": 266592
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/curl-7.83.1-aarch64-api24-cleaned",
+          "sha256": "b2aeeff067b57f2bb19891891c82122a78e43ea61f3391fa5f5ce411ebabe64d",
+          "bytes": 266592
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/curl-7.83.1-aarch64-original",
+          "sha256": "a8f3609af9afcaafd651f63cb4340bfbacbd2dd534ed8abb8cb3679735293127",
+          "bytes": 266592
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/curl-7.83.1-arm-api21-cleaned",
+          "sha256": "a9971b72bc0c4ee2ce7741798d1efb521b68ed7dfb7bf36c7dd8d7cf39dac4c3",
+          "bytes": 209084
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/curl-7.83.1-arm-api24-cleaned",
+          "sha256": "8c7dea3870617473c2e703de62e63dae53191ff191e26c11b7ac6b1e136661e4",
+          "bytes": 209084
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/curl-7.83.1-arm-original",
+          "sha256": "067dc7725b7a32d4c4ef92dc966753f89473945cdc37c03e70685d5bf8f0fc43",
+          "bytes": 209084
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/curl-7.83.1-i686-api21-cleaned",
+          "sha256": "d033ffa3ad18257323ebb8bd0a5dcf3819d7b64728d1f239e4b4b2c4f0dfcae7",
+          "bytes": 223448
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/curl-7.83.1-i686-api24-cleaned",
+          "sha256": "e9fa3662fcde4159e19ebfbf99db25d3143fc0077da1136c08130287560fefe5",
+          "bytes": 223448
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/curl-7.83.1-i686-original",
+          "sha256": "9cb6307692ae8ac43c359e28e19170d1c5e2d9437574b8f2d32a8786112fd50c",
+          "bytes": 223448
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/curl-7.83.1-x86_64-api21-cleaned",
+          "sha256": "3c844a7b94211eef0f7146bed7373668f02aace3e79fe4d735ef6a35f77688b6",
+          "bytes": 252280
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/curl-7.83.1-x86_64-api24-cleaned",
+          "sha256": "626b4599a6c37a7b8d95095a5ff5db367706566cb09d8712caa3d126c5126d99",
+          "bytes": 252280
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/curl-7.83.1-x86_64-original",
+          "sha256": "40f25a63341ad471b9be275b07bcb0bfee92f4d6e62187b0eb1010d22b3f58b7",
+          "bytes": 252280
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/valgrind-3.19.0-aarch64-original",
+          "sha256": "12db210ec804881dda49d7732ee3067a60fbd7954a084f994fafc75763af32c2",
+          "bytes": 4889072
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/valgrind-3.19.0-aarch64-tls-aligned",
+          "sha256": "8ce1606335884c0123348815079687c966f309e3418f95c239bfe8ad7ff0c2ee",
+          "bytes": 4889072
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/valgrind-3.19.0-arm-original",
+          "sha256": "d71f37e436e06eb3947fbcd8b4e0bde12fbcbf6440d67b71e799192f82a06ca9",
+          "bytes": 3417984
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/valgrind-3.19.0-arm-tls-aligned",
+          "sha256": "1a8e2f253d1d108eaed183f7d5fa6be73d4d4fa9d39682833f16a43a984e9c58",
+          "bytes": 3417984
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/valgrind-3.19.0-i686-original",
+          "sha256": "04e8bf14ed02e69296369c558023f864b28d91062e75de36395cf9f940c06c99",
+          "bytes": 3326464
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/valgrind-3.19.0-i686-tls-aligned",
+          "sha256": "352d33b5f0b9f0193b2292ecf84263b17faa774bc6af052f24cf77e5c3537532",
+          "bytes": 3326464
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/valgrind-3.19.0-x86_64-original",
+          "sha256": "c3cb5a3078779b05d475ca2b8ef672b5e1c91c2c798ac4e945aeaa94cc11461a",
+          "bytes": 731024
+        },
+        {
+          "path": "termux-elf-cleaner-e4f87f8d13541779756f4907c6957d2a000653da/tests/valgrind-3.19.0-x86_64-tls-aligned",
+          "sha256": "ffc25734e8c313c19174ee14c81de57ce2ff1bfbda8da80c5a3b25e69d8cc57d",
+          "bytes": 731024
+        }
+      ],
+      "sha256": "66291441417ae58f23044e2c149a1fba8a78cfeff6258c28419445d89d977ae7",
+      "bytes": 23925,
+      "notices": [
+        {
+          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/elf-cleaner/COPYING",
+          "source_path": "COPYING",
+          "bytes": 35141,
+          "sha256": "589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2"
+        }
+      ]
+    }
+  ]
+}

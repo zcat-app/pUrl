@@ -1,0 +1,8 @@
+Material Design icons by Google.
+Source: https://github.com/google/material-design-icons
+Licence: Apache License 2.0 (see Material-Design-Icons-LICENSE).
+
+pURL's vector resources include converted/recoloured Material icon paths, including
+b_ic_close (close) and b_ic_mail (email), and skin/size variants. Conversion,
+recolouring and Android-specific presentation changes are made by pURL.
+This notice does not attribute pURL's custom Zorro illustrations to Google.

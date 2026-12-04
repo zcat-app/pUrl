@@ -1,24 +1,23 @@
-# pURL releases from zcat-app/android
+# pURL releases from zcat-app/pUrl
 
 This is the prepared local procedure. No distribution APK has been signed or
 published by P-042. Real signing identity, historical exposure clearance and an
 old-to-new installation check remain prerequisites for the first release.
 
-Use one universal APK per stable pURL release. Keep project-independent source
-history but project-specific tags and assets:
+Use one universal APK per stable release from the standalone pURL repository.
+Keep the existing pURL tag and asset naming conventions:
 
 | Item | Convention (example, not a selected version) |
 | --- | --- |
-| Repository | `https://github.com/zcat-app/android` |
-| Source directory | `pUrl/` |
+| Repository | `https://github.com/zcat-app/pUrl` |
+| Source directory | Repository root |
 | Tag | `purl-v1.2.0` |
 | Release title | `pURL 1.2.0` |
 | APK | `purl-1.2.0.apk` |
 | Additional public assets | `SHA256SUMS`, `verification.json`, public signing certificate |
 
-GitHub releases reference repository tags; automatically generated source archives
-include the entire repository. The attached APK can contain only pURL. The release
-notes must identify the exact source commit, package, versionCode/versionName,
+GitHub releases reference repository tags, and automatically generated source archives
+include the tagged standalone tree. The release notes must identify the exact source commit, package, versionCode/versionName,
 certificate SHA-256, APK checksum, validation and unresolved limits.
 [GitHub documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
 
@@ -54,19 +53,17 @@ reviewed procedure, across the supported API30-and-newer range.
 
 ## Freeze and build the candidate
 
-1. Finish the clean monorepo import and secret rescan before selecting a source
+1. Finish the standalone source and publication checks before selecting a source
    commit or tag. Preserve the old/new commit mapping for earlier test evidence.
-   Select a new versionName and strictly increasing versionCode in
-   `pUrl/app/build.gradle`; current baseline is 1.1.1/code 9. The highest previously
-   distributed code must be checked, not inferred from that baseline.
+   Set versionName and a strictly increasing versionCode in `app/build.gradle`.
+   Confirm the highest previously distributed code against its release evidence.
 2. Record the clean full source commit, source-tree hash, dependency catalog and
    JDK/SDK/provider identities. Build from that source without concurrent edits.
    Run meaningful JVM, build, lint and release-variant device checks through the
    [resource-aware runner](local-testing.md); record the limitations of those checks. Its debug-key
    signed release instrumentation artifacts must stay in a separate evidence area.
 3. Build a fresh **ordinary unsigned** release without any init script or probe
-   property. Root schedules the heavy resource slot. From `pUrl/`, use the wrapper
-   and JDK 25 to clean and assemble `:app:assembleRelease` under the documented
+   property. From the repository root, use the wrapper and JDK 25 to clean and assemble `:app:assembleRelease` under the documented
    runner-equivalent resource limits. A candidate that includes Nym uses the
    three local [Nym native build inputs](../../gradle/nym-native.gradle).
    Check the ordinary test APK inventory after
@@ -103,7 +100,7 @@ its minimum upward to hide a lower-API failure.
 [SDK apksigner](https://developer.android.com/tools/apksigner),
 [SDK zipalign](https://developer.android.com/tools/zipalign).
 
-Record the final APK hash, then run the offline verifier from `pUrl/`:
+Record the final APK hash, then run the offline verifier from the repository root.
 It requires Python 3.11 or newer (`hashlib.file_digest`) and trusted Android SDK
 Build Tools providing `aapt2`, `apksigner` and `zipalign -P 16`.
 
@@ -145,16 +142,15 @@ substitute for this real distribution-signed update check.
 
 ## Obtainium and publication
 
-In Obtainium add `https://github.com/zcat-app/android` using the GitHub source:
+In Obtainium add `https://github.com/zcat-app/pUrl` using the GitHub source:
 
 - Release-title regular expression: `^pURL [0-9]+\.[0-9]+\.[0-9]+$`.
 - APK regular expression: `^purl-[0-9]+\.[0-9]+\.[0-9]+\.apk$`.
-- Disable prereleases for stable installs; choose date sorting and keep the
-  repository-global **Verify Latest Tag** option off for this multi-project repo.
+- Disable prereleases for stable installs and sort the releases by date.
 
 The title filter uses the release name, falling back to tag only when the name is
 empty. Always provide the conventional title. The APK filter should yield exactly
-one universal asset; test that Samples releases/assets are excluded. Verify the
+one universal asset. Verify the
 displayed signer digest against the published trusted fingerprint. These filters
 were checked against current Obtainium source and documentation on 2026-10-08;
 installed Obtainium selection/download/update is still a separate required manual
@@ -167,6 +163,5 @@ publication decision. After authorization, push the reviewed tag and create the
 repository release with that existing tag; upload only the verified APK, checksum,
 public certificate and sanitized receipt. Do not publish private validation data,
 test APKs, keystores or unsigned APKs. Fetch the uploaded APK and repeat its checksum
-and signature checks. Obtainium should select the pURL release even if a Samples
-release is newer. Use tag-specific download links; `/releases/latest` is repository
-wide. Never overwrite a released APK/version: publish a new version for corrections.
+and signature checks. Use tag-specific download links when referring to a specific
+release. Publish corrections under a new version.

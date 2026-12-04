@@ -3,6 +3,7 @@ package crypto.crab.app.purl.ui.web;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import android.content.Context;
 import android.content.Intent;
@@ -152,7 +153,9 @@ public class WebActivityJavaScriptTest {
     @Test
     public void javascriptOffBlocksScriptsOnInitialLoadReloadAndRecreation() {
         try (final var scenario = launchViewer()) {
-            scenario.onActivity(activity -> assertFalse("JavaScript-off was overridden during setup",
+            awaitRenderer(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> assertFalse(
+                    "JavaScript-off was overridden during setup",
                     webView(activity).getSettings().getJavaScriptEnabled()));
             awaitPage(scenario, BLOCKED_TITLE, 1);
             scenario.onActivity(activity -> {
@@ -168,9 +171,14 @@ public class WebActivityJavaScriptTest {
             awaitPage(scenario, BLOCKED_TITLE, beforeReload + 1);
             final var beforeRecreation = pageRequests.get();
             scenario.recreate();
+            int load = awaitDirectControl(scenario, true);
+            if (load == R.id.tor_retry) {
+                activateVisibleControl(scenario, load);
+                load = awaitDirectControl(scenario, false);
+            }
             SystemClock.sleep(250);
-            assertEquals("Recreation must not automatically replay navigation", beforeRecreation, pageRequests.get());
-            scenario.onActivity(activity -> activity.findViewById(R.id.tor_load_page).performClick());
+            assertEquals("Recreation and Retry must not replay navigation", beforeRecreation, pageRequests.get());
+            activateVisibleControl(scenario, load);
             awaitPage(scenario, BLOCKED_TITLE, beforeRecreation + 1);
             scenario.onActivity(activity -> {
                 assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
@@ -333,6 +341,47 @@ public class WebActivityJavaScriptTest {
         return activity.findViewById(R.id.activity_web_view);
     }
 
+    private static void awaitRenderer(final ActivityScenario<WebActivity> scenario) {
+        final var ready = new AtomicBoolean();
+        final long deadline = SystemClock.elapsedRealtime() + 15000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            BoundedActivityAction.onActivity(scenario, activity -> ready.set(webView(activity) != null));
+            if (ready.get()) return;
+            SystemClock.sleep(50);
+        }
+        fail("Viewer renderer did not mount");
+    }
+
+    private static int awaitDirectControl(final ActivityScenario<WebActivity> scenario, final boolean canRetry) {
+        final var controlId = new AtomicInteger();
+        final long deadline = SystemClock.elapsedRealtime() + 15000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                if (canRetry && visibleAction(activity, R.id.tor_retry)) {
+                    controlId.set(R.id.tor_retry);
+                } else if (webView(activity) != null && visibleAction(activity, R.id.tor_load_page)) {
+                    controlId.set(R.id.tor_load_page);
+                }
+            });
+            if (controlId.get() != 0) return controlId.get();
+            SystemClock.sleep(50);
+        }
+        throw new AssertionError(canRetry ? "Recreated Direct viewer did not offer Load or Retry"
+                : "Direct Retry did not restore the Load control");
+    }
+
+    private static boolean visibleAction(final WebActivity activity, final int id) {
+        final View view = activity.findViewById(id);
+        return view != null && view.isShown() && view.isEnabled();
+    }
+
+    private static void activateVisibleControl(final ActivityScenario<WebActivity> scenario, final int id) {
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            assertTrue(visibleAction(activity, id));
+            assertTrue(activity.findViewById(id).performClick());
+        });
+    }
+
     private static void assertInspectionNotice(final WebActivity activity, final int visibility) {
         final TextView notice = activity.findViewById(R.id.request_body_inspection_notice);
         assertEquals(visibility, notice.getVisibility());
@@ -346,12 +395,13 @@ public class WebActivityJavaScriptTest {
         final var expectedDocumentTitle = new AtomicReference<String>();
         final var deadline = SystemClock.elapsedRealtime() + 15000;
         while (SystemClock.elapsedRealtime() < deadline) {
-            scenario.onActivity(activity -> {
-                title.set(webView(activity).getTitle());
-                expectedDocumentTitle.set(expectedTitle + "-" + pageRequests.get());
-                finished.set(webView(activity).getVisibility() == View.VISIBLE
-                        && webView(activity).getProgress() == 100
-                        && expectedDocumentTitle.get().equals(title.get()) && pageRequests.get() >= minimumRequests);
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final WebView view = webView(activity);
+                title.set(view == null ? null : view.getTitle());
+                final int requests = pageRequests.get();
+                expectedDocumentTitle.set(expectedTitle + "-" + requests);
+                finished.set(view != null && view.getVisibility() == View.VISIBLE && view.getProgress() == 100
+                        && expectedDocumentTitle.get().equals(title.get()) && requests >= minimumRequests);
             });
             if (finished.get()) {
                 return;

@@ -1,0 +1,93 @@
+{
+  "cargo_lock_sha256": "cc72a3a3c7fa65d462d20f6922d16772d4222d8b63dc47bfb94003ea7ed2a35e",
+  "companion_bundle": {
+    "bytes": 640826,
+    "filename": "nym-arm64-notices.zip",
+    "sha256": "a75f664fe313e8318c2ee290ec3b567e4163803da19233b6a1b231d22f6c460c"
+  },
+  "companion_verifier_aar": {
+    "artifact_path": "android-release-support/maven/org/rustls/rustls-platform-verifier/0.2.0/rustls-platform-verifier-0.2.0.aar",
+    "artifact_source_commit": "1aa691352a5e0c215210dfc9a3c2f2078639dc91",
+    "corresponding_companion_package_notice_source": "252e25161a91af476cbea620e29d277592d27ec7",
+    "git_blob_matches_local_artifact": "4beac825ea94d121a92127b2a4ef0926ca971e05",
+    "licence_paths": [
+      {
+        "git_blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+        "path": "LICENSE-APACHE",
+        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "url": "https://raw.githubusercontent.com/rustls/rustls-platform-verifier/252e25161a91af476cbea620e29d277592d27ec7/LICENSE-APACHE"
+      },
+      {
+        "git_blob": "9964122648c6348a3c8e61d6d46a87d5942d036c",
+        "path": "LICENSE-MIT",
+        "sha256": "1c7cf76689c837a68ed8d704994e52a0f2940c087958f860d17f3186afbdcc0c",
+        "url": "https://raw.githubusercontent.com/rustls/rustls-platform-verifier/252e25161a91af476cbea620e29d277592d27ec7/LICENSE-MIT"
+      },
+      {
+        "git_blob": "965b606f331b51d566b46025f9ff311a7aad0c12",
+        "path": "android-release-support/LICENSE-APACHE",
+        "sha256": "154397a08d0cb342110281129971868cd562542d0780b0d10722788cd11a1399",
+        "url": "https://raw.githubusercontent.com/rustls/rustls-platform-verifier/252e25161a91af476cbea620e29d277592d27ec7/android-release-support/LICENSE-APACHE"
+      },
+      {
+        "git_blob": "76219eb72e8524f15c21ec93b9b2592da49b5460",
+        "path": "android-release-support/LICENSE-MIT",
+        "sha256": "72af89a828df52a9dcc42512ed64663b3b8d7961dd7a5586d44478eede82bc7a",
+        "url": "https://raw.githubusercontent.com/rustls/rustls-platform-verifier/252e25161a91af476cbea620e29d277592d27ec7/android-release-support/LICENSE-MIT"
+      }
+    ],
+    "rebuild_equivalence": "Source-to-AAR build equivalence was untested.",
+    "sha256": "aa021794230fbc2f0be355999e2cf67398dd563de066a2e17001ffbd0b69101b"
+  },
+  "counts_by_basis": {
+    "declared SPDX expression in published manifest and exact upstream tree": 1,
+    "exact upstream repository notice file and crate licence expression": 133,
+    "notice file in exact published crate archive": 505,
+    "pURL-owned crate and approved project licence": 1
+  },
+  "dependency_rows": 640,
+  "offline_assets": [
+    {
+      "bytes": 17,
+      "path": "app/src/main/assets/licenses/Nym-ARM64/Android-platform-verifier-0.2.0-LICENSE-APACHE.txt",
+      "sha256": "154397a08d0cb342110281129971868cd562542d0780b0d10722788cd11a1399"
+    },
+    {
+      "bytes": 14,
+      "path": "app/src/main/assets/licenses/Nym-ARM64/Android-platform-verifier-0.2.0-LICENSE-MIT.txt",
+      "sha256": "72af89a828df52a9dcc42512ed64663b3b8d7961dd7a5586d44478eede82bc7a"
+    },
+    {
+      "bytes": 11357,
+      "path": "app/src/main/assets/licenses/Nym-ARM64/Nym-SDK-3.0.1-Apache-2.0.txt",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    }
+  ],
+  "scope": "Exact ARM64 Cargo dependency tree, including normal, build and working crate rows.",
+  "unique_notice_and_manifest_texts": 361,
+  "unresolved": [
+    {
+      "archive": "ed25519-consensus-2.1.0.crate",
+      "archive_sha256": "3c8465edc8ee7436ffea81d21a019b16676ee3db267aa8d5a8d729581ecf998b",
+      "authors": [
+        "Henry de Valence <hdevalence@hdevalence.ca>"
+      ],
+      "basis": "declared SPDX expression in published manifest and exact upstream tree",
+      "files": [
+        {
+          "path": "Cargo.toml.orig",
+          "sha256": "0ea85082c9b63bc64ebd98643f81477932c22680e407dfd3c3f37881a620d1e9"
+        }
+      ],
+      "license_expression": "MIT OR Apache-2.0",
+      "name": "ed25519-consensus",
+      "package_path": "",
+      "scope": "normal",
+      "source_commit": "78f83b21767077f602f30148e513a52e844abbb6",
+      "source_identity": "crate .cargo_vcs_info.json",
+      "source_repository": "penumbra-zone/ed25519-consensus",
+      "unresolved": "No standalone licence or notice text at exact crate path or repository root",
+      "version": "2.1.0"
+    }
+  ]
+}

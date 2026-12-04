@@ -57,6 +57,7 @@ public final class I2pVisitActivityTest {
             try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(new Intent(context(), I2pVisitActivity.class)
                     .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, url));
                  final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+                I2pBrowsingDeviceTest.awaitStart(scenario);
                 BoundedActivityAction.onActivity(scenario, activity -> {
                     assertEquals(url, ((TextView) activity.findViewById(R.id.i2p_visit_destination)).getText().toString());
                     assertTrue(I2pBrowsingCapabilities.supportsPort(443));
@@ -92,7 +93,7 @@ public final class I2pVisitActivityTest {
                         I2pBrowsingDeviceTest.await(scenario, activity -> {
                             final android.view.View entry = activity.findViewById(R.id.i2p_connection_privacy);
                             assertEquals(language, activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
-                            if (entry.getWidth() <= 0 || entry.getHeight() <= 0) return false;
+                            if (entry == null || entry.getWidth() <= 0 || entry.getHeight() <= 0) return false;
                             entry.requestRectangleOnScreen(new android.graphics.Rect(0, 0, entry.getWidth(), entry.getHeight()), true);
                             return entry.getGlobalVisibleRect(new android.graphics.Rect());
                         }, 10000, "Localized I2P privacy entry is laid out and reachable");
@@ -169,6 +170,7 @@ public final class I2pVisitActivityTest {
     @Test public void initialScreenAndActualRecreationDoNotStartOrReplayAndLoadIsDisabled() {
         final var before = new AtomicReference<Object>();
         try (final var scenario = launch(); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            I2pBrowsingDeviceTest.awaitStart(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 before.set(active()); assertEquals(URL, ((TextView) activity.findViewById(R.id.i2p_visit_destination)).getText().toString());
                 assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
@@ -177,6 +179,7 @@ public final class I2pVisitActivityTest {
             });
             assertUnloadedRouteStatus(scenario, R.string.i2p_visit_not_started);
             scenario.recreate();
+            I2pBrowsingDeviceTest.awaitStart(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertSame(before.get(), active()); assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
                 assertEquals(URL, ((TextView) activity.findViewById(R.id.i2p_visit_destination)).getText().toString());
@@ -186,6 +189,7 @@ public final class I2pVisitActivityTest {
     }
     @Test public void sharedRendererStartsScriptlessNetworkBlockedWithoutNativeLeaseOrRequest() {
         try (final var scenario = launch(); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            I2pBrowsingDeviceTest.awaitStart(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 final WebView view = activity.findViewById(R.id.activity_web_view);
                 assertNotNull(view); assertFalse(view.getSettings().getJavaScriptEnabled());
@@ -210,6 +214,7 @@ public final class I2pVisitActivityTest {
         final var before = new AtomicReference<Object>();
         final var canceled = new AtomicReference<AlertDialog>();
         try (final var scenario = launch(); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            I2pBrowsingDeviceTest.awaitStart(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 before.set(active());
                 activity.findViewById(R.id.i2p_visit_start).performClick();
@@ -258,6 +263,7 @@ public final class I2pVisitActivityTest {
         try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(new Intent(context(), I2pVisitActivity.class)
                 .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, url));
              final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            I2pBrowsingDeviceTest.awaitStart(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 before.set(active());
                 activity.findViewById(R.id.i2p_visit_start).performClick();
@@ -314,6 +320,7 @@ public final class I2pVisitActivityTest {
             try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(new Intent(context, I2pVisitActivity.class)
                     .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, refusedUrl));
                  final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+                I2pBrowsingDeviceTest.awaitStart(scenario);
                 BoundedActivityAction.onActivity(scenario, activity -> {
                     preparation.set(active());
                     assertTrue(SharedPreferencesUtils.isAppUseTor(context));
@@ -324,6 +331,7 @@ public final class I2pVisitActivityTest {
                     assertSame(preparation.get(), active());
                 });
                 scenario.recreate();
+                I2pBrowsingDeviceTest.awaitStart(scenario);
                 BoundedActivityAction.onActivity(scenario, activity -> {
                     assertTrue(SharedPreferencesUtils.isAppUseTor(context));
                     assertSame(preparation.get(), active()); assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
@@ -356,6 +364,7 @@ public final class I2pVisitActivityTest {
     @Test public void i2pDebuggerArmsFutureAdmissionsWithoutStartOrReplayAndIsNotRestored() {
         final var before = new AtomicReference<Object>();
         try (final var scenario = launch(); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            I2pBrowsingDeviceTest.awaitStart(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 before.set(active()); assertDebuggerNotice(activity);
                 final androidx.appcompat.widget.SwitchCompat control = activity.findViewById(R.id.enable_debug_switch);
@@ -368,6 +377,7 @@ public final class I2pVisitActivityTest {
             });
             assertUnloadedRouteStatus(scenario, R.string.i2p_visit_not_started);
             scenario.recreate();
+            I2pBrowsingDeviceTest.awaitStart(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertDebuggerNotice(activity);
                 assertFalse(((androidx.appcompat.widget.SwitchCompat) activity.findViewById(R.id.enable_debug_switch)).isChecked());

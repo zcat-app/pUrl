@@ -582,6 +582,7 @@
     <string name="viewer_route_quarantined">The native route could not be cleared. It remains quarantined; loading is blocked.</string>
     <string name="viewer_route_retirement_blocked">Retirement of the native route is unverified. Loading stays blocked.</string>
     <string name="viewer_route_stale">This viewer’s native route or Tor transport is stale. Retry prepares an empty viewer without replaying.</string>
+    <string name="viewer_provider_start_failed">WebView failed to start. Force stop pURL in Android settings, then reopen it.</string>
     <string name="viewer_route_configuration_failed">The native route configuration failed. Loading stays blocked.</string>
     <string name="viewer_route_broker_failed">The local routing worker could not start. Loading stays blocked.</string>
     <string name="viewer_route_timeout">Preparing this viewer’s native route timed out. No page is replayed.</string>

@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
+import crypto.crab.app.purl.ui.web.ViewerAdapterProbe;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import java.lang.reflect.Field;
@@ -100,34 +101,11 @@ public final class I2pBrowsingDeviceTest {
                     assertNotNull(activity.i2pRendererRoute(view));
                     assertTrue(activity.i2pRendererRoute(view).isCurrent());
                     assertFalse(view.getSettings().getJavaScriptEnabled());
-                    assertTrue(activity.findViewById(R.id.i2p_visit_load).performClick());
                 });
-                final var lookupRefused = new java.util.concurrent.atomic.AtomicBoolean();
-                await(scenario, activity -> {
-                    final String page = ((TextView) activity.findViewById(R.id.viewer_page_summary)).getText().toString();
-                    if (page.startsWith(activity.getString(R.string.viewer_page_failed))) {
-                        if (requestFailure(activity).contains("SOCKS: Host unreachable")) {
-                            final WebView view = activity.findViewById(R.id.activity_web_view);
-                            assertTrue("Lookup refusal preserves the healthy route", activity.i2pRendererRoute(view).isCurrent());
-                            assertTrue("Explicit Load remains reachable", activity.findViewById(R.id.i2p_visit_load).isEnabled());
-                            lookupRefused.set(true); return true;
-                        }
-                        fail("Real I2P page failed: " + page + "; " + requestFailure(activity));
-                    }
-                    final WebView view = activity.findViewById(R.id.activity_web_view);
-                    return page.equals(activity.getString(R.string.viewer_page_loaded))
-                            && view.getTitle() != null && view.getTitle().contains("I2P");
-                }, 90000, "Real I2P project page in the ordinary viewer");
-                if (lookupRefused.get()) {
-                    BoundedActivityAction.onActivity(scenario, activity -> activity.findViewById(R.id.i2p_visit_load).performClick());
-                    await(scenario, activity -> {
-                        final String page = ((TextView) activity.findViewById(R.id.viewer_page_summary)).getText().toString();
-                        if (page.startsWith(activity.getString(R.string.viewer_page_failed)))
-                            fail("Explicit second Load failed: " + requestFailure(activity));
-                        final WebView view = activity.findViewById(R.id.activity_web_view);
-                        return page.equals(activity.getString(R.string.viewer_page_loaded))
-                                && view.getTitle() != null && view.getTitle().contains("I2P");
-                    }, 90000, "Page after one explicit user Load");
+                final var first = load(scenario, "b32-first");
+                LoadResult retry = null;
+                if (!first.success() && first.routeCurrent() && first.loadAvailable()) {
+                    retry = load(scenario, "b32-explicit-retry");
                 }
                 identity = Files.readAllBytes(routerRoot.resolve("router.keys.dat"));
                 if (previousIdentity != null) assertTrue("Initial Start preserves the existing authority",
@@ -166,6 +144,19 @@ public final class I2pBrowsingDeviceTest {
                 stop(scenario);
                 awaitRetired(scenario);
                 assertTrue("Restart preserves the same identity", java.util.Arrays.equals(identity, Files.readAllBytes(routerRoot.resolve("router.keys.dat"))));
+                final var restartResult = new android.os.Bundle();
+                restartResult.putString("purl_i2p_stop_restart", "same identity, no replay, original workers retired");
+                instrumentation.sendStatus(2, restartResult);
+                // Keep the live-load acceptance assertion while letting its successful route
+                // run the independently observable Stop and configuration lifecycle checks.
+                if (!first.success()) {
+                    assertTrue("Explicit retry requires a current route and available Load: " + first,
+                            first.routeCurrent() && first.loadAvailable());
+                    assertTrue("Public I2P retry did not render the expected document. First " + first + "; retry " + retry,
+                            retry != null && retry.success());
+                    assertTrue("First Load still requires a public-network disposition: " + first,
+                            first.main() != null && first.main().failure().equals("LOOKUP_REFUSED"));
+                }
             }
             // A readable local name uses the accepted Destination through the common app entry.
             final var namedIntent = crypto.crab.app.purl.utils.RequestUtils.viewerIntent(context, "http://i2p-projekt.i2p/en/");
@@ -180,15 +171,8 @@ public final class I2pBrowsingDeviceTest {
                 // No public page/resource has been admitted in this worker.
                 if (namedScriptsSupported) nativeSockets(named);
                 else BoundedActivityAction.onActivity(named, I2pBrowsingDeviceTest::assertScriptsUnavailable);
-                BoundedActivityAction.onActivity(named, activity -> {
-                    assertTrue(activity.findViewById(R.id.i2p_visit_load).performClick());
-                });
-                await(named, activity -> {
-                    final String page = ((TextView) activity.findViewById(R.id.viewer_page_summary)).getText().toString();
-                    if (page.startsWith(activity.getString(R.string.viewer_page_failed))) fail("Readable I2P page failed: " + requestFailure(activity));
-                    final WebView view = activity.findViewById(R.id.activity_web_view);
-                    return page.equals(activity.getString(R.string.viewer_page_loaded)) && view.getTitle() != null && view.getTitle().contains("I2P");
-                }, 90000, "Accepted readable I2P project name");
+                final var namedLoad = load(named, "named-first");
+                assertTrue("Accepted readable I2P project name: " + namedLoad, namedLoad.success());
                 stop(named); awaitRetired(named);
                 assertTrue("Readable visit preserves the same identity", java.util.Arrays.equals(identity, Files.readAllBytes(routerRoot.resolve("router.keys.dat"))));
             }
@@ -197,6 +181,7 @@ public final class I2pBrowsingDeviceTest {
             try (final ActivityScenario<I2pVisitActivity> tls = ActivityScenario.launch(tlsIntent);
                  final var tlsCleanup = BoundedActivityAction.finishBeforeClose(tls)) {
                 chooseScriptsOff(tls);
+                awaitStart(tls);
                 BoundedActivityAction.onActivity(tls, activity -> {
                     assertTrue(activity.findViewById(R.id.i2p_visit_start).isEnabled());
                     assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
@@ -273,19 +258,15 @@ public final class I2pBrowsingDeviceTest {
             final WebView view = activity.findViewById(R.id.activity_web_view);
             if (view == null) return false;
             supported.set((boolean) field(activity, "torScriptsContainable"));
-            if (!supported.get()) { assertScriptsUnavailable(activity); return true; }
-            final var dialog = (AlertDialog) field(activity, "torJavaScriptDialog");
-            return dialog != null && dialog.isShowing();
-        }, 5000, "I2P-specific script choice or actual provider refusal");
+            return true;
+        }, 5000, "Actual I2P viewer renderer and containment capability");
+        if (supported.get()) selectScriptChoice(scenario, enabled);
         BoundedActivityAction.onActivity(scenario, activity -> {
             final boolean documentStart = androidx.webkit.WebViewFeature.isFeatureSupported(
                     androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT);
-            if (supported.get()) {
-                assertTrue("Contained scripts require document-start support", documentStart);
-                final var dialog = (AlertDialog) field(activity, "torJavaScriptDialog");
-                assertEquals(activity.getString(R.string.i2p_javascript_warning), ((TextView) dialog.findViewById(android.R.id.message)).getText().toString());
-                assertTrue(dialog.getButton(enabled ? AlertDialog.BUTTON_NEGATIVE : AlertDialog.BUTTON_POSITIVE).performClick());
-            } else assertScriptsUnavailable(activity);
+            assertEquals("Contained I2P scripts follow the installed provider's document-start support",
+                    documentStart, supported.get());
+            if (!supported.get()) assertScriptsUnavailable(activity);
             assertTrue("Viewer choice preserves global JavaScript preference", SharedPreferencesUtils.isAppUseJavascript(activity));
             assertEquals("Script choice/refusal never authorizes Load", "0", ((TextView) activity.findViewById(R.id.request_counter_value)).getText().toString());
             final String report = "requested=" + enabled + ",containable=" + supported.get()
@@ -295,6 +276,45 @@ public final class I2pBrowsingDeviceTest {
             InstrumentationRegistry.getInstrumentation().sendStatus(2, status);
         });
         return supported.get();
+    }
+
+    static void selectScriptChoice(ActivityScenario<I2pVisitActivity> scenario, boolean enabled) {
+        final var choice = new AtomicReference<AlertDialog>();
+        await(scenario, activity -> {
+            final var dialog = (AlertDialog) field(activity, "torJavaScriptDialog");
+            final View details = dialog == null ? null : dialog.findViewById(R.id.consent_details);
+            if (dialog == null || !dialog.isShowing() || details == null || !details.isShown()
+                    || !details.isAttachedToWindow()) return false;
+            choice.set(dialog);
+            return true;
+        }, 5000, "I2P script choice with an attached Details action");
+
+        final var details = new AtomicReference<AlertDialog>();
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            final var current = choice.get();
+            assertSame(current, field(activity, "torJavaScriptDialog"));
+            assertTrue(current.findViewById(R.id.consent_details).performClick());
+            final var opened = (AlertDialog) current.getWindow().getDecorView().getTag(R.id.consent_details);
+            assertNotNull("Details opens the full I2P warning", opened);
+            assertTrue(opened.isShowing());
+            final TextView message = opened.findViewById(android.R.id.message);
+            assertNotNull(message);
+            assertTrue("The full warning belongs to the shown Details dialog", message.isShown());
+            assertEquals(activity.getString(R.string.i2p_javascript_warning), message.getText().toString());
+            assertTrue("Details leaves the decision pending", current.isShowing());
+            details.set(opened);
+            assertTrue(opened.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
+        });
+
+        await(scenario, activity -> !details.get().isShowing(), 5000, "Details OK returns to the pending choice");
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            final var current = choice.get();
+            assertSame(current, field(activity, "torJavaScriptDialog"));
+            assertTrue(current.isShowing());
+            final var action = current.getButton(enabled ? AlertDialog.BUTTON_NEGATIVE : AlertDialog.BUTTON_POSITIVE);
+            assertTrue("The original decision is actionable after Details", action.isShown() && action.isEnabled());
+            assertTrue(action.performClick());
+        });
     }
 
     private static void assertScriptsUnavailable(I2pVisitActivity activity) {
@@ -309,7 +329,22 @@ public final class I2pBrowsingDeviceTest {
         assertTrue(dialog == null || !dialog.isShowing());
     }
 
+    public static void awaitStart(ActivityScenario<I2pVisitActivity> scenario) {
+        await(scenario, activity -> canStart(activity) && activity.findViewById(R.id.activity_web_view) != null,
+                15000, "Focused I2P preparation screen and renderer offer explicit Start");
+    }
+
+    public static boolean canStart(I2pVisitActivity activity) {
+        final View start = activity.findViewById(R.id.i2p_visit_start);
+        return start != null && start.isShown() && start.isEnabled();
+    }
+
+    static void awaitStartControl(ActivityScenario<I2pVisitActivity> scenario) {
+        await(scenario, I2pBrowsingDeviceTest::canStart, 15000, "I2P preparation offers explicit Start");
+    }
+
     static void start(ActivityScenario<I2pVisitActivity> scenario, boolean firstIdentity) {
+        awaitStartControl(scenario);
         final var previous = new AtomicReference<I2pController.Preparation>();
         BoundedActivityAction.onActivity(scenario, activity -> {
             previous.set(preparation(activity));
@@ -347,29 +382,33 @@ public final class I2pBrowsingDeviceTest {
 
     static void awaitReady(ActivityScenario<I2pVisitActivity> scenario, long timeout) {
         final var lastStatus = new AtomicReference<String>();
-        await(scenario, activity -> {
-            final var p = preparation(activity); failIfStopped(p);
-            final boolean ready = activity.findViewById(R.id.i2p_visit_load).isEnabled();
-            final var snapshot = p == null ? null : p.owner.snapshot();
-            final String phase = I2pVisitDisplay.phase(snapshot, p == null ? null : p.observedStage).name();
-            final String state = phase + ":" + (snapshot == null ? "NONE" : snapshot.retirement.name()) + ":" + ready;
-            if (!state.equals(lastStatus.getAndSet(state))) {
-                final var status = new android.os.Bundle();
-                status.putString("i2p_startup_phase", phase);
-                status.putString("i2p_retirement", snapshot == null ? "NONE" : snapshot.retirement.name());
-                status.putBoolean("i2p_viewer_ready", ready);
-                InstrumentationRegistry.getInstrumentation().sendStatus(2, status);
-            }
-            if (p != null && !ready && p.owner.snapshot().retirement == I2pGenerationOwner.Retirement.ACTIVE) {
-                assertTrue("Cancel remains reachable during real preparation", activity.findViewById(R.id.i2p_visit_cancel).isEnabled());
-                assertEquals(android.view.View.ACCESSIBILITY_LIVE_REGION_NONE, activity.findViewById(R.id.i2p_visit_elapsed).getAccessibilityLiveRegion());
-                assertEquals(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE, activity.findViewById(R.id.viewer_route_summary).getAccessibilityLiveRegion());
-                if (I2pVisitDisplay.state(p.owner.snapshot(), p.observedStage) == I2pVisitDisplay.State.CONNECTING)
-                    assertTrue("Actual observed phase is visible", ((TextView) activity.findViewById(R.id.viewer_route_summary)).getText().toString()
-                            .startsWith(activity.getString(R.string.i2p_visit_connecting_phase, "")));
-            }
-            return ready;
-        }, timeout, "Actual router, client tunnels and matching viewer lease");
+        await(scenario, activity -> observeLoadReadiness(activity, lastStatus), timeout,
+                "Actual router, client tunnels and matching viewer lease");
+    }
+
+    static boolean observeLoadReadiness(I2pVisitActivity activity, AtomicReference<String> lastStatus) {
+        final var p = preparation(activity); failIfStopped(p);
+        final View load = activity.findViewById(R.id.i2p_visit_load);
+        final boolean ready = load != null && load.isEnabled();
+        final var snapshot = p == null ? null : p.owner.snapshot();
+        final String phase = I2pVisitDisplay.phase(snapshot, p == null ? null : p.observedStage).name();
+        final String state = phase + ":" + (snapshot == null ? "NONE" : snapshot.retirement.name()) + ":" + ready;
+        if (!state.equals(lastStatus.getAndSet(state))) {
+            final var status = new android.os.Bundle();
+            status.putString("i2p_startup_phase", phase);
+            status.putString("i2p_retirement", snapshot == null ? "NONE" : snapshot.retirement.name());
+            status.putBoolean("i2p_viewer_ready", ready);
+            InstrumentationRegistry.getInstrumentation().sendStatus(2, status);
+        }
+        if (load != null && p != null && !ready && p.owner.snapshot().retirement == I2pGenerationOwner.Retirement.ACTIVE) {
+            assertTrue("Cancel remains reachable during real preparation", activity.findViewById(R.id.i2p_visit_cancel).isEnabled());
+            assertEquals(android.view.View.ACCESSIBILITY_LIVE_REGION_NONE, activity.findViewById(R.id.i2p_visit_elapsed).getAccessibilityLiveRegion());
+            assertEquals(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE, activity.findViewById(R.id.viewer_route_summary).getAccessibilityLiveRegion());
+            if (I2pVisitDisplay.state(p.owner.snapshot(), p.observedStage) == I2pVisitDisplay.State.CONNECTING)
+                assertTrue("Actual observed phase is visible", ((TextView) activity.findViewById(R.id.viewer_route_summary)).getText().toString()
+                        .startsWith(activity.getString(R.string.i2p_visit_connecting_phase, "")));
+        }
+        return ready;
     }
     static void awaitRetired(ActivityScenario<I2pVisitActivity> scenario) {
         await(scenario, activity -> {
@@ -425,16 +464,55 @@ public final class I2pBrowsingDeviceTest {
         }
         throw new AssertionError("Missing field " + name);
     }
-    private static String requestFailure(I2pVisitActivity activity) {
-        final var messages = (java.util.List<?>) field(activity, "consoleLogItems");
-        String failure = "No adapter failure detail recorded";
-        for (final var item : messages) if (item instanceof crypto.crab.app.purl.ui.web.WebConsoleItem row) {
-            final int marker = row.message.indexOf(" failed: ");
-            if (marker >= 0) failure = row.message.substring(marker + " failed: ".length());
+    private record LoadResult(boolean routeCurrent, String routePhase, boolean loadAvailable, String page, String title,
+                              ViewerAdapterProbe.Outcome main, ViewerAdapterProbe.Outcome favicon,
+                              int otherResponses, long elapsedMs) {
+        boolean success() {
+            return routeCurrent && page.equals("LOADED") && title.equals("I2P_MARKER")
+                    && main != null && main.status() >= 200 && main.status() < 400 && main.failure().equals("NONE");
         }
-        if (failure.length() > 512) failure = failure.substring(0, 512);
-        final WebView view = activity.findViewById(R.id.activity_web_view);
-        final var route = activity.i2pRendererRoute(view);
-        return "routeCurrent=" + (route != null && route.isCurrent()) + "; requestFailure=" + failure;
+    }
+
+    private static LoadResult load(ActivityScenario<I2pVisitActivity> scenario, String attempt) {
+        final var opened = new AtomicReference<ViewerAdapterProbe>();
+        final var result = new AtomicReference<LoadResult>();
+        final long started = SystemClock.elapsedRealtime();
+        final long deadline = started + 90000;
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            final View load = activity.findViewById(R.id.i2p_visit_load);
+            assertTrue("The explicit Load action is available", load.isShown() && load.isEnabled());
+            opened.set(ViewerAdapterProbe.install(activity));
+            assertTrue(load.performClick());
+        });
+        final var probe = opened.get();
+        try {
+            do {
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    final WebView view = activity.findViewById(R.id.activity_web_view);
+                    final var route = view == null ? null : activity.i2pRendererRoute(view);
+                    final View load = activity.findViewById(R.id.i2p_visit_load);
+                    final View pageLabel = activity.findViewById(R.id.viewer_page_summary);
+                    final String page = String.valueOf(pageLabel.getTag(R.id.viewer_page_summary));
+                    final String title = view == null ? null : view.getTitle();
+                    final var preparation = preparation(activity);
+                    final String phase = I2pVisitDisplay.phase(preparation == null ? null : preparation.owner.snapshot(),
+                            preparation == null ? null : preparation.observedStage).name();
+                    result.set(new LoadResult(route != null && route.isCurrent(), phase,
+                            load.isShown() && load.isEnabled(), page,
+                            title == null || title.isBlank() ? "ABSENT" : title.contains("I2P") ? "I2P_MARKER" : "OTHER",
+                            probe.main(), probe.favicon(), probe.otherResponses(), SystemClock.elapsedRealtime() - started));
+                });
+                final var latest = result.get();
+                if (latest.success() || latest.page().equals("FAILED") && latest.main() != null) break;
+                SystemClock.sleep(200);
+            } while (SystemClock.elapsedRealtime() < deadline);
+            final var status = new android.os.Bundle();
+            status.putString("purl_i2p_load_attempt", attempt);
+            status.putString("purl_i2p_load_outcome", result.get().toString());
+            InstrumentationRegistry.getInstrumentation().sendStatus(2, status);
+            return result.get();
+        } finally {
+            BoundedActivityAction.onActivity(scenario, probe::uninstall);
+        }
     }
 }

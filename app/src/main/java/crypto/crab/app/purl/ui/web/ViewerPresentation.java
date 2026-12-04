@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -76,7 +77,8 @@ public final class ViewerPresentation {
 
     /** Reads the visible state panels from the views the controllers already maintain. */
     public static Plan observe(View root, boolean pageDisplayed) {
-        final boolean panel = shown(root, R.id.tor_connection_panel) || shown(root, R.id.tor_javascript_panel)
+        final boolean panel = shown(root, R.id.tor_connection_panel) || shown(root, R.id.tor_connection_message)
+                || shown(root, R.id.tor_javascript_panel)
                 || shown(root, R.id.archive_recovery_panel) || shown(root, R.id.i2p_controls_container);
         final Plan plan = plan(pageDisplayed, panel, shown(root, R.id.viewer_details_sheet));
         // The I2P panel's own Cancel/Load bar and the header close already leave the visit; a second Close would only duplicate them.
@@ -131,6 +133,10 @@ public final class ViewerPresentation {
     }
 
     public static void apply(View root, Plan plan) {
+        apply(root, plan, false, false);
+    }
+
+    static void apply(View root, Plan plan, boolean formsRecovery, boolean compactRecovery) {
         arrangeDetailsPane(root);
         final var notices = (ShareScrollView) root.findViewById(R.id.viewer_notices);
         final float density = root.getResources().getDisplayMetrics().density;
@@ -146,7 +152,9 @@ public final class ViewerPresentation {
         // Over a state scene there is no page to show: the sheet floats on the stage instead of on an empty white page pane.
         setVisible(root.findViewById(R.id.viewer_page_pane), plan.scene() == Scene.PAGE);
         final View close = root.findViewById(R.id.viewer_close);
-        if (close != null) setVisible(close, plan.closeVisible());
+        if (close != null) setVisible(close, plan.closeVisible()
+                && (!formsRecovery || !shown(root, R.id.back_arrow)));
+        fitRecoveryAction(root.findViewById(R.id.tor_retry), compactRecovery);
         arrangeStateBar(root);
         arrangeFormsNotice(root);
         arrangeNoticeOrder(root, plan);
@@ -158,9 +166,66 @@ public final class ViewerPresentation {
         syncInspectorBar(root);
         syncRequestCount(root);
         if (inlinePromptShown(root)) { arrangePromptActions(root); revealInlinePrompt(root); }
-        decorateBlocked(root, plan);
+        decorateBlocked(root, plan, false);
         for (final int id : new int[] {R.id.viewer_vpn_compact, R.id.viewer_dns_compact, R.id.viewer_webrtc_compact})
             if (root.findViewById(id) instanceof TextView check) hangingIndent(check);
+    }
+
+    /** The process cannot display a page or snapshot. Reuse the themed error and Close from the viewer. */
+    static void showProviderFailure(View root) {
+        final View sheet = root.findViewById(R.id.viewer_details_sheet);
+        if (sheet.getVisibility() == View.VISIBLE) {
+            // Detach an open Inspector before hiding the ordinary notices and dock it reconciles.
+            sheet.setVisibility(View.GONE);
+            arrangeDetailsPane(root);
+        }
+        final var strip = PrivateViewerStatusStrip.find(root);
+        if (strip != null) strip.hideForProviderFailure();
+        final View failurePanel = root.findViewById(R.id.tor_connection_panel);
+        final ViewGroup noticeColumn = (ViewGroup) failurePanel.getParent();
+        for (int i = 0; i < noticeColumn.getChildCount(); i++) {
+            final View notice = noticeColumn.getChildAt(i);
+            setVisible(notice, notice == failurePanel);
+        }
+        for (int id : new int[]{R.id.viewer_body, R.id.viewer_task_bar_wrap, R.id.viewer_network_details,
+                R.id.advanced_layout, R.id.viewer_network_panel, R.id.viewer_url_chevron,
+                R.id.tor_retry, R.id.tor_load_page, R.id.viewer_cancel_loading, R.id.viewer_checklist,
+                R.id.viewer_state_details, R.id.web_url}) {
+            setVisible(root.findViewById(id), false);
+        }
+        final View header = root.findViewById(R.id.viewer_header_text);
+        if (header.getTag(R.id.viewer_host_title) instanceof String
+                && root.findViewById(R.id.viewer_host_title) instanceof ViewerUrlTextView title
+                && title.getEllipsize() != null) {
+            // The offline entry title is prose, so let it wrap at the existing text size.
+            title.wrapUpTo(1);
+            title.setKind(ViewerUrlBreaks.Kind.URL);
+            title.setSingleLine(false);
+            title.setMaxLines(3);
+            title.setEllipsize(null);
+            title.setHorizontallyScrolling(false);
+        }
+        if (header.isClickable()) {
+            header.setOnClickListener(null);
+            header.setClickable(false);
+            header.setFocusable(false);
+            header.setStateDescription(null);
+            header.setContentDescription(null);
+        }
+        root.findViewById(R.id.open_archive).setEnabled(false);
+        final View close = root.findViewById(R.id.viewer_close);
+        close.setFocusable(true);
+        setVisible(close, true);
+        final var notices = (ShareScrollView) root.findViewById(R.id.viewer_notices);
+        final float density = root.getResources().getDisplayMetrics().density;
+        notices.setShare(1f, Math.round(MINIMUM_DP * density));
+        notices.setSnap(false);
+        final View message = root.findViewById(R.id.tor_connection_message);
+        message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        changed(message, root.getContext().getString(R.string.viewer_provider_start_failed));
+        setVisible(message, true);
+        arrangeStateBar(root);
+        decorateBlocked(root, plan(false, true, false), true);
     }
 
     /**
@@ -830,15 +895,29 @@ public final class ViewerPresentation {
 
     static boolean zorro(View root) { return root.findViewById(R.id.viewer_sep1) != null; }
 
+    /** Give the localized Retry label the available width on the compact recovery bar. */
+    private static void fitRecoveryAction(View view, boolean compactRecovery) {
+        if (!(view instanceof ViewerWordButton button)) return;
+        final var previous = (Drawable) button.getTag(R.id.tor_retry);
+        if (compactRecovery && button.getIcon() != null) {
+            button.setTag(R.id.tor_retry, button.getIcon());
+            button.setIcon(null);
+        } else if (!compactRecovery && previous != null) {
+            button.setTag(R.id.tor_retry, null);
+            if (!dense(button.getContext())) button.setIcon(previous);
+        }
+    }
+
     /**
      * A blocked route gets the selected design's severity panel (Clear: tonal red with an error icon; Zorro: the
      * red-outlined stop bubble); with no page behind it the panel also gets its heading and the no-fallback footnote.
      * Reads the retry button the controller already shows; it changes no state and no click target.
      */
-    private static void decorateBlocked(View root, Plan plan) {
+    private static void decorateBlocked(View root, Plan plan, boolean providerUnavailable) {
         if (!(root.findViewById(R.id.tor_connection_message) instanceof TextView message)) return;
         final View retry = root.findViewById(R.id.tor_retry);
-        final boolean blocked = shown(root, R.id.tor_connection_panel) && retry != null && retry.getVisibility() == View.VISIBLE;
+        final boolean blocked = providerUnavailable
+                || shown(root, R.id.tor_connection_panel) && retry != null && retry.getVisibility() == View.VISIBLE;
         final boolean zorro = zorro(root);
         final Context c = root.getContext();
         // The drawable setters request layout, so apply them only when the decoration changes.
@@ -872,9 +951,10 @@ public final class ViewerPresentation {
                 message.setCompoundDrawables(null, null, null, null);
             }
         }
-        setVisible(root.findViewById(R.id.viewer_state_title), blocked && plan.scene() == Scene.STATE);
-        setVisible(root.findViewById(R.id.viewer_state_footnote), blocked && plan.scene() == Scene.STATE);
-        setVisible(root.findViewById(R.id.viewer_state_mascot), blocked && plan.scene() == Scene.STATE && !dense(c));
+        final boolean showRouteDetails = blocked && !providerUnavailable && plan.scene() == Scene.STATE;
+        setVisible(root.findViewById(R.id.viewer_state_title), showRouteDetails);
+        setVisible(root.findViewById(R.id.viewer_state_footnote), showRouteDetails);
+        setVisible(root.findViewById(R.id.viewer_state_mascot), showRouteDetails && !dense(c));
     }
 
     private record RouteMessageDecoration(ColorStateList textColors, int padding, boolean blocked) { }
@@ -1306,6 +1386,11 @@ public final class ViewerPresentation {
     }
 
     static void fitDockLabels(View root, LinearLayout bar) {
+        fitDockLabels(root, bar, false);
+    }
+
+    static void fitDockLabels(View root, LinearLayout bar, boolean compactRecovery) {
+        if (bar == null) return;
         DockArrangement arrangement = bar.getTag(R.id.viewer_task_bar) instanceof DockArrangement prior ? prior : null;
         if (arrangement == null) {
             if (bar.getChildCount() != 4) return;
@@ -1314,6 +1399,7 @@ public final class ViewerPresentation {
             final DockArrangement current = arrangement;
             root.getViewTreeObserver().addOnGlobalLayoutListener(current::afterLayout);
         }
+        arrangement.compactRecovery = compactRecovery;
         arrangement.arrange(bar.getWidth() > 0 ? bar.getWidth() : Math.round(root.getResources().getConfiguration().screenWidthDp
                 * root.getResources().getDisplayMetrics().density));
     }
@@ -1329,6 +1415,7 @@ public final class ViewerPresentation {
         private final int[] originalMinimumHeights = new int[4];
         private final CharSequence[] measuredLabels = new CharSequence[4];
         private int columns = -1, measuredWidth, labelledHeight;
+        private boolean compactRecovery;
         DockArrangement(View root, LinearLayout bar) {
             this.root = root;
             this.bar = bar;
@@ -1376,7 +1463,7 @@ public final class ViewerPresentation {
             // Four pinned labelled rows can consume the entire content stage.
             // Reuse the existing compact icon row when even two labels cannot fit.
             // Their complete command names remain on the original targets/tooltips.
-            final int next = dense(bar.getContext()) || !leavesNoticeRoom(density) ? 0
+            final int next = compactRecovery || dense(bar.getContext()) || !leavesNoticeRoom(density) ? 0
                     : sum <= available ? 4 : longest * 2 <= available ? 2 : 0;
             final int rowColumns = next == 0 ? 4 : next;
             for (int i = 0; i < items.length; i++) {

@@ -61,7 +61,7 @@ def verifyVendor = tasks.register('verifyI2pVendor') {
     extensions.extraProperties.set('purlVerificationViews', verificationViews)
     doLast {
         pins.files.each { checked(rootProject.file(it.path), it) }
-        if (pins.maintained_classes != 1842 || pins.maintained_transport.source_count != 6 ||
+        if (pins.maintained_classes != 1847 || pins.maintained_transport.source_count != 6 ||
                 pins.maintained_transport.compiled_classes != 22 ||
                 pins.maintained_transport.replaced_original_classes != 16 ||
                 pins.maintained_transport.net_added_classes != 6) {
@@ -92,7 +92,7 @@ def verifyVendor = tasks.register('verifyI2pVendor') {
                 }
                 classes.addAll(names)
             }
-            if (classes.size() != 1842 || !java.util.Collections.disjoint(classes, classNames(full[0].file))) {
+            if (classes.size() != 1847 || !java.util.Collections.disjoint(classes, classNames(full[0].file))) {
                 throw new GradleException('Relocated/full-provider class closure changed')
             }
             artifacts.each { artifact ->

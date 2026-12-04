@@ -580,6 +580,7 @@ sear
     <string name="viewer_route_quarantined">Не удалось очистить нативный маршрут. Он остаётся в карантине; загрузка заблокирована.</string>
     <string name="viewer_route_retirement_blocked">Завершение нативного маршрута не подтверждено. Загрузка остаётся заблокированной.</string>
     <string name="viewer_route_stale">Нативный маршрут или транспорт Tor этого просмотра устарел. Повторная проверка готовит пустой просмотр без повторной отправки.</string>
+    <string name="viewer_provider_start_failed">Сбой запуска WebView. Остановите pURL в настройках Android и откройте снова.</string>
     <string name="viewer_route_configuration_failed">Ошибка настройки нативного маршрута. Загрузка остаётся заблокированной.</string>
     <string name="viewer_route_broker_failed">Не удалось запустить локальный процесс маршрутизации. Загрузка остаётся заблокированной.</string>
     <string name="viewer_route_timeout">Время подготовки нативного маршрута этого просмотра истекло. Страница не загружается повторно.</string>

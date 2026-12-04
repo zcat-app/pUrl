@@ -1,38 +1,33 @@
-plugins { alias(libs.plugins.android.application) }
-android {
- enableKotlin = false
- namespace 'crypto.crab.app.purl.appearancehost'
- compileSdk { version = release(37) { minorApiLevel = 1 } }
- defaultConfig { applicationId 'crypto.crab.app.purl.appearancehost'; minSdk 30; targetSdk 36 }
- sourceSets { main.res.srcDirs = [rootProject.file('app/src/main/res')] }
- compileOptions { sourceCompatibility JavaVersion.VERSION_25; targetCompatibility JavaVersion.VERSION_25 }
- testOptions { unitTests {
-  includeAndroidResources = true
-  all {
-   maxHeapSize = '2g'
-   jvmArgs '--add-exports=java.base/jdk.internal.access=ALL-UNNAMED', '--add-opens=java.base/java.io=ALL-UNNAMED', '--add-opens=java.base/jdk.internal.access=ALL-UNNAMED', '--enable-native-access=ALL-UNNAMED'
-   systemProperty 'robolectric.graphicsMode','NATIVE'
-   systemProperty 'purl.render.screens',(findProperty('purlRenderScreens')?:'visit_activity,address_book_activity,address_book_detail_activity,about_activity,guide_activity,sharing_servers_activity,private_library_activity,i2p_names_activity,i2p_visit_activity,bookmark_transfer_activity,webview_activity,address_book_dialog_remove,webview_save_dialog,webview_info_dialog,webview_console_dialog,route_sheet,info_layout')
-   systemProperty 'purl.render.height',(findProperty('purlRenderHeight')?:'891')
-   systemProperty 'purl.render.output',layout.buildDirectory.dir(findProperty('purlRenderDir')?:'renders').get().asFile.absolutePath
-   testLogging { events 'failed'; exceptionFormat 'full'; showStandardStreams = true }
-  }
- } }
-}
-// The production viewer layouts use one custom view class (ShareScrollView). The resource-only module copies that single
-// production source (no logic of its own) so those layouts inflate; no other production class is on this classpath.
-def shareScrollDir = layout.buildDirectory.dir('generated/shareScrollView').get().asFile
-def copyShareScrollView = tasks.register('copyShareScrollView', Copy) {
- from rootProject.file('app/src/main/java/crypto/crab/app/purl/ui/web/ShareScrollView.java')
- into new File(shareScrollDir, 'crypto/crab/app/purl/ui/web')
-}
-android.sourceSets.main.java.srcDir(shareScrollDir)
-tasks.configureEach { if (name.startsWith('compile') && name.contains('JavaWithJavac')) dependsOn copyShareScrollView }
-dependencies {
- implementation libs.material
- implementation libs.constraintlayout
- implementation libs.appcompat
- testImplementation libs.junit
- testImplementation 'org.robolectric:robolectric:4.17'
- testImplementation 'androidx.test:core:1.7.0'
+plugins { id 'java-base' }
+
+// Keep the layout-only matrix separate while inflating the actual app resources and widgets.
+// A second Android package cannot supply the production classes or their generated resource IDs.
+def appProject = project(':app')
+evaluationDependsOn(appProject.path)
+def appUnitTest = appProject.tasks.named('testDebugUnitTest', Test)
+
+tasks.register('testDebugUnitTest', Test) {
+    group = 'verification'
+    description = 'Render and check production layouts with the app Android test classpath.'
+    final def appTest = appUnitTest.get()
+    dependsOn(appTest.taskDependencies.getDependencies(appTest))
+    testClassesDirs = appTest.testClassesDirs
+    classpath = appTest.classpath
+    workingDir = appTest.workingDir
+    maxHeapSize = appTest.maxHeapSize
+    jvmArgs appTest.jvmArgs
+    systemProperties appTest.systemProperties
+    systemProperty 'purl.render.screens', providers.gradleProperty('purlRenderScreens').getOrElse(
+        'visit_activity,address_book_activity,address_book_detail_activity,about_activity,guide_activity,sharing_servers_activity,private_library_activity,i2p_names_activity,i2p_visit_activity,bookmark_transfer_activity,webview_activity,address_book_dialog_remove,webview_save_dialog,webview_info_dialog,webview_console_dialog,route_sheet,info_layout')
+    systemProperty 'purl.render.height', providers.gradleProperty('purlRenderHeight').getOrElse('891')
+    systemProperty 'purl.render.output', layout.buildDirectory.dir(
+        providers.gradleProperty('purlRenderDir').getOrElse('renders')).get().asFile.absolutePath
+    filter {
+        includeTestsMatching 'crypto.crab.app.purl.appearancehost.ProductionLayoutsTest'
+    }
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
+        showStandardStreams = true
+    }
 }

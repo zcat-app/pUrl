@@ -1,5 +1,7 @@
 package crypto.crab.app.purl.i2p;
 
+import crypto.crab.app.purl.BuildConfig;
+
 import net.i2p.crypto.EncType;
 import net.i2p.crypto.SigType;
 import net.i2p.data.Base64;
@@ -72,9 +74,18 @@ final class I2pRouterPolicy {
     private static void paired(Properties p, String a, String b) throws IOException {
         if (p.containsKey(a) != p.containsKey(b)) throw new IOException("Partial mutable pair");
     }
+    // Upgrades retain the first installed version and may update the previous version.
+    static boolean supportsPersistedVersion(String version) {
+        return "2.13.0".equals(version) || BuildConfig.I2P_RUNTIME_VERSION.equals(version);
+    }
+
     private static void validateMutable(String key, String v) throws IOException {
         if (key.endsWith("Version")) {
-            if (!v.matches("2\\.13\\.0(?:-[A-Za-z0-9._-]{1,48})?")) throw new IOException("Version field refused");
+            final int suffixStart = v.indexOf('-');
+            final String version = suffixStart < 0 ? v : v.substring(0, suffixStart);
+            if (!supportsPersistedVersion(version)
+                    || (suffixStart >= 0 && !v.substring(suffixStart + 1).matches("[A-Za-z0-9._-]{1,48}")))
+                throw new IOException("Version field refused");
         } else if (key.endsWith("Installed")) {
             if (!v.matches("[0-9]{1,16}")) throw new IOException("Install time refused");
             try { if (Long.parseLong(v) <= 0) throw new IOException("Install time refused"); }

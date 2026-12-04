@@ -34,10 +34,10 @@ def main():
             if name.endswith('.class'):
                 c=parse(body);require(c['name'] not in original,'original duplicate');original[c['name']]=c
                 if typed_old(c,mapping):refs.append(c['name'])
-    require(len(original)==1836 and {n for n in original if n.startswith('org/bouncycastle/')}==set(mapping),'original inventory')
+    require(len(original)==1841 and {n for n in original if n.startswith('org/bouncycastle/')}==set(mapping),'original inventory')
     require(set(refs)==expected,'original rewrite callers')
     full_classes={parse(b)['name'] for n,b in read_jar(full).items() if n.endswith('.class')}
-    require(len(full_classes)==5766 and not set(mapping.values())&full_classes,'fullBC inventory/collision')
+    require(len(full_classes)==5902 and not set(mapping.values())&full_classes,'fullBC inventory/collision')
     build.mkdir(parents=True,exist_ok=True)
     require(build.absolute()==build.resolve(strict=True) and not build.is_symlink(),'owned build directory')
     run_dir=Path(tempfile.mkdtemp(prefix='reproduction-',dir=build));deadline=time.monotonic()+540
@@ -80,7 +80,7 @@ def main():
         require(removed-set(compiled)==set(transport['obsolete_markers'])=={
             prefix+'EventPumper$1.class',prefix+'NTCPConnection$1.class'},'only two obsolete empty markers disappear')
         merged={n:b for n,b in upstream.items() if n not in removed};merged.update(compiled)
-        require(len(upstream)-len(removed)==1023 and all(merged[n]==b for n,b in upstream.items() if n not in removed),
+        require(len(upstream)-len(removed)==1027 and all(merged[n]==b for n,b in upstream.items() if n not in removed),
                 'unrelated upstream payload changed')
         target=io.BytesIO()
         with zipfile.ZipFile(target,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
@@ -99,7 +99,7 @@ def main():
         if attempt=='first':
             for name in removed: original.pop(name[:-6])
             original.update({name[:-6]:parse(body) for name,body in compiled.items()})
-            require(len(original)==1842,'maintained raw class inventory')
+            require(len(original)==1847,'maintained raw class inventory')
         for index,(module,source) in enumerate(jars):
             inp=maintained if module['name']=='router' else root/module['original']['path']
             if module['name']=='router': source=maintained_entries
@@ -114,13 +114,13 @@ def main():
             this.append({'name':out.name,'bytes':out.stat().st_size,'sha256':digest(out)})
         outputs.append(this)
     require(outputs[0]==outputs[1],'two-directory reproduction differs')
-    require(len(derived)==1842 and len(changed)==56 and set(changed)==expected,'transformed inventory')
+    require(len(derived)==1847 and len(changed)==56 and set(changed)==expected,'transformed inventory')
     require(not set(derived)&full_classes and set(mapping.values())<=set(derived)
             and not set(mapping)&set(derived),'output/full-provider namespace')
     access=access_check(original,derived,mapping)
     verify();require(digest(vendor/'artifacts.json')==manifest_hash,'manifest changed')
     result={'status':'PASS','kind':'six-source transport compilation and binary relocation reproduction; no target execution/full-source-build/distribution admission',
-            'reproducible_two_dirs':True,'classes':1842,'transport_sources':6,'transport_classes':22,'mapped':55,'changed':56,'synthetic':18,'access':access,
+            'reproducible_two_dirs':True,'classes':1847,'transport_sources':6,'transport_classes':22,'mapped':55,'changed':56,'synthetic':18,'access':access,
             'outputs':outputs,'manifest_sha256':manifest_hash,'inputClassExecution':False}
     (run_dir/'result.json').write_text(json.dumps(result,indent=2)+'\n')
     print('PASS: '+str(run_dir/'result.json'))

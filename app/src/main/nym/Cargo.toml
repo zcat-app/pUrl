@@ -8,8 +8,8 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-nym-client-core = "=3.0.0"
-nym-sdk = { version = "=3.0.0", default-features = false, features = ["socks5", "credentials"] }
+nym-client-core = "=3.0.1"
+nym-sdk = { version = "=3.0.1", default-features = false, features = ["socks5", "credentials"] }
 tokio = { version = "=1.54.1", features = ["rt-multi-thread", "sync", "time"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
@@ -22,5 +22,5 @@ debug = 0
 strip = "debuginfo"
 
 [patch.crates-io]
-nym-sdk = { path = "nym-sdk-3.0.0" }
-nym-socks5-client-core = { path = "nym-socks5-client-core-3.0.0" }
+nym-sdk = { path = "nym-sdk-3.0.1" }
+nym-socks5-client-core = { path = "nym-socks5-client-core-3.0.1" }

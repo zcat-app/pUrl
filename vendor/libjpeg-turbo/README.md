@@ -1,6 +1,6 @@
 # Strict owned JPEG validation
 
-Pinned upstream stable-maintenance libjpeg-turbo3.1.4.1 source, verified against the
+Pinned upstream stable-maintenance libjpeg-turbo 3.2.1 source, verified against the
 GitHub release asset SHA-256 in source.json. The source archive is unmodified.
 The ordinary offline Gradle task verifies/unpacks it into app/build; ndk-build
 compiles only the scalar decompression closure. No upstream tools, SIMD, encoder,

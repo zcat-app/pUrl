@@ -684,7 +684,8 @@ public abstract class WebViewExportActivity  extends TorActivity {
                 return;
             }
             final var ready = job.owners.ready(job.owner);
-            if (ready == null || !activity.archiveForeground || deferArchiveAcceptanceForTests) {
+            if (ready == null || !activity.archiveForeground || activity.archiveRendererStartupPending()
+                    || deferArchiveAcceptanceForTests) {
                 activity.archiveHandler.postDelayed(this, 20); return;
             }
             try {
@@ -724,6 +725,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
 
     abstract protected WebView getWebView();
 
+    abstract protected boolean archiveRendererStartupPending();
     abstract protected ArchiveSnapshotOwners.Committed acceptArchiveSnapshot(ArchiveSnapshotOwners.Ready ready) throws IOException;
     abstract protected void archiveCommittedChanged();
     abstract protected void archiveDisplayFailed();

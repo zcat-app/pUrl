@@ -3,12 +3,15 @@ package crypto.crab.app.purl.model;
 import static org.junit.Assert.*;
 import android.content.Context;
 import android.content.Intent;
+import android.os.SystemClock;
+import android.view.View;
 import android.widget.TextView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
 import java.nio.file.Files;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -73,16 +76,29 @@ public final class I2pBookmarkVisitDeviceTest {
                 });
                 child.set((I2pVisitActivity) instrumentation.waitForMonitorWithTimeout(monitor, 5000));
                 assertNotNull("Bookmark Visit must select the actual I2P host", child.get());
+                awaitLaidOutPreparation(scenario, child.get());
                 BoundedActivityAction.onActivity(scenario, editor -> {
                     final var viewer = child.get();
                     assertEquals(URL, viewer.getIntent().getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
-                    assertFalse(viewer.findViewById(R.id.i2p_visit_load).isEnabled());
-                    assertEquals(viewer.getString(R.string.i2p_visit_not_started),
-                            ((TextView) viewer.findViewById(R.id.viewer_route_summary)).getText().toString());
+                    final View load = viewer.findViewById(R.id.i2p_visit_load);
+                    assertFalse("The mounted Load action is disabled before Start", load.isEnabled());
+                    assertFalse("The unavailable Load action stays out of the initial preparation view", load.isShown());
+                    final TextView stage = viewer.findViewById(R.id.private_viewer_route_status);
+                    assertTrue("The visible I2P route status is in the status strip", stage != null && stage.isShown());
+                    assertEquals(viewer.getString(R.string.i2p_visit_not_started).replaceFirst("^◇ ", ""),
+                            stage.getText().toString());
+                    final TextView address = viewer.findViewById(R.id.web_url);
+                    if (!address.isShown()) assertTrue(viewer.findViewById(R.id.viewer_header_text).performClick());
+                    assertTrue(address.isShown());
+                    assertEquals(URL, address.getText().toString());
                     assertEquals(tor, SharedPreferencesUtils.isAppUseTor(context));
-                    final var saved = UrlRecordDao.findByUrl(URL); assertNotNull(saved);
-                    assertEquals(URL, saved.url); assertEquals("Owned I2P bookmark", saved.name);
-                    assertEquals("local-only", saved.description); assertEquals(17, saved.timestamp);
+                    final var saved = UrlRecordDao.findByUrl(URL);
+                    assertNotNull(saved);
+                    assertEquals(URL, saved.url);
+                    assertEquals("Owned I2P bookmark", saved.name);
+                    assertEquals("fixture", saved.topic);
+                    assertEquals("local-only", saved.description);
+                    assertEquals(17L, saved.timestamp);
                 });
             } finally {
                 try {
@@ -92,6 +108,30 @@ public final class I2pBookmarkVisitDeviceTest {
         }
         assertNotNull("Actual bookmark parent remains identified", parent.get());
         assertTrue("Scenario close destroys the actual bookmark parent", parent.get().isDestroyed());
+    }
+
+    private static void awaitLaidOutPreparation(ActivityScenario<AddressBookDetailActivity> scenario,
+                                                I2pVisitActivity child) {
+        final long deadline = SystemClock.elapsedRealtime() + 5000;
+        final var ready = new AtomicBoolean();
+        do {
+            BoundedActivityAction.onActivity(scenario, parent -> {
+                // The first focused frame already binds the route strip. The real controls mount after it.
+                final TextView stage = child.findViewById(R.id.private_viewer_route_status);
+                final View start = child.findViewById(R.id.i2p_visit_start);
+                final View load = child.findViewById(R.id.i2p_visit_load);
+                ready.set(laidOut(stage) && stage.length() > 0
+                        && laidOut(start) && start.hasOnClickListeners()
+                        && load != null && load.hasOnClickListeners());
+            });
+            if (ready.get()) return;
+            SystemClock.sleep(25);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        fail("The original I2P child must lay out its route status and bound preparation controls");
+    }
+
+    private static boolean laidOut(View view) {
+        return view != null && view.isShown() && view.isLaidOut() && view.getWidth() > 0 && view.getHeight() > 0;
     }
 
     private static void awaitChildDestructionAndParentResume(

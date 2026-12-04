@@ -1,13 +1,13 @@
 {
-  "source_commit": "9134f808337b401e8e53c73734c81fab04280c9d",
+  "source_commit": "a1c317c73c9cbd0b25c210dd5bd7b6baa71197c7",
   "java_release": 25,
-  "upstream_classes": 1836,
-  "maintained_classes": 1842,
+  "upstream_classes": 1841,
+  "maintained_classes": 1847,
   "sources": [
     {
       "path": "vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/EventPumper.java",
-      "bytes": 47705,
-      "sha256": "834cd85b0bda876adebd750c8a4019418878332311a583d6a12001938a15e001"
+      "bytes": 48307,
+      "sha256": "4a0bcb3e7f627098751b3913fa7eab825fb9f80f74d8786a9e5c5da78820a4a4"
     },
     {
       "path": "vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/NTCPConnection.java",
@@ -16,8 +16,8 @@
     },
     {
       "path": "vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/NTCPTransport.java",
-      "bytes": 83958,
-      "sha256": "7fae26c2c206ddd9ef22b7d03a9a83b49dda88365ba920f3f7dc90e04a92b696"
+      "bytes": 84016,
+      "sha256": "d945369cbb75872e2e589c711ca8d58e297f57163d88565c25bb51f90838ef57"
     },
     {
       "path": "vendor/i2p/maintained/src/net/i2p/router/transport/ntcp/NTCPWireBudget.java",
@@ -38,8 +38,8 @@
   "original_sources": [
     {
       "path": "vendor/i2p/maintained/upstream/net/i2p/router/transport/ntcp/EventPumper.java",
-      "bytes": 46741,
-      "sha256": "23316dfcf882dcc4a924e1f41e217d5e67019cb1a8a8da6a687f4b48173c2232"
+      "bytes": 47343,
+      "sha256": "fa21c7eb7c1c43e70144cff9f8f50df53efaad1b1e141d09e954e7b5fc428148"
     },
     {
       "path": "vendor/i2p/maintained/upstream/net/i2p/router/transport/ntcp/NTCPConnection.java",
@@ -48,20 +48,20 @@
     },
     {
       "path": "vendor/i2p/maintained/upstream/net/i2p/router/transport/ntcp/NTCPTransport.java",
-      "bytes": 83803,
-      "sha256": "ce8d1c59e895536fd82451535bb48ddd97a6a5fee38a8588d802769f8ffbcae8"
+      "bytes": 83861,
+      "sha256": "0b6dfb87917059070330e4b4026217c1cfb456ae2c0784af6aba7566118b21ec"
     },
     {
       "path": "vendor/i2p/maintained/upstream/net/i2p/router/transport/ntcp/OutboundNTCP2State.java",
-      "bytes": 23083,
-      "sha256": "2893c22e47ef9a4576ef827059757eda1cc6d2647c43402f154914f2e23d18bd"
+      "bytes": 24303,
+      "sha256": "8ec6b71dfcd506d82ebdd4ee2ce7a14b249d8b38bb38df08701ad9a9dcdde51b"
     }
   ],
   "patches": [
     {
       "path": "vendor/i2p/maintained/patches/EventPumper.patch",
       "bytes": 6278,
-      "sha256": "91564930de3b47b303cf759d25fffe318c2b67b8e5d025cd2ffffab71684623b"
+      "sha256": "ef78bca04c9f17a026d0b42ac40e13845f8c56ea101450a594c5cd6d20858c5f"
     },
     {
       "path": "vendor/i2p/maintained/patches/NTCPConnection.patch",
@@ -85,18 +85,18 @@
     },
     {
       "path": "vendor/i2p/maintained/patches/OutboundNTCP2State.patch",
-      "bytes": 8190,
-      "sha256": "6a4c76bd69b3885130c1458f3737b0030bb2c78763a72e674e4d9f396199ee33"
+      "bytes": 9919,
+      "sha256": "b0bf585b44ce00344ba475b3eec6634dc9de42e5f5791411f43a386f94738b29"
     }
   ],
   "compiled_classes": [
     {
       "name": "net/i2p/router/transport/ntcp/EventPumper$BufferFactory.class",
-      "sha256": "fc48a6b6ab645b2795012a4884135faba522654b05307cc36ce4caf8d46a6f4b"
+      "sha256": "2f36b76549f7ffa1b04fa7096eccc4872933fbfd880ca8c49b67e2a82cdc8654"
     },
     {
       "name": "net/i2p/router/transport/ntcp/EventPumper.class",
-      "sha256": "0a8f10aabe3893362516cca45c78d1236ab65631da4c17b66958e77d36be2ba6"
+      "sha256": "17fcd8b968902bd4f8bbe14c8165236dc7230f89ede5b90f95c4417465fc5b70"
     },
     {
       "name": "net/i2p/router/transport/ntcp/NTCPConnection$DelayedCloser.class",
@@ -136,7 +136,7 @@
     },
     {
       "name": "net/i2p/router/transport/ntcp/NTCPTransport.class",
-      "sha256": "4e3c1f9178dd9f5220c8db992dcdae25d292e5600c1d5c2e59ee67b40a6cef97"
+      "sha256": "517fc3c056a272e6b7cce00e8069f9f1180c64a21f3b0077eb58fea86b3ee996"
     },
     {
       "name": "net/i2p/router/transport/ntcp/NTCPWireBudget$Binding.class",
@@ -203,12 +203,12 @@
     "net/i2p/router/transport/ntcp/NTCPConnection$1.class"
   ],
   "raw_router": {
-    "bytes": 2409981,
-    "sha256": "b2f21c3f48cbaf113e29b7c176ecef1a79206fe7499dbe87683242353b92afb5"
+    "bytes": 2414760,
+    "sha256": "f5b1ca2b069b0eb4b55cd6f78efc857a54e167518899444d4a663a3d4de79db1"
   },
   "relocated_router": {
-    "bytes": 4891051,
-    "sha256": "c29d710eabbb6a11f95d8f4f940c120d9231612ef2b8f5151e3aca54307c8cc4"
+    "bytes": 4898776,
+    "sha256": "30c2ee54d5639bd1cd182255f0cc00c24b3324921f0c7cc06a94914b1755542c"
   },
-  "unrelated_payload_entries_preserved": 1023
+  "unrelated_payload_entries_preserved": 1027
 }

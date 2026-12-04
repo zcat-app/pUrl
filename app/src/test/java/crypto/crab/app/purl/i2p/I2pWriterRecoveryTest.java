@@ -77,6 +77,10 @@ public class I2pWriterRecoveryTest {
         assertEquals(1, facts.gates); assertEquals(2, facts.boots); assertEquals(0, facts.probes);
     }
 
+    @Test public void selectedRuntimeVersionsMatchThePackagedDependencies() {
+        assertTrue(I2pRunAdmission.hasPinnedVersions());
+    }
+
     @Test public void bothBoundariesRefuseWithoutConfinementBeforeAnyKernelRead() {
         assertEquals(I2pRunAdmission.Refusal.UNSUPPORTED_ANDROID_RUNTIME, I2pRunAdmission.firstMissing());
         assertThrows(IOException.class, I2pRunAdmission::requireWriterConfinement);

@@ -1,0 +1,6 @@
+pURL-owned code: GPL-3.0-or-later.
+Copyright remains with the respective pURL contributors.
+You may redistribute and modify it under GNU GPL version 3 or any later version.
+It is provided without warranty to the extent permitted by law.
+See pURL-GPL-3.0 for the full terms.
+Third-party code and assets retain their own applicable licences and notices.

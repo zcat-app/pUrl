@@ -180,8 +180,8 @@ public class TorNativeCompatibilityTest {
     private static void assertDisabledNetwork(final java.util.List<net.freehaven.tor.control.ConfigEntry> values) {
         assertNotNull("GETCONF DisableNetwork absent", values);
         assertEquals("GETCONF DisableNetwork must return exactly one value", 1, values.size());
-        assertEquals("DisableNetwork", values.get(0).key);
-        assertEquals("Native networking must stay disabled", "1", values.get(0).value);
+        assertEquals("DisableNetwork", values.get(0).key());
+        assertEquals("Native networking must stay disabled", "1", values.get(0).value());
     }
 
     private static void assertGateClosed(final TorController controller, final AtomicInteger directHits) {

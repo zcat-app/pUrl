@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 
-/** Bounded selected-2.13.0 config syntax only. Never a Router/start/enrollment receipt.
+/** Bounded pinned-runtime config syntax only. Never a Router/start/enrollment receipt.
  * No path, root, file descriptor, write, deletion, recovery or migration API is provided.
  */
 public final class I2pConfigSyntax {
@@ -134,7 +134,8 @@ public final class I2pConfigSyntax {
     private static void validateMutable(String key, String value) throws Rejected {
         switch (key) {
             case "router.firstVersion": case "router.previousVersion":
-                if (!"2.13.0".equals(value)) throw refused(Reason.MUTABLE_VALUE);
+                if (!I2pRouterPolicy.supportsPersistedVersion(value))
+                    throw refused(Reason.MUTABLE_VALUE);
                 break;
             case "router.previousFullVersion":
                 if (!value.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")) throw refused(Reason.MUTABLE_VALUE);

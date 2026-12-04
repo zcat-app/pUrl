@@ -13,9 +13,12 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.i2p.I2pBrowsingDeviceTest;
+import crypto.crab.app.purl.utils.DisplayBreaks;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.model.OwnedLibraryClient;
 import java.lang.reflect.Field;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import org.junit.After;
@@ -512,7 +515,12 @@ public class PrivateLibraryDeviceTest {
                 assertArrayEquals(exact,java.nio.file.Files.readAllBytes(blob.toPath()));
                 assertEquals(crypto.crab.app.purl.utils.ViewerDestination.Kind.ORDINARY,page.document.sourceKind);
                 assertTrue(read(screen,a->containsText(a.findViewById(R.id.library_rows),a.getString(R.string.destination_offline_snapshot))));
-                assertTrue(read(screen,a->containsText(a.findViewById(R.id.library_rows),crypto.crab.app.purl.utils.DestinationLabels.savedSource(a,page.document.sourceKind))));
+                assertTrue(read(screen, a -> {
+                    final String source = crypto.crab.app.purl.utils.DestinationLabels.savedSource(a, page.document.sourceKind);
+                    final String metadata = source + " · " + a.getString(R.string.live_bytes, (long) exact.length)
+                            + " · " + a.getString(R.string.library_stamp_pending);
+                    return containsText(a.findViewById(R.id.library_rows), DisplayBreaks.text(metadata));
+                }));
                 rawI2pConfirmation(screen,false);assertEquals(0,monitor.getHits());assertTrue(page.hasRenderer());assertSame(original,read(screen,a->field(a,"rawRenderer")));
                 assertSame(previous,i2pPreparation());assertEquals(torGeneration,crypto.crab.app.purl.tor.TorController.get(context).snapshot().generation);
                 rawI2pConfirmation(screen,true);
@@ -521,6 +529,15 @@ public class PrivateLibraryDeviceTest {
                 mainAction(()->{
                     assertTrue((Boolean)field(original,"destroyed"));assertFalse(page.hasRenderer());
                     assertFalse(shown.isFinishing());assertNotNull(field(shown,"archiveEntry"));assertNull(field(shown,"preparation"));
+                });
+                final var ready = new AtomicBoolean();
+                await(() -> {
+                    mainAction(() -> ready.set(I2pBrowsingDeviceTest.canStart(shown)
+                            && shown.findViewById(R.id.activity_web_view) != null));
+                    return ready.get();
+                }, "The actual I2P child mounts its Start control");
+                mainAction(() -> {
+                    assertFalse(shown.isFinishing());assertNull(field(shown,"preparation"));
                     assertEquals("0",((TextView)shown.findViewById(R.id.request_counter_value)).getText().toString());
                     final android.webkit.WebView view=shown.findViewById(R.id.activity_web_view);
                     assertFalse(view.getSettings().getJavaScriptEnabled());assertTrue(view.getSettings().getBlockNetworkLoads());

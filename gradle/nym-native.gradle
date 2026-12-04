@@ -29,10 +29,17 @@ def buildNym = tasks.register('buildPurlNym', BuildPurlNym) {
     inputs.property('buildNative', buildNative)
     if (buildNative) {
         inputs.dir(nymSources)
-        inputs.files(fileTree(registryDir) { include 'nym-sdk-3.0.0.crate', 'nym-socks5-client-core-3.0.0.crate' })
+        inputs.files(fileTree(registryDir) { include 'nym-sdk-3.0.1.crate', 'nym-socks5-client-core-3.0.1.crate' })
         inputs.file(verifierFile)
         inputs.files(new File(rustDirectory, 'cargo'), new File(rustDirectory, 'rustc'))
         inputs.property('configuredNdk', configuredNdk.orElse('sdk-default'))
+        inputs.property('cargoHome', providers.environmentVariable('CARGO_HOME')
+                .orElse(providers.environmentVariable('HOME').map { new File(it, '.cargo').path }).orElse(''))
+        ['CARGO_TARGET_DIR', 'CARGO_BUILD_BUILD_DIR', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTFLAGS'].each { name ->
+            inputs.property(name, providers.environmentVariable(name).orElse(''))
+        }
+        inputs.property('encodedRustFlagsSet',
+                providers.environmentVariable('CARGO_ENCODED_RUSTFLAGS').map { true }.orElse(false))
     }
     outputs.dir(nymOutput)
     doLast {
@@ -46,7 +53,7 @@ def buildNym = tasks.register('buildPurlNym', BuildPurlNym) {
 
         def sdk = androidComponents.sdkComponents.sdkDirectory.get().asFile
         def ndk = configuredNdk.isPresent()
-                ? project.file(configuredNdk.get()) : new File(sdk, 'ndk/29.0.14206865')
+                ? project.file(configuredNdk.get()) : new File(sdk, 'ndk/30.0.16248370')
         execOperations.exec {
             environment 'PATH', rustDirectory.absolutePath + File.pathSeparator + System.getenv('PATH')
             commandLine 'bash', nymSources.file('build-native.sh').asFile, registryDir, ndk,

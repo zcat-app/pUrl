@@ -11,7 +11,10 @@ import android.net.Uri;
 import android.os.SystemClock;
 import android.system.Os;
 import android.system.OsConstants;
+import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.WebView;
+import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.CheckBox;
 import androidx.appcompat.app.AlertDialog;
@@ -27,6 +30,7 @@ import crypto.crab.app.purl.tor.TorActivity;
 import crypto.crab.app.purl.ui.web.ArchiveCaptureTestAccess;
 import crypto.crab.app.purl.ui.web.ArchiveDocument;
 import crypto.crab.app.purl.ui.web.ArchiveTransferProvider;
+import crypto.crab.app.purl.ui.web.ViewerUrlTextView;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.ui.web.WebViewExportActivity;
 import crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator;
@@ -111,13 +115,8 @@ public final class I2pArchiveDeviceTest {
                     assertEquals("Preparation never visits", 0, requests.get());
                     assertTrue(activity.findViewById(R.id.i2p_visit_load).performClick());
                 });
-                I2pBrowsingDeviceTest.await(scenario, activity -> {
-                    final String page = ((TextView) activity.findViewById(R.id.viewer_page_summary)).getText().toString();
-                    if (page.startsWith(activity.getString(R.string.viewer_page_failed))) fail("Actual I2P page failed: " + page);
-                    final WebView view = activity.findViewById(R.id.activity_web_view);
-                    return page.equals(activity.getString(R.string.viewer_page_loaded)) && view.getProgress() == 100
-                            && view.getTitle() != null && view.getTitle().contains("I2P");
-                }, 120000, "Actual explicitly loaded I2P page");
+                I2pBrowsingDeviceTest.await(scenario, I2pArchiveDeviceTest::loadedI2pPage, 120000,
+                        "Actual explicitly loaded I2P page");
                 assertTrue(requests.get() > 0);
                 original = read(scenario, I2pBrowsingDeviceTest::preparation);
                 final var identity = I2pLifetimeDeviceTest.boundedIdentity(key);
@@ -317,15 +316,18 @@ public final class I2pArchiveDeviceTest {
                         assertNotNull(I2pBrowsingDeviceTest.field(child, "archiveEntry"));
                         assertTrue((Boolean) I2pBrowsingDeviceTest.field(child, "entryAdmitted"));
                         assertNull(I2pBrowsingDeviceTest.preparation(child));
-                        assertFalse(child.findViewById(R.id.i2p_visit_load).isEnabled());
                         child.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                         observeRequests(child, childRequests); return null;
                     });
                     assertEquals(0, childRequests.get()); assertEquals(0, parentRequests.get());
-                    await(() -> I2pLifetimeDeviceTest.main(() -> I2pController.get().startRefusal(child, I2pVisitDestination.parse(URL))
-                            == I2pController.StartRefusal.NONE), 15000, "Actual foreground child admission");
+                    await(() -> I2pLifetimeDeviceTest.main(() -> I2pBrowsingDeviceTest.canStart(child)
+                            && I2pController.get().startRefusal(child, I2pVisitDestination.parse(URL))
+                            == I2pController.StartRefusal.NONE), 15000, "Actual foreground child admission and mounted Start");
                     final boolean firstIdentity = !Files.exists(root);
                     I2pLifetimeDeviceTest.main(() -> {
+                        assertNull(I2pBrowsingDeviceTest.preparation(child));
+                        assertFalse(child.findViewById(R.id.i2p_visit_load).isEnabled());
+                        assertEquals("The child makes no requests before explicit Start", 0, childRequests.get());
                         assertTrue(child.findViewById(R.id.i2p_visit_start).isEnabled());
                         assertTrue(child.findViewById(R.id.i2p_visit_start).performClick());
                         final var confirmation = (AlertDialog) I2pBrowsingDeviceTest.field(child, "confirmation"); assertNotNull(confirmation);
@@ -352,27 +354,23 @@ public final class I2pArchiveDeviceTest {
                         assertTrue(child.findViewById(R.id.i2p_visit_load).performClick()); return null;
                     });
                     try {
-                        await(() -> I2pLifetimeDeviceTest.main(() -> {
-                            final String page = ((TextView) child.findViewById(R.id.viewer_page_summary)).getText().toString();
-                            if (page.startsWith(child.getString(R.string.viewer_page_failed))) fail("Real I2P child page failed: " + page);
-                            final WebView view = child.findViewById(R.id.activity_web_view);
-                            return page.equals(child.getString(R.string.viewer_page_loaded)) && view.getProgress() == 100
-                                    && view.getTitle() != null && view.getTitle().contains("I2P");
-                        }), 120000, "Actual child explicitly loaded public I2P page");
+                        await(() -> I2pLifetimeDeviceTest.main(() -> loadedI2pPage(child)),
+                                120000, "Actual child explicitly loaded public I2P page");
                     } catch (Exception | AssertionError failure) {
                         // Preserve the original failure before finish/retirement changes its Call.
                         android.util.Log.i("P053ArchiveCalls", "child_failed_before_teardown:" + childCalls.freeze());
                         throw failure;
                     }
                     android.util.Log.i("P053ArchiveCalls", "child_loaded_original:" + childCalls.snapshot());
-                    assertTrue(childRequests.get() > 0); final int completedRequests = childRequests.get();
                     final byte[] identity = I2pLifetimeDeviceTest.boundedIdentity(key);
                     if (priorIdentity != null) assertArrayEquals(priorIdentity, identity);
-                    I2pLifetimeDeviceTest.main(() -> {
+                    final int requestsAtStop = I2pLifetimeDeviceTest.main(() -> {
                         final var confirmation = I2pBrowsingDeviceTest.stopDecision(child);
                         assertTrue(confirmation.findViewById(R.id.i2p_connection_confirm_stop).performClick());
-                        return null;
+                        // Admitted-request observations are delivered on this same UI thread.
+                        return childRequests.get();
                     });
+                    assertTrue("The explicit child Load admitted requests", requestsAtStop > 0);
                     await(() -> I2pLifetimeDeviceTest.main(() -> original.owner.snapshot().retirement == I2pGenerationOwner.Retirement.COMPLETE),
                             30000, "Original real child Stop retirement");
                     assertRetired(original, I2pGenerationOwner.Cause.STOP);
@@ -397,13 +395,13 @@ public final class I2pArchiveDeviceTest {
                     }), 15000, "Explicit local reconstruction without original source URI");
                     BoundedActivityAction.onActivity(parent, I2pArchiveDeviceTest::assertLocalParent);
                     assertArrayEquals(bytes, bounded(stage)); assertEquals(URL, document.index.links.get(0).url);
-                    assertEquals(0, parentRequests.get()); assertEquals(completedRequests, childRequests.get()); assertEquals(1, launches.get());
+                    assertEquals(0, parentRequests.get()); assertEquals(requestsAtStop, childRequests.get()); assertEquals(1, launches.get());
                     assertSame(original, I2pLifetimeDeviceTest.main(() -> I2pBrowsingDeviceTest.field(I2pController.get(), "active")));
                     assertRetired(original, I2pGenerationOwner.Cause.STOP);
                     assertEquals(torRunning, TorActivity.isServiceRunning(context, org.torproject.jni.TorService.class));
                     emit(new JSONObject().put("event", "actual_child_stop_local_recovery").put("bytes", bytes.length)
                             .put("launches", launches.get()).put("old_reader_released", releasedAtLaunch.get())
-                            .put("parent_requests", parentRequests.get()).put("child_requests", completedRequests).put("source_exists", source.exists()));
+                            .put("parent_requests", parentRequests.get()).put("child_requests", requestsAtStop).put("source_exists", source.exists()));
                 } finally {
                     final var child = childOwner.get();
                     if (child != null) I2pLifetimeDeviceTest.main(() -> { if (!child.isDestroyed()) child.finish(); return null; });
@@ -445,13 +443,40 @@ public final class I2pArchiveDeviceTest {
     }
     private static void openChildConfirmation(WebActivity activity) {
         assertTrue(activity.findViewById(R.id.archive_links).performClick());
-        final var list = linksDialog(activity); assertNotNull(list); assertEquals(1, list.getListView().getCount());
-        assertTrue(list.getListView().getAdapter().getItem(0).toString().contains(activity.getString(R.string.destination_eepsite)));
-        assertTrue(list.getListView().performItemClick(list.getListView().getChildAt(0), 0, list.getListView().getAdapter().getItemId(0)));
+        final var dialog = linksDialog(activity); assertNotNull(dialog);
+        final var list = findShownView(dialog.getWindow().getDecorView(), ListView.class);
+        assertNotNull(list); assertTrue(list.isShown()); assertEquals(1, list.getCount());
+        final var adapter = list.getAdapter();
+        assertTrue(adapter.getItem(0).toString().contains(activity.getString(R.string.destination_eepsite)));
+        assertTrue(list.performItemClick(adapter.getView(0, null, list), 0, adapter.getItemId(0)));
         final var confirmation = linksDialog(activity); assertNotNull(confirmation);
-        final String text = ((TextView) confirmation.findViewById(android.R.id.message)).getText().toString();
+        final var message = findShownView(confirmation.getWindow().getDecorView(), ViewerUrlTextView.class);
+        assertNotNull("The rendered consent owns the complete message", message);
+        final String text = message.getText().toString();
         assertEquals(activity.getString(R.string.archive_i2p_confirmation, URL, activity.getString(R.string.i2p_visit_start),
                 activity.getString(R.string.load_page)), text);
+    }
+
+    private static <T extends View> T findShownView(View view, Class<T> type) {
+        if (!view.isShown()) return null;
+        if (type.isInstance(view)) return type.cast(view);
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                final var found = findShownView(group.getChildAt(i), type);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static boolean loadedI2pPage(I2pVisitActivity activity) {
+        final TextView label = activity.findViewById(R.id.viewer_page_summary);
+        final String outcome = String.valueOf(label.getTag(R.id.viewer_page_summary));
+        if ("FAILED".equals(outcome)) fail("Actual I2P page failed: " + label.getText());
+        final WebView view = activity.findViewById(R.id.activity_web_view);
+        return "LOADED".equals(outcome)
+                && activity.getString(R.string.viewer_page_loaded).substring(2).contentEquals(label.getText())
+                && view != null && view.getProgress() == 100 && view.getTitle() != null && view.getTitle().contains("I2P");
     }
 
     private static byte[] acceptPublishedName(Context context) throws Exception {

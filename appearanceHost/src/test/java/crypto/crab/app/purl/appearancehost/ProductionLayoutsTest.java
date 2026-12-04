@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.appearancehost;
 
+import android.app.Application;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -17,16 +18,18 @@ import org.robolectric.annotation.GraphicsMode;
 import java.io.*;
 import java.lang.reflect.Field;
 import java.util.*;
+import crypto.crab.app.purl.R;
 import static org.junit.Assert.*;
 
 /** Actual production resources with synthetic text only. This does not execute feature controllers. */
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk=36)
+@Config(sdk=36, application=Application.class)
 public class ProductionLayoutsTest {
  private static final int[] THEMES={R.style.Theme_PUrl_Clear_Light,R.style.Theme_PUrl_Clear_Dark,
   R.style.Theme_PUrl_Zorro_Light,R.style.Theme_PUrl_Zorro_Dark};
  private static final String[] NAMES={"clear-light","clear-dark","zorro-parchment","zorro-midnight"};
+ private static final String OUTPUT=System.getProperty("purl.render.output","build/production-layout-renders");
  @Test public void everyProductionLayoutInflatesInEverySkinAndMode() throws Exception {
   RuntimeEnvironment.setQualifiers("en-w411dp-h891dp-port-notnight-xhdpi");
   int count=0;
@@ -42,7 +45,7 @@ public class ProductionLayoutsTest {
  /** Screens rendered per skin/mode. The base name is Clear; Zorro resolves e_&lt;name&gt; exactly like AppearanceActivity. */
  private static final String[] SCREENS=System.getProperty("purl.render.screens","visit_activity,address_book_activity,address_book_detail_activity,about_activity,guide_activity,sharing_servers_activity,private_library_activity,i2p_names_activity,i2p_visit_activity,bookmark_transfer_activity,webview_activity,address_book_dialog_remove,webview_save_dialog,webview_info_dialog,webview_console_dialog,route_sheet,info_layout").split(",");
  @Test public void actualScreensAcrossSkinsModesLocalesTextScalesAndWidths() throws Exception {
-  var output=new File(System.getProperty("purl.render.output"));assertTrue(output.isDirectory()||output.mkdirs());
+  var output=new File(OUTPUT);assertTrue(output.isDirectory()||output.mkdirs());
   // Complete comparable matrix: every locale x every skin/mode x phone, 200% text, genuine short 320x480 compact at 200%, wide landscape.
   String[] profiles={"phone","font200","compact320x480-font200","tablet"};
   int[][] sizes={{411,0},{411,0},{320,480},{900,600}};
@@ -124,14 +127,14 @@ public class ProductionLayoutsTest {
  private static void text(View root,int id,String value){var v=root.findViewById(id);if(v instanceof TextView t)t.setText(value);}
 
  /**
-  * Named, mutually consistent presentation states of the production viewer/I2P/names layouts and the real skin dialogs.
+  * Named, mutually consistent presentation states of the production viewer/I2P layouts and the real skin dialogs.
   * Identifiers, URLs, counts and mappings are synthetic; every warning/consent/notice body is the REAL localized resource.
   * No controller, native route, WebView content or network runs here: this checks composition only.
   */
  private static final String[] BOUND_STATES={"viewer@tor-ready","viewer@tor-connecting","viewer@tor-blocked","viewer@direct-loaded","viewer@details-open","viewer@inspect-open","viewer@js-choice","viewer@archive-snapshot",
-  "i2p@connecting","i2p@limit","i2p@ready","names@confirm-add","names@confirm-replace","names@confirm-delete","dialog@onion","dialog@archive-online","dialog@debug-prompt","dialog@save","dialog@console"};
- @Test public void boundViewerI2pNamesAndDecisionDialogStates() throws Exception {
-  var output=new File(System.getProperty("purl.render.output")+"-bound");assertTrue(output.isDirectory()||output.mkdirs());
+  "i2p@connecting","i2p@limit","i2p@ready","dialog@onion","dialog@archive-online","dialog@debug-prompt","dialog@save","dialog@console"};
+ @Test public void boundViewerI2pAndDecisionDialogStates() throws Exception {
+  var output=new File(OUTPUT+"-bound");assertTrue(output.isDirectory()||output.mkdirs());
   String[] profiles={"phone","font200","compact320x480-font200","tablet"};int[][] sizes={{411,891},{411,891},{320,480},{900,600}};
   int count=0;
   for(String locale:new String[]{"en","cs","es","ru"})for(int profile=0;profile<4;profile++){
@@ -145,7 +148,7 @@ public class ProductionLayoutsTest {
     try{
      if(state.startsWith("dialog@")) view=dialogView(activity,state.substring(7),w);
      else {
-      String base=state.startsWith("viewer")?"webview_activity":state.startsWith("i2p")?"i2p_visit_activity":"i2p_names_activity";
+      String base=state.startsWith("viewer")?"webview_activity":"i2p_visit_activity";
       int id=resolve(base,zorro);view=activity.getLayoutInflater().inflate(id,null,false);
       bind(state,view,profile);
      }
@@ -205,13 +208,7 @@ public class ProductionLayoutsTest {
    if(state.equals("i2p@limit")){show(root,R.id.i2p_visit_limit_panel);text(root,R.id.i2p_visit_notice,r.getString(R.string.i2p_visit_five_minutes));}
    root.findViewById(R.id.i2p_visit_start).setEnabled(false);root.findViewById(R.id.i2p_visit_cancel).setEnabled(!ready);root.findViewById(R.id.i2p_visit_load).setEnabled(ready);root.findViewById(R.id.i2p_visit_stop).setEnabled(true);root.findViewById(R.id.i2p_visit_check_stop).setEnabled(false);
   }
-  if(state.startsWith("names@")){
-   String mapping="synthetic.i2p -> synthetic-destination (synthetic)";
-   text(root,R.id.i2p_names_status,"Synthetic naming status");show(root,R.id.i2p_names_confirmation,R.id.i2p_names_confirm,R.id.i2p_names_cancel);
-   boolean add=state.endsWith("add"),replace=state.endsWith("replace");
-   String replacement="synthetic.i2p -> synthetic-replacement-destination (synthetic)";
-   text(root,R.id.i2p_names_confirmation,r.getString(R.string.i2p_names_confirmation,r.getString(add?R.string.i2p_names_add:replace?R.string.i2p_names_replace:R.string.i2p_names_delete),add?"(none)":mapping,add?mapping:replace?replacement:"(deleted)"));
-  }
+
  }
  /**
   * Real AlertDialog / skin dialog layouts with the real localized bodies; same builder arguments as the production Activities.

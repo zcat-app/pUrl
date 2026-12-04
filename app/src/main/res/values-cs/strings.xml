@@ -582,6 +582,7 @@
     <string name="viewer_route_quarantined">Nativní trasu se nepodařilo vymazat. Zůstává v karanténě; načítání je blokováno.</string>
     <string name="viewer_route_retirement_blocked">Ukončení nativní trasy není ověřeno. Načítání zůstává blokováno.</string>
     <string name="viewer_route_stale">Nativní trasa nebo transport Tor tohoto prohlížeče jsou zastaralé. Opakování připraví prázdný prohlížeč bez opakovaného odeslání.</string>
+    <string name="viewer_provider_start_failed">WebView se nespustil. V nastavení Androidu vynuťte ukončení pURL a znovu jej otevřete.</string>
     <string name="viewer_route_configuration_failed">Konfigurace nativní trasy selhala. Načítání zůstává blokováno.</string>
     <string name="viewer_route_broker_failed">Místní směrovací pracovník se nespustil. Načítání zůstává blokováno.</string>
     <string name="viewer_route_timeout">Příprava nativní trasy tohoto prohlížeče překročila časový limit. Stránka se neopakuje.</string>

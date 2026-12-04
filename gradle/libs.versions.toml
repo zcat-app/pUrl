@@ -1,35 +1,36 @@
 [versions]
-agp = "9.4.1"
+agp = "9.5.3"
 androidRequestInspectorWebview = "1.1.4"
 browser = "1.10.0"
-jtorctl = "0.4.5.7"
 junit = "4.13.2"
+robolectric = "4.18.1"
 junitVersion = "1.3.0"
 espressoCore = "3.7.0"
 appcompat = "1.8.0"
 material = "1.14.0"
 swiperefreshlayout = "1.2.0"
 constraintlayout = "2.2.2"
-okhttp = "5.5.0"
-dnsjava = "3.6.5"
+okhttp = "5.5.1"
+dnsjava = "3.7.1"
 realmGradlePlugin = "10.19.0"
 # Native readiness and controlled recovery comparison: docs/verification/P-007-tor-coverage.md.
-torAndroid = "0.4.9.17"
-webkit = "1.17.1"
-jsoup = "1.23.2"
+torAndroid = "0.4.9.17.1"
+webkit = "1.18.0"
+jsoup = "1.24.1"
 mime4j = "0.8.15"
 # Source-built scalar JPEG completeness validation inside the owned raster worker.
-jpegTurbo = "3.1.4.1"
+jpegTurbo = "3.2.1"
 
-geckoview = "157.0.20260924084938"
+geckoview = "161.0.20261118180411"
 
 desugar = "2.1.5"
-bouncycastle = "1.86"
+bouncycastle = "1.87"
 
-i2pVendored = "2.13.0-purl-bc213.1-wire2"
-asm = "9.9"
+i2pVendored = "2.14.1-purl-bc213.1-wire2"
+asm = "9.11.1"
 
 [libraries]
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version.ref = "swiperefreshlayout" }
 # Lightweight SHA3 for local v3 onion validation; no provider registration.
 bouncycastle = { module = "org.bouncycastle:bcprov-jdk15to18", version.ref = "bouncycastle" }
@@ -39,7 +40,6 @@ mime4j = { module = "org.apache.james:apache-mime4j-core", version.ref = "mime4j
 geckoview = { module = "org.mozilla.geckoview:geckoview", version.ref = "geckoview" }
 android-request-inspector-webview = { module = "com.github.acsbendi:Android-Request-Inspector-WebView", version.ref = "androidRequestInspectorWebview" }
 browser = { module = "androidx.browser:browser", version.ref = "browser" }
-jtorctl = { module = "info.guardianproject:jtorctl", version.ref = "jtorctl" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
 espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }

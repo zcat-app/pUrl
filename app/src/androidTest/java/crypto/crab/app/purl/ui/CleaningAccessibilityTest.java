@@ -346,7 +346,12 @@ public class CleaningAccessibilityTest {
                         touch(scenario, activity -> activity.findViewById(R.id.action_preview), false);
                         viewer.set((I2pVisitActivity) instrumentation.waitForMonitorWithTimeout(monitor, 5000));
                         assertNotNull("Cleaning opened the actual I2P viewer", viewer.get());
-                        await(() -> read(scenario, activity -> isResumed(viewer.get())), "Actual I2P viewer resumed");
+                        await(() -> read(scenario, activity -> {
+                            final var child = viewer.get();
+                            final View start = child.findViewById(R.id.i2p_visit_start);
+                            return isResumed(child) && start != null && start.isShown()
+                                    && child.findViewById(R.id.i2p_visit_load) != null;
+                        }), "Actual I2P viewer resumed and mounted its Start controls");
                         final var decision = read(scenario, activity -> {
                             final var child = viewer.get();
                             assertEquals(cleaned, child.getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW));

@@ -412,6 +412,9 @@ public final class P069VisitDeviceTest {
             readyField.setAccessible(true);
             consentField.setBoolean(activity, consent);
             readyField.setBoolean(activity, ready);
+            final var failure = WebActivity.class.getDeclaredField("nativeFormsFailure");
+            failure.setAccessible(true);
+            failure.setInt(activity, ready ? 0 : R.string.native_forms_connection_unavailable);
             callFixture(activity, WebActivity.class, "updateNativeFormsNotice");
         } catch (ReflectiveOperationException failure) {
             throw new AssertionError(failure);

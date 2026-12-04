@@ -341,7 +341,7 @@ public class PrivateLibraryDeviceTest {
                             final var kind=categories.get(exact.id());assertEquals(kind,LibrarySourceProjection.source(owner(a).sourceRows,displayed));
                             final var row=find(activeDialog(a).getWindow().getDecorView(),R.id.library_item,exact.id());
                             assertNotNull(row);
-                            final String label=visibleText(row);
+                            final String label=withoutWrappingMarkers(visibleText(row));
                             assertTrue(label.contains(a.getString(R.string.destination_offline_snapshot)));
                             assertTrue(label.contains(crypto.crab.app.purl.utils.DestinationLabels.savedSource(a,kind)));
                             assertFalse(label.contains(a.getString(R.string.destination_source_unavailable)));
@@ -397,15 +397,28 @@ public class PrivateLibraryDeviceTest {
                         importFixture(screen,"post");state(screen,PrivateLibrarySession.State.CHOICE);tap(screen,0,R.id.library_choose_post);state(screen,PrivateLibrarySession.State.SELECT);
                         assertEquals(0,(int)read(screen,a->owner(a).draft.count()));range(screen,0,0,5);tap(screen,0,R.id.library_prepare);state(screen,PrivateLibrarySession.State.POST);
                         assertEquals("Alpha",read(screen,a->owner(a).description.records().get(0).text()));
-                        final var warning=read(screen,a->a.getString(R.string.library_not_scanned));
-                        BoundedActivityAction.onActivity(screen,a->((RecyclerView)a.findViewById(R.id.library_rows)).scrollToPosition(0));
-                        await(()->read(screen,a->containsText(a.findViewById(R.id.library_rows),warning)),"Localized warning is present after returning to the preview header");
+                        row(screen,0,R.id.library_warning_row,null);
+                        final var card = androidx.test.espresso.matcher.ViewMatchers.withTagKey(
+                                R.id.library_warning_title, is(R.string.live_received_scan_title));
+                        onView(card).perform(click());
+                        final String expected = read(screen, a -> a.getString(R.string.library_warning_risk)
+                                + "\n\n" + a.getString(R.string.library_warning_selected_post));
+                        onView(withId(R.id.library_warning_message)).inRoot(isDialog()).check((view, missing) -> {
+                            if (missing != null) throw missing;
+                            assertEquals(expected, withoutWrappingMarkers(((TextView) view).getText().toString()));
+                        });
+                        onView(withId(R.id.library_warning_dismiss_action)).inRoot(isDialog()).perform(click());
+                        row(screen,0,R.id.library_retained_scan_status,null);
                         row(screen,0,R.id.library_keep,null);
                     } finally {cleanOwnDecision(screen);}
                 }
                 await(()->!hasOwner(),"Locale screen owner retired");
             }
         } finally {assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppLanguage(context,previous));}
+    }
+    private static String withoutWrappingMarkers(String value) {
+        return value.replace(String.valueOf(DisplayBreaks.ZWSP), "")
+                .replace(String.valueOf(DisplayBreaks.WJ), "").replace(DisplayBreaks.NBSP, ' ');
     }
     private static boolean containsText(View view,String text){
         if(view instanceof TextView label && text.contentEquals(label.getText()))return true;
@@ -466,6 +479,18 @@ public class PrivateLibraryDeviceTest {
                 final var controller=crypto.crab.app.purl.tor.TorController.get(context);final long generation=controller.snapshot().generation;
                 tap(screen,0,R.id.archive_links);onView(withId(android.R.id.text1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
                 assertNull(wire.get());
+                await(() -> read(screen, a -> {
+                    final var links = (ArchiveLinksController) field(a, "rawLinks");
+                    final var dialog = (androidx.appcompat.app.AlertDialog) field(links, "dialog");
+                    if (dialog == null) return false;
+                    final View scope = rawConsentScope(dialog);
+                    final View cancel = scope.findViewById(android.R.id.button2);
+                    if (cancel == null || cancel.getHeight() == 0) return false;
+                    final var target = new android.graphics.Rect(0, 0, cancel.getWidth(), cancel.getHeight());
+                    cancel.requestRectangleOnScreen(target, true);
+                    final var visible = new android.graphics.Rect();
+                    return cancel.getLocalVisibleRect(visible) && visible.contains(target);
+                }), "Raw Links Cancel can scroll fully into view");
                 onView(allOf(withId(android.R.id.button2),isDisplayed())).inRoot(isDialog()).perform(click());
                 if(read(screen,a->!LibraryViews.zorro(a)))onView(withId(R.id.library_raw_links_close)).perform(click());
                 assertNull(wire.get());assertTrue(page.hasRenderer());assertEquals(generation,controller.snapshot().generation);

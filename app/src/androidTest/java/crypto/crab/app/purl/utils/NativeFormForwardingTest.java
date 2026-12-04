@@ -650,7 +650,7 @@ public class NativeFormForwardingTest {
     }
 
     @Test public void unavailableTorBlocksNativePostAndRecoveryDoesNotReplay() throws Exception {
-        useOwnedTor();
+        useOwnedTor(TorFixtureController::withProductionTiming);
         try (final var scenario = launch("/form")) {
             approveConsent(scenario);
             final var oldClient = scenario.client();
@@ -702,6 +702,7 @@ public class NativeFormForwardingTest {
                 final View load = activity.findViewById(R.id.tor_load_page);
                 final WebView current = web(activity);
                 if (current == null || !load.isShown() || !load.isEnabled()) return false;
+                assertNull("Retry prepares an empty renderer and does not navigate", current.getUrl());
                 assertNotSame("Retry prepares a fresh renderer", oldView.get(), current);
                 currentOwnedLease(activity);
                 return true;

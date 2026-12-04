@@ -61,7 +61,7 @@ import okhttp3.ResponseBody;
 public class ArchiveCapabilityTest {
     private static final String TAG = "PurlArchiveResearch";
     private Context context;
-    private boolean oldTor, oldJs;
+    private boolean oldTor, oldJs, oldProtection;
     private Field clientField;
     private OkHttpClient oldClient;
     private final List<File> owned = new ArrayList<>();
@@ -71,6 +71,8 @@ public class ArchiveCapabilityTest {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         oldTor = SharedPreferencesUtils.isAppUseTor(context);
         oldJs = SharedPreferencesUtils.isAppUseJavascript(context);
+        oldProtection = SharedPreferencesUtils.isAppProtectScreenContent(context);
+        assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, false));
         SharedPreferencesUtils.setAppUseTor(context, false);
         SharedPreferencesUtils.setAppUseJavascript(context, false);
         clientField = TorUtils.class.getDeclaredField("httpClientNoTor");
@@ -101,10 +103,14 @@ public class ArchiveCapabilityTest {
     }
 
     @After public void tearDown() throws Exception {
-        if (clientField != null) clientField.set(null, oldClient);
-        SharedPreferencesUtils.setAppUseTor(context, oldTor);
-        SharedPreferencesUtils.setAppUseJavascript(context, oldJs);
-        for (File file : owned) Files.deleteIfExists(file.toPath());
+        try {
+            if (clientField != null) clientField.set(null, oldClient);
+            SharedPreferencesUtils.setAppUseTor(context, oldTor);
+            SharedPreferencesUtils.setAppUseJavascript(context, oldJs);
+            for (File file : owned) Files.deleteIfExists(file.toPath());
+        } finally {
+            assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, oldProtection));
+        }
     }
 
     @Test public void identicalBytesThroughFileAndContentImports() throws Exception {
@@ -250,7 +256,7 @@ public class ArchiveCapabilityTest {
             try (var scenario = launch(ArchiveResearchProvider.BASE + "/page");
                  var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
                 awaitLoaded(scenario, scripts ? "archive-probe-ran" : "archive-probe");
-                SystemClock.sleep(500);
+                if (scripts) awaitSourceImage(scenario);
                 log("LIVE", new JSONObject().put("scripts", scripts).put("greenPixels", greenPixels())
                         .put("settings", read(scenario, a -> settings(web(a)))).put("adapterCalls", adapterCalls.get()));
                 CountDownLatch done = new CountDownLatch(1);
@@ -274,8 +280,10 @@ public class ArchiveCapabilityTest {
                      var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
                     try (var probe = new Probe(scenario, reopenScripts, true)) {
                         probe.load(archive);
+                        final int green = greenPixels();
+                        if (scripts) assertTrue("The saved image is visible in the fresh reader", green > 100);
                         log("REOPEN", new JSONObject().put("savedScripts", scripts).put("reopenScripts", reopenScripts)
-                                .put("title", probe.title()).put("greenPixels", greenPixels())
+                                .put("title", probe.title()).put("greenPixels", green)
                                 .put("settings", probe.settings()).put("deniedHttpCallbacks", probe.denied.get()));
                     }
                 }

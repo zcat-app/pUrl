@@ -52,19 +52,23 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.ui.MainActivity;
+import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import okhttp3.Request;
 
-/** Isolated P-032 capability measurements. No production viewer/settings are changed. */
+/** Isolated P-032 capability measurements against synthetic documents. */
 @RunWith(AndroidJUnit4.class)
 public class ArchivePolicyProbeTest {
     private static final String TAG = "PurlArchivePolicy";
     private Context context;
     private ArchivePolicyFixture fixture;
+    private boolean oldProtection;
     private AccessibilityServiceInfo previousAccessibility;
     private final List<File> owned = new ArrayList<>();
 
     @Before public void before() throws Exception {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        oldProtection = SharedPreferencesUtils.isAppProtectScreenContent(context);
+        assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, false));
         var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         previousAccessibility = automation.getServiceInfo();
         var info = automation.getServiceInfo();
@@ -77,10 +81,14 @@ public class ArchivePolicyProbeTest {
     @After public void after() throws Exception {
         try { if (fixture != null) fixture.healthy(); }
         finally {
-            if (fixture != null) fixture.close();
-            for (File file : owned) Files.deleteIfExists(file.toPath());
-            if (previousAccessibility != null) InstrumentationRegistry.getInstrumentation().getUiAutomation()
-                    .setServiceInfo(previousAccessibility);
+            try {
+                if (fixture != null) fixture.close();
+                for (File file : owned) Files.deleteIfExists(file.toPath());
+                if (previousAccessibility != null) InstrumentationRegistry.getInstrumentation().getUiAutomation()
+                        .setServiceInfo(previousAccessibility);
+            } finally {
+                assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, oldProtection));
+            }
         }
     }
 

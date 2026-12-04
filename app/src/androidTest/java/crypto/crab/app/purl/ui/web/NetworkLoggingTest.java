@@ -35,6 +35,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
+import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
@@ -217,8 +218,10 @@ public class NetworkLoggingTest {
         final var ready = new AtomicBoolean();
         final var deadline = SystemClock.elapsedRealtime() + 15000;
         while (SystemClock.elapsedRealtime() < deadline) {
-            scenario.onActivity(activity -> ready.set(expected.equals(webView(activity).getTitle())
-                    && webView(activity).getProgress() == 100));
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final WebView view = webView(activity);
+                ready.set(view != null && expected.equals(view.getTitle()) && view.getProgress() == 100);
+            });
             if (ready.get()) { return; }
             SystemClock.sleep(50);
         }

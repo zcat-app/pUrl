@@ -1696,8 +1696,6 @@ public class WebActivity extends WebViewExportActivity {
         }
         if (isTorEnabled && torController.snapshot().state != TorController.State.READY) torController.retry();
         final var recovery = beginRouteRecovery(false);
-        // Existing runtime check is bounded/coalesced and never starts a replacement broker.
-        nativeFormsProxy.retryRetirement();
         continueRouteRecovery(recovery);
         updateTorPanel();
     }
@@ -1715,8 +1713,11 @@ public class WebActivity extends WebViewExportActivity {
         if (routeRecovery != recovery || !resumed || isImport || !entryAdmitted || !isSafeContext(context)) return;
         if (SystemClock.elapsedRealtime() >= recovery.deadline) { failRouteRecovery(recovery); return; }
         final var availability = nativeFormsProxy.availability();
-        if (recovery.directRetirement && availability == NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED
-                && nativeFormsProxy.retiringDirectRoute() && !recovery.checkedRetirement) {
+        if (availability == NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED
+                && !recovery.checkedRetirement
+                && (!recovery.directRetirement || nativeFormsProxy.retiringDirectRoute())) {
+            // Retry may arrive while the first stop receipt is still pending. Recheck that
+            // same owner once, when a check can actually run, before failing recovery.
             recovery.checkedRetirement = true;
             nativeFormsProxy.retryRetirement();
             return;
@@ -1789,7 +1790,8 @@ public class WebActivity extends WebViewExportActivity {
             final var redirectHandoffs = owner.handoffs;
             final var redirectCookieNotices = owner.cookies;
             webViewClient = new RequestInspectorWebViewClient(webView, requestMatcher,
-                    new RequestInspectorOptions(InspectorRequestCompat.SCRIPT)) {
+                    new RequestInspectorOptions(InspectorRequestCompat.script(
+                            androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)))) {
 
                 @Override
                 public void onSafeBrowsingHit(final WebView view, final WebResourceRequest request, final int threatType, final SafeBrowsingResponse callback) {

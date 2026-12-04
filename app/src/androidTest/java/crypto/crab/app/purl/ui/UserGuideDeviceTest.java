@@ -77,14 +77,20 @@ public final class UserGuideDeviceTest {
                     assertTrue(cell, instructions.contains(screen.getString(R.string.library_keep)));
                     assertTrue(cell, instructions.contains(screen.getString(R.string.library_delete_pending_short)));
                 }
-                View next = screen.findViewById(R.id.next);
-                next.requestRectangleOnScreen(new Rect(0, 0, next.getWidth(), next.getHeight()), true);
             });
-            if (page < firstInstructions.length) onView(withId(R.id.next)).perform(click());
+            if (page < firstInstructions.length) tap(scenario, R.id.next);
         }
-        onView(withId(R.id.back)).perform(click());
-        onView(withId(R.id.next)).perform(click());
-        onView(withId(R.id.next)).perform(click());
+        tap(scenario, R.id.back);
+        tap(scenario, R.id.next);
+        tap(scenario, R.id.next);
+    }
+
+    private static void tap(ActivityScenario<UserGuideActivity> scenario, int id) {
+        scenario.onActivity(screen -> {
+            final View button = screen.findViewById(id);
+            button.requestRectangleOnScreen(new Rect(0, 0, button.getWidth(), button.getHeight()), true);
+        });
+        onView(withId(id)).perform(click());
     }
 
     private static void assertLastLineReachable(TextView body, String cell) {

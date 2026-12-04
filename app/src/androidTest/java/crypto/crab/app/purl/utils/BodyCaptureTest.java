@@ -107,7 +107,8 @@ public class BodyCaptureTest {
         try (final var fixture = fixture()) {
             fixture.page(A, "/p026/frame/page", html("frame-ready", "<script>function frameSend(){var x=new XMLHttpRequest();"
                     + "x.open('POST','body');x.setRequestHeader('Content-Type','text/plain; charset=UTF-8');"
-                    + "x.onload=function(){document.title=x.status===200 && x.responseURL===new URL('body',location.href).href?'frame-complete':'frame-error';};x.send('frame=žluťoučký');}</script>"));
+                    + "x.onloadend=function(){window.frameOutcome=JSON.stringify([x.status,x.responseURL]);};"
+                    + "x.send('frame=žluťoučký');}</script>"));
             for (final boolean proxied : new boolean[]{false, true}) {
                 select(fixture, proxied);
                 try (final var scenario = launch(fixture)) {
@@ -138,12 +139,20 @@ public class BodyCaptureTest {
                         assertNoInternalHeaders(receipt);
                     }
                     final int frameBefore = fixture.receipts().size();
-                    evaluate(scenario, "var frame=document.createElement('iframe');frame.id='frame';frame.src='/p026/frame/page';document.body.appendChild(frame);");
-                    awaitTrue(scenario, "document.getElementById('frame').contentDocument.title==='frame-ready'");
+                    evaluate(scenario, "var frame=document.createElement('iframe');frame.id='frame';"
+                            + "frame.addEventListener('load',function(){frame.dataset.loaded='1';},{once:true});"
+                            + "frame.src='/p026/frame/page';document.body.appendChild(frame);");
+                    awaitTrue(scenario, "document.getElementById('frame').dataset.loaded==='1'");
+                    assertEquals("frame-ready", evaluateString(scenario,
+                            "document.getElementById('frame').contentDocument.title"));
                     assertEquals(fixture.url(A, "/p026/frame/page"),
                             evaluateString(scenario, "document.getElementById('frame').contentWindow.location.href"));
                     evaluate(scenario, "document.getElementById('frame').contentWindow.frameSend()");
-                    awaitTrue(scenario, "document.getElementById('frame').contentDocument.title==='frame-complete'");
+                    final String outcome = "document.getElementById('frame').contentWindow.frameOutcome";
+                    awaitTrue(scenario, "typeof " + outcome + "==='string'");
+                    final var frameResponse = new org.json.JSONArray(evaluateString(scenario, outcome));
+                    assertEquals("Frame status", 200, frameResponse.getInt(0));
+                    assertEquals("Frame response URL", fixture.url(A, "/p026/frame/body"), frameResponse.getString(1));
                     final var frameReceipts = since(fixture, frameBefore);
                     assertEquals("The frame and its XHR each fetch exactly once", 2, frameReceipts.size());
                     assertCaptured(frameReceipts.get(0), "/p026/frame/page", "GET", "");

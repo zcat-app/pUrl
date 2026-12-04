@@ -47,7 +47,8 @@ import okhttp3.ResponseBody;
 public class TorContainmentFallbackTest {
     private static final String URL = "https://purl.invalid/tor-page";
     private static final InetSocketAddress ENDPOINT = new InetSocketAddress("127.0.0.1", 19050);
-    private static final String HTML = "<!doctype html><html><head><title>tor-page</title></head><body>Tor page</body></html>";
+    private static final String HTML = "<!doctype html><html><head><title>tor-page</title>"
+            + "<link rel='icon' href='data:,'></head><body>Tor page</body></html>";
 
     private Context context;
     private boolean oldTor, oldJs;
@@ -58,6 +59,7 @@ public class TorContainmentFallbackTest {
     private WebView competingOwner;
     private final AtomicInteger requests = new AtomicInteger();
     private final AtomicInteger mainRequests = new AtomicInteger();
+    private final java.util.concurrent.ConcurrentLinkedQueue<String> observedRequests = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
     @Before public void setUp() {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -66,6 +68,7 @@ public class TorContainmentFallbackTest {
         SharedPreferencesUtils.setAppUseTor(context, true);
         SharedPreferencesUtils.setAppUseJavascript(context, false);
         final OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            observedRequests.add(chain.request().method() + " " + chain.request().url().encodedPath());
             requests.incrementAndGet();
             if ("GET".equals(chain.request().method()) && URL.equals(chain.request().url().toString())) mainRequests.incrementAndGet();
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
@@ -248,8 +251,12 @@ public class TorContainmentFallbackTest {
      * Resume, the load request and the pause run in one main-thread step, so the wait is deterministic.
      */
     @Test public void explicitLoadWaitingForTheRouteIsCancelledByPause() throws Exception {
-        try (final var scenario = launch()) {
-            await(scenario, activity -> "tor-page".equals(web(activity).getTitle()), "Initial Tor page");
+        try (final var scenario = launch(); final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            await(scenario, activity -> web(activity) != null && web(activity).getProgress() == 100
+                    && "tor-page".equals(web(activity).getTitle()) && mainRequests.get() == 1, "Initial Tor page");
+            assertEquals(java.util.List.of("GET /tor-page"), java.util.List.copyOf(observedRequests));
+            final var pendingLoad = WebActivity.class.getDeclaredField("explicitRouteWait");
+            pendingLoad.setAccessible(true);
             final int before = requests.get();
             scenario.moveToState(Lifecycle.State.CREATED);
             final var instrumentation = InstrumentationRegistry.getInstrumentation();
@@ -258,14 +265,79 @@ public class TorContainmentFallbackTest {
                 instrumentation.callActivityOnStart(activity);
                 instrumentation.callActivityOnResume(activity);
                 activity.restCalls(true); // explicit load; the lease grant is still queued
-                waited.set(activity.findViewById(R.id.tor_connection_panel).getVisibility() == View.VISIBLE);
-                instrumentation.callActivityOnPause(activity);
-                instrumentation.callActivityOnStop(activity);
+                try {
+                    waited.set(pendingLoad.getBoolean(activity));
+                    instrumentation.callActivityOnPause(activity);
+                    instrumentation.callActivityOnStop(activity);
+                    assertFalse("Pause clears the exact pending Load", pendingLoad.getBoolean(activity));
+                } catch (IllegalAccessException failure) {
+                    throw new AssertionError(failure);
+                }
             });
             assertTrue("The explicit load was waiting for the route", waited.get());
             SystemClock.sleep(1000);
             scenario.moveToState(Lifecycle.State.RESUMED);
             awaitExplicitLoadWithoutRequests(scenario, before);
+        }
+    }
+
+    @Test public void retryWhileBrokerRetiresRechecksLateStopReceiptWithoutReplay() throws Exception {
+        final var releaseFirstReceipt = new java.util.concurrent.CountDownLatch(1);
+        final var firstStopEntered = new java.util.concurrent.CountDownLatch(1);
+        final var attempts = new AtomicInteger();
+        final var factories = new AtomicInteger();
+        final var worker = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            onMain(() -> {
+                final var main = new NativeRouteRuntime.Main() {
+                    @Override public void assertMainThread() { backend.assertMainThread(); }
+                    @Override public void post(Runnable action) { backend.post(action); }
+                };
+                final var runtime = new NativeRouteRuntime(main, worker, (identity, current, closed) -> {
+                    final var broker = new NativeRouteBroker(true, current, NativeRouteConnector.tor(identity.upstream()), closed);
+                    if (factories.incrementAndGet() != 1) return broker;
+                    return new NativeRouteRuntime.Broker() {
+                        @Override public InetSocketAddress endpoint() { return broker.endpoint(); }
+                        @Override public void close() { broker.close(); }
+                        @Override public boolean awaitStopped(long timeoutMs) throws InterruptedException {
+                            if (attempts.incrementAndGet() != 1) return broker.awaitStopped(timeoutMs);
+                            firstStopEntered.countDown();
+                            if (!releaseFirstReceipt.await(8, java.util.concurrent.TimeUnit.SECONDS))
+                                throw new IllegalStateException("Timed out waiting for the actual Retry click");
+                            return false;
+                        }
+                    };
+                }, 250);
+                coordinator = new NativeFormProxyCoordinator(backend, null, runtime);
+                NativeFormProxyCoordinator.setInstanceForTests(coordinator);
+            });
+            try (final var scenario = launch(); final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+                await(scenario, a -> web(a) != null && web(a).getProgress() == 100
+                        && "tor-page".equals(web(a).getTitle()), "Original Tor page");
+                assertEquals(java.util.List.of("GET /tor-page"), java.util.List.copyOf(observedRequests));
+                tor.markUnavailable();
+                assertTrue("Original broker stop check is held", firstStopEntered.await(5, java.util.concurrent.TimeUnit.SECONDS));
+                tor.recover();
+                await(scenario, a -> !a.hasRendererForTests() && a.findViewById(R.id.tor_retry).isShown()
+                        && coordinator.availability() == NativeFormProxyCoordinator.Availability.RETIRING,
+                        "Retry offered while the exact stop receipt remains pending");
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    assertEquals(NativeFormProxyCoordinator.Availability.RETIRING, coordinator.availability());
+                    assertTrue(a.findViewById(R.id.tor_retry).performClick());
+                    assertEquals(1, factories.get());
+                    assertFalse(a.hasRendererForTests());
+                });
+                releaseFirstReceipt.countDown();
+                awaitExplicitLoadWithoutRequests(scenario, 1);
+                assertEquals("Only the retained broker is rechecked", 2, attempts.get());
+                assertEquals("A fresh owner follows verified retirement", 2, factories.get());
+            } finally {
+                releaseFirstReceipt.countDown();
+                awaitCoordinator(NativeFormProxyCoordinator.Availability.IDLE, "Fixture completed before shutdown");
+            }
+        } finally {
+            worker.shutdownNow();
+            assertTrue("Only this fixture's worker retires", worker.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS));
         }
     }
 
@@ -277,12 +349,13 @@ public class TorContainmentFallbackTest {
         await(scenario, activity -> activity.findViewById(R.id.tor_load_page).getVisibility() == View.VISIBLE,
                 "Explicit Load offered after route recovery");
         SystemClock.sleep(1000);
-        assertEquals("Route recovery alone must not load the page", before, requests.get());
+        assertEquals("Route recovery alone must not send requests: " + observedRequests, before, requests.get());
         final int beforeMain = mainRequests.get();
         BoundedActivityAction.onActivity(scenario, activity -> assertTrue(activity.findViewById(R.id.tor_load_page).performClick()));
         await(scenario, activity -> "tor-page".equals(web(activity).getTitle()) && mainRequests.get() == beforeMain + 1,
                 "Explicitly loaded Tor page");
         assertEquals("One explicit fresh destination GET", beforeMain + 1, mainRequests.get());
+        assertEquals("Only the new explicit Load sends a request: " + observedRequests, before + 1, requests.get());
     }
 
     private ActivityScenario<WebActivity> launch() {

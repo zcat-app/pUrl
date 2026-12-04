@@ -132,8 +132,16 @@ public class ViewerNetworkDisplayDeviceTest {
             onMain(() -> { backend.stall = false; backend.release(); });
             final long deadline = SystemClock.elapsedRealtime() + 10000;
             final var state = new AtomicReference<NativeFormProxyCoordinator.Availability>();
-            do { onMain(() -> state.set(coordinator.availability())); if (state.get() == NativeFormProxyCoordinator.Availability.IDLE) break;
-                SystemClock.sleep(20); } while (SystemClock.elapsedRealtime() < deadline);
+            final var checkedRetirement = new java.util.concurrent.atomic.AtomicBoolean();
+            do {
+                onMain(() -> {
+                    state.set(coordinator.availability());
+                    if (state.get() == NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED
+                            && checkedRetirement.compareAndSet(false, true)) coordinator.retryRetirement();
+                });
+                if (state.get() == NativeFormProxyCoordinator.Availability.IDLE) break;
+                SystemClock.sleep(20);
+            } while (SystemClock.elapsedRealtime() < deadline);
             assertEquals("Actual fixture worker/proxy retirement", NativeFormProxyCoordinator.Availability.IDLE, state.get());
         } finally {
             onMain(() -> NativeFormProxyCoordinator.setInstanceForTests(previous));

@@ -60,7 +60,7 @@ public class CleaningUndoTest {
                         toggle(activity, 0); assertReason(activity, 0, R.string.cleaning_reason_manual_drop, null);
                         toggle(activity, 0); assertReason(activity, 0, R.string.cleaning_reason_manual_keep, null);
                     });
-                    touchUndo();
+                    touchUndo(scenario);
                     BoundedActivityAction.onActivity(scenario, activity -> {
                         assertReason(activity, 0, R.string.cleaning_reason_manual_drop, null);
                         assertEquals("https://youtube.com/watch", output(activity));
@@ -72,7 +72,7 @@ public class CleaningUndoTest {
                         assertEquals(undo.getHeight(), visible.height());
                         assertTrue(undo.isFocusable()); assertTrue(undo.isClickable());
                     });
-                    touchUndo();
+                    touchUndo(scenario);
                     BoundedActivityAction.onActivity(scenario, activity -> {
                         assertReason(activity, 0, R.string.cleaning_reason_rule_keep, activity.getString(R.string.rule_name_youtube));
                         assertEquals("https://youtube.com/watch?v=%2f", output(activity));
@@ -97,7 +97,7 @@ public class CleaningUndoTest {
                 assertUnsupportedOutputNotice(activity, true);
                 assertEquals(1, owner(activity).historySize());
             });
-            touchUndo(); // Undo the active group itself, not just a closed predecessor.
+            touchUndo(scenario); // Undo the active group itself, not just a closed predecessor.
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertEquals("https://www.novinky.cz/p", output(activity));
                 assertEquals(View.GONE, activity.findViewById(R.id.cleaning_output_explanation).getVisibility());
@@ -110,7 +110,7 @@ public class CleaningUndoTest {
                 assertEquals(View.GONE, activity.findViewById(R.id.cleaning_output_explanation).getVisibility());
                 assertUnsupportedOutputNotice(activity, false);
             });
-            touchUndo();
+            touchUndo(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertEquals(draft, output(activity));
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.cleaning_output_explanation).getVisibility());
@@ -123,7 +123,7 @@ public class CleaningUndoTest {
                 activity.findViewById(R.id.action_refresh).performClick();
                 assertEquals("https://www.novinky.cz/p", output(activity));
             });
-            touchUndo();
+            touchUndo(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertEquals("https://www.novinky.cz/p#a=%2B", output(activity));
                 assertReason(activity, 4, R.string.cleaning_reason_manual_keep, null);
@@ -157,12 +157,12 @@ public class CleaningUndoTest {
                 activity.findViewById(R.id.entry_check).performClick();
                 assertEquals("Check/Clean closes the field step without adding history", 2, owner(activity).historySize());
             });
-            touchUndo();
+            touchUndo(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertEquals("https://example.org/?a=after_saved_draft", ((EditText) activity.findViewById(R.id.original_url)).getText().toString());
                 assertEquals("https://example.org/", output(activity));
             });
-            touchUndo();
+            touchUndo(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertEquals("", ((EditText) activity.findViewById(R.id.original_url)).getText().toString());
                 assertEquals("", output(activity)); assertFalse(activity.findViewById(R.id.action_undo).isEnabled());
@@ -240,7 +240,7 @@ public class CleaningUndoTest {
                 activity.findViewById(R.id.entry_check).performClick();   // reveals the result commands; no history change
                 assertEquals(1, owner(activity).historySize());
             });
-            touchUndo();
+            touchUndo(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertEquals("new", ((EditText) activity.findViewById(R.id.original_url)).getText().toString());
                 assertFalse(activity.findViewById(R.id.action_undo).isEnabled());
@@ -301,7 +301,24 @@ public class CleaningUndoTest {
         assertEquals("Disclosure adds no Undo step", historySize, owner(activity).historySize());
         assertEquals("Disclosure preserves bounded history payload", payload, owner(activity).historyPayload());
     }
-    private static void touchUndo() { onView(withId(R.id.action_undo)).perform(scrollTo(), click()); }
+    private static void touchUndo(ActivityScenario<PurlActivity> scenario) {
+        final long deadline = SystemClock.elapsedRealtime() + 3000;
+        do {
+            if (read(scenario, activity -> {
+                final View undo = activity.findViewById(R.id.action_undo);
+                final Rect target = new Rect(0, 0, undo.getWidth(), undo.getHeight());
+                if (target.isEmpty()) return false;
+                undo.requestRectangleOnScreen(target, true);
+                final Rect visible = new Rect();
+                return undo.getLocalVisibleRect(visible) && visible.contains(target);
+            })) {
+                onView(withId(R.id.action_undo)).perform(click());
+                return;
+            }
+            SystemClock.sleep(25);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        fail("The whole Undo target must be reachable before tapping it");
+    }
     private static CleaningSession owner(PurlActivity activity) {
         try { final Field f = PurlActivity.class.getDeclaredField("session"); f.setAccessible(true); return (CleaningSession) f.get(activity); }
         catch (ReflectiveOperationException error) { throw new AssertionError(error); }

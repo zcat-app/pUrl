@@ -79,7 +79,7 @@ public class ArchiveInterpretationTest {
                 inert + "<svg><base href='https://foreign.invalid/'/></svg><base href='https://active.invalid/'>",
                 inert + "<svg><template><foreignObject><base href='https://active.invalid/'>"
                         + "</foreignObject></template></svg><base href='https://later.invalid/'>"}) {
-            byte[] bytes = page("BASE", bases + "<a href='x' style='display:block;position:fixed;inset:0'>Open</a>")
+            byte[] bytes = page("BASE", bases + "<a href='x' style='display:block;position:fixed;top:0;right:0;bottom:0;left:0'>Open</a>")
                     .getBytes(StandardCharsets.UTF_8);
             try (var view = new Document(bytes, ".html")) {
                 assertEquals("BASE", view.title());
@@ -100,7 +100,7 @@ public class ArchiveInterpretationTest {
                         + "<base href='https://right.invalid/'>"
                     : "<noscript><base href='https://legitimate.invalid/'></noscript>"
                         + "<base href='https://right.invalid/'>";
-            byte[] bytes = page("NOSCRIPT", bases + "<a href='x' style='display:block;position:fixed;inset:0'>Open</a>")
+            byte[] bytes = page("NOSCRIPT", bases + "<a href='x' style='display:block;position:fixed;top:0;right:0;bottom:0;left:0'>Open</a>")
                     .getBytes(StandardCharsets.UTF_8);
             try (var view = new Document(bytes, ".html")) {
                 assertEquals("NOSCRIPT", view.title());
@@ -126,7 +126,7 @@ public class ArchiveInterpretationTest {
         for (String[] test : cases) {
             String html = "<!doctype html><html><head><meta charset='" + test[0]
                     + "'><title>ENCODING</title></head><body><a href='" + test[1]
-                    + "' style='display:block;position:fixed;inset:0'>Open</a></body></html>";
+                    + "' style='display:block;position:fixed;top:0;right:0;bottom:0;left:0'>Open</a></body></html>";
             String part = "Content-Type: text/html; charset=" + test[0] + "\r\nContent-Location: " + ORIGIN
                     + "\r\nContent-Transfer-Encoding: base64\r\n\r\n"
                     + java.util.Base64.getMimeEncoder(76, new byte[]{13, 10})
@@ -158,7 +158,7 @@ public class ArchiveInterpretationTest {
         };
         for (int i = 0; i < cases.length; i++) {
             byte[] bytes = archive(page("SCHEME", "<a href='" + cases[i][0]
-                    + "' style='display:block;position:fixed;inset:0'>Open</a>"), ORIGIN);
+                    + "' style='display:block;position:fixed;top:0;right:0;bottom:0;left:0'>Open</a>"), ORIGIN);
             try (var view = new Document(bytes, ".mht")) {
                 assertEquals("SCHEME", view.title());
                 String rendered = view.activateLink(); assertEquals(cases[i][1], rendered);

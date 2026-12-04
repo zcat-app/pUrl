@@ -102,27 +102,39 @@ public final class RedirectTimingHandoffDeviceTest {
                 assertTrue(SharedPreferencesUtils.setAppLanguage(target,languages[i]));
                 final int selected=i;
                 try(final ActivityScenario<crypto.crab.app.purl.i2p.I2pVisitActivity> scenario=ActivityScenario.launch(new Intent(target,crypto.crab.app.purl.i2p.I2pVisitActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW,"http://"+"a".repeat(52)+".b32.i2p/"));final var cleanup=BoundedActivityAction.finishBeforeClose(scenario)) {
+                    await(scenario, activity -> activity.findViewById(R.id.i2p_connection_privacy) != null,
+                            "I2P Details controls mounted");
                     BoundedActivityAction.onActivity(scenario,activity -> {
                         assertEquals(languages[selected],activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
                         assertTrue(activity.findViewById(R.id.viewer_network_details_toggle).performClick());
                     });
                     await(scenario,activity -> {
-                        final TextView text=activity.findViewById(R.id.viewer_route_details);
-                        final String shown=text.getText().toString();
+                        final Object sheets = field(activity.getClass(), activity, "sheets");
+                        final var dialog = (android.app.Dialog) field(sheets.getClass(), sheets, "dialog");
+                        if (dialog == null || !dialog.isShowing()) return false;
+                        final TextView text = dialog.findViewById(R.id.i2p_connection_facts_text);
+                        if (text == null) return false;
+                        final String shown = text.getText().toString();
                         assertTrue(shown,shown.contains(capabilities[selected])); assertTrue(shown,shown.contains(confirmation[selected]));
                         assertTrue(shown,shown.contains("16")); assertTrue(shown,shown.contains(activity.getString(R.string.i2p_visit_details_text)));
                         if(text.getLayout()==null || text.getHeight()==0)return false;
                         for(int line=0;line<text.getLayout().getLineCount();line++)assertEquals(0,text.getLayout().getEllipsisCount(line));
-                        text.requestRectangleOnScreen(new android.graphics.Rect(0,0,text.getWidth(),text.getHeight()),true);
-                        return text.isShown() && text.getGlobalVisibleRect(new android.graphics.Rect());
+                        final int line = text.getLayout().getLineForOffset(shown.indexOf(confirmation[selected]));
+                        final int padding = text.getTotalPaddingTop();
+                        final var targetLine = new Rect(0, padding + text.getLayout().getLineTop(line),
+                                text.getWidth(), padding + text.getLayout().getLineBottom(line));
+                        text.requestRectangleOnScreen(targetLine, true);
+                        final var visible = new Rect();
+                        return text.isShown() && text.getLocalVisibleRect(visible) && visible.contains(targetLine);
                     },"Current localized I2P archive capability Details");
                 }
             }
             android.util.Log.i("P053ReviewDetails","sdk="+android.os.Build.VERSION.SDK_INT+",abi="+android.os.Build.SUPPORTED_ABIS[0]+",is64Bit="+android.os.Process.is64Bit()+",page="+android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE)+",hardware="+android.os.Build.HARDWARE+",locales=en,cs,es,ru");
         } finally { assertTrue(SharedPreferencesUtils.setAppLanguage(target,old)); java.util.Locale.setDefault(locale); }
     }
-    private static Object field(Object owner,String name) {
-        try { final var f=WebActivity.class.getDeclaredField(name); f.setAccessible(true); return f.get(owner); }
+    private static Object field(Object owner,String name) { return field(WebActivity.class, owner, name); }
+    private static Object field(Class<?> type, Object owner, String name) {
+        try { final var f=type.getDeclaredField(name); f.setAccessible(true); return f.get(owner); }
         catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
     }
     private static RequestDebugger debugger(WebActivity a){return (RequestDebugger)field(a,"debugger");}

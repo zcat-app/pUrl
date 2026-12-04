@@ -125,7 +125,7 @@ public class ArchiveTransferDeviceTest {
             assertTrue("Original owned namespace remains under private cache", imported.getCanonicalFile().toPath().startsWith(context.getCacheDir().getCanonicalFile().toPath()));
             assertArrayEquals(ArchiveResearchProvider.bytes(true), Files.readAllBytes(imported.toPath()));
         }
-        assertFalse("Owned copy deleted after WebView destruction", imported.exists());
+        await(() -> !imported.exists(), "Exact owned copy removed after the renderer releases its reader");
     }
 
     @Test public void fileImportStagesSnapshotKeepsSourceAndDisablesSiblingScripts() throws Exception {

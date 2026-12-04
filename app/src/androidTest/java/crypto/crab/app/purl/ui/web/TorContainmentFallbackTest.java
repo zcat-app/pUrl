@@ -266,9 +266,15 @@ public class TorContainmentFallbackTest {
                 instrumentation.callActivityOnResume(activity);
                 activity.restCalls(true); // explicit load; the lease grant is still queued
                 try {
-                    waited.set(pendingLoad.getBoolean(activity));
-                    instrumentation.callActivityOnPause(activity);
-                    instrumentation.callActivityOnStop(activity);
+                    try {
+                        waited.set(pendingLoad.getBoolean(activity));
+                        final android.widget.TextView message = activity.findViewById(R.id.tor_connection_message);
+                        assertTrue("The pending Load shows its waiting message", message.isShown());
+                        assertEquals(activity.getString(R.string.tor_route_preparing), message.getText().toString());
+                    } finally {
+                        instrumentation.callActivityOnPause(activity);
+                        instrumentation.callActivityOnStop(activity);
+                    }
                     assertFalse("Pause clears the exact pending Load", pendingLoad.getBoolean(activity));
                 } catch (IllegalAccessException failure) {
                     throw new AssertionError(failure);

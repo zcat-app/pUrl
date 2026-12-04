@@ -1790,8 +1790,7 @@ public class WebActivity extends WebViewExportActivity {
             final var redirectHandoffs = owner.handoffs;
             final var redirectCookieNotices = owner.cookies;
             webViewClient = new RequestInspectorWebViewClient(webView, requestMatcher,
-                    new RequestInspectorOptions(InspectorRequestCompat.script(
-                            androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)))) {
+                    new RequestInspectorOptions(InspectorRequestCompat.SCRIPT)) {
 
                 @Override
                 public void onSafeBrowsingHit(final WebView view, final WebResourceRequest request, final int threatType, final SafeBrowsingResponse callback) {

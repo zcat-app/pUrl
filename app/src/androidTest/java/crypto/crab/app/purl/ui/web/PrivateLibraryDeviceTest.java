@@ -30,10 +30,13 @@ import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.action.ViewActions.replaceText;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.is;
@@ -400,7 +403,8 @@ public class PrivateLibraryDeviceTest {
                         row(screen,0,R.id.library_warning_row,null);
                         final var card = androidx.test.espresso.matcher.ViewMatchers.withTagKey(
                                 R.id.library_warning_title, is(R.string.live_received_scan_title));
-                        onView(card).perform(click());
+                        final String scanLabel = read(screen, a -> DisplayBreaks.text(a.getText(R.string.live_received_scan_title)));
+                        onView(card).check(matches(hasDescendant(allOf(withText(scanLabel), isDisplayed())))).perform(click());
                         final String expected = read(screen, a -> a.getString(R.string.library_warning_risk)
                                 + "\n\n" + a.getString(R.string.library_warning_selected_post));
                         onView(withId(R.id.library_warning_message)).inRoot(isDialog()).check((view, missing) -> {
@@ -409,6 +413,7 @@ public class PrivateLibraryDeviceTest {
                         });
                         onView(withId(R.id.library_warning_dismiss_action)).inRoot(isDialog()).perform(click());
                         row(screen,0,R.id.library_retained_scan_status,null);
+                        onView(withId(R.id.library_retained_scan_status)).check(matches(allOf(withText(scanLabel), isDisplayed())));
                         row(screen,0,R.id.library_keep,null);
                     } finally {cleanOwnDecision(screen);}
                 }

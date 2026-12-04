@@ -452,12 +452,13 @@ public class TorJavaScriptChoiceTest {
                     final boolean loadVisible = load.isShown() && load.isEnabled();
                     retryRequired.set(canRetry && retryVisible);
                     available.set(retryRequired.get() || webView(activity) != null && loadVisible);
+                    final Object recovery = field(activity, "routeRecovery");
                     final String state = pageDescription(activity) + " retry=" + retryVisible + " load=" + loadVisible
-                            + " resumed=" + field(activity, "resumed")
-                            + " recovering=" + (field(activity, "routeRecovery") != null)
+                            + " resumed=" + field(activity, "resumed") + " recovery=" + (recovery == null ? "none"
+                            : "deadline " + field(recovery, "deadline") + ", rechecked " + field(recovery, "checkedRetirement"))
                             + " routeProblem=" + field(activity, "displayedRouteProblem");
                     if (!state.equals(last.getAndSet(state))) {
-                        android.util.Log.i("P052ScriptChoiceOwner", phase + ": " + state);
+                        android.util.Log.i("P052ScriptChoiceOwner", phase + " elapsed=" + SystemClock.elapsedRealtime() + ": " + state);
                     }
                 });
                 return available.get();
@@ -875,8 +876,15 @@ public class TorJavaScriptChoiceTest {
     private static String coordinatorDescription(NativeFormProxyCoordinator value) {
         if (value == null) return "coordinator=none";
         final var source = field(value, "source");
+        final var runtime = field(value, "runtime");
+        final var token = field(runtime, "token");
+        final var broker = token == null ? null : field(token, "broker");
         final TorController captured = source == null ? null : (TorController) field(source, "controller");
         return "coordinator=" + Integer.toHexString(System.identityHashCode(value)) + " availability=" + value.availability()
+                + " proxyState=" + field(value, "state") + " proxyCleared=" + field(value, "proxyCleared")
+                + " members=" + ((IdentityHashMap<?, ?>) field(value, "members")).size()
+                + " broker=" + (broker == null ? "none" : Integer.toHexString(System.identityHashCode(broker)))
+                + "/" + field(runtime, "state") + "/" + field(runtime, "failure") + " inFlight=" + field(runtime, "inFlight")
                 + " inactive=" + inactive(value) + " sourceController=" + controllerDescription(captured);
     }
     private String pageDescription(WebActivity activity) {

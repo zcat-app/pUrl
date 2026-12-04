@@ -13,6 +13,8 @@ import android.view.InputDevice;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.webkit.WebViewFeature;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 import org.junit.After;
@@ -104,11 +106,13 @@ public class BodyCaptureTest {
     }
 
     @Test public void sequentialReuseAndBodylessRequestNeverReuseEarlierCaptureAndFrameRemainsIsolated() throws Exception {
+        final boolean canCaptureFrameBody = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
         try (final var fixture = fixture()) {
-            fixture.page(A, "/p026/frame/page", html("frame-ready", "<script>function frameSend(){var x=new XMLHttpRequest();"
-                    + "x.open('POST','body');x.setRequestHeader('Content-Type','text/plain; charset=UTF-8');"
-                    + "x.onloadend=function(){window.frameOutcome=JSON.stringify([x.status,x.responseURL]);};"
-                    + "x.send('frame=žluťoučký');}</script>"));
+            fixture.page(A, "/p026/frame/page", html("frame-ready",
+                    "<script>function frameSend(method,path,body){var x=new XMLHttpRequest();"
+                    + "x.open(method,path);if(body!==null)x.setRequestHeader('Content-Type','text/plain; charset=UTF-8');"
+                    + "x.onloadend=function(){window[path+'Outcome']=JSON.stringify([x.status,x.responseURL]);};"
+                    + "x.send(body);}</script>"));
             for (final boolean proxied : new boolean[]{false, true}) {
                 select(fixture, proxied);
                 try (final var scenario = launch(fixture)) {
@@ -147,16 +151,26 @@ public class BodyCaptureTest {
                             "document.getElementById('frame').contentDocument.title"));
                     assertEquals(fixture.url(A, "/p026/frame/page"),
                             evaluateString(scenario, "document.getElementById('frame').contentWindow.location.href"));
-                    evaluate(scenario, "document.getElementById('frame').contentWindow.frameSend()");
-                    final String outcome = "document.getElementById('frame').contentWindow.frameOutcome";
-                    awaitTrue(scenario, "typeof " + outcome + "==='string'");
-                    final var frameResponse = new org.json.JSONArray(evaluateString(scenario, outcome));
-                    assertEquals("Frame status", 200, frameResponse.getInt(0));
-                    assertEquals("Frame response URL", fixture.url(A, "/p026/frame/body"), frameResponse.getString(1));
+                    final String frame = "document.getElementById('frame').contentWindow";
+                    evaluate(scenario, frame + ".frameSend('GET','read',null)");
+                    awaitTrue(scenario, "typeof " + frame + ".readOutcome==='string'");
+                    final var frameGet = new JSONArray(evaluateString(scenario, frame + ".readOutcome"));
+                    assertEquals("Bodyless frame XHR works on either provider", 200, frameGet.getInt(0));
+                    assertEquals(fixture.url(A, "/p026/frame/read"), frameGet.getString(1));
+
+                    evaluate(scenario, frame + ".frameSend('POST','body','frame=žluťoučký')");
+                    awaitTrue(scenario, "typeof " + frame + ".bodyOutcome==='string'");
+                    final var framePost = new JSONArray(evaluateString(scenario, frame + ".bodyOutcome"));
+                    assertEquals("Frame POST requires document-start capture", canCaptureFrameBody ? 200 : 502,
+                            framePost.getInt(0));
+                    assertEquals(fixture.url(A, "/p026/frame/body"), framePost.getString(1));
                     final var frameReceipts = since(fixture, frameBefore);
-                    assertEquals("The frame and its XHR each fetch exactly once", 2, frameReceipts.size());
+                    assertEquals("An uncaptured POST sends no bytes to the upstream fixture",
+                            canCaptureFrameBody ? 3 : 2, frameReceipts.size());
                     assertCaptured(frameReceipts.get(0), "/p026/frame/page", "GET", "");
-                    assertCaptured(frameReceipts.get(1), "/p026/frame/body", "POST", "frame=žluťoučký");
+                    assertCaptured(frameReceipts.get(1), "/p026/frame/read", "GET", "");
+                    if (canCaptureFrameBody)
+                        assertCaptured(frameReceipts.get(2), "/p026/frame/body", "POST", "frame=žluťoučký");
                     for (final var receipt : frameReceipts) {
                         assertEquals(proxied, receipt.proxied);
                         assertNull(receipt.headers.get("content-language"));

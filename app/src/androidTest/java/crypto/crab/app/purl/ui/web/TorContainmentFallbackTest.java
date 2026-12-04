@@ -259,12 +259,28 @@ public class TorContainmentFallbackTest {
             try {
                 scenario.moveToState(Lifecycle.State.RESUMED);
                 BoundedActivityAction.onActivity(scenario, activity -> activity.restCalls(true));
-                await(scenario, activity -> {
-                    final TextView route = activity.findViewById(R.id.private_viewer_route_status);
-                    return route != null && route.isShown() && route.getGlobalVisibleRect(new android.graphics.Rect())
-                            && ViewerPresentation.plain(activity.getString(R.string.viewer_tor_preparing)).contentEquals(route.getText())
-                            && !backend.heldNotifications.isEmpty() && pendingLoad(pendingLoad, activity);
-                }, "The status strip visibly says Tor is preparing while the explicit Load and route grant are pending");
+                final var lastWaitingState = new AtomicReference<String>();
+                try {
+                    await(scenario, activity -> {
+                        final TextView message = activity.findViewById(R.id.tor_connection_message);
+                        final View cancel = activity.findViewById(R.id.viewer_cancel_loading);
+                        final TextView status = activity.findViewById(R.id.viewer_route_summary);
+                        final boolean waiting = pendingLoad(pendingLoad, activity);
+                        final String summary = "pending=" + waiting + " coordinator=" + coordinator.availability()
+                                + " held=" + backend.heldNotifications.size() + " route=" + status.getText()
+                                + " message=" + message.getText() + " messageShown=" + message.isShown()
+                                + " cancelShown=" + cancel.isShown();
+                        if (!summary.equals(lastWaitingState.getAndSet(summary)))
+                            android.util.Log.i("P028RouteWaiting", summary);
+                        if (!waiting || backend.heldNotifications.isEmpty() || !message.isShown()
+                                || !activity.getText(R.string.tor_route_preparing).toString().contentEquals(message.getText())
+                                || message.getHeight() == 0) return false;
+                        message.requestRectangleOnScreen(new android.graphics.Rect(0, 0, message.getWidth(), message.getHeight()), true);
+                        return message.getGlobalVisibleRect(new android.graphics.Rect());
+                    }, "The routing message is reachable while the explicit Load and route grant are pending");
+                } catch (AssertionError failure) {
+                    throw new AssertionError("Waiting presentation: " + lastWaitingState.get(), failure);
+                }
                 scenario.moveToState(Lifecycle.State.CREATED);
                 BoundedActivityAction.onActivity(scenario, activity ->
                         assertFalse("Pause clears the exact pending Load", pendingLoad(pendingLoad, activity)));

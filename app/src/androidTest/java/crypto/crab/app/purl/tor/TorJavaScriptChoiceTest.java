@@ -93,7 +93,7 @@ public class TorJavaScriptChoiceTest {
             previousCoordinator = coordinatorInstance(); // Read without creating/binding a controller source.
             android.util.Log.i("P052ScriptChoiceOwner", "beforeFixture " + coordinatorDescription(previousCoordinator));
         });
-        awaitInactive(previousCoordinator, "Previous coordinator retirement before fixture replacement");
+        awaitInactive(previousCoordinator, false, "Previous coordinator retirement before fixture replacement");
         preferencesChanged = true;
         SharedPreferencesUtils.setAppUseTor(context, true);
         SharedPreferencesUtils.setAppUseJavascript(context, true);
@@ -162,7 +162,7 @@ public class TorJavaScriptChoiceTest {
             if (coordinatorReplaced) {
                 // Recover the actual factory result if setup failed between construction and assignment.
                 if (ownedCoordinator == null) fixtureMain(() -> ownedCoordinator = coordinatorInstance());
-                awaitInactive(ownedCoordinator, "Owned actual proxy clear and broker retirement");
+                awaitInactive(ownedCoordinator, true, "Owned actual proxy clear and broker retirement");
                 for (final var scenario : ownedScenarios) assertEquals(Lifecycle.State.DESTROYED, scenario.getState());
                 fixtureMain(() -> {
                     assertTrue("Previous coordinator still detached", inactive(previousCoordinator));
@@ -171,7 +171,7 @@ public class TorJavaScriptChoiceTest {
                     swapCoordinator(ownedCoordinator, previousCoordinator);
                 });
             } else if (controllerInstalled || clientChanged || preferencesChanged) {
-                awaitInactive(previousCoordinator, "Partial setup must leave previous coordinator inactive");
+                awaitInactive(previousCoordinator, false, "Partial setup must leave previous coordinator inactive");
                 fixtureMain(() -> assertSame(previousCoordinator, coordinatorInstance()));
             }
             if (controllerInstalled) {
@@ -412,7 +412,7 @@ public class TorJavaScriptChoiceTest {
         }
 
         // Exercise the same provider and document after the exact Tor lease and proxy have retired.
-        awaitInactive(ownedCoordinator, "Tor route retired before the Direct positive control");
+        awaitInactive(ownedCoordinator, true, "Tor route retired before the Direct positive control");
         SharedPreferencesUtils.setAppUseTor(context, false);
         try (final var scenario = launch(AUTO_POST_URL);
              final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
@@ -846,13 +846,26 @@ public class TorJavaScriptChoiceTest {
                 && field(value, "runtimeToken") == null && "EMPTY".equals(field(runtime, "state").toString())
                 && Boolean.FALSE.equals(field(runtime, "inFlight")) && field(runtime, "token") == null;
     }
-    private static void awaitInactive(NativeFormProxyCoordinator value, String message) {
+    private static void awaitInactive(NativeFormProxyCoordinator value, boolean ownsCoordinator, String message) {
         if (value == null) return;
-        final var done = new AtomicBoolean(); final var state = new AtomicReference<String>();
+        final var done = new AtomicBoolean();
+        final var checked = new AtomicBoolean();
+        final var state = new AtomicReference<String>();
         final long deadline = SystemClock.elapsedRealtime() + 10000;
         while (SystemClock.elapsedRealtime() < deadline) {
-            fixtureMain(() -> { done.set(inactive(value)); state.set(coordinatorDescription(value)); },
-                    Math.min(5000, deadline - SystemClock.elapsedRealtime()));
+            fixtureMain(() -> {
+                done.set(inactive(value));
+                state.set(coordinatorDescription(value));
+                if (ownsCoordinator && value == coordinatorInstance()
+                        && value.availability() == NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED
+                        && Boolean.TRUE.equals(field(value, "proxyCleared"))
+                        && ((IdentityHashMap<?, ?>) field(value, "members")).isEmpty()
+                        && checked.compareAndSet(false, true)) {
+                    // A negative receipt requires an explicit check of this same fixture owner.
+                    android.util.Log.i("P052ScriptChoiceOwner", "Recheck after fixture close " + state.get());
+                    value.retryRetirement();
+                }
+            }, Math.min(5000, deadline - SystemClock.elapsedRealtime()));
             if (done.get()) return;
             SystemClock.sleep(25);
         }

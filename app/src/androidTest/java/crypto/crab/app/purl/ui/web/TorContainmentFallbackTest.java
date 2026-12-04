@@ -245,11 +245,7 @@ public class TorContainmentFallbackTest {
         throw new AssertionError(what + " did not happen within10000ms; state=" + actual.get());
     }
 
-    /**
-     * P-028 pre-review: an explicit load waiting for the route (here: right after resume, before the
-     * lease grant) is cancelled by a pause; a later resume loads nothing and offers explicit Load.
-     * Resume, the load request and the pause run in one main-thread step, so the wait is deterministic.
-     */
+    /** An explicit Load waiting for the route must clear on pause without replay after resume. */
     @Test public void explicitLoadWaitingForTheRouteIsCancelledByPause() throws Exception {
         try (final var scenario = launch(); final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             await(scenario, activity -> web(activity) != null && web(activity).getProgress() == 100
@@ -259,32 +255,30 @@ public class TorContainmentFallbackTest {
             pendingLoad.setAccessible(true);
             final int before = requests.get();
             scenario.moveToState(Lifecycle.State.CREATED);
-            final var instrumentation = InstrumentationRegistry.getInstrumentation();
-            final var waited = new AtomicReference<Boolean>(false);
-            scenario.onActivity(activity -> {
-                instrumentation.callActivityOnStart(activity);
-                instrumentation.callActivityOnResume(activity);
-                activity.restCalls(true); // explicit load; the lease grant is still queued
-                try {
-                    try {
-                        waited.set(pendingLoad.getBoolean(activity));
-                        final android.widget.TextView message = activity.findViewById(R.id.tor_connection_message);
-                        assertTrue("The pending Load shows its waiting message", message.isShown());
-                        assertEquals(activity.getString(R.string.tor_route_preparing), message.getText().toString());
-                    } finally {
-                        instrumentation.callActivityOnPause(activity);
-                        instrumentation.callActivityOnStop(activity);
-                    }
-                    assertFalse("Pause clears the exact pending Load", pendingLoad.getBoolean(activity));
-                } catch (IllegalAccessException failure) {
-                    throw new AssertionError(failure);
-                }
-            });
-            assertTrue("The explicit load was waiting for the route", waited.get());
-            SystemClock.sleep(1000);
+            onMain(() -> backend.holdNotifications = true);
+            try {
+                scenario.moveToState(Lifecycle.State.RESUMED);
+                BoundedActivityAction.onActivity(scenario, activity -> activity.restCalls(true));
+                await(scenario, activity -> {
+                    final TextView route = activity.findViewById(R.id.private_viewer_route_status);
+                    return route != null && route.isShown() && route.getGlobalVisibleRect(new android.graphics.Rect())
+                            && ViewerPresentation.plain(activity.getString(R.string.viewer_tor_preparing)).contentEquals(route.getText())
+                            && !backend.heldNotifications.isEmpty() && pendingLoad(pendingLoad, activity);
+                }, "The status strip visibly says Tor is preparing while the explicit Load and route grant are pending");
+                scenario.moveToState(Lifecycle.State.CREATED);
+                BoundedActivityAction.onActivity(scenario, activity ->
+                        assertFalse("Pause clears the exact pending Load", pendingLoad(pendingLoad, activity)));
+            } finally {
+                onMain(backend::releaseHeldNotifications);
+            }
             scenario.moveToState(Lifecycle.State.RESUMED);
             awaitExplicitLoadWithoutRequests(scenario, before);
         }
+    }
+
+    private static boolean pendingLoad(final java.lang.reflect.Field field, final WebActivity activity) {
+        try { return field.getBoolean(activity); }
+        catch (IllegalAccessException failure) { throw new AssertionError(failure); }
     }
 
     @Test public void retryWhileBrokerRetiresRechecksLateStopReceiptWithoutReplay() throws Exception {
@@ -402,6 +396,8 @@ public class TorContainmentFallbackTest {
         volatile boolean stall;
         private Runnable heldApply;
         private boolean unheld;
+        private boolean holdNotifications;
+        private final java.util.List<Runnable> heldNotifications = new java.util.ArrayList<>();
         final AtomicInteger applies = new AtomicInteger();
         @Override public void assertMainThread() {
             if (Looper.myLooper() != Looper.getMainLooper()) throw new IllegalStateException("main thread required");
@@ -412,7 +408,17 @@ public class TorContainmentFallbackTest {
             if (stall && !unheld) heldApply = completion; else main.post(completion);
         }
         @Override public void clear(final Runnable completion) { main.post(completion); }
-        @Override public void post(final Runnable notification) { main.post(notification); }
+        @Override public void post(final Runnable notification) {
+            main.post(() -> {
+                if (holdNotifications) heldNotifications.add(notification);
+                else notification.run();
+            });
+        }
+        void releaseHeldNotifications() {
+            holdNotifications = false;
+            for (final Runnable notification : heldNotifications) main.post(notification);
+            heldNotifications.clear();
+        }
         void completeHeldApply() {
             unheld = true;
             final var held = heldApply;

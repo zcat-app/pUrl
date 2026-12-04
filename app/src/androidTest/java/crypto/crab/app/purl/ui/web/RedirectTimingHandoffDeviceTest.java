@@ -108,30 +108,46 @@ public final class RedirectTimingHandoffDeviceTest {
                         assertEquals(languages[selected],activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
                         assertTrue(activity.findViewById(R.id.viewer_network_details_toggle).performClick());
                     });
-                    await(scenario,activity -> {
-                        final Object sheets = field(activity.getClass(), activity, "sheets");
-                        final var dialog = (android.app.Dialog) field(sheets.getClass(), sheets, "dialog");
+                    await(scenario, activity -> {
+                        final var dialog = i2pDetailsDialog(activity);
                         if (dialog == null || !dialog.isShowing()) return false;
                         final TextView text = dialog.findViewById(R.id.i2p_connection_facts_text);
-                        if (text == null) return false;
+                        return text != null && text.getLayout() != null && text.getHeight() > 0;
+                    }, "I2P Facts sheet text is laid out in " + languages[selected]);
+                    final var targetLines = new Rect();
+                    BoundedActivityAction.onActivity(scenario, activity -> {
+                        final TextView text = i2pDetailsDialog(activity).findViewById(R.id.i2p_connection_facts_text);
                         final String shown = text.getText().toString();
-                        assertTrue(shown,shown.contains(capabilities[selected])); assertTrue(shown,shown.contains(confirmation[selected]));
-                        assertTrue(shown,shown.contains("16")); assertTrue(shown,shown.contains(activity.getString(R.string.i2p_visit_details_text)));
-                        if(text.getLayout()==null || text.getHeight()==0)return false;
-                        for(int line=0;line<text.getLayout().getLineCount();line++)assertEquals(0,text.getLayout().getEllipsisCount(line));
-                        final int line = text.getLayout().getLineForOffset(shown.indexOf(confirmation[selected]));
+                        assertTrue(shown, shown.contains(capabilities[selected]));
+                        final int confirmationStart = shown.indexOf(confirmation[selected]);
+                        assertTrue(shown, confirmationStart >= 0);
+                        assertTrue(shown, shown.contains("16"));
+                        assertTrue(shown, shown.contains(activity.getString(R.string.i2p_visit_details_text)));
+                        final var layout = text.getLayout();
+                        for (int line = 0; line < layout.getLineCount(); line++) assertEquals(0, layout.getEllipsisCount(line));
+                        final int first = layout.getLineForOffset(confirmationStart);
+                        final int last = layout.getLineForOffset(confirmationStart + confirmation[selected].length() - 1);
                         final int padding = text.getTotalPaddingTop();
-                        final var targetLine = new Rect(0, padding + text.getLayout().getLineTop(line),
-                                text.getWidth(), padding + text.getLayout().getLineBottom(line));
-                        text.requestRectangleOnScreen(targetLine, true);
+                        targetLines.set(0, padding + layout.getLineTop(first), 1, padding + layout.getLineBottom(last));
+                        // The framework mutates the argument while walking ancestor coordinates.
+                        text.requestRectangleOnScreen(new Rect(targetLines), true);
+                    });
+                    await(scenario, activity -> {
+                        final TextView text = i2pDetailsDialog(activity).findViewById(R.id.i2p_connection_facts_text);
                         final var visible = new Rect();
-                        return text.isShown() && text.getLocalVisibleRect(visible) && visible.contains(targetLine);
-                    },"Current localized I2P archive capability Details");
+                        return text.isShown() && text.getLocalVisibleRect(visible)
+                                && visible.top <= targetLines.top && visible.bottom >= targetLines.bottom;
+                    }, "Current localized I2P archive capability can scroll into view in " + languages[selected]);
                 }
             }
             android.util.Log.i("P053ReviewDetails","sdk="+android.os.Build.VERSION.SDK_INT+",abi="+android.os.Build.SUPPORTED_ABIS[0]+",is64Bit="+android.os.Process.is64Bit()+",page="+android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE)+",hardware="+android.os.Build.HARDWARE+",locales=en,cs,es,ru");
         } finally { assertTrue(SharedPreferencesUtils.setAppLanguage(target,old)); java.util.Locale.setDefault(locale); }
     }
+    private static android.app.Dialog i2pDetailsDialog(crypto.crab.app.purl.i2p.I2pVisitActivity activity) {
+        final Object sheets = field(activity.getClass(), activity, "sheets");
+        return (android.app.Dialog) field(sheets.getClass(), sheets, "dialog");
+    }
+
     private static Object field(Object owner,String name) { return field(WebActivity.class, owner, name); }
     private static Object field(Class<?> type, Object owner, String name) {
         try { final var f=type.getDeclaredField(name); f.setAccessible(true); return f.get(owner); }

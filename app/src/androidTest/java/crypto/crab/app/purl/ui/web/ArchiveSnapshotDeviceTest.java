@@ -414,8 +414,18 @@ public class ArchiveSnapshotDeviceTest {
             assertEquals(0, fixture.connections.get());
             android.util.Log.i("PurlArchiveSnapshot", "LOCAL_SECTION url=" + read(archive, a -> web(a).getUrl()));
             tapPageControl("Send GET");SystemClock.sleep(350);assertEquals(0, fixture.connections.get());
-            // Explicit reimport restores the fixture if the provider displayed a refused navigation.
-            select(archive, Uri.fromFile(second));await(() -> "SECOND".equals(read(archive, a -> web(a).getTitle())), "Form fixture restored");settled(archive);
+            // The old renderer can still report SECOND while the asynchronous import is pending.
+            final var previous = read(archive, WebActivity::archiveSnapshotForTests);
+            assertNotNull(previous);
+            select(archive, Uri.fromFile(second));
+            await(() -> read(archive, a -> {
+                final var current = a.archiveSnapshotForTests();
+                final var page = web(a);
+                return current != null && current != previous && page != null
+                        && Uri.fromFile(current.file).toString().equals(page.getUrl())
+                        && "SECOND".equals(page.getTitle()) && page.getProgress() == 100;
+            }), "The reimported snapshot owns the displayed form document");
+            settled(archive);
             tapPageControl("Send POST");SystemClock.sleep(500);assertEquals(0, fixture.connections.get());
             android.util.Log.i("PurlArchiveSnapshot", "REFUSED_POST title=" + read(archive, a -> web(a).getTitle())
                     + " url=" + read(archive, a -> web(a).getUrl()));

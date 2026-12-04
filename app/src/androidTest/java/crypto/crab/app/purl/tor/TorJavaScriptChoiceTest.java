@@ -422,7 +422,7 @@ public class TorJavaScriptChoiceTest {
         }
     }
 
-    private static void prepareEmptyTorRoute(final ActivityScenario<WebActivity> scenario) {
+    private void prepareEmptyTorRoute(final ActivityScenario<WebActivity> scenario) {
         if (awaitEmptyTorRoute(scenario, true)) {
             activateVisibleControl(scenario, R.id.tor_retry);
             awaitEmptyTorRoute(scenario, false);
@@ -437,19 +437,34 @@ public class TorJavaScriptChoiceTest {
         });
     }
 
-    private static boolean awaitEmptyTorRoute(final ActivityScenario<WebActivity> scenario, final boolean canRetry) {
+    private boolean awaitEmptyTorRoute(final ActivityScenario<WebActivity> scenario, final boolean canRetry) {
         final var retryRequired = new AtomicBoolean();
         final var available = new AtomicBoolean();
-        await(canRetry ? "Recreated viewer offers explicit Tor Load or Retry"
-                : "Explicit Retry prepares an empty Tor route", () -> {
-            BoundedActivityAction.onActivity(scenario, activity -> {
-                final View retry = activity.findViewById(R.id.tor_retry);
-                final View load = activity.findViewById(R.id.tor_load_page);
-                retryRequired.set(canRetry && retry.isShown() && retry.isEnabled());
-                available.set(retryRequired.get() || webView(activity) != null && load.isShown() && load.isEnabled());
+        final var last = new AtomicReference<String>();
+        final String phase = canRetry ? "Recreated viewer offers explicit Tor Load or Retry"
+                : "Explicit Retry prepares an empty Tor route";
+        try {
+            await(phase, () -> {
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    final View retry = activity.findViewById(R.id.tor_retry);
+                    final View load = activity.findViewById(R.id.tor_load_page);
+                    final boolean retryVisible = retry.isShown() && retry.isEnabled();
+                    final boolean loadVisible = load.isShown() && load.isEnabled();
+                    retryRequired.set(canRetry && retryVisible);
+                    available.set(retryRequired.get() || webView(activity) != null && loadVisible);
+                    final String state = pageDescription(activity) + " retry=" + retryVisible + " load=" + loadVisible
+                            + " resumed=" + field(activity, "resumed")
+                            + " recovering=" + (field(activity, "routeRecovery") != null)
+                            + " routeProblem=" + field(activity, "displayedRouteProblem");
+                    if (!state.equals(last.getAndSet(state))) {
+                        android.util.Log.i("P052ScriptChoiceOwner", phase + ": " + state);
+                    }
+                });
+                return available.get();
             });
-            return available.get();
-        });
+        } catch (AssertionError failure) {
+            throw new AssertionError(phase + ": " + last.get(), failure);
+        }
         return retryRequired.get();
     }
 

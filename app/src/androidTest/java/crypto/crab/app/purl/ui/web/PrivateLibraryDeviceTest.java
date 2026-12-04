@@ -485,14 +485,20 @@ public class PrivateLibraryDeviceTest {
                     if (dialog == null) return false;
                     final View scope = rawConsentScope(dialog);
                     final View cancel = scope.findViewById(android.R.id.button2);
-                    if (cancel == null || cancel.getHeight() == 0) return false;
-                    final var target = new android.graphics.Rect(0, 0, cancel.getWidth(), cancel.getHeight());
-                    cancel.requestRectangleOnScreen(target, true);
                     final var visible = new android.graphics.Rect();
-                    return cancel.getLocalVisibleRect(visible) && visible.contains(target);
+                    if (cancel != null && cancel.isShown() && cancel.getHeight() > 0
+                            && cancel.getGlobalVisibleRect(visible)
+                            && visible.height() >= Math.round(cancel.getHeight() * .95f)) return true;
+                    if (scope instanceof android.widget.ListView rows && rows.canScrollVertically(1)) {
+                        // The Clear confirmation button is part of the list row, below the fold.
+                        rows.scrollListBy(Math.max(1, rows.getHeight() / 4));
+                    }
+                    return false;
                 }), "Raw Links Cancel can scroll fully into view");
                 onView(allOf(withId(android.R.id.button2),isDisplayed())).inRoot(isDialog()).perform(click());
-                if(read(screen,a->!LibraryViews.zorro(a)))onView(withId(R.id.library_raw_links_close)).perform(click());
+                if (read(screen, a -> !LibraryViews.zorro(a)))
+                    onView(withId(R.id.library_raw_links_close)).inRoot(isDialog()).perform(click());
+                awaitRawLinksClosed(screen);
                 assertNull(wire.get());assertTrue(page.hasRenderer());assertEquals(generation,controller.snapshot().generation);
                 // Changing the global setting cannot change the local session's frozen Direct choice.
                 assertTrue(crypto.crab.app.purl.utils.SharedPreferencesUtils.setAppUseTor(context,true));
@@ -618,8 +624,20 @@ public class PrivateLibraryDeviceTest {
             assertNotNull(action);
             assertTrue(action.performClick());
         });
-        if(!positive && read(screen,a->!LibraryViews.zorro(a)))onView(withId(R.id.library_raw_links_close)).perform(click());
+        if (!positive) {
+            if (read(screen, a -> !LibraryViews.zorro(a)))
+                onView(withId(R.id.library_raw_links_close)).inRoot(isDialog()).perform(click());
+            awaitRawLinksClosed(screen);
+        }
     }
+
+    private static void awaitRawLinksClosed(ActivityScenario<PrivateLibraryActivity> screen) throws Exception {
+        await(() -> read(screen, a -> {
+            final var links = (ArchiveLinksController) field(a, "rawLinks");
+            return a.hasWindowFocus() && field(links, "dialog") == null;
+        }), "Raw parent takes focus after the local dialog closes");
+    }
+
     private static View rawConsentScope(androidx.appcompat.app.AlertDialog dialog) {
         final View inline=dialog.findViewById(R.id.library_raw_links_list);
         return inline==null?dialog.getWindow().getDecorView():inline;

@@ -46,7 +46,7 @@ public class InspectorFormTest {
         clientField.setAccessible(true);
         final var previous = (OkHttpClient) clientField.get(null);
         try (final var fixture = new RedirectCookieFixture()) {
-            fixture.page(A, "/form", "<!doctype html><html><head><title>form-ready</title>"
+            fixture.page(A, "/form", "<!doctype html><html><head><title>form-initializing</title>"
                     + "<link rel='icon' href='data:,'></head><body>"
                     + "<form id='form' method='POST' action='/submitted'>"
                     + "<input name='value' value='fixture-post'>"
@@ -58,7 +58,7 @@ public class InspectorFormTest {
                     + "<button type='submit'>Submit</button></form>"
                     + "<script>window.formSubmitEvents=0;"
                     + "document.getElementById('form').addEventListener('submit',function(){"
-                    + "window.formSubmitEvents++;});</script></body></html>");
+                    + "window.formSubmitEvents++;});document.title='form-ready';</script></body></html>");
             fixture.page(A, "/submitted", "<!doctype html><html><head><title>form-complete</title>"
                     + "<link rel='icon' href='data:,'></head><body>Submitted</body></html>");
             SharedPreferencesUtils.setAppUseTor(context, false);

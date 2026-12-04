@@ -356,6 +356,8 @@ public class ViewerNetworkDisplayDeviceTest {
                 assertFalse(a.getResources().getResourceEntryName(id), a.findViewById(id).isShown());
             }
             assertFalse(a.findViewById(R.id.open_archive).isEnabled());
+            assertFalse("Terminal provider refusal disables the painted chooser",
+                    a.findViewById(R.id.archive_choose_visual).isEnabled());
             assertTrue(a.findViewById(R.id.back_arrow).isShown());
             if (mode.equals("archive")) assertArchiveRestartTitle(a);
             if (!mode.equals("archive")) {

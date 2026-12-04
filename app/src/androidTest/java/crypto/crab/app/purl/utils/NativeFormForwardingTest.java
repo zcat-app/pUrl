@@ -845,13 +845,19 @@ public class NativeFormForwardingTest {
             assertVisible(scenario, "native_forms_notice");
             scenario.scenario.recreate();
             assertNoDialog();
+            await(scenario, activity -> {
+                final WebView view = web(activity);
+                if (view == null) return false;
+                assertNull("Recreation must not restore the earlier page", view.getUrl());
+                final View load = activity.findViewById(R.id.tor_load_page);
+                return load.isShown() && load.isEnabled()
+                        && Boolean.TRUE.equals(readField(activity, "nativeFormsReady"));
+            }, "Recreation prepares an empty route and offers explicit Load");
             scenario.onActivity(activity -> {
-                assertNull("Recreation does not restore a renderer or replay its page", web(activity));
+                assertFalse("Healthy Direct retirement needs no Retry", activity.findViewById(R.id.tor_retry).isShown());
                 assertEquals(true, readField(activity, "nativeFormsConsent"));
             });
             assertEquals("Lifecycle must not replay the earlier page", before, fixture.receipts().size());
-            prepareEmptyRoute(scenario);
-            assertEquals("Retry prepares without replaying the earlier page", before, fixture.receipts().size());
             // Explicit app Load follows recreation; no direct WebView load bypasses app controls.
             scenario.onActivity(activity -> {
                 final View load = activity.findViewById(R.id.tor_load_page);

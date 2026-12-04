@@ -609,15 +609,19 @@ public final class ActualViewerSceneHostTest {
             assertCompactWarning(name, host, root, root.findViewById(R.id.tor_privacy_notice), scene.name().startsWith("I2P"));
         if (scene == Scene.PAGE_READY_DIRECT) assertHangingChecks(name, root);
         if (scene == Scene.ARCHIVE_EMPTY) {
-            // The import entry is ONE command (the original clickable region named by the whole instruction); the drawn button is only its face.
             // Findings are collected per frame (not thrown) so one run reports every failing cell.
             final View entry = root.findViewById(R.id.open_archive), face = root.findViewById(R.id.archive_choose_visual), pane = root.findViewById(R.id.viewer_page_pane);
-            firstFrame(name + ": the entry stays the single clickable command", entry.isClickable() && entry.isFocusable());
+            firstFrame(name + ": the viewport does not duplicate the choose command",
+                    !entry.isClickable() && !entry.hasOnClickListeners() && entry.getContentDescription() == null);
             final TextView faceLabel = face instanceof TextView own ? own : face.findViewById(R.id.archive_choose_label);
-            firstFrame(name + ": its drawn button is not a second command", !face.isClickable() && !face.isFocusable() && face.getImportantForAccessibility() == View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            firstFrame(name + ": the entry is named by the choose command and the full instruction",
-                    host.getString(R.string.archive_import_entry_description).equals(String.valueOf(entry.getContentDescription())));
-            firstFrame(name + ": the entry is a whole 48dp target", entry.getHeight() >= Math.round(48 * density));
+            firstFrame(name + ": the painted chooser owns the accessible command",
+                    face.isClickable() && face.isFocusable() && face.isImportantForAccessibility());
+            final CharSequence chooserName = face.getContentDescription() != null ? face.getContentDescription()
+                    : face instanceof TextView button ? button.getText() : null;
+            firstFrame(name + ": the choose command has the localized accessible name",
+                    chooserName != null && host.getString(R.string.archive_choose_file).contentEquals(chooserName));
+            final int target = Math.round(48 * density);
+            firstFrame(name + ": the painted chooser is a whole 48dp target", face.getWidth() >= target && face.getHeight() >= target);
             firstFrame(name + ": the entry is drawn inside the screen", entry.getWidth() > 0 && entry.getWidth() <= root.getWidth());
             // It sits in the page pane under the notices; its own scroller reaches whatever the pane cannot show (320x480 at 200%).
             final var scroll = (android.widget.ScrollView) entry;

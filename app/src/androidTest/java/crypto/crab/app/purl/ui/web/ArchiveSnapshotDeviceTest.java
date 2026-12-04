@@ -4,6 +4,8 @@ import static org.junit.Assert.*;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
+import static org.hamcrest.Matchers.anyOf;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 
@@ -136,6 +138,7 @@ public class ArchiveSnapshotDeviceTest {
              var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             select(scenario, Uri.fromFile(source));
             await(() -> "SNAPSHOT".equals(read(scenario, a -> web(a).getTitle())), "Snapshot rendered");
+            final WebView originalPage = read(scenario, ArchiveSnapshotDeviceTest::web);
             File stage = new File(Uri.parse(read(scenario, a -> web(a).getUrl())).getPath());
             assertTrue(stage.exists());
             assertFalse(read(scenario, a -> web(a).getSettings().getJavaScriptEnabled()));
@@ -181,7 +184,16 @@ public class ArchiveSnapshotDeviceTest {
                     await(close::isDestroyed, "Child destroyed"); }
             }
             assertTrue("Parent stage lives through the child", stage.exists());
-            assertEquals("SNAPSHOT", read(scenario, a -> web(a).getTitle()));
+            await(() -> read(scenario, a -> a.hasWindowFocus() && web(a) == originalPage
+                            && a.findViewById(R.id.archive_links).isShown()),
+                    "Same-route Back keeps the original offline page and its Links action");
+            BoundedActivityAction.onActivity(scenario, a -> {
+                assertFalse(a.findViewById(R.id.archive_recovery_panel).isShown());
+                assertEquals("SNAPSHOT", web(a).getTitle());
+                assertFalse(web(a).getSettings().getJavaScriptEnabled());
+                assertTrue(web(a).getSettings().getBlockNetworkLoads());
+            });
+            assertEquals(1, fixture.receipts().stream().filter(x -> x.equals("GET /chosen?q=1&q=2")).count());
         }
     }
 
@@ -359,7 +371,7 @@ public class ArchiveSnapshotDeviceTest {
             assertNotNull(child);WebActivity shown = child;
             await(() -> onMainRead(shown, a -> a.findViewById(R.id.tor_retry).getVisibility() == View.VISIBLE), "Conflict offers Retry");
             assertEquals(0, fixture.connections.get());
-            assertNull(onMainRead(shown, a -> web(a).getUrl()));
+            assertNull("A blocked child never owns a renderer", onMainRead(shown, ArchiveSnapshotDeviceTest::web));
             destroyOwner(owner);
             SystemClock.sleep(500);
             assertEquals("Lease release cannot replay", 0, fixture.connections.get());
@@ -423,17 +435,21 @@ public class ArchiveSnapshotDeviceTest {
                      var finish = BoundedActivityAction.finishBeforeClose(archive)) {
                     await(() -> read(archive, a -> a.getResources().getConfiguration().fontScale >= 1.99f), "Large font applied");
                     select(archive, Uri.fromFile(source));
-                    await(() -> "LANGUAGE".equals(read(archive, a -> web(a).getTitle())), "Localized snapshot rendered");settled(archive);
+                    await(() -> read(archive, a -> {
+                        final WebView view = web(a);
+                        return view != null && "LANGUAGE".equals(view.getTitle());
+                    }), "Localized snapshot rendered");
+                    settled(archive);
                     showLinks(archive, "touch");
                     onView(withId(android.R.id.text1)).inRoot(isDialog()).perform(click());
                     String expected = read(archive, a -> a.getString(R.string.archive_online_confirmation, fixture.url("/chosen?q=1&q=2#saved"),
                             a.getString(R.string.archive_route_direct)));
-                    String actual = read(archive, a -> ((TextView)linksDialog(a).findViewById(android.R.id.message)).getText().toString());
+                    String actual = read(archive, a -> confirmationMessage(linksDialog(a)).getText().toString());
                     assertEquals(expected, actual);
                     onView(withId(android.R.id.button1)).inRoot(isDialog()).check(androidx.test.espresso.assertion.ViewAssertions.matches(
                             androidx.test.espresso.matcher.ViewMatchers.isCompletelyDisplayed()));
                     try {
-                        onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(androidx.test.espresso.action.ViewActions.scrollTo())
+                        onView(withId(android.R.id.button2)).inRoot(isDialog())
                                 .check(androidx.test.espresso.assertion.ViewAssertions.matches(androidx.test.espresso.matcher.ViewMatchers.isCompletelyDisplayed()))
                                 .perform(click());
                     } catch (RuntimeException | AssertionError failure) { logScreen(); throw failure; }
@@ -476,13 +492,19 @@ public class ArchiveSnapshotDeviceTest {
     private static android.app.Instrumentation instrumentation() { return InstrumentationRegistry.getInstrumentation(); }
     private void selectOnlineDestination(ActivityScenario<WebActivity> scenario, String destination, String input) {
         var list = read(scenario, ArchiveSnapshotDeviceTest::linksDialog);
-        activate("Visit\n" + destination, input);
+        String kind = read(scenario, a -> crypto.crab.app.purl.utils.DestinationLabels.destination(a, destination));
+        activate(kind + "\nVisit\n" + destination, input, true);
         await(() -> read(scenario, a -> {
             var confirmation = linksDialog(a);
             if (confirmation == null || confirmation == list || !confirmation.isShowing()) return false;
-            TextView message = confirmation.findViewById(android.R.id.message);
+            TextView message = confirmationMessage(confirmation);
             return message != null && message.getText().toString().startsWith(destination + "\n");
         }), "Selection opens the destination confirmation");
+    }
+
+    private static TextView confirmationMessage(androidx.appcompat.app.AlertDialog dialog) {
+        final View custom = dialog.findViewById(androidx.appcompat.R.id.custom);
+        return custom == null ? null : custom.findViewById(android.R.id.message);
     }
     private void showLinks(ActivityScenario<WebActivity> scenario, String input) throws Exception {
         settled(scenario);
@@ -520,7 +542,13 @@ public class ArchiveSnapshotDeviceTest {
     }
 
     private void activate(String label, String input) {
-        if (input.equals("touch")) { onView(withText(label)).perform(click()); return; }
+        activate(label, input, false);
+    }
+    private void activate(String label, String input, boolean listRow) {
+        if (input.equals("touch")) {
+            onView(anyOf(withText(label), withContentDescription(label))).perform(click());
+            return;
+        }
         // A shown dialog can have local view focus before its input window is ready.
         await(() -> read(active, a -> {
             var dialog = linksDialog(a);
@@ -532,21 +560,22 @@ public class ArchiveSnapshotDeviceTest {
             if (input.equals("accessibility")) assertTrue(node.performAction(AccessibilityNodeInfo.ACTION_CLICK));
             else {
                 int count = 0;
-                while (!keyboardTarget(label, node) && count++ < 24)
+                while (!keyboardTarget(node, listRow) && count++ < 24)
                     InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_TAB);
-                assertTrue("Keyboard focus/selection: " + label, keyboardTarget(label, node));
+                assertTrue("Keyboard focus/selection: " + label, keyboardTarget(node, listRow));
                 InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER);
             }
         } finally { node.recycle(); }
     }
-    private boolean keyboardTarget(String label, AccessibilityNodeInfo node) {
-        if (label.startsWith("Visit\n")) {
+    private boolean keyboardTarget(AccessibilityNodeInfo node, boolean listRow) {
+        if (listRow) {
             return read(active, a -> {
                 var dialog = linksDialog(a);
-                // ListView owns keyboard focus; its selected row is the Enter target.
-                return dialog != null && dialog.getListView() != null && !dialog.getListView().isInTouchMode()
-                        && dialog.getListView().hasFocus()
-                        && dialog.getListView().getSelectedItemPosition() == 0;
+                final View row = dialog == null ? null : dialog.findViewById(android.R.id.text1);
+                // The themed dialog hosts its own list. Enter activates the selected row.
+                return row != null && row.getParent() instanceof android.widget.ListView list
+                        && !list.isInTouchMode() && list.hasFocus()
+                        && list.getSelectedItemPosition() == list.getPositionForView(row);
             });
         }
         return node.refresh() && node.isFocused();

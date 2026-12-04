@@ -38,9 +38,11 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.core.graphics.Insets;
+import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -419,12 +421,12 @@ public class WebActivity extends WebViewExportActivity {
     private boolean compactTorDock;
     private static final class RouteRecovery {
         final long deadline = SystemClock.elapsedRealtime() + 10_000;
-        final boolean initialDirect;
+        final boolean directRetirement;
         boolean checkedRetirement;
         NativeFormProxyCoordinator.Observation observation;
         Runnable timeout;
 
-        RouteRecovery(boolean initialDirect) { this.initialDirect = initialDirect; }
+        RouteRecovery(boolean directRetirement) { this.directRetirement = directRetirement; }
     }
     private int nativeFormsFailure;
     private long nativeFormsEpoch;
@@ -728,9 +730,16 @@ public class WebActivity extends WebViewExportActivity {
             loadingView.setVisibility(GONE);
 
             ViewerPresentation.showImportMode(findViewById(R.id.main)); // no Save, the import entry and snapshot panel (one shared owner)
-            findViewById(R.id.open_archive).setOnClickListener(v -> {
-                onImportArchive();
-            });
+            final View chooseArchive = findViewById(R.id.archive_choose_visual);
+            if (!(chooseArchive instanceof Button)) {
+                ViewCompat.setAccessibilityDelegate(chooseArchive, new AccessibilityDelegateCompat() {
+                    @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfoCompat info) {
+                        super.onInitializeAccessibilityNodeInfo(host, info);
+                        info.setClassName(Button.class.getName());
+                    }
+                });
+            }
+            chooseArchive.setOnClickListener(v -> onImportArchive());
         }
 
         if (!isImport) {
@@ -1569,7 +1578,9 @@ public class WebActivity extends WebViewExportActivity {
                 ? View.ACCESSIBILITY_LIVE_REGION_POLITE : View.ACCESSIBILITY_LIVE_REGION_NONE);
         setNetworkText(R.id.viewer_vpn_details, getString(vpn));
         if (networkDetails != null) networkDetails.showConnection(routeText, vpnResult);
-        if (torFormsRecovery()) {
+        // The themed Page blocked card already presents a Direct connection conflict.
+        if (torFormsRecovery() || (viewerRoute() == ViewerRoute.DIRECT && entryAdmitted
+                && nativeFormsFailure == R.string.viewer_route_conflict && !torRouteReady())) {
             ViewerPresentation.setVisible(findViewById(R.id.viewer_route_reason), false);
         }
         final var statusStrip = PrivateViewerStatusStrip.find(findViewById(R.id.main));
@@ -1691,8 +1702,8 @@ public class WebActivity extends WebViewExportActivity {
         updateTorPanel();
     }
 
-    private RouteRecovery beginRouteRecovery(boolean initialDirect) {
-        final var recovery = new RouteRecovery(initialDirect);
+    private RouteRecovery beginRouteRecovery(boolean directRetirement) {
+        final var recovery = new RouteRecovery(directRetirement);
         routeRecovery = recovery; nativeFormsFailure = 0; displayedRouteFailure = null; displayedRouteProblem = 0;
         recovery.observation = nativeFormsProxy.observeAvailability(() -> continueRouteRecovery(recovery));
         recovery.timeout = () -> failRouteRecovery(recovery);
@@ -1704,7 +1715,7 @@ public class WebActivity extends WebViewExportActivity {
         if (routeRecovery != recovery || !resumed || isImport || !entryAdmitted || !isSafeContext(context)) return;
         if (SystemClock.elapsedRealtime() >= recovery.deadline) { failRouteRecovery(recovery); return; }
         final var availability = nativeFormsProxy.availability();
-        if (recovery.initialDirect && availability == NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED
+        if (recovery.directRetirement && availability == NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED
                 && nativeFormsProxy.retiringDirectRoute() && !recovery.checkedRetirement) {
             recovery.checkedRetirement = true;
             nativeFormsProxy.retryRetirement();
@@ -1726,7 +1737,7 @@ public class WebActivity extends WebViewExportActivity {
     private void failRouteRecovery(RouteRecovery recovery) {
         if (routeRecovery != recovery) return;
         cancelRouteRecovery(); routeAttemptAllowed = false;
-        if (recovery.initialDirect) {
+        if (recovery.directRetirement) {
             cancelPendingTorNavigation();
             retireRenderer(renderer);
         }
@@ -2608,11 +2619,12 @@ public class WebActivity extends WebViewExportActivity {
             return;
         }
         if (nativeFormsFailure != 0 && !routeAttemptAllowed) return;
-        if (routeRecovery != null && routeRecovery.initialDirect) return;
-        // A fresh Direct open may arrive after the previous broker's first bounded stop
-        // observation. Keep its original navigation pending until that broker and proxy retire.
-        if (viewerRoute() == ViewerRoute.DIRECT && initialNavigationPending && !navigationAttempted
-                && !explicitRouteWait && initialNavigationAllowed() && nativeFormsProxy.retiringDirectRoute()) {
+        if (routeRecovery != null && routeRecovery.directRetirement) return;
+        // Fresh and restored Direct viewers can meet the previous broker while it retires.
+        // Recovery leaves the navigation decision intact, including a restored viewer's explicit Load.
+        final boolean newDirectNavigation = initialNavigationPending && !navigationAttempted && initialNavigationAllowed();
+        if (viewerRoute() == ViewerRoute.DIRECT && (newDirectNavigation || needsExplicitLoad)
+                && !explicitRouteWait && nativeFormsProxy.retiringDirectRoute()) {
             continueRouteRecovery(beginRouteRecovery(true));
             return;
         }
@@ -3984,8 +3996,10 @@ public class WebActivity extends WebViewExportActivity {
             if (operation.observation != null) operation.observation.close();
             if (operation.listener != null) torController.removeListener(operation.listener);
         }
-        if (isImport && archiveLinks != null && (message != 0 || operation != null))
-            archiveRecovery(message == 0 ? R.string.archive_recovery_not_shown : message);
+        if (isImport && archiveLinks != null && (message != 0 || operation != null)) {
+            final int visibleMessage = message == 0 && archiveSuspended ? R.string.archive_recovery_not_shown : message;
+            archiveRecovery(visibleMessage);
+        }
     }
     private void openArchiveLink(String destination, NativeRouteIdentity.Policy policy) {
         if (!resumed || archiveCommitted == null || pendingChild != null) return;

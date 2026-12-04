@@ -1,5 +1,8 @@
 package crypto.crab.app.purl.ui.web;
 
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.*;
 
 import android.app.Dialog;
@@ -7,6 +10,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -571,21 +575,53 @@ public class ViewerArchiveRetentionDeviceTest {
     }
 
     @Test public void canceledPausedAndRecreatedPendingChildNeverLaunchesOrSendsLate() throws Exception {
-        controlledTor(); SharedPreferencesUtils.setAppUseJavascript(context,false); WebActivity.deferChildLaunchForTests=true;
+        controlledTor();
+        SharedPreferencesUtils.setAppUseJavascript(context, false);
         var monitor=noChildMonitor();
         for(int cell=0;cell<3;cell++) {
-            ActivityScenario<WebActivity> parent=archiveWithOnionLink(); confirm(parent);
-            await(() -> read(parent,WebActivity::hasPendingArchiveChildForTests),"Current pending child");
-            if(cell==0) BoundedActivityAction.onActivity(parent,a -> assertTrue(a.findViewById(R.id.archive_pending_cancel).performClick()));
-            else if(cell==1) { parent.moveToState(androidx.lifecycle.Lifecycle.State.CREATED); parent.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED); }
-            else parent.recreate();
+            ActivityScenario<WebActivity> parent = archiveWithOnionLink();
+            ArchiveSnapshotSession.Snapshot snapshot = read(parent, WebActivity::archiveSnapshotForTests);
+            byte[] exact = Files.readAllBytes(snapshot.file.toPath());
+            WebActivity.deferChildLaunchForTests = true;
+            confirm(parent);
+            awaitPendingChild(parent);
+            assertFalse("Cross-route confirmation retires the snapshot renderer", read(parent, WebActivity::hasRendererForTests));
+            if (cell == 0) tapArchiveAction(parent, R.id.archive_pending_cancel);
+            else if (cell == 1) {
+                parent.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+                parent.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+            } else parent.recreate();
+            WebActivity.deferChildLaunchForTests = false;
             BoundedActivityAction.onActivity(parent,WebActivity::continueArchiveChildForTests);
-            SystemClock.sleep(350);
-            assertFalse(read(parent,WebActivity::hasPendingArchiveChildForTests));
+            assertSuspendedSnapshotAndDisplay(parent, snapshot, exact, cell == 0
+                    ? R.string.archive_child_cancelled : R.string.archive_recovery_not_shown);
             assertEquals("Stale/canceled operation cannot send cell="+cell,0,childRequests.get());
             assertEquals("No delayed actual child launch cell="+cell,0,monitor.getHits());
             closeScenario(parent);
         }
+    }
+
+    @Test public void sameRoutePauseClearsPendingChildAndKeepsSnapshotVisible() throws Exception {
+        controlledTor();
+        SharedPreferencesUtils.setAppUseJavascript(context, false);
+        ActivityScenario<WebActivity> parent = archiveWithOnionLink(true);
+        ArchiveSnapshotSession.Snapshot snapshot = read(parent, WebActivity::archiveSnapshotForTests);
+        byte[] exact = Files.readAllBytes(snapshot.file.toPath());
+        WebView original = read(parent, ViewerArchiveRetentionDeviceTest::web);
+        var monitor = noChildMonitor();
+        WebActivity.deferChildLaunchForTests = true;
+        confirm(parent);
+        awaitPendingChild(parent);
+        assertSame("Same-route preparation keeps the original reader", original, read(parent, ViewerArchiveRetentionDeviceTest::web));
+
+        parent.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+        parent.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+        WebActivity.deferChildLaunchForTests = false;
+        BoundedActivityAction.onActivity(parent, WebActivity::continueArchiveChildForTests);
+        assertVisibleLocalSnapshot(parent, snapshot, exact);
+        assertSame("Clearing the pending child keeps the actual snapshot renderer", original, read(parent, ViewerArchiveRetentionDeviceTest::web));
+        assertEquals(0, monitor.getHits());
+        assertEquals(0, childRequests.get());
     }
 
     @Test public void pendingChildCannotUseSamePortGenerationWithReplacedExactClient() throws Exception {
@@ -620,13 +656,65 @@ public class ViewerArchiveRetentionDeviceTest {
         await(() -> attempts.get()==1,"Actual launch boundary reached after suspension");
         WebActivity.beforeArchiveChildLaunchForTests=null;
         assertEquals(Boolean.TRUE,absentRenderer.get());
-        assertFalse(read(parent,WebActivity::hasPendingArchiveChildForTests));
-        assertEquals(0,monitor.getHits()); assertEquals(0,childRequests.get());
-        assertSame(accepted,read(parent,WebActivity::archiveSnapshotForTests));
         BoundedActivityAction.onActivity(parent,WebActivity::continueArchiveChildForTests);
-        BoundedActivityAction.onActivity(parent,a -> assertTrue(a.findViewById(R.id.archive_display_snapshot).performClick()));
-        title(parent,"LOCAL_A"); assertArrayEquals(exact,Files.readAllBytes(accepted.file.toPath()));
-        assertSnapshotSettings(parent); assertEquals(1,attempts.get()); assertEquals(0,childRequests.get());
+        assertSuspendedSnapshotAndDisplay(parent, accepted, exact, R.string.archive_child_cancelled);
+        assertEquals(0, monitor.getHits());
+        assertEquals(1, attempts.get());
+        assertEquals(0, childRequests.get());
+    }
+
+    private void awaitPendingChild(ActivityScenario<WebActivity> parent) {
+        await(() -> read(parent, a -> a.hasPendingArchiveChildForTests()
+                && a.findViewById(R.id.archive_pending_cancel).isShown()
+                && archiveRecoveryTextShown(a, R.string.archive_child_preparing)), "Visible pending child preparation");
+    }
+
+    private void assertSuspendedSnapshotAndDisplay(ActivityScenario<WebActivity> parent,
+                                                   ArchiveSnapshotSession.Snapshot snapshot, byte[] exact,
+                                                   int message) throws Exception {
+        await(() -> read(parent, a -> archiveRecoveryTextShown(a, message)), "Visible local recovery after child cancellation");
+        BoundedActivityAction.onActivity(parent, a -> {
+            assertFalse("No pending child remains", a.hasPendingArchiveChildForTests());
+            assertFalse("Pending Cancel is retired", a.findViewById(R.id.archive_pending_cancel).isShown());
+            assertFalse("The suspended page stays off until explicit Display", a.hasRendererForTests());
+            assertSame(snapshot, a.archiveSnapshotForTests());
+        });
+        tapArchiveAction(parent, R.id.archive_display_snapshot);
+        assertVisibleLocalSnapshot(parent, snapshot, exact);
+    }
+
+    private void assertVisibleLocalSnapshot(ActivityScenario<WebActivity> parent,
+                                            ArchiveSnapshotSession.Snapshot snapshot, byte[] exact) throws Exception {
+        title(parent, "LOCAL_A");
+        BoundedActivityAction.onActivity(parent, a -> {
+            assertTrue("The retained snapshot is shown", web(a).isShown());
+            assertTrue("The retained Links action is shown", a.findViewById(R.id.archive_links).isShown());
+            assertFalse("Preparing and recovery notices are cleared", a.findViewById(R.id.archive_recovery_panel).isShown());
+            assertFalse(a.findViewById(R.id.archive_pending_cancel).isShown());
+            assertFalse(a.findViewById(R.id.archive_display_snapshot).isShown());
+            assertFalse("No pending child remains", a.hasPendingArchiveChildForTests());
+            assertSame(snapshot, a.archiveSnapshotForTests());
+        });
+        assertArrayEquals(exact, Files.readAllBytes(snapshot.file.toPath()));
+        assertSnapshotSettings(parent);
+    }
+
+    private static boolean archiveRecoveryTextShown(WebActivity activity, int message) {
+        final TextView status = activity.findViewById(R.id.archive_recovery_status);
+        return status.isShown() && activity.getString(message).contentEquals(status.getText());
+    }
+
+    private void tapArchiveAction(ActivityScenario<WebActivity> parent, int actionId) {
+        await(() -> read(parent, a -> {
+            final View action = a.findViewById(actionId);
+            if (!action.isShown() || !action.isEnabled() || !action.isClickable()
+                    || action.getWidth() == 0 || action.getHeight() == 0) return false;
+            final var bounds = new Rect(0, 0, action.getWidth(), action.getHeight());
+            action.requestRectangleOnScreen(new Rect(bounds), true);
+            final var visible = new Rect();
+            return action.getLocalVisibleRect(visible) && visible.contains(bounds);
+        }), "Entire archive action is reachable: " + context.getResources().getResourceEntryName(actionId));
+        onView(withId(actionId)).perform(click());
     }
 
     private android.app.Instrumentation.ActivityMonitor noChildMonitor() { var monitor=InstrumentationRegistry.getInstrumentation().addMonitor(ArchiveOnlineActivity.class.getName(),null,false); monitors.add(monitor); return monitor; }
@@ -651,7 +739,11 @@ public class ViewerArchiveRetentionDeviceTest {
                 }).build());
     }
     private ActivityScenario<WebActivity> archiveWithOnionLink() throws Exception {
-        SharedPreferencesUtils.setAppUseTor(context,false); ActivityScenario<WebActivity> parent=launch();
+        return archiveWithOnionLink(false);
+    }
+    private ActivityScenario<WebActivity> archiveWithOnionLink(boolean torParent) throws Exception {
+        SharedPreferencesUtils.setAppUseTor(context, torParent);
+        ActivityScenario<WebActivity> parent=launch();
         select(parent,Uri.fromFile(file("<html><title>LOCAL_A</title><a href='"+ONION+"'>Live onion</a></html>")));
         title(parent,"LOCAL_A"); return parent;
     }

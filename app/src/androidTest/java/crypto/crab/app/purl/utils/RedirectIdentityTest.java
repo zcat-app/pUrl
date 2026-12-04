@@ -173,7 +173,7 @@ public class RedirectIdentityTest {
                     BoundedActivityAction.onActivity(scenario, activity -> {
                         final String page = ((TextView) activity.findViewById(R.id.viewer_page_summary)).getText().toString();
                         assertTrue("Owned redirect reason remains visible: " + page, page.contains(refusal));
-                        assertTrue(page.startsWith(activity.getString(R.string.viewer_page_failed)));
+                        assertTrue(page.startsWith(pageStatusText(activity, R.string.viewer_page_failed)));
                         assertFalse("Synthetic refusal is not destination HTTP", page.contains(activity.getString(R.string.viewer_page_http_error, 502)));
                     });
                     assertEquals("Reserved self-revisit and delayed finish never refetch; " + fixture.receipts(),
@@ -224,7 +224,7 @@ public class RedirectIdentityTest {
                 do {
                     BoundedActivityAction.onActivity(scenario, activity -> {
                         final String page = ((TextView) activity.findViewById(R.id.viewer_page_summary)).getText().toString();
-                        assertTrue("Current main refusal is compact: " + page, page.startsWith(activity.getString(R.string.viewer_page_failed)));
+                        assertTrue("Current main refusal is compact: " + page, page.startsWith(pageStatusText(activity, R.string.viewer_page_failed)));
                         assertTrue("Owned refusal reason remains: " + page, page.contains(refusal));
                         assertFalse("No invented destination HTTP502", page.contains(activity.getString(R.string.viewer_page_http_error, 502)));
                     });
@@ -236,13 +236,18 @@ public class RedirectIdentityTest {
         }
     }
 
+    private static String pageStatusText(WebActivity activity, int status) {
+        // Localized resources prefix a glyph that the status strip draws separately.
+        return activity.getString(status).substring(2);
+    }
+
     private static void awaitPageSummary(ActivityScenario<WebActivity> scenario, int prefix) {
         final var actual = new AtomicReference<String>(); final var expected = new AtomicReference<String>();
         final long deadline = SystemClock.elapsedRealtime() + 10000;
         do {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 actual.set(((TextView) activity.findViewById(R.id.viewer_page_summary)).getText().toString());
-                expected.set(activity.getString(prefix));
+                expected.set(pageStatusText(activity, prefix));
             });
             if (actual.get().startsWith(expected.get())) return;
             SystemClock.sleep(25);

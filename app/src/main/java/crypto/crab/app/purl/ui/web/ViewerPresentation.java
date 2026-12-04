@@ -213,6 +213,7 @@ public final class ViewerPresentation {
             header.setContentDescription(null);
         }
         root.findViewById(R.id.open_archive).setEnabled(false);
+        root.findViewById(R.id.archive_choose_visual).setEnabled(false);
         final View close = root.findViewById(R.id.viewer_close);
         close.setFocusable(true);
         setVisible(close, true);

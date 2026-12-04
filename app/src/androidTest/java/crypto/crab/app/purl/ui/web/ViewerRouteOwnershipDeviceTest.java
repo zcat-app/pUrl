@@ -281,6 +281,8 @@ public class ViewerRouteOwnershipDeviceTest {
         assertTrue("Real selected SOCKS client reached local origin", socks.connects.get() >= 2);
         int before = origin.receipts().size();
         ActivityScenario<WebActivity> conflict = launchRejectedCandidate(first,second,false);
+        BoundedActivityAction.onActivity(conflict, activity ->
+                assertFalse("The blocked card owns the visible reason", activity.findViewById(R.id.viewer_route_reason).isShown()));
         assertEquals(before, origin.receipts().size());
         assertCohort(first, second, NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION);
         closeScenario(conflict);
@@ -562,6 +564,35 @@ public class ViewerRouteOwnershipDeviceTest {
             assertEquals(2,recoveryFactories.get()); assertEquals("Recovery sends no request",1,count("/one"));
             BoundedActivityAction.onActivity(viewer,a -> a.findViewById(R.id.tor_load_page).performClick()); rendered(viewer,"one"); assertEquals(2,count("/one"));
         } finally { release.countDown(); socket.close(); }
+    }
+
+    @Test public void recreatedDirectWaitsForItsRetiringBrokerAndStillRequiresExplicitLoad() throws Exception {
+        requireProvider();
+        installRecovery(5, null, null);
+        final var viewer = launch(false, "/one");
+        rendered(viewer, "one");
+        final WebView original = read(viewer, ViewerRouteOwnershipDeviceTest::web);
+        try {
+            viewer.recreate();
+            await(() -> onMainRead(() -> recoveryBackend.heldClear != null), "Original proxy clear is awaiting its receipt");
+            assertEquals(1, count("/one"));
+            assertEquals(1, recoveryFactories.get());
+            assertFalse(read(viewer, activity -> activity.findViewById(R.id.tor_retry).isShown()));
+            onMain(recoveryBackend::complete);
+            await(() -> read(viewer, activity -> {
+                final View load = activity.findViewById(R.id.tor_load_page);
+                return load.isShown() && load.isEnabled();
+            }), "The recreated viewer acquires its new route and offers a separate Load");
+            assertNotSame(original, read(viewer, ViewerRouteOwnershipDeviceTest::web));
+            assertEquals(2, recoveryFactories.get());
+            assertEquals("Recreation never replays", 1, count("/one"));
+            BoundedActivityAction.onActivity(viewer, activity ->
+                    assertTrue(activity.findViewById(R.id.tor_load_page).performClick()));
+            rendered(viewer, "one");
+            assertEquals(2, count("/one"));
+        } finally {
+            onMain(recoveryBackend::complete);
+        }
     }
 
     @Test public void freshDirectVisitChecksRetainedBrokerAndLoadsOnlyAfterRetirement() throws Exception {
@@ -870,7 +901,7 @@ public class ViewerRouteOwnershipDeviceTest {
 
     private static final class RecoveryBackend implements NativeFormProxyCoordinator.Backend {
         final NativeFormProxyCoordinator.Backend delegate; final int mode; final AtomicInteger applies=new AtomicInteger(), cleared=new AtomicInteger();
-        volatile NativeRouteBroker oldBroker; Runnable pending; boolean unheld;
+        volatile NativeRouteBroker oldBroker; Runnable pending, heldClear; boolean unheld;
         RecoveryBackend(NativeFormProxyCoordinator.Backend delegate,int mode) { this.delegate=delegate; this.mode=mode; }
         @Override public void assertMainThread() { delegate.assertMainThread(); }
         @Override public boolean isSupported() { return delegate.isSupported(); }
@@ -880,8 +911,22 @@ public class ViewerRouteOwnershipDeviceTest {
             delegate.apply(endpoint,() -> { if(call==1 && (mode==2 || mode==3) && !unheld) pending=completion; else completion.run(); });
             if(mode==0 && call==1) throw new IllegalStateException("Owned one-time partial apply failure");
         }
-        void complete() { unheld=true; final var completion=pending; pending=null; if(completion!=null) delegate.post(completion); }
-        @Override public void clear(Runnable completion) { delegate.clear(() -> { cleared.incrementAndGet(); completion.run(); }); }
+        void complete() {
+            unheld = true;
+            final var completion = pending;
+            pending = null;
+            if (completion != null) delegate.post(completion);
+            final var clear = heldClear;
+            heldClear = null;
+            if (clear != null) delegate.post(clear);
+        }
+        @Override public void clear(Runnable completion) {
+            delegate.clear(() -> {
+                final int call = cleared.incrementAndGet();
+                if (mode == 5 && call == 1 && !unheld) heldClear = completion;
+                else completion.run();
+            });
+        }
     }
 
     @Test public void scopedHttpRetainsOrdinaryPolicyAndSpecialEntriesNeverLaunchExternally() {

@@ -670,7 +670,10 @@ assertEquals("The new rejected body must not reach transport", before, fixture.r
         final var actual = new AtomicReference<String>();
         final long deadline = SystemClock.elapsedRealtime() + 10000;
         do {
-            scenario.onActivity(activity -> actual.set(web(activity).getTitle()));
+            scenario.onActivity(activity -> {
+                final var page = web(activity);
+                actual.set(page == null ? null : page.getTitle());
+            });
             if (expected.equals(actual.get())) return;
             SystemClock.sleep(50);
         } while (SystemClock.elapsedRealtime() < deadline);

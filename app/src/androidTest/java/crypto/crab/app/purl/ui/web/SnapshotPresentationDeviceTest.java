@@ -29,6 +29,7 @@ import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -41,6 +42,78 @@ import static org.junit.Assert.*;
 /** Local snapshots only. The document picker is intercepted and canceled. */
 @RunWith(AndroidJUnit4.class)
 public final class SnapshotPresentationDeviceTest {
+    @Test public void paintedPickerOpensWithTouchAndKeyboardAtBothTextSizes() throws Exception {
+        final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        final Context context = instrumentation.getTargetContext();
+        final Appearance originalAppearance = SharedPreferencesUtils.getAppearance(context);
+        final String expectedWide = InstrumentationRegistry.getArguments().getString("purlArchiveChooserWide");
+        final String oldScale = fontCommand("settings get system font_scale");
+        final AtomicInteger pickerCount = new AtomicInteger();
+        final var picker = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (!Intent.ACTION_OPEN_DOCUMENT.equals(intent.getAction())) return null;
+                pickerCount.incrementAndGet();
+                return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null);
+            }
+        };
+        instrumentation.addMonitor(picker);
+        try {
+            for (float scale : new float[]{1f, 2f}) {
+                fontCommand("settings put system font_scale " + scale);
+                for (Appearance.Skin skin : Appearance.Skin.values()) {
+                    assertTrue(SharedPreferencesUtils.updateAppearance(context,
+                            appearance -> appearance.select(skin).mode(Appearance.Mode.DARK)));
+                    try (var scenario = ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class));
+                         var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+                        awaitReachable(scenario, R.id.archive_choose_visual);
+                        BoundedActivityAction.onActivity(scenario, activity -> {
+                            final var config = activity.getResources().getConfiguration();
+                            assertEquals(scale, config.fontScale, 0.01f);
+                            if (expectedWide != null) {
+                                assertEquals("The test actually inflates the requested width qualifier",
+                                        Boolean.parseBoolean(expectedWide), config.screenWidthDp >= 600);
+                            }
+                            assertEquals(skin == Appearance.Skin.ZORRO,
+                                    crypto.crab.app.purl.ui.AppearanceActivity.isZorro(activity));
+                            var choose = activity.findViewById(R.id.archive_choose_visual);
+                            assertTrue("The painted target participates in accessibility", choose.isImportantForAccessibility());
+                            assertEquals(android.widget.Button.class.getName(),
+                                    choose.createAccessibilityNodeInfo().getClassName());
+                            final View viewport = activity.findViewById(R.id.open_archive);
+                            assertFalse(viewport.isClickable());
+                            assertNull(viewport.getContentDescription());
+                        });
+                        final int before = pickerCount.get();
+                        androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(R.id.archive_choose_visual))
+                                .perform(androidx.test.espresso.action.ViewActions.click());
+                        await(() -> pickerCount.get() == before + 1, "Touch opens one document picker");
+                        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB);
+                        BoundedActivityAction.onActivity(scenario, activity ->
+                                assertTrue(activity.findViewById(R.id.archive_choose_visual).requestFocus()));
+                        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_ENTER);
+                        await(() -> pickerCount.get() == before + 2, "Keyboard opens one document picker after Cancel");
+                    }
+                }
+            }
+        } finally {
+            instrumentation.removeMonitor(picker);
+            SharedPreferencesUtils.updateAppearance(context, ignored -> originalAppearance);
+            if ("null".equals(oldScale)) fontCommand("settings delete system font_scale");
+            else fontCommand("settings put system font_scale " + Float.parseFloat(oldScale));
+        }
+    }
+
+    private static String fontCommand(String command) throws Exception {
+        try (var result = new android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command))) {
+            final var output = new ByteArrayOutputStream();
+            final byte[] buffer = new byte[256];
+            int count;
+            while ((count = result.read(buffer)) != -1) output.write(buffer, 0, count);
+            return new String(output.toByteArray(), StandardCharsets.UTF_8).trim();
+        }
+    }
+
     @Test public void loadedSnapshotKeepsPageClearAndReplacementAccessibleAcrossRecreation() throws Exception {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         final Context context = instrumentation.getTargetContext();

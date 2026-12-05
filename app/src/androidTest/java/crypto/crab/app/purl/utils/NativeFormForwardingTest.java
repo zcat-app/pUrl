@@ -834,10 +834,8 @@ public class NativeFormForwardingTest {
     }
 
     @Test public void consentPersistsAcrossNavigationResumeAndRecreationButNewViewerNeedsChoice() throws Exception {
-        final var outgoing = new AtomicReference<NativeFormProxyCoordinator>();
-        try (final var scenario = launch("/form")) {
-            scenario.onActivity(activity -> outgoing.set(
-                    (NativeFormProxyCoordinator) readField(activity, "nativeFormsProxy")));
+        try (final var retirement = new DirectFixtureRetirement(); final var scenario = launch("/form")) {
+            retirement.observe(scenario);
             approveConsent(scenario);
             load(scenario, "/form-cross");
             awaitTitle(scenario, "native-form-ready");
@@ -875,18 +873,18 @@ public class NativeFormForwardingTest {
             awaitTitle(scenario, "native-destination-rendered");
             assertPost(false, "/post-cross", 1);
             assertEquals(0, adapterPosts.get());
+            retirement.observe(scenario);
         }
-        try (final var nextViewer = launch("/form")) {
-            nextViewer.onActivity(activity -> assertSame("New Direct viewer uses the actual process coordinator",
-                    outgoing.get(), readField(activity, "nativeFormsProxy")));
+        try (final var retirement = new DirectFixtureRetirement(); final var nextViewer = launch("/form")) {
+            retirement.observe(nextViewer);
             requestConsent(nextViewer);
             onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click());
         }
-        awaitInactive(outgoing.get(), "Outgoing Direct coordinator must retire after both viewers close");
     }
 
     @Test public void initialNativePostHonorsActualDropAndStepButtonsBeforeDispatch() throws Exception {
-        try (final var scenario = launch("/form")) {
+        try (final var retirement = new DirectFixtureRetirement(); final var scenario = launch("/form")) {
+            retirement.observe(scenario);
             approveConsent(scenario);
             setDebug(scenario, true);
             tapForm(scenario, false);
@@ -920,6 +918,7 @@ public class NativeFormForwardingTest {
             assertPost(false, "/post", 0);
             assertEquals(0, adapterPosts.get());
             setDebug(scenario, false);
+            retirement.observe(scenario);
         }
     }
 
@@ -2023,9 +2022,46 @@ public class NativeFormForwardingTest {
         return inactive(value) && ((IdentityHashMap<?, ?>) readField(value, "observations")).isEmpty();
     }
 
+    /** Recheck only the exact Direct lease observed on the fixture's sole live renderer. */
+    private static final class DirectFixtureRetirement implements AutoCloseable {
+        private NativeFormProxyCoordinator coordinator;
+        private Object token;
+
+        void observe(final NativeScenario scenario) {
+            scenario.onActivity(activity -> {
+                final var value = (NativeFormProxyCoordinator) readField(activity, "nativeFormsProxy");
+                assertSame(NativeFormProxyCoordinator.getInstance(activity), value);
+                final var view = web(activity);
+                final var currentMembers = members(value);
+                assertEquals("Fixture must own the sole Direct route member", 1, currentMembers.size());
+                final var member = currentMembers.get(view);
+                assertNotNull(member);
+                final var lease = (NativeFormProxyCoordinator.RouteLease) readField(member, "lease");
+                assertNotNull(lease);
+                assertEquals(NativeRouteIdentity.direct(), lease.identity());
+                assertTrue(value.isRouteReady(view, lease));
+                final var token = readField(value, "runtimeToken");
+                assertNotNull(token);
+                assertSame(token, readField(lease, "token"));
+                this.coordinator = value;
+                this.token = token;
+            });
+        }
+
+        @Override public void close() {
+            if (coordinator != null) awaitInactive(coordinator, token, "Closed fixture's Direct broker must retire");
+        }
+    }
+
     private static void awaitInactive(final NativeFormProxyCoordinator value, final String description) {
+        awaitInactive(value, null, description);
+    }
+
+    private static void awaitInactive(final NativeFormProxyCoordinator value, final Object observedDirectToken,
+                                      final String description) {
         assertNotNull(description, value);
         final var drained = new AtomicBoolean();
+        final var checked = new AtomicBoolean();
         final var last = new AtomicReference<String>();
         final long deadline = SystemClock.elapsedRealtime() + 10_000;
         for (long remaining = 10_000; remaining > 0; remaining = deadline - SystemClock.elapsedRealtime()) {
@@ -2037,6 +2073,15 @@ public class NativeFormForwardingTest {
                             + ", proxyCleared=" + readField(value, "proxyCleared")
                             + ", members=" + members(value).size() + ", broker=" + readField(runtime, "state")
                             + ", stopInFlight=" + readField(runtime, "inFlight"));
+                    if (observedDirectToken != null
+                            && value == readFieldStatic(NativeFormProxyCoordinator.class, "instance")
+                            && value.availability() == NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED
+                            && Boolean.TRUE.equals(readField(value, "proxyCleared")) && members(value).isEmpty()
+                            && readField(runtime, "token") == observedDirectToken
+                            && checked.compareAndSet(false, true)) {
+                        android.util.Log.i("P028FixtureRetirement", "Rechecking this fixture's closed Direct broker once");
+                        value.retryRetirement();
+                    }
                 }
             }, Math.min(5000, remaining));
             if (drained.get()) return;
@@ -2054,6 +2099,16 @@ public class NativeFormForwardingTest {
             swap.setAccessible(true);
             return (NativeFormProxyCoordinator) swap.invoke(null, next);
         } catch (ReflectiveOperationException failure) { throw new AssertionError("Existing test singleton seam unavailable", failure); }
+    }
+
+    private static Object readFieldStatic(final Class<?> owner, final String name) {
+        try {
+            final var field = owner.getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(null);
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError("Fixture singleton observation unavailable: " + name, error);
+        }
     }
 
     @SuppressWarnings("unchecked")

@@ -2,6 +2,7 @@ package crypto.crab.app.purl.ui.web;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -25,6 +26,9 @@ import org.junit.runner.RunWith;
 
 import java.net.InetSocketAddress;
 import java.net.Proxy;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
@@ -57,6 +61,7 @@ public class TorContainmentFallbackTest {
     private FakeBackend backend;
     private NativeFormProxyCoordinator coordinator;
     private WebView competingOwner;
+    private final AtomicBoolean cleanupRechecked = new AtomicBoolean();
     private final AtomicInteger requests = new AtomicInteger();
     private final AtomicInteger mainRequests = new AtomicInteger();
     private final java.util.concurrent.ConcurrentLinkedQueue<String> observedRequests = new java.util.concurrent.ConcurrentLinkedQueue<>();
@@ -88,9 +93,14 @@ public class TorContainmentFallbackTest {
 
     @After public void tearDown() {
         try {
-            onMain(() -> { destroyCompetingOwner(); backend.stall = false; backend.completeHeldApply(); });
-            awaitCoordinator(NativeFormProxyCoordinator.Availability.IDLE, "Actual fixture proxy/broker retirement");
-            onMain(() -> NativeFormProxyCoordinator.setInstanceForTests(previous));
+            if (coordinator != null) {
+                onMain(() -> { destroyCompetingOwner(); backend.stall = false; backend.completeHeldApply(); });
+                awaitFixtureRetirement();
+                onMain(() -> {
+                    assertSame(coordinator, NativeFormProxyCoordinator.getInstance());
+                    NativeFormProxyCoordinator.setInstanceForTests(previous);
+                });
+            }
         } finally {
             TorBrowserContainment.documentStartUnsupportedForTests = false;
             if (tor != null) tor.close();
@@ -303,7 +313,11 @@ public class TorContainmentFallbackTest {
         final var attempts = new AtomicInteger();
         final var factories = new AtomicInteger();
         final var worker = java.util.concurrent.Executors.newSingleThreadExecutor();
-        try {
+        try (final BoundedActivityAction.Cleanup stopWorker = () -> stopFixtureWorker(worker);
+             final BoundedActivityAction.Cleanup retireFixture = () -> {
+                 releaseFirstReceipt.countDown();
+                 awaitFixtureRetirement();
+             }) {
             onMain(() -> {
                 final var main = new NativeRouteRuntime.Main() {
                     @Override public void assertMainThread() { backend.assertMainThread(); }
@@ -347,13 +361,52 @@ public class TorContainmentFallbackTest {
                 awaitExplicitLoadWithoutRequests(scenario, 1);
                 assertEquals("Only the retained broker is rechecked", 2, attempts.get());
                 assertEquals("A fresh owner follows verified retirement", 2, factories.get());
-            } finally {
-                releaseFirstReceipt.countDown();
-                awaitCoordinator(NativeFormProxyCoordinator.Availability.IDLE, "Fixture completed before shutdown");
             }
-        } finally {
-            worker.shutdownNow();
-            assertTrue("Only this fixture's worker retires", worker.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS));
+        }
+    }
+
+    private static void stopFixtureWorker(ExecutorService worker) {
+        worker.shutdownNow();
+        try {
+            assertTrue("Only this fixture's worker retires", worker.awaitTermination(5, TimeUnit.SECONDS));
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("Interrupted while waiting for the fixture worker to retire", interrupted);
+        }
+    }
+
+    private void awaitFixtureRetirement() {
+        final long deadline = SystemClock.elapsedRealtime() + 10_000;
+        final var last = new AtomicReference<String>();
+        final var idle = new AtomicBoolean();
+        for (long remaining = 10_000; remaining > 0; remaining = deadline - SystemClock.elapsedRealtime()) {
+            BoundedActivityAction.onMain(() -> {
+                assertSame("Cleanup owns the installed coordinator", coordinator, NativeFormProxyCoordinator.getInstance());
+                final var availability = coordinator.availability();
+                final boolean proxyCleared = Boolean.TRUE.equals(coordinatorField("proxyCleared"));
+                final boolean empty = ((java.util.Map<?, ?>) coordinatorField("members")).isEmpty();
+                last.set(availability + ", proxyCleared=" + proxyCleared + ", empty=" + empty);
+                idle.set(availability == NativeFormProxyCoordinator.Availability.IDLE && proxyCleared && empty);
+                if (availability == NativeFormProxyCoordinator.Availability.RETIREMENT_BLOCKED
+                        && proxyCleared && empty && cleanupRechecked.compareAndSet(false, true)) {
+                    // A negative receipt requires an explicit recheck of this retired fixture.
+                    android.util.Log.i("P028FixtureRetirement", "Rechecking the retired fixture once");
+                    coordinator.retryRetirement();
+                }
+            }, Math.min(5000, remaining));
+            if (idle.get()) return;
+            SystemClock.sleep(50);
+        }
+        throw new AssertionError("Fixture coordinator did not retire; " + last.get());
+    }
+
+    private Object coordinatorField(String name) {
+        try {
+            final var field = NativeFormProxyCoordinator.class.getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(coordinator);
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError(error);
         }
     }
 

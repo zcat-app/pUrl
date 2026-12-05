@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.ui.web;
 
+import static crypto.crab.app.purl.ui.web.ViewerTestReadiness.awaitTitle;
 import static org.junit.Assert.*;
 
 import android.content.Context;
@@ -134,8 +135,9 @@ public class WebResponseTest {
     @Test public void missingPhrasePreservesXhrErrorStatusHeaderAndUtf8Body() {
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         try (final var scenario = launch("/ok")) {
-            awaitTitle(scenario, "response-200");
-            xhr(scenario, "/xhr", "x.status+'|'+x.getResponseHeader('X-Purl-Fixture')+'|'+x.responseText");
+            ViewerTestReadiness.onTitle(scenario, "response-200", view ->
+                    view.evaluateJavascript(xhrScript("/xhr",
+                            "x.status+'|'+x.getResponseHeader('X-Purl-Fixture')+'|'+x.responseText"), ignored -> { }));
             awaitTitle(scenario, "404|preserved|" + BODY);
         }
     }
@@ -205,9 +207,12 @@ public class WebResponseTest {
     }
 
     private static void xhr(final ActivityScenario<WebActivity> scenario, final String path, final String result) {
-        evaluate(scenario, "(function(){var x=new XMLHttpRequest();x.open('GET','" + path + "');"
+        evaluate(scenario, xhrScript(path, result));
+    }
+    private static String xhrScript(final String path, final String result) {
+        return "(function(){var x=new XMLHttpRequest();x.open('GET','" + path + "');"
                 + "x.onload=function(){document.title=" + result + ";};"
-                + "x.onerror=function(){document.title='xhr-failed';};x.send();})()");
+                + "x.onerror=function(){document.title='xhr-failed';};x.send();})()";
     }
     private static void evaluate(final ActivityScenario<WebActivity> scenario, final String script) {
         scenario.onActivity(activity -> web(activity).evaluateJavascript(script, ignored -> { }));
@@ -230,14 +235,4 @@ public class WebResponseTest {
         return ActivityScenario.launch(intent);
     }
     private static WebView web(final WebActivity activity) { return activity.findViewById(R.id.activity_web_view); }
-    private static void awaitTitle(final ActivityScenario<WebActivity> scenario, final String expected) {
-        final var actual = new AtomicReference<String>();
-        final long deadline = SystemClock.elapsedRealtime() + 10000;
-        do {
-            scenario.onActivity(activity -> actual.set(web(activity).getTitle()));
-            if (expected.equals(actual.get())) return;
-            SystemClock.sleep(50);
-        } while (SystemClock.elapsedRealtime() < deadline);
-        assertEquals(expected, actual.get());
-    }
 }

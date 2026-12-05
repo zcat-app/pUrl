@@ -346,26 +346,23 @@ public class CleaningAccessibilityTest {
                         touch(scenario, activity -> activity.findViewById(R.id.action_preview), false);
                         viewer.set((I2pVisitActivity) instrumentation.waitForMonitorWithTimeout(monitor, 5000));
                         assertNotNull("Cleaning opened the actual I2P viewer", viewer.get());
+                        final var decision = new AtomicReference<AlertDialog>();
                         await(() -> read(scenario, activity -> {
                             final var child = viewer.get();
                             final View start = child.findViewById(R.id.i2p_visit_start);
-                            return isResumed(child) && start != null && start.isShown()
-                                    && child.findViewById(R.id.i2p_visit_load) != null;
-                        }), "Actual I2P viewer resumed and mounted its Start controls");
-                        final var decision = read(scenario, activity -> {
-                            final var child = viewer.get();
+                            if (!isResumed(child) || start == null || !start.isShown() || !start.isEnabled()
+                                    || child.findViewById(R.id.i2p_visit_load) == null) return false;
                             assertEquals(cleaned, child.getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW));
                             assertI2pIdle(child);
-                            final View start = child.findViewById(R.id.i2p_visit_start);
-                            assertTrue(start.isShown() && start.isEnabled());
                             assertTrue(start.performClick());
                             final var dialog = i2pConfirmation(child);
                             assertNotNull("Start opens an explicit confirmation", dialog);
                             assertTrue(dialog.isShowing());
                             assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
-                            return dialog;
-                        });
-                        await(() -> read(scenario, activity -> !decision.isShowing()), "I2P Start cancellation");
+                            decision.set(dialog);
+                            return true;
+                        }), "Actual I2P viewer resumed with enabled Start and opened consent");
+                        await(() -> read(scenario, activity -> !decision.get().isShowing()), "I2P Start cancellation");
                         BoundedActivityAction.onActivity(scenario, activity -> assertI2pIdle(viewer.get()));
                     } finally {
                         if (viewer.get() != null) {

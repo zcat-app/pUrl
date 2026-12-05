@@ -1,11 +1,10 @@
 package crypto.crab.app.purl.utils;
 
+import static crypto.crab.app.purl.ui.web.ViewerTestReadiness.awaitTitle;
 import static crypto.crab.app.purl.utils.RedirectCookieFixture.A;
 import static org.junit.Assert.*;
 
 import android.content.Intent;
-import android.os.SystemClock;
-import android.webkit.WebView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -15,8 +14,7 @@ import java.util.ArrayList;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
-import java.util.concurrent.atomic.AtomicReference;
-import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ui.web.ViewerTestReadiness;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import okhttp3.OkHttpClient;
 
@@ -47,7 +45,7 @@ public class WebRequestMethodTest {
                 final var intent = new Intent(context, WebActivity.class);
                 intent.putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, fixture.url(A, "/methods"));
                 try (final var scenario = ActivityScenario.<WebActivity>launch(intent)) {
-                    awaitTitle(scenario, "methods-ready");
+                    String readyTitle = "methods-ready";
                     for (int i = 0; i < methods.length; i++) {
                         final String path = "/method-" + i;
                         final String expected = "done-" + i + "|200|" + (i == 0 ? "" : "fixture-body");
@@ -56,9 +54,10 @@ public class WebRequestMethodTest {
                                 + "','" + path + "');x.setRequestHeader('Content-Type','text/plain; charset=UTF-8');"
                                 + "x.onload=function(){document.title='done-" + i + "|'+x.status+'|'+x.responseText;};"
                                 + "x.onerror=function(){document.title='method-error';};" + send + ";})()";
-                        scenario.onActivity(activity -> ((WebView) activity.findViewById(R.id.activity_web_view))
-                                .evaluateJavascript(script, ignored -> { }));
+                        ViewerTestReadiness.onTitle(scenario, readyTitle, view ->
+                                view.evaluateJavascript(script, ignored -> { }));
                         awaitTitle(scenario, expected);
+                        readyTitle = expected;
                     }
                     final var requests = new ArrayList<RedirectCookieFixture.Receipt>();
                     final var observed = fixture.receipts();
@@ -81,8 +80,8 @@ public class WebRequestMethodTest {
                                 new InetSocketAddress("127.0.0.1", unavailablePort))));
                         final int receiptsBeforeFailure = fixture.receipts().size();
                         final int directBeforeFailure = fixture.directConnections.get();
-                        scenario.onActivity(activity -> ((WebView) activity.findViewById(R.id.activity_web_view))
-                                .evaluateJavascript("(function(){var x=new XMLHttpRequest();x.open('GET','/unavailable');"
+                        ViewerTestReadiness.onTitle(scenario, readyTitle, view ->
+                                view.evaluateJavascript("(function(){var x=new XMLHttpRequest();x.open('GET','/unavailable');"
                                         + "x.onload=function(){document.title='unavailable|'+x.status;};"
                                         + "x.onerror=function(){document.title='unavailable-xhr-error';};x.send();})()", ignored -> { }));
                         awaitTitle(scenario, "unavailable|502");
@@ -100,16 +99,5 @@ public class WebRequestMethodTest {
             SharedPreferencesUtils.setAppUseJavascript(context, oldJs);
             SharedPreferencesUtils.setAppUseSafeBrowsing(context, oldSafe);
         }
-    }
-
-    private static void awaitTitle(final ActivityScenario<WebActivity> scenario, final String expected) {
-        final var actual = new AtomicReference<String>();
-        final long deadline = SystemClock.elapsedRealtime() + 10000;
-        do {
-            scenario.onActivity(activity -> actual.set(((WebView) activity.findViewById(R.id.activity_web_view)).getTitle()));
-            if (expected.equals(actual.get())) return;
-            SystemClock.sleep(50);
-        } while (SystemClock.elapsedRealtime() < deadline);
-        assertEquals(expected, actual.get());
     }
 }

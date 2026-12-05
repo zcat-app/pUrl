@@ -42,6 +42,10 @@ public class ArchiveTransferDeviceTest {
     private okhttp3.OkHttpClient previousClient, fixtureClient;
     private HeldCapture heldCapture;
     private final Set<String> originalExports = new HashSet<>();
+    private record NativeCallback(int capture, boolean matchesDestination) { }
+
+    private final AtomicReference<NativeCallback> lastNativeCallback = new AtomicReference<>();
+
     @Before public void setUp() throws Exception {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         oldTor = SharedPreferencesUtils.isAppUseTor(context); oldJs = SharedPreferencesUtils.isAppUseJavascript(context);
@@ -68,7 +72,11 @@ public class ArchiveTransferDeviceTest {
             assertEquals(Intent.ACTION_CREATE_DOCUMENT, intent.getAction()); pickerLaunches.incrementAndGet();
         };
         WebViewExportActivity.archiveCaptureInvokerForTests = (view, path, callback) -> {
-            captures.incrementAndGet(); view.saveWebArchive(path, false, callback);
+            final int capture = captures.incrementAndGet();
+            view.saveWebArchive(path, false, result -> {
+                lastNativeCallback.set(new NativeCallback(capture, path.equals(result)));
+                callback.onReceiveValue(result);
+            });
         };
         call("reset");
         File[] files = archiveDirectory().listFiles();
@@ -253,8 +261,11 @@ public class ArchiveTransferDeviceTest {
              var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             awaitTitle(scenario);
             beginExport(scenario);
+            final int opensBefore = call("status").getInt("opened");
             deliver(scenario, true, Activity.RESULT_OK, ArchiveTransferProvider.uri("fail-export"));
             await(() -> read(scenario, this::currentJob) == null, "Failed export completed");
+            assertEquals("The failing destination was opened exactly once",
+                    opensBefore + 1, call("status").getInt("opened"));
             assertEquals(context.getString(R.string.archive_export_fail), read(scenario,
                     a -> ((TextView) dialog(a).findViewById(R.id.info_label)).getText().toString()));
             File[] files = archiveDirectory().listFiles();
@@ -413,9 +424,28 @@ public class ArchiveTransferDeviceTest {
         });
     }
     private void beginExport(ActivityScenario<WebActivity> scenario) {
-        int before = pickerLaunches.get(); startExport(scenario);
-        await(() -> pickerLaunches.get() == before + 1 && read(scenario, this::currentJob) == null,
-                "Actual native archive sealed before picker launch");
+        final int pickersBefore = pickerLaunches.get();
+        final int capturesBefore = captures.get();
+        startExport(scenario);
+        try {
+            await(() -> pickerLaunches.get() == pickersBefore + 1 && read(scenario, this::currentJob) == null,
+                    "Actual native archive sealed before picker launch");
+        } catch (AssertionError failure) {
+            final int invoked = captures.get();
+            final NativeCallback callback = lastNativeCallback.get();
+            final String callbackStatus = callback != null && callback.capture() == invoked && invoked > capturesBefore
+                    ? (callback.matchesDestination() ? "matched destination" : "missing or different destination") : "not observed";
+            String receiptState = "receipt state unavailable";
+            try {
+                receiptState = read(scenario, activity -> "activeJob=" + (currentJob(activity) != null)
+                        + ", pendingExport=" + (field(activity, "pendingExport") != null));
+            } catch (RuntimeException | AssertionError observationFailed) {
+                failure.addSuppressed(observationFailed);
+            }
+            throw new AssertionError("Archive export did not reach the expected sealed handoff; nativeInvocations="
+                    + (invoked - capturesBefore) + ", nativeCallback=" + callbackStatus
+                    + ", pickerRequests=" + (pickerLaunches.get() - pickersBefore) + ", " + receiptState, failure);
+        }
         assertNotNull(read(scenario, a -> field(a, "pendingExport")));
     }
     private static ArchiveNativeCapture capture(ActivityScenario<WebActivity> scenario) {
@@ -459,7 +489,7 @@ public class ArchiveTransferDeviceTest {
         });
     }
     private static void awaitTitle(ActivityScenario<WebActivity> scenario) {
-        await(() -> "archive-probe".equals(read(scenario, a -> web(a).getTitle())), "Synthetic archive rendered");
+        ViewerTestReadiness.awaitTitle(scenario, "archive-probe", 12_000);
     }
     private interface Condition { boolean get(); }
     private static void await(Condition condition, String description) {

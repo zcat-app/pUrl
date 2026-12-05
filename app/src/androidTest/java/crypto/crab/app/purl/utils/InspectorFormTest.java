@@ -1,11 +1,11 @@
 package crypto.crab.app.purl.utils;
 
+import static crypto.crab.app.purl.ui.web.ViewerTestReadiness.awaitTitle;
 import static crypto.crab.app.purl.utils.RedirectCookieFixture.A;
 import static org.junit.Assert.*;
 
 import android.content.Intent;
 import android.os.SystemClock;
-import android.webkit.WebView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -17,10 +17,9 @@ import org.junit.runner.RunWith;
 import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
-import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ui.web.ViewerTestReadiness;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import okhttp3.OkHttpClient;
 
@@ -72,7 +71,6 @@ public class InspectorFormTest {
                 final var intent = new Intent(context, WebActivity.class);
                 intent.putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, fixture.url(A, "/form"));
                 try (final var scenario = ActivityScenario.<WebActivity>launch(intent)) {
-                    awaitTitle(scenario, "form-ready");
                     final var result = new AtomicReference<String>();
                     final var evaluated = new CountDownLatch(1);
                     // Both submission paths synchronously run the recorder. Check the same DOM
@@ -85,8 +83,8 @@ public class InspectorFormTest {
                             + "return initial && form.outerHTML===html"
                             + " && controls.every(function(control,index){return form.elements[index]===control;})"
                             + " && window.formSubmitEvents===" + expectedEvents + ";})()";
-                    scenario.onActivity(activity -> ((WebView) activity.findViewById(R.id.activity_web_view))
-                            .evaluateJavascript(script, value -> { result.set(value); evaluated.countDown(); }));
+                    ViewerTestReadiness.onTitle(scenario, "form-ready", view ->
+                            view.evaluateJavascript(script, value -> { result.set(value); evaluated.countDown(); }));
                     assertTrue("Submission JavaScript callback timed out", evaluated.await(5, TimeUnit.SECONDS));
                     assertEquals("Recorder must preserve controls/DOM and the submission event semantics",
                             "true", result.get());
@@ -111,17 +109,5 @@ public class InspectorFormTest {
             SharedPreferencesUtils.setAppUseJavascript(context, oldJs);
             SharedPreferencesUtils.setAppUseSafeBrowsing(context, oldSafe);
         }
-    }
-
-    private static void awaitTitle(final ActivityScenario<WebActivity> scenario, final String expected) {
-        final var matched = new AtomicBoolean();
-        final long deadline = SystemClock.elapsedRealtime() + 10000;
-        do {
-            scenario.onActivity(activity -> matched.set(expected.equals(
-                    ((WebView) activity.findViewById(R.id.activity_web_view)).getTitle())));
-            if (matched.get()) return;
-            SystemClock.sleep(50);
-        } while (SystemClock.elapsedRealtime() < deadline);
-        fail("Viewer did not reach fixture title: " + expected);
     }
 }

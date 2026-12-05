@@ -38,6 +38,7 @@ import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.ui.addressbook.AddressBookActivity;
 import crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity;
+import crypto.crab.app.purl.ui.web.ViewerTestReadiness;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
@@ -407,19 +408,27 @@ public class BookmarkEditingActivityTest {
                     assertNotNull("Explicit Visit did not launch the actual viewer", viewer);
                     openedViewer.set(viewer);
                     final var rendered = new AtomicBoolean();
+                    final var lastViewerState = new AtomicReference<String>();
                     final long pageDeadline = SystemClock.elapsedRealtime() + 10000;
                     while (SystemClock.elapsedRealtime() < pageDeadline && !rendered.get()) {
                         BoundedActivityAction.onActivity(editor, activity -> {
                             final WebView web = viewer.findViewById(R.id.activity_web_view);
-                            rendered.set("p037-local-draft".equals(web.getTitle()) && web.getProgress() == 100);
+                            rendered.set(web != null && "p037-local-draft".equals(web.getTitle())
+                                    && web.getProgress() == 100);
+                            if (!rendered.get()) lastViewerState.set(ViewerTestReadiness.describe(viewer));
                         });
                         if (!rendered.get()) SystemClock.sleep(50);
                     }
-                    assertTrue("Actual viewer did not render local fixture bytes", rendered.get());
+                    assertTrue("Actual viewer did not render local fixture bytes; " + lastViewerState.get(), rendered.get());
                     assertEquals(fixtureUrl, viewer.getIntent().getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
                     assertOriginal(A, "source");
                     assertNull(UrlRecordDao.findByUrl(fixtureUrl));
-                    BoundedActivityAction.onActivity(editor, activity -> viewer.findViewById(R.id.back_arrow).performClick());
+                    BoundedActivityAction.onActivity(editor, activity -> {
+                        final WebView web = viewer.findViewById(R.id.activity_web_view);
+                        assertTrue("The observed document must still own the viewer before Back",
+                                web != null && "p037-local-draft".equals(web.getTitle()) && web.getProgress() == 100);
+                        assertTrue(viewer.findViewById(R.id.back_arrow).performClick());
+                    });
                     awaitViewerDestroyed(editor, viewer);
                     awaitFocus(editor);
                     editor.onActivity(activity -> assertDraft(activity, fixtureUrl));

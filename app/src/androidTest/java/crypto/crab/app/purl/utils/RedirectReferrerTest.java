@@ -1,12 +1,11 @@
 package crypto.crab.app.purl.utils;
 
+import static crypto.crab.app.purl.ui.web.ViewerTestReadiness.awaitTitle;
 import static crypto.crab.app.purl.utils.RedirectCookieFixture.A;
 import static crypto.crab.app.purl.utils.RedirectCookieFixture.B;
 import static org.junit.Assert.*;
 
 import android.content.Intent;
-import android.os.SystemClock;
-import android.webkit.WebView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -16,9 +15,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
 
-import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ui.web.ViewerTestReadiness;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
@@ -161,13 +159,13 @@ public class RedirectReferrerTest {
         try (final var fixture = new RedirectCookieFixture()) {
             final var pagePath = "/private/page?token=synthetic";
             final var source = fixture.url(A, pagePath);
-            fixture.page(A, pagePath, "<!doctype html><html><head><title>referrer-ready</title>"
+            fixture.page(A, pagePath, "<!doctype html><html><head><title>referrer-initializing</title>"
                     + "<meta name='referrer' content='unsafe-url'><link rel='icon' href='data:,'>"
                     + "</head><body><script>function referrerProbe(){"
                     + "var x=new XMLHttpRequest();x.open('POST','/viewer-start');"
                     + "x.setRequestHeader('Content-Type','text/plain; charset=UTF-8');"
                     + "x.onload=function(){document.title='referrer-done-'+x.status;};"
-                    + "x.send('" + BODY + "');}</script>Fixture</body></html>");
+                    + "x.send('" + BODY + "');}document.title='referrer-ready';</script>Fixture</body></html>");
             redirect(fixture, A, "/viewer-start", fixture.url(B, "/viewer-end"), "no-referrer");
             SharedPreferencesUtils.setAppUseTor(context, false);
             SharedPreferencesUtils.setAppUseJavascript(context, true);
@@ -179,10 +177,9 @@ public class RedirectReferrerTest {
                 final var intent = new Intent(context, WebActivity.class);
                 intent.putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, source);
                 try (final var scenario = ActivityScenario.<WebActivity>launch(intent)) {
-                    awaitTitle(scenario, "referrer-ready");
                     final int before = fixture.receipts().size();
-                    scenario.onActivity(activity -> ((WebView) activity.findViewById(R.id.activity_web_view))
-                            .evaluateJavascript("referrerProbe()", ignored -> { }));
+                    ViewerTestReadiness.onTitle(scenario, "referrer-ready", view ->
+                            view.evaluateJavascript("referrerProbe()", ignored -> { }));
                     // Redirected XHR display is unsupported; the already-followed wire
                     // exchanges must still obey the redirect referrer policy below.
                     awaitTitle(scenario, "referrer-done-502");
@@ -242,17 +239,5 @@ public class RedirectReferrerTest {
         assertEquals("POST", receipt.method);
         assertEquals(BODY, receipt.body);
         assertEquals(proxied, receipt.proxied);
-    }
-
-    private static void awaitTitle(final ActivityScenario<WebActivity> scenario, final String expected) {
-        final var matched = new AtomicBoolean();
-        final long deadline = SystemClock.elapsedRealtime() + 10000;
-        do {
-            scenario.onActivity(activity -> matched.set(expected.equals(
-                    ((WebView) activity.findViewById(R.id.activity_web_view)).getTitle())));
-            if (matched.get()) return;
-            SystemClock.sleep(50);
-        } while (SystemClock.elapsedRealtime() < deadline);
-        fail("Viewer did not reach fixture title: " + expected);
     }
 }

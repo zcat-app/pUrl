@@ -834,7 +834,10 @@ public class NativeFormForwardingTest {
     }
 
     @Test public void consentPersistsAcrossNavigationResumeAndRecreationButNewViewerNeedsChoice() throws Exception {
+        final var outgoing = new AtomicReference<NativeFormProxyCoordinator>();
         try (final var scenario = launch("/form")) {
+            scenario.onActivity(activity -> outgoing.set(
+                    (NativeFormProxyCoordinator) readField(activity, "nativeFormsProxy")));
             approveConsent(scenario);
             load(scenario, "/form-cross");
             awaitTitle(scenario, "native-form-ready");
@@ -874,9 +877,12 @@ public class NativeFormForwardingTest {
             assertEquals(0, adapterPosts.get());
         }
         try (final var nextViewer = launch("/form")) {
+            nextViewer.onActivity(activity -> assertSame("New Direct viewer uses the actual process coordinator",
+                    outgoing.get(), readField(activity, "nativeFormsProxy")));
             requestConsent(nextViewer);
             onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click());
         }
+        awaitInactive(outgoing.get(), "Outgoing Direct coordinator must retire after both viewers close");
     }
 
     @Test public void initialNativePostHonorsActualDropAndStepButtonsBeforeDispatch() throws Exception {
@@ -2020,13 +2026,23 @@ public class NativeFormForwardingTest {
     private static void awaitInactive(final NativeFormProxyCoordinator value, final String description) {
         assertNotNull(description, value);
         final var drained = new AtomicBoolean();
-        final long deadline = SystemClock.elapsedRealtime() + 10000;
-        do {
-            ownedMain(() -> drained.set(inactive(value)), Math.min(5000, deadline - SystemClock.elapsedRealtime()));
+        final var last = new AtomicReference<String>();
+        final long deadline = SystemClock.elapsedRealtime() + 10_000;
+        for (long remaining = 10_000; remaining > 0; remaining = deadline - SystemClock.elapsedRealtime()) {
+            ownedMain(() -> {
+                drained.set(inactive(value));
+                if (!drained.get()) {
+                    final var runtime = readField(value, "runtime");
+                    last.set(value.availability() + ", proxy=" + readField(value, "state")
+                            + ", proxyCleared=" + readField(value, "proxyCleared")
+                            + ", members=" + members(value).size() + ", broker=" + readField(runtime, "state")
+                            + ", stopInFlight=" + readField(runtime, "inFlight"));
+                }
+            }, Math.min(5000, remaining));
             if (drained.get()) return;
             SystemClock.sleep(50);
-        } while (SystemClock.elapsedRealtime() < deadline);
-        fail(description + " did not complete within the original10-second retirement bound");
+        }
+        fail(description + " did not complete within 10 seconds; " + last.get());
     }
 
     private static NativeFormProxyCoordinator swapCoordinator(final NativeFormProxyCoordinator expected,

@@ -27,10 +27,10 @@ public final class BoundedActivityAction {
      * short/nonblocking: cancellation prevents queued execution, but cannot stop a running action.
      * Lifecycle operations such as launch/close/recreate retain ActivityScenario's own behavior.
      */
-    static <A extends Activity> void onActivity(final ActivityScenario<A> scenario,
+    public static <A extends Activity> void onActivity(final ActivityScenario<A> scenario,
                                               final ActivityScenario.ActivityAction<A> action,
                                               final long timeoutMs) {
-        dispatch(() -> scenario.onActivity(action), timeoutMs);
+        onMain(() -> scenario.onActivity(action), timeoutMs);
     }
 
     /** Declare after the scenario in try-with-resources so normal finish precedes close's idle wait. */
@@ -50,7 +50,8 @@ public final class BoundedActivityAction {
         @Override void close();
     }
 
-    private static void dispatch(final Runnable action, final long timeoutMs) {
+    /** Run a short main-thread observation without an ActivityScenario owner. */
+    public static void onMain(final Runnable action, final long timeoutMs) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             throw new IllegalStateException("Wait for test UI actions off the main thread");
         }

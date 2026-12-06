@@ -93,7 +93,8 @@ public class CleaningUndoTest {
              final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 final EditText output = activity.findViewById(R.id.base_url);
-                output.requestFocus(); output.setSelection(1, 3);
+                assertTrue(activity.findViewById(R.id.edit_result).performClick());
+                output.setSelection(1, 3);
                 output.setText("first paste"); output.setText(draft);
                 assertTrue(activity.findViewById(R.id.cleaning_output_explanation).isShown());
                 assertUnsupportedOutputNotice(activity, true);
@@ -309,18 +310,28 @@ public class CleaningUndoTest {
         assertEquals("Disclosure preserves bounded history payload", payload, owner(activity).historyPayload());
     }
     private static void dismissKeyboard(ActivityScenario<PurlActivity> scenario) {
+        // An early hide can precede the editor's queued show request.
+        awaitKeyboardVisibility(scenario, true);
         BoundedActivityAction.onActivity(scenario, activity ->
                 activity.getSystemService(android.view.inputmethod.InputMethodManager.class)
                         .hideSoftInputFromWindow(activity.getWindow().getDecorView().getWindowToken(), 0));
-        final long deadline = SystemClock.elapsedRealtime() + 3000;
+        awaitKeyboardVisibility(scenario, false);
+    }
+
+    private static void awaitKeyboardVisibility(ActivityScenario<PurlActivity> scenario, boolean visible) {
+        final long deadline = SystemClock.elapsedRealtime() + 5000;
         do {
             if (read(scenario, activity -> {
+                final View output = activity.findViewById(R.id.base_url);
                 final var insets = androidx.core.view.ViewCompat.getRootWindowInsets(activity.findViewById(R.id.cleaning_root));
-                return insets != null && !insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
+                final var keyboard = activity.getSystemService(android.view.inputmethod.InputMethodManager.class);
+                return activity.hasWindowFocus() && output.hasFocus() && insets != null
+                        && (!visible || keyboard.isActive(output))
+                        && insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == visible;
             })) return;
             SystemClock.sleep(25);
         } while (SystemClock.elapsedRealtime() < deadline);
-        fail("The keyboard must be dismissed before scrolling to Undo");
+        fail("Expected the focused output keyboard to be " + (visible ? "visible" : "dismissed"));
     }
 
     private static void touchUndo() { onView(withId(R.id.action_undo)).perform(scrollTo(), click()); }

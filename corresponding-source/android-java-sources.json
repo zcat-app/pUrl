@@ -1,0 +1,3008 @@
+{
+  "scope": "Exact releaseRuntimeClasspath and coreLibraryDesugaring resolution. Resolved inputs can include metadata or code that the APK shrinker discards.",
+  "verified_unsigned_apk_sha256": "2a0378f26685c656e57a30daf8e568fe9c677b298e2de31c8261d0d2b65125cd",
+  "corresponding_source_companion": "purl-2.0.0-corresponding-source.zip",
+  "configuration_counts": {
+    "releaseRuntimeClasspath": 85,
+    "coreLibraryDesugaring": 2
+  },
+  "components": [
+    {
+      "coordinate": "androidx.activity:activity:1.9.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "activity-1.9.0.aar",
+          "sha256": "46fc8e842d9a4e030dfd9e108c3bc08310f922bd7421f29f67dcaaa4adac3764",
+          "bytes": 214105
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/activity/activity/1.9.0/activity-1.9.0.pom",
+        "sha256": "09f2c38bf03a476f69edd798e8c3e0f391cb6ce58b1fc9e28ab7552285365cf0",
+        "archive_path": "maven/pom/androidx.activity__activity__1.9.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/activity/activity/1.9.0/activity-1.9.0-sources.jar",
+        "archive_path": "maven/androidx.activity__activity__1.9.0-sources.jar",
+        "bytes": 56999,
+        "sha256": "3b95a45ba13704e4872ba0f2755b13ab7013e7f7c08bb8a208417a2b66622e74"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.annotation:annotation:1.10.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/annotation/annotation/1.10.0/annotation-1.10.0.pom",
+        "sha256": "880f7bf4b35d060746cbef319d4a052b4bd826bb71b40500e55319721ffa4e76",
+        "archive_path": "maven/pom/androidx.annotation__annotation__1.10.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "notice_files": []
+    },
+    {
+      "coordinate": "androidx.annotation:annotation-experimental:1.4.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "annotation-experimental-1.4.1.aar",
+          "sha256": "6bd4c7c7476f8260cd3bdbb81183583e93fc9f790c27dea7dc314181cbf87aa0",
+          "bytes": 39841
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/annotation/annotation-experimental/1.4.1/annotation-experimental-1.4.1.pom",
+        "sha256": "fe57b228417f4d7c677903dc61fb4a7cf993d603499de26d8d8113e477cc4f1b",
+        "archive_path": "maven/pom/androidx.annotation__annotation-experimental__1.4.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/annotation/annotation-experimental/1.4.1/annotation-experimental-1.4.1-sources.jar",
+        "archive_path": "maven/androidx.annotation__annotation-experimental__1.4.1-sources.jar",
+        "bytes": 5257,
+        "sha256": "783a221a7c1093ff8932053998a69a24489f7930806a32b55366108146d29c1d"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.annotation:annotation-jvm:1.10.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "annotation-jvm-1.10.0.jar",
+          "sha256": "ddd072ddbb553178e205517ce777b2f05aa9e412982d9ecb4eedc74f1212f697",
+          "bytes": 62171
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/annotation/annotation-jvm/1.10.0/annotation-jvm-1.10.0.pom",
+        "sha256": "5eece0903b4810aa1da85414dc4c2746046d878a543aa12dd4f1fe74171f7506",
+        "archive_path": "maven/pom/androidx.annotation__annotation-jvm__1.10.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/annotation/annotation-jvm/1.10.0/annotation-jvm-1.10.0-sources.jar",
+        "archive_path": "maven/androidx.annotation__annotation-jvm__1.10.0-sources.jar",
+        "bytes": 73321,
+        "sha256": "4f093265c2f99d314a5e161d748100588c49663b098a8a031aa173315c530ef7"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.appcompat:appcompat:1.8.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "appcompat-1.8.0.aar",
+          "sha256": "773f79306eb0ca2447af8752e923ce6269e201e7fe6b275cc76e2998ee87e838",
+          "bytes": 1197540
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/appcompat/appcompat/1.8.0/appcompat-1.8.0.pom",
+        "sha256": "2d6c30b8b8bb3f684e08c7f21b2d20bf853533227b178a8e5069966efec4ec93",
+        "archive_path": "maven/pom/androidx.appcompat__appcompat__1.8.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/appcompat/appcompat/1.8.0/appcompat-1.8.0-sources.jar",
+        "archive_path": "maven/androidx.appcompat__appcompat__1.8.0-sources.jar",
+        "bytes": 513219,
+        "sha256": "d5033e275d2182c5cae85de99e92dcd8fdfa6afdaf66263148ae190329b6120a"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.appcompat:appcompat-resources:1.8.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "appcompat-resources-1.8.0.aar",
+          "sha256": "3fe48cc3df409bed03063a4f5f5f9f8c51f1d63ea9e88d41e6489bf58495a5af",
+          "bytes": 67369
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/appcompat/appcompat-resources/1.8.0/appcompat-resources-1.8.0.pom",
+        "sha256": "cc6e87c34b66e610d8ac0ad8ed0f657a086f4a8765244f7927b15e6099bf3a17",
+        "archive_path": "maven/pom/androidx.appcompat__appcompat-resources__1.8.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/appcompat/appcompat-resources/1.8.0/appcompat-resources-1.8.0-sources.jar",
+        "archive_path": "maven/androidx.appcompat__appcompat-resources__1.8.0-sources.jar",
+        "bytes": 42230,
+        "sha256": "dd48777d3bf4a7614bd35998242d3519d12ac080dcaf01beadb709f478ef7ef1"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.arch.core:core-common:2.2.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "core-common-2.2.0.jar",
+          "sha256": "65308a06b1c00ee186cb9e19321383f043b993813f1522c47f4a3e3303bdba41",
+          "bytes": 11657
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/arch/core/core-common/2.2.0/core-common-2.2.0.pom",
+        "sha256": "1e17d4af8d6425be2a69f8af4d654a87e0456259a9eef1542869bcb023547e28",
+        "archive_path": "maven/pom/androidx.arch.core__core-common__2.2.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/arch/core/core-common/2.2.0/core-common-2.2.0-sources.jar",
+        "archive_path": "maven/androidx.arch.core__core-common__2.2.0-sources.jar",
+        "bytes": 5684,
+        "sha256": "563d430880d847890029234386ef03adb95403c34f3c9dec3a7002e2f4007ae4"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.arch.core:core-runtime:2.2.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "core-runtime-2.2.0.aar",
+          "sha256": "a1be5e0caa2b07623862af6ae21b3ab0718123245184d0e30dea81b53f990a47",
+          "bytes": 7577
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/arch/core/core-runtime/2.2.0/core-runtime-2.2.0.pom",
+        "sha256": "0f953706598140d9d8735cdd5aeb1fa35933f4e2f31c0bf3eb81a053a4c8c1a5",
+        "archive_path": "maven/pom/androidx.arch.core__core-runtime__2.2.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/arch/core/core-runtime/2.2.0/core-runtime-2.2.0-sources.jar",
+        "archive_path": "maven/androidx.arch.core__core-runtime__2.2.0-sources.jar",
+        "bytes": 4715,
+        "sha256": "4adaab3a8ab711634d566d2e239e199af8b5ac92c1de85540dc34c7040754e96"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.browser:browser:1.10.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "browser-1.10.0.aar",
+          "sha256": "fb40d1ee5fd910c9d112200868a9534156a7a999abc28fbb3c6815a2e3ac5150",
+          "bytes": 289248
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/browser/browser/1.10.0/browser-1.10.0.pom",
+        "sha256": "254a898df892f733d06524225039cb5e2324f07e5a0fe90a63ddaf42bff8d8c4",
+        "archive_path": "maven/pom/androidx.browser__browser__1.10.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/browser/browser/1.10.0/browser-1.10.0-sources.jar",
+        "archive_path": "maven/androidx.browser__browser__1.10.0-sources.jar",
+        "bytes": 148197,
+        "sha256": "551a046bd8de970a6b44113e2f1e3042705e9c86ba12095ea98fadb19ddf6a86"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.cardview:cardview:1.0.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "cardview-1.0.0.aar",
+          "sha256": "1193c04c22a3d6b5946dae9f4e8c59d6adde6a71b6bd5d87fb99d82dda1afec7",
+          "bytes": 22527
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/cardview/cardview/1.0.0/cardview-1.0.0.pom",
+        "sha256": "e64ef4e08b58358fe27b599e6fe80a1b153db014c644beee630ab271061c3e6c",
+        "archive_path": "maven/pom/androidx.cardview__cardview__1.0.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/cardview/cardview/1.0.0/cardview-1.0.0-sources.jar",
+        "archive_path": "maven/androidx.cardview__cardview__1.0.0-sources.jar",
+        "bytes": 16485,
+        "sha256": "ad7a28e7768893f8b33a8b7b275a92e33c125243ca4a9130a984c40e578e19b4"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.collection:collection:1.4.2",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/collection/collection/1.4.2/collection-1.4.2.pom",
+        "sha256": "4f2615a17aeacfe12b68298214a19f2a19c68c66d590075bdbbfb659ebce2b7f",
+        "archive_path": "maven/pom/androidx.collection__collection__1.4.2.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "notice_files": []
+    },
+    {
+      "coordinate": "androidx.collection:collection-jvm:1.4.2",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "collection-jvm-1.4.2.jar",
+          "sha256": "984ce9bd780055eafb8a105aca3f514686bf7b1b6272ec7c645a98ce40fc7db4",
+          "bytes": 775789
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/collection/collection-jvm/1.4.2/collection-jvm-1.4.2.pom",
+        "sha256": "adbb379e2b160f08e63e341ad04bbcc7033f6d868ec51ac11e4334642a4e39ef",
+        "archive_path": "maven/pom/androidx.collection__collection-jvm__1.4.2.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/collection/collection-jvm/1.4.2/collection-jvm-1.4.2-sources.jar",
+        "archive_path": "maven/androidx.collection__collection-jvm__1.4.2-sources.jar",
+        "bytes": 235172,
+        "sha256": "9cdb219ee75724515c232ae2bb04403c1fd1b40208c61d92aaa6452836d943c5"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.concurrent:concurrent-futures:1.1.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "concurrent-futures-1.1.0.jar",
+          "sha256": "0ce067c514a0d1049d1bebdf709e344ed3266fe9744275682937cdcb13334e9e",
+          "bytes": 25987
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/concurrent/concurrent-futures/1.1.0/concurrent-futures-1.1.0.pom",
+        "sha256": "748a34eb5d13d19d187adecaea82667fded5f1b0b98a655e13ed2e4a8b3d8ae6",
+        "archive_path": "maven/pom/androidx.concurrent__concurrent-futures__1.1.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/concurrent/concurrent-futures/1.1.0/concurrent-futures-1.1.0-sources.jar",
+        "archive_path": "maven/androidx.concurrent__concurrent-futures__1.1.0-sources.jar",
+        "bytes": 19716,
+        "sha256": "cc06fb6045a6c066f50e237a3c2126bc88c16d358a57b3612ba633c9f530b0a0"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.constraintlayout:constraintlayout:2.2.2",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "constraintlayout-2.2.2.aar",
+          "sha256": "0393b0bf7b11057e13b5330e862afb453cd31eba25c8309b6d2a7d345ca7be69",
+          "bytes": 507990
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/constraintlayout/constraintlayout/2.2.2/constraintlayout-2.2.2.pom",
+        "sha256": "04c608a4895d18b9a83a92fa007ffb9433fbe5ea731c1b849d418a3f71f5409e",
+        "archive_path": "maven/pom/androidx.constraintlayout__constraintlayout__2.2.2.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/constraintlayout/constraintlayout/2.2.2/constraintlayout-2.2.2-sources.jar",
+        "archive_path": "maven/androidx.constraintlayout__constraintlayout__2.2.2-sources.jar",
+        "bytes": 296036,
+        "sha256": "1ef812ab292bc78799dea3fff38ea139ecc1cbb9fec5598d445788aea5922904"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.constraintlayout:constraintlayout-core:1.1.2",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "constraintlayout-core-1.1.2.jar",
+          "sha256": "3c2054328328831eb6e69b4014f6ef9faa117fd4b811929f3a91d3db375f2c02",
+          "bytes": 585546
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/constraintlayout/constraintlayout-core/1.1.2/constraintlayout-core-1.1.2.pom",
+        "sha256": "ffdb5653e6ccfa9cb34d4e6002adbe29d6d36a07fc52fbc7b8a82c7adf03eb63",
+        "archive_path": "maven/pom/androidx.constraintlayout__constraintlayout-core__1.1.2.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/constraintlayout/constraintlayout-core/1.1.2/constraintlayout-core-1.1.2-sources.jar",
+        "archive_path": "maven/androidx.constraintlayout__constraintlayout-core__1.1.2-sources.jar",
+        "bytes": 361181,
+        "sha256": "3b571364e690f0548dc91a2a964d1fc4d96cde8f7e41ec058f2481f67184f1e6"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.coordinatorlayout:coordinatorlayout:1.1.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "coordinatorlayout-1.1.0.aar",
+          "sha256": "44a9e30abf56af1025c52a0af506fee9c4131aa55efda52f9fd9451211c5e8cb",
+          "bytes": 45020
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/coordinatorlayout/coordinatorlayout/1.1.0/coordinatorlayout-1.1.0.pom",
+        "sha256": "a67c52c9ddfaff2ffb2fd4b97cd94fa382e837ea8a5874d029e0a04fa63e5caf",
+        "archive_path": "maven/pom/androidx.coordinatorlayout__coordinatorlayout__1.1.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/coordinatorlayout/coordinatorlayout/1.1.0/coordinatorlayout-1.1.0-sources.jar",
+        "archive_path": "maven/androidx.coordinatorlayout__coordinatorlayout__1.1.0-sources.jar",
+        "bytes": 30702,
+        "sha256": "c8904cffcfb757cf14d8c0cf7563274edc3a8bc883ca9203b4b98e9823f7b22b"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.core:core:1.17.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "core-1.17.0.aar",
+          "sha256": "e1bd22bbcf5cee3a992dedb7d2d3c3b31c9f761c01e56d00ea443c8aaa981182",
+          "bytes": 1409473
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/core/core/1.17.0/core-1.17.0.pom",
+        "sha256": "8b63b18ff4e3474ef1e9428ed022d7994e9e69adfcdaee7e59c7e52dc3cf75b0",
+        "archive_path": "maven/pom/androidx.core__core__1.17.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/core/core/1.17.0/core-1.17.0-sources.jar",
+        "archive_path": "maven/androidx.core__core__1.17.0-sources.jar",
+        "bytes": 992028,
+        "sha256": "842c59707cbc1de9afbaa3dd5918f3317746f3c921e18c62193678f3efec5c83"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.core:core-ktx:1.17.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "core-ktx-1.17.0.aar",
+          "sha256": "4d23190b8623b8abb3c5247a0a7727eca347062d026335c427a09e82711b15f8",
+          "bytes": 172506
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/core/core-ktx/1.17.0/core-ktx-1.17.0.pom",
+        "sha256": "0233d8d0a2ce8ff383502c8c64a42fc1673016402c923795465b6444eacd9939",
+        "archive_path": "maven/pom/androidx.core__core-ktx__1.17.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/core/core-ktx/1.17.0/core-ktx-1.17.0-sources.jar",
+        "archive_path": "maven/androidx.core__core-ktx__1.17.0-sources.jar",
+        "bytes": 74641,
+        "sha256": "360e212c1d7926d5eaebcea1eed68e2eff73dabb2ed9f34b4dfcc6e46ce0c0d1"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.core:core-viewtree:1.0.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "core-viewtree-1.0.0.aar",
+          "sha256": "dc1b678d58ebcf2bfa1587be68ff826694ce3d221251b9ef30d4d4b36297e6de",
+          "bytes": 6980
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/core/core-viewtree/1.0.0/core-viewtree-1.0.0.pom",
+        "sha256": "d4f2ed1176fa8c5612b80f74c952a8799142a9ed36022a1a238fde5b140580d9",
+        "archive_path": "maven/pom/androidx.core__core-viewtree__1.0.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/core/core-viewtree/1.0.0/core-viewtree-1.0.0-sources.jar",
+        "archive_path": "maven/androidx.core__core-viewtree__1.0.0-sources.jar",
+        "bytes": 6342,
+        "sha256": "7026f2086f667720c43d4ca6bc58ab016d122ae0a404ca94e5fef6a7090e0984"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.cursoradapter:cursoradapter:1.0.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "cursoradapter-1.0.0.aar",
+          "sha256": "a81c8fe78815fa47df5b749deb52727ad11f9397da58b16017f4eb2c11e28564",
+          "bytes": 10591
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/cursoradapter/cursoradapter/1.0.0/cursoradapter-1.0.0.pom",
+        "sha256": "62d95c89850af21030b19f14d5f7ecd6d8bcc9a3014c59002ec99624caac8100",
+        "archive_path": "maven/pom/androidx.cursoradapter__cursoradapter__1.0.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/cursoradapter/cursoradapter/1.0.0/cursoradapter-1.0.0-sources.jar",
+        "archive_path": "maven/androidx.cursoradapter__cursoradapter__1.0.0-sources.jar",
+        "bytes": 11882,
+        "sha256": "99b72a3aec8c9edfd9de20f5913ce4c413bca2f0cf9877b504e26aa03ef50323"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.customview:customview:1.2.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "customview-1.2.0.aar",
+          "sha256": "40e98bb388cdf5c53a52699b1f78a5abdcf22de1e7c1be43b2c12fd6eadc6f9d",
+          "bytes": 40832
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/customview/customview/1.2.0/customview-1.2.0.pom",
+        "sha256": "b12f9f315bfe9d9741eef558ec38efc472d8d88469d09897a02c6beb100c51f2",
+        "archive_path": "maven/pom/androidx.customview__customview__1.2.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/customview/customview/1.2.0/customview-1.2.0-sources.jar",
+        "archive_path": "maven/androidx.customview__customview__1.2.0-sources.jar",
+        "bytes": 35387,
+        "sha256": "65f38717b13796fd8e9069cd95c5895c083c30c14204b00bccc586c0a35bc5db"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.drawerlayout:drawerlayout:1.1.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "drawerlayout-1.1.1.aar",
+          "sha256": "2c5f0dca378eb78ca2c4403f9889c77daa3059302260f26a07fe9f63c08926fe",
+          "bytes": 34591
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/drawerlayout/drawerlayout/1.1.1/drawerlayout-1.1.1.pom",
+        "sha256": "c12fa903ba53005962a72405f37896608718f41673fc4a62312e4536132f6f45",
+        "archive_path": "maven/pom/androidx.drawerlayout__drawerlayout__1.1.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/drawerlayout/drawerlayout/1.1.1/drawerlayout-1.1.1-sources.jar",
+        "archive_path": "maven/androidx.drawerlayout__drawerlayout__1.1.1-sources.jar",
+        "bytes": 20624,
+        "sha256": "bec7ce941920860747b3368b0a6d58c14b91c164dfbddd1de866e7cfab4f27fd"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.dynamicanimation:dynamicanimation:1.1.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "dynamicanimation-1.1.0.aar",
+          "sha256": "9062cc6637136a49ad17f8603c72519052ff9a569e617fc1b6db7086304da88f",
+          "bytes": 39592
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/dynamicanimation/dynamicanimation/1.1.0/dynamicanimation-1.1.0.pom",
+        "sha256": "caecb7b379585d8e4070ebafae3974a137c6689de8077f9165935b3605784a93",
+        "archive_path": "maven/pom/androidx.dynamicanimation__dynamicanimation__1.1.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/dynamicanimation/dynamicanimation/1.1.0/dynamicanimation-1.1.0-sources.jar",
+        "archive_path": "maven/androidx.dynamicanimation__dynamicanimation__1.1.0-sources.jar",
+        "bytes": 29271,
+        "sha256": "d730234d4276722a13721feea2630a5aaa189d5dc11681aacc7cfe94527d7b94"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.emoji2:emoji2:1.3.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "emoji2-1.3.0.aar",
+          "sha256": "2bf23818b23a996ddaa1b5fd5bb32129daff6bbb2dce15166e2fccdd2010b1a5",
+          "bytes": 143474
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/emoji2/emoji2/1.3.0/emoji2-1.3.0.pom",
+        "sha256": "14ebbea8234f013211965fdd08b42ee907ce0075af321018c8c2865c2e5db0eb",
+        "archive_path": "maven/pom/androidx.emoji2__emoji2__1.3.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/emoji2/emoji2/1.3.0/emoji2-1.3.0-sources.jar",
+        "archive_path": "maven/androidx.emoji2__emoji2__1.3.0-sources.jar",
+        "bytes": 57650,
+        "sha256": "cd9b28e11cc5b9dacb5187ce2db89f97650a4c71c6ccf0aaa41a68cf8863c409"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.emoji2:emoji2-views-helper:1.3.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "emoji2-views-helper-1.3.0.aar",
+          "sha256": "9a1351295a4f739df0efe8344adaa9afb34856c3af584d4a9afbec105a45b90b",
+          "bytes": 22075
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/emoji2/emoji2-views-helper/1.3.0/emoji2-views-helper-1.3.0.pom",
+        "sha256": "2673b0f5859d4361a4e9a30457852a6745d0c3c85b5e0412070483f3963ef526",
+        "archive_path": "maven/pom/androidx.emoji2__emoji2-views-helper__1.3.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/emoji2/emoji2-views-helper/1.3.0/emoji2-views-helper-1.3.0-sources.jar",
+        "archive_path": "maven/androidx.emoji2__emoji2-views-helper__1.3.0-sources.jar",
+        "bytes": 17409,
+        "sha256": "ae8f9eac6a0627a136f631af717e6fab86a69e45c83765661e3795f7bbef3562"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.fragment:fragment:1.5.4",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "fragment-1.5.4.aar",
+          "sha256": "bc3c2431dda42e94bb9511c587eae890d276e4aafe393a8da7b00169186dafde",
+          "bytes": 337572
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/fragment/fragment/1.5.4/fragment-1.5.4.pom",
+        "sha256": "f8ca1877c66e642c554907e1ce5a493a897ca29270cb19e2bb6d424ba43b6c98",
+        "archive_path": "maven/pom/androidx.fragment__fragment__1.5.4.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/fragment/fragment/1.5.4/fragment-1.5.4-sources.jar",
+        "archive_path": "maven/androidx.fragment__fragment__1.5.4-sources.jar",
+        "bytes": 190527,
+        "sha256": "388140b5e899ea70dceb7de93ebe732b7d534a14ca87014895faf19ef74ac8fe"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.graphics:graphics-shapes:1.0.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/graphics/graphics-shapes/1.0.1/graphics-shapes-1.0.1.pom",
+        "sha256": "76b50ce664fa44a4b16542081e088991cf316ae6e723aa4cd01a62719f1a8a27",
+        "archive_path": "maven/pom/androidx.graphics__graphics-shapes__1.0.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "notice_files": []
+    },
+    {
+      "coordinate": "androidx.graphics:graphics-shapes-android:1.0.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "graphics-shapes-release.aar",
+          "sha256": "7171269a4122feabb071768df46d10b362e47ac75fd0aa8dbcafa1f44f61b40c",
+          "bytes": 88037
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/graphics/graphics-shapes-android/1.0.1/graphics-shapes-android-1.0.1.pom",
+        "sha256": "81de7bcc8549084d104d5af33b120f93e10d45424a15a454cfa1f24304aa4d11",
+        "archive_path": "maven/pom/androidx.graphics__graphics-shapes-android__1.0.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/graphics/graphics-shapes-android/1.0.1/graphics-shapes-android-1.0.1-sources.jar",
+        "archive_path": "maven/androidx.graphics__graphics-shapes-android__1.0.1-sources.jar",
+        "bytes": 48524,
+        "sha256": "ae746c3a68f8631d2b8b2ac74a8a1e59352112e86380bd966d741c6d4efa61c6"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.interpolator:interpolator:1.0.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "interpolator-1.0.0.aar",
+          "sha256": "33193135a64fe21fa2c35eec6688f1a76e512606c0fc83dc1b689e37add7732a",
+          "bytes": 7669
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/interpolator/interpolator/1.0.0/interpolator-1.0.0.pom",
+        "sha256": "0ddc07cc39699f48ecd9ec894b5830c0f09e22e82959294edf37217224c88b7b",
+        "archive_path": "maven/pom/androidx.interpolator__interpolator__1.0.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/interpolator/interpolator/1.0.0/interpolator-1.0.0-sources.jar",
+        "archive_path": "maven/androidx.interpolator__interpolator__1.0.0-sources.jar",
+        "bytes": 6655,
+        "sha256": "fa13ada71fe7bd9461f622f418e7c16a18e85da7708fb505c75229a9b8830345"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.lifecycle:lifecycle-common:2.6.2",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "lifecycle-common-2.6.2.jar",
+          "sha256": "f34831b6c71cd844e1d35d1be49d5e79447c5ab856346531b1e8676fda7374b1",
+          "bytes": 52314
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-common/2.6.2/lifecycle-common-2.6.2.pom",
+        "sha256": "57304cdac4da289a6ecdd0738e16b1d8858f1ef8e9fabe2d65a963719fd81dba",
+        "archive_path": "maven/pom/androidx.lifecycle__lifecycle-common__2.6.2.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-common/2.6.2/lifecycle-common-2.6.2-sources.jar",
+        "archive_path": "maven/androidx.lifecycle__lifecycle-common__2.6.2-sources.jar",
+        "bytes": 24682,
+        "sha256": "9b194a75aa6724bdac277be839eddd5d49192d64389d5ac02d1f6bb6c334124e"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.lifecycle:lifecycle-livedata:2.6.2",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "lifecycle-livedata-2.6.2.aar",
+          "sha256": "67359f609dfc2bf65da1270b23033f856064ec279f058e0a70c715f7c9003031",
+          "bytes": 18971
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-livedata/2.6.2/lifecycle-livedata-2.6.2.pom",
+        "sha256": "d7c9e019cf68779387481877878f6c499d1786b85f2c0480e9264dd5097c51c0",
+        "archive_path": "maven/pom/androidx.lifecycle__lifecycle-livedata__2.6.2.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-livedata/2.6.2/lifecycle-livedata-2.6.2-sources.jar",
+        "archive_path": "maven/androidx.lifecycle__lifecycle-livedata__2.6.2-sources.jar",
+        "bytes": 6551,
+        "sha256": "5e55ddad2a4a2cf7c33650059f11274a579db92dd88a04800912d70576227f61"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.lifecycle:lifecycle-livedata-core:2.6.2",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "lifecycle-livedata-core-2.6.2.aar",
+          "sha256": "2256780a3cff4a1e57fbb3d442557c17dc363ab8af105bcaf5261d8e2d5db949",
+          "bytes": 11345
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-livedata-core/2.6.2/lifecycle-livedata-core-2.6.2.pom",
+        "sha256": "1faf8ebf53f28b2f0ae2c2095371ae67d0ca16ac328fce7f163609a43214b5a4",
+        "archive_path": "maven/pom/androidx.lifecycle__lifecycle-livedata-core__2.6.2.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-livedata-core/2.6.2/lifecycle-livedata-core-2.6.2-sources.jar",
+        "archive_path": "maven/androidx.lifecycle__lifecycle-livedata-core__2.6.2-sources.jar",
+        "bytes": 6943,
+        "sha256": "cacbe1dc9c099df7fd37069266986eeb8c4447c3e08c4a31762c7466a0082568"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.lifecycle:lifecycle-process:2.6.2",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "lifecycle-process-2.6.2.aar",
+          "sha256": "0f33b1bd017f965a6afb2e7bf3e3bd343c624061c1986dea8ba2469d04349437",
+          "bytes": 16105
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-process/2.6.2/lifecycle-process-2.6.2.pom",
+        "sha256": "1f14396ec764b44d37c143adacee01e5b68cb5f35a21bcd9cdebd7c83ea7d2e9",
+        "archive_path": "maven/pom/androidx.lifecycle__lifecycle-process__2.6.2.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-process/2.6.2/lifecycle-process-2.6.2-sources.jar",
+        "archive_path": "maven/androidx.lifecycle__lifecycle-process__2.6.2-sources.jar",
+        "bytes": 5598,
+        "sha256": "f6f6c2465bf5219798d64ed255a1768cf26547d56755c0cceb32e752a231f689"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.lifecycle:lifecycle-runtime:2.6.2",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "lifecycle-runtime-2.6.2.aar",
+          "sha256": "4867fd5279742fba8388821930cb2affe06d81a52814e7e41e70392ea0ef887c",
+          "bytes": 21738
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime/2.6.2/lifecycle-runtime-2.6.2.pom",
+        "sha256": "8175255546e2a5f510865f84ace680660954730240b1905d9175b4345beda977",
+        "archive_path": "maven/pom/androidx.lifecycle__lifecycle-runtime__2.6.2.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime/2.6.2/lifecycle-runtime-2.6.2-sources.jar",
+        "archive_path": "maven/androidx.lifecycle__lifecycle-runtime__2.6.2-sources.jar",
+        "bytes": 8601,
+        "sha256": "07129c61c68a7c4333aeabe1712827c33677f973db29bc11b99044463899b13d"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.lifecycle:lifecycle-viewmodel:2.6.2",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "lifecycle-viewmodel-2.6.2.aar",
+          "sha256": "e4ff4338999e1c6c9c724719f5d4aa7dd61bf6f545d5256a27a9d375df9f2330",
+          "bytes": 39793
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-viewmodel/2.6.2/lifecycle-viewmodel-2.6.2.pom",
+        "sha256": "a9fb0b39a8360beef7bdc8f3953d4d78f3d85304fc80adac3c8eaf530d758050",
+        "archive_path": "maven/pom/androidx.lifecycle__lifecycle-viewmodel__2.6.2.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-viewmodel/2.6.2/lifecycle-viewmodel-2.6.2-sources.jar",
+        "archive_path": "maven/androidx.lifecycle__lifecycle-viewmodel__2.6.2-sources.jar",
+        "bytes": 16948,
+        "sha256": "4eed85c3e86326da8b6949fd3964d2380aa5c56730de402e3c6f1c6d747596e0"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.lifecycle:lifecycle-viewmodel-savedstate:2.6.2",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "lifecycle-viewmodel-savedstate-2.6.2.aar",
+          "sha256": "7bc7dcbab17636ec076f12afe4d02671265c389457b1b366b37a0e8cb91e2da0",
+          "bytes": 39786
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-viewmodel-savedstate/2.6.2/lifecycle-viewmodel-savedstate-2.6.2.pom",
+        "sha256": "7fc854440644cf52c35894d58d946b208e42769e8517d71a5efcba17865432de",
+        "archive_path": "maven/pom/androidx.lifecycle__lifecycle-viewmodel-savedstate__2.6.2.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-viewmodel-savedstate/2.6.2/lifecycle-viewmodel-savedstate-2.6.2-sources.jar",
+        "archive_path": "maven/androidx.lifecycle__lifecycle-viewmodel-savedstate__2.6.2-sources.jar",
+        "bytes": 15736,
+        "sha256": "4bedc7c786cde5b49adff6d8bcd2357c09b897f20dd6e4f1b79e5af55f32db9e"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.loader:loader:1.0.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "loader-1.0.0.aar",
+          "sha256": "11f735cb3b55c458d470bed9e25254375b518b4b1bad6926783a7026db0f5025",
+          "bytes": 33445
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/loader/loader/1.0.0/loader-1.0.0.pom",
+        "sha256": "c978d550808b47434aa49a63164110a50b55b0bcc6160a93a2e37d5110df8c5e",
+        "archive_path": "maven/pom/androidx.loader__loader__1.0.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/loader/loader/1.0.0/loader-1.0.0-sources.jar",
+        "archive_path": "maven/androidx.loader__loader__1.0.0-sources.jar",
+        "bytes": 25417,
+        "sha256": "efcbafaac8fc06bd5b162b57ac1e146d11919b79dea2202339470c931cecdc67"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.localbroadcastmanager:localbroadcastmanager:1.1.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "localbroadcastmanager-1.1.0.aar",
+          "sha256": "a22b94a77789f3b34becd24082231300524011ccc83f026142c49ad60131379b",
+          "bytes": 7607
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/localbroadcastmanager/localbroadcastmanager/1.1.0/localbroadcastmanager-1.1.0.pom",
+        "sha256": "1e592c8433644f917960185352be58eb41c408f4a4ea2c66dc3ec0d4cf811528",
+        "archive_path": "maven/pom/androidx.localbroadcastmanager__localbroadcastmanager__1.1.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/localbroadcastmanager/localbroadcastmanager/1.1.0/localbroadcastmanager-1.1.0-sources.jar",
+        "archive_path": "maven/androidx.localbroadcastmanager__localbroadcastmanager__1.1.0-sources.jar",
+        "bytes": 4258,
+        "sha256": "d6c25fd6fe6dadf78986971c2158d1f15c56296eaaced9fc6eda5edbddabc746"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.profileinstaller:profileinstaller:1.4.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "profileinstaller-1.4.0.aar",
+          "sha256": "d502141fcce902430f62b674c32aecd0f75262e7ee2cd15c74adb617cd13130a",
+          "bytes": 53890
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/profileinstaller/profileinstaller/1.4.0/profileinstaller-1.4.0.pom",
+        "sha256": "d5fe39981a3b4b7c39585130da0bfc93835054c834a438d3e63e065e5f78be55",
+        "archive_path": "maven/pom/androidx.profileinstaller__profileinstaller__1.4.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/profileinstaller/profileinstaller/1.4.0/profileinstaller-1.4.0-sources.jar",
+        "archive_path": "maven/androidx.profileinstaller__profileinstaller__1.4.0-sources.jar",
+        "bytes": 44238,
+        "sha256": "7b8637080b47188656fd54dab66e9270334242d277d2a8e3c46691c3afa152a0"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.recyclerview:recyclerview:1.2.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "recyclerview-1.2.1.aar",
+          "sha256": "a1ea0329ee6d938305dfd0f8ce5c48dea2aac14e5606d23e7fb60afcfb655d6e",
+          "bytes": 393328
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/recyclerview/recyclerview/1.2.1/recyclerview-1.2.1.pom",
+        "sha256": "db162fcfc032cb737ba07faf2d1936c9ee362b74e0c38f31ccd2c6a2ccd79090",
+        "archive_path": "maven/pom/androidx.recyclerview__recyclerview__1.2.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/recyclerview/recyclerview/1.2.1/recyclerview-1.2.1-sources.jar",
+        "archive_path": "maven/androidx.recyclerview__recyclerview__1.2.1-sources.jar",
+        "bytes": 321238,
+        "sha256": "f746c713291db5b6bba6fb5568b5e738f4bcb8a464d2e304c35fa2f5edac5bec"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.resourceinspection:resourceinspection-annotation:1.0.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "resourceinspection-annotation-1.0.1.jar",
+          "sha256": "8cff870ec6fb31db48a52f4a792335b4bf8de07e03bd37823181526433ccd5cb",
+          "bytes": 2336
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/resourceinspection/resourceinspection-annotation/1.0.1/resourceinspection-annotation-1.0.1.pom",
+        "sha256": "b8eb4938ed95d7fcdaa2712ebca363e46a0f9228b8be7f23154def56846815dc",
+        "archive_path": "maven/pom/androidx.resourceinspection__resourceinspection-annotation__1.0.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/resourceinspection/resourceinspection-annotation/1.0.1/resourceinspection-annotation-1.0.1-sources.jar",
+        "archive_path": "maven/androidx.resourceinspection__resourceinspection-annotation__1.0.1-sources.jar",
+        "bytes": 5237,
+        "sha256": "cdca7861ae17115f8d74f9f197d1a4f8b0217ca035a3990da2e2c1ca1fa7f822"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.savedstate:savedstate:1.2.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "savedstate-1.2.1.aar",
+          "sha256": "21a7d4bcf6bdb94ad7b9283801529300b4fbb8808ca4f191e0cdce6fd8e4705a",
+          "bytes": 20217
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/savedstate/savedstate/1.2.1/savedstate-1.2.1.pom",
+        "sha256": "0d33bc285df1e12f22780f1624a6f0b38ea2a6181b0955ec6641caf620c50cbf",
+        "archive_path": "maven/pom/androidx.savedstate__savedstate__1.2.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/savedstate/savedstate/1.2.1/savedstate-1.2.1-sources.jar",
+        "archive_path": "maven/androidx.savedstate__savedstate__1.2.1-sources.jar",
+        "bytes": 8863,
+        "sha256": "fd201fb9ea2d3e66262cb09bf1e33cbbe41050fcfcb96c9ce197f1780b614a73"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.startup:startup-runtime:1.2.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "startup-runtime-1.2.0.aar",
+          "sha256": "f51d361d17b30b09cfb9e2aebf301d113f99437cbf462a066092795fb60eddd2",
+          "bytes": 24073
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/startup/startup-runtime/1.2.0/startup-runtime-1.2.0.pom",
+        "sha256": "69594163d8bb148df97a9fbb5aa8a92486bb8961db5f73871b8a84122616593b",
+        "archive_path": "maven/pom/androidx.startup__startup-runtime__1.2.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/startup/startup-runtime/1.2.0/startup-runtime-1.2.0-sources.jar",
+        "archive_path": "maven/androidx.startup__startup-runtime__1.2.0-sources.jar",
+        "bytes": 11055,
+        "sha256": "4b0fbeeb2255823f16a70315c64159d41ed6a752d823ff68e0132fd749c36f82"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.swiperefreshlayout:swiperefreshlayout:1.2.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "swiperefreshlayout-1.2.0.aar",
+          "sha256": "1de8aee6173d2ca251a1126fe18d4ca7d5c0dbc7a80fb9e6ff74a3ba5e9c9b92",
+          "bytes": 42576
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/swiperefreshlayout/swiperefreshlayout/1.2.0/swiperefreshlayout-1.2.0.pom",
+        "sha256": "da180c92503aaf60bce2fae997bb294f1e5e6827961d5bcbdf8600200e91c178",
+        "archive_path": "maven/pom/androidx.swiperefreshlayout__swiperefreshlayout__1.2.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/swiperefreshlayout/swiperefreshlayout/1.2.0/swiperefreshlayout-1.2.0-sources.jar",
+        "archive_path": "maven/androidx.swiperefreshlayout__swiperefreshlayout__1.2.0-sources.jar",
+        "bytes": 26367,
+        "sha256": "ce13978340df4d19d148509bbb63674f1ef63a4699bd09f12b69f0f620884ddd"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.tracing:tracing:1.2.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "tracing-1.2.0.aar",
+          "sha256": "6faa90390d1fdbf0adb9a99bf99de67b94c6c6f35aea9510593a9d17973736a2",
+          "bytes": 6060
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/tracing/tracing/1.2.0/tracing-1.2.0.pom",
+        "sha256": "f34bec4eb58871d31002901377108aaa1ebfe77fa6d882b8b86200b158e26ea1",
+        "archive_path": "maven/pom/androidx.tracing__tracing__1.2.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/tracing/tracing/1.2.0/tracing-1.2.0-sources.jar",
+        "archive_path": "maven/androidx.tracing__tracing__1.2.0-sources.jar",
+        "bytes": 6669,
+        "sha256": "3daf3a210e213f1675e6ea9ae2a9c0b9c837b42805835b65d999eca58fbddc90"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.transition:transition:1.5.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "transition-1.5.0.aar",
+          "sha256": "0aa66a0ea406d25a1091f96a3b753b4b12e44fdc43b91ec52c17831e9c31f54b",
+          "bytes": 181561
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/transition/transition/1.5.0/transition-1.5.0.pom",
+        "sha256": "db6c7497f0f094ff2eecfb329e1700658f0d6c56fb088482f7e9b774de9ad53f",
+        "archive_path": "maven/pom/androidx.transition__transition__1.5.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/transition/transition/1.5.0/transition-1.5.0-sources.jar",
+        "archive_path": "maven/androidx.transition__transition__1.5.0-sources.jar",
+        "bytes": 131490,
+        "sha256": "90e0173d6b572f889b4e18718e6391a19b7911178aa9971a6ee0704d013daa1a"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.vectordrawable:vectordrawable:1.1.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "vectordrawable-1.1.0.aar",
+          "sha256": "46fd633ac01b49b7fcabc263bf098c5a8b9e9a69774d234edcca04fb02df8e26",
+          "bytes": 33236
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/vectordrawable/vectordrawable/1.1.0/vectordrawable-1.1.0.pom",
+        "sha256": "5b0e2d5b2179e54804785cbc21ce5f473b5e1ddd55a57da482e94dcd39492bb2",
+        "archive_path": "maven/pom/androidx.vectordrawable__vectordrawable__1.1.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/vectordrawable/vectordrawable/1.1.0/vectordrawable-1.1.0-sources.jar",
+        "archive_path": "maven/androidx.vectordrawable__vectordrawable__1.1.0-sources.jar",
+        "bytes": 19475,
+        "sha256": "a1ae4fccc4ab76a734c10f79adf39262517658a79084bad467c4c6f41c478187"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.vectordrawable:vectordrawable-animated:1.1.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "vectordrawable-animated-1.1.0.aar",
+          "sha256": "76da2c502371d9c38054df5e2b248d00da87809ed058f3363eae87ce5e2403f8",
+          "bytes": 34496
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/vectordrawable/vectordrawable-animated/1.1.0/vectordrawable-animated-1.1.0.pom",
+        "sha256": "276a20116b705fb75b9003ee9496c56f6fd3b32375fb232472811eba60a040bd",
+        "archive_path": "maven/pom/androidx.vectordrawable__vectordrawable-animated__1.1.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/vectordrawable/vectordrawable-animated/1.1.0/vectordrawable-animated-1.1.0-sources.jar",
+        "archive_path": "maven/androidx.vectordrawable__vectordrawable-animated__1.1.0-sources.jar",
+        "bytes": 24016,
+        "sha256": "a3880c595965c55fd1bdee0554b99c66e9c28d3311b7ce6242189fc1f554fcf1"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.versionedparcelable:versionedparcelable:1.1.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "versionedparcelable-1.1.1.aar",
+          "sha256": "57e8d93260d18d5b9007c9eed3c64ad159de90c8609ebfc74a347cbd514535a4",
+          "bytes": 31061
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/versionedparcelable/versionedparcelable/1.1.1/versionedparcelable-1.1.1.pom",
+        "sha256": "5f51e65873ca612de3838fa90d2ee95b8d040efd31b9c390a19bf94d615cdb2f",
+        "archive_path": "maven/pom/androidx.versionedparcelable__versionedparcelable__1.1.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/versionedparcelable/versionedparcelable/1.1.1/versionedparcelable-1.1.1-sources.jar",
+        "archive_path": "maven/androidx.versionedparcelable__versionedparcelable__1.1.1-sources.jar",
+        "bytes": 21164,
+        "sha256": "135016af471acf4cd9583d36ceb779710c6b46812ccaaef7c526d5d60eae6b0b"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.viewpager2:viewpager2:1.0.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "viewpager2-1.0.0.aar",
+          "sha256": "e95c0031d4cc247cd48196c6287e58d2cee54d9c79b85afea7c90920330275af",
+          "bytes": 61552
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/viewpager2/viewpager2/1.0.0/viewpager2-1.0.0.pom",
+        "sha256": "4063bca7fe94fe65c98f4168f97ae10e02da0248598ad3ac21c432c7f608a17a",
+        "archive_path": "maven/pom/androidx.viewpager2__viewpager2__1.0.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/viewpager2/viewpager2/1.0.0/viewpager2-1.0.0-sources.jar",
+        "archive_path": "maven/androidx.viewpager2__viewpager2__1.0.0-sources.jar",
+        "bytes": 37371,
+        "sha256": "b091618751f3ee04176d8f976077c353d7c902c4aeafc134d18aee3b771f19a1"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.viewpager:viewpager:1.0.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "viewpager-1.0.0.aar",
+          "sha256": "147af4e14a1984010d8f155e5e19d781f03c1d70dfed02a8e0d18428b8fc8682",
+          "bytes": 53513
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/viewpager/viewpager/1.0.0/viewpager-1.0.0.pom",
+        "sha256": "1f72f836339d03c6eb013f65075e76ca87075a577578eb4f95f74a3a5d253128",
+        "archive_path": "maven/pom/androidx.viewpager__viewpager__1.0.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/viewpager/viewpager/1.0.0/viewpager-1.0.0-sources.jar",
+        "archive_path": "maven/androidx.viewpager__viewpager__1.0.0-sources.jar",
+        "bytes": 38376,
+        "sha256": "d4f9a044ab8c23392b12a3f2930d5fd6b5982421a746f2f2a812e9619431fbfd"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "androidx.webkit:webkit:1.18.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "webkit-1.18.0.aar",
+          "sha256": "f15a0bd7d51f4bb8dffdd3a2cf5829f9a7de9ad4ba2682fa85d619032050581f",
+          "bytes": 295710
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/androidx/webkit/webkit/1.18.0/webkit-1.18.0.pom",
+        "sha256": "cfe9a0f8ab5d0c1b2cd8dfc052b83da4025f8065179f91535bf806960e76fdd7",
+        "archive_path": "maven/pom/androidx.webkit__webkit__1.18.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "archive_path": "maven/androidx.webkit__webkit__1.18.0-sources.jar",
+        "bytes": 300339,
+        "sha256": "a40727d856919e4af057708a4f7871c996d9e643171a6d68472dcafbccecd294"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "com.getkeepsafe.relinker:relinker:1.4.3",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "relinker-1.4.3.aar",
+          "sha256": "be0989bed0710d86a00347f56ca056e4be015cc4fe2ef92da82b5b89b9e07206",
+          "bytes": 26415
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/com/getkeepsafe/relinker/relinker/1.4.3/relinker-1.4.3.pom",
+        "sha256": "0b6fbb6f6196fa2abe4a5d47be3c1a7964a762978b60537aec641b1a5919f52f",
+        "archive_path": "maven/pom/com.getkeepsafe.relinker__relinker__1.4.3.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/com/getkeepsafe/relinker/relinker/1.4.3/relinker-1.4.3-sources.jar",
+        "archive_path": "maven/com.getkeepsafe.relinker__relinker__1.4.3-sources.jar",
+        "bytes": 20705,
+        "sha256": "b6516276170c833a751c9004852aa0db67d8964779a44ef5559e56a8427909c2"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "com.github.acsbendi:Android-Request-Inspector-WebView:1.1.4",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "Android-Request-Inspector-WebView-1.1.4.aar",
+          "sha256": "27087a4453c66240b58999354e992b0a67686db67849591db80e8f101ae60eaa",
+          "bytes": 43162
+        }
+      ],
+      "declared_licences": [
+        {
+          "name": "MIT",
+          "evidence": "corresponding-source/maven-sources.json"
+        }
+      ],
+      "source_archive": {
+        "archive_path": "maven/com.github.acsbendi__Android-Request-Inspector-WebView__1.1.4-sources.jar",
+        "bytes": 12042,
+        "sha256": "d334054355bfd2ec31e71ff0af5a4c80f035a290486616e374b7f723a44e2e50"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Android-Request-Inspector-WebView-1.1.4/LICENSE.txt",
+          "bytes": 1054,
+          "sha256": "ea8225376d6fe9bf0e6e59ba47ec096258d37ef8e2fc0089c30656de39bf878c"
+        }
+      ]
+    },
+    {
+      "coordinate": "com.google.android.material:material:1.14.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "material-1.14.0.aar",
+          "sha256": "19e8fab43df6870f8e4322059624384be0279da56dc910529ff591dc674008cd",
+          "bytes": 2741429
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/com/google/android/material/material/1.14.0/material-1.14.0.pom",
+        "sha256": "b8d90c94f010f0205e49074321aa449e663ed2e818f8494e1264b2f2f85c08c8",
+        "archive_path": "maven/pom/com.google.android.material__material__1.14.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://dl.google.com/dl/android/maven2/com/google/android/material/material/1.14.0/material-1.14.0-sources.jar",
+        "archive_path": "maven/com.google.android.material__material__1.14.0-sources.jar",
+        "bytes": 1361931,
+        "sha256": "fde0310c43bdc6a30a12b6e288113b123769ee78de0327df559d992c26974067"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "com.google.code.findbugs:jsr305:3.0.2",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "jsr305-3.0.2.jar",
+          "sha256": "766ad2a0783f2687962c8ad74ceecc38a28b9f72a2d085ee438b7813e928d0c7",
+          "bytes": 19936
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.pom",
+        "sha256": "19889dbdf1b254b2601a5ee645b8147a974644882297684c798afe5d63d78dfe",
+        "archive_path": "maven/pom/com.google.code.findbugs__jsr305__3.0.2.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2-sources.jar",
+        "archive_path": "maven/com.google.code.findbugs__jsr305__3.0.2-sources.jar",
+        "bytes": 18102,
+        "sha256": "1c9e85e272d0708c6a591dc74828c71603053b48cc75ae83cce56912a2aa063b"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "com.google.errorprone:error_prone_annotations:2.15.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "error_prone_annotations-2.15.0.jar",
+          "sha256": "067047714349e7789a5bdbfad9d1c0af9f3a1eb28c55a0ee3f68e682f905c4eb",
+          "bytes": 16023
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_annotations/2.15.0/error_prone_annotations-2.15.0.pom",
+        "sha256": "7bae617e32681ebbb289c203c905f646c2a0397598af786d961a54aaa3d2b1e6",
+        "archive_path": "maven/pom/com.google.errorprone__error_prone_annotations__2.15.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "Apache 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_annotations/2.15.0/error_prone_annotations-2.15.0-sources.jar",
+        "archive_path": "maven/com.google.errorprone__error_prone_annotations__2.15.0-sources.jar",
+        "bytes": 32633,
+        "sha256": "c1b58a188fb4eca9ccefbaff21209eb07df87751384e694b908a3df0288bef97"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "com.google.guava:listenablefuture:1.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "listenablefuture-1.0.jar",
+          "sha256": "e4ad7607e5c0477c6f890ef26a49cb8d1bb4dffb650bab4502afee64644e3069",
+          "bytes": 3149
+        }
+      ],
+      "parent_poms": [
+        {
+          "url": "https://repo.maven.apache.org/maven2/com/google/guava/guava-parent/26.0-android/guava-parent-26.0-android.pom",
+          "sha256": "f8698ab46ca996ce889c1afc8ca4f25eb8ac6b034dc898d4583742360016cc04",
+          "archive_path": "maven/pom/com.google.guava__guava-parent__26.0-android.pom"
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/com/google/guava/listenablefuture/1.0/listenablefuture-1.0.pom",
+        "sha256": "53873caf26bc1ed8a567ea6c939ab2aaa3f47a5e32d5cade95ddf5080d23238a",
+        "archive_path": "maven/pom/com.google.guava__listenablefuture__1.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/com/google/guava/listenablefuture/1.0/listenablefuture-1.0-sources.jar",
+        "archive_path": "maven/com.google.guava__listenablefuture__1.0-sources.jar",
+        "bytes": 4021,
+        "sha256": "3d1bd8d4a39b293612a40e547ec51d9ce34fa638d7adeae83871cdbe2923b161"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "com.squareup.okhttp3:okhttp:5.5.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp/5.5.1/okhttp-5.5.1.pom",
+        "sha256": "a834a8f02cbcaaf6a3968b439596e14d528a32160d4b235d95f2ab51163bbf2f",
+        "archive_path": "maven/pom/com.squareup.okhttp3__okhttp__5.5.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "archive_path": "maven/com.squareup.okhttp3__okhttp__5.5.1-sources.jar",
+        "bytes": 412217,
+        "sha256": "36142476f16056b2fc6dcec198131403e581afb6c33b5d5e68f5a6f44a7a4088"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/OkHttp-5.5.1/LICENSE.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "com.squareup.okhttp3:okhttp-android:5.5.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "okhttp.aar",
+          "sha256": "ce00fd7751cf7e4f28ba73a0287b3cc0c62b8b83f038e428592eeef189513ee1",
+          "bytes": 949648
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp-android/5.5.1/okhttp-android-5.5.1.pom",
+        "sha256": "d9aa6a615a54146f08ce0e298b382e79ebe310161992040b07ed52ed29de8c3b",
+        "archive_path": "maven/pom/com.squareup.okhttp3__okhttp-android__5.5.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "archive_path": "maven/com.squareup.okhttp3__okhttp-android__5.5.1-sources.jar",
+        "bytes": 440937,
+        "sha256": "8d811457934e2f1aeeecae77d124abdd3aed9ca31829fc5d15cc70b1abd13c10"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "path": "licenses/Maven/OkHttp-5.5.1/LICENSE.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "path": "licenses/Maven/OkHttp-5.5.1/MPL-2.0.txt",
+          "bytes": 16726,
+          "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85"
+        },
+        {
+          "path": "licenses/Maven/OkHttp-5.5.1/Public-Suffix-List-NOTICE.txt",
+          "bytes": 223,
+          "sha256": "362ad8b05fc7042f86ac08a5747452052fe422d35cd19a36a28da3f42efffa01"
+        },
+        {
+          "path": "licenses/Maven/OkHttp-5.5.1/Unicode-LICENSE.txt",
+          "bytes": 1995,
+          "sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96"
+        }
+      ]
+    },
+    {
+      "coordinate": "com.squareup.okio:okio:3.18.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/com/squareup/okio/okio/3.18.1/okio-3.18.1.pom",
+        "sha256": "3320a24236b2b43db1515b56587b18a8a1cdf238f4465e20e3e19e5f4fd10214",
+        "archive_path": "maven/pom/com.squareup.okio__okio__3.18.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "notice_files": []
+    },
+    {
+      "coordinate": "com.squareup.okio:okio-jvm:3.18.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "okio-jvm-3.18.1.jar",
+          "sha256": "b97b640557a650d15411f2be29aef558c4e422a83653cb18ba494311dbed18be",
+          "bytes": 392463
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/com/squareup/okio/okio-jvm/3.18.1/okio-jvm-3.18.1.pom",
+        "sha256": "6457712bf7dfdfa0d1b25a303600288c34a1ff8613d55c24c8c99bcc63301dd0",
+        "archive_path": "maven/pom/com.squareup.okio__okio-jvm__3.18.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/com/squareup/okio/okio-jvm/3.18.1/okio-jvm-3.18.1-sources.jar",
+        "archive_path": "maven/com.squareup.okio__okio-jvm__3.18.1-sources.jar",
+        "bytes": 192914,
+        "sha256": "967a2e30e8504e48c2de60acfc96d091d2fd44671def26875896a37a1624a0f4"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "commons-io:commons-io:2.19.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "commons-io-2.19.0.jar",
+          "sha256": "824268919b4b62f9f40f08c54381de5993b078f58667e332d17348ae019d72b9",
+          "bytes": 556073
+        }
+      ],
+      "parent_poms": [
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-parent/81/commons-parent-81.pom",
+          "sha256": "348d4e7c131be6114c854a719ce7a44307a7c39bd366084977b24fd29ad0edb4",
+          "archive_path": "maven/pom/org.apache.commons__commons-parent__81.pom"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apache/apache/33/apache-33.pom",
+          "sha256": "d78bd8524c5f8380a190a6525686629a95dfe512df21111383a6d8c0923a4415",
+          "archive_path": "maven/pom/org.apache__apache__33.pom"
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/commons-io/commons-io/2.19.0/commons-io-2.19.0.pom",
+        "sha256": "542b7a502ed61950d1b83112b51b1617d3407e3a4df5ab56a98d760e0f8c5950",
+        "archive_path": "maven/pom/commons-io__commons-io__2.19.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "Apache-2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/commons-io/commons-io/2.19.0/commons-io-2.19.0-sources.jar",
+        "archive_path": "maven/commons-io__commons-io__2.19.0-sources.jar",
+        "bytes": 563461,
+        "sha256": "7db9a87641c26b26d45e2cd9670220bf41f72910c18874506bb8b0bf7380ba45"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "path": "licenses/Maven/Apache-Commons-IO-2.19.0/LICENSE.txt",
+          "bytes": 11359,
+          "sha256": "8c6db340475136df3c1201d458fa5755698eace76e510471ecc9d857d6083dac"
+        },
+        {
+          "path": "licenses/Maven/Apache-Commons-IO-2.19.0/NOTICE.txt",
+          "bytes": 172,
+          "sha256": "b54b0db6c617273efff79ba193bb01b05eadcddfff55c24063b38b2acef714c3"
+        }
+      ]
+    },
+    {
+      "coordinate": "crypto.crab.app.purl.vendor.i2p:i2p:2.14.1-purl-bc213.1-wire2",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "i2p-2.14.1-purl-bc213.1-wire2.jar",
+          "sha256": "72a234a9ab79567eff7f7c44eb7c9aa436d3bd93aaf39fa43bef3646672ca2eb",
+          "bytes": 2543700
+        }
+      ],
+      "declared_licences": [
+        {
+          "name": "Module and component terms",
+          "evidence": "vendor/i2p/notices/third-party/i2p"
+        }
+      ],
+      "source_index": "vendor/i2p/README.md",
+      "notice_files": []
+    },
+    {
+      "coordinate": "crypto.crab.app.purl.vendor.i2p:mstreaming:2.14.1-purl-bc213.1-wire2",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "mstreaming-2.14.1-purl-bc213.1-wire2.jar",
+          "sha256": "1e248ad26c3007434d9899452a9a448c46b2712bcb9106f557fc679d946ccde4",
+          "bytes": 168516
+        }
+      ],
+      "declared_licences": [
+        {
+          "name": "Module and component terms",
+          "evidence": "vendor/i2p/notices/third-party/i2p"
+        }
+      ],
+      "source_index": "vendor/i2p/README.md",
+      "notice_files": []
+    },
+    {
+      "coordinate": "crypto.crab.app.purl.vendor.i2p:router:2.14.1-purl-bc213.1-wire2",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "router-2.14.1-purl-bc213.1-wire2.jar",
+          "sha256": "30c2ee54d5639bd1cd182255f0cc00c24b3324921f0c7cc06a94914b1755542c",
+          "bytes": 4898776
+        }
+      ],
+      "declared_licences": [
+        {
+          "name": "Module and component terms",
+          "evidence": "vendor/i2p/notices/third-party/i2p"
+        }
+      ],
+      "source_index": "vendor/i2p/README.md",
+      "notice_files": []
+    },
+    {
+      "coordinate": "crypto.crab.app.purl.vendor.i2p:streaming:2.14.1-purl-bc213.1-wire2",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "streaming-2.14.1-purl-bc213.1-wire2.jar",
+          "sha256": "91894911188ca0005bc6a86e4094607d985638bedf5385688da386a0368b092f",
+          "bytes": 354706
+        }
+      ],
+      "declared_licences": [
+        {
+          "name": "Module and component terms",
+          "evidence": "vendor/i2p/notices/third-party/i2p"
+        }
+      ],
+      "source_index": "vendor/i2p/README.md",
+      "notice_files": []
+    },
+    {
+      "coordinate": "dnsjava:dnsjava:3.7.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "dnsjava-3.7.1.jar",
+          "sha256": "aaa254e46bc92161296ac52678e617e028c62947fface075508df2210875558c",
+          "bytes": 616103
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/dnsjava/dnsjava/3.7.1/dnsjava-3.7.1.pom",
+        "sha256": "293da64c617570298d367c1e9822fbf739ae3b5e4a797b672e7e8642fa28e016",
+        "archive_path": "maven/pom/dnsjava__dnsjava__3.7.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "BSD-3-Clause",
+          "url": "https://opensource.org/licenses/BSD-3-Clause"
+        }
+      ],
+      "source_archive": {
+        "archive_path": "maven/dnsjava__dnsjava__3.7.1-sources.jar",
+        "bytes": 374814,
+        "sha256": "c943aeec79febb056ee1f029a6f16e53f8950d4eb0ac850d4a3f0c61e89c20e8"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/dnsjava-3.7.1/LICENSE.txt",
+          "bytes": 1599,
+          "sha256": "728425063f391e5afae6feb669dd74d61477d749d37baa001938a0f2700fd200"
+        }
+      ]
+    },
+    {
+      "coordinate": "info.guardianproject:tor-android:0.4.9.18.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "tor-android-0.4.9.18.1.aar",
+          "sha256": "85083f2e4dcffdda46849b10cda81cbfaf7e484fb0fad3c23b91ee5f7c9ab061",
+          "bytes": 14510763
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/info/guardianproject/tor-android/0.4.9.18.1/tor-android-0.4.9.18.1.pom",
+        "sha256": "b7f3c19cf463779b3690182d37d189475a592e1c4d81425306ccd01265e535cf",
+        "archive_path": "maven/pom/info.guardianproject__tor-android__0.4.9.18.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The 3-Clause BSD License",
+          "url": "https://opensource.org/license/bsd-3-clause"
+        }
+      ],
+      "source_index": "corresponding-source/tor-sources.json",
+      "notice_files": [
+        {
+          "path": "licenses/Tor-Android-0.4.9.18.1/tor-android/LICENSE",
+          "bytes": 7331,
+          "sha256": "ead918e4ca90496c08cae119d90ddd832753139c89d61d0718e8b48bc97d7802"
+        }
+      ]
+    },
+    {
+      "coordinate": "io.reactivex.rxjava2:rxandroid:2.1.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "rxandroid-2.1.1.aar",
+          "sha256": "bf5150a95f0f6f18df92757e0a69acf69e7c87788b276b8c23f9697464d9ed81",
+          "bytes": 9055
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/io/reactivex/rxjava2/rxandroid/2.1.1/rxandroid-2.1.1.pom",
+        "sha256": "5240d51785e490d97998c5d79f78fea1f2684f61d37780293046919dbe744e28",
+        "archive_path": "maven/pom/io.reactivex.rxjava2__rxandroid__2.1.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/io/reactivex/rxjava2/rxandroid/2.1.1/rxandroid-2.1.1-sources.jar",
+        "archive_path": "maven/io.reactivex.rxjava2__rxandroid__2.1.1-sources.jar",
+        "bytes": 6668,
+        "sha256": "ab6ca0173fc499a3d5f9b7a0947f75e496598038c487e8b4ca036f1cfad3f195"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "io.realm:realm-android-library:10.19.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "realm-android-library-10.19.0.aar",
+          "sha256": "2a54afec5cdf79240037707accbf1b964ee06290b83fc1ed1748352d3faebc58",
+          "bytes": 13722281
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/io/realm/realm-android-library/10.19.0/realm-android-library-10.19.0.pom",
+        "sha256": "d3edca29a9db069da94021b46ffe33081cfd82acd7b4804acf686b87517b2fc7",
+        "archive_path": "maven/pom/io.realm__realm-android-library__10.19.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/io/realm/realm-android-library/10.19.0/realm-android-library-10.19.0-sources.jar",
+        "archive_path": "maven/io.realm__realm-android-library__10.19.0-sources.jar",
+        "bytes": 551396,
+        "sha256": "3b46685fb9286d52bde6aed66bad2c88ddfd3dc8f4799232f4b7ec81a98f6e7a"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "io.realm:realm-annotations:10.19.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "realm-annotations-10.19.0.jar",
+          "sha256": "758a1f965a24eac1bc47d5711a6739f2847224afa0591b351e64a17c6ac2a5b3",
+          "bytes": 5249
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/io/realm/realm-annotations/10.19.0/realm-annotations-10.19.0.pom",
+        "sha256": "86ee70048005eaa851e5ceed527b9f65e69decdf5f4b3fe32f9ef99f8efd1bbd",
+        "archive_path": "maven/pom/io.realm__realm-annotations__10.19.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/io/realm/realm-annotations/10.19.0/realm-annotations-10.19.0-sources.jar",
+        "archive_path": "maven/io.realm__realm-annotations__10.19.0-sources.jar",
+        "bytes": 13919,
+        "sha256": "9ae22b0b4d1cc72c2610b4b3589212431565b7f30dab913093529334b694e3a6"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "org.apache.james:apache-mime4j-core:0.8.15",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "apache-mime4j-core-0.8.15.jar",
+          "sha256": "2140f3cf7f311044d0e053e221863a62d5a0635d1ab1ce5af7d79a4e30637ce9",
+          "bytes": 130341
+        }
+      ],
+      "parent_poms": [
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apache/james/apache-mime4j-project/0.8.15/apache-mime4j-project-0.8.15.pom",
+          "sha256": "ee64b319fde51b7d597511ed19d9f760697fb1d4c4b9ff354fad574805adf5db",
+          "archive_path": "maven/pom/org.apache.james__apache-mime4j-project__0.8.15.pom"
+        },
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/apache/apache/35/apache-35.pom",
+          "sha256": "ea297dcd114136e8b8e8b630230d52a76c2fc69f6c5db25d672b1857000728b8",
+          "archive_path": "maven/pom/org.apache__apache__35.pom"
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/org/apache/james/apache-mime4j-core/0.8.15/apache-mime4j-core-0.8.15.pom",
+        "sha256": "38e4d12db12cdc8d7116b371b5dd152ab5335d9312611cd7ed7e506362a8eee4",
+        "archive_path": "maven/pom/org.apache.james__apache-mime4j-core__0.8.15.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "Apache-2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/org/apache/james/apache-mime4j-core/0.8.15/apache-mime4j-core-0.8.15-sources.jar",
+        "archive_path": "maven/org.apache.james__apache-mime4j-core__0.8.15-sources.jar",
+        "bytes": 120541,
+        "sha256": "a9cc76f341d361bbc4dba9fccfc68e2d3a7507dd3f950cc61704a445415fa933"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "path": "licenses/Maven/Apache-James-Mime4j-0.8.15/LICENSE.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "path": "licenses/Maven/Apache-James-Mime4j-0.8.15/NOTICE.txt",
+          "bytes": 185,
+          "sha256": "eb35d16eeac2429a189f055087f88362295f25e12aec4c20551aae9abab1f6a7"
+        }
+      ]
+    },
+    {
+      "coordinate": "org.bouncycastle:bcprov-jdk15to18:1.87",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "bcprov-jdk15to18-1.87.jar",
+          "sha256": "0f1ae1e90adbdf1804f53c5bd3b5e43085ae367c0bd82f1035911a810d9e796d",
+          "bytes": 7293155
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/org/bouncycastle/bcprov-jdk15to18/1.87/bcprov-jdk15to18-1.87.pom",
+        "sha256": "5ca1abcf34ffe10825332d10fbf466b1ce93ba0311ea9db952fdf26085e1601b",
+        "archive_path": "maven/pom/org.bouncycastle__bcprov-jdk15to18__1.87.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "Bouncy Castle Licence",
+          "url": "https://www.bouncycastle.org/licence.html"
+        }
+      ],
+      "source_archive": {
+        "archive_path": "maven/org.bouncycastle__bcprov-jdk15to18__1.87-sources.jar",
+        "bytes": 5114305,
+        "sha256": "3cb76df4dfb4b33b828a01792032371d80142047deb6cdab773baaa94f1dcd1e"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Bouncy-Castle-1.87/LICENSE.txt",
+          "bytes": 1171,
+          "sha256": "0e01f1549c9022f406392ac2947d32223b7c2e977d21ea2f8c182fdeb4dae5fd"
+        }
+      ]
+    },
+    {
+      "coordinate": "org.jetbrains.kotlin:kotlin-bom:1.8.22",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-bom/1.8.22/kotlin-bom-1.8.22.pom",
+        "sha256": "c8d794eb761888d34369e677de8eaba0b01f9e8a756cfbff53215ccfa5c58c3f",
+        "archive_path": "maven/pom/org.jetbrains.kotlin__kotlin-bom__1.8.22.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "notice_files": []
+    },
+    {
+      "coordinate": "org.jetbrains.kotlin:kotlin-stdlib:2.2.21",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "kotlin-stdlib-2.2.21.jar",
+          "sha256": "6558a3d233da56a20934b32159f9db5f86ed5816ef098f78a2c223dc6abb79dd",
+          "bytes": 1761445
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.2.21/kotlin-stdlib-2.2.21.pom",
+        "sha256": "cf31f923196c63aedecd0a57c24269bd3702a4e47c0bf0bd64b5ada5de522272",
+        "archive_path": "maven/pom/org.jetbrains.kotlin__kotlin-stdlib__2.2.21.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "Apache-2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.2.21/kotlin-stdlib-2.2.21-sources.jar",
+        "archive_path": "maven/org.jetbrains.kotlin__kotlin-stdlib__2.2.21-sources.jar",
+        "bytes": 712993,
+        "sha256": "664f515359444a92267a13266101431a630f99d6b8d04407a92b1a0e558d33ee"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "kotlinx-coroutines-android-1.8.1.jar",
+          "sha256": "a134dacf4e6578b29b32e97aa50548d09cb45e3cb3551ce77ac27e55e265d8f5",
+          "bytes": 20466
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-android/1.8.1/kotlinx-coroutines-android-1.8.1.pom",
+        "sha256": "88e8c7ede4d29b8027a2da6ea9e3ce550c556a4213633f8f6de28bb9fb201c90",
+        "archive_path": "maven/pom/org.jetbrains.kotlinx__kotlinx-coroutines-android__1.8.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-android/1.8.1/kotlinx-coroutines-android-1.8.1-sources.jar",
+        "archive_path": "maven/org.jetbrains.kotlinx__kotlinx-coroutines-android__1.8.1-sources.jar",
+        "bytes": 7780,
+        "sha256": "eed408f5f6a1ed53cfd718e6a0233a02163771533a6bc733be60e524525d4aff"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.8.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-bom/1.8.1/kotlinx-coroutines-bom-1.8.1.pom",
+        "sha256": "563e4aa29fa8fe09a6e1746d0a5b51308f7c7dedc468dc5a0ca810a485877030",
+        "archive_path": "maven/pom/org.jetbrains.kotlinx__kotlinx-coroutines-bom__1.8.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "notice_files": []
+    },
+    {
+      "coordinate": "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core/1.8.1/kotlinx-coroutines-core-1.8.1.pom",
+        "sha256": "f88918dbfa8787c4d171ab02553a14ad1def8aa9b0c5c2c20cc99455d3241e22",
+        "archive_path": "maven/pom/org.jetbrains.kotlinx__kotlinx-coroutines-core__1.8.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "notice_files": []
+    },
+    {
+      "coordinate": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.8.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "kotlinx-coroutines-core-jvm-1.8.1.jar",
+          "sha256": "f3d4f5de1c391bbcc20f3b3435ccbac013521e76b6902d7d59635ec15c1f797e",
+          "bytes": 1546991
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.8.1/kotlinx-coroutines-core-jvm-1.8.1.pom",
+        "sha256": "47c6a50b14151e8faf7f350a95235c37d12abc38bfb055b668974293172daf2c",
+        "archive_path": "maven/pom/org.jetbrains.kotlinx__kotlinx-coroutines-core-jvm__1.8.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.8.1/kotlinx-coroutines-core-jvm-1.8.1-sources.jar",
+        "archive_path": "maven/org.jetbrains.kotlinx__kotlinx-coroutines-core-jvm__1.8.1-sources.jar",
+        "bytes": 391402,
+        "sha256": "737e71610738eb308ae4caa9d352c963df7c25efed7ca176de3a35a2141bed92"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "org.jetbrains:annotations:23.0.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "annotations-23.0.0.jar",
+          "sha256": "7b0f19724082cbfcbc66e5abea2b9bc92cf08a1ea11e191933ed43801eb3cd05",
+          "bytes": 29371
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/org/jetbrains/annotations/23.0.0/annotations-23.0.0.pom",
+        "sha256": "c9490f655132328df2cfbcfdf743f53fc3916d6c1d10437175a6ca6e3a67771c",
+        "archive_path": "maven/pom/org.jetbrains__annotations__23.0.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/org/jetbrains/annotations/23.0.0/annotations-23.0.0-sources.jar",
+        "archive_path": "maven/org.jetbrains__annotations__23.0.0-sources.jar",
+        "bytes": 37462,
+        "sha256": "ff2309b42f7584520497bb48bc609aca04c9886cf48708f14be83f00423ec144"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "org.jsoup:jsoup:1.24.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "jsoup-1.24.1.jar",
+          "sha256": "fabbb4aaf7fb5340aed0613826ecd110427999d765d8e0367cedde2950d7097c",
+          "bytes": 594871
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/org/jsoup/jsoup/1.24.1/jsoup-1.24.1.pom",
+        "sha256": "387f01e1aae255a30fecae1b8377ec58a9e3bdc60008bfe934137101a4c95225",
+        "archive_path": "maven/pom/org.jsoup__jsoup__1.24.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The MIT License",
+          "url": "https://jsoup.org/license"
+        }
+      ],
+      "source_archive": {
+        "archive_path": "maven/org.jsoup__jsoup__1.24.1-sources.jar",
+        "bytes": 313223,
+        "sha256": "c3fb396a945371e62dd3749e18e8cf235532353d5c98ff67681914a36a61e92e"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/jsoup-1.24.1/LICENSE.txt",
+          "bytes": 1102,
+          "sha256": "f5d724c5818010c61bff2e177f5b6452434bc054807522bf241940bca8b1d6b1"
+        }
+      ]
+    },
+    {
+      "coordinate": "org.jspecify:jspecify:1.0.0",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "jspecify-1.0.0.jar",
+          "sha256": "1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab",
+          "bytes": 3819
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/org/jspecify/jspecify/1.0.0/jspecify-1.0.0.pom",
+        "sha256": "cdab929a3b95211f43d2090c5e2d0dfe8465960e378bc32b35841dab324433a6",
+        "archive_path": "maven/pom/org.jspecify__jspecify__1.0.0.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/org/jspecify/jspecify/1.0.0/jspecify-1.0.0-sources.jar",
+        "archive_path": "maven/org.jspecify__jspecify__1.0.0-sources.jar",
+        "bytes": 11996,
+        "sha256": "adf0898191d55937fb3192ba971826f4f294292c4a960740f3c27310e7b70296"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "org.mongodb:bson:3.12.1",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "bson-3.12.1.jar",
+          "sha256": "7f18567881a1bdbe66fa549b984b8176697b4cbb1d2af298213da824897851b3",
+          "bytes": 499366
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/org/mongodb/bson/3.12.1/bson-3.12.1.pom",
+        "sha256": "03a3e9ab6f7ce67f9faeb39f8b640c7ced285402c24e5e70ca8f8c91e3a7a517",
+        "archive_path": "maven/pom/org.mongodb__bson__3.12.1.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "The Apache License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/org/mongodb/bson/3.12.1/bson-3.12.1-sources.jar",
+        "archive_path": "maven/org.mongodb__bson__3.12.1-sources.jar",
+        "bytes": 391784,
+        "sha256": "cc81232ec795c1ac221dbe146fa5eaed40cb58f1fae17b88a6fe2db1ff16f568"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      ]
+    },
+    {
+      "coordinate": "org.slf4j:slf4j-api:1.7.36",
+      "configuration": "releaseRuntimeClasspath",
+      "resolved_binaries": [
+        {
+          "file": "slf4j-api-1.7.36.jar",
+          "sha256": "d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0",
+          "bytes": 41125
+        }
+      ],
+      "parent_poms": [
+        {
+          "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-parent/1.7.36/slf4j-parent-1.7.36.pom",
+          "sha256": "bb388d37fbcdd3cde64c3cede21838693218dc451f04040c5df360a78ed7e812",
+          "archive_path": "maven/pom/org.slf4j__slf4j-parent__1.7.36.pom"
+        }
+      ],
+      "pom": {
+        "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.pom",
+        "sha256": "fb046a9c229437928bb11c2d27c8b5d773eb8a25e60cbd253d985210dedc2684",
+        "archive_path": "maven/pom/org.slf4j__slf4j-api__1.7.36.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "MIT License",
+          "url": "http://www.opensource.org/licenses/mit-license.php"
+        }
+      ],
+      "source_archive": {
+        "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36-sources.jar",
+        "archive_path": "maven/org.slf4j__slf4j-api__1.7.36-sources.jar",
+        "bytes": 57747,
+        "sha256": "15bc04357a3725b7a5153f132db71379f95e83b7b8590a86cc6d4ad77bfc150a"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/SLF4J-API-1.7.36/LICENSE.txt",
+          "bytes": 1154,
+          "sha256": "6fbe2eaf44b193b8a40eed9208f52848572224ad8d7672dd09418aa174847e73"
+        }
+      ]
+    },
+    {
+      "coordinate": "com.android.tools:desugar_jdk_libs_configuration_nio:2.1.5",
+      "configuration": "coreLibraryDesugaring",
+      "resolved_binaries": [
+        {
+          "file": "desugar_jdk_libs_configuration_nio-2.1.5.jar",
+          "sha256": "7db51661cd07d1fd5cf12769a75ba201910624bb3801c09363dd3cb28e31c51b",
+          "bytes": 64007
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/com/android/tools/desugar_jdk_libs_configuration_nio/2.1.5/desugar_jdk_libs_configuration_nio-2.1.5.pom",
+        "sha256": "6e5e9ec6db8093d26c469c18b9231b033e670333a770852debda90c222fa4835",
+        "archive_path": "maven/pom/com.android.tools__desugar_jdk_libs_configuration_nio__2.1.5.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "BSD-3-Clause",
+          "url": "https://opensource.org/licenses/BSD-3-Clause"
+        }
+      ],
+      "source_archive": {
+        "archive_path": "desugar/r8-desugaring-c331a820ddae7dea41f41a04375b784486d0f705.tar.gz",
+        "bytes": 31342,
+        "sha256": "526c968762eee18c91b146dd93288dfe3784dd4e45d8379c6bccc30397eba05f",
+        "source_commit": "c331a820ddae7dea41f41a04375b784486d0f705",
+        "upstream": "https://r8.googlesource.com/r8"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/R8-Desugaring-Configuration-2.1.5/AUTHORS",
+          "bytes": 286,
+          "sha256": "7787689bea856ee0c53982cb14876454290b1fdec88f3e2dfae28c9bd7b1d881"
+        },
+        {
+          "path": "licenses/Maven/R8-Desugaring-Configuration-2.1.5/LICENSE",
+          "bytes": 1491,
+          "sha256": "68834f116f8ff545f05d14753357b620748156d60ee36b26beab4cb3f317efe4"
+        }
+      ]
+    },
+    {
+      "coordinate": "com.android.tools:desugar_jdk_libs_nio:2.1.5",
+      "configuration": "coreLibraryDesugaring",
+      "resolved_binaries": [
+        {
+          "file": "desugar_jdk_libs_nio-2.1.5.jar",
+          "sha256": "d8044befae095781b9a80bf1faa92edc30382d75d437476784c1bf991598a976",
+          "bytes": 6113073
+        }
+      ],
+      "pom": {
+        "url": "https://dl.google.com/dl/android/maven2/com/android/tools/desugar_jdk_libs_nio/2.1.5/desugar_jdk_libs_nio-2.1.5.pom",
+        "sha256": "1ba5db067a494d09f5c4a94f4cb4d58fc6fd33e0a55417e0e46d3b288328f3bc",
+        "archive_path": "maven/pom/com.android.tools__desugar_jdk_libs_nio__2.1.5.pom"
+      },
+      "declared_licences": [
+        {
+          "name": "GNU General Public License, version 2, with the Classpath Exception",
+          "url": "https://github.com/google/desugar_jdk_libs/blob/master/LICENSE"
+        }
+      ],
+      "source_archive": {
+        "archive_path": "desugar/desugar-jdk-libs-73170c345e6a762fc6a1f0301bb15218850023ef.tar.gz",
+        "bytes": 18251068,
+        "sha256": "4cd2faa88ecb2450522fd4f0dcd11d6df878d7197b2276fb35532c50267f7a64",
+        "source_commit": "73170c345e6a762fc6a1f0301bb15218850023ef",
+        "upstream": "https://github.com/google/desugar_jdk_libs"
+      },
+      "notice_files": [
+        {
+          "path": "licenses/Maven/OpenJDK-Desugaring-2.1.5/LICENSE",
+          "bytes": 19274,
+          "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726"
+        }
+      ]
+    }
+  ]
+}

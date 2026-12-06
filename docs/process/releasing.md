@@ -40,7 +40,11 @@ Include the archive's checksum and link to it next to the APK. For 2.0.0,
 also attach `nym-arm64-notices.zip` with the checksum recorded in the
 [ARM64 notice summary](../../corresponding-source/nym-notice-bundle.json).
 Use the [corresponding-source index](../../corresponding-source/README.md) to
-prepare the matching public source archives and record their checksums.
+prepare the matching public source archives and record their checksums. For
+2.0.0, match the Android and Java source archives and POMs in the attachment
+against the paths and hashes in the [dependency index](../../corresponding-source/android-java-sources.json).
+Keep the original ARM64 notice attachment and include the crate-specific
+licence supplement from the release tree in the general licence archive.
 
 ## Establish the signing identity
 

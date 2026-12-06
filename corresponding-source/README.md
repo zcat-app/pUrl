@@ -13,17 +13,17 @@ patches, build scripts and notices together with the distributed version.
 | Magic Wormhole | Go `1.27.4`, checked-in vendored sources and pinned bindings generator. [Source inputs, tooling and notice inventory](../liveDeliveryNative/README.md). |
 | Nym for ARM64 | Patched `nym-sdk` and `nym-socks5-client-core` `3.0.1`, Rust/Cargo `1.100.1`, the [locked dependency graph](../app/src/main/nym/Cargo.lock) and [ordinary native build](../app/src/main/nym/build-native.sh). The Android verifier uses the Rust crate `0.7.1` and the separate platform verifier AAR `0.2.0`, SHA-256 `aa021794230fbc2f0be355999e2cf67398dd563de066a2e17001ffbd0b69101b`. |
 
-The [Maven source and notice index](maven-sources.json) records the seven exact
-source JARs staged for the current Android dependency updates. The repository
-provides the associated [notices](../licenses/Maven),
-including WebKit and jsoup, whose notices are also in the distribution metadata.
-OkHttp and OkHttp Android share the Apache licence and the Public Suffix List,
-MPL and Unicode texts. Their source archives appear as separate records.
+The [Android and Java dependency index](android-java-sources.json) records the
+exact release runtime and desugaring inputs, their licence declarations, source
+archives and notice hashes. The corresponding-source attachment supplies the
+matching source JARs, original Maven POMs and commit-pinned OpenJDK and R8
+desugaring sources. The [Maven source and notice index](maven-sources.json)
+retains the verification records for the earlier Android dependency updates.
 
-Use the [version catalog](../gradle/libs.versions.toml) and the resolved release
-runtime and desugaring graphs to match the remaining Android and Java dependency
-sources. The corresponding-source record for distribution needs the exact source
-archives, the licence and notice inventory, and hashes for the shipped artifact.
+The repository carries the [Android and Java notices](../licenses/Maven).
+OkHttp retains the Apache licence and the Public Suffix List, MPL and Unicode
+texts. The release dependency resolution records inputs before shrinking, so
+the index can include build metadata and code omitted from the final APK.
 
 The [Tor source inventory](tor-sources.json) identifies the seven commit-specific
 source archives and the notice bytes selected from them. The original source
@@ -40,14 +40,14 @@ Android platform verifier [Apache licence](../licenses/Nym-ARM64/rustls-platform
 and [MIT licence](../licenses/Nym-ARM64/rustls-platform-verifier-0.2.0/LICENSE-MIT).
 The summary also records the original verifier reference files and their hashes.
 
-The exact `ed25519-consensus` 2.1.0 manifest declares MIT OR Apache-2.0. Its
-crate archive and recorded upstream commit have no standalone licence document.
-That row retains the manifest and identifies the remaining notice documentation gap.
+The published `ed25519-consensus` 2.1.0 manifest declares MIT OR Apache-2.0.
+The licence companion provides the [Apache-2.0 option and original declaration](../licenses/Nym-ARM64/ed25519-consensus-2.1.0/README.md).
+The unchanged crate remains in the corresponding-source attachment.
 
-Before distribution, verify the current I2P derivative, Tor build inputs, and
-the ARM64 Nym locked crates and platform verifier against the final APK. Collect
-the remaining Android and Java corresponding source and notices for that build.
-The [release checklist](../docs/process/releasing.md) records the artifact checks.
+Before distribution, verify the I2P derivative, Tor build inputs, ARM64 Nym
+locked crates and Android and Java archives against the final APK and the
+release checksums. The [release checklist](../docs/process/releasing.md)
+records the artifact checks.
 
 ## Artwork and fonts
 

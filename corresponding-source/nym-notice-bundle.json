@@ -68,21 +68,7 @@
       "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
     }
   ],
-  "resolved_verifier_licences": [
-    {
-      "bytes": 11357,
-      "path": "licenses/Nym-ARM64/rustls-platform-verifier-0.2.0/LICENSE-APACHE",
-      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
-    },
-    {
-      "bytes": 1066,
-      "path": "licenses/Nym-ARM64/rustls-platform-verifier-0.2.0/LICENSE-MIT",
-      "sha256": "1c7cf76689c837a68ed8d704994e52a0f2940c087958f860d17f3186afbdcc0c"
-    }
-  ],
-  "scope": "Exact ARM64 Cargo dependency tree, including normal, build and working crate rows.",
-  "unique_notice_and_manifest_texts": 361,
-  "unresolved": [
+  "release_licence_supplements": [
     {
       "archive": "ed25519-consensus-2.1.0.crate",
       "archive_sha256": "3c8465edc8ee7436ffea81d21a019b16676ee3db267aa8d5a8d729581ecf998b",
@@ -99,12 +85,44 @@
       "license_expression": "MIT OR Apache-2.0",
       "name": "ed25519-consensus",
       "package_path": "",
+      "release_licence_option": "Apache-2.0",
+      "release_notice_files": [
+        {
+          "bytes": 11358,
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "bytes": 1242,
+          "path": "licenses/Nym-ARM64/ed25519-consensus-2.1.0/original-Cargo.toml",
+          "sha256": "0ea85082c9b63bc64ebd98643f81477932c22680e407dfd3c3f37881a620d1e9"
+        },
+        {
+          "bytes": 546,
+          "path": "licenses/Nym-ARM64/ed25519-consensus-2.1.0/README.md",
+          "sha256": "5afdc44be63beda32e50e4af73c35ea613c741a5b9ec07448e5ac11105c83ac3"
+        }
+      ],
       "scope": "normal",
       "source_commit": "78f83b21767077f602f30148e513a52e844abbb6",
       "source_identity": "crate .cargo_vcs_info.json",
       "source_repository": "penumbra-zone/ed25519-consensus",
-      "unresolved": "No standalone licence or notice text at exact crate path or repository root",
+      "upstream_notice_gap": "No standalone licence or notice text at exact crate path or repository root",
       "version": "2.1.0"
     }
-  ]
+  ],
+  "resolved_verifier_licences": [
+    {
+      "bytes": 11357,
+      "path": "licenses/Nym-ARM64/rustls-platform-verifier-0.2.0/LICENSE-APACHE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "bytes": 1066,
+      "path": "licenses/Nym-ARM64/rustls-platform-verifier-0.2.0/LICENSE-MIT",
+      "sha256": "1c7cf76689c837a68ed8d704994e52a0f2940c087958f860d17f3186afbdcc0c"
+    }
+  ],
+  "scope": "Exact ARM64 Cargo dependency tree, including normal, build and working crate rows.",
+  "unique_notice_and_manifest_texts": 361
 }

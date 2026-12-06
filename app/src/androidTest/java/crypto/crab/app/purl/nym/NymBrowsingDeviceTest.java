@@ -129,7 +129,7 @@ public final class NymBrowsingDeviceTest {
         Log.i("PurlNymReceipt", "viewer-start");
         try (final var scenario = ActivityScenario.<NymVisitActivity>launch(RequestUtils.nymViewerIntent(context, address));
              final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
-            startReady(scenario, profile);
+            startAutomaticReady(scenario, profile);
             final var worker = workerIdentity(context, scenario);
             stage("ORIGINAL_READY");
             loadPublicPage(scenario);
@@ -155,7 +155,7 @@ public final class NymBrowsingDeviceTest {
                 assertFalse(activity.findViewById(R.id.nym_visit_load).isEnabled());
             });
 
-            startReady(scenario, profile);
+            startAutomaticReady(scenario, profile);
             final var replacement = workerIdentity(context, scenario);
             stage("REPLACEMENT_READY");
             assertFalse(worker.same(replacement));
@@ -174,6 +174,18 @@ public final class NymBrowsingDeviceTest {
             stage("WORKER_LOST_REFUSED_RECOVERED_WITH_EXPLICIT_START_AND_LOAD");
             stage("MAIN_AND_BOTH_WORKERS_LOG_CONTROLS_PRESENT_CANARY_ABSENT");
         }
+    }
+
+    private static void startAutomaticReady(ActivityScenario<NymVisitActivity> scenario,
+            NymRequesterPolicy.Profile profile) {
+        BoundedActivityAction.onActivity(scenario, activity ->
+                assertNull("Exercise the real Automatic start", NymExitPicker.savedRequester(activity)));
+        startReady(scenario, profile);
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            final var selected = controller(activity).profile();
+            assertEquals("Sofia", selected.location().city());
+            stage("AUTOMATIC_EXIT_SOFIA");
+        });
     }
 
     private static I2pProcessIdentity.Snapshot workerIdentity(Context context,

@@ -54,11 +54,21 @@ The isolated build adds a worker log control and uses a separate package.
 - A per-PID and per-UID check observed its positive log controls in the
   viewer and both workers. The synthetic HTTPS query value was absent
   during the observed window. No raw device logs were retained.
-- Earlier attempts and the alternate public endpoint had intermittent
-  I/O failures before an HTTP response. The alternate endpoint reached
-  Ready with the replacement after confirmed retirement but failed its Load.
-  The cause remains undetermined. The successful cases are scoped results
-  for the listed hardware, provider and route.
+## Automatic exit exclusion
+
+Quad9 disabled service for queries it identifies as originating in France on
+November 24, 2026. A fresh Lille worker on the Nokia reached Ready, then
+Quad9 returned DNS `REFUSED` for both `example.org` and `zecsite.org`.
+The original and replacement Sofia workers loaded both sites. The Lille
+failures occurred before a destination connection. See the
+[Quad9 withdrawal announcement](https://quad9.net/news/blog/quad9-service-deactivation-in-france/).
+
+Automatic excludes the exact Lille requester with Quad9. An explicit Lille
+selection remains available and can still fail at DNS with Quad9. Restoring
+that pair to Automatic requires a successful live lookup and explicit Load
+after recovery through that pair. The exclusion follows the tested requester
+and resolver pair. The displayed city and the phone's location grant no
+admission authority.
 
 Additional Android APIs, process ABIs and page sizes require evidence covering
 their relevant native and platform behavior before this record includes them.

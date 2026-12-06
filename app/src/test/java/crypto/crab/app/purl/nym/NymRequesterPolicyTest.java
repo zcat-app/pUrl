@@ -77,6 +77,33 @@ public class NymRequesterPolicyTest {
         assertSame(east, policy.forStart(east.evidenceId(), () -> 0, PARENT_DEADLINE).profile());
     }
 
+    @Test public void automaticQuad9OmitsLilleAndExactSelectionStillFindsIt() {
+        final var policy = NymRequesterPolicy.PRODUCTION;
+        final var manual = policy.eligibleProfiles(QUAD9_SECURE);
+        final var sofia = manual.stream().filter(p -> p.location().city().equals("Sofia")).findFirst().orElseThrow();
+        final var lille = manual.stream().filter(p -> p.location().city().equals("Lille")).findFirst().orElseThrow();
+
+        assertEquals(List.of(sofia), policy.automaticProfiles(QUAD9_SECURE));
+        assertSame(sofia, policy.chooseForStart(QUAD9_SECURE));
+        assertSame(lille, policy.select(QUAD9_SECURE, lille.requester()));
+        assertSame(lille, policy.forStart(lille.evidenceId(), () -> 0, PARENT_DEADLINE).profile());
+        assertNull(new NymRequesterPolicy(List.of(lille)).chooseForStart(QUAD9_SECURE));
+    }
+
+    @Test public void automaticExclusionDoesNotApplyToOtherPairings() {
+        final var lille = NymRequesterPolicy.PRODUCTION.eligibleProfiles(QUAD9_SECURE).stream()
+                .filter(p -> p.location().city().equals("Lille")).findFirst().orElseThrow();
+        final var sameRequesterDifferentResolver = new NymRequesterPolicy.Profile(
+                lille.evidenceId(), lille.requester(), CLOUDFLARE_STANDARD);
+        final var anotherRequesterInFrance = new NymRequesterPolicy.Profile(
+                "different-france-exit", "another-requester", QUAD9_SECURE,
+                new NymRequesterPolicy.Location("FR", "Hauts-de-France", "Lille"));
+        final var policy = new NymRequesterPolicy(List.of(sameRequesterDifferentResolver, anotherRequesterInFrance));
+
+        assertSame(sameRequesterDifferentResolver, policy.chooseForStart(CLOUDFLARE_STANDARD));
+        assertSame(anotherRequesterInFrance, policy.chooseForStart(QUAD9_SECURE));
+    }
+
     @Test public void anExitBecomingIneligibleDoesNotRebindTheExistingChoice() {
         final var west = new NymRequesterPolicy.Profile("west-quad", "west", QUAD9_SECURE, VALID_FROM, 1_500);
         final var east = new NymRequesterPolicy.Profile("east-quad", "east", QUAD9_SECURE, 1_400, EXPIRES_AT);

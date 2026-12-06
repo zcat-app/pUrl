@@ -111,9 +111,10 @@ final class NymRequesterPolicy {
 
     // Preset publication does not qualify a public requester/resolver pair under B-1.
     static final Resolver DEFAULT_RESOLVER = Resolver.QUAD9_SECURE;
+    private static final String LILLE_QUAD9_EVIDENCE = "p063-quad9-directory-start-second";
     static final NymRequesterPolicy PRODUCTION = new NymRequesterPolicy(List.of(
             new Profile("p063-quad9-directory-start", "7jfmoMEfp5Knd3YLSg8JE4SdGvhaqHvas3LLmgxvv65u.9yAjzjYsBNGTkYEh9dULdj1RgqaLBFV2fgMZRrcaHvK7@Du9HzfWBLBYA4KsKTEGVPqjRMeLRAfd4jygSV3QDhu1X", DEFAULT_RESOLVER, new Location("BG", "Sofia-Capital", "Sofia")),
-            new Profile("p063-quad9-directory-start-second", "9jBcGHTpiFUX6Bw2BU5nRbKTyQgF7CSvYfsUESCjZ7sF.G97EE51LqYN3NQ4omWVBcxmJwBdxMYkvN4gRDNECRv57@8JwwKuuTKixx2pGah96PiinJZHd3EvHvgG84nF8Mpusr", DEFAULT_RESOLVER, new Location("FR", "Hauts-de-France", "Lille"))));
+            new Profile(LILLE_QUAD9_EVIDENCE, "9jBcGHTpiFUX6Bw2BU5nRbKTyQgF7CSvYfsUESCjZ7sF.G97EE51LqYN3NQ4omWVBcxmJwBdxMYkvN4gRDNECRv57@8JwwKuuTKixx2pGah96PiinJZHd3EvHvgG84nF8Mpusr", DEFAULT_RESOLVER, new Location("FR", "Hauts-de-France", "Lille"))));
 
     private final Map<Resolver, Map<String, Profile>> byResolver;
     private final Map<String, Profile> byEvidenceId;
@@ -207,9 +208,17 @@ final class NymRequesterPolicy {
         }
     }
 
+    List<Profile> automaticProfiles(Resolver requested) {
+        // Quad9 refuses lookups through this exact requester. See the Nym release qualification record.
+        return eligibleProfiles(requested).stream()
+                .filter(profile -> profile.resolver() != Resolver.QUAD9_SECURE
+                        || !LILLE_QUAD9_EVIDENCE.equals(profile.evidenceId()))
+                .toList();
+    }
+
     /** Select once for the Start confirmation. Revalidate the exact choice on acceptance. */
     Profile chooseForStart(Resolver requested) {
-        final var eligible = eligibleProfiles(requested);
+        final var eligible = automaticProfiles(requested);
         return eligible.isEmpty() ? null : eligible.get(ThreadLocalRandom.current().nextInt(eligible.size()));
     }
 

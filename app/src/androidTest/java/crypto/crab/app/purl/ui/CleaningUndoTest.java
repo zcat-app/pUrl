@@ -101,7 +101,7 @@ public class CleaningUndoTest {
             });
             // Dismiss only the keyboard. The output field and its active edit group keep focus.
             dismissKeyboard(scenario);
-            onView(withId(R.id.action_undo)).perform(scrollTo());
+            CleaningAccessibilityTest.reveal(scenario, a -> a.findViewById(R.id.action_undo));
             final View undo = ViewTapReadiness.await(scenario, a -> a.findViewById(R.id.action_undo),
                     "Undo after keyboard dismissal and scrolling");
             onView(sameInstance(undo)).perform(click()); // Undo the active group itself.

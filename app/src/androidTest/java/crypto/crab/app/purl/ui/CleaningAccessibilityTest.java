@@ -700,7 +700,7 @@ public class CleaningAccessibilityTest {
     private static void prepareRow(final ActivityScenario<PurlActivity> scenario, final int index) {
         BoundedActivityAction.onActivity(scenario, activity -> CleaningTestRows.prepare(activity, index));
     }
-    private void reveal(final ActivityScenario<PurlActivity> scenario, final Function<PurlActivity, View> target) {
+    static void reveal(final ActivityScenario<PurlActivity> scenario, final Function<PurlActivity, View> target) {
         awaitGeometrySettled(scenario, null, "before rectangle request");
         BoundedActivityAction.onActivity(scenario, activity -> { final var view = target.apply(activity);
             view.requestRectangleOnScreen(new Rect(0, 0, view.getWidth(), view.getHeight()), true); });

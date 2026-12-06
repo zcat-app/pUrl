@@ -12,6 +12,7 @@ import androidx.test.core.app.ActivityScenario;
 import crypto.crab.app.purl.R;
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -66,7 +67,7 @@ public final class ViewerDeviceDisclosures {
         await(onActivity, activity -> !activity.findViewById(R.id.viewer_network_details).isShown(), "Details closed");
     }
 
-    public static void reviewLoadedTorScripts(Consumer<ActivityScenario.ActivityAction<WebActivity>> onActivity, int message) {
+    public static View reviewLoadedTorScripts(Consumer<ActivityScenario.ActivityAction<WebActivity>> onActivity, int message) {
         await(onActivity, ViewerDeviceDisclosures::pageLoaded, "Tor viewer reports Loaded before opening its script warning");
         onActivity.accept(activity -> {
             assertFalse("Loaded Tor hides the inline notices", activity.findViewById(R.id.viewer_notices).isShown());
@@ -93,12 +94,46 @@ public final class ViewerDeviceDisclosures {
             assertTrue(review.isShown() && review.isEnabled());
             scrollIntoView(review);
         });
-        await(onActivity, activity -> reachable(dialogReviewAction(activity)), "The disclosure Review action scrolls into view");
-        onActivity.accept(activity -> {
+        await(onActivity, activity -> {
             final TextView review = dialogReviewAction(activity);
+            if (!reachable(review) || !review.isEnabled()) return false;
             assertReadable(review);
             assertTrue(review.performClick());
-        });
+            return true;
+        }, "The reachable disclosure Review action activates once");
+        final var choiceWindow = new AtomicReference<View>();
+        final var last = new AtomicReference<String>();
+        try {
+            await(onActivity, activity -> {
+                final AlertDialog dialog = torScriptChoice(activity);
+                final View decor = dialog == null || dialog.getWindow() == null
+                        ? null : dialog.getWindow().getDecorView();
+                final boolean showing = dialog != null && dialog.isShowing();
+                final boolean focused = decor != null && decor.hasWindowFocus();
+                last.set("choiceShown=" + showing + ", choiceFocused=" + focused + ", "
+                        + ViewerTestReadiness.describe(activity));
+                if (!showing || !focused) return false;
+                for (int action : new int[]{AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE}) {
+                    final View button = dialog.getButton(action);
+                    if (!reachable(button) || !button.isEnabled()) return false;
+                }
+                choiceWindow.set(decor);
+                return true;
+            }, "The JavaScript choice opened by Review has focus and reachable actions");
+        } catch (AssertionError failure) {
+            throw new AssertionError("Review did not reach the active JavaScript choice; " + last.get(), failure);
+        }
+        return choiceWindow.get();
+    }
+
+    private static AlertDialog torScriptChoice(WebActivity activity) {
+        try {
+            final var field = WebActivity.class.getDeclaredField("torJavaScriptDialog");
+            field.setAccessible(true);
+            return (AlertDialog) field.get(activity);
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError("Cannot observe the JavaScript choice created by the viewer", error);
+        }
     }
 
     public static void reviewInlineTorScripts(Consumer<ActivityScenario.ActivityAction<WebActivity>> onActivity) {

@@ -3,8 +3,10 @@ package crypto.crab.app.purl.tor;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
+import static androidx.test.espresso.matcher.RootMatchers.withDecorView;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.hamcrest.CoreMatchers.sameInstance;
 import static org.junit.Assert.*;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
@@ -347,9 +349,9 @@ public class TorJavaScriptChoiceTest {
             awaitPage(scenario, false, 1);
             final var originalClient = new AtomicReference<android.webkit.WebViewClient>();
             BoundedActivityAction.onActivity(scenario, activity -> originalClient.set(webView(activity).getWebViewClient()));
-            ViewerDeviceDisclosures.reviewLoadedTorScripts(action -> BoundedActivityAction.onActivity(scenario, action),
-                    R.string.tor_javascript_off_notice);
-            onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+            final View choice = ViewerDeviceDisclosures.reviewLoadedTorScripts(
+                    action -> BoundedActivityAction.onActivity(scenario, action), R.string.tor_javascript_off_notice);
+            onView(withId(android.R.id.button2)).inRoot(withDecorView(sameInstance(choice))).perform(click());
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertSame(originalClient.get(), webView(activity).getWebViewClient());
                 assertFalse(webView(activity).getSettings().getJavaScriptEnabled());
@@ -708,9 +710,9 @@ public class TorJavaScriptChoiceTest {
             BoundedActivityAction.onActivity(scenario, activity -> assertEquals(language,
                     activity.getResources().getConfiguration().getLocales().get(0).getLanguage()));
             capture("enabled-" + language);
-            ViewerDeviceDisclosures.reviewLoadedTorScripts(action -> BoundedActivityAction.onActivity(scenario, action),
-                    R.string.tor_javascript_reduced_protection);
-            onView(withId(android.R.id.button1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+            final View choice = ViewerDeviceDisclosures.reviewLoadedTorScripts(
+                    action -> BoundedActivityAction.onActivity(scenario, action), R.string.tor_javascript_reduced_protection);
+            onView(withId(android.R.id.button1)).inRoot(withDecorView(sameInstance(choice))).perform(click());
             BoundedActivityAction.onActivity(scenario, activity -> {
                 ViewerDeviceDisclosures.assertInlineTorScriptNotice(activity, R.string.tor_javascript_off_notice);
                 assertReadable(activity.findViewById(R.id.tor_javascript_notice));

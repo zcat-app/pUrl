@@ -6,9 +6,11 @@ import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.RootMatchers.withDecorView;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.hamcrest.CoreMatchers.sameInstance;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.Assert.*;
 
@@ -1159,8 +1161,8 @@ public class NativeFormForwardingTest {
                 return;
             }
             awaitTitle(tor, "native-form-ready");
-            ViewerDeviceDisclosures.reviewLoadedTorScripts(tor::onActivity, R.string.tor_javascript_off_notice);
-            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click()); // Review: enable scripts
+            final View choice = ViewerDeviceDisclosures.reviewLoadedTorScripts(tor::onActivity, R.string.tor_javascript_off_notice);
+            onView(withId(android.R.id.button2)).inRoot(withDecorView(sameInstance(choice))).perform(click());
             SystemClock.sleep(1000);
             tor.onActivity(activity -> {
                 assertFalse("The scriptless document must not gain scripts", web(activity).getSettings().getJavaScriptEnabled());
@@ -1389,8 +1391,8 @@ public class NativeFormForwardingTest {
                 return;
             }
             awaitTitle(tor, "native-form-ready");
-            ViewerDeviceDisclosures.reviewLoadedTorScripts(tor::onActivity, R.string.tor_javascript_off_notice);
-            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click()); // Review: enable scripts
+            final View choice = ViewerDeviceDisclosures.reviewLoadedTorScripts(tor::onActivity, R.string.tor_javascript_off_notice);
+            onView(withId(android.R.id.button2)).inRoot(withDecorView(sameInstance(choice))).perform(click());
             await(tor, activity -> activity.findViewById(R.id.tor_load_page).getVisibility() == View.VISIBLE, "Explicit Load offered");
             assertEquals(1, count("GET", "/form"));
             final var activityRef = new java.util.concurrent.atomic.AtomicReference<WebActivity>();
@@ -1437,8 +1439,8 @@ public class NativeFormForwardingTest {
             }
             await(tor, activity -> web(activity).getSettings().getJavaScriptEnabled()
                     && "inflight-a".equals(web(activity).getTitle()), "Contained scripted document");
-            ViewerDeviceDisclosures.reviewLoadedTorScripts(tor::onActivity, R.string.tor_javascript_reduced_protection);
-            onView(withId(android.R.id.button2)).inRoot(isDialog()).check(matches(isDisplayed()));
+            final View choice = ViewerDeviceDisclosures.reviewLoadedTorScripts(tor::onActivity, R.string.tor_javascript_reduced_protection);
+            onView(withId(android.R.id.button2)).inRoot(withDecorView(sameInstance(choice))).check(matches(isDisplayed()));
             final var progress = new java.util.concurrent.atomic.AtomicInteger();
             tor.onActivity(activity -> {
                 assertFalse("Review turns scripts off while choosing", web(activity).getSettings().getJavaScriptEnabled());
@@ -1448,6 +1450,8 @@ public class NativeFormForwardingTest {
                     final Field field = WebActivity.class.getDeclaredField("torJavaScriptDialog");
                     field.setAccessible(true);
                     final var dialog = (androidx.appcompat.app.AlertDialog) field.get(activity);
+                    assertNotNull("The same JavaScript choice remains open during navigation", dialog);
+                    assertSame(choice, dialog.getWindow().getDecorView());
                     assertTrue(dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick()); // continue with scripts
                 } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
             });

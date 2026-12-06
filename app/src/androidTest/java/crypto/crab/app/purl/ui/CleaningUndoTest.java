@@ -5,6 +5,7 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static crypto.crab.app.purl.utils.ViewUtils.URL_TO_PROCESS;
+import static org.hamcrest.CoreMatchers.sameInstance;
 import static org.junit.Assert.*;
 
 import android.app.Instrumentation;
@@ -31,6 +32,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ViewTapReadiness;
 import crypto.crab.app.purl.ui.cleaning.CleaningSession;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
@@ -99,7 +101,10 @@ public class CleaningUndoTest {
             });
             // Dismiss only the keyboard. The output field and its active edit group keep focus.
             dismissKeyboard(scenario);
-            touchUndo(); // Undo the active group itself, not just a closed predecessor.
+            onView(withId(R.id.action_undo)).perform(scrollTo());
+            final View undo = ViewTapReadiness.await(scenario, a -> a.findViewById(R.id.action_undo),
+                    "Undo after keyboard dismissal and scrolling");
+            onView(sameInstance(undo)).perform(click()); // Undo the active group itself.
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertEquals("https://www.novinky.cz/p", output(activity));
                 assertEquals(View.GONE, activity.findViewById(R.id.cleaning_output_explanation).getVisibility());

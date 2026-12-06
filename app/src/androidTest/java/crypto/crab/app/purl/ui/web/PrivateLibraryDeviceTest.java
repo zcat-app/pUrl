@@ -13,6 +13,7 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.ViewTapReadiness;
 import crypto.crab.app.purl.i2p.I2pBrowsingDeviceTest;
 import crypto.crab.app.purl.utils.DisplayBreaks;
 import crypto.crab.app.purl.R;
@@ -32,6 +33,7 @@ import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.RootMatchers.withDecorView;
 import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
@@ -40,6 +42,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.sameInstance;
 
 /** Functional ordinary-package screens. Only generated test imports/items are changed;
  * no app-data clearing, existing-item deletion, system settings or transport changes. */
@@ -620,6 +623,7 @@ public class PrivateLibraryDeviceTest {
             assertEquals(1,rows.getCount()-rows.getHeaderViewsCount()-rows.getFooterViewsCount());
         });
         onView(withId(android.R.id.text1)).inRoot(isDialog()).perform(click());
+        final var inlineList = new AtomicReference<androidx.appcompat.app.AlertDialog>();
         BoundedActivityAction.onActivity(screen,a->{
             final var links=(ArchiveLinksController)field(a,"rawLinks");final var dialog=(androidx.appcompat.app.AlertDialog)field(links,"dialog");
             final View consent=rawConsentScope(dialog);
@@ -627,11 +631,18 @@ public class PrivateLibraryDeviceTest {
                     ((TextView)consent.findViewById(android.R.id.message)).getText().toString());
             final View action=consent.findViewById(positive?android.R.id.button1:android.R.id.button2);
             assertNotNull(action);
+            if (!positive && !LibraryViews.zorro(a)) inlineList.set(dialog);
             assertTrue(action.performClick());
         });
         if (!positive) {
-            if (read(screen, a -> !LibraryViews.zorro(a)))
-                onView(withId(R.id.library_raw_links_close)).inRoot(isDialog()).perform(click());
+            final var dialog = inlineList.get();
+            if (dialog != null) {
+                final View close = ViewTapReadiness.await(screen, a -> {
+                    final var links = (ArchiveLinksController) field(a, "rawLinks");
+                    return field(links, "dialog") == dialog ? dialog.findViewById(R.id.library_raw_links_close) : null;
+                }, "Close after the inline I2P confirmation collapses");
+                onView(sameInstance(close)).inRoot(withDecorView(sameInstance(close.getRootView()))).perform(click());
+            }
             awaitRawLinksClosed(screen);
         }
     }

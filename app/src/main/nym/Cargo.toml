@@ -24,3 +24,8 @@ strip = "debuginfo"
 [patch.crates-io]
 nym-sdk = { path = "nym-sdk-3.0.1" }
 nym-socks5-client-core = { path = "nym-socks5-client-core-3.0.1" }
+cosmrs = { path = "cosmrs-0.22.0" }
+cosmos-sdk-proto = { path = "cosmos-sdk-proto-0.27.0" }
+nym-api-requests = { path = "nym-api-requests-3.0.1" }
+nym-validator-client = { path = "nym-validator-client-3.0.1" }
+nym-sqlcipher = { path = "nym-sqlcipher-3.0.1" }

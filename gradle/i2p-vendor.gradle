@@ -27,8 +27,6 @@ def classNames = { File f ->
     names
 }
 
-// Readable existing notices are supplied without representing them as complete clearance.
-android.sourceSets.main.assets.srcDir new File(vendorRoot, 'notices')
 def requiredClasspaths = ['debugCompileClasspath', 'debugRuntimeClasspath']
 // app/build.gradle already authenticates this diagnostic and disables release.
 if (providers.gradleProperty('purlOwnedContentRecovery').getOrElse('false') != 'true') {

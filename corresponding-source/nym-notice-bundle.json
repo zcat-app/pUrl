@@ -1,9 +1,9 @@
 {
-  "cargo_lock_sha256": "cc72a3a3c7fa65d462d20f6922d16772d4222d8b63dc47bfb94003ea7ed2a35e",
+  "cargo_lock_sha256": "e6b4f42d0e788106a531a418986a534ba1b75751178215ff018a7e2e06bf80a1",
   "companion_bundle": {
-    "bytes": 640826,
+    "bytes": 637375,
     "filename": "nym-arm64-notices.zip",
-    "sha256": "a75f664fe313e8318c2ee290ec3b567e4163803da19233b6a1b231d22f6c460c"
+    "sha256": "69f10e4b1a67a1576914e438f80395d0b20e377272179dfc0a5bc52ae13564d9"
   },
   "companion_verifier_aar": {
     "artifact_path": "android-release-support/maven/org/rustls/rustls-platform-verifier/0.2.0/rustls-platform-verifier-0.2.0.aar",
@@ -42,30 +42,33 @@
   "counts_by_basis": {
     "declared SPDX expression in published manifest and exact upstream tree": 1,
     "exact upstream repository notice file and crate licence expression": 133,
-    "notice file in exact published crate archive": 505,
+    "notice file in exact published crate archive": 500,
     "pURL-owned crate and approved project licence": 1
   },
-  "dependency_rows": 640,
+  "dependency_rows": 635,
+  "full_inventory": {
+    "bytes": 498437,
+    "filename": "nym-arm64-notice-resolution.json",
+    "sha256": "5866298483a8b22135f94f361ef370da1b9104125524ad92fe0370931df8f10e"
+  },
   "offline_assets": [
     {
       "bytes": 17,
-      "path": "app/src/main/assets/licenses/Nym-ARM64/Android-platform-verifier-0.2.0-LICENSE-APACHE.txt",
+      "path": "licenses/Nym-ARM64/Android-platform-verifier-0.2.0-LICENSE-APACHE.txt",
       "sha256": "154397a08d0cb342110281129971868cd562542d0780b0d10722788cd11a1399"
     },
     {
       "bytes": 14,
-      "path": "app/src/main/assets/licenses/Nym-ARM64/Android-platform-verifier-0.2.0-LICENSE-MIT.txt",
+      "path": "licenses/Nym-ARM64/Android-platform-verifier-0.2.0-LICENSE-MIT.txt",
       "sha256": "72af89a828df52a9dcc42512ed64663b3b8d7961dd7a5586d44478eede82bc7a"
     },
     {
       "bytes": 11357,
-      "path": "app/src/main/assets/licenses/Nym-ARM64/Nym-SDK-3.0.1-Apache-2.0.txt",
+      "path": "licenses/Nym-ARM64/Nym-SDK-3.0.1-Apache-2.0.txt",
       "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
     }
   ],
-  "scope": "Exact ARM64 Cargo dependency tree, including normal, build and working crate rows.",
-  "unique_notice_and_manifest_texts": 361,
-  "unresolved": [
+  "release_licence_supplements": [
     {
       "archive": "ed25519-consensus-2.1.0.crate",
       "archive_sha256": "3c8465edc8ee7436ffea81d21a019b16676ee3db267aa8d5a8d729581ecf998b",
@@ -82,12 +85,44 @@
       "license_expression": "MIT OR Apache-2.0",
       "name": "ed25519-consensus",
       "package_path": "",
+      "release_licence_option": "Apache-2.0",
+      "release_notice_files": [
+        {
+          "bytes": 11358,
+          "path": "licenses/Maven/Apache-2.0.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "bytes": 1242,
+          "path": "licenses/Nym-ARM64/ed25519-consensus-2.1.0/original-Cargo.toml",
+          "sha256": "0ea85082c9b63bc64ebd98643f81477932c22680e407dfd3c3f37881a620d1e9"
+        },
+        {
+          "bytes": 546,
+          "path": "licenses/Nym-ARM64/ed25519-consensus-2.1.0/README.md",
+          "sha256": "5afdc44be63beda32e50e4af73c35ea613c741a5b9ec07448e5ac11105c83ac3"
+        }
+      ],
       "scope": "normal",
       "source_commit": "78f83b21767077f602f30148e513a52e844abbb6",
       "source_identity": "crate .cargo_vcs_info.json",
       "source_repository": "penumbra-zone/ed25519-consensus",
-      "unresolved": "No standalone licence or notice text at exact crate path or repository root",
+      "upstream_notice_gap": "No standalone licence or notice text at exact crate path or repository root",
       "version": "2.1.0"
     }
-  ]
+  ],
+  "resolved_verifier_licences": [
+    {
+      "bytes": 11357,
+      "path": "licenses/Nym-ARM64/rustls-platform-verifier-0.2.0/LICENSE-APACHE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "bytes": 1066,
+      "path": "licenses/Nym-ARM64/rustls-platform-verifier-0.2.0/LICENSE-MIT",
+      "sha256": "1c7cf76689c837a68ed8d704994e52a0f2940c087958f860d17f3186afbdcc0c"
+    }
+  ],
+  "scope": "Locked normal and build dependencies for the selected aarch64-linux-android release graph.",
+  "unique_notice_and_manifest_texts": 356
 }

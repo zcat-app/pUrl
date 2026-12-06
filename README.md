@@ -14,3 +14,4 @@ isolation.
 - [Architecture](docs/ARCHITECTURE.md)
 - [Contributor guide](AGENTS.md): build, validation and code conventions
 - [Local device testing](docs/process/local-testing.md)
+- [Licences and credits](docs/licensing.md)

@@ -13,6 +13,7 @@ constraintlayout = "2.2.2"
 okhttp = "5.5.1"
 dnsjava = "3.7.1"
 realmGradlePlugin = "10.19.0"
+realmNative = "10.19.0-purl-openssl3510"
 # Native readiness and controlled recovery comparison: docs/verification/P-007-tor-coverage.md.
 torAndroid = "0.4.9.18.1"
 webkit = "1.18.0"
@@ -21,7 +22,7 @@ mime4j = "0.8.15"
 # Source-built scalar JPEG completeness validation inside the owned raster worker.
 jpegTurbo = "3.2.1"
 
-geckoview = "161.0.20261118180411"
+geckoview = "161.0.20261130185826"
 
 desugar = "2.1.5"
 bouncycastle = "1.87"

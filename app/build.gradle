@@ -119,6 +119,16 @@ dependencies {
     androidTestImplementation libs.espresso.core
 }
 
+// Keep Realm Java and its schema while replacing the APK's JNI library with the
+// locally source-built Realm artifact using the supported OpenSSL release.
+configurations.configureEach {
+    resolutionStrategy.dependencySubstitution {
+        substitute(module('io.realm:realm-android-library')).using(
+                module("crypto.crab.app.purl.vendor.realm:realm-android-library:${libs.versions.realmNative.get()}"))
+    }
+}
+
+apply from: rootProject.file('gradle/release-dependency-constraints.gradle')
 apply from: rootProject.file('gradle/android-java-platform.gradle')
 apply from: rootProject.file('gradle/i2p-vendor.gradle')
 

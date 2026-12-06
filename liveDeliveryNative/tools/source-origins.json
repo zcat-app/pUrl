@@ -534,8 +534,9 @@
     "bytes": 3082,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "hkdf/hkdf.go",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/hkdf/hkdf.go",
     "sha256": "4f0e42b70b0cebbe27e9092072c48e579047fe74767b3d9ed7c35349d57c0e5e"
@@ -544,8 +545,9 @@
     "bytes": 1130,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "internal/alias/alias.go",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/internal/alias/alias.go",
     "sha256": "7bb0ef254a7e9360ec43e3129fad11d27edcc611bf87c12dba089f6e381f462e"
@@ -554,8 +556,9 @@
     "bytes": 1260,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "internal/alias/alias_purego.go",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/internal/alias/alias_purego.go",
     "sha256": "f048d9f5c89a4611ce845d46126445867f434cb746cdc5d7fedc43607fd89b7f"
@@ -564,8 +567,9 @@
     "bytes": 302,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "internal/poly1305/mac_noasm.go",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/internal/poly1305/mac_noasm.go",
     "sha256": "e8ad079a9c995609bb5bf27fe41d597c5a0bda8ee0b887cb6f23754427c107ea"
@@ -574,8 +578,9 @@
     "bytes": 3386,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "internal/poly1305/poly1305.go",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/internal/poly1305/poly1305.go",
     "sha256": "c4b20ab7330e47ee155a775f69ae3b0e432c75d74ad005cf764228a69ddf6da6"
@@ -584,8 +589,9 @@
     "bytes": 1491,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "internal/poly1305/sum_amd64.s",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/internal/poly1305/sum_amd64.s",
     "sha256": "f8959555c2e70f460ba88bca1f37705d6c570c0f99f37650a907e9391a960446"
@@ -594,8 +600,9 @@
     "bytes": 1172,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "internal/poly1305/sum_asm.go",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/internal/poly1305/sum_asm.go",
     "sha256": "39e3031ebe8eccf3ac0324c1d8d21fbbac8b74e9bd48737b0c042c28b4676d43"
@@ -604,8 +611,9 @@
     "bytes": 9788,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "internal/poly1305/sum_generic.go",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/internal/poly1305/sum_generic.go",
     "sha256": "b0094a2895d5bda42dcaaf57c0b31fc914c3b6c6aa6237aab0100a6d78346933"
@@ -614,8 +622,9 @@
     "bytes": 2436,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "internal/poly1305/sum_loong64.s",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/internal/poly1305/sum_loong64.s",
     "sha256": "10438482cc98025392f22df374b5ad97fddb1dacbd3570ca8243be7fd155b9fe"
@@ -624,8 +633,9 @@
     "bytes": 3390,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "internal/poly1305/sum_ppc64x.s",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/internal/poly1305/sum_ppc64x.s",
     "sha256": "b879522e9c8a5650016a967ded7b0895ffa5fd6d6f2875903147840d37ee5705"
@@ -634,8 +644,9 @@
     "bytes": 3032,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "internal/poly1305/sum_riscv64.s",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/internal/poly1305/sum_riscv64.s",
     "sha256": "59299b25f5a080916c28d81de3cfd78804a6744e9d908b052f6d9495f6fdc84b"
@@ -644,8 +655,9 @@
     "bytes": 2026,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "internal/poly1305/sum_s390x.go",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/internal/poly1305/sum_s390x.go",
     "sha256": "2c397170a5922ad79a20b44cc8daf82c5a263b9c2578df685f03973f6b1fc931"
@@ -654,8 +666,9 @@
     "bytes": 17871,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "internal/poly1305/sum_s390x.s",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/internal/poly1305/sum_s390x.s",
     "sha256": "e6e9f457d640052142a2e8ca672498c73d73be426d5262576e2ecb81b5d13d6d"
@@ -664,8 +677,9 @@
     "bytes": 5618,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "nacl/secretbox/secretbox.go",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/nacl/secretbox/secretbox.go",
     "sha256": "42680a7c19efb204fe67077063b26e683950677ab3c8d629b52fd646134b7aee"
@@ -674,8 +688,9 @@
     "bytes": 4526,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "salsa20/salsa/hsalsa20.go",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/salsa20/salsa/hsalsa20.go",
     "sha256": "427a44af74909e195efd96e49c4302e65aaea0f98f0d6e09e18698377aa81a94"
@@ -684,8 +699,9 @@
     "bytes": 5211,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "salsa20/salsa/salsa208.go",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/salsa20/salsa/salsa208.go",
     "sha256": "a88fce75eec99f02057992816cbdc1b16821e660743dabb2ea727028377235c0"
@@ -694,8 +710,9 @@
     "bytes": 769,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "salsa20/salsa/salsa20_amd64.go",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/salsa20/salsa/salsa20_amd64.go",
     "sha256": "a9f337971f5b94010cd74447d2bf78d66d478da9bf51e8de943d7015d738e08a"
@@ -704,8 +721,9 @@
     "bytes": 15947,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "salsa20/salsa/salsa20_amd64.s",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/salsa20/salsa/salsa20_amd64.s",
     "sha256": "76483bbb543d9e30081bd9981dbcd2679adfc2a9b8978c8f39bd85916e2890f2"
@@ -715,9 +733,9 @@
     "origin": {
       "local_path": "vendor/golang.org/x/crypto/salsa20/salsa/salsa20_noasm.go",
       "module": "golang.org/x/crypto",
-      "module_checksum": "h1:xS2jhqYbzNrpvkWP2YTDf4TJwBy3ykR03i8vFDxEc7c=",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "scope": "Go dependency refresh",
-      "version": "v0.59.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/salsa20/salsa/salsa20_noasm.go",
     "sha256": "57bbf87e4da527d74db163927e6907ad64cf64e3a8052bc4304e7f95848ee95c"
@@ -726,8 +744,9 @@
     "bytes": 5852,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "upstream_path": "salsa20/salsa/salsa20_ref.go",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/salsa20/salsa/salsa20_ref.go",
     "sha256": "ef71eb019d32e3de6b92a3a7b8839cb8209b9e0d398f0a495a421e06bfcf44d1"
@@ -736,8 +755,9 @@
     "bytes": 1290,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/bind.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/bind.go",
     "sha256": "85381e4a8c1335c8fb8236908ae5be434e35e78dd38a65427ef003f2595432fb"
@@ -746,8 +766,9 @@
     "bytes": 13374,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/gen.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/gen.go",
     "sha256": "1dbc00b2bae74c13490fe40fae6348ef41ac2a484037a7ad55918474a50f0db0"
@@ -756,8 +777,9 @@
     "bytes": 25761,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/genclasses.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/genclasses.go",
     "sha256": "2524d588651527a3c6348f35ceed73b8678cd57cff1eb7d23b20113f9d4e83d9"
@@ -766,8 +788,9 @@
     "bytes": 16202,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/gengo.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/gengo.go",
     "sha256": "64201f38d80a03c0ff4c1182ea43874622d1cdd1bcf533000b8d68616824d574"
@@ -776,8 +799,9 @@
     "bytes": 47854,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/genjava.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/genjava.go",
     "sha256": "498fc03dda82892538aa5e15a290a7943dabb73c3271e839cf31f46b6f5506ad"
@@ -786,8 +810,9 @@
     "bytes": 38375,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/genobjc.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/genobjc.go",
     "sha256": "c81dae07c56bfaf98f03b594effbf81a3707fdca0673b3d4b850868d0bca82b7"
@@ -796,8 +821,9 @@
     "bytes": 19354,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/genobjcw.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/genobjcw.go",
     "sha256": "00db11910a9caecd102682f3f21bf92ff276340b3711b479efa53ef000b5e688"
@@ -806,8 +832,9 @@
     "bytes": 159,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/implicit.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/implicit.go",
     "sha256": "9ba1a526bffb6b6743b2bf18d5c2b7da332aa4ececb1637a40151d5baac38f4a"
@@ -816,8 +843,9 @@
     "bytes": 1266,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/printer.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/printer.go",
     "sha256": "f1b2894054d92ce608491d70fa4231da967e11ea518b0850c6fe4d6adc226262"
@@ -826,8 +854,9 @@
     "bytes": 1243,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/seq.go.support",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/seq.go.support",
     "sha256": "dfd81dfcdce023a7a881e2e7c2b5491179066c5b376019d442e3c154b268d105"
@@ -836,8 +865,9 @@
     "bytes": 3960,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/types.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/types.go",
     "sha256": "e895d1d848a97c7451304bc33d018bd6cc666a8635ea4498f7b45d46888deebd"
@@ -846,8 +876,9 @@
     "bytes": 11122,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/java/Seq.java",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/java/Seq.java",
     "sha256": "d0895d304c5959c4ba6c13fcf92c5966c02a5cfcd7926dcc56ce17ce64c83c08"
@@ -856,8 +887,9 @@
     "bytes": 461,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/java/context_android.c",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/java/context_android.c",
     "sha256": "bae804b56e16e86d92524f3ec3d7c4a83bff46e8923019c7cbe650f34aa31f44"
@@ -866,8 +898,9 @@
     "bytes": 430,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/java/context_android.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/java/context_android.go",
     "sha256": "e85a52cb5ee1dbde300e43c9b14b76bd8b4d422473de291fc0d0dcb3f1f167fe"
@@ -876,8 +909,9 @@
     "bytes": 288,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/java/doc.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/java/doc.go",
     "sha256": "867187c8271c64683f1cfb12935f131a3b0b581e0bc955dc3a260cbc568edf7f"
@@ -886,8 +920,9 @@
     "bytes": 11490,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/java/seq_android.c.support",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/java/seq_android.c.support",
     "sha256": "3c18382fa7a7172733db541d3ffcc00cc5b80e2fa225c93e000c388a8dcb6b4f"
@@ -896,8 +931,9 @@
     "bytes": 2790,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/java/seq_android.go.support",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/java/seq_android.go.support",
     "sha256": "ae3e378ca3db48cd1f8e0908e2a6af07a3871898b1aa2bd59ee2a1d9709e8189"
@@ -906,8 +942,9 @@
     "bytes": 2839,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/java/seq_android.h",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/java/seq_android.h",
     "sha256": "2f4388126dcfad153597e8075ff25e34a96951ed500fd26d0f29d5af7356b772"
@@ -916,8 +953,9 @@
     "bytes": 3565,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/seq/ref.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/seq/ref.go",
     "sha256": "fcb0b4bb17db1f4ebe52ede1055c17c86356776e7270517a6e56d82d7198110f"
@@ -926,8 +964,9 @@
     "bytes": 832,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/seq/seq.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/seq/seq.go",
     "sha256": "f59a155781ec9d5d14d1ad58b188672f54ddb924606c65208e91b270876f2f04"
@@ -936,8 +975,9 @@
     "bytes": 1224,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/seq/string.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/seq/string.go",
     "sha256": "ecd1af7b47d2777ac8d1ad42022492be5b5512b3eb20d3a46cc5b1d0f68fe273"
@@ -946,8 +986,9 @@
     "bytes": 6296,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "internal/importers/ast.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/internal/importers/ast.go",
     "sha256": "e3fb4bc0c6d2efb24f3834ab13d8718a9a9c3c6e2e5a2541c9ad02750b5ee62c"
@@ -956,8 +997,9 @@
     "bytes": 27686,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "internal/importers/java/java.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/internal/importers/java/java.go",
     "sha256": "2d86cbd592be829d4bd4571c74fdfce46c87286efb9b504f3ffb37442b0fc421"
@@ -966,8 +1008,9 @@
     "bytes": 21290,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "internal/importers/objc/objc.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/internal/importers/objc/objc.go",
     "sha256": "03499f1f243dbdff55d3c1b89d6d25102191267fe1f05a8185542b4e1806ad4b"
@@ -976,8 +1019,9 @@
     "bytes": 3174,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "internal/mobileinit/ctx_android.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/internal/mobileinit/ctx_android.go",
     "sha256": "d568db08f2ae3f4641427b2410a86b297c5823f618e8d9734cf0b6d917168568"
@@ -986,8 +1030,9 @@
     "bytes": 416,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "internal/mobileinit/mobileinit.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/internal/mobileinit/mobileinit.go",
     "sha256": "cdd99d22bfbc8055dfbcb824cfae7b18d3418151cb6746e29a655211dbf562c7"
@@ -996,8 +1041,9 @@
     "bytes": 1911,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "internal/mobileinit/mobileinit_android.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/internal/mobileinit/mobileinit_android.go",
     "sha256": "3292c1fc8aecc5200e506b4bdb49a4155010429f4c8825147259eadced576c43"
@@ -1006,8 +1052,9 @@
     "bytes": 732,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "internal/mobileinit/mobileinit_ios.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/internal/mobileinit/mobileinit_ios.go",
     "sha256": "14601b022d5f02b5cb069240b1e50a2df5f051dae5e82b8123ad76b0d8a4d5da"
@@ -2880,9 +2927,10 @@
     "bytes": 1453,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "notice": true,
       "upstream_path": "LICENSE",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/LICENSE",
     "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
@@ -2891,9 +2939,10 @@
     "bytes": 1303,
     "origin": {
       "module": "golang.org/x/crypto",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "notice": true,
       "upstream_path": "PATENTS",
-      "version": "v0.57.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/PATENTS",
     "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
@@ -2924,9 +2973,10 @@
     "bytes": 1453,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "notice": true,
       "upstream_path": "LICENSE",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/LICENSE",
     "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
@@ -2935,9 +2985,10 @@
     "bytes": 1303,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "notice": true,
       "upstream_path": "PATENTS",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/PATENTS",
     "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
@@ -3034,8 +3085,9 @@
     "bytes": 1290,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/bind.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/bind.go",
     "sha256": "85381e4a8c1335c8fb8236908ae5be434e35e78dd38a65427ef003f2595432fb"
@@ -3044,8 +3096,9 @@
     "bytes": 13374,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/gen.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/gen.go",
     "sha256": "1dbc00b2bae74c13490fe40fae6348ef41ac2a484037a7ad55918474a50f0db0"
@@ -3054,8 +3107,9 @@
     "bytes": 25761,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/genclasses.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/genclasses.go",
     "sha256": "2524d588651527a3c6348f35ceed73b8678cd57cff1eb7d23b20113f9d4e83d9"
@@ -3064,8 +3118,9 @@
     "bytes": 16202,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/gengo.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/gengo.go",
     "sha256": "64201f38d80a03c0ff4c1182ea43874622d1cdd1bcf533000b8d68616824d574"
@@ -3074,8 +3129,9 @@
     "bytes": 47854,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/genjava.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/genjava.go",
     "sha256": "498fc03dda82892538aa5e15a290a7943dabb73c3271e839cf31f46b6f5506ad"
@@ -3084,8 +3140,9 @@
     "bytes": 38375,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/genobjc.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/genobjc.go",
     "sha256": "c81dae07c56bfaf98f03b594effbf81a3707fdca0673b3d4b850868d0bca82b7"
@@ -3094,8 +3151,9 @@
     "bytes": 19354,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/genobjcw.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/genobjcw.go",
     "sha256": "00db11910a9caecd102682f3f21bf92ff276340b3711b479efa53ef000b5e688"
@@ -3104,8 +3162,9 @@
     "bytes": 159,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/implicit.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/implicit.go",
     "sha256": "9ba1a526bffb6b6743b2bf18d5c2b7da332aa4ececb1637a40151d5baac38f4a"
@@ -3114,8 +3173,9 @@
     "bytes": 1266,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/printer.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/printer.go",
     "sha256": "f1b2894054d92ce608491d70fa4231da967e11ea518b0850c6fe4d6adc226262"
@@ -3124,8 +3184,9 @@
     "bytes": 1243,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/seq.go.support",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/seq.go.support",
     "sha256": "dfd81dfcdce023a7a881e2e7c2b5491179066c5b376019d442e3c154b268d105"
@@ -3134,8 +3195,9 @@
     "bytes": 3960,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/types.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/types.go",
     "sha256": "e895d1d848a97c7451304bc33d018bd6cc666a8635ea4498f7b45d46888deebd"
@@ -3144,8 +3206,9 @@
     "bytes": 11122,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/java/Seq.java",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/java/Seq.java",
     "sha256": "d0895d304c5959c4ba6c13fcf92c5966c02a5cfcd7926dcc56ce17ce64c83c08"
@@ -3154,8 +3217,9 @@
     "bytes": 461,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/java/context_android.c",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/java/context_android.c",
     "sha256": "bae804b56e16e86d92524f3ec3d7c4a83bff46e8923019c7cbe650f34aa31f44"
@@ -3164,8 +3228,9 @@
     "bytes": 430,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/java/context_android.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/java/context_android.go",
     "sha256": "e85a52cb5ee1dbde300e43c9b14b76bd8b4d422473de291fc0d0dcb3f1f167fe"
@@ -3174,8 +3239,9 @@
     "bytes": 288,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/java/doc.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/java/doc.go",
     "sha256": "867187c8271c64683f1cfb12935f131a3b0b581e0bc955dc3a260cbc568edf7f"
@@ -3184,8 +3250,9 @@
     "bytes": 11490,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/java/seq_android.c.support",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/java/seq_android.c.support",
     "sha256": "3c18382fa7a7172733db541d3ffcc00cc5b80e2fa225c93e000c388a8dcb6b4f"
@@ -3194,8 +3261,9 @@
     "bytes": 2790,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/java/seq_android.go.support",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/java/seq_android.go.support",
     "sha256": "ae3e378ca3db48cd1f8e0908e2a6af07a3871898b1aa2bd59ee2a1d9709e8189"
@@ -3204,8 +3272,9 @@
     "bytes": 2839,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/java/seq_android.h",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/java/seq_android.h",
     "sha256": "2f4388126dcfad153597e8075ff25e34a96951ed500fd26d0f29d5af7356b772"
@@ -3214,8 +3283,9 @@
     "bytes": 4656,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/objc/SeqBench.m",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/objc/SeqBench.m",
     "sha256": "2609bf2ee4680ade6a56502e9e17686aa557af843af75929c2ac347ba5e3302c"
@@ -3224,8 +3294,9 @@
     "bytes": 383,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/objc/SeqCustom.m",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/objc/SeqCustom.m",
     "sha256": "8b7755a1c68470c9a4c09b4ee84c8a3b3cee2f488c7f39aa2668a63551fcc71d"
@@ -3234,8 +3305,9 @@
     "bytes": 15837,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/objc/SeqTest.m",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/objc/SeqTest.m",
     "sha256": "5cb05c9368f40c3ccb2e30d198951596096ad37cc6b0b652b0db30a82c9c6562"
@@ -3244,8 +3316,9 @@
     "bytes": 2598,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/objc/SeqWrappers.m",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/objc/SeqWrappers.m",
     "sha256": "0dd41a023dd491f95702e2eee2ec08feafe4919f7501011fa6eb4d2074b7ef70"
@@ -3254,8 +3327,9 @@
     "bytes": 235,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/objc/doc.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/objc/doc.go",
     "sha256": "510f7b8ec5143047a59e1dc03268617dfe2ad5813b2325058902ff99000c09cc"
@@ -3264,8 +3338,9 @@
     "bytes": 1163,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/objc/ref.h",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/objc/ref.h",
     "sha256": "d76b969941e61d61551ae1e6b7ddc674ac898d422f28cb5dbf8d640ba2ae8df6"
@@ -3274,8 +3349,9 @@
     "bytes": 2214,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/objc/seq_darwin.go.support",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/objc/seq_darwin.go.support",
     "sha256": "7ce757e5513eaf6d7dbbbed539d2018adeeaa7fbe39e16c05f9d7d0da32a6027"
@@ -3284,8 +3360,9 @@
     "bytes": 2213,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/objc/seq_darwin.h",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/objc/seq_darwin.h",
     "sha256": "a93aaf442e7712d7c8e381fd6a923f4b02b998a4b4dabcbe661291e42050d3b6"
@@ -3294,8 +3371,9 @@
     "bytes": 10593,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/objc/seq_darwin.m.support",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/objc/seq_darwin.m.support",
     "sha256": "cd691d1c60650320fe92dfe30b4410a4a0f9a0bca655ef8909e78088255ffeb4"
@@ -3304,8 +3382,9 @@
     "bytes": 3565,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/seq/ref.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/seq/ref.go",
     "sha256": "fcb0b4bb17db1f4ebe52ede1055c17c86356776e7270517a6e56d82d7198110f"
@@ -3314,8 +3393,9 @@
     "bytes": 832,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/seq/seq.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/seq/seq.go",
     "sha256": "f59a155781ec9d5d14d1ad58b188672f54ddb924606c65208e91b270876f2f04"
@@ -3324,8 +3404,9 @@
     "bytes": 1224,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "bind/seq/string.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/seq/string.go",
     "sha256": "ecd1af7b47d2777ac8d1ad42022492be5b5512b3eb20d3a46cc5b1d0f68fe273"
@@ -3334,8 +3415,9 @@
     "bytes": 7081,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "cmd/gobind/doc.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/cmd/gobind/doc.go",
     "sha256": "89bb798dd212c2dfb89504ffd302b02454db4606b22e2abc69fa5849d581e38f"
@@ -3344,8 +3426,9 @@
     "bytes": 10418,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "cmd/gobind/gen.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/cmd/gobind/gen.go",
     "sha256": "998fef25b69617c074f3b9212c917c4898c3d9ac2a18e9228f6021ee6a97a95c"
@@ -3354,8 +3437,9 @@
     "bytes": 225,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "cmd/gobind/implicit.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/cmd/gobind/implicit.go",
     "sha256": "51656bbdee0f062f0d0a46d2f672e998ea96982dca70a8448d08b84a3d3c2a85"
@@ -3364,8 +3448,9 @@
     "bytes": 5779,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "cmd/gobind/main.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/cmd/gobind/main.go",
     "sha256": "c9b593449331446a698338af674057f4a7e51bd657ceec9a7af72bd34b840ad3"
@@ -3374,8 +3459,9 @@
     "bytes": 6296,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "internal/importers/ast.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/internal/importers/ast.go",
     "sha256": "e3fb4bc0c6d2efb24f3834ab13d8718a9a9c3c6e2e5a2541c9ad02750b5ee62c"
@@ -3384,8 +3470,9 @@
     "bytes": 27686,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "internal/importers/java/java.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/internal/importers/java/java.go",
     "sha256": "2d86cbd592be829d4bd4571c74fdfce46c87286efb9b504f3ffb37442b0fc421"
@@ -3394,8 +3481,9 @@
     "bytes": 21290,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "internal/importers/objc/objc.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/internal/importers/objc/objc.go",
     "sha256": "03499f1f243dbdff55d3c1b89d6d25102191267fe1f05a8185542b4e1806ad4b"
@@ -3404,8 +3492,9 @@
     "bytes": 3174,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "internal/mobileinit/ctx_android.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/internal/mobileinit/ctx_android.go",
     "sha256": "d568db08f2ae3f4641427b2410a86b297c5823f618e8d9734cf0b6d917168568"
@@ -3414,8 +3503,9 @@
     "bytes": 416,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "internal/mobileinit/mobileinit.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/internal/mobileinit/mobileinit.go",
     "sha256": "cdd99d22bfbc8055dfbcb824cfae7b18d3418151cb6746e29a655211dbf562c7"
@@ -3424,8 +3514,9 @@
     "bytes": 1911,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "internal/mobileinit/mobileinit_android.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/internal/mobileinit/mobileinit_android.go",
     "sha256": "3292c1fc8aecc5200e506b4bdb49a4155010429f4c8825147259eadced576c43"
@@ -3434,8 +3525,9 @@
     "bytes": 732,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "upstream_path": "internal/mobileinit/mobileinit_ios.go",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/internal/mobileinit/mobileinit_ios.go",
     "sha256": "14601b022d5f02b5cb069240b1e50a2df5f051dae5e82b8123ad76b0d8a4d5da"
@@ -4290,9 +4382,10 @@
     "bytes": 1453,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "notice": true,
       "upstream_path": "LICENSE",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/LICENSE",
     "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
@@ -4301,9 +4394,10 @@
     "bytes": 1303,
     "origin": {
       "module": "golang.org/x/mobile",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "notice": true,
       "upstream_path": "PATENTS",
-      "version": "v0.0.0-20260908204917-8b95e45f8d3e"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/PATENTS",
     "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
@@ -5063,16 +5157,16 @@
       "scope": "Go dependency refresh"
     },
     "path": "liveDeliveryNative/src/main/go/go.mod",
-    "sha256": "9a4976b33b47143a5947a5ad05061d82149630c99230ab25f4ff6caff7ffe401"
+    "sha256": "510194b774ba1ebbda174435291cbc1a079b655d437ea0a21026cd310b0a7a3e"
   },
   {
-    "bytes": 2740,
+    "bytes": 1736,
     "origin": {
       "local_path": "go.sum",
       "scope": "Go dependency refresh"
     },
     "path": "liveDeliveryNative/src/main/go/go.sum",
-    "sha256": "56b5a953fdb533e4e8c9c5fb1f0f0de00df91ef5a93f1aab52a764998780edbb"
+    "sha256": "6b75a08de38f1041215f1478b36228df249f084227f7676f1de0cdf2a0a19c7e"
   },
   {
     "bytes": 513,
@@ -5148,9 +5242,9 @@
     "origin": {
       "local_path": "vendor/golang.org/x/crypto/salsa20/salsa/salsa20_loong64.go",
       "module": "golang.org/x/crypto",
-      "module_checksum": "h1:xS2jhqYbzNrpvkWP2YTDf4TJwBy3ykR03i8vFDxEc7c=",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "scope": "Go dependency refresh",
-      "version": "v0.59.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/salsa20/salsa/salsa20_loong64.go",
     "sha256": "dde0bedbf3be392d7dffe477d58bf49e62027670c13ab35c365ba2b44266ccf0"
@@ -5160,9 +5254,9 @@
     "origin": {
       "local_path": "vendor/golang.org/x/crypto/salsa20/salsa/salsa20_loong64.s",
       "module": "golang.org/x/crypto",
-      "module_checksum": "h1:xS2jhqYbzNrpvkWP2YTDf4TJwBy3ykR03i8vFDxEc7c=",
+      "module_checksum": "h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=",
       "scope": "Go dependency refresh",
-      "version": "v0.59.0"
+      "version": "v0.60.0"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/crypto/salsa20/salsa/salsa20_loong64.s",
     "sha256": "025407105de3055dedad1e19d7c0c0438c8271647eeea60297ac14b080c35ee5"
@@ -5172,9 +5266,9 @@
     "origin": {
       "local_path": "vendor/golang.org/x/mobile/bind/java/ClassesTest.java",
       "module": "golang.org/x/mobile",
-      "module_checksum": "h1:jYIfLfiCY1/N6kWqBdUak4c1kMN0vKnoQypLZqbGqv4=",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "scope": "Go dependency refresh",
-      "version": "v0.0.0-20261117202452-47699113848a"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/java/ClassesTest.java",
     "sha256": "ff48c76d49042a48cd4b465b75bff2a193bedf15f5188e0f2205c82213488277"
@@ -5184,9 +5278,9 @@
     "origin": {
       "local_path": "vendor/golang.org/x/mobile/bind/java/CustomPkgTest.java",
       "module": "golang.org/x/mobile",
-      "module_checksum": "h1:jYIfLfiCY1/N6kWqBdUak4c1kMN0vKnoQypLZqbGqv4=",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "scope": "Go dependency refresh",
-      "version": "v0.0.0-20261117202452-47699113848a"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/java/CustomPkgTest.java",
     "sha256": "c227d6e0d827f28e8e4be4a88720dc06944844ccd4114db874ad69d5745ad715"
@@ -5196,9 +5290,9 @@
     "origin": {
       "local_path": "vendor/golang.org/x/mobile/bind/java/SeqBench.java",
       "module": "golang.org/x/mobile",
-      "module_checksum": "h1:jYIfLfiCY1/N6kWqBdUak4c1kMN0vKnoQypLZqbGqv4=",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "scope": "Go dependency refresh",
-      "version": "v0.0.0-20261117202452-47699113848a"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/java/SeqBench.java",
     "sha256": "90cbd5181d7c4ff63375c5add4975646372f88dc47e7c573a91e8ae58b8ff3a2"
@@ -5208,9 +5302,9 @@
     "origin": {
       "local_path": "vendor/golang.org/x/mobile/bind/java/SeqTest.java",
       "module": "golang.org/x/mobile",
-      "module_checksum": "h1:jYIfLfiCY1/N6kWqBdUak4c1kMN0vKnoQypLZqbGqv4=",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "scope": "Go dependency refresh",
-      "version": "v0.0.0-20261117202452-47699113848a"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/golang.org/x/mobile/bind/java/SeqTest.java",
     "sha256": "a9eadb915ac8b97a9ef73ae867efc460459bee952460d83c877d973a23843b2a"
@@ -5234,7 +5328,7 @@
       "scope": "Go dependency refresh"
     },
     "path": "liveDeliveryNative/src/main/go/vendor/modules.txt",
-    "sha256": "401c878083b7456ab049a07c480b1b9aca9566b69110ff6b268121b6255051d6"
+    "sha256": "c85fcf992250e8c8e6464cc7a01726200b64e50917c6cdb59023c2690be37f52"
   },
   {
     "bytes": 1157,
@@ -5276,25 +5370,25 @@
       "scope": "Go dependency refresh"
     },
     "path": "liveDeliveryNative/tools/go/go.mod",
-    "sha256": "e171082958b814c406e32f78a90a9c1d682d262b40ddb1963ca536870075d956"
+    "sha256": "ace979cba210572f96045d1b151f514369de2a1bd8383ceed1c1da9b4a09ec61"
   },
   {
-    "bytes": 1356,
+    "bytes": 1269,
     "origin": {
       "local_path": "go.sum",
       "scope": "Go dependency refresh"
     },
     "path": "liveDeliveryNative/tools/go/go.sum",
-    "sha256": "ba89d656806506363231648c0eab699c670e21683f56e0400775f72cf2aed952"
+    "sha256": "bb99e007208a751907b91709ab1e8a45b37a5bd3758b8d5abd08b23d2ba3fca2"
   },
   {
     "bytes": 4365,
     "origin": {
       "local_path": "vendor/golang.org/x/mobile/bind/java/ClassesTest.java",
       "module": "golang.org/x/mobile",
-      "module_checksum": "h1:jYIfLfiCY1/N6kWqBdUak4c1kMN0vKnoQypLZqbGqv4=",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "scope": "Go dependency refresh",
-      "version": "v0.0.0-20261117202452-47699113848a"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/java/ClassesTest.java",
     "sha256": "ff48c76d49042a48cd4b465b75bff2a193bedf15f5188e0f2205c82213488277"
@@ -5304,9 +5398,9 @@
     "origin": {
       "local_path": "vendor/golang.org/x/mobile/bind/java/CustomPkgTest.java",
       "module": "golang.org/x/mobile",
-      "module_checksum": "h1:jYIfLfiCY1/N6kWqBdUak4c1kMN0vKnoQypLZqbGqv4=",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "scope": "Go dependency refresh",
-      "version": "v0.0.0-20261117202452-47699113848a"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/java/CustomPkgTest.java",
     "sha256": "c227d6e0d827f28e8e4be4a88720dc06944844ccd4114db874ad69d5745ad715"
@@ -5316,9 +5410,9 @@
     "origin": {
       "local_path": "vendor/golang.org/x/mobile/bind/java/SeqBench.java",
       "module": "golang.org/x/mobile",
-      "module_checksum": "h1:jYIfLfiCY1/N6kWqBdUak4c1kMN0vKnoQypLZqbGqv4=",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "scope": "Go dependency refresh",
-      "version": "v0.0.0-20261117202452-47699113848a"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/java/SeqBench.java",
     "sha256": "90cbd5181d7c4ff63375c5add4975646372f88dc47e7c573a91e8ae58b8ff3a2"
@@ -5328,9 +5422,9 @@
     "origin": {
       "local_path": "vendor/golang.org/x/mobile/bind/java/SeqTest.java",
       "module": "golang.org/x/mobile",
-      "module_checksum": "h1:jYIfLfiCY1/N6kWqBdUak4c1kMN0vKnoQypLZqbGqv4=",
+      "module_checksum": "h1:iHPKNhyhIkhaJq2LJrBUuPNCvtQaOUsz4KS8jHn+2xw=",
       "scope": "Go dependency refresh",
-      "version": "v0.0.0-20261117202452-47699113848a"
+      "version": "v0.0.0-20261202152028-1141fba19917"
     },
     "path": "liveDeliveryNative/tools/go/vendor/golang.org/x/mobile/bind/java/SeqTest.java",
     "sha256": "a9eadb915ac8b97a9ef73ae867efc460459bee952460d83c877d973a23843b2a"
@@ -5342,6 +5436,6 @@
       "scope": "Go dependency refresh"
     },
     "path": "liveDeliveryNative/tools/go/vendor/modules.txt",
-    "sha256": "8491975dbb0b6fb83b6ad7ca65161e00a34b916ace282f04b296718f62654f82"
+    "sha256": "157983b37d649bcdfdd58449ad7a882b0b78977e46e9f86fe729ca2ab89ed4aa"
   }
 ]

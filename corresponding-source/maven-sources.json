@@ -4,7 +4,7 @@
       "coordinate": "androidx.webkit:webkit:1.18.0",
       "offline_notices": [
         {
-          "asset": "app/src/main/assets/licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
+          "asset": "licenses/Maven/AndroidX-WebKit-1.18.0/LICENSE.txt",
           "bytes": 10175,
           "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0",
           "upstream_notice_file": "notices/webkit/LICENSE.txt"
@@ -21,7 +21,7 @@
       "coordinate": "com.github.acsbendi:Android-Request-Inspector-WebView:1.1.4",
       "offline_notices": [
         {
-          "asset": "app/src/main/assets/licenses/Maven/Android-Request-Inspector-WebView-1.1.4/LICENSE.txt",
+          "asset": "licenses/Maven/Android-Request-Inspector-WebView-1.1.4/LICENSE.txt",
           "bytes": 1054,
           "sha256": "ea8225376d6fe9bf0e6e59ba47ec096258d37ef8e2fc0089c30656de39bf878c",
           "upstream_notice_file": "notices/inspector/LICENSE"
@@ -38,25 +38,25 @@
       "coordinate": "com.squareup.okhttp3:okhttp-android:5.5.1",
       "offline_notices": [
         {
-          "asset": "app/src/main/assets/licenses/Maven/OkHttp-5.5.1/LICENSE.txt",
+          "asset": "licenses/Maven/OkHttp-5.5.1/LICENSE.txt",
           "bytes": 11358,
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
           "upstream_notice_file": "notices/okhttp/LICENSE.txt"
         },
         {
-          "asset": "app/src/main/assets/licenses/Maven/OkHttp-5.5.1/MPL-2.0.txt",
+          "asset": "licenses/Maven/OkHttp-5.5.1/MPL-2.0.txt",
           "bytes": 16726,
           "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
           "upstream_notice_file": "notices/okhttp/MPL-2.0.txt"
         },
         {
-          "asset": "app/src/main/assets/licenses/Maven/OkHttp-5.5.1/Public-Suffix-List-NOTICE.txt",
+          "asset": "licenses/Maven/OkHttp-5.5.1/Public-Suffix-List-NOTICE.txt",
           "bytes": 223,
           "sha256": "362ad8b05fc7042f86ac08a5747452052fe422d35cd19a36a28da3f42efffa01",
           "upstream_notice_file": "notices/okhttp/PSL-NOTICE"
         },
         {
-          "asset": "app/src/main/assets/licenses/Maven/OkHttp-5.5.1/Unicode-LICENSE.txt",
+          "asset": "licenses/Maven/OkHttp-5.5.1/Unicode-LICENSE.txt",
           "bytes": 1995,
           "sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
           "upstream_notice_file": "notices/okhttp/Unicode-LICENSE.txt"
@@ -73,7 +73,7 @@
       "coordinate": "com.squareup.okhttp3:okhttp:5.5.1",
       "offline_notices": [
         {
-          "asset": "app/src/main/assets/licenses/Maven/OkHttp-5.5.1/LICENSE.txt",
+          "asset": "licenses/Maven/OkHttp-5.5.1/LICENSE.txt",
           "bytes": 11358,
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
           "upstream_notice_file": "notices/okhttp/LICENSE.txt"
@@ -90,7 +90,7 @@
       "coordinate": "dnsjava:dnsjava:3.7.1",
       "offline_notices": [
         {
-          "asset": "app/src/main/assets/licenses/Maven/dnsjava-3.7.1/LICENSE.txt",
+          "asset": "licenses/Maven/dnsjava-3.7.1/LICENSE.txt",
           "bytes": 1599,
           "sha256": "728425063f391e5afae6feb669dd74d61477d749d37baa001938a0f2700fd200",
           "upstream_notice_file": "notices/dnsjava/LICENSE"
@@ -107,7 +107,7 @@
       "coordinate": "org.bouncycastle:bcprov-jdk15to18:1.87",
       "offline_notices": [
         {
-          "asset": "app/src/main/assets/licenses/Maven/Bouncy-Castle-1.87/LICENSE.txt",
+          "asset": "licenses/Maven/Bouncy-Castle-1.87/LICENSE.txt",
           "bytes": 1171,
           "sha256": "0e01f1549c9022f406392ac2947d32223b7c2e977d21ea2f8c182fdeb4dae5fd",
           "upstream_notice_file": "notices/bouncycastle/LICENSE.md"
@@ -124,7 +124,7 @@
       "coordinate": "org.jsoup:jsoup:1.24.1",
       "offline_notices": [
         {
-          "asset": "app/src/main/assets/licenses/Maven/jsoup-1.24.1/LICENSE.txt",
+          "asset": "licenses/Maven/jsoup-1.24.1/LICENSE.txt",
           "bytes": 1102,
           "sha256": "f5d724c5818010c61bff2e177f5b6452434bc054807522bf241940bca8b1d6b1",
           "upstream_notice_file": "notices/jsoup/LICENSE"

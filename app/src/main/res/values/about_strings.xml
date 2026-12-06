@@ -6,22 +6,10 @@
     <string name="about_summary_zorro">Clean links on this device. Save links locally.\nOpen pages with a fixed Direct, Tor or I2P route.</string>
     <string name="about_tagline">Cuts link parameters</string>
     <string name="about_what_it_does">What it does</string>
-    <string name="about_credits_title">Credits and licences</string>
-    <string name="about_credits_heading">Credits</string>
-    <string name="about_credits_detail">Open-source components used by pURL</string>
-    <string name="about_credits_body">Tor runs through the Guardian Project’s tor-android and jtorctl libraries. The I2P router, Magic Wormhole file transfer (a modified wormhole-william), Realm, libjpeg-turbo, OkHttp, Bouncy Castle, jsoup and Apache James mime4j are used under their own licences.</string>
     <string name="about_bluesky_name" translatable="false">Bluesky</string>
     <string name="about_github_name" translatable="false">GitHub</string>
     <string name="about_title">About</string>
     <string name="about_user_guide">Guide</string>
-    <string name="about_notices_title">Licence notices</string>
-    <string name="about_notices_detail">Selected licence files</string>
-    <string name="about_notices_intro">Selected licence notices bundled with pURL. This list is not complete.</string>
-    <string name="about_notice_expanded">Expanded</string>
-    <string name="about_notice_collapsed">Collapsed</string>
-    <string name="about_notice_action_expand">Expand</string>
-    <string name="about_notice_action_collapse">Collapse</string>
-    <string name="about_notice_unavailable">This notice could not be read.</string>
-    <string name="about_notices_none">No selected notices are available.</string>
-    <string name="about_notices_action">Licences</string>
+    <string name="about_notices_title">Licences and credits</string>
+    <string name="about_notices_detail">View on GitHub</string>
 </resources>

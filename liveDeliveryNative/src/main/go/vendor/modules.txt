@@ -13,14 +13,14 @@ github.com/psanford/wormhole-william/rendezvous/internal/msgs
 github.com/psanford/wormhole-william/version
 github.com/psanford/wormhole-william/wordlist
 github.com/psanford/wormhole-william/wormhole
-# golang.org/x/crypto v0.59.0
+# golang.org/x/crypto v0.60.0
 ## explicit; go 1.26.0
 golang.org/x/crypto/hkdf
 golang.org/x/crypto/internal/alias
 golang.org/x/crypto/internal/poly1305
 golang.org/x/crypto/nacl/secretbox
 golang.org/x/crypto/salsa20/salsa
-# golang.org/x/mobile v0.0.0-20261117202452-47699113848a
+# golang.org/x/mobile v0.0.0-20261202152028-1141fba19917
 ## explicit; go 1.26.0
 golang.org/x/mobile/bind
 golang.org/x/mobile/bind/java

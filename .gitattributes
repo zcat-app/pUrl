@@ -3,6 +3,6 @@ app/src/probeFixtures/resources/p034/*.mht -text
 
 # Preserve the source archive bytes of the offline notice texts.
 app/src/main/assets/licenses/I2P/** -text
-app/src/main/assets/licenses/Tor-Android-0.4.9.17.1/** -text
+app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/** -text
 app/src/main/assets/licenses/Nym-ARM64/** -text
 app/src/main/assets/licenses/Maven/** -text

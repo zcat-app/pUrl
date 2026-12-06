@@ -14,7 +14,7 @@ okhttp = "5.5.1"
 dnsjava = "3.7.1"
 realmGradlePlugin = "10.19.0"
 # Native readiness and controlled recovery comparison: docs/verification/P-007-tor-coverage.md.
-torAndroid = "0.4.9.17.1"
+torAndroid = "0.4.9.18.1"
 webkit = "1.18.0"
 jsoup = "1.24.1"
 mime4j = "0.8.15"

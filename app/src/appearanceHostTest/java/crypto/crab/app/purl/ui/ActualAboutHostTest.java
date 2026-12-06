@@ -1,7 +1,6 @@
 package crypto.crab.app.purl.ui;
 
 import android.app.Application;
-import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -10,7 +9,6 @@ import android.graphics.Rect;
 import android.text.Layout;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowManager;
 import android.widget.Checkable;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -28,7 +26,6 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
-import org.robolectric.shadows.ShadowDialog;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.Appearance;
@@ -45,8 +42,8 @@ import java.util.List;
 import static org.junit.Assert.*;
 
 /**
- * The About screen through the REAL {@link AboutActivity}: production onCreate, both layouts, the rail, the developer's-apps and
- * credits dialogs, and every command observed as the Intent the production owners start. Nothing is faked: the version is read
+ * The About screen through the real {@link AboutActivity}: production onCreate, both layouts, the rail and
+ * every command observed as the Intent the production owners start. Nothing is faked: the version is read
  * from the host's real package record, links go through the production route owner and the dialogs are the production builders.
  * Host pixels do not prove device behaviour, system insets, TalkBack or real process recreation. Tor routing is exercised only
  * by selecting the Activity's own fixed route; no native Tor is started on the host.
@@ -120,7 +117,6 @@ public final class ActualAboutHostTest {
     private static int named(Context context, String type, String name) { return context.getResources().getIdentifier(name, type, context.getPackageName()); }
     private static View byName(View root, String name) { final int id = named(root.getContext(), "id", name); return id == 0 ? null : root.findViewById(id); }
     private static View byName(android.app.Activity screen, String name) { final int id = named(screen, "id", name); return id == 0 ? null : screen.findViewById(id); }
-    private static View byName(Dialog dialog, String name) { final int id = named(dialog.getContext(), "id", name); return id == 0 ? null : dialog.findViewById(id); }
 
     private static Bitmap rendered(android.graphics.drawable.Drawable drawable, int size) {
         final var copy = drawable.getConstantState() != null ? drawable.getConstantState().newDrawable().mutate() : drawable.mutate();
@@ -375,7 +371,7 @@ public final class ActualAboutHostTest {
         assertNotNull("the host package record has a real version", versionName);
         matrix("actual-about-renders", LOCALES, new int[]{0, 1, 2, 3, 4}, (name, screen, p, w, h) -> {
             final boolean zorro = AppearanceActivity.isZorro(screen);
-            for (int id : new int[]{R.id.back_arrow, R.id.user_guide, R.id.about_bluesky, R.id.about_github, R.id.about_version})
+            for (int id : new int[]{R.id.back_arrow, R.id.user_guide, R.id.about_bluesky, R.id.about_github, R.id.about_version, R.id.about_notices})
                 assertTrue(name + ": " + screen.getResources().getResourceEntryName(id) + " is shown", shown(screen.findViewById(id)));
             assertEquals(name + ": version is the real package version, localized",
                     screen.getString(R.string.about_version_format, versionName), ((TextView) screen.findViewById(R.id.about_version)).getText().toString());
@@ -390,11 +386,7 @@ public final class ActualAboutHostTest {
             });
             soft("Bluesky handle wraps at a dot", () -> assertWrapsOnlyAfterFirst(name + " Bluesky", (TextView) screen.findViewById(R.id.about_bluesky_detail), '.'));
             if (zorro) {
-                assertNull(name + ": Zorro draws credits inline", screen.findViewById(R.id.about_credits));
-                assertTrue(name + ": credits text shown", shown(screen.findViewById(R.id.about_credits_body)));
-                assertEquals(name, screen.getString(R.string.about_credits_body), ((TextView) screen.findViewById(R.id.about_credits_body)).getText().toString());
-                soft("Zorro reaches the licence notices", () -> assertTrue(name + ": Zorro reaches the licence notices inline", shown(byName(screen, "about_notices"))));
-                // original design E: mascot (96dp, E.Purl.Mascot), its calm yellow spot, Small credits/tagline, 18dp header and 14dp panel gaps
+                // Original Zorro mascot, tagline, header and panel spacing.
                 soft("Zorro mascot / calm yellow spot (E.Purl.Mascot, e_mascot_large)", () -> {
                     final ImageView mascot = (ImageView) byName(screen, "about_mascot");
                     assertNotNull(name + ": mascot present", mascot);
@@ -414,22 +406,21 @@ public final class ActualAboutHostTest {
                     for (String panel : new String[]{"about_panel_what", "about_panel_contact", "about_panel_credits"})
                         assertEquals(name + ": " + panel + " gap 14dp", px(screen.findViewById(R.id.about_version), 14), ((ViewGroup.MarginLayoutParams) byName(screen, panel).getLayoutParams()).topMargin);
                 });
-                soft("Zorro design typography/colour (credits and tagline Small, soft ink)", () -> {
-                    final TextView credits = screen.findViewById(R.id.about_credits_body);
-                    assertEquals(name + ": credits in the design's Small size", screen.getResources().getDimension(R.dimen.e_type_small), credits.getTextSize(), 0.01f);
+                soft("Zorro tagline uses the Small size and soft ink", () -> {
                     final TextView tagline = (TextView) byName(screen, "about_tagline");
                     assertEquals(name + ": tagline Small", screen.getResources().getDimension(R.dimen.e_type_small), tagline.getTextSize(), 0.01f);
                     assertEquals(name + ": tagline soft ink", screen.getResources().getColor(R.color.e_ink_soft, screen.getTheme()), tagline.getCurrentTextColor());
                 });
             } else {
-                assertTrue(name + ": Clear credits row", shown(screen.findViewById(R.id.about_credits)));
-                assertNull(name + ": Clear opens notices from its credits dialog", byName(screen, "about_notices"));
                 assertEquals(name + ": rail follows the width", p >= 3, shown(screen.findViewById(R.id.nav_settings)));
                 if (p >= 3) soft("rail marks only Settings", () -> {
                     assertTrue(name + ": rail marks Settings", ((Checkable) screen.findViewById(R.id.nav_settings)).isChecked());
                     for (int other : new int[]{R.id.nav_clean, R.id.nav_saved, R.id.nav_browse, R.id.nav_library}) assertFalse(name, ((Checkable) screen.findViewById(other)).isChecked());
                 });
             }
+            final View licences = screen.findViewById(R.id.about_notices);
+            assertTrue(name + ": licences row is clickable and keyboard focusable", licences.isClickable() && licences.isFocusable());
+            assertTrue(name + ": licences row is a full target", licences.getHeight() >= px(licences, 48) - 1);
             // everything of the screen is reachable: the scroll content ends inside the full-content window (asserted by the caller)
         });
     }
@@ -472,13 +463,10 @@ public final class ActualAboutHostTest {
                 final Intent viewer = shadow.getNextStartedActivity();
                 assertOfflineFallback(viewer, "https://github.com/zcat-app/pUrl", true);
                 assertEquals("https://github.com/zcat-app/pUrl", viewer.getStringExtra(crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW));
-                assertTrue(licenceAction(screen).performClick());
+                assertTrue(screen.findViewById(R.id.about_notices).performClick());
                 assertOfflineFallback(shadow.getNextStartedActivity(), expectedLicencesUrl(screen), true);
                 tor.setBoolean(screen, false);
                 assertNull(shadow.getNextStartedActivity());
-                if (skin == Appearance.Skin.CLEAR) {
-                    ShadowDialog.getLatestDialog().findViewById(R.id.about_dialog_close).performClick();
-                }
                 screen.findViewById(R.id.back_arrow).performClick();
                 assertTrue(skin + ": back finishes", screen.isFinishing());
             } finally { controller.pause().stop().destroy(); }
@@ -720,65 +708,6 @@ public final class ActualAboutHostTest {
         }
     }
 
-    // ---- connected dialogs --------------------------------------------------------------------------------------------------
-
-    private void renderDialog(String leaf, String name, AboutActivity screen, Dialog dialog, int profile) throws Exception {
-        final float density = screen.getResources().getDisplayMetrics().density;
-        final int screenW = Math.round(PROFILES[profile][0] * density), screenH = Math.round(PROFILES[profile][1] * density);
-        final int w = Math.min(Math.round(420 * density), screenW - Math.round(32 * density));
-        final View root = ((ViewGroup) dialog.getWindow().findViewById(android.R.id.content)).getChildAt(0);
-        // The panel is a ScrollView in a window of at most the screen height: measure it as the window does, then at full height.
-        layOut(root, w, screenH);
-        final View close = dialog.findViewById(R.id.about_dialog_close);
-        final ScrollView scroll = (ScrollView) root;
-        int full = screenH;
-        final StringBuilder passes = new StringBuilder();
-        boolean settled = false;
-        // The window is exactly as tall as the laid-out content; a layout listener (icon placement, hyphenation) can still change it.
-        for (int pass = 0; pass < 10 && !settled; pass++) {
-            layOut(root, w, full);
-            final int actual = scroll.getChildAt(0).getHeight();
-            passes.append(actual).append(',');
-            settled = actual == full;
-            full = actual;
-        }
-        assertTrue(name + ": the dialog content height settled (passes " + passes + ")", settled);
-        layOut(root, w, full);
-        assertWindow(name, root, w, full);
-        assertTrue(name + ": Close is whole and a full target (" + close.getWidth() + "x" + close.getHeight() + ")", close.getHeight() >= px(close, 48) - 1);
-        final File dir = new File("build/" + leaf);
-        assertTrue(dir.isDirectory() || dir.mkdirs());
-        draw(new File(dir, name + ".png"), root, w, full, screen);
-    }
-
-    private static void assertSecure(String name, Dialog dialog) {
-        assertTrue(name + ": the dialog window carries the screen-capture policy's FLAG_SECURE",
-                (dialog.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0);
-    }
-
-    /** Words per line of a description at its width: a column so thin that text is a stack of syllables is not readable. */
-    @Test public void creditsAndLicencesAreCompleteInEverySkinLocaleAndHardState() throws Exception {
-        matrix("actual-about-dialog-renders", LOCALES, new int[]{0, 1, 2, 3, 4}, (name, screen, p, w, h) -> {
-            final View credits = screen.findViewById(R.id.about_credits);
-            if (credits != null) {
-                credits.performClick();
-                final Dialog dialog = ShadowDialog.getLatestDialog();
-                assertTrue(name, dialog.isShowing());
-                soft("FLAG_SECURE on dialog windows", () -> assertSecure(name + " credits", dialog));
-                assertEquals(name, screen.getString(R.string.about_credits_body), ((TextView) dialog.findViewById(R.id.about_credits_body)).getText().toString());
-                soft("Clear credits dialog reaches the notices", () -> assertNotNull(name + ": credits dialog reaches the notices", byName(dialog, "about_notices")));
-                renderDialog("actual-about-dialog-renders", name + "-credits", screen, dialog, p);
-                dialog.findViewById(R.id.about_dialog_close).performClick();
-                assertFalse(name, dialog.isShowing());
-            }
-            if (credits == null) {
-                final View entry = screen.findViewById(R.id.about_notices);
-                assertTrue(name + ": Zorro's licence link is visible", shown(entry));
-                assertTrue(name + ": the licence row is a full target", entry.getHeight() >= px(entry, 48) - 1);
-            }
-        });
-    }
-
     @Test public void noticesAreKeptInTheRepositoryAndOmittedFromMergedAssets() throws Exception {
         final var assets = application.getAssets();
         for (String root : new String[]{"licenses", "purl-live-delivery-notices", "third-party/i2p"}) {
@@ -799,13 +728,6 @@ public final class ActualAboutHostTest {
         assertEquals(tor, intent.getBooleanExtra(crypto.crab.app.purl.ui.web.ExplicitVisitActivity.WITH_TOR, !tor));
     }
 
-    private static View licenceAction(AboutActivity screen) {
-        final View credits = screen.findViewById(R.id.about_credits);
-        if (credits == null) return screen.findViewById(R.id.about_notices);
-        credits.performClick();
-        return ShadowDialog.getLatestDialog().findViewById(R.id.about_notices);
-    }
-
     private static String expectedLicencesUrl(AboutActivity screen) {
         final String version = screen.installedVersionName();
         return "https://github.com/zcat-app/pUrl/blob/"
@@ -819,115 +741,15 @@ public final class ActualAboutHostTest {
             final var controller = Robolectric.buildActivity(AboutActivity.class, new Intent(application, AboutActivity.class)).setup();
             try {
                 final var screen = controller.get();
-                assertTrue(licenceAction(screen).performClick());
+                assertTrue(screen.findViewById(R.id.about_notices).performClick());
                 assertOfflineFallback(Shadows.shadowOf(screen).getNextStartedActivity(), expectedLicencesUrl(screen), false);
                 controller.recreate();
                 final var restored = controller.get();
                 assertNull(skin + ": recreation starts no visit", Shadows.shadowOf(restored).getNextStartedActivity());
-                if (skin == Appearance.Skin.CLEAR) {
-                    final Dialog credits = ShadowDialog.getLatestDialog();
-                    assertTrue("Credits is restored", credits.isShowing());
-                    assertNotNull(credits.findViewById(R.id.about_credits_body));
-                    assertSecure("restored Credits", credits);
-                    credits.findViewById(R.id.about_dialog_close).performClick();
-                    controller.recreate();
-                    assertFalse("Closed credits stay closed", ShadowDialog.getLatestDialog().isShowing());
-                }
+                assertTrue(restored.findViewById(R.id.about_notices).performClick());
+                assertOfflineFallback(Shadows.shadowOf(restored).getNextStartedActivity(), expectedLicencesUrl(restored), false);
             } finally { controller.pause().stop().destroy(); }
         }
     }
 
-    @Test public void openDialogsRemainReadableAcrossNarrowWideAndShortRecreation() throws Exception {
-        final File dir=new File("build/actual-about-resize-renders"); assertTrue(dir.isDirectory()||dir.mkdirs());
-        for(int font:new int[]{1,2}) {
-            final Appearance.Skin skin = Appearance.Skin.CLEAR;
-            assertTrue(SharedPreferencesUtils.setAppLanguage(application,"ru"));
-            RuntimeEnvironment.setQualifiers("ru-w320dp-h480dp-port-notnight-xhdpi");RuntimeEnvironment.setFontScale(font);
-            assertTrue(SharedPreferencesUtils.updateAppearance(application,old->Appearance.defaults().select(skin).mode(Appearance.Mode.LIGHT)));
-            var controller=Robolectric.buildActivity(AboutActivity.class,new Intent(application,AboutActivity.class)).setup();
-            try {
-                controller.get().findViewById(R.id.about_credits).performClick();
-                for(int[] size:new int[][]{{600,800},{900,600},{800,360},{320,480}}) {
-                    final Dialog before=ShadowDialog.getLatestDialog();assertTrue(before.isShowing());
-                    RuntimeEnvironment.setQualifiers("ru-w"+size[0]+"dp-h"+size[1]+"dp-"+(size[0]>size[1]?"land":"port")+"-notnight-xhdpi");RuntimeEnvironment.setFontScale(font);
-                    controller.recreate();final AboutActivity screen=controller.get();
-                    final Dialog dialog=ShadowDialog.getLatestDialog();
-                    final String tag=skin+"-credits-"+size[0]+"x"+size[1]+"-font"+font*100;
-                    assertNotSame(tag+": restored dialog",before,dialog);assertTrue(tag,dialog.isShowing());
-                    assertNull(tag+": no action replay",Shadows.shadowOf(screen).getNextStartedActivity());
-                    assertNotNull(tag+": same content",dialog.findViewById(R.id.about_credits_body));
-                    final float density=screen.getResources().getDisplayMetrics().density;
-                    final int w=Math.min(Math.round(420*density),Math.round((size[0]-32)*density)),h=Math.round(size[1]*density);
-                    final View panel=((ViewGroup)dialog.getWindow().findViewById(android.R.id.content)).getChildAt(0);
-                    final ScrollView root=(ScrollView) panel;
-                    // Measure the complete dialog window before reachability; expanding only its child for a diagnostic
-                    // full-content PNG changes the ScrollView's measured range and is not a window traversal.
-                    final View decor=dialog.getWindow().getDecorView();
-                    for(int pass=0;pass<5;pass++) {
-                        decor.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.AT_MOST));
-                        decor.layout(0,0,w,decor.getMeasuredHeight());
-                        org.robolectric.shadows.ShadowLooper.idleMainLooper();
-                    }
-                    {
-                        final int wanted=size[0]<=360?android.view.Gravity.CENTER_HORIZONTAL:android.view.Gravity.START;
-                        final TextView body=dialog.findViewById(R.id.about_credits_body);
-                        assertEquals(tag+": compact alignment",wanted,body.getGravity()&android.view.Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK);
-                        root.scrollTo(0,0);
-                        draw(new File(dir,tag+"-initial.png"),decor,decor.getWidth(),decor.getHeight(),screen);
-                    }
-                    final View close=dialog.findViewById(R.id.about_dialog_close);
-                    close.requestRectangleOnScreen(new Rect(0,0,close.getWidth(),close.getHeight()),true);
-                    final Rect visible=new Rect();assertTrue(tag+": close reachable",close.getGlobalVisibleRect(visible));
-                    draw(new File(dir,tag+".png"),decor,decor.getWidth(),decor.getHeight(),screen);
-                    final List<View> boundedViews=new ArrayList<>();collect(root,boundedViews);
-                    for(View child:boundedViews) if(child instanceof MaterialButton button&&shown(button)) {
-                        assertText(tag+": bounded button",button);
-                        assertNoMidWordBreak(tag+": bounded button",button);
-                        assertButtonWordsFit(tag+": bounded button",button);
-                        final Layout textLayout=button.getLayout();
-                        for(int line=0;line<textLayout.getLineCount();line++) assertTrue(tag+": bounded button line fits "+button.getText(),textLayout.getLineWidth(line)<=textLayout.getWidth()+1);
-                        assertEquals(tag+": bounded button keeps every character",button.getText().length(),textLayout.getLineEnd(textLayout.getLineCount()-1));
-                    }
-                    assertTrue(tag+": full close target "+visible+" expected="+close.getHeight(),visible.height()>=close.getHeight()-1);
-                    // Only after checking the real bounded viewport, use the existing full-content helper for text/target bounds.
-                    root.scrollTo(0,0); int full=Math.max(h,root.getChildAt(0).getHeight());boolean settled=false;
-                    for(int pass=0;pass<10&&!settled;pass++) {
-                        layOut(root,w,full);int next=Math.max(h,root.getChildAt(0).getHeight());settled=next==full;full=next;
-                    }
-                    assertTrue(tag+": full content converges",settled);layOut(root,w,full);assertWindow(tag,root,w,full);
-                    draw(new File(dir,tag+"-full.png"),root,w,full,screen);
-                }
-                ShadowDialog.getLatestDialog().findViewById(R.id.about_dialog_close).performClick();controller.recreate();
-                assertFalse("closed dialog stays closed",ShadowDialog.getLatestDialog().isShowing());
-            } finally {controller.pause().stop().destroy();}
-        }
-    }
-
-    @Test public void compactCreditsActionIsCompleteInEveryLanguage() throws Exception {
-        for(String locale:LOCALES) for(int font:new int[]{1,2}) {
-            assertTrue(SharedPreferencesUtils.setAppLanguage(application,locale));
-            RuntimeEnvironment.setQualifiers(locale+"-w320dp-h480dp-port-notnight-xhdpi");RuntimeEnvironment.setFontScale(font);
-            assertTrue(SharedPreferencesUtils.updateAppearance(application,old->Appearance.defaults().select(Appearance.Skin.CLEAR).mode(Appearance.Mode.LIGHT)));
-            final var controller=Robolectric.buildActivity(AboutActivity.class,new Intent(application,AboutActivity.class)).setup();
-            try {
-                controller.get().findViewById(R.id.about_credits).performClick();final Dialog dialog=ShadowDialog.getLatestDialog();
-                final View decor=dialog.getWindow().getDecorView();final float density=controller.get().getResources().getDisplayMetrics().density;
-                final int w=Math.round(288*density),h=Math.round(480*density);
-                for(int pass=0;pass<5;pass++) {
-                    decor.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.AT_MOST));
-                    decor.layout(0,0,w,decor.getMeasuredHeight());org.robolectric.shadows.ShadowLooper.idleMainLooper();
-                }
-                final MaterialButton action=dialog.findViewById(R.id.about_notices);final String tag=locale+"-"+font;
-                assertText(tag,action);assertNoMidWordBreak(tag,action);assertButtonWordsFit(tag,action);
-                final Layout layout=action.getLayout();
-                assertEquals(tag+": complete action text",action.getText().length(),layout.getLineEnd(layout.getLineCount()-1));
-                for(int line=0;line<layout.getLineCount();line++) assertTrue(tag+": whole line",layout.getLineWidth(line)<=layout.getWidth()+1);
-                assertTrue(tag+": full touch target",action.getHeight()>=Math.round(48*density)-1);
-                assertTrue(action.performClick());
-                assertOfflineFallback(Shadows.shadowOf(controller.get()).getNextStartedActivity(), expectedLicencesUrl(controller.get()), false);
-                assertSame(dialog, ShadowDialog.getLatestDialog());
-                assertTrue(tag + ": credits remains available on return", dialog.isShowing());
-            } finally {controller.pause().stop().destroy();}
-        }
-    }
 }

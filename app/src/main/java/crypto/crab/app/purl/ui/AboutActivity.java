@@ -4,16 +4,12 @@ import static crypto.crab.app.purl.utils.CustomTabsUtils.initChromeTabs;
 import static crypto.crab.app.purl.utils.RequestUtils.BLUESKY_URL;
 import static crypto.crab.app.purl.utils.RequestUtils.PROJECT_GITHUB_URL;
 
-import android.app.Dialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowManager;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
@@ -22,17 +18,9 @@ import com.google.android.material.button.MaterialButton;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.TorActivity;
-import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 
 
 public class AboutActivity extends TorActivity {
-    private static final String STATE_DIALOG = "about.dialog";
-    private static final int DIALOG_NONE = 0;
-    private static final int DIALOG_CREDITS = 2;
-
-    private Dialog dialog;
-    private int shownDialog = DIALOG_NONE;
-
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -59,28 +47,7 @@ public class AboutActivity extends TorActivity {
             startActivity(intent);
         });
 
-        // Clear opens credits in a dialog; Zorro draws the same text inline, so only one of the two exists.
-        final View credits = findViewById(R.id.about_credits);
-        if (credits != null) credits.setOnClickListener(v -> showCreditsDialog());
-        final View notices = findViewById(R.id.about_notices);
-        if (notices != null) notices.setOnClickListener(createOnClickOpenUrl(licencesUrl()));
-
-        if (savedInstanceState != null) {
-            final int previous = savedInstanceState.getInt(STATE_DIALOG, DIALOG_NONE);
-            if (previous == DIALOG_CREDITS && credits != null) showCreditsDialog();
-        }
-    }
-
-    @Override
-    protected void onSaveInstanceState(final Bundle state) {
-        state.putInt(STATE_DIALOG, dialog != null && dialog.isShowing() ? shownDialog : DIALOG_NONE);
-        super.onSaveInstanceState(state);
-    }
-
-    @Override
-    protected void onDestroy() {
-        closeDialog();
-        super.onDestroy();
+        findViewById(R.id.about_notices).setOnClickListener(createOnClickOpenUrl(licencesUrl()));
     }
 
     /** Version and contact lines come from the installed package and the same constants the commands use. */
@@ -161,18 +128,6 @@ public class AboutActivity extends TorActivity {
             for (int i = 0; i < group.getChildCount(); i++) hyphenateWhereAWordCannotFit(group.getChildAt(i));
     }
 
-    private void showCreditsDialog() {
-        closeDialog();
-        final var created = createDialog(R.layout.about_credits_dialog, DIALOG_CREDITS);
-        if (getResources().getConfiguration().screenWidthDp <= 360) {
-            ((TextView) created.findViewById(R.id.about_credits_heading)).setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-            ((TextView) created.findViewById(R.id.about_credits_body)).setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-        }
-        created.findViewById(R.id.about_notices).setOnClickListener(createOnClickOpenUrl(licencesUrl()));
-        keepWordsWhole(created.findViewById(R.id.about_notices));
-        present(created);
-    }
-
     /**
      * A button label never splits a word because its icon or padding took the room. When the longest word does not fit beside the
      * icon, the icon moves above the text; if the word still does not fit, the side padding gives way (down to 4dp) before the
@@ -204,42 +159,6 @@ public class AboutActivity extends TorActivity {
             if (button.getPaddingLeft() != padLeft || button.getPaddingRight() != padRight)
                 button.setPadding(padLeft, button.getPaddingTop(), padRight, button.getPaddingBottom());
         });
-    }
-
-    private Dialog createDialog(final int layout, final int kind) {
-        final Dialog created = new Dialog(this);
-        created.setContentView(skinLayout(this, layout));
-        // The dialog window follows this screen's direction explicitly, so start/end icons resolve the same before and after attachment.
-        created.getWindow().getDecorView().setLayoutDirection(getResources().getConfiguration().getLayoutDirection());
-        hyphenateWhereAWordCannotFit(created.findViewById(android.R.id.content));
-        created.setCanceledOnTouchOutside(true);
-        created.findViewById(R.id.about_dialog_close).setOnClickListener(v -> closeDialog());
-        // A cancel is delivered later: it may only close the dialog it belongs to.
-        created.setOnCancelListener(ignored -> {
-            if (dialog == created) closeDialog();
-        });
-        dialog = created;
-        shownDialog = kind;
-        return created;
-    }
-
-    private void present(final Dialog created) {
-        // The designed panel carries its own surface: transparent window, at most 420dp wide and 16dp from each screen edge.
-        final float density = getResources().getDisplayMetrics().density;
-        created.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        final WindowManager.LayoutParams params = created.getWindow().getAttributes();
-        params.width = Math.min(Math.round(420 * density), getResources().getDisplayMetrics().widthPixels - Math.round(32 * density));
-        params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-        created.getWindow().setAttributes(params);
-        ScreenCapturePolicy.showDialog(created, this);
-    }
-
-    private void closeDialog() {
-        if (dialog != null) {
-            dialog.dismiss();
-            dialog = null;
-        }
-        shownDialog = DIALOG_NONE;
     }
 
     private View.OnClickListener createOnClickOpenUrl(final String url) {

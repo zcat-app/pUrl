@@ -529,21 +529,10 @@ public final class NymVisitEntryDeviceTest {
                             BoundedActivityAction.onActivity(about, activity -> {
                                 assertTrue(activity.findViewById(R.id.about_github).performClick());
                                 assertAboutLinkLaunch(context, launches, github, withTor);
-                                if (skin == Appearance.Skin.CLEAR) {
-                                    assertTrue(activity.findViewById(R.id.about_credits).performClick());
-                                } else {
-                                    assertTrue(activity.findViewById(R.id.about_notices).performClick());
-                                }
+                                assertTrue(activity.findViewById(R.id.about_notices).performClick());
+                                assertAboutLinkLaunch(context, launches,
+                                        github + "/blob/purl-v2.0.0/docs/licensing.md", withTor);
                             });
-                            if (skin == Appearance.Skin.CLEAR) {
-                                onView(withId(R.id.about_notices)).inRoot(isDialog())
-                                        .perform(androidx.test.espresso.action.ViewActions.scrollTo(), click());
-                            }
-                            BoundedActivityAction.onActivity(about, activity -> assertAboutLinkLaunch(context, launches,
-                                    github + "/blob/purl-v2.0.0/docs/licensing.md", withTor));
-                            if (skin == Appearance.Skin.CLEAR) {
-                                onView(withId(R.id.about_dialog_close)).inRoot(isDialog()).perform(click());
-                            }
                         } finally { instrumentation.removeMonitor(monitor); }
                     }
                     assertEquals("About preserves the saved Tor choice", withTor,
@@ -574,23 +563,8 @@ public final class NymVisitEntryDeviceTest {
             showWholeAboutRow(destination);
         });
         CleanupPreview.capture(context, prefix + "-github", scene.get());
-        BoundedActivityAction.onActivity(about, activity -> {
-            if (skin == Appearance.Skin.ZORRO) showWholeAboutRow(activity.findViewById(R.id.about_notices));
-            else assertTrue(activity.findViewById(R.id.about_credits).performClick());
-        });
-        if (skin == Appearance.Skin.CLEAR) {
-            onView(withId(R.id.about_notices)).inRoot(isDialog())
-                    .perform(androidx.test.espresso.action.ViewActions.scrollTo())
-                    .check((view, error) -> {
-                        assertNull(error);
-                        assertTrue(view.isShown() && view.getGlobalVisibleRect(new Rect()));
-                        scene.set(view.getRootView());
-                    });
-        }
+        BoundedActivityAction.onActivity(about, activity -> showWholeAboutRow(activity.findViewById(R.id.about_notices)));
         CleanupPreview.capture(context, prefix + "-licences", scene.get());
-        if (skin == Appearance.Skin.CLEAR) {
-            onView(withId(R.id.about_dialog_close)).inRoot(isDialog()).perform(click());
-        }
     }
 
     private static void showWholeAboutRow(View row) {

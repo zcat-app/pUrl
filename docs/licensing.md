@@ -14,6 +14,7 @@ own terms.
 | Live Delivery | [Magic Wormhole, wormhole-william, Go and related notices](../liveDeliveryNative/notices/) |
 | Nym for ARM64 | [Nym and platform verifier notices](../licenses/Nym-ARM64/) · [Full ARM64 dependency notice inventory](../corresponding-source/nym-notice-bundle.json) |
 | Android and Java libraries | [AndroidX WebKit, request inspector, OkHttp, dnsjava, Bouncy Castle and jsoup](../licenses/Maven/) |
+| Storage and MIME parsing | Realm Java and Apache James mime4j, with versions recorded in the [dependency catalog](../gradle/libs.versions.toml) |
 | JPEG codec | [libjpeg-turbo notices](../licenses/libjpeg-turbo.txt) |
 
 The [corresponding-source index](../corresponding-source/README.md) records the

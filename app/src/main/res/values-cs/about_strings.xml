@@ -6,13 +6,8 @@
     <string name="about_summary_zorro">Čistí odkazy v tomto zařízení. Odkazy ukládá místně.\nStránky otevírá přes pevnou trasu Přímo, Tor nebo I2P.</string>
     <string name="about_tagline">Ořezává parametry odkazů</string>
     <string name="about_what_it_does">Co dělá</string>
-    <string name="about_credits_title">Poděkování a licence</string>
-    <string name="about_credits_heading">Poděkování</string>
-    <string name="about_credits_detail">Open-source součásti pURL</string>
-    <string name="about_credits_body">Tor běží přes knihovny tor-android a jtorctl od Guardian Project. Směrovač I2P, přenos souborů Magic Wormhole (upravený wormhole-william), Realm, libjpeg-turbo, OkHttp, Bouncy Castle, jsoup a Apache James mime4j se používají podle svých vlastních licencí.</string>
     <string name="about_title">O aplikaci</string>
     <string name="about_user_guide">Průvodce</string>
     <string name="about_notices_title">Licence a poděkování</string>
     <string name="about_notices_detail">Zobrazit na GitHubu</string>
-    <string name="about_notices_action">Licence na GitHubu</string>
 </resources>

@@ -6,13 +6,8 @@
     <string name="about_summary_zorro">Limpia enlaces en este dispositivo y guárdalos localmente.\nAbre páginas con una ruta fija Directa, Tor o I2P.</string>
     <string name="about_tagline">Recorta parámetros de enlaces</string>
     <string name="about_what_it_does">Qué hace</string>
-    <string name="about_credits_title">Créditos y licencias</string>
-    <string name="about_credits_heading">Créditos</string>
-    <string name="about_credits_detail">Componentes de código abierto de pURL</string>
-    <string name="about_credits_body">Tor funciona mediante las bibliotecas tor-android y jtorctl de Guardian Project. El router I2P, la transferencia de archivos Magic Wormhole (un wormhole-william modificado), Realm, libjpeg-turbo, OkHttp, Bouncy Castle, jsoup y Apache James mime4j se usan bajo sus propias licencias.</string>
     <string name="about_title">Acerca de</string>
     <string name="about_user_guide">Guía</string>
     <string name="about_notices_title">Licencias y créditos</string>
     <string name="about_notices_detail">Ver en GitHub</string>
-    <string name="about_notices_action">Licencias en GitHub</string>
 </resources>

@@ -6,13 +6,8 @@
     <string name="about_summary_zorro">Очищает ссылки на этом устройстве. Хранит ссылки локально.\nОткрывает страницы с фиксированным маршрутом: напрямую, через Tor или I2P.</string>
     <string name="about_tagline">Обрезает параметры ссылок</string>
     <string name="about_what_it_does">Что он делает</string>
-    <string name="about_credits_title">Благодарности и лицензии</string>
-    <string name="about_credits_heading">Благодарности</string>
-    <string name="about_credits_detail">Открытые компоненты pURL</string>
-    <string name="about_credits_body">Tor работает через библиотеки tor-android и jtorctl проекта Guardian Project. Маршрутизатор I2P, передача файлов Magic Wormhole (изменённый wormhole-william), Realm, libjpeg-turbo, OkHttp, Bouncy Castle, jsoup и Apache James mime4j используются на условиях их собственных лицензий.</string>
     <string name="about_title">О приложении</string>
     <string name="about_user_guide">Руководство</string>
     <string name="about_notices_title">Лицензии и благодарности</string>
     <string name="about_notices_detail">Смотреть на GitHub</string>
-    <string name="about_notices_action">Лицензии на GitHub</string>
 </resources>

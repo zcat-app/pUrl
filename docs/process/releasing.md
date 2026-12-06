@@ -91,6 +91,8 @@ reviewed procedure, across the supported API30-and-newer range.
    property. From the repository root, use the wrapper and JDK 25 to clean and assemble `:app:assembleRelease` under the documented
    runner-equivalent resource limits. A candidate that includes Nym uses the
    three local [Nym native build inputs](../../gradle/nym-native.gradle).
+   Prepare the [source-built Realm JNI artifact](../../tools/realm-native-rebuild/README.md)
+   and supply its local Maven repository with `purlRealmMaven`.
    Check the ordinary test APK inventory after
    optional suites if that APK is included in validation evidence. Do not run an
    unbounded raw Gradle build alongside an emulator.

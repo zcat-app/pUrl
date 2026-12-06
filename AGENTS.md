@@ -90,6 +90,9 @@ requires a local Go **1.27.4** SDK, selected with `purlGoPath` in untracked Grad
 configuration. Its offline task generates the Java bindings and JNI library for
 four ABIs using the same NDK; it refuses toolchain downloads and source drift.
 Do not commit the Go SDK, generated bindings, native binaries or machine paths.
+Build the [Realm JNI Maven artifact](tools/realm-native-rebuild/README.md) with
+OpenSSL 3.5.10 and point `purlRealmMaven` at its local repository before building
+the app. This also applies to the debug and instrumentation builds.
 Realm Java 10.19 requires the module-scoped
 `android.newDsl.optOut=:app` compatibility setting; reassess it before AGP 10.
 

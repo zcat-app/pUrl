@@ -1,6 +1,6 @@
 {
   "artifact_source": "4b5735ae1bfb8b414e0f42d304bffc2eb0d65c80",
-  "cargo_lock_sha256": "cc72a3a3c7fa65d462d20f6922d16772d4222d8b63dc47bfb94003ea7ed2a35e",
+  "cargo_lock_sha256": "e6b4f42d0e788106a531a418986a534ba1b75751178215ff018a7e2e06bf80a1",
   "companion_verifier_aar": {
     "artifact_path": "android-release-support/maven/org/rustls/rustls-platform-verifier/0.2.0/rustls-platform-verifier-0.2.0.aar",
     "artifact_source_commit": "1aa691352a5e0c215210dfc9a3c2f2078639dc91",
@@ -38,7 +38,7 @@
   "counts_by_basis": {
     "declared SPDX expression in published manifest and exact upstream tree": 1,
     "exact upstream repository notice file and crate licence expression": 133,
-    "notice file in exact published crate archive": 505,
+    "notice file in exact published crate archive": 500,
     "pURL-owned crate and approved project licence": 1
   },
   "packages": [
@@ -242,8 +242,8 @@
       "version": "0.9.1"
     },
     {
-      "archive": "ahash-0.8.15.crate",
-      "archive_sha256": "3019c0b8d883a8a17df3129e417ef463c087807d245e8881a31d583dee1c0519",
+      "archive": "ahash-0.8.16.crate",
+      "archive_sha256": "df3ca8d1551af9c10613a1d38022524dc2ea76206f87b36e9d273bbe8e3e8d05",
       "authors": [
         "Tom Kaitchuck <Tom.Kaitchuck@gmail.com>"
       ],
@@ -261,7 +261,7 @@
       "license_expression": "MIT OR Apache-2.0",
       "name": "ahash",
       "scope": "normal",
-      "version": "0.8.15"
+      "version": "0.8.16"
     },
     {
       "archive": "aho-corasick-1.1.5.crate",
@@ -893,29 +893,6 @@
       "version": "0.13.1"
     },
     {
-      "archive": "base64-0.21.7.crate",
-      "archive_sha256": "9d297deb1925b89f2ccc13d7635fa0714f12c87adce1c75356b39ca9b7178567",
-      "authors": [
-        "Alice Maz <alice@alicemaz.com>",
-        "Marshall Pierce <marshall@mpierce.org>"
-      ],
-      "basis": "notice file in exact published crate archive",
-      "files": [
-        {
-          "path": "LICENSE-APACHE",
-          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
-        },
-        {
-          "path": "LICENSE-MIT",
-          "sha256": "0dd882e53de11566d50f8e8e2d5a651bcf3fabee4987d70f306233cf39094ba7"
-        }
-      ],
-      "license_expression": "MIT OR Apache-2.0",
-      "name": "base64",
-      "scope": "normal",
-      "version": "0.21.7"
-    },
-    {
       "archive": "base64-0.22.1.crate",
       "archive_sha256": "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6",
       "authors": [
@@ -1340,8 +1317,8 @@
       "version": "0.11.0"
     },
     {
-      "archive": "brotli-9.1.3.crate",
-      "archive_sha256": "9071f285ed78f04f37d675abaaef5de7689e2f30a216c8dc6795465d81910a13",
+      "archive": "brotli-9.1.5.crate",
+      "archive_sha256": "8aa80dae1bf2461007e6b64308edc7c59b1aca84e5b0fc59dc0a22606d897a86",
       "authors": [
         "Daniel Reiter Horn <danielrh@dropbox.com>",
         "The Brotli Authors"
@@ -1360,11 +1337,11 @@
       "license_expression": "BSD-3-Clause AND MIT",
       "name": "brotli",
       "scope": "normal",
-      "version": "9.1.3"
+      "version": "9.1.5"
     },
     {
-      "archive": "brotli-decompressor-6.4.1.crate",
-      "archive_sha256": "50986a054f56ca3e15382f3c09abee2bf494c00311b238daae118a06bc1c15f1",
+      "archive": "brotli-decompressor-6.4.2.crate",
+      "archive_sha256": "968e28b51837a735d00f25c8d10cca6ab376cec4813a65bb8eab1bbce97502c2",
       "authors": [
         "Daniel Reiter Horn <danielrh@dropbox.com>",
         "The Brotli Authors"
@@ -1379,7 +1356,7 @@
       "license_expression": "BSD-3-Clause/MIT",
       "name": "brotli-decompressor",
       "scope": "normal",
-      "version": "6.4.1"
+      "version": "6.4.2"
     },
     {
       "archive": "bs58-0.5.1.crate",
@@ -1546,8 +1523,8 @@
       "version": "0.2.1"
     },
     {
-      "archive": "cc-1.12.0.crate",
-      "archive_sha256": "95e45cf2980b2d467be49a9ed942c9179b701063a7ca3d037de7ee9bd67f8d66",
+      "archive": "cc-1.13.0.crate",
+      "archive_sha256": "53b4e5299ae8fd0d9e848f3efafd5b4feed729b8c731df9d62375cb1efdc3f4e",
       "authors": [],
       "basis": "notice file in exact published crate archive",
       "files": [
@@ -1563,7 +1540,7 @@
       "license_expression": "MIT OR Apache-2.0",
       "name": "cc",
       "scope": "build",
-      "version": "1.12.0"
+      "version": "1.13.0"
     },
     {
       "archive": "celes-2.8.2.crate",
@@ -1726,7 +1703,7 @@
         "Bernhard Berg <b.b_erg@outlook.com>",
         "Lukas Prokop <admin@lukas-prokop.at>",
         "Daniel Kales <daniel.kales@gmail.com>",
-        "Linus Färnstrand"
+        "Linus F\u00e4rnstrand"
       ],
       "basis": "notice file in exact published crate archive",
       "files": [
@@ -1996,6 +1973,7 @@
         }
       ],
       "license_expression": "Apache-2.0",
+      "local_patch": "app/src/main/nym/patches/release-dependency-versions.patch",
       "name": "cosmos-sdk-proto",
       "package_path": "cosmos-sdk-proto",
       "scope": "normal",
@@ -2020,6 +1998,7 @@
         }
       ],
       "license_expression": "Apache-2.0",
+      "local_patch": "app/src/main/nym/patches/release-dependency-versions.patch",
       "name": "cosmrs",
       "package_path": "cosmrs",
       "scope": "normal",
@@ -2029,92 +2008,80 @@
       "version": "0.22.0"
     },
     {
-      "archive": "cosmwasm-core-2.3.6.crate",
-      "archive_sha256": "a3dcbca9ca4a9851d8e46f2870d4944e74b27f4eba1405f1d15fbd2ea5b68d49",
+      "archive": "cosmwasm-core-2.3.7.crate",
+      "archive_sha256": "cb8160f948e83e676ea4632c6e17a8f512308605c066d5d874f700a96c2c26da",
       "authors": [],
       "basis": "exact upstream repository notice file and crate licence expression",
       "files": [
         {
-          "git_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
           "path": "LICENSE",
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-          "url": "https://raw.githubusercontent.com/CosmWasm/cosmwasm/d13dbe82ac1dbfc297b5a5f84d5c0c09546ec270/LICENSE"
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
         },
         {
-          "git_blob": "c58a407c50b5e6f781bdc868a701823c8746d2be",
           "path": "NOTICE",
-          "sha256": "9cc161e0c643cfdb891b0df6ce7cd40ef6b8ffe4480076f57fc049da3c44af82",
-          "url": "https://raw.githubusercontent.com/CosmWasm/cosmwasm/d13dbe82ac1dbfc297b5a5f84d5c0c09546ec270/NOTICE"
+          "sha256": "9cc161e0c643cfdb891b0df6ce7cd40ef6b8ffe4480076f57fc049da3c44af82"
         }
       ],
       "license_expression": "Apache-2.0",
       "name": "cosmwasm-core",
       "package_path": "packages/core",
       "scope": "normal",
-      "source_commit": "d13dbe82ac1dbfc297b5a5f84d5c0c09546ec270",
+      "source_commit": "ca5eddae87e52bf56ae85c7aaaa5e665e896702d",
       "source_identity": "crate .cargo_vcs_info.json",
       "source_repository": "CosmWasm/cosmwasm",
-      "version": "2.3.6"
+      "version": "2.3.7"
     },
     {
-      "archive": "cosmwasm-crypto-2.3.6.crate",
-      "archive_sha256": "0511579b6ae80baa1f84632b06aa8ae361c174e404caf2992fde32d56c1e6a18",
+      "archive": "cosmwasm-crypto-2.3.7.crate",
+      "archive_sha256": "72448f312907630484ca4fe34fdc470b3fed69a1c509e096a8883ddde1936a33",
       "authors": [
         "Mauro Lacy <maurolacy@users.noreply.github.com>"
       ],
       "basis": "exact upstream repository notice file and crate licence expression",
       "files": [
         {
-          "git_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
           "path": "LICENSE",
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-          "url": "https://raw.githubusercontent.com/CosmWasm/cosmwasm/d13dbe82ac1dbfc297b5a5f84d5c0c09546ec270/LICENSE"
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
         },
         {
-          "git_blob": "c58a407c50b5e6f781bdc868a701823c8746d2be",
           "path": "NOTICE",
-          "sha256": "9cc161e0c643cfdb891b0df6ce7cd40ef6b8ffe4480076f57fc049da3c44af82",
-          "url": "https://raw.githubusercontent.com/CosmWasm/cosmwasm/d13dbe82ac1dbfc297b5a5f84d5c0c09546ec270/NOTICE"
+          "sha256": "9cc161e0c643cfdb891b0df6ce7cd40ef6b8ffe4480076f57fc049da3c44af82"
         }
       ],
       "license_expression": "Apache-2.0",
       "name": "cosmwasm-crypto",
       "package_path": "packages/crypto",
       "scope": "normal",
-      "source_commit": "d13dbe82ac1dbfc297b5a5f84d5c0c09546ec270",
+      "source_commit": "ca5eddae87e52bf56ae85c7aaaa5e665e896702d",
       "source_identity": "crate .cargo_vcs_info.json",
       "source_repository": "CosmWasm/cosmwasm",
-      "version": "2.3.6"
+      "version": "2.3.7"
     },
     {
-      "archive": "cosmwasm-derive-2.3.6.crate",
-      "archive_sha256": "ca809fcdc269c54620b6f0fb8df56363b62ffabfd48a883bed108cdc30a0b1e4",
+      "archive": "cosmwasm-derive-2.3.7.crate",
+      "archive_sha256": "6b0f85925c23bbddf958ba2f0a80c355b00cf5af884b714bccc20ee3bc5acb19",
       "authors": [
         "Simon Warta <webmaster128@users.noreply.github.com>"
       ],
       "basis": "exact upstream repository notice file and crate licence expression",
       "files": [
         {
-          "git_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
           "path": "LICENSE",
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-          "url": "https://raw.githubusercontent.com/CosmWasm/cosmwasm/d13dbe82ac1dbfc297b5a5f84d5c0c09546ec270/LICENSE"
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
         },
         {
-          "git_blob": "c58a407c50b5e6f781bdc868a701823c8746d2be",
           "path": "NOTICE",
-          "sha256": "9cc161e0c643cfdb891b0df6ce7cd40ef6b8ffe4480076f57fc049da3c44af82",
-          "url": "https://raw.githubusercontent.com/CosmWasm/cosmwasm/d13dbe82ac1dbfc297b5a5f84d5c0c09546ec270/NOTICE"
+          "sha256": "9cc161e0c643cfdb891b0df6ce7cd40ef6b8ffe4480076f57fc049da3c44af82"
         }
       ],
       "license_expression": "Apache-2.0",
       "name": "cosmwasm-derive",
       "package_path": "packages/derive",
       "scope": "normal",
-      "source_commit": "d13dbe82ac1dbfc297b5a5f84d5c0c09546ec270",
+      "source_commit": "ca5eddae87e52bf56ae85c7aaaa5e665e896702d",
       "source_identity": "crate .cargo_vcs_info.json",
       "source_repository": "CosmWasm/cosmwasm",
-      "version": "2.3.6"
+      "version": "2.3.7"
     },
     {
       "archive": "cosmwasm-schema-2.2.2.crate",
@@ -3735,8 +3702,8 @@
       "version": "0.14.0"
     },
     {
-      "archive": "find-msvc-tools-0.1.16.crate",
-      "archive_sha256": "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8",
+      "archive": "find-msvc-tools-0.1.17.crate",
+      "archive_sha256": "f35b0b9b788e7109a8eb0607f5c8a13495edee3ef8e246f60f0664a7cd25b277",
       "authors": [],
       "basis": "notice file in exact published crate archive",
       "files": [
@@ -3752,7 +3719,7 @@
       "license_expression": "MIT OR Apache-2.0",
       "name": "find-msvc-tools",
       "scope": "build",
-      "version": "0.1.16"
+      "version": "0.1.17"
     },
     {
       "archive": "flate2-1.1.11.crate",
@@ -4103,7 +4070,7 @@
       "archive": "generic-array-0.14.7.crate",
       "archive_sha256": "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a",
       "authors": [
-        "Bartłomiej Kamiński <fizyk20@gmail.com>",
+        "Bart\u0142omiej Kami\u0144ski <fizyk20@gmail.com>",
         "Aaron Trent <novacrazy@gmail.com>"
       ],
       "basis": "notice file in exact published crate archive",
@@ -4251,25 +4218,6 @@
       "name": "group",
       "scope": "normal",
       "version": "0.14.0"
-    },
-    {
-      "archive": "h2-0.3.27.crate",
-      "archive_sha256": "0beca50380b1fc32983fc1cb4587bfa4bb9e78fc259aad4a0032d2080309222d",
-      "authors": [
-        "Carl Lerche <me@carllerche.com>",
-        "Sean McArthur <sean@seanmonstar.com>"
-      ],
-      "basis": "notice file in exact published crate archive",
-      "files": [
-        {
-          "path": "LICENSE",
-          "sha256": "b21623012e6c453d944b0342c515b631cfcbf30704c2621b291526b69c10724d"
-        }
-      ],
-      "license_expression": "MIT",
-      "name": "h2",
-      "scope": "normal",
-      "version": "0.3.27"
     },
     {
       "archive": "h2-0.4.21.crate",
@@ -4486,7 +4434,7 @@
       "archive": "hex-conservative-0.2.3.crate",
       "archive_sha256": "db3fef046dca3ca91ee1408a8c1b80ab777e80a4d308d1bf4e7adb3fcb047e08",
       "authors": [
-        "Martin Habovštiak <martin.habovstiak@gmail.com>",
+        "Martin Habov\u0161tiak <martin.habovstiak@gmail.com>",
         "Andrew Poelstra <apoelstra@wpsoftware.net>"
       ],
       "basis": "notice file in exact published crate archive",
@@ -4710,30 +4658,6 @@
       "version": "1.1.13"
     },
     {
-      "archive": "http-0.2.12.crate",
-      "archive_sha256": "601cbb57e577e2f5ef5be8e7b83f0f63994f25aa94d673e54a92d5c516d101f1",
-      "authors": [
-        "Alex Crichton <alex@alexcrichton.com>",
-        "Carl Lerche <me@carllerche.com>",
-        "Sean McArthur <sean@seanmonstar.com>"
-      ],
-      "basis": "notice file in exact published crate archive",
-      "files": [
-        {
-          "path": "LICENSE-APACHE",
-          "sha256": "8bb1b50b0e5c9399ae33bd35fab2769010fa6c14e8860c729a52295d84896b7a"
-        },
-        {
-          "path": "LICENSE-MIT",
-          "sha256": "dc91f8200e4b2a1f9261035d4c18c33c246911a6c0f7b543d75347e61b249cff"
-        }
-      ],
-      "license_expression": "MIT OR Apache-2.0",
-      "name": "http",
-      "scope": "normal",
-      "version": "0.2.12"
-    },
-    {
       "archive": "http-1.6.0.crate",
       "archive_sha256": "a07dc2d082802d1782faa5b3c8ac252f3a4fc89f51e76c3f37dc2d1a5b857c05",
       "authors": [
@@ -4756,26 +4680,6 @@
       "name": "http",
       "scope": "normal",
       "version": "1.6.0"
-    },
-    {
-      "archive": "http-body-0.4.6.crate",
-      "archive_sha256": "7ceab25649e9960c0311ea418d17bee82c0dcec1bd053b5f9a66e265a693bed2",
-      "authors": [
-        "Carl Lerche <me@carllerche.com>",
-        "Lucio Franco <luciofranco14@gmail.com>",
-        "Sean McArthur <sean@seanmonstar.com>"
-      ],
-      "basis": "notice file in exact published crate archive",
-      "files": [
-        {
-          "path": "LICENSE",
-          "sha256": "0345e2b98685e3807fd802a2478085dcae35023e3da59b5a00f712504314d83a"
-        }
-      ],
-      "license_expression": "MIT",
-      "name": "http-body",
-      "scope": "normal",
-      "version": "0.4.6"
     },
     {
       "archive": "http-body-1.1.0.crate",
@@ -4926,24 +4830,6 @@
       "version": "0.4.15"
     },
     {
-      "archive": "hyper-0.14.32.crate",
-      "archive_sha256": "41dfc780fdec9373c01bae43289ea34c972e40ee3c9f6b3c8801a35f35586ce7",
-      "authors": [
-        "Sean McArthur <sean@seanmonstar.com>"
-      ],
-      "basis": "notice file in exact published crate archive",
-      "files": [
-        {
-          "path": "LICENSE",
-          "sha256": "25dfd9ec24ebbee73dc93e687526cd4c26deae17bc2179ea0fe3e5dc96105b9b"
-        }
-      ],
-      "license_expression": "MIT",
-      "name": "hyper",
-      "scope": "normal",
-      "version": "0.14.32"
-    },
-    {
       "archive": "hyper-1.13.0.crate",
       "archive_sha256": "229c6ff5584df4c6becbfe00567128bac768c8cd32ebc8a8366bd81ed072e8f3",
       "authors": [
@@ -4960,34 +4846,6 @@
       "name": "hyper",
       "scope": "normal",
       "version": "1.13.0"
-    },
-    {
-      "archive": "hyper-rustls-0.24.2.crate",
-      "archive_sha256": "ec3efd23720e2049821a693cbc7e65ea87c72f1c58ff2f9522ff332b1491e590",
-      "authors": [],
-      "basis": "notice file in exact published crate archive",
-      "files": [
-        {
-          "path": "LICENSE",
-          "sha256": "d1ef92123fc699442e1e8d971fe84921947efc8d9a1249ab037f1e661a972a6d"
-        },
-        {
-          "path": "LICENSE-APACHE",
-          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
-        },
-        {
-          "path": "LICENSE-ISC",
-          "sha256": "7cfafc877eccc46c0e346ccbaa5c51bb6b894d2b818e617d970211e232785ad4"
-        },
-        {
-          "path": "LICENSE-MIT",
-          "sha256": "709e3175b4212f7b13aa93971c9f62ff8c69ec45ad8c6532a7e0c41d7a7d6f8c"
-        }
-      ],
-      "license_expression": "Apache-2.0 OR ISC OR MIT",
-      "name": "hyper-rustls",
-      "scope": "normal",
-      "version": "0.24.2"
     },
     {
       "archive": "hyper-rustls-0.27.10.crate",
@@ -5414,6 +5272,28 @@
       "version": "0.14.0"
     },
     {
+      "archive": "itertools-0.15.0.crate",
+      "archive_sha256": "8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc",
+      "authors": [
+        "bluss"
+      ],
+      "basis": "notice file in exact published crate archive",
+      "files": [
+        {
+          "path": "LICENSE-APACHE",
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+        },
+        {
+          "path": "LICENSE-MIT",
+          "sha256": "7576269ea71f767b99297934c0b2367532690f8c4badc695edf8e04ab6a1e545"
+        }
+      ],
+      "license_expression": "MIT OR Apache-2.0",
+      "name": "itertools",
+      "scope": "normal",
+      "version": "0.15.0"
+    },
+    {
       "archive": "itoa-1.0.19.crate",
       "archive_sha256": "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4",
       "authors": [
@@ -5609,6 +5489,28 @@
       "version": "0.13.4"
     },
     {
+      "archive": "k256-0.14.0.crate",
+      "archive_sha256": "93f50113171a713f4a4231ef82eb26703607139b35dcb56241f0ceab2ae1f7d8",
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "basis": "notice file in exact published crate archive",
+      "files": [
+        {
+          "path": "LICENSE-APACHE",
+          "sha256": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5"
+        },
+        {
+          "path": "LICENSE-MIT",
+          "sha256": "3b4f73047906835fba5005acdf68f25a460b9ee298dae710f22b435d335a6f7b"
+        }
+      ],
+      "license_expression": "Apache-2.0 OR MIT",
+      "name": "k256",
+      "scope": "normal",
+      "version": "0.14.0"
+    },
+    {
       "archive": "keccak-0.1.6.crate",
       "archive_sha256": "cb26cec98cce3a3d96cbb7bced3c4b16e3d13f27ec56dbd62cbc8f39cfb9d653",
       "authors": [
@@ -5656,7 +5558,7 @@
       "archive": "lazy_static-1.5.1.crate",
       "archive_sha256": "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb",
       "authors": [
-        "Marvin Löbel <loebel.marvin@gmail.com>"
+        "Marvin L\u00f6bel <loebel.marvin@gmail.com>"
       ],
       "basis": "notice file in exact published crate archive",
       "files": [
@@ -6346,8 +6248,8 @@
       "version": "0.2.16"
     },
     {
-      "archive": "libsqlite3-sys-0.30.1.crate",
-      "archive_sha256": "2e99fb7a497b1e3339bc746195567ed8d3e24945ecd636e3619d20b9de9e9149",
+      "archive": "libsqlite3-sys-0.40.0.crate",
+      "archive_sha256": "b06e69070b7e12262b0cd90832f0a7396f142a2b330181255562decf9f0c6215",
       "authors": [
         "The rusqlite developers"
       ],
@@ -6355,17 +6257,13 @@
       "files": [
         {
           "path": "LICENSE",
-          "sha256": "f59ba65550f2a5adff98ec6478d783402c8e0a3eb515025c0b3438f3d30dc39e"
-        },
-        {
-          "path": "sqlcipher/LICENSE",
-          "sha256": "ea4fcb309f14a22065e1ea45362d494d320012249ed865fe9c7c0946db754131"
+          "sha256": "c10c1f27337546471e5f7e4e97fdd398b35b9d4e126115dcd22de8d8e65abf6f"
         }
       ],
       "license_expression": "MIT",
       "name": "libsqlite3-sys",
       "scope": "normal",
-      "version": "0.30.1"
+      "version": "0.40.0"
     },
     {
       "archive": "lioness-rs-0.2.0.crate",
@@ -6466,8 +6364,8 @@
       "version": "0.2.0"
     },
     {
-      "archive": "memchr-2.8.3.crate",
-      "archive_sha256": "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98",
+      "archive": "memchr-2.8.4.crate",
+      "archive_sha256": "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36",
       "authors": [
         "Andrew Gallant <jamslam@gmail.com>",
         "bluss"
@@ -6486,7 +6384,7 @@
       "license_expression": "Unlicense OR MIT",
       "name": "memchr",
       "scope": "normal",
-      "version": "2.8.3"
+      "version": "2.8.4"
     },
     {
       "archive": "mime-0.3.18.crate",
@@ -6882,6 +6780,7 @@
         }
       ],
       "license_expression": "Apache-2.0",
+      "local_patch": "app/src/main/nym/patches/release-dependency-versions.patch",
       "name": "nym-api-requests",
       "package_path": "nym-api/nym-api-requests",
       "scope": "normal",
@@ -7523,7 +7422,7 @@
       "archive": "nym-gateway-client-3.0.1.crate",
       "archive_sha256": "72cf17a7d2e0a4b1d13e13bec204323467d6828b28dbf8a08fc89f67c3fc8e8e",
       "authors": [
-        "Jędrzej Stuczyński <andrew@nymtech.net>"
+        "J\u0119drzej Stuczy\u0144ski <andrew@nymtech.net>"
       ],
       "basis": "exact upstream repository notice file and crate licence expression",
       "files": [
@@ -8155,7 +8054,7 @@
       "archive": "nym-nonexhaustive-delayqueue-3.0.1.crate",
       "archive_sha256": "46262ab60ffcb8424752f644c7a686e6171195c85d094b9e50a16deb8b3f53b3",
       "authors": [
-        "Jędrzej Stuczyński <andrew@nymtech.net>"
+        "J\u0119drzej Stuczy\u0144ski <andrew@nymtech.net>"
       ],
       "basis": "exact upstream repository notice file and crate licence expression",
       "files": [
@@ -8289,6 +8188,7 @@
         }
       ],
       "license_expression": "Apache-2.0",
+      "local_patch": "app/src/main/nym/patches/",
       "name": "nym-sdk",
       "package_path": "sdk/rust/nym-sdk",
       "scope": "normal",
@@ -8385,6 +8285,7 @@
         }
       ],
       "license_expression": "Apache-2.0",
+      "local_patch": "app/src/main/nym/patches/",
       "name": "nym-socks5-client-core",
       "package_path": "common/socks5-client-core",
       "scope": "normal",
@@ -8723,6 +8624,7 @@
         }
       ],
       "license_expression": "Apache-2.0",
+      "local_patch": "app/src/main/nym/patches/release-dependency-versions.patch",
       "name": "nym-sqlcipher",
       "package_path": "common/sqlcipher",
       "scope": "normal",
@@ -8858,7 +8760,7 @@
       "archive": "nym-validator-client-3.0.1.crate",
       "archive_sha256": "7e16fe751dfaad4ba564c8f75a0093b65454221ce26bd0e2bc555326f97d886b",
       "authors": [
-        "Jędrzej Stuczyński <andrew@nymtech.net>"
+        "J\u0119drzej Stuczy\u0144ski <andrew@nymtech.net>"
       ],
       "basis": "exact upstream repository notice file and crate licence expression",
       "files": [
@@ -8870,6 +8772,7 @@
         }
       ],
       "license_expression": "Apache-2.0",
+      "local_patch": "app/src/main/nym/patches/release-dependency-versions.patch",
       "name": "nym-validator-client",
       "package_path": "common/client-libs/validator-client",
       "scope": "normal",
@@ -8992,8 +8895,8 @@
       "version": "0.3.1"
     },
     {
-      "archive": "openssl-probe-0.1.6.crate",
-      "archive_sha256": "d05e27ee213611ffe7d6348b942e8f942b37114c00cc03cec254295a4a17852e",
+      "archive": "openssl-probe-0.2.2.crate",
+      "archive_sha256": "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1",
       "authors": [
         "Alex Crichton <alex@alexcrichton.com>"
       ],
@@ -9008,10 +8911,10 @@
           "sha256": "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397"
         }
       ],
-      "license_expression": "MIT/Apache-2.0",
+      "license_expression": "MIT OR Apache-2.0",
       "name": "openssl-probe",
       "scope": "normal",
-      "version": "0.1.6"
+      "version": "0.2.2"
     },
     {
       "archive": "option-ext-0.2.0.crate",
@@ -9356,7 +9259,7 @@
       "archive": "pest-2.9.7.crate",
       "archive_sha256": "44cf434b793f79ab490e99ae3b2f9acce4ef02cdac3eee541a69de78c1aadd7c",
       "authors": [
-        "Dragoș Tiselice <dragostiselice@gmail.com>"
+        "Drago\u0219 Tiselice <dragostiselice@gmail.com>"
       ],
       "basis": "notice file in exact published crate archive",
       "files": [
@@ -9378,7 +9281,7 @@
       "archive": "pest_derive-2.9.7.crate",
       "archive_sha256": "082f5f21b49230a02b9ee78a8a39d5771fd0ed6dc4d88ecc9fd583cb781e5751",
       "authors": [
-        "Dragoș Tiselice <dragostiselice@gmail.com>"
+        "Drago\u0219 Tiselice <dragostiselice@gmail.com>"
       ],
       "basis": "notice file in exact published crate archive",
       "files": [
@@ -9400,7 +9303,7 @@
       "archive": "pest_generator-2.9.7.crate",
       "archive_sha256": "5e4725db179c5bc5ea719d3312ce518f4b70d368139d630f4c9309d9117a3ac1",
       "authors": [
-        "Dragoș Tiselice <dragostiselice@gmail.com>"
+        "Drago\u0219 Tiselice <dragostiselice@gmail.com>"
       ],
       "basis": "notice file in exact published crate archive",
       "files": [
@@ -9422,7 +9325,7 @@
       "archive": "pest_meta-2.9.7.crate",
       "archive_sha256": "8363b5d48f0960fc3db68b1c8aa0bdc1a370d465a8c74287172ed5093a4cf293",
       "authors": [
-        "Dragoș Tiselice <dragostiselice@gmail.com>"
+        "Drago\u0219 Tiselice <dragostiselice@gmail.com>"
       ],
       "basis": "notice file in exact published crate archive",
       "files": [
@@ -9575,8 +9478,8 @@
       "version": "1.2.0"
     },
     {
-      "archive": "pin-project-lite-0.2.18.crate",
-      "archive_sha256": "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752",
+      "archive": "pin-project-lite-0.2.19.crate",
+      "archive_sha256": "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe",
       "authors": [],
       "basis": "notice file in exact published crate archive",
       "files": [
@@ -9592,7 +9495,7 @@
       "license_expression": "Apache-2.0 OR MIT",
       "name": "pin-project-lite",
       "scope": "normal",
-      "version": "0.2.18"
+      "version": "0.2.19"
     },
     {
       "archive": "pkcs1-0.8.0.crate",
@@ -9877,6 +9780,28 @@
       "version": "0.10.2"
     },
     {
+      "archive": "primefield-0.14.0.crate",
+      "archive_sha256": "c555a6e4eb7d4e158fcb028c835c3b8642206ddc279b5c6b202ef9a8bdb592f4",
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "basis": "notice file in exact published crate archive",
+      "files": [
+        {
+          "path": "LICENSE-APACHE",
+          "sha256": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5"
+        },
+        {
+          "path": "LICENSE-MIT",
+          "sha256": "4621bda86773a67b5645bbd25cf1bf8b6820d4fcec3885b23b9ceec612007f63"
+        }
+      ],
+      "license_expression": "Apache-2.0 OR MIT",
+      "name": "primefield",
+      "scope": "normal",
+      "version": "0.14.0"
+    },
+    {
       "archive": "primeorder-0.13.6.crate",
       "archive_sha256": "353e1ca18966c16d9deb1c69278edbc5f194139612772bd9537af60ac231e1e6",
       "authors": [
@@ -9899,10 +9824,32 @@
       "version": "0.13.6"
     },
     {
+      "archive": "primeorder-0.14.0.crate",
+      "archive_sha256": "5c9f42978c78a00e3d68f69fc03e57a234debae69da4020a4fb588fcdcd07b06",
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "basis": "notice file in exact published crate archive",
+      "files": [
+        {
+          "path": "LICENSE-APACHE",
+          "sha256": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5"
+        },
+        {
+          "path": "LICENSE-MIT",
+          "sha256": "233b95ccbf90dc67e32f3e8995c489f6312d9191ebd141a931c3b684f1e3be6d"
+        }
+      ],
+      "license_expression": "Apache-2.0 OR MIT",
+      "name": "primeorder",
+      "scope": "normal",
+      "version": "0.14.0"
+    },
+    {
       "archive": "proc-macro-crate-3.5.0.crate",
       "archive_sha256": "e67ba7e9b2b56446f1d419b1d807906278ffa1a658a8a5d8a39dcb1f5a78614f",
       "authors": [
-        "Bastian Köcher <git@kchr.de>"
+        "Bastian K\u00f6cher <git@kchr.de>"
       ],
       "basis": "notice file in exact published crate archive",
       "files": [
@@ -9985,6 +9932,27 @@
       "version": "0.13.5"
     },
     {
+      "archive": "prost-0.14.6.crate",
+      "archive_sha256": "3ef0b569d1d907ab3a28596aee62cf1f61dacb0529a4bedcd8e7460e2d5228b4",
+      "authors": [
+        "Dan Burkert <dan@danburkert.com>",
+        "Lucio Franco <luciofranco14@gmail.com>",
+        "Casper Meijn <casper@meijn.net>",
+        "Tokio Contributors <team@tokio.rs>"
+      ],
+      "basis": "notice file in exact published crate archive",
+      "files": [
+        {
+          "path": "LICENSE",
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+        }
+      ],
+      "license_expression": "Apache-2.0",
+      "name": "prost",
+      "scope": "normal",
+      "version": "0.14.6"
+    },
+    {
       "archive": "prost-derive-0.13.5.crate",
       "archive_sha256": "8a56d757972c98b346a9b766e3f02746cde6dd1cd1d1d563472929fdd74bec4d",
       "authors": [
@@ -10004,6 +9972,27 @@
       "name": "prost-derive",
       "scope": "normal",
       "version": "0.13.5"
+    },
+    {
+      "archive": "prost-derive-0.14.6.crate",
+      "archive_sha256": "1ad9c5423459fa2f729b8d9235fab810aa29628b171467744fc86d21460ad70d",
+      "authors": [
+        "Dan Burkert <dan@danburkert.com>",
+        "Lucio Franco <luciofranco14@gmail.com>",
+        "Casper Meijn <casper@meijn.net>",
+        "Tokio Contributors <team@tokio.rs>"
+      ],
+      "basis": "notice file in exact published crate archive",
+      "files": [
+        {
+          "path": "LICENSE",
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+        }
+      ],
+      "license_expression": "Apache-2.0",
+      "name": "prost-derive",
+      "scope": "normal",
+      "version": "0.14.6"
     },
     {
       "archive": "protobuf-3.7.2.crate",
@@ -10075,7 +10064,7 @@
       ],
       "license_expression": "GPL-3.0-or-later",
       "name": "purl-nym-native",
-      "scope": "normal",
+      "scope": "working",
       "version": "0.1.0"
     },
     {
@@ -10398,8 +10387,8 @@
       "version": "0.8.12"
     },
     {
-      "archive": "reqwest-0.11.27.crate",
-      "archive_sha256": "dd67538700a17451e7cba03ac727fb961abb7607553461627b97de0b89cf4a62",
+      "archive": "reqwest-0.12.28.crate",
+      "archive_sha256": "eddd3ca559203180a307f12d114c268abf583f59b03cb906fd0b3ff8646c1147",
       "authors": [
         "Sean McArthur <sean@seanmonstar.com>"
       ],
@@ -10411,13 +10400,13 @@
         },
         {
           "path": "LICENSE-MIT",
-          "sha256": "37ef4a3ef1391064b2f44aa9cb0c401faad37c8b240a7386ce5e77dea9526f3e"
+          "sha256": "47d4e1803702728e03d30f8a848ae2249ba274bbd9f8443e803f7924d83cd371"
         }
       ],
       "license_expression": "MIT OR Apache-2.0",
       "name": "reqwest",
       "scope": "normal",
-      "version": "0.11.27"
+      "version": "0.12.28"
     },
     {
       "archive": "reqwest-0.13.5.crate",
@@ -10482,6 +10471,28 @@
       "name": "rfc6979",
       "scope": "normal",
       "version": "0.4.0"
+    },
+    {
+      "archive": "rfc6979-0.6.0.crate",
+      "archive_sha256": "b4a459cddafb3fe76b31fd8f1108007566c40301feb64dc7b54656eb7388172b",
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "basis": "notice file in exact published crate archive",
+      "files": [
+        {
+          "path": "LICENSE-APACHE",
+          "sha256": "78779d420019e6b4630376af8e86b6b335ee8a2f89ede6e0411e0469a326aaa4"
+        },
+        {
+          "path": "LICENSE-MIT",
+          "sha256": "9aa4f92bfcde293ebeca9e2379fa18d1d61f000977da144c7b74c2986c9b6466"
+        }
+      ],
+      "license_expression": "Apache-2.0 OR MIT",
+      "name": "rfc6979",
+      "scope": "normal",
+      "version": "0.6.0"
     },
     {
       "archive": "ring-0.17.14.crate",
@@ -10640,8 +10651,8 @@
       "version": "0.4.1"
     },
     {
-      "archive": "rustls-0.21.12.crate",
-      "archive_sha256": "3f56a14d1f48b391359b22f731fd4bd7e43c97f3c50eee276f3aa09c94784d3e",
+      "archive": "rustls-0.23.48.crate",
+      "archive_sha256": "86c8de8f13bac4bb046743409c751e2343621c0293a805c143ede57c5c95c3f8",
       "authors": [],
       "basis": "notice file in exact published crate archive",
       "files": [
@@ -10661,35 +10672,11 @@
       "license_expression": "Apache-2.0 OR ISC OR MIT",
       "name": "rustls",
       "scope": "normal",
-      "version": "0.21.12"
+      "version": "0.23.48"
     },
     {
-      "archive": "rustls-0.23.46.crate",
-      "archive_sha256": "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf",
-      "authors": [],
-      "basis": "notice file in exact published crate archive",
-      "files": [
-        {
-          "path": "LICENSE-APACHE",
-          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
-        },
-        {
-          "path": "LICENSE-ISC",
-          "sha256": "7cfafc877eccc46c0e346ccbaa5c51bb6b894d2b818e617d970211e232785ad4"
-        },
-        {
-          "path": "LICENSE-MIT",
-          "sha256": "709e3175b4212f7b13aa93971c9f62ff8c69ec45ad8c6532a7e0c41d7a7d6f8c"
-        }
-      ],
-      "license_expression": "Apache-2.0 OR ISC OR MIT",
-      "name": "rustls",
-      "scope": "normal",
-      "version": "0.23.46"
-    },
-    {
-      "archive": "rustls-native-certs-0.6.3.crate",
-      "archive_sha256": "a9aace74cb666635c918e9c12bc0d348266037aa8eb599b5cba565709a8dff00",
+      "archive": "rustls-native-certs-0.8.5.crate",
+      "archive_sha256": "4a073f5dc7469f984c52ad2752b63b0807745133b6de880b7b64c1ac4c48aec4",
       "authors": [],
       "basis": "notice file in exact published crate archive",
       "files": [
@@ -10713,35 +10700,7 @@
       "license_expression": "Apache-2.0 OR ISC OR MIT",
       "name": "rustls-native-certs",
       "scope": "normal",
-      "version": "0.6.3"
-    },
-    {
-      "archive": "rustls-pemfile-1.0.4.crate",
-      "archive_sha256": "1c74cae0a4cf6ccbbf5f359f08efdf8ee7e1dc532573bf0db71968cb56b1448c",
-      "authors": [],
-      "basis": "notice file in exact published crate archive",
-      "files": [
-        {
-          "path": "LICENSE",
-          "sha256": "c5dae4585d8520d1bc3d435dc5dd813be63046ebccc3c4eb866044eff304f0f0"
-        },
-        {
-          "path": "LICENSE-APACHE",
-          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
-        },
-        {
-          "path": "LICENSE-ISC",
-          "sha256": "7cfafc877eccc46c0e346ccbaa5c51bb6b894d2b818e617d970211e232785ad4"
-        },
-        {
-          "path": "LICENSE-MIT",
-          "sha256": "709e3175b4212f7b13aa93971c9f62ff8c69ec45ad8c6532a7e0c41d7a7d6f8c"
-        }
-      ],
-      "license_expression": "Apache-2.0 OR ISC OR MIT",
-      "name": "rustls-pemfile",
-      "scope": "normal",
-      "version": "1.0.4"
+      "version": "0.8.5"
     },
     {
       "archive": "rustls-pki-types-1.16.0.crate",
@@ -10822,22 +10781,6 @@
       "source_identity": "crate .cargo_vcs_info.json",
       "source_repository": "rustls/rustls-platform-verifier",
       "version": "0.2.0"
-    },
-    {
-      "archive": "rustls-webpki-0.101.7.crate",
-      "archive_sha256": "8b6275d1ee7a1cd780b64aca7726599a1dbc893b1e64144529e55c3c2f745765",
-      "authors": [],
-      "basis": "notice file in exact published crate archive",
-      "files": [
-        {
-          "path": "LICENSE",
-          "sha256": "5b698ca13897be3afdb7174256fa1574f8c6892b8bea1a66dd6469d3fe27885a"
-        }
-      ],
-      "license_expression": "ISC",
-      "name": "rustls-webpki",
-      "scope": "normal",
-      "version": "0.101.7"
     },
     {
       "archive": "rustls-webpki-0.103.17.crate",
@@ -11024,36 +10967,6 @@
       "version": "0.12.0"
     },
     {
-      "archive": "sct-0.7.1.crate",
-      "archive_sha256": "da046153aa2352493d6cb7da4b6e5c0c057d8a1d0a9aa8560baffdd945acd414",
-      "authors": [
-        "Joseph Birr-Pixton <jpixton@gmail.com>"
-      ],
-      "basis": "notice file in exact published crate archive",
-      "files": [
-        {
-          "path": "LICENSE",
-          "sha256": "772e36c6caff6d6027363b043cd3e8fdcba69301b65291301e7d9f0cbff0d5fe"
-        },
-        {
-          "path": "LICENSE-APACHE",
-          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
-        },
-        {
-          "path": "LICENSE-ISC",
-          "sha256": "7cfafc877eccc46c0e346ccbaa5c51bb6b894d2b818e617d970211e232785ad4"
-        },
-        {
-          "path": "LICENSE-MIT",
-          "sha256": "709e3175b4212f7b13aa93971c9f62ff8c69ec45ad8c6532a7e0c41d7a7d6f8c"
-        }
-      ],
-      "license_expression": "Apache-2.0 OR ISC OR MIT",
-      "name": "sct",
-      "scope": "normal",
-      "version": "0.7.1"
-    },
-    {
       "archive": "sec1-0.7.3.crate",
       "archive_sha256": "d3e97a565f76233a6003f9f5c54be1d9c5bdfa3eccfb189469f11ec4901c47dc",
       "authors": [
@@ -11150,7 +11063,7 @@
         "Ethan Frey <ethanfrey@noreply.github.com>",
         "Simon Warta <webmaster128@noreply.github.com>",
         "Mauro Lacy <maurolacy@noreply.github.com>",
-        "Bartłomiej Kuras <hashedone@noreply.github.com>"
+        "Bart\u0142omiej Kuras <hashedone@noreply.github.com>"
       ],
       "basis": "notice file in exact published crate archive",
       "files": [
@@ -11370,7 +11283,7 @@
       "archive_sha256": "56cb1ca7c93ae63d6439b5250f6b6b040f7e121f32e5dd2f5d523dd4149b3204",
       "authors": [
         "Jonas Bushart",
-        "Marcin Kaźmierczak"
+        "Marcin Ka\u017amierczak"
       ],
       "basis": "notice file in exact published crate archive",
       "files": [
@@ -11674,8 +11587,8 @@
       "version": "0.3.1"
     },
     {
-      "archive": "signal-hook-registry-1.4.8.crate",
-      "archive_sha256": "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b",
+      "archive": "signal-hook-registry-1.4.9.crate",
+      "archive_sha256": "e8688983a5d291cd2220e0f2823aa7b29a2c221ae7066b5815408ea3a3808a34",
       "authors": [
         "Michal 'vorner' Vaner <vorner@vorner.cz>",
         "Masaki Hara <ackie.h.gmai@gmail.com>"
@@ -11694,7 +11607,7 @@
       "license_expression": "MIT OR Apache-2.0",
       "name": "signal-hook-registry",
       "scope": "normal",
-      "version": "1.4.8"
+      "version": "1.4.9"
     },
     {
       "archive": "signature-2.2.0.crate",
@@ -11892,29 +11805,6 @@
       "version": "0.9.7"
     },
     {
-      "archive": "socket2-0.5.10.crate",
-      "archive_sha256": "e22376abed350d73dd1cd119b57ffccad95b4e585a7cda43e286245ce23c0678",
-      "authors": [
-        "Alex Crichton <alex@alexcrichton.com>",
-        "Thomas de Zeeuw <thomasdezeeuw@gmail.com>"
-      ],
-      "basis": "notice file in exact published crate archive",
-      "files": [
-        {
-          "path": "LICENSE-APACHE",
-          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
-        },
-        {
-          "path": "LICENSE-MIT",
-          "sha256": "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397"
-        }
-      ],
-      "license_expression": "MIT OR Apache-2.0",
-      "name": "socket2",
-      "scope": "normal",
-      "version": "0.5.10"
-    },
-    {
       "archive": "socket2-0.6.5.crate",
       "archive_sha256": "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4",
       "authors": [
@@ -11943,7 +11833,7 @@
       "authors": [
         "Ania Piotrowska <ania@nymtech.net>",
         "Dave Hrycyszyn <futurechimp@users.noreply.github.com>",
-        "Jędrzej Stuczyński <andrew@nymtech.net>"
+        "J\u0119drzej Stuczy\u0144ski <andrew@nymtech.net>"
       ],
       "basis": "notice file in exact published crate archive",
       "files": [
@@ -12431,8 +12321,8 @@
       "version": "3.0.10"
     },
     {
-      "archive": "sync_wrapper-0.1.2.crate",
-      "archive_sha256": "2047c6ded9c721764247e62cd3b03c09ffc529b2ba5b10ec482ae507a4a70160",
+      "archive": "sync_wrapper-1.0.3.crate",
+      "archive_sha256": "38e2e59f9899319b8392d162b49e5c1aa92bea310f46378de43eba6e47f5aebb",
       "authors": [
         "Actyx AG <developer@actyx.io>"
       ],
@@ -12446,25 +12336,7 @@
       "license_expression": "Apache-2.0",
       "name": "sync_wrapper",
       "scope": "normal",
-      "version": "0.1.2"
-    },
-    {
-      "archive": "sync_wrapper-1.0.2.crate",
-      "archive_sha256": "0bf256ce5efdfa370213c1dabab5935a12e49f2c58d15e9eac2870d3b4f27263",
-      "authors": [
-        "Actyx AG <developer@actyx.io>"
-      ],
-      "basis": "notice file in exact published crate archive",
-      "files": [
-        {
-          "path": "LICENSE",
-          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
-        }
-      ],
-      "license_expression": "Apache-2.0",
-      "name": "sync_wrapper",
-      "scope": "normal",
-      "version": "1.0.2"
+      "version": "1.0.3"
     },
     {
       "archive": "synstructure-0.14.0.crate",
@@ -12544,8 +12416,8 @@
       "version": "1.0.1"
     },
     {
-      "archive": "tendermint-0.40.4.crate",
-      "archive_sha256": "fc997743ecfd4864bbca8170d68d9b2bee24653b034210752c2d883ef4b838b1",
+      "archive": "tendermint-0.41.0.crate",
+      "archive_sha256": "b640f59a048a8ad3268439e51e26f1d3e99c3971de53eab2387c007b17aec3b9",
       "authors": [
         "Informal Systems <hello@informal.systems>",
         "Ismail Khoffi <Ismail.Khoffi@gmail.com>",
@@ -12555,72 +12427,66 @@
       "basis": "exact upstream repository notice file and crate licence expression",
       "files": [
         {
-          "git_blob": "7a4a3ea2424c09fbe48d455aed1eaa94d9124835",
           "path": "LICENSE",
-          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
-          "url": "https://raw.githubusercontent.com/informalsystems/tendermint-rs/d8c361ec5597e3f9a005d7211eec9c74eb9b04df/LICENSE"
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
         }
       ],
       "license_expression": "Apache-2.0",
       "name": "tendermint",
       "package_path": "tendermint",
       "scope": "normal",
-      "source_commit": "d8c361ec5597e3f9a005d7211eec9c74eb9b04df",
+      "source_commit": "7d4a5859c0ef8555788bded1e8fe93a828237b12",
       "source_identity": "crate .cargo_vcs_info.json",
       "source_repository": "informalsystems/tendermint-rs",
-      "version": "0.40.4"
+      "version": "0.41.0"
     },
     {
-      "archive": "tendermint-config-0.40.4.crate",
-      "archive_sha256": "069d1791f9b02a596abcd26eb72003b2e9906c6169a60fa82ffc080dd3a43fda",
+      "archive": "tendermint-config-0.41.0.crate",
+      "archive_sha256": "831e8baa931da79a739ae01461b1efa4ec53e0863ea3c61f4ebfce29701d1795",
       "authors": [
         "Informal Systems <hello@informal.systems>"
       ],
       "basis": "exact upstream repository notice file and crate licence expression",
       "files": [
         {
-          "git_blob": "7a4a3ea2424c09fbe48d455aed1eaa94d9124835",
           "path": "LICENSE",
-          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
-          "url": "https://raw.githubusercontent.com/informalsystems/tendermint-rs/d8c361ec5597e3f9a005d7211eec9c74eb9b04df/LICENSE"
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
         }
       ],
       "license_expression": "Apache-2.0",
       "name": "tendermint-config",
       "package_path": "config",
       "scope": "normal",
-      "source_commit": "d8c361ec5597e3f9a005d7211eec9c74eb9b04df",
+      "source_commit": "7d4a5859c0ef8555788bded1e8fe93a828237b12",
       "source_identity": "crate .cargo_vcs_info.json",
       "source_repository": "informalsystems/tendermint-rs",
-      "version": "0.40.4"
+      "version": "0.41.0"
     },
     {
-      "archive": "tendermint-proto-0.40.4.crate",
-      "archive_sha256": "d2c40e13d39ca19082d8a7ed22de7595979350319833698f8b1080f29620a094",
+      "archive": "tendermint-proto-0.41.0.crate",
+      "archive_sha256": "3552e80c009975e0399b0585b17db7d77009c7286199d596af27160e3abd8f4a",
       "authors": [
         "Informal Systems <hello@informal.systems>"
       ],
       "basis": "exact upstream repository notice file and crate licence expression",
       "files": [
         {
-          "git_blob": "7a4a3ea2424c09fbe48d455aed1eaa94d9124835",
           "path": "LICENSE",
-          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
-          "url": "https://raw.githubusercontent.com/informalsystems/tendermint-rs/d8c361ec5597e3f9a005d7211eec9c74eb9b04df/LICENSE"
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
         }
       ],
       "license_expression": "Apache-2.0",
       "name": "tendermint-proto",
       "package_path": "proto",
       "scope": "normal",
-      "source_commit": "d8c361ec5597e3f9a005d7211eec9c74eb9b04df",
+      "source_commit": "729247b513fbaf6c228684c687457155ecef2499",
       "source_identity": "crate .cargo_vcs_info.json",
       "source_repository": "informalsystems/tendermint-rs",
-      "version": "0.40.4"
+      "version": "0.41.0"
     },
     {
-      "archive": "tendermint-rpc-0.40.4.crate",
-      "archive_sha256": "35e0569a4b4cc42ff00df5a665be2858a39ff79df4790b176f1cd0e169bc0fc2",
+      "archive": "tendermint-rpc-0.41.0.crate",
+      "archive_sha256": "0f92b01921e121ade04b42d5054b4ce4c58281c04a3758eecf9dfa2d47af4448",
       "authors": [
         "Informal Systems <hello@informal.systems>",
         "Ismail Khoffi <Ismail.Khoffi@gmail.com>",
@@ -12629,20 +12495,18 @@
       "basis": "exact upstream repository notice file and crate licence expression",
       "files": [
         {
-          "git_blob": "7a4a3ea2424c09fbe48d455aed1eaa94d9124835",
           "path": "LICENSE",
-          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
-          "url": "https://raw.githubusercontent.com/informalsystems/tendermint-rs/d8c361ec5597e3f9a005d7211eec9c74eb9b04df/LICENSE"
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
         }
       ],
       "license_expression": "Apache-2.0",
       "name": "tendermint-rpc",
       "package_path": "rpc",
       "scope": "normal",
-      "source_commit": "d8c361ec5597e3f9a005d7211eec9c74eb9b04df",
+      "source_commit": "7d4a5859c0ef8555788bded1e8fe93a828237b12",
       "source_identity": "crate .cargo_vcs_info.json",
       "source_repository": "informalsystems/tendermint-rs",
-      "version": "0.40.4"
+      "version": "0.41.0"
     },
     {
       "archive": "thiserror-1.0.69.crate",
@@ -12946,26 +12810,6 @@
       "name": "tokio-macros",
       "scope": "normal",
       "version": "2.7.2"
-    },
-    {
-      "archive": "tokio-rustls-0.24.1.crate",
-      "archive_sha256": "c28327cf380ac148141087fbfb9de9d7bd4e84ab5d2c28fbc911d753de8a7081",
-      "authors": [],
-      "basis": "notice file in exact published crate archive",
-      "files": [
-        {
-          "path": "LICENSE-APACHE",
-          "sha256": "cc117d90b498b32b11a886f279b359da16a73c3b01efbb2f5cc004b20262334e"
-        },
-        {
-          "path": "LICENSE-MIT",
-          "sha256": "e20fa2b8e0a2565f24a792b94b4bf4b6c2b9d36f781d8a9516e218a036e6677a"
-        }
-      ],
-      "license_expression": "MIT/Apache-2.0",
-      "name": "tokio-rustls",
-      "scope": "normal",
-      "version": "0.24.1"
     },
     {
       "archive": "tokio-rustls-0.26.6.crate",
@@ -13942,6 +13786,28 @@
       "version": "1.0.5"
     },
     {
+      "archive": "wnaf-0.14.1.crate",
+      "archive_sha256": "795ca18b3fdb5e62bf982199278341ddcf7ebf7d32e25e212ad05d496e95f6fa",
+      "authors": [
+        "RustCrypto Developers"
+      ],
+      "basis": "notice file in exact published crate archive",
+      "files": [
+        {
+          "path": "LICENSE-APACHE",
+          "sha256": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5"
+        },
+        {
+          "path": "LICENSE-MIT",
+          "sha256": "c1c9d5ca65122bab96e368709f8cfe9b92b443a3c21306c3260fc98eaac7e5fc"
+        }
+      ],
+      "license_expression": "Apache-2.0 OR MIT",
+      "name": "wnaf",
+      "scope": "normal",
+      "version": "0.14.1"
+    },
+    {
       "archive": "writeable-0.6.4.crate",
       "archive_sha256": "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc",
       "authors": [
@@ -14262,8 +14128,8 @@
       "version": "2.2.0+zstd.1.6.0"
     }
   ],
-  "scope": "Exact ARM64 Cargo dependency tree, including normal, build and working crate rows.",
-  "unique_notice_texts": 361,
+  "scope": "Locked normal and build dependencies for the selected aarch64-linux-android release graph.",
+  "unique_notice_texts": 356,
   "unresolved": [
     {
       "archive": "ed25519-consensus-2.1.0.crate",

@@ -1,150 +1,157 @@
 {
-  "artifact": "io.realm:realm-android-library:10.19.0",
-  "artifact_sha256": "2a54afec5cdf79240037707accbf1b964ee06290b83fc1ed1748352d3faebc58",
-  "realm_core_version": "13.26.0",
-  "realm_core_gitlink": {
-    "name": "realm-core",
-    "path": "realm/realm-library/src/main/cpp/realm-core",
-    "sha": "5533505d18fda93a7a971d58a191db5005583c92",
-    "submodule_git_url": "https://github.com/realm/realm-core.git",
-    "html_url": "https://github.com/realm/realm-core/tree/5533505d18fda93a7a971d58a191db5005583c92"
-  },
-  "shipped_jni": {
-    "lib/arm64-v8a/librealm-jni.so": {
-      "apk_sha256": "7693a9d21679f3e230f9f634459ff8102e30bd7ec73a764d7360df216d3099e0",
-      "matches_aar_member_bytes": true,
-      "core_versions": [
-        "realm-core-13.26.0"
-      ]
-    },
-    "lib/armeabi-v7a/librealm-jni.so": {
-      "apk_sha256": "eac1baf6b53bc93a58113c9499540bad38182845893a3309ef69c66016f5959e",
-      "matches_aar_member_bytes": true,
-      "core_versions": [
-        "realm-core-13.26.0"
-      ]
-    },
-    "lib/x86_64/librealm-jni.so": {
-      "apk_sha256": "177ecc1fe13a7da1225c9b3ced87da66e7e6099675419d15dc6f09272193c6c9",
-      "matches_aar_member_bytes": true,
-      "core_versions": [
-        "realm-core-13.26.0"
-      ]
-    }
-  },
-  "native_sources": [
-    {
-      "repository": "https://github.com/realm/realm-java",
-      "url": "https://codeload.github.com/realm/realm-java/tar.gz/0ab8d6961afb038d0e0c69478de45dda3958d641",
-      "bytes": 2955750,
-      "sha256": "20d333bea3d3d872c90ca11aa0509e571c9dfe76ba54932a7dba4f94dffafb27",
-      "members": 2129,
-      "archive_path": "realm/realm-java-0ab8d6961afb038d0e0c69478de45dda3958d641.tar.gz",
-      "source_commit": "0ab8d6961afb038d0e0c69478de45dda3958d641",
-      "scope": "Realm Java release tree and JNI wrapper"
-    },
-    {
-      "repository": "https://github.com/realm/realm-core",
-      "url": "https://codeload.github.com/realm/realm-core/tar.gz/5533505d18fda93a7a971d58a191db5005583c92",
-      "bytes": 11767020,
-      "sha256": "1fde58e16c5ab5302870802449202ed759b8a7d1c6891bd71dca575c3f668f2c",
-      "members": 1833,
-      "archive_path": "realm/realm-core-5533505d18fda93a7a971d58a191db5005583c92.tar.gz",
-      "source_commit": "5533505d18fda93a7a971d58a191db5005583c92",
-      "scope": "Realm Core source for the pinned Realm Java gitlink"
-    },
-    {
-      "repository": "https://github.com/openssl/openssl",
-      "source_commit": "31157bc0b46e04227b8468d3e6915e4d0332777c",
-      "archive_path": "realm/openssl-realm-31157bc0b46e04227b8468d3e6915e4d0332777c.tar.gz",
-      "sha256": "3e41cc1f46fa5cca0af80d13dd5905bd6b772d0d2c7724efcd0461a7908d9f4a",
-      "bytes": 15311119,
-      "scope": "Upstream OpenSSL 3.0.8 source for the version pinned in Realm Core's Android build."
-    }
-  ],
-  "realm_core_build_gitlinks": [
-    {
-      "gitlink": "external/catch",
-      "source_commit": "3f0283de7a9c43200033da996ff9093be3ac84dc",
-      "repository": "https://github.com/catchorg/Catch2",
-      "url": "https://codeload.github.com/catchorg/Catch2/tar.gz/3f0283de7a9c43200033da996ff9093be3ac84dc",
-      "archive_path": "realm/Catch2-3f0283de7a9c43200033da996ff9093be3ac84dc.tar.gz",
-      "sha256": "a751e21174f64d60aba9b5c8a67a16909bde25fee64f44315c26f6bf91350edb",
-      "bytes": 1103415,
-      "scope": "Pinned Core configuration and test input"
-    },
-    {
-      "gitlink": "src/external/sha-1",
-      "source_commit": "d9ae30f34095107ece9dceb224839f0dc2f9c1c7",
-      "repository": "https://github.com/clibs/sha1",
-      "url": "https://codeload.github.com/clibs/sha1/tar.gz/d9ae30f34095107ece9dceb224839f0dc2f9c1c7",
-      "archive_path": "realm/sha1-d9ae30f34095107ece9dceb224839f0dc2f9c1c7.tar.gz",
-      "sha256": "ab607d78d7a628123e3c646ace2f55c8d6e018c27aa98562e702cbe3630cd348",
-      "bytes": 5606,
-      "scope": "Pinned Core fallback source for builds that select the corresponding SHA implementation"
-    },
-    {
-      "gitlink": "src/external/sha-2",
-      "source_commit": "0e9aebf34101c6aa89355fd76ac9cd886735dee1",
-      "repository": "https://github.com/kalven/sha-2",
-      "url": "https://codeload.github.com/kalven/sha-2/tar.gz/0e9aebf34101c6aa89355fd76ac9cd886735dee1",
-      "archive_path": "realm/sha-2-0e9aebf34101c6aa89355fd76ac9cd886735dee1.tar.gz",
-      "sha256": "5d102d219a8054784d2b92d9816303e6f3dd6d5f102000b0df3bfe2583f298ca",
-      "bytes": 5300,
-      "scope": "Pinned Core fallback source for builds that select the corresponding SHA implementation"
-    }
-  ],
+  "artifact": "crypto.crab.app.purl.vendor.realm:realm-android-library:10.19.0-purl-openssl3510",
+  "artifact_sha256": "a36fbacaac3c5cacb95f247e8b160177e589cb4ff867bc9282a59c825e956cc8",
   "build_inputs": {
-    "realm_java": [
-      "dependencies.list",
-      ".gitmodules",
-      "realm/realm-library/build.gradle",
-      "realm/realm-library/src/main/cpp/CMakeLists.txt"
-    ],
     "realm_core": [
       "dependencies.list",
       ".gitmodules",
       "CMakeLists.txt",
       "tools/cmake/AcquireRealmDependency.cmake"
+    ],
+    "realm_java": [
+      "dependencies.list",
+      ".gitmodules",
+      "realm/realm-library/build.gradle",
+      "realm/realm-library/src/main/cpp/CMakeLists.txt"
     ]
   },
   "distribution_notice_files": [
     {
-      "path": "licenses/Maven/Realm-10.19.0/LICENSE.txt",
       "bytes": 10174,
+      "path": "licenses/Maven/Realm-10.19.0/LICENSE.txt",
       "sha256": "69849221bfb90053de2134ef5e6d540287b4b98062326492f1f96f5da685524b"
     },
     {
-      "path": "licenses/Maven/Realm-10.19.0/OpenSSL-3.0.8-LICENSE.txt",
-      "bytes": 10175,
-      "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+      "bytes": 6486,
+      "path": "licenses/Maven/Realm-10.19.0/Realm-Core-THIRD-PARTY-NOTICES.txt",
+      "sha256": "e3b0c149c0cee5e161777ba79b178ebfb6a457fdf18158f7a054152d77a5bf56"
     },
     {
-      "path": "licenses/Maven/Realm-10.19.0/Realm-Core-THIRD-PARTY-NOTICES.txt",
-      "bytes": 6486,
-      "sha256": "e3b0c149c0cee5e161777ba79b178ebfb6a457fdf18158f7a054152d77a5bf56"
+      "bytes": 10175,
+      "path": "licenses/Tor-Android-0.4.9.18.1/openssl/LICENSE.txt",
+      "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
     }
   ],
-  "qualification": "The APK native members match the selected AAR byte for byte. The version and source pins identify the upstream inputs. Rebuilding the vendor AAR from those inputs was outside this verification.",
-  "openssl_build_pin": {
-    "version": "3.0.8",
-    "evidence": "Realm Core dependencies.list, Android dependency recipe and version and symbol markers in the shipped Realm JNI library.",
-    "markers_by_abi": {
-      "lib/arm64-v8a/librealm-jni.so": {
-        "OPENSSL_INIT_new": true,
-        "EVP_EncryptInit_ex": true,
-        "3.0.8\u0000": true
-      },
-      "lib/armeabi-v7a/librealm-jni.so": {
-        "OPENSSL_INIT_new": true,
-        "EVP_EncryptInit_ex": true,
-        "3.0.8\u0000": true
-      },
-      "lib/x86_64/librealm-jni.so": {
-        "OPENSSL_INIT_new": true,
-        "EVP_EncryptInit_ex": true,
-        "3.0.8\u0000": true
-      }
+  "native_sources": [
+    {
+      "archive_path": "realm/realm-java-0ab8d6961afb038d0e0c69478de45dda3958d641.tar.gz",
+      "bytes": 2955750,
+      "members": 2129,
+      "repository": "https://github.com/realm/realm-java",
+      "scope": "Realm Java release tree and JNI wrapper",
+      "sha256": "20d333bea3d3d872c90ca11aa0509e571c9dfe76ba54932a7dba4f94dffafb27",
+      "source_commit": "0ab8d6961afb038d0e0c69478de45dda3958d641",
+      "url": "https://codeload.github.com/realm/realm-java/tar.gz/0ab8d6961afb038d0e0c69478de45dda3958d641"
+    },
+    {
+      "archive_path": "realm/realm-core-5533505d18fda93a7a971d58a191db5005583c92.tar.gz",
+      "bytes": 11767020,
+      "members": 1833,
+      "repository": "https://github.com/realm/realm-core",
+      "scope": "Realm Core source for the pinned Realm Java gitlink",
+      "sha256": "1fde58e16c5ab5302870802449202ed759b8a7d1c6891bd71dca575c3f668f2c",
+      "source_commit": "5533505d18fda93a7a971d58a191db5005583c92",
+      "url": "https://codeload.github.com/realm/realm-core/tar.gz/5533505d18fda93a7a971d58a191db5005583c92"
+    },
+    {
+      "archive_path": "tor/openssl-938b2b47eb2a7c2d12fd0f23aa14b560249883ca.tar.gz",
+      "bytes": 53524465,
+      "repository": "https://github.com/openssl/openssl",
+      "scope": "OpenSSL 3.5.10 shared source pin with the Tor package, built separately for Realm JNI.",
+      "sha256": "d02b6e969838d102887af8f3956e2710472dae2a070b4d943f5c76d1885a5672",
+      "source_commit": "938b2b47eb2a7c2d12fd0f23aa14b560249883ca"
     }
-  }
+  ],
+  "openssl_build_pin": {
+    "evidence": "Source-built with the pinned Android NDK r30 and linked statically into the verified replacement on all three APK architectures.",
+    "version": "3.5.10"
+  },
+  "qualification": "The replacement preserves the original Java classes and resources. Each rebuilt JNI library matches the original JNI exports and Android system-library dependencies, and has 16 KiB ELF LOAD alignment.",
+  "realm_core_build_gitlinks": [
+    {
+      "archive_path": "realm/Catch2-3f0283de7a9c43200033da996ff9093be3ac84dc.tar.gz",
+      "bytes": 1103415,
+      "gitlink": "external/catch",
+      "repository": "https://github.com/catchorg/Catch2",
+      "scope": "Pinned Core configuration and test input",
+      "sha256": "a751e21174f64d60aba9b5c8a67a16909bde25fee64f44315c26f6bf91350edb",
+      "source_commit": "3f0283de7a9c43200033da996ff9093be3ac84dc",
+      "url": "https://codeload.github.com/catchorg/Catch2/tar.gz/3f0283de7a9c43200033da996ff9093be3ac84dc"
+    },
+    {
+      "archive_path": "realm/sha1-d9ae30f34095107ece9dceb224839f0dc2f9c1c7.tar.gz",
+      "bytes": 5606,
+      "gitlink": "src/external/sha-1",
+      "repository": "https://github.com/clibs/sha1",
+      "scope": "Pinned Core fallback source for builds that select the corresponding SHA implementation",
+      "sha256": "ab607d78d7a628123e3c646ace2f55c8d6e018c27aa98562e702cbe3630cd348",
+      "source_commit": "d9ae30f34095107ece9dceb224839f0dc2f9c1c7",
+      "url": "https://codeload.github.com/clibs/sha1/tar.gz/d9ae30f34095107ece9dceb224839f0dc2f9c1c7"
+    },
+    {
+      "archive_path": "realm/sha-2-0e9aebf34101c6aa89355fd76ac9cd886735dee1.tar.gz",
+      "bytes": 5300,
+      "gitlink": "src/external/sha-2",
+      "repository": "https://github.com/kalven/sha-2",
+      "scope": "Pinned Core fallback source for builds that select the corresponding SHA implementation",
+      "sha256": "5d102d219a8054784d2b92d9816303e6f3dd6d5f102000b0df3bfe2583f298ca",
+      "source_commit": "0e9aebf34101c6aa89355fd76ac9cd886735dee1",
+      "url": "https://codeload.github.com/kalven/sha-2/tar.gz/0e9aebf34101c6aa89355fd76ac9cd886735dee1"
+    }
+  ],
+  "realm_core_gitlink": {
+    "html_url": "https://github.com/realm/realm-core/tree/5533505d18fda93a7a971d58a191db5005583c92",
+    "name": "realm-core",
+    "path": "realm/realm-library/src/main/cpp/realm-core",
+    "sha": "5533505d18fda93a7a971d58a191db5005583c92",
+    "submodule_git_url": "https://github.com/realm/realm-core.git"
+  },
+  "realm_core_version": "13.26.0",
+  "rebuild_recipe": [
+    "tools/realm-native-rebuild/rebuild.py",
+    "tools/realm-native-rebuild/assemble.py",
+    "tools/realm-native-rebuild/libcxx-pod-markers.patch"
+  ],
+  "rebuilt_jni": {
+    "arm64-v8a": {
+      "elf_load_alignment": 16384,
+      "jni_exports_matched": 576,
+      "sha256": "706ddf8a12580d7b7e12ea750430f94879c49536bfb0f6e29e5a027c11843e52",
+      "system_libraries": [
+        "libandroid.so",
+        "libc.so",
+        "libdl.so",
+        "liblog.so",
+        "libm.so",
+        "libz.so"
+      ]
+    },
+    "armeabi-v7a": {
+      "elf_load_alignment": 16384,
+      "jni_exports_matched": 576,
+      "sha256": "4445444ef6c8d666db7d4b48331ed730d7747c897ee22206863567779ddf0ca8",
+      "system_libraries": [
+        "libandroid.so",
+        "libc.so",
+        "libdl.so",
+        "liblog.so",
+        "libm.so",
+        "libz.so"
+      ]
+    },
+    "x86_64": {
+      "elf_load_alignment": 16384,
+      "jni_exports_matched": 576,
+      "sha256": "5d834007226adb7d099e5b9a4439f40285d4fc748020d6b7f0ae1625a40a8a43",
+      "system_libraries": [
+        "libandroid.so",
+        "libc.so",
+        "libdl.so",
+        "liblog.so",
+        "libm.so",
+        "libz.so"
+      ]
+    }
+  },
+  "upstream_aar_sha256": "2a54afec5cdf79240037707accbf1b964ee06290b83fc1ed1748352d3faebc58"
 }

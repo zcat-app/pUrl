@@ -27,8 +27,8 @@ the index can include build metadata and code omitted from the final APK.
 
 The [Realm native source index](realm-sources.json) records the exact Realm Java
 10.19.0 JNI and Realm Core 13.26.0 source pins, native dependency archives and
-the three APK libraries matched byte-for-byte to the selected AAR. The OpenSSL
-3.0.8 source in the Realm section follows Realm Core's Android build pin.
+the ABI-verified local replacement using OpenSSL 3.5.10. The original Realm Java
+classes and resources are preserved.
 
 The [Tor source inventory](tor-sources.json) identifies the seven commit-specific
 source archives and the notice bytes selected from them. The original source
@@ -38,7 +38,7 @@ the source archives.
 
 The [ARM64 Nym notice summary](nym-notice-bundle.json) identifies the release
 attachment `nym-arm64-notices.zip` by SHA-256. The archive contains the full
-texts and the [640-package index](nym-arm64-notice-resolution.json). The
+texts and the [635-package index](nym-arm64-notice-resolution.json). The
 repository supplies the [Nym SDK licence](../licenses/Nym-ARM64/Nym-SDK-3.0.1-Apache-2.0.txt)
 from source revision `46d99321940f056afd14ad9bd046b3d5519da527` and the complete
 Android platform verifier [Apache licence](../licenses/Nym-ARM64/rustls-platform-verifier-0.2.0/LICENSE-APACHE)

@@ -1,9 +1,9 @@
 {
-  "cargo_lock_sha256": "cc72a3a3c7fa65d462d20f6922d16772d4222d8b63dc47bfb94003ea7ed2a35e",
+  "cargo_lock_sha256": "e6b4f42d0e788106a531a418986a534ba1b75751178215ff018a7e2e06bf80a1",
   "companion_bundle": {
-    "bytes": 640826,
+    "bytes": 637375,
     "filename": "nym-arm64-notices.zip",
-    "sha256": "a75f664fe313e8318c2ee290ec3b567e4163803da19233b6a1b231d22f6c460c"
+    "sha256": "69f10e4b1a67a1576914e438f80395d0b20e377272179dfc0a5bc52ae13564d9"
   },
   "companion_verifier_aar": {
     "artifact_path": "android-release-support/maven/org/rustls/rustls-platform-verifier/0.2.0/rustls-platform-verifier-0.2.0.aar",
@@ -42,14 +42,14 @@
   "counts_by_basis": {
     "declared SPDX expression in published manifest and exact upstream tree": 1,
     "exact upstream repository notice file and crate licence expression": 133,
-    "notice file in exact published crate archive": 505,
+    "notice file in exact published crate archive": 500,
     "pURL-owned crate and approved project licence": 1
   },
-  "dependency_rows": 640,
+  "dependency_rows": 635,
   "full_inventory": {
-    "bytes": 503899,
+    "bytes": 498437,
     "filename": "nym-arm64-notice-resolution.json",
-    "sha256": "8a0ad59295d9adad215b71c1ebae6d2c5477d7a5cf0b414be445810dd1fb53f9"
+    "sha256": "5866298483a8b22135f94f361ef370da1b9104125524ad92fe0370931df8f10e"
   },
   "offline_assets": [
     {
@@ -123,6 +123,6 @@
       "sha256": "1c7cf76689c837a68ed8d704994e52a0f2940c087958f860d17f3186afbdcc0c"
     }
   ],
-  "scope": "Exact ARM64 Cargo dependency tree, including normal, build and working crate rows.",
-  "unique_notice_and_manifest_texts": 361
+  "scope": "Locked normal and build dependencies for the selected aarch64-linux-android release graph.",
+  "unique_notice_and_manifest_texts": 356
 }

@@ -25,6 +25,16 @@ dependencyResolutionManagement {
             }
             filter { includeGroup 'crypto.crab.app.purl.vendor.i2p' }
         }
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = 'purlRealmNative'
+                    url = uri(providers.gradleProperty('purlRealmMaven').getOrElse('vendor/realm/maven'))
+                    metadataSources { mavenPom() }
+                }
+            }
+            filter { includeGroup 'crypto.crab.app.purl.vendor.realm' }
+        }
         google()
         mavenCentral()
         maven { url "https://raw.githubusercontent.com/guardianproject/gpmaven/master" }

@@ -1,0 +1,99 @@
+--- a/cosmrs-0.22.0/Cargo.toml
++++ b/cosmrs-0.22.0/Cargo.toml
+@@ -86,11 +86,11 @@
+ features = ["bech32-preview"]
+ 
+ [dependencies.tendermint]
+-version = "0.40.0"
++version = "0.41.0"
+ features = ["secp256k1"]
+ 
+ [dependencies.tendermint-rpc]
+-version = "0.40.0"
++version = "0.41.0"
+ features = ["http-client"]
+ optional = true
+ 
+--- a/cosmrs-0.22.0/src/crypto/public_key.rs
++++ b/cosmrs-0.22.0/src/crypto/public_key.rs
+@@ -83,7 +83,13 @@
+ 
+ impl From<k256::ecdsa::VerifyingKey> for PublicKey {
+     fn from(vk: k256::ecdsa::VerifyingKey) -> PublicKey {
+-        PublicKey(vk.into())
++        // Tendermint and cosmrs use different k256 versions. The compressed
++        // SEC1 bytes preserve the already validated public point across them.
++        let point = vk.to_encoded_point(true);
++        PublicKey(
++            tendermint::PublicKey::from_raw_secp256k1(point.as_bytes())
++                .expect("validated secp256k1 public key"),
++        )
+     }
+ }
+ 
+--- a/cosmos-sdk-proto-0.27.0/Cargo.toml
++++ b/cosmos-sdk-proto-0.27.0/Cargo.toml
+@@ -49,7 +49,7 @@
+ package = "informalsystems-pbjson"
+ 
+ [dependencies.prost]
+-version = "0.13"
++version = "0.14"
+ default-features = false
+ 
+ [dependencies.serde]
+@@ -59,7 +59,7 @@
+ default-features = false
+ 
+ [dependencies.tendermint-proto]
+-version = "0.40.0"
++version = "0.41.0"
+ 
+ [dependencies.tonic]
+ version = "0.13"
+--- a/nym-api-requests-3.0.1/Cargo.toml
++++ b/nym-api-requests-3.0.1/Cargo.toml
+@@ -169,10 +169,10 @@
+ version = "0.28.0"
+ 
+ [dependencies.tendermint]
+-version = "0.40.4"
++version = "0.41.0"
+ 
+ [dependencies.tendermint-rpc]
+-version = "0.40.4"
++version = "0.41.0"
+ 
+ [dependencies.thiserror]
+ version = "2.0"
+--- a/nym-sqlcipher-3.0.1/Cargo.toml
++++ b/nym-sqlcipher-3.0.1/Cargo.toml
+@@ -44,7 +44,7 @@
+ version = "0.4.3"
+ 
+ [dependencies.libsqlite3-sys]
+-version = "0.30"
++version = "0.40.0"
+ 
+ [dependencies.rand]
+ version = "0.10.2"
+--- a/nym-validator-client-3.0.1/Cargo.toml
++++ b/nym-validator-client-3.0.1/Cargo.toml
+@@ -167,7 +167,7 @@
+ version = "3.0.1"
+ 
+ [dependencies.prost]
+-version = "0.13"
++version = "0.14"
+ default-features = false
+ 
+ [dependencies.serde]
+@@ -182,7 +182,7 @@
+ version = "0.10.3"
+ 
+ [dependencies.tendermint-rpc]
+-version = "0.40.4"
++version = "0.41.0"
+ 
+ [dependencies.thiserror]
+ version = "2.0"

@@ -2461,8 +2461,24 @@
           "path": "licenses/Maven/Apache-2.0.txt",
           "bytes": 11358,
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "path": "licenses/Maven/Realm-10.19.0/LICENSE.txt",
+          "bytes": 10174,
+          "sha256": "69849221bfb90053de2134ef5e6d540287b4b98062326492f1f96f5da685524b"
+        },
+        {
+          "path": "licenses/Maven/Realm-10.19.0/OpenSSL-3.0.8-LICENSE.txt",
+          "bytes": 10175,
+          "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+        },
+        {
+          "path": "licenses/Maven/Realm-10.19.0/Realm-Core-THIRD-PARTY-NOTICES.txt",
+          "bytes": 6486,
+          "sha256": "e3b0c149c0cee5e161777ba79b178ebfb6a457fdf18158f7a054152d77a5bf56"
         }
-      ]
+      ],
+      "native_source_index": "corresponding-source/realm-sources.json"
     },
     {
       "coordinate": "io.realm:realm-annotations:10.19.0",

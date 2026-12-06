@@ -25,6 +25,11 @@ OkHttp retains the Apache licence and the Public Suffix List, MPL and Unicode
 texts. The release dependency resolution records inputs before shrinking, so
 the index can include build metadata and code omitted from the final APK.
 
+The [Realm native source index](realm-sources.json) records the exact Realm Java
+10.19.0 JNI and Realm Core 13.26.0 source pins, native dependency archives and
+the three APK libraries matched byte-for-byte to the selected AAR. The OpenSSL
+3.0.8 source in the Realm section follows Realm Core's Android build pin.
+
 The [Tor source inventory](tor-sources.json) identifies the seven commit-specific
 source archives and the notice bytes selected from them. The original source
 archives are staged with the release materials. The wrapper's prebuilt Gradle JAR

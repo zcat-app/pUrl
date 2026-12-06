@@ -4,8 +4,10 @@ import android.content.pm.ApplicationInfo;
 
 import org.junit.Test;
 
-import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -19,20 +21,79 @@ public class NymReleaseAdmissionTest {
         assertFalse(NymReleaseAdmission.arm64Release(true, new String[0], 0));
     }
 
-    @Test public void requiresTheWholeVerifiedConfiguration() {
-        final var supported = new NymReleaseAdmission.Configuration(34, 4096, "fixture.webview", 100);
-        final var verified = Set.of(supported);
+    @Test public void offersWithoutLoadingWebViewAndChecksEachProviderBuildOnce() {
+        final var installed = new AtomicReference<>(new NymReleaseAdmission.Provider("fixture.webview", 100, 1));
+        final var checks = new AtomicInteger();
+        final var proxy = new NymReleaseAdmission.ProxySupport(installed::get, () -> {
+            checks.incrementAndGet();
+            return true;
+        });
+        assertTrue(proxy.canOffer());
+        assertEquals(0, checks.get());
+        assertTrue(proxy.permits());
+        assertTrue(proxy.canOffer());
+        assertTrue(proxy.permits());
+        assertEquals(1, checks.get());
 
-        assertTrue(NymReleaseAdmission.matches(verified, supported));
-        assertFalse(NymReleaseAdmission.matches(Set.of(), supported));
-        assertFalse(NymReleaseAdmission.matches(verified, null));
-        assertFalse(NymReleaseAdmission.matches(verified,
-                new NymReleaseAdmission.Configuration(35, 4096, "fixture.webview", 100)));
-        assertFalse(NymReleaseAdmission.matches(verified,
-                new NymReleaseAdmission.Configuration(34, 16384, "fixture.webview", 100)));
-        assertFalse(NymReleaseAdmission.matches(verified,
-                new NymReleaseAdmission.Configuration(34, 4096, "different.webview", 100)));
-        assertFalse(NymReleaseAdmission.matches(verified,
-                new NymReleaseAdmission.Configuration(34, 4096, "fixture.webview", 101)));
+        installed.set(new NymReleaseAdmission.Provider("fixture.webview", 101, 2));
+        assertTrue(proxy.permits());
+        assertTrue(proxy.permits());
+        assertEquals(2, checks.get());
+
+        installed.set(new NymReleaseAdmission.Provider("fixture.webview", 101, 3));
+        assertTrue(proxy.permits());
+        installed.set(new NymReleaseAdmission.Provider("another.webview", 101, 3));
+        assertTrue(proxy.permits());
+        assertEquals(4, checks.get());
+    }
+
+    @Test public void unsupportedOrMissingProviderCannotBorrowEarlierSupport() {
+        final var installed = new AtomicReference<>(new NymReleaseAdmission.Provider("fixture.webview", 100, 1));
+        final var checks = new AtomicInteger();
+        final var proxy = new NymReleaseAdmission.ProxySupport(installed::get, () -> {
+            checks.incrementAndGet();
+            return installed.get().version() == 100;
+        });
+        assertTrue(proxy.permits());
+        installed.set(new NymReleaseAdmission.Provider("fixture.webview", 101, 2));
+        assertFalse(proxy.permits());
+        assertFalse(proxy.permits());
+        assertFalse(proxy.canOffer());
+        installed.set(null);
+        assertFalse(proxy.canOffer());
+        assertFalse(proxy.permits());
+        assertEquals(2, checks.get());
+        installed.set(new NymReleaseAdmission.Provider("fixture.webview", 100, 1));
+        assertTrue(proxy.permits());
+        assertEquals(3, checks.get());
+    }
+
+    @Test public void providerReplacementDuringProbeDiscardsTheResult() {
+        final var installed = new AtomicReference<>(new NymReleaseAdmission.Provider("fixture.webview", 100, 1));
+        final var checks = new AtomicInteger();
+        final var proxy = new NymReleaseAdmission.ProxySupport(installed::get, () -> {
+            if (checks.incrementAndGet() == 1) {
+                installed.set(new NymReleaseAdmission.Provider("fixture.webview", 101, 2));
+                return true;
+            }
+            return false;
+        });
+        assertFalse(proxy.permits());
+        assertFalse(proxy.permits());
+        assertFalse(proxy.permits());
+        assertEquals(2, checks.get());
+    }
+
+    @Test public void transientCapabilityProbeFailureIsNotCached() {
+        final var provider = new NymReleaseAdmission.Provider("fixture.webview", 100, 1);
+        final var checks = new AtomicInteger();
+        final var proxy = new NymReleaseAdmission.ProxySupport(() -> provider, () -> {
+            if (checks.incrementAndGet() == 1) throw new IllegalStateException("Provider startup interrupted");
+            return true;
+        });
+        assertFalse(proxy.permits());
+        assertTrue(proxy.permits());
+        assertTrue(proxy.permits());
+        assertEquals(2, checks.get());
     }
 }

@@ -44,7 +44,7 @@ final class NymEntryCatalog {
         final Context app = context.getApplicationContext();
         currentFetch = CompletableFuture.supplyAsync(() -> {
             try {
-                if (!NymReleaseAdmission.permits(app) || !NymNative.initializeVerifier(app))
+                if (!NymReleaseAdmission.canOffer(app) || !NymNative.initializeVerifier(app))
                     throw new IOException("Nym entry directory unavailable");
                 final var gateways = decode(NymNative.entryGatewayCatalog());
                 final var snapshot = new LinkedHashMap<String, Gateway>();

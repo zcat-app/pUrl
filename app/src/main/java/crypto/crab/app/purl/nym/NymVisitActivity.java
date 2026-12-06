@@ -54,7 +54,6 @@ public final class NymVisitActivity extends WebActivity {
     private boolean foreground;
     private boolean arming;
     private boolean loadInterrupted;
-    private Boolean releaseEligible;
     private int localFailure;
     private boolean archiveEntryRequired;
     private ArchiveOnlineActivity.PrivateEntry archiveEntry;
@@ -114,7 +113,6 @@ public final class NymVisitActivity extends WebActivity {
 
     @Override protected void onStart() {
         super.onStart();
-        releaseEligible = null;
         foreground = true;
         render();
     }
@@ -172,7 +170,7 @@ public final class NymVisitActivity extends WebActivity {
 
     /** Local release/profile check for offering a route. Start repeats its own admission. */
     public static boolean isAvailableForVisit(Context context) {
-        return selectedProfile() != null && NymReleaseAdmission.permits(context);
+        return selectedProfile() != null && NymReleaseAdmission.canOffer(context);
     }
 
     @Override protected NymDestinationPolicy.CredentialLink nymInitialLink(String address) {
@@ -307,14 +305,9 @@ public final class NymVisitActivity extends WebActivity {
 
     @Override protected void onViewerProviderCompleted() { render(); }
 
-    private boolean eligibleRelease() {
-        if (releaseEligible == null) releaseEligible = NymReleaseAdmission.permits(this);
-        return releaseEligible;
-    }
-
     private boolean mayStart(NymRequesterPolicy.Profile profile) {
         return viewerProviderAvailable() && initialEntryAllowed() && permitsNymEntryUrl(viewerDestinationUrl())
-                && profile != null && eligibleRelease() && !proxyRetirementBlocked()
+                && profile != null && NymReleaseAdmission.permits(this) && !proxyRetirementBlocked()
                 && (controller == null || controller.state() == NymVisitController.State.STOPPED);
     }
 
@@ -521,7 +514,7 @@ public final class NymVisitActivity extends WebActivity {
         final boolean hasProfile = selectedProfile() != null;
         final boolean viewerPending = archiveRendererStartupPending();
         final int refusal = viewerProviderFailed() ? R.string.viewer_provider_start_failed
-                : !viewerPending && hasProfile && !eligibleRelease() ? R.string.nym_start_unavailable
+                : !viewerPending && hasProfile && !NymReleaseAdmission.permits(this) ? R.string.nym_start_unavailable
                 : proxyRetirementBlocked() ? R.string.nym_retirement_unproved : localFailure;
         return NymVisitPresentation.from(current == null ? null : current.state(),
                 current == null ? NymVisitController.Failure.NONE : current.failure(),

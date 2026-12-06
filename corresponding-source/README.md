@@ -31,12 +31,14 @@ archives are staged with the release materials. The wrapper's prebuilt Gradle JA
 and the ELF cleaner's unrelated prebuilt files are recorded as exclusions from
 the source archives.
 
-The [ARM64 Nym notice summary](nym-notice-bundle.json) identifies the staged
-`nym-arm64-notices.zip` by SHA-256. Its index records the 640 package identities
-and the exact notice text selected for each. The app includes the Nym SDK's
-stock Apache 2.0 text from source revision `46d99321940f056afd14ad9bd046b3d5519da527`
-and both Android platform verifier licence texts from its source package.
-[Nym licence texts](../licenses/Nym-ARM64).
+The [ARM64 Nym notice summary](nym-notice-bundle.json) identifies the release
+attachment `nym-arm64-notices.zip` by SHA-256. The archive contains the full
+texts and the [640-package index](nym-arm64-notice-resolution.json). The
+repository supplies the [Nym SDK licence](../licenses/Nym-ARM64/Nym-SDK-3.0.1-Apache-2.0.txt)
+from source revision `46d99321940f056afd14ad9bd046b3d5519da527` and the complete
+Android platform verifier [Apache licence](../licenses/Nym-ARM64/rustls-platform-verifier-0.2.0/LICENSE-APACHE)
+and [MIT licence](../licenses/Nym-ARM64/rustls-platform-verifier-0.2.0/LICENSE-MIT).
+The summary also records the original verifier reference files and their hashes.
 
 The exact `ed25519-consensus` 2.1.0 manifest declares MIT OR Apache-2.0. Its
 crate archive and recorded upstream commit have no standalone licence document.
@@ -55,6 +57,6 @@ its provenance. The two launcher PNGs retain the approved dimensions and
 decoded pixels with their editorial metadata removed. The Guide retains its
 two approved intro layouts, and the 38 excluded obsolete PNGs remain absent.
 
-Some interface icons derive from Google Material Design icons. The app carries
-the [attribution and Apache 2.0 text](../licenses/) for those
-icons. [Pinned Material Design icon source](https://github.com/google/material-design-icons/tree/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7).
+Some interface icons derive from Google Material Design icons. The repository
+and licence archive carry the [attribution](../licenses/Material-Design-Icons.txt)
+and [Apache 2.0 text](../licenses/Material-Design-Icons-LICENSE.txt) for those icons. [Pinned Material Design icon source](https://github.com/google/material-design-icons/tree/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7).

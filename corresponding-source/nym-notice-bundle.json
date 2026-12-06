@@ -46,6 +46,11 @@
     "pURL-owned crate and approved project licence": 1
   },
   "dependency_rows": 640,
+  "full_inventory": {
+    "bytes": 503899,
+    "filename": "nym-arm64-notice-resolution.json",
+    "sha256": "8a0ad59295d9adad215b71c1ebae6d2c5477d7a5cf0b414be445810dd1fb53f9"
+  },
   "offline_assets": [
     {
       "bytes": 17,
@@ -61,6 +66,18 @@
       "bytes": 11357,
       "path": "licenses/Nym-ARM64/Nym-SDK-3.0.1-Apache-2.0.txt",
       "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    }
+  ],
+  "resolved_verifier_licences": [
+    {
+      "bytes": 11357,
+      "path": "licenses/Nym-ARM64/rustls-platform-verifier-0.2.0/LICENSE-APACHE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "bytes": 1066,
+      "path": "licenses/Nym-ARM64/rustls-platform-verifier-0.2.0/LICENSE-MIT",
+      "sha256": "1c7cf76689c837a68ed8d704994e52a0f2940c087958f860d17f3186afbdcc0c"
     }
   ],
   "scope": "Exact ARM64 Cargo dependency tree, including normal, build and working crate rows.",

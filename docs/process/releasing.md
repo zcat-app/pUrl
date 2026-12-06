@@ -1,8 +1,10 @@
 # pURL releases from zcat-app/pUrl
 
 This is the prepared local procedure. No distribution APK has been signed or
-published by P-042. Real signing identity, historical exposure clearance and an
-old-to-new installation check remain prerequisites for the first release.
+published by P-042. Establish the signing identity and historical exposure
+clearance before distribution. The first release with a new signing key
+requires fresh-install verification. Later releases with the same key require
+old-to-new installation verification.
 
 Use one universal APK per stable release from the standalone pURL repository.
 Keep the existing pURL tag and asset naming conventions:
@@ -34,7 +36,11 @@ git archive --format=zip --output purl-1.2.0-licences.zip purl-v1.2.0 \
   LICENSE LICENSING.md docs/licensing.md licenses liveDeliveryNative/notices vendor/i2p/notices corresponding-source
 ```
 
-Include the archive's checksum and link to it next to the APK.
+Include the archive's checksum and link to it next to the APK. For 2.0.0,
+also attach `nym-arm64-notices.zip` with the checksum recorded in the
+[ARM64 notice summary](../../corresponding-source/nym-notice-bundle.json).
+Use the [corresponding-source index](../../corresponding-source/README.md) to
+prepare the matching public source archives and record their checksums.
 
 ## Establish the signing identity
 
@@ -155,6 +161,12 @@ agreement. Record exact APK hashes and device/provider facts. Repeat the final
 hash/signature checks before upload. A debug-key instrumentation run does not
 substitute for this real distribution-signed update check.
 
+For the first release with a new signing key, verify fresh installs of the
+exact distribution-signed APK on owned Android 11 and current Android emulators.
+Confirm startup and representative cleaning and viewer behavior on both.
+Record the signer, APK hash and device facts. For pURL 2.0.0, the owner confirmed
+this is the first release with the chosen distribution key.
+
 ## Obtainium and publication
 
 In Obtainium add `https://github.com/zcat-app/pUrl` using the GitHub source:
@@ -175,8 +187,10 @@ check. No generated import deep link is claimed tested.
 
 Prepare the exact source tag, release notes and asset list locally for the owner's
 publication decision. After authorization, push the reviewed tag and create the
-repository release with that existing tag; upload only the verified APK, checksum,
-public certificate and sanitized receipt. Do not publish private validation data,
-test APKs, keystores or unsigned APKs. Fetch the uploaded APK and repeat its checksum
-and signature checks. Use tag-specific download links when referring to a specific
-release. Publish corrections under a new version.
+repository release with that existing tag. Upload the verified APK, licence
+archive, reviewed public notice and corresponding-source archives, checksums,
+public certificate and sanitized receipt. List the companion archives alongside
+the APK in the release notes. Do not publish private validation data, test APKs,
+keystores or unsigned APKs. Fetch the uploaded APK and companion archives,
+verify their published checksums, and repeat the APK signature check. Use
+tag-specific download links. Publish corrections under a new version.

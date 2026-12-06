@@ -18,17 +18,33 @@ import dalvik.system.BaseDexClassLoader;
 
 /** Release evidence is separate from the public requester and resolver qualification. */
 final class NymReleaseAdmission {
+    record Platform(int androidApi, String architecture, boolean is64Bit, long pageSize) { }
     record Provider(String packageName, long version, long lastUpdateTime) { }
-    private record VerifiedProvider(String packageName, long version) { }
+    record ProviderBuild(String packageName, long version) { }
 
-    private static final ProxySupport WEBVIEW_PROXY = new ProxySupport(NymReleaseAdmission::observedProvider,
+    record ReleaseEvidence(Set<Platform> platforms, Set<ProviderBuild> excludedProviders) {
+        boolean covers(Platform platform, int appFlags, boolean nativeWorkerPresent) {
+            return (appFlags & ApplicationInfo.FLAG_DEBUGGABLE) == 0
+                    && nativeWorkerPresent && platforms.contains(platform);
+        }
+
+        Provider eligibleProvider(Provider provider) {
+            return provider != null && !excludedProviders.contains(buildOf(provider)) ? provider : null;
+        }
+    }
+
+    // See docs/verification/P-063-nym-release-qualification.md for the evidence and its scope.
+    static final ReleaseEvidence BASIC_RELEASE = new ReleaseEvidence(
+            Set.of(new Platform(34, "aarch64", true, 4096L)), Set.of());
+
+    private static final ProxySupport WEBVIEW_PROXY = new ProxySupport(NymReleaseAdmission::eligibleProvider,
             () -> WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE));
 
     // Optional native paths require evidence beyond the provider's proxy API.
-    private static final VerifiedProvider VERIFIED_GOOGLE_WEBVIEW =
-            new VerifiedProvider("com.google.android.webview", 810305003L);
-    private static final Set<VerifiedProvider> VERIFIED_NATIVE_FORMS = Set.of(VERIFIED_GOOGLE_WEBVIEW);
-    private static final Set<VerifiedProvider> VERIFIED_SCRIPT_NETWORK = Set.of(VERIFIED_GOOGLE_WEBVIEW);
+    private static final ProviderBuild VERIFIED_GOOGLE_WEBVIEW =
+            new ProviderBuild("com.google.android.webview", 810305003L);
+    private static final Set<ProviderBuild> VERIFIED_NATIVE_FORMS = Set.of(VERIFIED_GOOGLE_WEBVIEW);
+    private static final Set<ProviderBuild> VERIFIED_SCRIPT_NETWORK = Set.of(VERIFIED_GOOGLE_WEBVIEW);
 
     private NymReleaseAdmission() { }
 
@@ -50,19 +66,30 @@ final class NymReleaseAdmission {
         return permitsCapability(context, VERIFIED_SCRIPT_NETWORK);
     }
 
-    private static boolean permitsCapability(Context context, Set<VerifiedProvider> verified) {
+    private static boolean permitsCapability(Context context, Set<ProviderBuild> verified) {
         if (!qualifiedPlatform(context)) return false;
-        final var provider = observedProvider();
-        return provider != null && verified.contains(new VerifiedProvider(provider.packageName(), provider.version()));
+        final var provider = eligibleProvider();
+        return provider != null && verified.contains(buildOf(provider));
     }
 
     private static boolean qualifiedPlatform(Context context) {
-        if (Build.VERSION.SDK_INT != 34 || !arm64ReleaseWithNative(context)) return false;
         try {
-            return Os.sysconf(OsConstants._SC_PAGESIZE) == 4096L;
+            final var platform = new Platform(Build.VERSION.SDK_INT, Os.uname().machine, Process.is64Bit(),
+                    Os.sysconf(OsConstants._SC_PAGESIZE));
+            final boolean nativeWorkerPresent = context.getClassLoader() instanceof BaseDexClassLoader loader
+                    && loader.findLibrary("purl_nym_native") != null;
+            return BASIC_RELEASE.covers(platform, context.getApplicationInfo().flags, nativeWorkerPresent);
         } catch (RuntimeException | LinkageError unavailable) {
             return false;
         }
+    }
+
+    private static ProviderBuild buildOf(Provider provider) {
+        return new ProviderBuild(provider.packageName(), provider.version());
+    }
+
+    private static Provider eligibleProvider() {
+        return BASIC_RELEASE.eligibleProvider(observedProvider());
     }
 
     private static Provider observedProvider() {
@@ -73,21 +100,6 @@ final class NymReleaseAdmission {
         } catch (RuntimeException | LinkageError unavailable) {
             return null;
         }
-    }
-
-    static boolean arm64ReleaseWithNative(Context context) {
-        try {
-            return arm64Release(Process.is64Bit(), Build.SUPPORTED_ABIS, context.getApplicationInfo().flags)
-                    && context.getClassLoader() instanceof BaseDexClassLoader loader
-                    && loader.findLibrary("purl_nym_native") != null;
-        } catch (RuntimeException | LinkageError unavailable) {
-            return false;
-        }
-    }
-
-    static boolean arm64Release(boolean is64Bit, String[] orderedAbis, int appFlags) {
-        return is64Bit && orderedAbis != null && orderedAbis.length > 0 && "arm64-v8a".equals(orderedAbis[0])
-                && (appFlags & ApplicationInfo.FLAG_DEBUGGABLE) == 0;
     }
 
     /** Process-local observation. A missing or replaced provider cannot inherit the last result. */

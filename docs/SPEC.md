@@ -1130,16 +1130,48 @@ complete DNS containment or anonymity. pURL never changes other apps'
 ordinary routing. The tested SDK's local listener permits deliberate use by
 a peer app. Exclusive listener access is outside this first-release promise.
 
-Enable Nym initially on verified ARM64 release configurations. Preserve pURL's
-current minimum Android version and ABI support for the other routes and local
-features. On unverified configurations, show Nym as unavailable and keep all
-other eligible routes available. Qualify the ordinary release build on the
-selected Android, page-size and WebView configurations before enabling Nym
-there. Require integrated adapter/native traffic, refusal, stop/recovery,
-cross-process logging and compatibility evidence. Preserve the accepted
-scripts, forms, debugger and archive behavior at their respective milestones.
-Publish scoped DNS and idle-data observations and the measured battery cost
-or its unavailability. Missing required route evidence prevents exposure.
+**Nym release qualification.** Enable basic scripts-off Nym browsing on every
+supported Android configuration covered by current release evidence. Record the
+covered Android versions or ranges, process ABIs, process page sizes, shipped
+native stack and any exclusions for each ordinary non-debuggable release.
+Extend coverage as compatible configurations qualify. Preserve other eligible
+routes and explain why Nym is unavailable when qualification is missing.
+
+Require a compatible packaged Nym library and its dependencies for the running
+process. Qualify representative configurations for each covered native
+implementation with real Nym traffic, refusal, Stop and recovery, cross-process
+logging, and compatibility checks. Record which configurations were exercised
+directly and why the evidence applies to any additional configurations. Carry
+forward evidence while the relevant implementation, build inputs and platform
+behavior remain equivalent. Repeat affected checks when that basis changes.
+Exclude configurations with missing evidence or known incompatible behavior.
+
+For basic browsing, qualify Android-selected WebView providers by capability
+across updates and package replacements. Verify the update behavior with a
+signed, in-place provider update on the same pURL installation. Emulator
+evidence may cover viewer startup, capability rechecking and protected proxy
+traffic. Record full Nym route evidence separately.
+
+Before Start, require successful initialization of the Android-selected WebView
+and a positive proxy override check. Reuse the result in the current app
+process for the same provider package, version and update time. Discard it when
+the provider changes or its identity becomes unavailable. Refuse an
+inconclusive check and allow a fresh attempt. Apply known release exclusions
+even when the provider reports support.
+
+Start requires explicit confirmation, an eligible destination, current
+requester and resolution authority, a foreground viewer on a validated,
+unmetered and unsuspended default network, and an available worker and proxy
+reservation. Report Ready only after verifying the current worker and listener,
+successful proxy application, and the viewer’s matching renderer lease.
+Require explicit Load before destination queries or traffic. On failure, close
+admission without fallback or replay and explain the reason.
+
+Qualify native Forms and script networking separately and preserve their own
+consent and renderer controls. Missing optional evidence disables the affected
+capability while eligible basic browsing remains available. Preserve existing
+debugger and archive requirements and publish the scoped DNS, idle-data and
+battery evidence.
 
 ## Saved data and presentation
 

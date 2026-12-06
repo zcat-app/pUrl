@@ -330,13 +330,12 @@ establish DNS/Safe Browsing containment.
   The Nym destination relay accepts TLS openings on the admitted public
   host and port. WebView and OkHttp still verify the server name and certificate.
   SDK certificate-revocation fetches operate independently of the viewer broker.
-  The ordinary release still requires a non-debuggable ARM64 API 34 process
-  with 4 KiB pages and the shipped Nym library. After WebView starts, the app
-  checks the installed provider's proxy override support and reuses the result
-  in that process while the provider build stays the same. The separate
-  native-form and script-network gates retain their own verified provider
-  evidence, renderer and route checks, and user consent. See
-  [P-063](plan/tickets/P-063-nym-viewer-integration.md) for the measured limits.
+  The [release qualification record](verification/P-063-nym-release-qualification.md)
+  defines covered platform configurations and provider exclusions. After WebView
+  starts, the app checks the Android-selected provider's proxy override support
+  and reuses the result in that process while the provider build stays the same.
+  The separate native-form and script-network gates retain their own verified
+  provider evidence, renderer and route checks, and user consent.
 - **Renderer lifetime (P-049).** Each actual WebView owns fresh matcher, request
   scope, retained redirects, cookie notices, route lease and snapshot readers.
   Retirement cancels work and blocks/stops the view before actual destruction;

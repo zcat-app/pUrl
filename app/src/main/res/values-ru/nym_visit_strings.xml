@@ -10,6 +10,12 @@
     <string name="nym_requester_unavailable">Nym недоступен. Требуется проверенный общедоступный выходной узел.</string>
     <string name="nym_destination_unavailable">Для Nym нужен адрес HTTPS на порту 443 с общедоступным именем узла.</string>
     <string name="nym_start_unavailable">Nym недоступен для этого просмотра.</string>
+    <string name="nym_platform_unqualified">Эта конфигурация Android не проверена для работы с Nym.</string>
+    <string name="nym_worker_missing">В этой сборке приложения нет компонента Nym, необходимого для этого устройства.</string>
+    <string name="nym_provider_missing">Android WebView недоступен. Проверьте, что он установлен и включён.</string>
+    <string name="nym_provider_excluded">Эта сборка Android WebView несовместима с Nym. Проверьте наличие обновлений.</string>
+    <string name="nym_provider_proxy_unsupported">Эта версия Android WebView не может открывать страницы через Nym. Проверьте наличие обновлений.</string>
+    <string name="nym_provider_probe_inconclusive">Не удалось проверить, поддерживает ли Android WebView работу с Nym. Откройте предпросмотр заново.</string>
     <string name="nym_not_started">Nym выключен для этого просмотра.</string>
     <string name="nym_starting">Запуск Nym…</string>
     <string name="nym_preparing_viewer">Nym · Подготовка просмотра…</string>

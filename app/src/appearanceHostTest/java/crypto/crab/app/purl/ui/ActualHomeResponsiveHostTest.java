@@ -315,7 +315,7 @@ public final class ActualHomeResponsiveHostTest {
             try {
                 for (int key : new int[] {R.string.home_intro_title, R.string.home_intro_body, R.string.home_zorro_guidance,
                         R.string.home_clean_link, R.string.appearance_visit, R.string.home_visit_route_title,
-                        R.string.home_visit_nym_unavailable, R.string.ux_home_tools, R.string.ux_home_transfer}) {
+                        R.string.nym_platform_unqualified, R.string.ux_home_tools, R.string.ux_home_transfer}) {
                     final String text = controller.get().getString(key);
                     for (String word : text.split("\\s+")) assertFalse(locale + " " + idName(controller.get(), key) + " word \"" + word + "\"", HomeTextAudit.dataToken(word));
                 }

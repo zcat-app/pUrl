@@ -170,7 +170,13 @@ public final class NymVisitActivity extends WebActivity {
 
     /** Local release/profile check for offering a route. Start repeats its own admission. */
     public static boolean isAvailableForVisit(Context context) {
-        return selectedProfile() != null && NymReleaseAdmission.canOffer(context);
+        return offerRefusal(context) == 0;
+    }
+
+    @androidx.annotation.StringRes
+    public static int offerRefusal(Context context) {
+        return selectedProfile() == null ? R.string.nym_requester_unavailable
+                : NymReleaseAdmission.offerResult(context).message;
     }
 
     @Override protected NymDestinationPolicy.CredentialLink nymInitialLink(String address) {
@@ -514,13 +520,20 @@ public final class NymVisitActivity extends WebActivity {
         final boolean hasProfile = selectedProfile() != null;
         final boolean viewerPending = archiveRendererStartupPending();
         final int refusal = viewerProviderFailed() ? R.string.viewer_provider_start_failed
-                : !viewerPending && hasProfile && !NymReleaseAdmission.permits(this) ? R.string.nym_start_unavailable
-                : proxyRetirementBlocked() ? R.string.nym_retirement_unproved : localFailure;
+                : preflightRefusal(viewerPending, hasProfile);
         return NymVisitPresentation.from(current == null ? null : current.state(),
                 current == null ? NymVisitController.Failure.NONE : current.failure(),
                 permitsNymEntryUrl(viewerDestinationUrl()) || current != null && current.state() == NymVisitController.State.WORKER_READY
                         && viewerDestinationUrl().equals(confirmedDestination), hasProfile,
                 hasNymRendererLease(), refusal, viewerPending);
+    }
+
+    private int preflightRefusal(boolean viewerPending, boolean hasProfile) {
+        if (!viewerPending && hasProfile) {
+            final int qualificationRefusal = NymReleaseAdmission.startResult(this).message;
+            if (qualificationRefusal != 0) return qualificationRefusal;
+        }
+        return proxyRetirementBlocked() ? R.string.nym_retirement_unproved : localFailure;
     }
 
     @Override protected int nymStatusText() { return visitPresentation().message(); }

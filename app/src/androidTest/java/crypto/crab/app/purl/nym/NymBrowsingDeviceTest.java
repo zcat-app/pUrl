@@ -1,13 +1,16 @@
 package crypto.crab.app.purl.nym;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.TrafficStats;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -24,7 +27,11 @@ import org.junit.Assume;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -34,7 +41,9 @@ import java.util.function.Predicate;
 
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.i2p.I2pProcessIdentity;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
+import crypto.crab.app.purl.ui.web.ViewerAdapterProbe;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.RequestUtils;
 
@@ -82,6 +91,138 @@ public final class NymBrowsingDeviceTest {
                     + android.os.Build.VERSION.SDK_INT + ", " + android.os.Build.SUPPORTED_ABIS[0]);
             instrumentation.sendStatus(2, result);
         }
+    }
+
+    @Test public void packagedNativeRefusesMalformedRequesterWithoutOpeningListener() {
+        Assume.assumeTrue("Explicit isolated native refusal check required", "true".equals(
+                InstrumentationRegistry.getArguments().getString("purlNymNativeRefusal")));
+        final var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertEquals(PACKAGE, context.getPackageName());
+        final var canary = "invalid-requester-" + UUID.randomUUID();
+        final long since = System.currentTimeMillis();
+        Log.i("PurlNymReceipt", "refusal-start");
+        assertTrue(NymNative.initializeVerifier(context));
+        try {
+            assertEquals(0, NymNative.boundPort());
+            assertEquals("Requester identity refusal", -2, NymNative.start(canary));
+            assertEquals(0, NymNative.boundPort());
+        } finally {
+            NymNative.stop();
+        }
+        assertEquals(0, NymNative.boundPort());
+        assertScopedLogging(Process.myPid(), since, "refusal-start", canary);
+    }
+
+    @Test public void quad9WorkerLossRequiresFreshStartAndLoadAndKeepsLogsPrivate() throws Exception {
+        Assume.assumeTrue("Explicit isolated worker loss and log checks required", "true".equals(
+                InstrumentationRegistry.getArguments().getString("purlNymWorkerRecoveryLogging")));
+        final var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertEquals(PACKAGE, context.getPackageName());
+        final var profile = NymRequesterPolicy.PRODUCTION.select(NymRequesterPolicy.Resolver.QUAD9_SECURE);
+        assertNotNull(profile);
+
+        final var canary = "nym-log-" + UUID.randomUUID();
+        final boolean alternate = "example".equals(
+                InstrumentationRegistry.getArguments().getString("purlNymLoggingTarget"));
+        final String address = (alternate ? "https://example.org/" : URL) + "?probe=" + canary;
+        final long since = System.currentTimeMillis();
+        Log.i("PurlNymReceipt", "viewer-start");
+        try (final var scenario = ActivityScenario.<NymVisitActivity>launch(RequestUtils.nymViewerIntent(context, address));
+             final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            startReady(scenario, profile);
+            final var worker = workerIdentity(context, scenario);
+            stage("ORIGINAL_READY");
+            loadPublicPage(scenario);
+            stage("ORIGINAL_HTTPS_LOADED");
+            final var original = new AtomicReference<NymVisitController>();
+            final var oldRoute = new AtomicReference<NymVisitController.RendererRoute>();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                original.set(controller(activity));
+                oldRoute.set(loadedRoute(activity));
+            });
+            assertTrue(worker.same(workerIdentity(context, scenario)));
+            Process.killProcess(worker.pid);
+            await(scenario, activity -> original.get().state() == NymVisitController.State.STOPPED,
+                    20_000, "Original worker death and route retirement");
+            assertTrue(I2pProcessIdentity.retired(worker));
+            stage("ORIGINAL_WORKER_RETIRED");
+            assertFalse(oldRoute.get().permitsRequests());
+            assertFalse(oldRoute.get().isCurrent());
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertSame(original.get(), controller(activity));
+                assertEquals(NymVisitController.Failure.ROUTE_LOST, original.get().failure());
+                assertNull(webView(activity));
+                assertFalse(activity.findViewById(R.id.nym_visit_load).isEnabled());
+            });
+
+            startReady(scenario, profile);
+            final var replacement = workerIdentity(context, scenario);
+            stage("REPLACEMENT_READY");
+            assertFalse(worker.same(replacement));
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertNotSame(original.get(), controller(activity));
+                assertNotLoaded(activity);
+                assertFalse(oldRoute.get().permitsRequests());
+            });
+            loadPublicPage(scenario);
+            stage("REPLACEMENT_HTTPS_LOADED");
+            stopLoaded(scenario);
+            assertTrue(I2pProcessIdentity.retired(replacement));
+            assertScopedLogging(Process.myPid(), since, "viewer-start", canary);
+            assertScopedLogging(worker.pid, since, "worker-start", canary);
+            assertScopedLogging(replacement.pid, since, "worker-start", canary);
+            stage("WORKER_LOST_REFUSED_RECOVERED_WITH_EXPLICIT_START_AND_LOAD");
+            stage("MAIN_AND_BOTH_WORKERS_LOG_CONTROLS_PRESENT_CANARY_ABSENT");
+        }
+    }
+
+    private static I2pProcessIdentity.Snapshot workerIdentity(Context context,
+            ActivityScenario<NymVisitActivity> scenario) throws Exception {
+        final var epoch = new AtomicReference<String>();
+        BoundedActivityAction.onActivity(scenario, activity -> epoch.set(
+                readField(NymVisitController.class, controller(activity), "epoch", String.class)));
+        // Android can hide the private worker's proc directory from the viewer.
+        // Match the worker's own published identity to Android's live process service.
+        final var read = NymWorkerOwnership.class.getDeclaredMethod("read");
+        read.setAccessible(true);
+        final var record = read.invoke(NymWorkerOwnership.open(context));
+        assertNotNull(record);
+        assertEquals(epoch.get(), readField(record.getClass(), record, "epoch", String.class));
+        final var identity = readField(record.getClass(), record, "worker", I2pProcessIdentity.Snapshot.class);
+        assertNotNull(identity);
+        assertEquals(Process.myUid(), identity.uid);
+        final var manager = context.getSystemService(ActivityManager.class);
+        assertNotNull(manager);
+        final var processes = manager.getRunningAppProcesses();
+        assertNotNull(processes);
+        final var workers = processes.stream().filter(process -> process.uid == Process.myUid()
+                && process.processName.equals(PACKAGE + NymWorkerService.PROCESS_SUFFIX)).toList();
+        assertEquals("Exactly one original private worker", 1, workers.size());
+        assertEquals(identity.pid, workers.get(0).pid);
+        assertNotEquals(Process.myPid(), identity.pid);
+        android.system.Os.kill(identity.pid, 0);
+        return identity;
+    }
+
+    /** Inspect this disposable app's exact PID and UID over the current test window. Keep no raw logs. */
+    private static void assertScopedLogging(int pid, long since, String marker, String canary) {
+        final var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        final var dump = automation.executeShellCommand(
+                "logcat -b main -b system -b crash -d -v epoch --pid=" + pid + " --uid=" + Process.myUid());
+        boolean found = false;
+        try (var input = new BufferedReader(new InputStreamReader(
+                new ParcelFileDescriptor.AutoCloseInputStream(dump), StandardCharsets.UTF_8))) {
+            for (String line; (line = input.readLine()) != null; ) {
+                final var fields = line.stripLeading().split("\\s+", 2);
+                if (fields.length < 2 || !fields[0].matches("[0-9]+\\.[0-9]+")) continue;
+                if (Double.parseDouble(fields[0]) * 1000 < since) continue;
+                assertFalse("Synthetic request value appeared in scoped routine logs", line.contains(canary));
+                if (line.contains("PurlNymReceipt") && line.endsWith(marker)) found = true;
+            }
+        } catch (java.io.IOException failure) {
+            throw new AssertionError("Could not read PID-scoped log receipt", failure);
+        }
+        assertTrue("Missing positive log control for " + marker, found);
     }
 
     @Test public void quad9PublicPageRequiresFreshStartAfterActualWifiLoss() throws Exception {
@@ -356,22 +497,45 @@ public final class NymBrowsingDeviceTest {
     }
 
     private static void loadPublicPage(ActivityScenario<NymVisitActivity> scenario) {
-        BoundedActivityAction.onActivity(scenario, activity ->
-                assertTrue(activity.findViewById(R.id.nym_visit_load).performClick()));
-        await(scenario, activity -> {
-            failIfRouteFailed(activity);
-            final var outcome = pageOutcome(activity);
-            assertFalse("Viewer page failure: " + text(activity.findViewById(R.id.viewer_page_summary)),
-                    "FAILED".equals(outcome));
-            return "LOADED".equals(outcome);
-        }, 100_000, "Public HTTPS success rendered through the Nym HTTP adapter");
-        BoundedActivityAction.onActivity(scenario, NymBrowsingDeviceTest::loadedRoute);
+        final var observation = new AtomicReference<ViewerAdapterProbe>();
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            observation.set(ViewerAdapterProbe.install(activity));
+            assertTrue(activity.findViewById(R.id.nym_visit_load).performClick());
+        });
+        try {
+            await(scenario, activity -> {
+                failIfRouteFailed(activity);
+                final var outcome = pageOutcome(activity);
+                if ("FAILED".equals(outcome)) {
+                    fail("Public Nym page failed. Adapter outcome " + observation.get().main()
+                            + ", viewer reason " + text(activity.findViewById(R.id.nym_viewer_page_reason))
+                            + ", diagnostic " + requestFailure(activity));
+                }
+                return "LOADED".equals(outcome);
+            }, 100_000, "Public HTTPS success rendered through the Nym HTTP adapter");
+            BoundedActivityAction.onActivity(scenario, NymBrowsingDeviceTest::loadedRoute);
+        } finally {
+            BoundedActivityAction.onActivity(scenario, activity -> observation.get().uninstall(activity));
+        }
+    }
+
+    private static String requestFailure(NymVisitActivity activity) {
+        final String status = text(activity.findViewById(R.id.status));
+        final String delimiter = " failed: ";
+        final int offset = status.indexOf(delimiter);
+        if (offset < 0) return "unavailable";
+        // Keep only the bounded error tail. Strip addresses and the synthetic request value.
+        final String reason = status.substring(offset + delimiter.length())
+                .replaceAll("https?://\\S+", "[address]")
+                .replaceAll("nym-log-[0-9a-f-]+", "[synthetic value]")
+                .replaceAll("[\\r\\n]", " ");
+        return reason.substring(0, Math.min(140, reason.length()));
     }
 
     private static NymVisitController.RendererRoute loadedRoute(NymVisitActivity activity) {
         final var view = webView(activity);
         assertNotNull(view);
-        assertEquals(URL, view.getUrl());
+        assertEquals(activity.getIntent().getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW), view.getUrl());
         assertNotNull(view.getTitle());
         assertFalse(view.getTitle().isBlank());
         assertTrue(view.getSettings().getBlockNetworkLoads());

@@ -167,7 +167,7 @@ public final class HomeVisitRoutesHostTest {
             home.findViewById(R.id.home_route_toggle).performClick();
             assertFalse(home.findViewById(R.id.visit_route_nym).isEnabled());
             TextView reason = home.findViewById(R.id.home_route_reason);
-            assertEquals(home.getString(R.string.home_visit_nym_unavailable), reason.getText().toString());
+            assertEquals(home.getString(R.string.nym_platform_unqualified), reason.getText().toString());
             assertTrue(reason.isShown());
             home.findViewById(R.id.visit_route_nym).performClick();
             assertTrue(reason.isShown());

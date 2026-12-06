@@ -10,6 +10,12 @@
     <string name="nym_requester_unavailable">Nym no está disponible. Se requiere un nodo de salida público verificado.</string>
     <string name="nym_destination_unavailable">Nym requiere una dirección HTTPS en el puerto 443 con un nombre de host público.</string>
     <string name="nym_start_unavailable">Nym no está disponible para esta visita.</string>
+    <string name="nym_platform_unqualified">Esta configuración de Android no se ha verificado para Nym.</string>
+    <string name="nym_worker_missing">Esta versión de la aplicación no incluye el componente de Nym que necesita el dispositivo.</string>
+    <string name="nym_provider_missing">Android WebView no está disponible. Comprueba que esté instalado y habilitado.</string>
+    <string name="nym_provider_excluded">Esta versión de Android WebView es incompatible con Nym. Busca una actualización.</string>
+    <string name="nym_provider_proxy_unsupported">Esta versión de Android WebView no puede cargar páginas a través de Nym. Busca una actualización.</string>
+    <string name="nym_provider_probe_inconclusive">No se pudo comprobar si Android WebView admite Nym. Vuelve a abrir la vista previa para intentarlo de nuevo.</string>
     <string name="nym_not_started">Nym está desactivado para esta visita.</string>
     <string name="nym_starting">Iniciando Nym…</string>
     <string name="nym_preparing_viewer">Nym · Preparando el visor…</string>

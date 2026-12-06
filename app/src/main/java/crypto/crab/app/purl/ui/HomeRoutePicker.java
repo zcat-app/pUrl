@@ -42,7 +42,7 @@ final class HomeRoutePicker implements TextWatcher {
     private final TextView addressError;
     private final boolean zorro;
     private boolean expanded;
-    private boolean nymAvailable;
+    private int nymRefusal;
     private int override = View.NO_ID;
     private String renderedAddress;
 
@@ -84,17 +84,20 @@ final class HomeRoutePicker implements TextWatcher {
             expanded = !expanded;
             render();
             if (expanded) androidx.core.view.OneShotPreDrawListener.add(chooser, () -> {
-                if (expanded && chooser.isShown())
-                    chooser.requestRectangleOnScreen(new android.graphics.Rect(0, 0, chooser.getWidth(), chooser.getHeight()));
+                if (!expanded || !chooser.isShown()) return;
+                // At large text the whole chooser can exceed the viewport. Reveal the refusal at its end.
+                final View target = nymReason.isShown() ? nymReason : chooser;
+                target.requestRectangleOnScreen(new android.graphics.Rect(0, 0, target.getWidth(), target.getHeight()),
+                        target == nymReason);
             });
         });
         if (home.getResources().getConfiguration().fontScale >= 2f) fitLargeText();
         field.addTextChangedListener(this);
-        render();
+        resume();
     }
 
     void resume() {
-        nymAvailable = NymVisitActivity.isAvailableForVisit(home);
+        nymRefusal = NymVisitActivity.offerRefusal(home);
         render();
     }
 
@@ -151,7 +154,7 @@ final class HomeRoutePicker implements TextWatcher {
     }
 
     private boolean nymSelectable(String exact) {
-        return nymAvailable && NymDestinationPolicy.permitsExplicitVisit(exact);
+        return nymRefusal == 0 && NymDestinationPolicy.permitsExplicitVisit(exact);
     }
 
     static boolean isOrdinary(String exact) {
@@ -189,7 +192,7 @@ final class HomeRoutePicker implements TextWatcher {
             caption.setSpan(new RelativeSizeSpan(0.82f), label.length() + 1, caption.length(), 0);
             visit.setText(caption);
         }
-        visit.setEnabled(!invalid && !(web && route == R.id.visit_route_nym && (!nymValid || !nymAvailable)));
+        visit.setEnabled(!invalid && !(web && route == R.id.visit_route_nym && (!nymValid || nymRefusal != 0)));
         visitGroup.setEnabled(!invalid);
         toggle.setVisibility(web ? View.VISIBLE : View.GONE);
         // On wide Home the caption is centred in the whole action, including the separate route target.
@@ -201,10 +204,11 @@ final class HomeRoutePicker implements TextWatcher {
         chooser.setVisibility(web && expanded ? View.VISIBLE : View.GONE);
         toggle.setText(expanded ? "▴" : "▾");
         toggle.setStateDescription(home.getString(expanded ? R.string.home_visit_routes_expanded : R.string.home_visit_routes_collapsed));
-        radios.findViewById(R.id.visit_route_nym).setEnabled(nymValid && nymAvailable);
+        radios.findViewById(R.id.visit_route_nym).setEnabled(nymValid && nymRefusal == 0);
         radios.check(route);
-        nymReason.setVisibility(nymValid && nymAvailable ? View.GONE : View.VISIBLE);
-        nymReason.setText(nymValid ? R.string.home_visit_nym_unavailable : R.string.nym_destination_unavailable);
+        nymReason.setVisibility(nymValid && nymRefusal == 0 ? View.GONE : View.VISIBLE);
+        final int reason = nymValid ? nymRefusal : R.string.nym_destination_unavailable;
+        if (reason != 0) nymReason.setText(reason);
         addressError.setVisibility(invalid ? View.VISIBLE : View.GONE);
         if (invalid) addressError.setText(BookmarkUrlValidator.isValid(exact)
                 ? R.string.home_visit_unsupported : R.string.error_add_not_valid_url);

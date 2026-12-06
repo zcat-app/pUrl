@@ -6,6 +6,5 @@
     <string name="home_visit_via_tor">Via Tor</string>
     <string name="home_visit_via_nym">Via Nym</string>
     <string name="home_visit_via_i2p">Via I2P</string>
-    <string name="home_visit_nym_unavailable">Nym is unavailable on this device.</string>
     <string name="home_visit_unsupported">This address is unsupported.</string>
 </resources>

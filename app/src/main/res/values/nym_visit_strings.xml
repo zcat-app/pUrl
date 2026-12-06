@@ -11,6 +11,12 @@
     <string name="nym_requester_unavailable">Nym unavailable. A verified public requester is required.</string>
     <string name="nym_destination_unavailable">Nym requires an HTTPS address on port 443 with a public hostname.</string>
     <string name="nym_start_unavailable">Nym unavailable for this visit.</string>
+    <string name="nym_platform_unqualified">This Android configuration has not been verified for Nym.</string>
+    <string name="nym_worker_missing">This build does not include the Nym component needed on this device.</string>
+    <string name="nym_provider_missing">Android WebView is unavailable. Check that it is installed and enabled.</string>
+    <string name="nym_provider_excluded">This Android WebView build is incompatible with Nym. Check for an update.</string>
+    <string name="nym_provider_proxy_unsupported">This Android WebView cannot route pages through Nym. Check for an update.</string>
+    <string name="nym_provider_probe_inconclusive">Could not check whether Android WebView supports Nym. Reopen this preview to try again.</string>
     <string name="nym_not_started">Nym is off for this visit.</string>
     <string name="nym_preparing_viewer">Nym · Preparing viewer…</string>
     <string name="nym_starting">Starting Nym…</string>

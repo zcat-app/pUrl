@@ -1660,11 +1660,11 @@ public class WebActivity extends WebViewExportActivity {
             }
         }
         syncScene();
-        final boolean showCancel = state == ViewerPageState.Outcome.LOADING || explicitRouteWait
-                || initialNavigationPending || routeRecovery != null;
-        findViewById(R.id.viewer_cancel_loading).setVisibility(showCancel
-                && (!isNymViewer() || viewerProviderAvailable())
-                && (!isI2pViewer() || state == ViewerPageState.Outcome.LOADING) ? VISIBLE : GONE);
+        final boolean loading = state == ViewerPageState.Outcome.LOADING;
+        final boolean showCancel = isNymViewer() ? viewerProviderAvailable() && loading
+                : isI2pViewer() ? loading
+                : loading || explicitRouteWait || initialNavigationPending || routeRecovery != null;
+        findViewById(R.id.viewer_cancel_loading).setVisibility(showCancel ? VISIBLE : GONE);
     }
 
     private void cancelViewerLoad() {

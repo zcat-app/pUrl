@@ -8,23 +8,23 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static crypto.crab.app.purl.nym.NymReleaseAdmission.Result.*;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class NymReleaseAdmissionTest {
     @Test public void requiresCoveredPlatformAndPackagedReleaseWorker() {
         final var observed = new NymReleaseAdmission.Platform(34, "aarch64", true, 4096L);
         final var release = NymReleaseAdmission.BASIC_RELEASE;
-        assertTrue(release.covers(observed, 0, true));
-        assertFalse(release.covers(observed, ApplicationInfo.FLAG_DEBUGGABLE, true));
-        assertFalse(release.covers(observed, 0, false));
-        assertFalse(release.covers(new NymReleaseAdmission.Platform(34, "aarch64", false, 4096L), 0, true));
-        assertFalse(release.covers(new NymReleaseAdmission.Platform(34, "x86_64", true, 4096L), 0, true));
-        assertFalse(release.covers(new NymReleaseAdmission.Platform(30, "aarch64", true, 4096L), 0, true));
-        assertFalse(release.covers(new NymReleaseAdmission.Platform(36, "aarch64", true, 4096L), 0, true));
-        assertFalse(release.covers(new NymReleaseAdmission.Platform(34, "aarch64", true, 16384L), 0, true));
-        assertFalse(release.covers(new NymReleaseAdmission.Platform(34, "aarch64", true, -1), 0, true));
+        assertEquals(AVAILABLE, release.platformResult(observed, 0, true));
+        assertEquals(PLATFORM_UNQUALIFIED, release.platformResult(observed, ApplicationInfo.FLAG_DEBUGGABLE, true));
+        assertEquals(WORKER_MISSING, release.platformResult(observed, 0, false));
+        assertEquals(PLATFORM_UNQUALIFIED, release.platformResult(new NymReleaseAdmission.Platform(34, "aarch64", false, 4096L), 0, true));
+        assertEquals(PLATFORM_UNQUALIFIED, release.platformResult(new NymReleaseAdmission.Platform(34, "x86_64", true, 4096L), 0, true));
+        assertEquals(PLATFORM_UNQUALIFIED, release.platformResult(new NymReleaseAdmission.Platform(30, "aarch64", true, 4096L), 0, true));
+        assertEquals(PLATFORM_UNQUALIFIED, release.platformResult(new NymReleaseAdmission.Platform(36, "aarch64", true, 4096L), 0, true));
+        assertEquals(PLATFORM_UNQUALIFIED, release.platformResult(new NymReleaseAdmission.Platform(34, "aarch64", true, 16384L), 0, true));
+        assertEquals(PLATFORM_UNQUALIFIED, release.platformResult(new NymReleaseAdmission.Platform(34, "aarch64", true, -1), 0, true));
     }
 
     @Test public void excludesKnownIncompatibleBuildEvenWhenProxyWouldPass() {
@@ -33,16 +33,16 @@ public class NymReleaseAdmissionTest {
                 Set.of(new NymReleaseAdmission.ProviderBuild("fixture.webview", 101)));
         final var installed = new AtomicReference<>(new NymReleaseAdmission.Provider("fixture.webview", 100, 1));
         final var checks = new AtomicInteger();
-        final var proxy = new NymReleaseAdmission.ProxySupport(() -> release.eligibleProvider(installed.get()), () -> {
+        final var proxy = new NymReleaseAdmission.ProxySupport(installed::get, release::excludes, () -> {
             checks.incrementAndGet();
             return true;
         });
-        assertTrue(release.covers(platform, 0, true));
+        assertEquals(AVAILABLE, release.platformResult(platform, 0, true));
         assertTrue(proxy.canOffer());
         assertTrue(proxy.permits());
         installed.set(new NymReleaseAdmission.Provider("fixture.webview", 101, 2));
-        assertFalse(proxy.canOffer());
-        assertFalse(proxy.permits());
+        assertEquals(PROVIDER_EXCLUDED, proxy.offerResult());
+        assertEquals(PROVIDER_EXCLUDED, proxy.probeResult());
         assertEquals(1, checks.get());
 
         installed.set(new NymReleaseAdmission.Provider("fixture.webview", 102, 3));
@@ -91,12 +91,12 @@ public class NymReleaseAdmissionTest {
         });
         assertTrue(proxy.permits());
         installed.set(new NymReleaseAdmission.Provider("fixture.webview", 101, 2));
-        assertFalse(proxy.permits());
-        assertFalse(proxy.permits());
-        assertFalse(proxy.canOffer());
+        assertEquals(PROXY_UNSUPPORTED, proxy.probeResult());
+        assertEquals(PROXY_UNSUPPORTED, proxy.probeResult());
+        assertEquals(PROXY_UNSUPPORTED, proxy.offerResult());
         installed.set(null);
-        assertFalse(proxy.canOffer());
-        assertFalse(proxy.permits());
+        assertEquals(PROVIDER_MISSING, proxy.offerResult());
+        assertEquals(PROVIDER_MISSING, proxy.probeResult());
         assertEquals(2, checks.get());
         installed.set(new NymReleaseAdmission.Provider("fixture.webview", 100, 1));
         assertTrue(proxy.permits());
@@ -113,9 +113,9 @@ public class NymReleaseAdmissionTest {
             }
             return false;
         });
-        assertFalse(proxy.permits());
-        assertFalse(proxy.permits());
-        assertFalse(proxy.permits());
+        assertEquals(PROBE_INCONCLUSIVE, proxy.probeResult());
+        assertEquals(PROXY_UNSUPPORTED, proxy.probeResult());
+        assertEquals(PROXY_UNSUPPORTED, proxy.probeResult());
         assertEquals(2, checks.get());
     }
 
@@ -126,7 +126,7 @@ public class NymReleaseAdmissionTest {
             if (checks.incrementAndGet() == 1) throw new IllegalStateException("Provider startup interrupted");
             return true;
         });
-        assertFalse(proxy.permits());
+        assertEquals(PROBE_INCONCLUSIVE, proxy.probeResult());
         assertTrue(proxy.permits());
         assertTrue(proxy.permits());
         assertEquals(2, checks.get());

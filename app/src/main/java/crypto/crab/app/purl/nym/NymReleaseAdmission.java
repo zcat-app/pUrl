@@ -8,28 +8,49 @@ import android.system.Os;
 import android.system.OsConstants;
 import android.webkit.WebView;
 
+import androidx.annotation.StringRes;
 import androidx.webkit.WebViewFeature;
 
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
+import crypto.crab.app.purl.R;
 import dalvik.system.BaseDexClassLoader;
 
 /** Release evidence is separate from the public requester and resolver qualification. */
 final class NymReleaseAdmission {
+    enum Result {
+        AVAILABLE(0),
+        PLATFORM_UNQUALIFIED(R.string.nym_platform_unqualified),
+        WORKER_MISSING(R.string.nym_worker_missing),
+        PROVIDER_MISSING(R.string.nym_provider_missing),
+        PROVIDER_EXCLUDED(R.string.nym_provider_excluded),
+        PROXY_UNSUPPORTED(R.string.nym_provider_proxy_unsupported),
+        PROBE_INCONCLUSIVE(R.string.nym_provider_probe_inconclusive);
+
+        @StringRes final int message;
+
+        Result(@StringRes int message) {
+            this.message = message;
+        }
+    }
+
     record Platform(int androidApi, String architecture, boolean is64Bit, long pageSize) { }
     record Provider(String packageName, long version, long lastUpdateTime) { }
     record ProviderBuild(String packageName, long version) { }
 
     record ReleaseEvidence(Set<Platform> platforms, Set<ProviderBuild> excludedProviders) {
-        boolean covers(Platform platform, int appFlags, boolean nativeWorkerPresent) {
-            return (appFlags & ApplicationInfo.FLAG_DEBUGGABLE) == 0
-                    && nativeWorkerPresent && platforms.contains(platform);
+        Result platformResult(Platform platform, int appFlags, boolean nativeWorkerPresent) {
+            if ((appFlags & ApplicationInfo.FLAG_DEBUGGABLE) != 0 || !platforms.contains(platform)) {
+                return Result.PLATFORM_UNQUALIFIED;
+            }
+            return nativeWorkerPresent ? Result.AVAILABLE : Result.WORKER_MISSING;
         }
 
-        Provider eligibleProvider(Provider provider) {
-            return provider != null && !excludedProviders.contains(buildOf(provider)) ? provider : null;
+        boolean excludes(Provider provider) {
+            return excludedProviders.contains(buildOf(provider));
         }
     }
 
@@ -37,8 +58,8 @@ final class NymReleaseAdmission {
     static final ReleaseEvidence BASIC_RELEASE = new ReleaseEvidence(
             Set.of(new Platform(34, "aarch64", true, 4096L)), Set.of());
 
-    private static final ProxySupport WEBVIEW_PROXY = new ProxySupport(NymReleaseAdmission::eligibleProvider,
-            () -> WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE));
+    private static final ProxySupport WEBVIEW_PROXY = new ProxySupport(NymReleaseAdmission::observedProvider,
+            BASIC_RELEASE::excludes, () -> WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE));
 
     // Optional native paths require evidence beyond the provider's proxy API.
     private static final ProviderBuild VERIFIED_GOOGLE_WEBVIEW =
@@ -50,12 +71,22 @@ final class NymReleaseAdmission {
 
     /** Inspect package metadata without initializing WebView in Home or Settings. */
     static boolean canOffer(Context context) {
-        return qualifiedPlatform(context) && WEBVIEW_PROXY.canOffer();
+        return offerResult(context) == Result.AVAILABLE;
+    }
+
+    static Result offerResult(Context context) {
+        final var platform = platformResult(context);
+        return platform == Result.AVAILABLE ? WEBVIEW_PROXY.offerResult() : platform;
     }
 
     /** Called after viewer startup. Proxy support grants no network or renderer lease. */
     static boolean permits(Context context) {
-        return qualifiedPlatform(context) && WEBVIEW_PROXY.permits();
+        return startResult(context) == Result.AVAILABLE;
+    }
+
+    static Result startResult(Context context) {
+        final var platform = platformResult(context);
+        return platform == Result.AVAILABLE ? WEBVIEW_PROXY.probeResult() : platform;
     }
 
     static boolean permitsNativeForms(Context context) {
@@ -67,29 +98,25 @@ final class NymReleaseAdmission {
     }
 
     private static boolean permitsCapability(Context context, Set<ProviderBuild> verified) {
-        if (!qualifiedPlatform(context)) return false;
-        final var provider = eligibleProvider();
-        return provider != null && verified.contains(buildOf(provider));
+        if (platformResult(context) != Result.AVAILABLE) return false;
+        final var provider = observedProvider();
+        return provider != null && !BASIC_RELEASE.excludes(provider) && verified.contains(buildOf(provider));
     }
 
-    private static boolean qualifiedPlatform(Context context) {
+    private static Result platformResult(Context context) {
         try {
             final var platform = new Platform(Build.VERSION.SDK_INT, Os.uname().machine, Process.is64Bit(),
                     Os.sysconf(OsConstants._SC_PAGESIZE));
             final boolean nativeWorkerPresent = context.getClassLoader() instanceof BaseDexClassLoader loader
                     && loader.findLibrary("purl_nym_native") != null;
-            return BASIC_RELEASE.covers(platform, context.getApplicationInfo().flags, nativeWorkerPresent);
+            return BASIC_RELEASE.platformResult(platform, context.getApplicationInfo().flags, nativeWorkerPresent);
         } catch (RuntimeException | LinkageError unavailable) {
-            return false;
+            return Result.PLATFORM_UNQUALIFIED;
         }
     }
 
     private static ProviderBuild buildOf(Provider provider) {
         return new ProviderBuild(provider.packageName(), provider.version());
-    }
-
-    private static Provider eligibleProvider() {
-        return BASIC_RELEASE.eligibleProvider(observedProvider());
     }
 
     private static Provider observedProvider() {
@@ -105,35 +132,51 @@ final class NymReleaseAdmission {
     /** Process-local observation. A missing or replaced provider cannot inherit the last result. */
     static final class ProxySupport {
         private final Supplier<Provider> observe;
+        private final Predicate<Provider> excludes;
         private final BooleanSupplier check;
         private Provider checkedProvider;
-        private boolean supported;
+        private Result checkedResult;
 
-        ProxySupport(Supplier<Provider> observe, BooleanSupplier check) {
+        ProxySupport(Supplier<Provider> observe, Predicate<Provider> excludes, BooleanSupplier check) {
             this.observe = observe;
+            this.excludes = excludes;
             this.check = check;
         }
 
-        synchronized boolean canOffer() {
-            final var current = observe.get();
-            if (current == null || !current.equals(checkedProvider)) checkedProvider = null;
-            return current != null && (checkedProvider == null || supported);
+        ProxySupport(Supplier<Provider> observe, BooleanSupplier check) {
+            this(observe, provider -> false, check);
         }
 
-        synchronized boolean permits() {
+        boolean canOffer() { return offerResult() == Result.AVAILABLE; }
+        boolean permits() { return probeResult() == Result.AVAILABLE; }
+
+        synchronized Result offerResult() {
             final var current = observe.get();
-            if (current != null && current.equals(checkedProvider)) return supported;
+            if (current != null && current.equals(checkedProvider)) return checkedResult;
             checkedProvider = null;
-            if (current == null) return false;
+            return providerResult(current);
+        }
+
+        synchronized Result probeResult() {
+            final var current = observe.get();
+            if (current != null && current.equals(checkedProvider)) return checkedResult;
+            checkedProvider = null;
+            final var eligibility = providerResult(current);
+            if (eligibility != Result.AVAILABLE) return eligibility;
             try {
-                final boolean result = check.getAsBoolean();
-                if (!current.equals(observe.get())) return false;
-                supported = result;
+                final var result = check.getAsBoolean() ? Result.AVAILABLE : Result.PROXY_UNSUPPORTED;
+                if (!current.equals(observe.get())) return Result.PROBE_INCONCLUSIVE;
                 checkedProvider = current;
+                checkedResult = result;
                 return result;
             } catch (RuntimeException | LinkageError unavailable) {
-                return false;
+                return Result.PROBE_INCONCLUSIVE;
             }
+        }
+
+        private Result providerResult(Provider provider) {
+            if (provider == null) return Result.PROVIDER_MISSING;
+            return excludes.test(provider) ? Result.PROVIDER_EXCLUDED : Result.AVAILABLE;
         }
     }
 }

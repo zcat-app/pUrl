@@ -10,6 +10,12 @@
     <string name="nym_requester_unavailable">Nym není dostupný. Je potřeba ověřený veřejný výstupní uzel.</string>
     <string name="nym_destination_unavailable">Nym vyžaduje adresu HTTPS na portu 443 s veřejným názvem hostitele.</string>
     <string name="nym_start_unavailable">Nym pro tuto návštěvu není dostupný.</string>
+    <string name="nym_platform_unqualified">Tato konfigurace Androidu nebyla ověřena pro Nym.</string>
+    <string name="nym_worker_missing">Tato verze aplikace neobsahuje součást Nym potřebnou pro toto zařízení.</string>
+    <string name="nym_provider_missing">Android WebView není dostupné. Zkontrolujte, zda je nainstalované a povolené.</string>
+    <string name="nym_provider_excluded">Tato verze Android WebView není kompatibilní s Nym. Zkontrolujte aktualizace.</string>
+    <string name="nym_provider_proxy_unsupported">Tato verze Android WebView nedokáže směrovat stránky přes Nym. Zkontrolujte aktualizace.</string>
+    <string name="nym_provider_probe_inconclusive">Nepodařilo se ověřit, zda Android WebView podporuje Nym. Zkuste náhled znovu otevřít.</string>
     <string name="nym_not_started">Nym je pro tuto návštěvu vypnutý.</string>
     <string name="nym_starting">Spouštění Nym…</string>
     <string name="nym_preparing_viewer">Nym · Příprava prohlížeče…</string>

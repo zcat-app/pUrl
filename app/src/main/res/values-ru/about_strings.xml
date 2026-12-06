@@ -12,14 +12,7 @@
     <string name="about_credits_body">Tor работает через библиотеки tor-android и jtorctl проекта Guardian Project. Маршрутизатор I2P, передача файлов Magic Wormhole (изменённый wormhole-william), Realm, libjpeg-turbo, OkHttp, Bouncy Castle, jsoup и Apache James mime4j используются на условиях их собственных лицензий.</string>
     <string name="about_title">О приложении</string>
     <string name="about_user_guide">Руководство</string>
-    <string name="about_notices_title">Лицензионные уведомления</string>
-    <string name="about_notices_detail">Избранные файлы лицензий</string>
-    <string name="about_notices_intro">Избранные тексты лицензий, включённые в pURL. Список неполный.</string>
-    <string name="about_notice_expanded">Развёрнуто</string>
-    <string name="about_notice_collapsed">Свёрнуто</string>
-    <string name="about_notice_action_expand">Развернуть</string>
-    <string name="about_notice_action_collapse">Свернуть</string>
-    <string name="about_notice_unavailable">Не удалось прочитать это уведомление.</string>
-    <string name="about_notices_none">Выбранные тексты лицензий недоступны.</string>
-    <string name="about_notices_action">Лицензии</string>
+    <string name="about_notices_title">Лицензии и благодарности</string>
+    <string name="about_notices_detail">Смотреть на GitHub</string>
+    <string name="about_notices_action">Лицензии на GitHub</string>
 </resources>

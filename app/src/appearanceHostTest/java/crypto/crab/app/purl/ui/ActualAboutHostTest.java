@@ -39,8 +39,6 @@ import java.io.FileOutputStream;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.TreeMap;
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.List;
@@ -474,8 +472,13 @@ public final class ActualAboutHostTest {
                 final Intent viewer = shadow.getNextStartedActivity();
                 assertOfflineFallback(viewer, "https://github.com/zcat-app/pUrl", true);
                 assertEquals("https://github.com/zcat-app/pUrl", viewer.getStringExtra(crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW));
+                assertTrue(licenceAction(screen).performClick());
+                assertOfflineFallback(shadow.getNextStartedActivity(), expectedLicencesUrl(screen), true);
                 tor.setBoolean(screen, false);
                 assertNull(shadow.getNextStartedActivity());
+                if (skin == Appearance.Skin.CLEAR) {
+                    ShadowDialog.getLatestDialog().findViewById(R.id.about_dialog_close).performClick();
+                }
                 screen.findViewById(R.id.back_arrow).performClick();
                 assertTrue(skin + ": back finishes", screen.isFinishing());
             } finally { controller.pause().stop().destroy(); }
@@ -727,14 +730,14 @@ public final class ActualAboutHostTest {
         // The panel is a ScrollView in a window of at most the screen height: measure it as the window does, then at full height.
         layOut(root, w, screenH);
         final View close = dialog.findViewById(R.id.about_dialog_close);
-        final ScrollView scroll = root instanceof ScrollView sv ? sv : dialog.findViewById(R.id.about_notices_scroll);
+        final ScrollView scroll = (ScrollView) root;
         int full = screenH;
         final StringBuilder passes = new StringBuilder();
         boolean settled = false;
         // The window is exactly as tall as the laid-out content; a layout listener (icon placement, hyphenation) can still change it.
         for (int pass = 0; pass < 10 && !settled; pass++) {
             layOut(root, w, full);
-            final int actual = scroll.getChildAt(0).getHeight() + (root == scroll ? 0 : root.getHeight() - scroll.getHeight());
+            final int actual = scroll.getChildAt(0).getHeight();
             passes.append(actual).append(',');
             settled = actual == full;
             full = actual;
@@ -768,240 +771,23 @@ public final class ActualAboutHostTest {
                 dialog.findViewById(R.id.about_dialog_close).performClick();
                 assertFalse(name, dialog.isShowing());
             }
-            // licence notices (Clear: from the credits dialog; Zorro: from its credits panel): the largest bundled text opened
-            soft("licence notices reachable, whole and closable", () -> {
-            final View entry = credits != null ? null : byName(screen, "about_notices");
-            if (credits != null) { credits.performClick(); byName(ShadowDialog.getLatestDialog(), "about_notices").performClick(); } else entry.performClick();
-            final Dialog notices = ShadowDialog.getLatestDialog();
-            assertTrue(name + ": notices dialog", notices.isShowing() && byName(notices, "about_notices_list") != null);
-            soft("FLAG_SECURE on dialog windows", () -> assertSecure(name + " notices", notices));
-            final ViewGroup noticeList = (ViewGroup) byName(notices, "about_notices_list");
-            ViewGroup biggest = null;
-            for (int i = 0; i < noticeList.getChildCount(); i++) {
-                final ViewGroup row = (ViewGroup) noticeList.getChildAt(i);
-                if (((TextView) byName(row, "about_notice_title")).getText().toString().replace(" / ", "/").replace("\u200B", "").equals(name.endsWith("-en-phone") ? "libjpeg-turbo" : "go-runtime/LICENSE")) biggest = row;
+            if (credits == null) {
+                final View entry = screen.findViewById(R.id.about_notices);
+                assertTrue(name + ": Zorro's licence link is visible", shown(entry));
+                assertTrue(name + ": the licence row is a full target", entry.getHeight() >= px(entry, 48) - 1);
             }
-            assertNotNull(name + ": notice listed", biggest);
-            byName(biggest, "about_notice_header").performClick();
-            assertTrue(name + ": notice text opened", byName(biggest, "about_notice_text").getVisibility() == View.VISIBLE);
-            renderDialog("actual-about-dialog-renders", name + "-notices", screen, notices, p);
-            notices.cancel();
-            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-            assertFalse(name + ": cancel closes the notices", notices.isShowing());
-            });
         });
     }
 
-    /** Every file the ordinary merged asset set holds, read through the host AssetManager that packages the real build's assets. */
-    private TreeMap<String, byte[]> bundledAssets() throws Exception {
-        final TreeMap<String, byte[]> files = new TreeMap<>();
-        walkAssets(application.getAssets(), "", files);
-        return files;
-    }
-    private static void walkAssets(android.content.res.AssetManager assets, String dir, TreeMap<String, byte[]> out) throws Exception {
-        final String[] children = assets.list(dir);
-        if (children == null) return;
-        for (String child : children) {
-            final String path = dir.isEmpty() ? child : dir + "/" + child;
-            final String[] below = assets.list(path);
-            if (below != null && below.length > 0) walkAssets(assets, path, out);
-            else try (var in = assets.open(path)) { out.put(path, in.readAllBytes()); }
+    @Test public void noticesAreKeptInTheRepositoryAndOmittedFromMergedAssets() throws Exception {
+        final var assets = application.getAssets();
+        for (String root : new String[]{"licenses", "purl-live-delivery-notices", "third-party/i2p"}) {
+            final String[] children = assets.list(root);
+            assertTrue(root + " is absent from the app assets", children == null || children.length == 0);
         }
-    }
-    /**
-     * Independent rule for what is a licence/notice text among bundled files: its name says so (LICENSE*, LICENCE*, NOTICE*, PATENTS)
-     * or it lives in a folder the build dedicates to notices (the app's licenses folder and the live-delivery module's notices folder, which also ships a component README). Provenance/status notes, inventories, certificates and the public-suffix list are
-     * bundled but are not licence texts. This does not call the production constant.
-     */
-    private static boolean isLicenceText(String path) {
-        final String name = path.substring(path.lastIndexOf('/') + 1).toLowerCase(java.util.Locale.ROOT);
-        if (name.contains("inventory") || name.equals("status.md") || name.endsWith(".crt") || name.endsWith(".list")) return false;
-        return path.startsWith("licenses/") || path.startsWith("purl-live-delivery-notices/") || name.startsWith("license") || name.startsWith("licence") || name.startsWith("notice") || name.equals("patents");
-    }
-    /** The mandatory licence documents the product must expose, named independently of the code and of the merged walk. */
-    private static final String[] MANDATORY_NOTICES = {"licenses/libjpeg-turbo.txt", "purl-live-delivery-notices/NOTICE.txt", "purl-live-delivery-notices/go-runtime/LICENSE",
-            "third-party/i2p/LICENSE-BSD.txt", "third-party/i2p/LICENSE-Bouncycastle.txt"};
-    /** The notice files that really ship: licence texts among the actual bundled assets, bytes cross-checked with their source folders. */
-    private TreeMap<String, byte[]> shippedNotices() throws Exception {
-        final TreeMap<String, byte[]> bundled = bundledAssets();
-        final TreeMap<String, byte[]> files = new TreeMap<>();
-        for (var entry : bundled.entrySet()) if (isLicenceText(entry.getKey())) files.put(entry.getKey(), entry.getValue());
-        for (String required : MANDATORY_NOTICES) assertTrue("the bundled assets contain " + required, files.containsKey(required));
-        for (String excluded : new String[]{"third-party/i2p/STATUS.md", "third-party/i2p/upstream-license-inventory.txt", "PublicSuffixDatabase.list"})
-            assertTrue("the actual build also bundles " + excluded + " (a non-licence file)", bundled.containsKey(excluded) && !files.containsKey(excluded));
-        // the bytes of every displayed file equal the source folder the build merges, so a stale or altered merge would fail here
-        final String[][] sources = {{"licenses/", "src/main/assets/licenses/"}, {"purl-live-delivery-notices/", "../liveDeliveryNative/src/main/assets/purl-live-delivery-notices/"}, {"third-party/i2p/", "../vendor/i2p/notices/third-party/i2p/"}};
-        for (var entry : files.entrySet()) {
-            boolean checked = false;
-            for (String[] source : sources) if (entry.getKey().startsWith(source[0])) {
-                assertArrayEquals(entry.getKey() + " bundled bytes equal the source file", Files.readAllBytes(new File(source[1] + entry.getKey().substring(source[0].length())).toPath()), entry.getValue());
-                checked = true;
-            }
-            assertTrue(entry.getKey() + " has a source folder", checked);
-        }
-        System.out.println("ABOUT-NOTICES bundledAssets=" + bundled.size() + " licenceTexts=" + files.size() + " nonLicence=" + (bundled.size() - files.size()));
-        return files;
-    }
-
-    /** Visible and accessible state of one notice row: chevron, body, spoken state and the single applicable EXPAND/COLLAPSE action. */
-    private void assertNoticeState(String where, AboutActivity screen, ViewGroup list, ViewGroup row, boolean expanded) {
-        final View header = byName(row, "about_notice_header");
-        final View chevron = byName(row, "about_notice_chevron");
-        assertNotNull(where + ": the row has a chevron", chevron);
-        assertEquals(where + ": chevron cue", expanded ? 180f : 0f, chevron.getRotation(), 0.01f);
-        assertEquals(where + ": chevron is decorative", View.IMPORTANT_FOR_ACCESSIBILITY_NO, chevron.getImportantForAccessibility());
-        assertTrue(where + ": the chevron has a drawable", ((ImageView) chevron).getDrawable() != null);
-        assertEquals(where + ": body visibility", expanded ? View.VISIBLE : View.GONE, byName(row, "about_notice_text").getVisibility());
-        final var info = header.createAccessibilityNodeInfo();
-        assertEquals(where + ": spoken state", screen.getString(named(screen, "string", expanded ? "about_notice_expanded" : "about_notice_collapsed")), String.valueOf(info.getStateDescription()));
-        final var actions = new ArrayList<Integer>();
-        for (var action : info.getActionList()) actions.add(action.getId());
-        assertEquals(where + ": EXPAND offered only when collapsed", !expanded, actions.contains(androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_EXPAND));
-        assertEquals(where + ": COLLAPSE offered only when expanded", expanded, actions.contains(androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_COLLAPSE));
-        assertTrue(where + ": the header stays a clickable, focusable node (actions " + actions + ")", header.isClickable() && header.isFocusable() && header.hasOnClickListeners()); // the host node info omits the framework's own click action, so the view itself is checked
-        for (var action : info.getActionList()) if (action.getId() == androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_EXPAND || action.getId() == androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_COLLAPSE)
-            assertEquals(where + ": localized action label", screen.getString(named(screen, "string", expanded ? "about_notice_action_collapse" : "about_notice_action_expand")), String.valueOf(action.getLabel()));
-        if (expanded) for (int i = 0; i < list.getChildCount(); i++) if (list.getChildAt(i) != row)
-            assertEquals(where + ": every other notice is collapsed", View.GONE, byName(list.getChildAt(i), "about_notice_text").getVisibility());
-    }
-    /** WCAG contrast of a text view's colour against the pixel actually painted behind it. */
-    private static void assertReadableOnPanel(String where, Dialog dialog, TextView text, int profile) {
-        final View root = ((ViewGroup) dialog.getWindow().findViewById(android.R.id.content)).getChildAt(0);
-        final float density = text.getResources().getDisplayMetrics().density;
-        final int w = Math.min(Math.round(420 * density), Math.round(PROFILES[profile][0] * density) - Math.round(32 * density)), h = Math.round(PROFILES[profile][1] * density);
-        layOut(root, w, h);
-        final Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        root.draw(new Canvas(bitmap));
-        int left = 0, top = 0;
-        for (View v = text; v != root; v = (View) v.getParent()) { left += v.getLeft(); top += v.getTop(); }
-        final Rect box = new Rect(left, top, left + text.getWidth(), top + text.getHeight());
-        // the panel's own paint in its padding just left of the text, on the text's row (the text view itself is transparent)
-        final int back = bitmap.getPixel(Math.max(0, box.left - 4), Math.min(h - 1, box.top + box.height() / 2));
-        assertEquals(where + ": the sampled panel pixel is opaque (box " + box + ")", 255, android.graphics.Color.alpha(back));
-        final double a = luminance(text.getCurrentTextColor()), b = luminance(back);
-        final double ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-        assertTrue(where + ": text colour " + Integer.toHexString(text.getCurrentTextColor()) + " on panel " + Integer.toHexString(back) + " has contrast " + ratio, ratio >= 4.5);
-        assertTrue(where + ": the state text is shown and not empty", shown(text) && text.getText().length() > 0 && text.getHeight() > 0 && text.getWidth() > 0);
-    }
-    private static double luminance(int color) {
-        double[] c = {android.graphics.Color.red(color) / 255.0, android.graphics.Color.green(color) / 255.0, android.graphics.Color.blue(color) / 255.0};
-        for (int i = 0; i < 3; i++) c[i] = c[i] <= 0.03928 ? c[i] / 12.92 : Math.pow((c[i] + 0.055) / 1.055, 2.4);
-        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-    }
-
-    public static final class UnreadableNotices extends AboutActivity {
-        @Override String readNotice(String path) { return null; }
-    }
-    public static final class NoNotices extends AboutActivity {
-        @Override java.util.List<String> noticeAssets() { return java.util.List.of(); }
-    }
-
-    @Test public void expandedLicenceKeepsClosePinnedAtEveryScrollPosition() throws Exception {
-        for (var skin : Appearance.Skin.values()) for (var mode : MODES) for (String locale : LOCALES)
-            for (int[] profile : new int[][]{{411,891,1},{411,891,2},{891,411,2},{320,480,2}}) {
-                RuntimeEnvironment.setQualifiers(locale+"-w"+profile[0]+"dp-h"+profile[1]+"dp-"+(profile[0]>profile[1]?"land":"port")+"-notnight-xhdpi");
-                RuntimeEnvironment.setFontScale(profile[2]);
-                assertTrue(SharedPreferencesUtils.setAppLanguage(application, locale));
-                assertTrue(SharedPreferencesUtils.updateAppearance(application, old -> Appearance.defaults().select(skin).mode(mode)));
-                final var controller=Robolectric.buildActivity(AboutActivity.class,new Intent(application,AboutActivity.class)).setup();
-                try {
-                    final var screen=controller.get(); openNotices(screen); final Dialog dialog=ShadowDialog.getLatestDialog();
-                    final View decor=dialog.getWindow().getDecorView();
-                    final float density=screen.getResources().getDisplayMetrics().density;
-                    int w=Math.round(Math.min(420,profile[0]-32)*density),h=Math.round((profile[1]-48)*density);
-                    final ScrollView scroll=dialog.findViewById(R.id.about_notices_scroll);
-                    final ViewGroup list=dialog.findViewById(R.id.about_notices_list);
-                    final View close=dialog.findViewById(R.id.about_dialog_close);
-                    assertNotNull(scroll); assertTrue(list.getChildCount()>0);
-                    list.getChildAt(0).findViewById(R.id.about_notice_header).performClick();
-                    for(int pass=0;pass<4;pass++){decor.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.AT_MOST));decor.layout(0,0,w,decor.getMeasuredHeight());org.robolectric.shadows.ShadowLooper.idleMainLooper();}
-                    assertTrue("dialog respects available height",decor.getHeight()<=h);
-                    assertTrue("text retains a scrolling viewport",scroll.getHeight()>=48*density);
-                    int[] fixed=new int[2];close.getLocationOnScreen(fixed);
-                    assertTrue(close.getHeight()>=48*density-1);
-                    final Rect visible=new Rect();assertTrue(close.getGlobalVisibleRect(visible));assertTrue("whole Close target visible before scrolling",visible.height()>=close.getHeight()-1);
-                    int range=Math.max(0,scroll.getChildAt(0).getHeight()-scroll.getHeight());assertTrue("real bundled licence overflows",range>0);
-                    for(int y:new int[]{0,range/2,range}) {scroll.scrollTo(0,y);org.robolectric.shadows.ShadowLooper.idleMainLooper();int[] at=new int[2];close.getLocationOnScreen(at);assertArrayEquals("Close does not scroll with licence",fixed,at);assertTrue(close.getGlobalVisibleRect(visible));assertTrue(visible.height()>=close.getHeight()-1);}
-                    close.performClick();assertFalse(dialog.isShowing());assertNull(Shadows.shadowOf(screen).getNextStartedActivity());
-                } finally {controller.pause().stop().destroy();}
-            }
-    }
-
-    @Test public void licenceNoticesShowExactlyTheBundledFilesAndTellTheTruthWhenUnreadable() throws Exception {
-        final TreeMap<String, byte[]> shipped = shippedNotices();
-        for (String required : MANDATORY_NOTICES) assertTrue(required + " is among the licence texts", shipped.containsKey(required));
-        for (String locale : LOCALES) for (var skin : Appearance.Skin.values()) {
-            assertTrue(SharedPreferencesUtils.setAppLanguage(application, locale));
-            final var selected = Appearance.defaults().select(skin);
-            assertTrue(SharedPreferencesUtils.updateAppearance(application, old -> selected));
-            final var controller = Robolectric.buildActivity(AboutActivity.class, new Intent(application, AboutActivity.class)).setup();
-            try {
-                final AboutActivity screen = controller.get();
-                final String name = skin + "-" + locale;
-                assertEquals(name + ": the screen lists exactly the shipped files", new ArrayList<>(shipped.keySet()), screen.noticeAssets());
-                final View credits = screen.findViewById(R.id.about_credits);
-                if (credits != null) { credits.performClick(); byName(ShadowDialog.getLatestDialog(), "about_notices").performClick(); } else byName(screen, "about_notices").performClick();
-                final Dialog dialog = ShadowDialog.getLatestDialog();
-                final ViewGroup list = (ViewGroup) byName(dialog, "about_notices_list");
-                assertEquals(name, shipped.size(), list.getChildCount());
-                assertEquals(name + ": the intro says the list is not exhaustive", screen.getString(named(screen, "string", "about_notices_intro")), ((TextView) byName(dialog, "about_notices_intro")).getText().toString());
-                int index = 0;
-                for (var entry : shipped.entrySet()) {
-                    final ViewGroup row = (ViewGroup) list.getChildAt(index++);
-                    final View header = byName(row, "about_notice_header");
-                    assertNoticeState(name + " " + entry.getKey(), screen, list, row, false);
-                    header.performClick();
-                    assertNoticeState(name + " " + entry.getKey(), screen, list, row, true);
-                    final TextView body = (TextView) byName(row, "about_notice_text");
-                    assertEquals(name + " " + entry.getKey() + ": read-only text equals the bundled bytes", new String(entry.getValue(), StandardCharsets.UTF_8), body.getText().toString());
-                    for (int other = 0; other < list.getChildCount(); other++)
-                        assertEquals(name + ": one open at a time", other == index - 1 ? View.VISIBLE : View.GONE, byName(list.getChildAt(other), "about_notice_text").getVisibility());
-                }
-                // accessibility actions go through the same owner: EXPAND opens (closing the one open), COLLAPSE closes, a repeat is refused
-                final ViewGroup first = (ViewGroup) list.getChildAt(0), second = (ViewGroup) list.getChildAt(1);
-                final View firstHeader = byName(first, "about_notice_header"), secondHeader = byName(second, "about_notice_header");
-                assertTrue(name + ": EXPAND opens the first", firstHeader.performAccessibilityAction(androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_EXPAND, null));
-                assertNoticeState(name + " expand action", screen, list, first, true);
-                assertFalse(name + ": a repeated EXPAND changes nothing", firstHeader.performAccessibilityAction(androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_EXPAND, null));
-                assertTrue(name + ": EXPAND on another opens it", secondHeader.performAccessibilityAction(androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_EXPAND, null));
-                assertNoticeState(name + " second expanded", screen, list, second, true);
-                assertNoticeState(name + " first collapsed by the second", screen, list, first, false);
-                assertTrue(name + ": COLLAPSE closes it", secondHeader.performAccessibilityAction(androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_COLLAPSE, null));
-                assertNoticeState(name + " second collapsed", screen, list, second, false);
-                assertNull(name + ": viewing a notice starts nothing", Shadows.shadowOf(screen).getNextStartedActivity());
-            } finally { controller.pause().stop().destroy(); }
-        }
-        for (var skin : Appearance.Skin.values()) for (var mode : MODES) for (String locale : LOCALES) {
-            assertTrue(SharedPreferencesUtils.setAppLanguage(application, locale));
-            final var selected = Appearance.defaults().select(skin).mode(mode);
-            assertTrue(SharedPreferencesUtils.updateAppearance(application, old -> selected));
-            final String name = skin + "-" + mode + "-" + locale;
-            final var unreadable = Robolectric.buildActivity(UnreadableNotices.class, new Intent(application, UnreadableNotices.class)).setup();
-            try {
-                final var screen = unreadable.get();
-                openNotices(screen);
-                final Dialog dialog = ShadowDialog.getLatestDialog();
-                final ViewGroup list = (ViewGroup) byName(dialog, "about_notices_list");
-                final ViewGroup first = (ViewGroup) list.getChildAt(0);
-                byName(first, "about_notice_header").performClick();
-                final TextView body = (TextView) byName(first, "about_notice_text");
-                assertEquals(name, screen.getString(named(screen, "string", "about_notice_unavailable")), body.getText().toString());
-                assertNoticeState(name + " unreadable", screen, list, first, true);
-                assertReadableOnPanel(name + " unreadable notice", dialog, body, 0);
-            } finally { unreadable.pause().stop().destroy(); }
-            final var empty = Robolectric.buildActivity(NoNotices.class, new Intent(application, NoNotices.class)).setup();
-            try {
-                final var screen = empty.get();
-                openNotices(screen);
-                final Dialog dialog = ShadowDialog.getLatestDialog();
-                final ViewGroup list = (ViewGroup) byName(dialog, "about_notices_list");
-                assertEquals(name, 1, list.getChildCount());
-                final TextView none = (TextView) list.getChildAt(0);
-                assertEquals(name, screen.getString(named(screen, "string", "about_notices_none")), none.getText().toString());
-                // N-2: the empty state claims only the selected set, never that the build bundles no notices at all
-                assertEquals(name + ": truthful empty wording", EMPTY_NOTICES.get(locale), none.getText().toString());
-                assertReadableOnPanel(name + " empty list", dialog, none, 0);
-            } finally { empty.pause().stop().destroy(); }
+        for (String name : new String[]{"../LICENSE", "../licenses/libjpeg-turbo.txt",
+                "../liveDeliveryNative/notices/NOTICE.txt", "../vendor/i2p/notices/third-party/i2p/LICENSE-BSD.txt"}) {
+            assertTrue(name + " is available from the source distribution", new File(name).isFile());
         }
     }
 
@@ -1013,89 +799,67 @@ public final class ActualAboutHostTest {
         assertEquals(tor, intent.getBooleanExtra(crypto.crab.app.purl.ui.web.ExplicitVisitActivity.WITH_TOR, !tor));
     }
 
-    private static final java.util.Map<String, String> EMPTY_NOTICES = java.util.Map.of(
-            "en", "No selected notices are available.",
-            "es", "No hay avisos seleccionados disponibles.",
-            "cs", "Žádný vybraný licenční text není dostupný.",
-            "ru", "Выбранные тексты лицензий недоступны.");
-
-    /** Clear reaches the notices from its credits dialog, Zorro from its credits panel. */
-    private static void openNotices(AboutActivity screen) {
+    private static View licenceAction(AboutActivity screen) {
         final View credits = screen.findViewById(R.id.about_credits);
-        if (credits != null) { credits.performClick(); byName(ShadowDialog.getLatestDialog(), "about_notices").performClick(); }
-        else byName(screen, "about_notices").performClick();
+        if (credits == null) return screen.findViewById(R.id.about_notices);
+        credits.performClick();
+        return ShadowDialog.getLatestDialog().findViewById(R.id.about_notices);
     }
 
-    @Test public void anOpenCreditsOrNoticesDialogSurvivesRecreationAndStaysClosedWhenClosed() throws Exception {
+    private static String expectedLicencesUrl(AboutActivity screen) {
+        final String version = screen.installedVersionName();
+        return "https://github.com/zcat-app/pUrl/blob/"
+                + (version == null || version.isBlank() ? "main" : "purl-v" + android.net.Uri.encode(version))
+                + "/docs/licensing.md";
+    }
+
+    @Test public void theLicenceLinkIsExplicitAndNeverReplaysOnRecreation() throws Exception {
         for (var skin : Appearance.Skin.values()) {
-            final var selected = Appearance.defaults().select(skin);
-            assertTrue(SharedPreferencesUtils.updateAppearance(application, old -> selected));
+            assertTrue(SharedPreferencesUtils.updateAppearance(application, old -> Appearance.defaults().select(skin)));
             final var controller = Robolectric.buildActivity(AboutActivity.class, new Intent(application, AboutActivity.class)).setup();
             try {
-                final boolean clear = controller.get().findViewById(R.id.about_credits) != null;
-                if (clear) {
-                    controller.get().findViewById(R.id.about_credits).performClick();
-                    final Dialog before = ShadowDialog.getLatestDialog();
-                    assertTrue(before.isShowing());
-                    controller.recreate();
-                    final Dialog after = ShadowDialog.getLatestDialog();
-                    assertNotSame(before, after);
-                    assertTrue(skin + ": the credits dialog is back after recreation", after.isShowing() && after.findViewById(R.id.about_credits_body) != null);
-                    soft("FLAG_SECURE on dialog windows", () -> assertSecure(skin + " restored credits", after));
-                    assertNull(skin + ": recreation starts no visit", Shadows.shadowOf(controller.get()).getNextStartedActivity());
-                    after.findViewById(R.id.about_dialog_close).performClick();
-                    controller.recreate();
-                    final Dialog closed = ShadowDialog.getLatestDialog();
-                    assertFalse(skin + ": closed credits stay closed", closed != null && closed.isShowing() && closed.findViewById(R.id.about_credits_body) != null);
-                    assertNull(skin + ": closed state starts no visit", Shadows.shadowOf(controller.get()).getNextStartedActivity());
-                    controller.get().findViewById(R.id.about_credits).performClick();
-                    byName(ShadowDialog.getLatestDialog(), "about_notices").performClick();
-                } else byName(controller.get(), "about_notices").performClick();
-                final Dialog notices = ShadowDialog.getLatestDialog();
-                assertTrue(notices.isShowing());
-                byName((ViewGroup) ((ViewGroup) byName(notices, "about_notices_list")).getChildAt(0), "about_notice_header").performClick();
+                final var screen = controller.get();
+                assertTrue(licenceAction(screen).performClick());
+                assertOfflineFallback(Shadows.shadowOf(screen).getNextStartedActivity(), expectedLicencesUrl(screen), false);
                 controller.recreate();
-                final Dialog restored = ShadowDialog.getLatestDialog();
-                assertNotSame(notices, restored);
-                assertTrue(skin + ": the notices dialog is back", restored.isShowing() && byName(restored, "about_notices_list") != null);
-                final ViewGroup restoredList = (ViewGroup) byName(restored, "about_notices_list");
-                for (int i = 0; i < restoredList.getChildCount(); i++)
-                    assertNoticeState(skin + ": restored notice " + i + " comes back collapsed", controller.get(), restoredList, (ViewGroup) restoredList.getChildAt(i), false);
-                soft("FLAG_SECURE on dialog windows", () -> assertSecure(skin + " restored notices", restored));
-                assertNull(skin + ": nothing started by restoring", Shadows.shadowOf(controller.get()).getNextStartedActivity());
-                restored.findViewById(R.id.about_dialog_close).performClick();
-                controller.recreate();
-                final Dialog gone = ShadowDialog.getLatestDialog();
-                assertFalse(skin + ": closed notices stay closed", gone != null && gone.isShowing() && byName(gone, "about_notices_list") != null);
+                final var restored = controller.get();
+                assertNull(skin + ": recreation starts no visit", Shadows.shadowOf(restored).getNextStartedActivity());
+                if (skin == Appearance.Skin.CLEAR) {
+                    final Dialog credits = ShadowDialog.getLatestDialog();
+                    assertTrue("Credits is restored", credits.isShowing());
+                    assertNotNull(credits.findViewById(R.id.about_credits_body));
+                    assertSecure("restored Credits", credits);
+                    credits.findViewById(R.id.about_dialog_close).performClick();
+                    controller.recreate();
+                    assertFalse("Closed credits stay closed", ShadowDialog.getLatestDialog().isShowing());
+                }
             } finally { controller.pause().stop().destroy(); }
         }
     }
 
     @Test public void openDialogsRemainReadableAcrossNarrowWideAndShortRecreation() throws Exception {
         final File dir=new File("build/actual-about-resize-renders"); assertTrue(dir.isDirectory()||dir.mkdirs());
-        for(Appearance.Skin skin:Appearance.Skin.values()) for(int font:new int[]{1,2}) for(String kind:new String[]{"notices","credits"}) {
-            if(kind.equals("credits")&&skin==Appearance.Skin.ZORRO) continue; // credits are inline in E
+        for(int font:new int[]{1,2}) {
+            final Appearance.Skin skin = Appearance.Skin.CLEAR;
             assertTrue(SharedPreferencesUtils.setAppLanguage(application,"ru"));
             RuntimeEnvironment.setQualifiers("ru-w320dp-h480dp-port-notnight-xhdpi");RuntimeEnvironment.setFontScale(font);
             assertTrue(SharedPreferencesUtils.updateAppearance(application,old->Appearance.defaults().select(skin).mode(Appearance.Mode.LIGHT)));
             var controller=Robolectric.buildActivity(AboutActivity.class,new Intent(application,AboutActivity.class)).setup();
             try {
-                if(kind.equals("notices")) openNotices(controller.get());
-                else controller.get().findViewById(R.id.about_credits).performClick();
+                controller.get().findViewById(R.id.about_credits).performClick();
                 for(int[] size:new int[][]{{600,800},{900,600},{800,360},{320,480}}) {
                     final Dialog before=ShadowDialog.getLatestDialog();assertTrue(before.isShowing());
                     RuntimeEnvironment.setQualifiers("ru-w"+size[0]+"dp-h"+size[1]+"dp-"+(size[0]>size[1]?"land":"port")+"-notnight-xhdpi");RuntimeEnvironment.setFontScale(font);
                     controller.recreate();final AboutActivity screen=controller.get();
                     final Dialog dialog=ShadowDialog.getLatestDialog();
-                    final String tag=skin+"-"+kind+"-"+size[0]+"x"+size[1]+"-font"+font*100;
+                    final String tag=skin+"-credits-"+size[0]+"x"+size[1]+"-font"+font*100;
                     assertNotSame(tag+": restored dialog",before,dialog);assertTrue(tag,dialog.isShowing());
                     assertNull(tag+": no action replay",Shadows.shadowOf(screen).getNextStartedActivity());
-                    final int contentId=kind.equals("credits")?R.id.about_credits_body:named(screen,"id","about_notices_list");
-                    assertNotNull(tag+": same content",dialog.findViewById(contentId));
+                    assertNotNull(tag+": same content",dialog.findViewById(R.id.about_credits_body));
                     final float density=screen.getResources().getDisplayMetrics().density;
                     final int w=Math.min(Math.round(420*density),Math.round((size[0]-32)*density)),h=Math.round(size[1]*density);
                     final View panel=((ViewGroup)dialog.getWindow().findViewById(android.R.id.content)).getChildAt(0);
-                    final ScrollView root=panel instanceof ScrollView sv?sv:dialog.findViewById(R.id.about_notices_scroll);
+                    final ScrollView root=(ScrollView) panel;
                     // Measure the complete dialog window before reachability; expanding only its child for a diagnostic
                     // full-content PNG changes the ScrollView's measured range and is not a window traversal.
                     final View decor=dialog.getWindow().getDecorView();
@@ -1104,7 +868,7 @@ public final class ActualAboutHostTest {
                         decor.layout(0,0,w,decor.getMeasuredHeight());
                         org.robolectric.shadows.ShadowLooper.idleMainLooper();
                     }
-                    if(kind.equals("credits")) {
+                    {
                         final int wanted=size[0]<=360?android.view.Gravity.CENTER_HORIZONTAL:android.view.Gravity.START;
                         final TextView body=dialog.findViewById(R.id.about_credits_body);
                         assertEquals(tag+": compact alignment",wanted,body.getGravity()&android.view.Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK);
@@ -1131,7 +895,7 @@ public final class ActualAboutHostTest {
                         layOut(root,w,full);int next=Math.max(h,root.getChildAt(0).getHeight());settled=next==full;full=next;
                     }
                     assertTrue(tag+": full content converges",settled);layOut(root,w,full);assertWindow(tag,root,w,full);
-                    if(kind.equals("credits")) draw(new File(dir,tag+"-full.png"),root,w,full,screen);
+                    draw(new File(dir,tag+"-full.png"),root,w,full,screen);
                 }
                 ShadowDialog.getLatestDialog().findViewById(R.id.about_dialog_close).performClick();controller.recreate();
                 assertFalse("closed dialog stays closed",ShadowDialog.getLatestDialog().isShowing());
@@ -1159,9 +923,10 @@ public final class ActualAboutHostTest {
                 assertEquals(tag+": complete action text",action.getText().length(),layout.getLineEnd(layout.getLineCount()-1));
                 for(int line=0;line<layout.getLineCount();line++) assertTrue(tag+": whole line",layout.getLineWidth(line)<=layout.getWidth()+1);
                 assertTrue(tag+": full touch target",action.getHeight()>=Math.round(48*density)-1);
-                action.performClick();assertNotSame(dialog,ShadowDialog.getLatestDialog());
-                assertNotNull(tag+": original notices still open",byName(ShadowDialog.getLatestDialog(),"about_notices_list"));
-                assertNull(tag+": no external action",Shadows.shadowOf(controller.get()).getNextStartedActivity());
+                assertTrue(action.performClick());
+                assertOfflineFallback(Shadows.shadowOf(controller.get()).getNextStartedActivity(), expectedLicencesUrl(controller.get()), false);
+                assertSame(dialog, ShadowDialog.getLatestDialog());
+                assertTrue(tag + ": credits remains available on return", dialog.isShowing());
             } finally {controller.pause().stop().destroy();}
         }
     }

@@ -12,14 +12,7 @@
     <string name="about_credits_body">Tor funciona mediante las bibliotecas tor-android y jtorctl de Guardian Project. El router I2P, la transferencia de archivos Magic Wormhole (un wormhole-william modificado), Realm, libjpeg-turbo, OkHttp, Bouncy Castle, jsoup y Apache James mime4j se usan bajo sus propias licencias.</string>
     <string name="about_title">Acerca de</string>
     <string name="about_user_guide">Guía</string>
-    <string name="about_notices_title">Avisos de licencia</string>
-    <string name="about_notices_detail">Archivos de licencia seleccionados</string>
-    <string name="about_notices_intro">Avisos de licencia seleccionados incluidos en pURL. La lista no está completa.</string>
-    <string name="about_notice_expanded">Expandido</string>
-    <string name="about_notice_collapsed">Contraído</string>
-    <string name="about_notice_action_expand">Expandir</string>
-    <string name="about_notice_action_collapse">Contraer</string>
-    <string name="about_notice_unavailable">No se pudo leer este aviso.</string>
-    <string name="about_notices_none">No hay avisos seleccionados disponibles.</string>
-    <string name="about_notices_action">Licencias</string>
+    <string name="about_notices_title">Licencias y créditos</string>
+    <string name="about_notices_detail">Ver en GitHub</string>
+    <string name="about_notices_action">Licencias en GitHub</string>
 </resources>

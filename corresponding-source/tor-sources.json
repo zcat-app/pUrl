@@ -19,7 +19,7 @@
       "bytes": 4821074,
       "notices": [
         {
-          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/tor-android/LICENSE",
+          "path": "licenses/Tor-Android-0.4.9.18.1/tor-android/LICENSE",
           "bytes": 7331,
           "sha256": "ead918e4ca90496c08cae119d90ddd832753139c89d61d0718e8b48bc97d7802",
           "source_path": "LICENSE"
@@ -38,25 +38,25 @@
       "bytes": 11246356,
       "notices": [
         {
-          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/tor/LICENSE",
+          "path": "licenses/Tor-Android-0.4.9.18.1/tor/LICENSE",
           "bytes": 21086,
           "sha256": "5dc29ea302cc75db6db4a7c88d7b5d4638b4e0f5f1d2e6d21ce71f707470b766",
           "source_path": "LICENSE"
         },
         {
-          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/tor/src/ext/equix/LICENSE",
+          "path": "licenses/Tor-Android-0.4.9.18.1/tor/src/ext/equix/LICENSE",
           "bytes": 7652,
           "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
           "source_path": "src/ext/equix/LICENSE"
         },
         {
-          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/tor/src/ext/equix/hashx/LICENSE",
+          "path": "licenses/Tor-Android-0.4.9.18.1/tor/src/ext/equix/hashx/LICENSE",
           "bytes": 7652,
           "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
           "source_path": "src/ext/equix/hashx/LICENSE"
         },
         {
-          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/tor/src/ext/mulodi/LICENSE.TXT",
+          "path": "licenses/Tor-Android-0.4.9.18.1/tor/src/ext/mulodi/LICENSE.TXT",
           "bytes": 4289,
           "sha256": "415ec2b15961f8b34859a50af386663f552bb62b9fffd69e8eb676c792ea022e",
           "source_path": "src/ext/mulodi/LICENSE.TXT"
@@ -75,19 +75,19 @@
       "bytes": 747434,
       "notices": [
         {
-          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/libevent/LICENSE",
+          "path": "licenses/Tor-Android-0.4.9.18.1/libevent/LICENSE",
           "bytes": 4528,
           "sha256": "ff02effc9b331edcdac387d198691bfa3e575e7d244ad10cb826aa51ef085670",
           "source_path": "LICENSE"
         },
         {
-          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/libevent/cmake/COPYING-CMAKE-SCRIPTS",
+          "path": "licenses/Tor-Android-0.4.9.18.1/libevent/cmake/COPYING-CMAKE-SCRIPTS",
           "bytes": 1326,
           "sha256": "8c33ed647ccfaa4e682ffe56b677f4d5d0dc51e2ccc40038015df784c7be51dd",
           "source_path": "cmake/COPYING-CMAKE-SCRIPTS"
         },
         {
-          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/libevent/cmake/Copyright.txt",
+          "path": "licenses/Tor-Android-0.4.9.18.1/libevent/cmake/Copyright.txt",
           "bytes": 2655,
           "sha256": "c0164fd32c6dd4ae663dc5e830a943880a7bb49fcb18faa257c3cc84d41a878c",
           "source_path": "cmake/Copyright.txt"
@@ -106,13 +106,13 @@
       "bytes": 53524465,
       "notices": [
         {
-          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/openssl/LICENSE.txt",
+          "path": "licenses/Tor-Android-0.4.9.18.1/openssl/LICENSE.txt",
           "bytes": 10175,
           "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
           "source_path": "LICENSE.txt"
         },
         {
-          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/openssl/external/perl/Text-Template-1.56/LICENSE",
+          "path": "licenses/Tor-Android-0.4.9.18.1/openssl/external/perl/Text-Template-1.56/LICENSE",
           "bytes": 18412,
           "sha256": "9837f05336ef3cbacb6a96e1672a0426d81ad01191f214b8d48e22ca62338181",
           "source_path": "external/perl/Text-Template-1.56/LICENSE"
@@ -131,19 +131,19 @@
       "bytes": 1569285,
       "notices": [
         {
-          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/zlib/LICENSE",
+          "path": "licenses/Tor-Android-0.4.9.18.1/zlib/LICENSE",
           "bytes": 1002,
           "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2",
           "source_path": "LICENSE"
         },
         {
-          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/zlib/contrib/dotzlib/LICENSE_1_0.txt",
+          "path": "licenses/Tor-Android-0.4.9.18.1/zlib/contrib/dotzlib/LICENSE_1_0.txt",
           "bytes": 1359,
           "sha256": "36266a8fd073568394cb81cdb2b124f7fdae2c64c1a7ed09db34b4d22efa2951",
           "source_path": "contrib/dotzlib/LICENSE_1_0.txt"
         },
         {
-          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/zlib/contrib/minizip/LICENSE.Info-Zip",
+          "path": "licenses/Tor-Android-0.4.9.18.1/zlib/contrib/minizip/LICENSE.Info-Zip",
           "bytes": 3509,
           "sha256": "fc686023047ce5ce3a18a9b8a777156f0e475929d3de06bac279f3c025d2b2ca",
           "source_path": "contrib/minizip/LICENSE.Info-Zip"
@@ -163,13 +163,13 @@
       "empty_upstream_license_paths": [],
       "notices": [
         {
-          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/zstd/COPYING",
+          "path": "licenses/Tor-Android-0.4.9.18.1/zstd/COPYING",
           "bytes": 18091,
           "sha256": "f9c375a1be4a41f7b70301dd83c91cb89e41567478859b77eef375a52d782505",
           "source_path": "COPYING"
         },
         {
-          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/zstd/LICENSE",
+          "path": "licenses/Tor-Android-0.4.9.18.1/zstd/LICENSE",
           "bytes": 1549,
           "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8",
           "source_path": "LICENSE"
@@ -289,7 +289,7 @@
       "bytes": 23925,
       "notices": [
         {
-          "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/elf-cleaner/COPYING",
+          "path": "licenses/Tor-Android-0.4.9.18.1/elf-cleaner/COPYING",
           "bytes": 35141,
           "sha256": "589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2",
           "source_path": "COPYING"
@@ -318,12 +318,12 @@
       }
     ],
     "attribution": {
-      "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/tor/IPFire-Location-NOTICE.txt",
+      "path": "licenses/Tor-Android-0.4.9.18.1/tor/IPFire-Location-NOTICE.txt",
       "bytes": 658,
       "sha256": "e55ea65a3a3018df3230e1ce2633175652090e0525eac503f66f4c870e405498"
     },
     "license": {
-      "path": "app/src/main/assets/licenses/Tor-Android-0.4.9.18.1/tor/IPFire-Location-LICENSE.txt",
+      "path": "licenses/Tor-Android-0.4.9.18.1/tor/IPFire-Location-LICENSE.txt",
       "bytes": 20138,
       "sha256": "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5",
       "url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode.txt"

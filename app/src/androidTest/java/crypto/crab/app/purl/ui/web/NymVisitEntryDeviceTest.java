@@ -45,7 +45,6 @@ import org.junit.runner.RunWith;
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static androidx.test.espresso.Espresso.onView;
@@ -529,13 +528,22 @@ public final class NymVisitEntryDeviceTest {
                         try {
                             BoundedActivityAction.onActivity(about, activity -> {
                                 assertTrue(activity.findViewById(R.id.about_github).performClick());
-                                if (withTor) {
-                                    assertEquals("About opens exactly one Tor Visit", 1, launches.size());
-                                    assertFixedVisit(context, launches.remove(0), github, true);
+                                assertAboutLinkLaunch(context, launches, github, withTor);
+                                if (skin == Appearance.Skin.CLEAR) {
+                                    assertTrue(activity.findViewById(R.id.about_credits).performClick());
                                 } else {
-                                    assertBrowserLaunch(context, launches, github);
+                                    assertTrue(activity.findViewById(R.id.about_notices).performClick());
                                 }
                             });
+                            if (skin == Appearance.Skin.CLEAR) {
+                                onView(withId(R.id.about_notices)).inRoot(isDialog())
+                                        .perform(androidx.test.espresso.action.ViewActions.scrollTo(), click());
+                            }
+                            BoundedActivityAction.onActivity(about, activity -> assertAboutLinkLaunch(context, launches,
+                                    github + "/blob/purl-v2.0.0/docs/licensing.md", withTor));
+                            if (skin == Appearance.Skin.CLEAR) {
+                                onView(withId(R.id.about_dialog_close)).inRoot(isDialog()).perform(click());
+                            }
                         } finally { instrumentation.removeMonitor(monitor); }
                     }
                     assertEquals("About preserves the saved Tor choice", withTor,
@@ -552,124 +560,54 @@ public final class NymVisitEntryDeviceTest {
     private static void captureAbout(ActivityScenario<AboutActivity> about, Context context, Appearance.Skin skin) {
         final String prefix = skin.name().toLowerCase(Locale.ROOT) + "-about";
         final var scene = new AtomicReference<View>();
-        BoundedActivityAction.onActivity(about, activity -> scene.set(activity.getWindow().getDecorView()));
+        BoundedActivityAction.onActivity(about, activity -> {
+            final String expectedScale = InstrumentationRegistry.getArguments().getString("purlExpectedScale");
+            if (expectedScale != null) {
+                assertEquals(Float.parseFloat(expectedScale),
+                        activity.getResources().getConfiguration().fontScale, 0.001f);
+            }
+            scene.set(activity.getWindow().getDecorView());
+        });
         CleanupPreview.capture(context, prefix, scene.get());
         BoundedActivityAction.onActivity(about, activity -> {
             final View destination = activity.findViewById(R.id.about_github);
-            final var full = new Rect(0, 0, destination.getWidth(), destination.getHeight());
-            destination.requestRectangleOnScreen(new Rect(full), true);
-            final var visible = new Rect();
-            assertTrue("The whole GitHub row is visible below the About header",
-                    !full.isEmpty() && destination.isShown()
-                            && destination.getLocalVisibleRect(visible) && visible.contains(full));
+            showWholeAboutRow(destination);
         });
         CleanupPreview.capture(context, prefix + "-github", scene.get());
         BoundedActivityAction.onActivity(about, activity -> {
-            final View entry = activity.findViewById(skin == Appearance.Skin.ZORRO
-                    ? R.id.about_notices : R.id.about_credits);
-            assertNotNull(entry);
-            assertTrue(entry.performClick());
+            if (skin == Appearance.Skin.ZORRO) showWholeAboutRow(activity.findViewById(R.id.about_notices));
+            else assertTrue(activity.findViewById(R.id.about_credits).performClick());
         });
         if (skin == Appearance.Skin.CLEAR) {
             onView(withId(R.id.about_notices)).inRoot(isDialog())
-                    .perform(androidx.test.espresso.action.ViewActions.scrollTo(), click());
+                    .perform(androidx.test.espresso.action.ViewActions.scrollTo())
+                    .check((view, error) -> {
+                        assertNull(error);
+                        assertTrue(view.isShown() && view.getGlobalVisibleRect(new Rect()));
+                        scene.set(view.getRootView());
+                    });
         }
-        final var noticeDialog = new AtomicReference<View>();
-        onView(withId(R.id.about_dialog_close)).inRoot(isDialog()).check((view, error) -> {
-            assertNull(error);
-            assertTrue(view.isShown() && view.getGlobalVisibleRect(new Rect()));
-            noticeDialog.set(view.getRootView());
-        });
-        CleanupPreview.capture(context, prefix + "-notices-first", noticeDialog.get());
-
-        final var listMatcher = onView(withId(R.id.about_notices_list)).inRoot(isDialog());
-        listMatcher.check((view, error) -> {
-            assertNull(error);
-            final var list = (android.view.ViewGroup) view;
-            final var scroll = (android.widget.ScrollView) noticeDialog.get().findViewById(R.id.about_notices_scroll);
-            assertTrue(list.getChildCount() > 60);
-            scroll.fullScroll(View.FOCUS_DOWN);
-        });
-        CleanupPreview.capture(context, prefix + "-notices-end", noticeDialog.get());
-        for (String file : new String[]{"LICENSE-Wrapper.txt", "Text-Template-1.56/LICENSE"}) {
-            final var targetRow = new AtomicReference<View>();
-            listMatcher.check((view, error) -> {
-                assertNull(error);
-                final var list = (android.view.ViewGroup) view;
-                View target = null;
-                for (int i = 0; i < list.getChildCount(); i++) {
-                    final View row = list.getChildAt(i);
-                    if (row.getTag() instanceof String path && path.endsWith(file)) target = row;
-                }
-                assertNotNull(file, target);
-                final View header = target.findViewById(R.id.about_notice_header);
-                assertTrue(header.performClick());
-                final var body = (TextView) target.findViewById(R.id.about_notice_text);
-                assertTrue(body.getVisibility() == View.VISIBLE && body.length() > 100);
-                targetRow.set(target);
-            });
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-            listMatcher.check((view, error) -> {
-                assertNull(error);
-                final var scroll = (android.widget.ScrollView) noticeDialog.get().findViewById(R.id.about_notices_scroll);
-                final View header = targetRow.get().findViewById(R.id.about_notice_header);
-                final var titleLocation = new int[2];
-                final var viewportLocation = new int[2];
-                header.getLocationOnScreen(titleLocation);
-                scroll.getLocationOnScreen(viewportLocation);
-                scroll.scrollBy(0, titleLocation[1] - viewportLocation[1] - scroll.getPaddingTop());
-            });
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-            final var headingEnd = new AtomicInteger(0);
-            final var headingHeight = new AtomicInteger(0);
-            final String state = prefix + (file.startsWith("LICENSE") ? "-notices-longest" : "-notices-deepest");
-            for (int position = 0; position < 8; position++) {
-                final int precedingEnd = headingEnd.get();
-                listMatcher.check((view, error) -> {
-                    assertNull(error);
-                    final TextView title = targetRow.get().findViewById(R.id.about_notice_title);
-                    final var visible = new Rect();
-                    assertTrue(file + " heading is readable without missing lines", title.getLocalVisibleRect(visible)
-                            && visible.top <= precedingEnd && visible.bottom > precedingEnd);
-                    headingHeight.set(title.getHeight());
-                    headingEnd.set(visible.bottom);
-                    final View close = noticeDialog.get().findViewById(R.id.about_dialog_close);
-                    assertTrue(close.isShown() && close.getGlobalVisibleRect(new Rect()));
-                });
-                CleanupPreview.capture(context, position == 0 ? state : state + "-continuation-" + position, noticeDialog.get());
-                if (headingEnd.get() >= headingHeight.get()) break;
-                listMatcher.check((view, error) -> {
-                    assertNull(error);
-                    final var scroll = (android.widget.ScrollView) noticeDialog.get().findViewById(R.id.about_notices_scroll);
-                    scroll.scrollBy(0, scroll.getHeight() / 2);
-                });
-                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-            }
-            assertEquals(file + " whole heading is reachable", headingHeight.get(), headingEnd.get());
-            listMatcher.check((view, error) -> {
-                assertNull(error);
-                final var scroll = (android.widget.ScrollView) noticeDialog.get().findViewById(R.id.about_notices_scroll);
-                final var body = (TextView) targetRow.get().findViewById(R.id.about_notice_text);
-                final var bodyLocation = new int[2];
-                final var scrollLocation = new int[2];
-                body.getLocationOnScreen(bodyLocation);
-                scroll.getLocationOnScreen(scrollLocation);
-                scroll.scrollBy(0, bodyLocation[1] - scrollLocation[1] - scroll.getPaddingTop());
-            });
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-            listMatcher.check((view, error) -> {
-                assertNull(error);
-                final var body = (TextView) targetRow.get().findViewById(R.id.about_notice_text);
-                final var visible = new Rect();
-                assertTrue(file + " opening licence text is reachable", body.getLocalVisibleRect(visible)
-                        && visible.top == 0 && visible.bottom >= 2 * body.getLineHeight());
-                final View close = noticeDialog.get().findViewById(R.id.about_dialog_close);
-                assertTrue(close.isShown() && close.getGlobalVisibleRect(new Rect()));
-            });
-            CleanupPreview.capture(context, state + "-body", noticeDialog.get());
+        CleanupPreview.capture(context, prefix + "-licences", scene.get());
+        if (skin == Appearance.Skin.CLEAR) {
+            onView(withId(R.id.about_dialog_close)).inRoot(isDialog()).perform(click());
         }
-        onView(withId(R.id.about_dialog_close)).inRoot(isDialog()).perform(click());
+    }
 
+    private static void showWholeAboutRow(View row) {
+        final var full = new Rect(0, 0, row.getWidth(), row.getHeight());
+        row.requestRectangleOnScreen(new Rect(full), true);
+        final var visible = new Rect();
+        assertTrue("The whole row is visible below the About header",
+                !full.isEmpty() && row.isShown() && row.getLocalVisibleRect(visible) && visible.contains(full));
+    }
+
+    private static void assertAboutLinkLaunch(Context context, ArrayList<Intent> launches, String url, boolean withTor) {
+        if (withTor) {
+            assertEquals("About opens exactly one Tor Visit", 1, launches.size());
+            assertFixedVisit(context, launches.remove(0), url, true);
+        } else {
+            assertBrowserLaunch(context, launches, url);
+        }
     }
 
     private static void assertBrowserLaunch(Context context, ArrayList<Intent> launches, String url) {

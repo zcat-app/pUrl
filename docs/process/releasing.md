@@ -14,12 +14,27 @@ Keep the existing pURL tag and asset naming conventions:
 | Tag | `purl-v1.2.0` |
 | Release title | `pURL 1.2.0` |
 | APK | `purl-1.2.0.apk` |
-| Additional public assets | `SHA256SUMS`, `verification.json`, public signing certificate |
+| Additional public assets | `SHA256SUMS`, `verification.json`, public signing certificate, `purl-1.2.0-licences.zip` |
 
 GitHub releases reference repository tags, and automatically generated source archives
 include the tagged standalone tree. The release notes must identify the exact source commit, package, versionCode/versionName,
 certificate SHA-256, APK checksum, validation and unresolved limits.
 [GitHub documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
+
+## Prepare licences and credits
+
+The About link opens [Licences and credits](../licensing.md) for the installed
+version's release tag. Keep the matching notice archive alongside the APK
+and source on the release page, and include it when distributing the APK
+through another download channel. Build the archive from the exact selected
+release commit, for example:
+
+```bash
+git archive --format=zip --output purl-1.2.0-licences.zip purl-v1.2.0 \
+  LICENSE LICENSING.md docs/licensing.md licenses liveDeliveryNative/notices vendor/i2p/notices corresponding-source
+```
+
+Include the archive's checksum and link to it next to the APK.
 
 ## Establish the signing identity
 

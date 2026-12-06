@@ -7,31 +7,18 @@ import static crypto.crab.app.purl.utils.RequestUtils.PROJECT_GITHUB_URL;
 import android.app.Dialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
-import androidx.core.view.AccessibilityDelegateCompat;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import com.google.android.material.button.MaterialButton;
-
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.TorActivity;
@@ -42,16 +29,6 @@ public class AboutActivity extends TorActivity {
     private static final String STATE_DIALOG = "about.dialog";
     private static final int DIALOG_NONE = 0;
     private static final int DIALOG_CREDITS = 2;
-    private static final int DIALOG_NOTICES = 3;
-    /**
-     * Selected read-only licence texts shipped as assets: the app's own folder, the live-delivery module's folder and the two licence
-     * texts of the bundled I2P router. Other bundled files (provenance notes, inventories, certificates) are not licence texts.
-     */
-    private static final String[] NOTICE_SOURCES = {"licenses", "purl-live-delivery-notices",
-            "third-party/i2p/LICENSE-BSD.txt", "third-party/i2p/LICENSE-Bouncycastle.txt"};
-    private static final String[] NOTICE_LABEL_ROOTS = {"licenses", "purl-live-delivery-notices", "third-party"};
-    private static final int NOTICE_MAX_BYTES = 256 * 1024;
-    private static final String KEEP_UNHYPHENATED = "about.keepUnhyphenated";
 
     private Dialog dialog;
     private int shownDialog = DIALOG_NONE;
@@ -86,12 +63,11 @@ public class AboutActivity extends TorActivity {
         final View credits = findViewById(R.id.about_credits);
         if (credits != null) credits.setOnClickListener(v -> showCreditsDialog());
         final View notices = findViewById(R.id.about_notices);
-        if (notices != null) notices.setOnClickListener(v -> showNoticesDialog());
+        if (notices != null) notices.setOnClickListener(createOnClickOpenUrl(licencesUrl()));
 
         if (savedInstanceState != null) {
             final int previous = savedInstanceState.getInt(STATE_DIALOG, DIALOG_NONE);
             if (previous == DIALOG_CREDITS && credits != null) showCreditsDialog();
-            else if (previous == DIALOG_NOTICES) showNoticesDialog();
         }
     }
 
@@ -115,6 +91,12 @@ public class AboutActivity extends TorActivity {
         final int firstDot = handle.indexOf('.');
         ((TextView) findViewById(R.id.about_bluesky_detail)).setText(
                 "@" + handle.substring(0, firstDot + 1) + "\u200B" + handle.substring(firstDot + 1));
+    }
+
+    private String licencesUrl() {
+        final String version = installedVersionName();
+        final String ref = version == null || version.isBlank() ? "main" : "purl-v" + Uri.encode(version);
+        return PROJECT_GITHUB_URL + "/blob/" + ref + "/docs/licensing.md";
     }
 
     private String versionText() {
@@ -161,11 +143,11 @@ public class AboutActivity extends TorActivity {
      * Text is hyphenated only where a word cannot fit its line whole: a column wide enough for the longest word wraps between words,
      * and a narrower one (large text, small window) breaks at proper hyphenation points instead of a bare mid-word cut. The decision
      * follows the laid-out width, so it adapts to rotation and font size. Wording and copied text are unchanged; buttons are handled
-     * separately and file names or licence text, tagged {@link #KEEP_UNHYPHENATED}, are never hyphenated.
+     * separately so clickable labels follow the button layout.
      */
     private static void hyphenateWhereAWordCannotFit(final View node) {
         if (node == null) return;
-        if (node instanceof TextView text && !(node instanceof android.widget.Button) && !KEEP_UNHYPHENATED.equals(text.getTag())) {
+        if (node instanceof TextView text && !(node instanceof android.widget.Button)) {
             text.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
                 final float room = right - left - text.getCompoundPaddingLeft() - text.getCompoundPaddingRight();
                 if (room <= 0) return;
@@ -186,131 +168,9 @@ public class AboutActivity extends TorActivity {
             ((TextView) created.findViewById(R.id.about_credits_heading)).setGravity(android.view.Gravity.CENTER_HORIZONTAL);
             ((TextView) created.findViewById(R.id.about_credits_body)).setGravity(android.view.Gravity.CENTER_HORIZONTAL);
         }
-        created.findViewById(R.id.about_notices).setOnClickListener(v -> showNoticesDialog());
+        created.findViewById(R.id.about_notices).setOnClickListener(createOnClickOpenUrl(licencesUrl()));
         keepWordsWhole(created.findViewById(R.id.about_notices));
         present(created);
-    }
-
-    private void showNoticesDialog() {
-        closeDialog();
-        final var created = createDialog(R.layout.about_notices_dialog, DIALOG_NOTICES);
-        final ViewGroup list = created.findViewById(R.id.about_notices_list);
-        final var inflater = LayoutInflater.from(this);
-        final List<String> notices = noticeAssets();
-        if (notices.isEmpty()) {
-            final View none = inflater.inflate(skinLayout(this, R.layout.about_notice_empty), list, false);
-            ((TextView) none).setText(R.string.about_notices_none);
-            list.addView(none);
-        }
-        for (final String path : notices) {
-            final View row = inflater.inflate(skinLayout(this, R.layout.about_notice_row), list, false);
-            final TextView title = row.findViewById(R.id.about_notice_title);
-            final TextView body = row.findViewById(R.id.about_notice_text);
-            title.setText(noticeLabel(path).replace("/", " / ").replace("-", "-\u200B")); // a path wraps between folders and after a hyphen, never inside a name
-            // File names and licence text are read as written: neither is hyphenated.
-            title.setTag(KEEP_UNHYPHENATED);
-            body.setTag(KEEP_UNHYPHENATED);
-            final View header = row.findViewById(R.id.about_notice_header);
-            row.setTag(path);
-            header.setOnClickListener(v -> toggleNotice(list, (ViewGroup) row, body.getVisibility() != View.VISIBLE));
-            describeNoticeState(header, row.findViewById(R.id.about_notice_chevron), false);
-            ViewCompat.setAccessibilityDelegate(header, new AccessibilityDelegateCompat() {
-                @Override
-                public void onInitializeAccessibilityNodeInfo(final View host, final AccessibilityNodeInfoCompat info) {
-                    super.onInitializeAccessibilityNodeInfo(host, info);
-                    final boolean open = body.getVisibility() == View.VISIBLE;
-                    info.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
-                            open ? AccessibilityNodeInfoCompat.ACTION_COLLAPSE : AccessibilityNodeInfoCompat.ACTION_EXPAND,
-                            getString(open ? R.string.about_notice_action_collapse : R.string.about_notice_action_expand)));
-                }
-
-                @Override
-                public boolean performAccessibilityAction(final View host, final int action, final Bundle args) {
-                    final boolean open = body.getVisibility() == View.VISIBLE;
-                    if (action == AccessibilityNodeInfoCompat.ACTION_EXPAND || action == AccessibilityNodeInfoCompat.ACTION_COLLAPSE) {
-                        toggleNotice(list, (ViewGroup) row, action == AccessibilityNodeInfoCompat.ACTION_EXPAND);
-                        return action == AccessibilityNodeInfoCompat.ACTION_EXPAND != open;
-                    }
-                    return super.performAccessibilityAction(host, action, args);
-                }
-            });
-            list.addView(row);
-        }
-        hyphenateWhereAWordCannotFit(created.findViewById(android.R.id.content));
-        present(created);
-    }
-
-    /**
-     * One notice is open at a time; opening reads the shipped asset on demand and nothing is fetched or written. The click and the
-     * accessibility EXPAND/COLLAPSE actions all come here, so the text, the chevron and the spoken state always agree.
-     */
-    private void toggleNotice(final ViewGroup list, final ViewGroup openRow, final boolean open) {
-        if (open) {
-            final TextView body = openRow.findViewById(R.id.about_notice_text);
-            final String text = readNotice((String) openRow.getTag());
-            body.setText(text == null ? getString(R.string.about_notice_unavailable) : text);
-        }
-        for (int i = 0; i < list.getChildCount(); i++)
-            if (list.getChildAt(i) instanceof ViewGroup row && row.findViewById(R.id.about_notice_header) != null) {
-                final boolean on = open && row == openRow;
-                row.findViewById(R.id.about_notice_text).setVisibility(on ? View.VISIBLE : View.GONE);
-                describeNoticeState(row.findViewById(R.id.about_notice_header), row.findViewById(R.id.about_notice_chevron), on);
-            }
-    }
-
-    /** The visible cue (chevron) and the spoken state of a notice header change together. */
-    private void describeNoticeState(final View header, final View chevron, final boolean open) {
-        chevron.setRotation(open ? 180f : 0f);
-        ViewCompat.setStateDescription(header, getString(open ? R.string.about_notice_expanded : R.string.about_notice_collapsed));
-    }
-
-    /** Every file under the notice roots, sorted; a directory lists children, a file lists none. */
-    List<String> noticeAssets() {
-        final List<String> found = new ArrayList<>();
-        for (final String root : NOTICE_SOURCES) collectNotices(getAssets(), root, found);
-        Collections.sort(found);
-        return found;
-    }
-
-    private static void collectNotices(final AssetManager assets, final String path, final List<String> out) {
-        try {
-            final String[] children = assets.list(path);
-            if (children == null || children.length == 0) {
-                try (InputStream ignored = assets.open(path)) {
-                    out.add(path); // only a file that opens is listed; an absent folder or file is not
-                }
-                return;
-            }
-            for (final String child : children) collectNotices(assets, path + "/" + child, out);
-        } catch (IOException unreadable) {
-            // an unreadable folder contributes no entries; the list never claims files it could not see
-        }
-    }
-
-    static String noticeLabel(final String path) {
-        for (final String root : NOTICE_LABEL_ROOTS)
-            if (path.startsWith(root + "/")) {
-                final String rest = path.substring(root.length() + 1);
-                return rest.endsWith(".txt") && root.equals(NOTICE_LABEL_ROOTS[0]) ? rest.substring(0, rest.length() - 4) : rest;
-            }
-        return path;
-    }
-
-    /** Bounded UTF-8 read of one shipped asset, or null when it cannot be read whole. */
-    @Nullable
-    String readNotice(final String path) {
-        try (InputStream in = getAssets().open(path)) {
-            final var out = new ByteArrayOutputStream();
-            final byte[] buffer = new byte[8192];
-            int read;
-            while ((read = in.read(buffer)) > 0) {
-                out.write(buffer, 0, read);
-                if (out.size() > NOTICE_MAX_BYTES) return null;
-            }
-            return new String(out.toByteArray(), StandardCharsets.UTF_8);
-        } catch (IOException unreadable) {
-            return null;
-        }
     }
 
     /**

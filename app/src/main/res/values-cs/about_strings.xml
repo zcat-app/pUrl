@@ -12,14 +12,7 @@
     <string name="about_credits_body">Tor běží přes knihovny tor-android a jtorctl od Guardian Project. Směrovač I2P, přenos souborů Magic Wormhole (upravený wormhole-william), Realm, libjpeg-turbo, OkHttp, Bouncy Castle, jsoup a Apache James mime4j se používají podle svých vlastních licencí.</string>
     <string name="about_title">O aplikaci</string>
     <string name="about_user_guide">Průvodce</string>
-    <string name="about_notices_title">Licenční upozornění</string>
-    <string name="about_notices_detail">Vybrané licenční soubory</string>
-    <string name="about_notices_intro">Vybrané licenční texty přibalené k pURL. Seznam není úplný.</string>
-    <string name="about_notice_expanded">Rozbaleno</string>
-    <string name="about_notice_collapsed">Sbaleno</string>
-    <string name="about_notice_action_expand">Rozbalit</string>
-    <string name="about_notice_action_collapse">Sbalit</string>
-    <string name="about_notice_unavailable">Toto upozornění se nepodařilo přečíst.</string>
-    <string name="about_notices_none">Žádný vybraný licenční text není dostupný.</string>
-    <string name="about_notices_action">Licence</string>
+    <string name="about_notices_title">Licence a poděkování</string>
+    <string name="about_notices_detail">Zobrazit na GitHubu</string>
+    <string name="about_notices_action">Licence na GitHubu</string>
 </resources>

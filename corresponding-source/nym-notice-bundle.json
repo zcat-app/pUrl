@@ -49,17 +49,17 @@
   "offline_assets": [
     {
       "bytes": 17,
-      "path": "app/src/main/assets/licenses/Nym-ARM64/Android-platform-verifier-0.2.0-LICENSE-APACHE.txt",
+      "path": "licenses/Nym-ARM64/Android-platform-verifier-0.2.0-LICENSE-APACHE.txt",
       "sha256": "154397a08d0cb342110281129971868cd562542d0780b0d10722788cd11a1399"
     },
     {
       "bytes": 14,
-      "path": "app/src/main/assets/licenses/Nym-ARM64/Android-platform-verifier-0.2.0-LICENSE-MIT.txt",
+      "path": "licenses/Nym-ARM64/Android-platform-verifier-0.2.0-LICENSE-MIT.txt",
       "sha256": "72af89a828df52a9dcc42512ed64663b3b8d7961dd7a5586d44478eede82bc7a"
     },
     {
       "bytes": 11357,
-      "path": "app/src/main/assets/licenses/Nym-ARM64/Nym-SDK-3.0.1-Apache-2.0.txt",
+      "path": "licenses/Nym-ARM64/Nym-SDK-3.0.1-Apache-2.0.txt",
       "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
     }
   ],

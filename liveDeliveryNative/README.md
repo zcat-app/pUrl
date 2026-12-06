@@ -43,7 +43,7 @@ See `docs/plan/tickets/P-051-live-transfer-feasibility.md` and `docs/ARCHITECTUR
 for actual validation/review scope and platform limitations.
 
 Upstream licenses, patents, copyright and dual-license attribution remain in source
-and packaged notices. `source-origins.json` records the modified wormhole-william
+and [licence notices](notices/). `source-origins.json` records the modified wormhole-william
 commit and original/derived hashes. gospake2 permits MIT OR GPL3-or-later; both texts
 and that statement remain. This inventory does not choose pURL's project license.
 

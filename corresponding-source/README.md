@@ -7,15 +7,15 @@ patches, build scripts and notices together with the distributed version.
 
 | Component | Selected build source |
 | --- | --- |
-| I2P | Four upstream 2.14.1 modules, source commit `a1c317c73c9cbd0b25c210dd5bd7b6baa71197c7`, with pURL's `2.14.1-purl-bc213.1-wire2` replacements and BC relocation. [Pinned inputs, maintained patches and reproduction](../vendor/i2p/README.md) · [Current upstream notices](../app/src/main/assets/licenses/I2P). |
+| I2P | Four upstream 2.14.1 modules, source commit `a1c317c73c9cbd0b25c210dd5bd7b6baa71197c7`, with pURL's `2.14.1-purl-bc213.1-wire2` replacements and BC relocation. [Pinned inputs, maintained patches and reproduction](../vendor/i2p/README.md) · [Current upstream notices](../licenses/I2P). |
 | Tor Android | AAR `0.4.9.18.1`, SHA-256 `85083f2e4dcffdda46849b10cda81cbfaf7e484fb0fad3c23b91ee5f7c9ab061`. [Wrapper release commit](https://github.com/guardianproject/tor-android/commit/ddbcc4d3c4bb7b969df21f8d485a2212ffb3ffc6) · [Published AAR](https://repo.maven.apache.org/maven2/info/guardianproject/tor-android/0.4.9.18.1/tor-android-0.4.9.18.1.aar) · [Source and notice hashes](tor-sources.json). The AAR also includes the IPFire-derived GeoIP data and the Tor control client. |
 | libjpeg-turbo | Upstream `3.2.1`, built from the pinned in-tree source archive with the scalar configuration. [Archive, version and notices](../vendor/libjpeg-turbo/README.md). |
 | Magic Wormhole | Go `1.27.4`, checked-in vendored sources and pinned bindings generator. [Source inputs, tooling and notice inventory](../liveDeliveryNative/README.md). |
 | Nym for ARM64 | Patched `nym-sdk` and `nym-socks5-client-core` `3.0.1`, Rust/Cargo `1.100.1`, the [locked dependency graph](../app/src/main/nym/Cargo.lock) and [ordinary native build](../app/src/main/nym/build-native.sh). The Android verifier uses the Rust crate `0.7.1` and the separate platform verifier AAR `0.2.0`, SHA-256 `aa021794230fbc2f0be355999e2cf67398dd563de066a2e17001ffbd0b69101b`. |
 
 The [Maven source and notice index](maven-sources.json) records the seven exact
-source JARs staged for the current Android dependency updates. About → Notices
-provides the associated [offline texts](../app/src/main/assets/licenses/Maven),
+source JARs staged for the current Android dependency updates. The repository
+provides the associated [notices](../licenses/Maven),
 including WebKit and jsoup, whose notices are also in the distribution metadata.
 OkHttp and OkHttp Android share the Apache licence and the Public Suffix List,
 MPL and Unicode texts. Their source archives appear as separate records.
@@ -36,7 +36,7 @@ The [ARM64 Nym notice summary](nym-notice-bundle.json) identifies the staged
 and the exact notice text selected for each. The app includes the Nym SDK's
 stock Apache 2.0 text from source revision `46d99321940f056afd14ad9bd046b3d5519da527`
 and both Android platform verifier licence texts from its source package.
-[Offline Nym texts](../app/src/main/assets/licenses/Nym-ARM64).
+[Nym licence texts](../licenses/Nym-ARM64).
 
 The exact `ed25519-consensus` 2.1.0 manifest declares MIT OR Apache-2.0. Its
 crate archive and recorded upstream commit have no standalone licence document.
@@ -56,5 +56,5 @@ decoded pixels with their editorial metadata removed. The Guide retains its
 two approved intro layouts, and the 38 excluded obsolete PNGs remain absent.
 
 Some interface icons derive from Google Material Design icons. The app carries
-the [attribution and Apache 2.0 text](../app/src/main/assets/licenses/) for those
+the [attribution and Apache 2.0 text](../licenses/) for those
 icons. [Pinned Material Design icon source](https://github.com/google/material-design-icons/tree/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7).

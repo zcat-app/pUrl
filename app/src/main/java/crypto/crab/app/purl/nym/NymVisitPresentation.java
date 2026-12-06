@@ -7,7 +7,7 @@ import crypto.crab.app.purl.ui.web.ViewerNetworkDisplay.Stage;
 record NymVisitPresentation(Stage stage, int message) {
     static NymVisitPresentation from(NymVisitController.State state, NymVisitController.Failure failure,
                                      boolean eligibleUrl, boolean qualifiedRequester,
-                                     boolean currentLease, int localRefusal) {
+                                     boolean currentLease, int localRefusal, boolean viewerPending) {
         if (state == NymVisitController.State.RETIREMENT_UNPROVED)
             return new NymVisitPresentation(Stage.BLOCKED, R.string.nym_retirement_unproved);
         if (state == NymVisitController.State.STOPPING)
@@ -15,7 +15,9 @@ record NymVisitPresentation(Stage stage, int message) {
         if (!eligibleUrl) return new NymVisitPresentation(Stage.BLOCKED, R.string.nym_destination_unavailable);
         if (!qualifiedRequester) return new NymVisitPresentation(Stage.BLOCKED, R.string.nym_requester_unavailable);
         if (localRefusal != 0) return new NymVisitPresentation(Stage.BLOCKED, localRefusal);
-        if (state == null) return new NymVisitPresentation(Stage.NOT_STARTED, R.string.nym_not_started);
+        if (state == null) return viewerPending
+                ? new NymVisitPresentation(Stage.PREPARING, R.string.nym_preparing_viewer)
+                : new NymVisitPresentation(Stage.NOT_STARTED, R.string.nym_not_started);
         if (state == NymVisitController.State.STARTING)
             return new NymVisitPresentation(Stage.CONNECTING, R.string.nym_starting);
         if (state == NymVisitController.State.WORKER_READY)

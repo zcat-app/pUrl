@@ -1663,6 +1663,7 @@ public class WebActivity extends WebViewExportActivity {
         final boolean showCancel = state == ViewerPageState.Outcome.LOADING || explicitRouteWait
                 || initialNavigationPending || routeRecovery != null;
         findViewById(R.id.viewer_cancel_loading).setVisibility(showCancel
+                && (!isNymViewer() || viewerProviderAvailable())
                 && (!isI2pViewer() || state == ViewerPageState.Outcome.LOADING) ? VISIBLE : GONE);
     }
 

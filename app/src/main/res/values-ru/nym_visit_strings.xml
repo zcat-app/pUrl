@@ -12,6 +12,7 @@
     <string name="nym_start_unavailable">Nym недоступен для этого просмотра.</string>
     <string name="nym_not_started">Nym выключен для этого просмотра.</string>
     <string name="nym_starting">Запуск Nym…</string>
+    <string name="nym_preparing_viewer">Nym · Подготовка просмотра…</string>
     <string name="nym_preparing">Nym · Подготовка</string>
     <string name="nym_ready">Nym готов.</string>
     <string name="nym_stopping">Остановка Nym…</string>

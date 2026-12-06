@@ -80,6 +80,9 @@ final class NymViewerLayout {
         wideSheetWidth = sheet.getLayoutParams().width;
         advanced = root.findViewById(R.id.advanced_layout);
         scriptPanel = root.findViewById(R.id.tor_javascript_panel);
+        // The shared layout starts with sample controls that configureViewer replaces once WebView is ready.
+        scriptPanel.setVisibility(GONE);
+        root.findViewById(R.id.native_forms_notice).setVisibility(GONE);
         scriptsNotice = root.findViewById(R.id.tor_javascript_notice);
         bodyNotice = root.findViewById(R.id.request_body_inspection_notice);
         final var scriptContent = (LinearLayout) scriptsNotice.getParent();

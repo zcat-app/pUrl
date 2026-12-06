@@ -12,6 +12,7 @@
     <string name="nym_start_unavailable">Nym no está disponible para esta visita.</string>
     <string name="nym_not_started">Nym está desactivado para esta visita.</string>
     <string name="nym_starting">Iniciando Nym…</string>
+    <string name="nym_preparing_viewer">Nym · Preparando el visor…</string>
     <string name="nym_preparing">Nym · Preparando</string>
     <string name="nym_ready">Nym está listo.</string>
     <string name="nym_stopping">Deteniendo Nym…</string>

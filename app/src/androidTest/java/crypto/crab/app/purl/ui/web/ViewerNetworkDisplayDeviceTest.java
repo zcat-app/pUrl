@@ -224,6 +224,125 @@ public class ViewerNetworkDisplayDeviceTest {
         }
     }
 
+    @Test public void nymShowsViewerPreparationAndKeepsCloseReachable() throws Exception {
+        final Appearance original = SharedPreferencesUtils.getAppearance(context);
+        final boolean protectedScreen = SharedPreferencesUtils.isAppProtectScreenContent(context);
+        try {
+            if (CleanupPreview.enabled()) assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, false));
+            for (final var skin : Appearance.Skin.values()) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin)
+                        .mode(skin == Appearance.Skin.CLEAR ? Appearance.Mode.LIGHT : Appearance.Mode.DARK)));
+                checkNymProviderPreparation(skin);
+            }
+        } finally {
+            try { assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> original)); }
+            finally {
+                if (CleanupPreview.enabled())
+                    assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, protectedScreen));
+            }
+        }
+    }
+
+    private void checkNymProviderPreparation(Appearance.Skin skin) {
+        final var fail = holdProviderStartup(false);
+        final var intent = crypto.crab.app.purl.utils.RequestUtils.nymViewerIntent(context, "https://example.org/");
+        try (final ActivityScenario<WebActivity> scenario = ActivityScenario.launch(intent);
+                final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            await(scenario, a -> fail.get() != null && a.hasWindowFocus(), "Nym viewer shell while WebView opens");
+            final var scene = new AtomicReference<View>();
+            BoundedActivityAction.onActivity(scenario, a -> {
+                final TextView route = a.findViewById(R.id.viewer_route_summary);
+                final View start = a.findViewById(R.id.nym_visit_start);
+                final View close = a.findViewById(R.id.back_arrow);
+                assertFalse(a.hasRendererForTests());
+                assertEquals(a.getString(R.string.nym_preparing_viewer), route.getText().toString());
+                assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, route.getAccessibilityLiveRegion());
+                assertNull(route.getContentDescription());
+                assertTrue(route.isShown());
+                assertTrue(start.isShown());
+                assertFalse(start.isEnabled());
+                assertFalse(a.findViewById(R.id.nym_visit_load).isShown());
+                assertFalse(a.findViewById(R.id.viewer_cancel_loading).isShown());
+                assertFalse(a.findViewById(R.id.native_forms_notice).isShown());
+                assertFalse(a.findViewById(R.id.tor_javascript_panel).isShown());
+                assertTrue(fullyVisible(a, close) && close.isEnabled());
+                scene.set(a.getWindow().getDecorView());
+            });
+            CleanupPreview.capture(context, skin == Appearance.Skin.CLEAR
+                    ? "clear-light-nym-preparing-viewer" : "zorro-dark-nym-preparing-viewer", scene.get());
+            BoundedActivityAction.onActivity(scenario, a -> {
+                final TextView route = a.findViewById(R.id.viewer_route_summary);
+                final View next = a.findViewById(R.id.viewer_strip_scroll_right);
+                assertTrue(fullyVisible(a, route));
+                if (next.isShown()) {
+                    final var statusBounds = new Rect();
+                    final var chevronBounds = new Rect();
+                    assertTrue(route.getGlobalVisibleRect(statusBounds));
+                    assertTrue(next.getGlobalVisibleRect(chevronBounds));
+                    assertFalse(Rect.intersects(statusBounds, chevronBounds));
+                }
+                checkNymRouteAnnouncements(a);
+            });
+            onMain(fail.get());
+            BoundedActivityAction.onActivity(scenario, a -> {
+                assertNymBlockedAnnouncement(a);
+                assertFalse(a.findViewById(R.id.nym_visit_start).isEnabled());
+                assertFalse(a.hasRendererForTests());
+            });
+            assertEquals(0, requests.get());
+        } finally {
+            onMain(() -> WebActivity.providerStartupForTests = null);
+        }
+    }
+
+    private static void checkNymRouteAnnouncements(WebActivity activity) {
+        // Drive the real themed strip with route observations, independently of live network readiness.
+        final var strip = NymViewerStatusStrip.find(activity.findViewById(R.id.main));
+        assertNymRouteAnnouncement(activity, strip, ViewerNetworkDisplay.Stage.NOT_STARTED,
+                R.string.nym_not_started, R.string.nym_viewer_route_off);
+        assertNymRouteAnnouncement(activity, strip, ViewerNetworkDisplay.Stage.CONNECTING,
+                R.string.nym_starting, R.string.nym_starting);
+        assertNymRouteAnnouncement(activity, strip, ViewerNetworkDisplay.Stage.PREPARING,
+                R.string.nym_preparing, R.string.nym_preparing);
+        assertNymRouteAnnouncement(activity, strip, ViewerNetworkDisplay.Stage.READY,
+                R.string.nym_ready, R.string.nym_route_name);
+        assertNymRouteAnnouncement(activity, strip, ViewerNetworkDisplay.Stage.RETIRING,
+                R.string.nym_stopping, R.string.nym_stopping);
+        assertNymRouteAnnouncement(activity, strip, ViewerNetworkDisplay.Stage.OFF,
+                R.string.nym_stopped, R.string.nym_viewer_route_off);
+        strip.showRoute(activity.getString(R.string.viewer_provider_start_failed), ViewerNetworkDisplay.Stage.BLOCKED);
+        assertNymBlockedAnnouncement(activity);
+        assertNymRouteAnnouncement(activity, strip, ViewerNetworkDisplay.Stage.PREPARING,
+                R.string.nym_preparing_viewer, R.string.nym_preparing_viewer);
+    }
+
+    private static void assertNymRouteAnnouncement(WebActivity activity, NymViewerStatusStrip strip,
+                                                   ViewerNetworkDisplay.Stage stage, int detail, int label) {
+        final String expected = activity.getString(detail);
+        strip.showRoute(expected, stage);
+        final TextView route = activity.findViewById(R.id.viewer_route_summary);
+        assertTrue(stage.name(), route.isShown());
+        assertEquals(stage.name(), View.ACCESSIBILITY_LIVE_REGION_POLITE, route.getAccessibilityLiveRegion());
+        assertFalse(stage.name(), activity.findViewById(R.id.viewer_route_reason).isShown());
+        final var node = route.createAccessibilityNodeInfo();
+        assertEquals(stage.name(), activity.getString(label), node.getText().toString());
+        final var description = node.getContentDescription();
+        assertEquals(stage.name(), expected, description == null ? node.getText().toString() : description.toString());
+        if (stage == ViewerNetworkDisplay.Stage.PREPARING || stage == ViewerNetworkDisplay.Stage.CONNECTING)
+            assertNull(stage.name(), description);
+    }
+
+    private static void assertNymBlockedAnnouncement(WebActivity activity) {
+        final TextView route = activity.findViewById(R.id.viewer_route_summary);
+        final TextView reason = activity.findViewById(R.id.viewer_route_reason);
+        assertEquals(View.ACCESSIBILITY_LIVE_REGION_NONE, route.getAccessibilityLiveRegion());
+        assertTrue(reason.isShown());
+        assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, reason.getAccessibilityLiveRegion());
+        final var node = reason.createAccessibilityNodeInfo();
+        assertEquals(activity.getString(R.string.viewer_provider_start_failed), node.getText().toString());
+        assertNull(node.getContentDescription());
+    }
+
     @Test public void offlineArchiveRestartTitleFitsAllAppLanguages() throws Exception {
         final Appearance original = SharedPreferencesUtils.getAppearance(context);
         final String originalLanguage = SharedPreferencesUtils.getAppLanguage(context);

@@ -12,6 +12,7 @@
     <string name="nym_start_unavailable">Nym pro tuto návštěvu není dostupný.</string>
     <string name="nym_not_started">Nym je pro tuto návštěvu vypnutý.</string>
     <string name="nym_starting">Spouštění Nym…</string>
+    <string name="nym_preparing_viewer">Nym · Příprava prohlížeče…</string>
     <string name="nym_preparing">Nym · Příprava</string>
     <string name="nym_ready">Nym je připravený.</string>
     <string name="nym_stopping">Zastavování Nym…</string>

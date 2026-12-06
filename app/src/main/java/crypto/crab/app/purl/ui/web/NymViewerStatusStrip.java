@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.ui.web;
 
+import static android.view.View.ACCESSIBILITY_LIVE_REGION_NONE;
 import static android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE;
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
@@ -30,6 +31,8 @@ final class NymViewerStatusStrip {
     private final View routeNotice;
     private final LinearLayout noticeColumn;
     private final int ink;
+    private final ViewerStatusScrollControls scrollControls;
+    private boolean progressVisible;
 
     NymViewerStatusStrip(View root, boolean zorro) {
         context = root.getContext();
@@ -83,8 +86,11 @@ final class NymViewerStatusStrip {
         addPageNotice(noticeColumn);
 
         final var header = (LinearLayout) root.findViewById(R.id.viewer_top);
-        final var controls = new ViewerStatusScrollControls(scroll, row, zorro, ink);
-        header.addView(controls.view(), 1, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+        scrollControls = new ViewerStatusScrollControls(scroll, row, zorro, ink);
+        header.addView(scrollControls.view(), 1, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+        scrollControls.view().addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (progressVisible && right - left != oldRight - oldLeft) fitProgressLabel(right - left);
+        });
     }
 
     static NymViewerStatusStrip find(View root) {
@@ -139,21 +145,52 @@ final class NymViewerStatusStrip {
 
     void showRoute(String detail, ViewerNetworkDisplay.Stage stage) {
         final String full = ViewerPresentation.plain(detail);
+        final boolean blocked = stage == ViewerNetworkDisplay.Stage.BLOCKED;
+        if (!blocked) showRouteReason("");
         final String summary = switch (stage) {
             case READY -> context.getString(R.string.nym_route_name);
             case NOT_STARTED, OFF -> context.getString(R.string.nym_viewer_route_off);
             case BLOCKED -> context.getString(R.string.nym_viewer_route_blocked);
             default -> full;
         };
-        showLabel(route, summary, stage == ViewerNetworkDisplay.Stage.BLOCKED ? summary : full);
+        final boolean inProgress = stage == ViewerNetworkDisplay.Stage.PREPARING
+                || stage == ViewerNetworkDisplay.Stage.CONNECTING;
+        if (progressVisible != inProgress) {
+            progressVisible = inProgress;
+            route.setSingleLine(!inProgress);
+            route.setEllipsize(null);
+            fitProgressLabel(scrollControls.view().getWidth());
+        }
+        String spoken = blocked ? summary : full;
+        if (inProgress) {
+            // The live status reads its text directly, without a second copy in the description.
+            if (route.getContentDescription() != null) route.setContentDescription(null);
+            spoken = null;
+        }
+        // A visible blocked reason announces the refusal in place of the route label.
+        final int liveRegion = blocked ? ACCESSIBILITY_LIVE_REGION_NONE : ACCESSIBILITY_LIVE_REGION_POLITE;
+        if (route.getAccessibilityLiveRegion() != liveRegion) route.setAccessibilityLiveRegion(liveRegion);
+        showLabel(route, summary, spoken);
         switch (stage) {
             case READY -> statusDot(route, true, color(R.color.b_ok, R.color.e_route_ready));
             case OFF, NOT_STARTED -> statusDot(route, false, ink);
             case BLOCKED -> statusDot(route, true, color(R.color.b_error, R.color.e_route_blocked));
             default -> statusDot(route, true, color(R.color.b_warn, R.color.e_route_pending));
         }
-        showNotice(routeReason, stage == ViewerNetworkDisplay.Stage.BLOCKED ? full : "");
-        if (routeNotice != routeReason) routeNotice.setVisibility(routeReason.getVisibility());
+        if (blocked) showRouteReason(full);
+    }
+
+    private void showRouteReason(String reason) {
+        if (reason.isEmpty()) routeNotice.setVisibility(GONE);
+        showNotice(routeReason, reason);
+        if (!reason.isEmpty() && routeNotice != routeReason) routeNotice.setVisibility(VISIBLE);
+    }
+
+    private void fitProgressLabel(int viewportWidth) {
+        // Keep the entire first status readable before the chevron, including at large font sizes.
+        final int width = progressVisible && viewportWidth > 0
+                ? Math.max(1, viewportWidth - scrollControls.targetWidth() - dp(16)) : Integer.MAX_VALUE;
+        if (route.getMaxWidth() != width) route.setMaxWidth(width);
     }
 
     void showPage(String detail, ViewerPageState.Outcome outcome) {

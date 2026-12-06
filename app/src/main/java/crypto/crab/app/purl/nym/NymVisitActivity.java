@@ -418,8 +418,9 @@ public final class NymVisitActivity extends WebActivity {
         stop.setEnabled(controller != null && (controller.state() == NymVisitController.State.STARTING
                 || controller.state() == NymVisitController.State.WORKER_READY));
         final boolean readyForLoad = stage == ViewerNetworkDisplay.Stage.READY && route != null && !route.permitsRequests();
+        final boolean preparingViewer = stage == ViewerNetworkDisplay.Stage.PREPARING && controller == null;
         final boolean stopped = stage == ViewerNetworkDisplay.Stage.OFF || stage == ViewerNetworkDisplay.Stage.NOT_STARTED;
-        final boolean startShown = stopped || stage == ViewerNetworkDisplay.Stage.BLOCKED;
+        final boolean startShown = preparingViewer || stopped || stage == ViewerNetworkDisplay.Stage.BLOCKED;
         start.setVisibility(startShown ? View.VISIBLE : View.GONE);
         load.setVisibility(readyForLoad ? View.VISIBLE : View.GONE);
         routeActions.setVisibility(startShown || readyForLoad ? View.VISIBLE : View.GONE);
@@ -518,14 +519,15 @@ public final class NymVisitActivity extends WebActivity {
     private NymVisitPresentation visitPresentation() {
         final var current = controller;
         final boolean hasProfile = selectedProfile() != null;
+        final boolean viewerPending = archiveRendererStartupPending();
         final int refusal = viewerProviderFailed() ? R.string.viewer_provider_start_failed
-                : hasProfile && !eligibleRelease() ? R.string.nym_start_unavailable
+                : !viewerPending && hasProfile && !eligibleRelease() ? R.string.nym_start_unavailable
                 : proxyRetirementBlocked() ? R.string.nym_retirement_unproved : localFailure;
         return NymVisitPresentation.from(current == null ? null : current.state(),
                 current == null ? NymVisitController.Failure.NONE : current.failure(),
                 permitsNymEntryUrl(viewerDestinationUrl()) || current != null && current.state() == NymVisitController.State.WORKER_READY
                         && viewerDestinationUrl().equals(confirmedDestination), hasProfile,
-                hasNymRendererLease(), refusal);
+                hasNymRendererLease(), refusal, viewerPending);
     }
 
     @Override protected int nymStatusText() { return visitPresentation().message(); }

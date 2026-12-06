@@ -12,6 +12,7 @@
     <string name="nym_destination_unavailable">Nym requires an HTTPS address on port 443 with a public hostname.</string>
     <string name="nym_start_unavailable">Nym unavailable for this visit.</string>
     <string name="nym_not_started">Nym is off for this visit.</string>
+    <string name="nym_preparing_viewer">Nym · Preparing viewer…</string>
     <string name="nym_starting">Starting Nym…</string>
     <string name="nym_preparing">Nym · Preparing</string>
     <string name="nym_ready">Nym ready.</string>

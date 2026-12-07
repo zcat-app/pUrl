@@ -1,0 +1,8 @@
+<resources>
+    <item type="id" name="archive_form_recovery" />
+    <item type="id" name="archive_form_recovery_status" />
+    <item type="id" name="archive_show_snapshot" />
+    <string name="archive_form_blocked">Form blocked</string>
+    <string name="archive_form_snapshot_available">The saved page is still available.</string>
+    <string name="archive_show_snapshot_action">Show snapshot</string>
+</resources>

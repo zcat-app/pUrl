@@ -451,6 +451,8 @@ public class WebActivity extends WebViewExportActivity {
     private boolean onionOverridePending;
     private AlertDialog onionOverrideDialog;
     private boolean archiveSuspended;
+    private boolean archiveFormBlocked;
+    private ArchiveFormRecovery formRecovery;
     private ArchiveSnapshotOwners.ReadRequest localRead;
     private ArchiveSnapshotOwners.Committed interruptedLocalRead;
     private PendingChild pendingChild;
@@ -460,6 +462,7 @@ public class WebActivity extends WebViewExportActivity {
     static volatile Consumer<WebView> afterRendererDestroyForTests;
     static volatile Consumer<Intent> beforeArchiveChildLaunchForTests;
     private static final String STATE_ARCHIVE_SUSPENDED = "archive.rendererSuspended";
+    private static final String STATE_ARCHIVE_FORM_BLOCKED = "archive.formBlocked";
 
     /** No Activity escapes through snapshot retention. Each actual WebView owns fresh request state. */
     private final class Renderer {
@@ -540,7 +543,7 @@ public class WebActivity extends WebViewExportActivity {
 
     private void completeInitialRenderer() {
         if (!resumed || isFinishing() || isDestroyed()) return;
-        if (!archiveSuspended && ensureRenderer()) resumeRenderer();
+        if (!archiveSuspended && !archiveFormBlocked && ensureRenderer()) resumeRenderer();
         if (viewerProviderFailed()) {
             routeAttemptAllowed = false;
             cancelPendingTorNavigation();
@@ -759,6 +762,7 @@ public class WebActivity extends WebViewExportActivity {
         } else entryAdmitted = true;
         if (savedInstanceState != null) {
             archiveSuspended = savedInstanceState.getBoolean(STATE_ARCHIVE_SUSPENDED);
+            archiveFormBlocked = archiveCommitted != null && savedInstanceState.getBoolean(STATE_ARCHIVE_FORM_BLOCKED);
             // Do not restore WebView history: restoration can resend navigation/form data.
             url = savedInstanceState.getString(STATE_URL, url);
             if (isNymViewer()) entryAdmitted = entryAdmitted && NymDestinationPolicy.permitsUrl(url);
@@ -816,9 +820,9 @@ public class WebActivity extends WebViewExportActivity {
         configureViewer();
         if (isImport) {
             archiveCommittedChanged();
-            if (archiveCommitted != null && !archiveSuspended) displayCommittedArchive();
+            if (archiveCommitted != null && !archiveSuspended && !archiveFormBlocked) displayCommittedArchive();
             else if (lostArchiveAuthority(savedInstanceState)) archiveRecovery(R.string.archive_import_again);
-            if (archiveSuspended) retireRenderer(renderer);
+            if (archiveSuspended || archiveFormBlocked) retireRenderer(renderer);
         } else if (!entryAdmitted && !onionOverridePending) {
             Toast.makeText(this, initialEntryRefusalMessage(), Toast.LENGTH_LONG).show();
         }
@@ -871,7 +875,13 @@ public class WebActivity extends WebViewExportActivity {
             return;
         }
         if (nymViewerLayout != null) nymViewerLayout.render(showDebug);
-        final boolean pageVisible = webView != null && webView.getVisibility() == VISIBLE;
+        final boolean recoveryVisible = archiveFormBlocked && pendingChild == null && archiveCommitted != null;
+        if (recoveryVisible && formRecovery == null) {
+            formRecovery = new ArchiveFormRecovery(root, this::displayCommittedArchive, this::onImportArchive);
+        }
+        if (formRecovery != null) formRecovery.show(recoveryVisible,
+                localRead == null && !rendererDestructionFailed);
+        final boolean pageVisible = recoveryVisible || webView != null && webView.getVisibility() == VISIBLE;
         if (loadedNotices != null) {
             final boolean collapsed = !needsExplicitLoad && !explicitRouteWait && routeRecovery == null
                     && LoadedViewerNotices.canCollapse(pageVisible,
@@ -1277,6 +1287,7 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     protected void onSaveInstanceState(@NonNull Bundle state) {
         state.putBoolean(STATE_ARCHIVE_SUSPENDED, archiveSuspended);
+        state.putBoolean(STATE_ARCHIVE_FORM_BLOCKED, archiveFormBlocked);
         state.putBoolean(STATE_NAVIGATION, navigationAttempted);
         state.putString(STATE_URL, url);
         state.putInt(STATE_TOR_JAVASCRIPT, torJavaScriptChoice);
@@ -1846,8 +1857,13 @@ public class WebActivity extends WebViewExportActivity {
                     if (isImport) {
                         // This precedes retained responses, debugger admission and the HTTP adapter.
                         // Only the owned initial main file reaches the platform file/archive loader.
-                        if (request.isForMainFrame() && "GET".equals(request.getMethod())
-                                && request.getUrl().equals(archivePath)) return null;
+                        final String path = archivePath;
+                        if (request.isForMainFrame()) {
+                            if ("GET".equals(request.getMethod()) && request.getUrl().equals(path)) return null;
+                            if ("POST".equals(request.getMethod())) {
+                                childHandler.post(() -> showBlockedArchiveForm(owner, path));
+                            }
+                        }
                         return failedRequest(R.string.archive_use_links);
                     }
                     final boolean normalDestination = permitsViewerDestination(request.getUrl());
@@ -3808,11 +3824,12 @@ public class WebActivity extends WebViewExportActivity {
         // A new selection invalidates every old dialog, even if the replacement later fails.
         dismissArchiveDetails(); archiveLinks.dismiss(); cancelArchiveChild(0); closeLocalRead();
         super.onArchiveSelected(uri);
+        if (archiveFormBlocked) syncScene();
     }
 
     private void showArchiveDetails() {
-        if (!resumed || !isImport || archiveCommitted == null || webView == null
-                || webView.getVisibility() != VISIBLE || !isSafeContext(this)) return;
+        if (!resumed || !isImport || archiveCommitted == null || !isSafeContext(this)
+                || (!archiveFormBlocked && (webView == null || webView.getVisibility() != VISIBLE))) return;
         dismissArchiveDetails();
         final CharSequence status = ((TextView) findViewById(R.id.archive_links_status)).getText();
         final String message = getString(R.string.archive_snapshot_notice)
@@ -3897,6 +3914,7 @@ public class WebActivity extends WebViewExportActivity {
             owner.view.loadUrl(Uri.fromFile(ready.snapshot.file).toString());
             final var committed = ready.commit();
             archiveSuspended = false;
+            archiveFormBlocked = false;
             return committed;
         } catch (RuntimeException | IOException failure) {
             retireRenderer(owner); archivePath = archiveCommitted == null ? null : Uri.fromFile(archiveCommitted.snapshot.file).toString();
@@ -3918,6 +3936,19 @@ public class WebActivity extends WebViewExportActivity {
         if (!viewerProviderFailed()) super.onImportArchive();
     }
 
+    private void showBlockedArchiveForm(Renderer owner, String path) {
+        if (!currentRenderer(owner) || archiveCommitted == null || pendingChild != null || archiveImportPending()
+                || !isSafeContext(this) || path == null || !path.equals(archivePath)) return;
+        archiveFormBlocked = true;
+        dismissArchiveDetails();
+        archiveLinks.dismiss();
+        if (!retireRenderer(owner)) {
+            archiveDisplayFailed();
+            return;
+        }
+        archiveRecovery(0);
+    }
+
     @Override protected void archiveDisplayFailed() { archiveRecovery(R.string.archive_display_failed); }
     private void archiveRecovery(int message) {
         if (showingTerminalProviderFailure()) {
@@ -3927,9 +3958,14 @@ public class WebActivity extends WebViewExportActivity {
         final TextView text = findViewById(R.id.archive_recovery_status);
         if (message != 0) text.setText(message);
         // One shared owner of the recovery panel's visibility rules (the host fixtures call the same method).
-        ViewerPresentation.showArchiveRecovery(findViewById(R.id.main), isImport && (message != 0
+        final boolean formBlocked = archiveFormBlocked && pendingChild == null && archiveCommitted != null;
+        ViewerPresentation.showArchiveRecovery(findViewById(R.id.main), isImport && !formBlocked && (message != 0
                         || archiveCommitted != null && renderer == null && !archiveRendererStartupPending()),
                 archiveCommitted != null, pendingChild != null);
+        if (formBlocked || formRecovery != null) {
+            syncScene();
+            if (formRecovery != null) formRecovery.setOutcome(message);
+        }
         // Presentation of the existing Import command (the same click as the page pane's), reachable from the recovery panel.
         findViewById(R.id.archive_import_again).setOnClickListener(v -> onImportArchive());
     }
@@ -3939,6 +3975,7 @@ public class WebActivity extends WebViewExportActivity {
     private void displayCommittedArchive() {
         if (!isImport || viewerProviderFailed() || archiveCommitted == null || pendingChild != null
                 || rendererDestructionFailed) return;
+        if (archiveFormBlocked && (localRead != null || archiveImportPending())) return;
         if (currentRenderer(renderer) && Uri.fromFile(archiveCommitted.snapshot.file).toString().equals(archivePath)
                 && webView.getVisibility() == VISIBLE) { archiveRecovery(0); return; }
         closeLocalRead();
@@ -3947,6 +3984,7 @@ public class WebActivity extends WebViewExportActivity {
         try { request = snapshotOwners().prepareReader(committed); }
         catch (IOException failure) { archiveDisplayFailed(); return; }
         localRead = request;
+        if (archiveFormBlocked) syncScene();
         childHandler.post(new LocalCompletion(new WeakReference<>(this), committed, request));
     }
     private static final class LocalCompletion implements Runnable {
@@ -3973,7 +4011,9 @@ public class WebActivity extends WebViewExportActivity {
             try {
                 target.configureViewer(); owner.view.setVisibility(VISIBLE); target.syncScene();
                 owner.view.loadUrl(Uri.fromFile(committed.snapshot.file).toString());
-                target.archiveSuspended = false; target.archiveRecovery(0);
+                target.archiveSuspended = false;
+                target.archiveFormBlocked = false;
+                target.archiveRecovery(0);
             } catch (RuntimeException failure) { target.retireRenderer(owner); target.archiveDisplayFailed(); }
         }
     }
@@ -4008,6 +4048,8 @@ public class WebActivity extends WebViewExportActivity {
         if (!ArchiveChildRoute.permits(destination, policy)) {
             Toast.makeText(this, R.string.destination_invalid, Toast.LENGTH_LONG).show(); return;
         }
+        // A confirmed visit supersedes any queued local display, even if its renderer is already gone.
+        closeLocalRead();
         if (policy != (isTorEnabled ? NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION : NativeRouteIdentity.Policy.DIRECT_HTTP)) {
             archiveSuspended = true;
             if (!retireRenderer(renderer)) { archiveDisplayFailed(); return; }

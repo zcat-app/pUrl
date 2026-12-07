@@ -642,8 +642,39 @@ public class ViewerArchiveRetentionDeviceTest {
     }
 
     @Test public void actualParentSuspensionThenLaunchFailureKeepsLocalAAndNeverQueuesChild() throws Exception {
+        assertLaunchFailureKeepsLocalA(false);
+    }
+
+    @Test public void blockedFormThenLaunchFailureShowsChildOutcomeAndKeepsLocalA() throws Exception {
+        assertLaunchFailureKeepsLocalA(true);
+    }
+
+    @Test public void blockedFormRestoreCannotReviveParentDuringPendingChild() throws Exception {
+        controlledTor();
+        SharedPreferencesUtils.setAppUseJavascript(context, false);
+        ActivityScenario<WebActivity> parent = archiveWithBlockedForm();
+        var snapshot = read(parent, WebActivity::archiveSnapshotForTests);
+        byte[] exact = Files.readAllBytes(snapshot.file.toPath());
+        var monitor = noChildMonitor();
+        WebActivity.deferChildLaunchForTests = true;
+        confirm(parent, true);
+        awaitPendingChild(parent);
+        BoundedActivityAction.onActivity(parent, a -> {
+            assertNull("The confirmed child invalidated the pending local read", field(WebActivity.class, a, "localRead"));
+            assertFalse("The parent renderer stays retired during child preparation", a.hasRendererForTests());
+        });
+        await(() -> read(parent, a -> a.archiveReadersForTests() == 0), "The cancelled local reader drains");
+        tapArchiveAction(parent, R.id.archive_pending_cancel);
+        WebActivity.deferChildLaunchForTests = false;
+        BoundedActivityAction.onActivity(parent, WebActivity::continueArchiveChildForTests);
+        assertSuspendedSnapshotAndDisplay(parent, snapshot, exact, R.string.archive_child_cancelled, true);
+        assertEquals(0, monitor.getHits());
+        assertEquals(0, childRequests.get());
+    }
+
+    private void assertLaunchFailureKeepsLocalA(boolean blockedForm) throws Exception {
         controlledTor(); SharedPreferencesUtils.setAppUseJavascript(context,false);
-        ActivityScenario<WebActivity> parent=archiveWithOnionLink();
+        ActivityScenario<WebActivity> parent=blockedForm ? archiveWithBlockedForm() : archiveWithOnionLink();
         ArchiveSnapshotSession.Snapshot accepted=read(parent,WebActivity::archiveSnapshotForTests);
         byte[] exact=Files.readAllBytes(accepted.file.toPath()); var monitor=noChildMonitor();
         AtomicInteger attempts=new AtomicInteger(); AtomicReference<Boolean> absentRenderer=new AtomicReference<>();
@@ -657,7 +688,7 @@ public class ViewerArchiveRetentionDeviceTest {
         WebActivity.beforeArchiveChildLaunchForTests=null;
         assertEquals(Boolean.TRUE,absentRenderer.get());
         BoundedActivityAction.onActivity(parent,WebActivity::continueArchiveChildForTests);
-        assertSuspendedSnapshotAndDisplay(parent, accepted, exact, R.string.archive_child_cancelled);
+        assertSuspendedSnapshotAndDisplay(parent, accepted, exact, R.string.archive_child_cancelled, blockedForm);
         assertEquals(0, monitor.getHits());
         assertEquals(1, attempts.get());
         assertEquals(0, childRequests.get());
@@ -672,14 +703,25 @@ public class ViewerArchiveRetentionDeviceTest {
     private void assertSuspendedSnapshotAndDisplay(ActivityScenario<WebActivity> parent,
                                                    ArchiveSnapshotSession.Snapshot snapshot, byte[] exact,
                                                    int message) throws Exception {
-        await(() -> read(parent, a -> archiveRecoveryTextShown(a, message)), "Visible local recovery after child cancellation");
+        assertSuspendedSnapshotAndDisplay(parent, snapshot, exact, message, false);
+    }
+
+    private void assertSuspendedSnapshotAndDisplay(ActivityScenario<WebActivity> parent,
+                                                   ArchiveSnapshotSession.Snapshot snapshot, byte[] exact,
+                                                   int message, boolean blockedForm) throws Exception {
+        final int status = blockedForm ? R.id.archive_form_recovery_status : R.id.archive_recovery_status;
+        await(() -> read(parent, a -> {
+            final TextView messageView = a.findViewById(status);
+            return messageView != null && messageView.isShown()
+                    && a.getString(message).contentEquals(messageView.getText());
+        }), "Visible local recovery after child cancellation");
         BoundedActivityAction.onActivity(parent, a -> {
             assertFalse("No pending child remains", a.hasPendingArchiveChildForTests());
             assertFalse("Pending Cancel is retired", a.findViewById(R.id.archive_pending_cancel).isShown());
             assertFalse("The suspended page stays off until explicit Display", a.hasRendererForTests());
             assertSame(snapshot, a.archiveSnapshotForTests());
         });
-        tapArchiveAction(parent, R.id.archive_display_snapshot);
+        tapArchiveAction(parent, blockedForm ? R.id.archive_show_snapshot : R.id.archive_display_snapshot);
         assertVisibleLocalSnapshot(parent, snapshot, exact);
     }
 
@@ -747,7 +789,33 @@ public class ViewerArchiveRetentionDeviceTest {
         select(parent,Uri.fromFile(file("<html><title>LOCAL_A</title><a href='"+ONION+"'>Live onion</a></html>")));
         title(parent,"LOCAL_A"); return parent;
     }
+
+    private ActivityScenario<WebActivity> archiveWithBlockedForm() throws Exception {
+        SharedPreferencesUtils.setAppUseTor(context, false);
+        ActivityScenario<WebActivity> parent = launch();
+        String html = "<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                + "<title>LOCAL_A</title><form method='post' action='http://127.0.0.1:9/form'>"
+                + "<button>Send POST</button></form><a href='" + ONION + "'>Live onion</a>";
+        select(parent, Uri.fromFile(file(html)));
+        title(parent, "LOCAL_A");
+        await(() -> read(parent, a -> a.hasWindowFocus() && web(a).getProgress() == 100), "Saved form ready for touch");
+        BoundedActivityAction.onActivity(parent, a -> {
+            if (a.findViewById(R.id.viewer_notices) instanceof android.widget.ScrollView notices) {
+                notices.fullScroll(View.FOCUS_DOWN);
+            }
+        });
+        ArchiveSnapshotDeviceTest.tapPageControl("Send POST");
+        await(() -> read(parent, a -> a.findViewById(R.id.archive_show_snapshot) != null
+                && a.findViewById(R.id.archive_show_snapshot).isShown() && !a.hasRendererForTests()),
+                "Blocked form retires the offline renderer and offers Show snapshot");
+        return parent;
+    }
+
     private void confirm(ActivityScenario<WebActivity> parent) {
+        confirm(parent, false);
+    }
+
+    private void confirm(ActivityScenario<WebActivity> parent, boolean queueLocalRestore) {
         BoundedActivityAction.onActivity(parent,a -> assertTrue(a.findViewById(R.id.archive_links).performClick()));
         await(() -> read(parent, a -> {
             final AlertDialog dialog = linksDialog(a);
@@ -773,6 +841,11 @@ public class ViewerArchiveRetentionDeviceTest {
             assertTrue("The confirmation shows the exact address and Tor route",
                     message.getText().toString().startsWith(ONION + "\n\n" + torRoute + "\n"));
             assertTrue(dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick());
+            if (queueLocalRestore) {
+                // Queue the real confirmation handler ahead of the renderer's posted read completion.
+                assertTrue(a.findViewById(R.id.archive_show_snapshot).performClick());
+                assertNotNull("A local read is in flight before the confirmation handler runs", field(WebActivity.class, a, "localRead"));
+            }
         });
     }
     private ActivityScenario<WebActivity> launch() {

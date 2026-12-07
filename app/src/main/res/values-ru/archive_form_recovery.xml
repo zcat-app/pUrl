@@ -1,0 +1,5 @@
+<resources>
+    <string name="archive_form_blocked">Форма заблокирована</string>
+    <string name="archive_form_snapshot_available">Сохранённая страница по-прежнему доступна.</string>
+    <string name="archive_show_snapshot_action">Показать снимок</string>
+</resources>

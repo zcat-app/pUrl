@@ -113,6 +113,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
         return job != null && !job.exporting && job.owner != null && job.owners.ready(job.owner) != null;
     }
     private ArchiveJob archiveJob;
+    protected final boolean archiveImportPending() { return archiveJob != null && !archiveJob.exporting; }
     private boolean archiveForeground;
     private boolean archiveDestroyed;
 

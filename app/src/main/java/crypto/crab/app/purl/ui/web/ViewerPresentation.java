@@ -129,7 +129,8 @@ public final class ViewerPresentation {
      */
     static float importEntryCap(View root) {
         final View page = root.findViewById(R.id.activity_web_view);
-        return shown(root, R.id.open_archive) && (page == null || page.getVisibility() != View.VISIBLE) ? IMPORT_ENTRY_NOTICE_SHARE : Float.MAX_VALUE;
+        return shown(root, R.id.open_archive) && !shown(root, R.id.archive_form_recovery)
+                && (page == null || page.getVisibility() != View.VISIBLE) ? IMPORT_ENTRY_NOTICE_SHARE : Float.MAX_VALUE;
     }
 
     public static void apply(View root, Plan plan) {
@@ -238,7 +239,8 @@ public final class ViewerPresentation {
      */
     static void arrangeImportEntry(View root, Plan plan) {
         final View page = root.findViewById(R.id.activity_web_view);
-        final boolean entry = page == null || page.getVisibility() != View.VISIBLE;
+        final boolean entry = !shown(root, R.id.archive_form_recovery)
+                && (page == null || page.getVisibility() != View.VISIBLE);
         if (shown(root, R.id.archive_panel)) snapshotControls(root, !entry);
         for (final int id : new int[] {R.id.archive_import_intro, R.id.archive_import_limits, R.id.archive_import_note, R.id.archive_import_note_row})
             setVisible(root.findViewById(id), entry);
@@ -1326,7 +1328,8 @@ public final class ViewerPresentation {
      */
     public static void showImportMode(View root) {
         final View page = root.findViewById(R.id.activity_web_view);
-        snapshotControls(root, page != null && page.getVisibility() == View.VISIBLE);
+        snapshotControls(root, shown(root, R.id.archive_form_recovery)
+                || page != null && page.getVisibility() == View.VISIBLE);
         setVisible(root.findViewById(R.id.viewer_online_actions), false);
         setVisible(root.findViewById(R.id.advanced), false);
         setVisible(root.findViewById(R.id.viewer_network_details_toggle), false);

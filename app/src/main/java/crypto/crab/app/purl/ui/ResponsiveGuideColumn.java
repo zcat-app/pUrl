@@ -9,8 +9,8 @@ import java.util.ArrayList;
 import crypto.crab.app.purl.R;
 
 /** Keeps the guide's normal fixed chrome when it leaves enough room to read.
- * In a short window the same header, page and commands become one reading flow.
- * Reversible on every measure; no labels, sizes, listeners or page state change. */
+ * In a short window the header joins the reading flow. Compact Zorro paging stays below it.
+ * The same views and listeners serve both compositions. */
 public final class ResponsiveGuideColumn extends LinearLayout {
     private final ArrayList<View> order = new ArrayList<>();
     private final ArrayList<LayoutParams> parameters = new ArrayList<>();
@@ -18,14 +18,23 @@ public final class ResponsiveGuideColumn extends LinearLayout {
     private View page;
     private LinearLayout flow;
     private boolean flowing;
+    private boolean compactPaging, pinned;
+    private View pagingDock;
 
     public ResponsiveGuideColumn(Context context, AttributeSet attrs) { super(context, attrs); }
+
+    void setCompactPaging(boolean compact) {
+        if (compactPaging == compact) return;
+        compactPaging = compact;
+        requestLayout();
+    }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         if (scroll == null) {
             scroll = findViewById(R.id.scroll_view);
             if (scroll == null) { super.onMeasure(widthSpec, heightSpec); return; }
             page = scroll.getChildAt(0);
+            pagingDock = (View) findViewById(R.id.buttons).getParent();
             for (int i = 0; i < getChildCount(); i++) {
                 order.add(getChildAt(i));
                 parameters.add(new LayoutParams((LayoutParams) getChildAt(i).getLayoutParams()));
@@ -41,21 +50,28 @@ public final class ResponsiveGuideColumn extends LinearLayout {
             chrome += part.getMeasuredHeight();
         }
         // A reading screen should not devote most of its viewport to fixed controls.
-        final boolean next = MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED
-                && chrome * 2 > MeasureSpec.getSize(heightSpec) - getPaddingTop() - getPaddingBottom();
-        if (next != flowing) {
+        final boolean next = compactPaging || (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED
+                && chrome * 2 > MeasureSpec.getSize(heightSpec) - getPaddingTop() - getPaddingBottom());
+        if (next != flowing || pinned != compactPaging) {
             removeAllViews();
             scroll.removeAllViews();
             flow.removeAllViews();
             if (next) {
-                for (View part : order) flow.addView(part == scroll ? page : part, new LayoutParams(-1, -2));
+                for (View part : order) {
+                    if (!compactPaging || part != pagingDock)
+                        flow.addView(part == scroll ? page : part, new LayoutParams(-1, -2));
+                }
                 scroll.addView(flow, new ScrollView.LayoutParams(-1, -2));
-                addView(scroll, new LayoutParams(-1, -1));
+                if (compactPaging) {
+                    addView(scroll, new LayoutParams(-1, 0, 1));
+                    addView(pagingDock, new LayoutParams(-1, -2));
+                } else addView(scroll, new LayoutParams(-1, -1));
             } else {
                 scroll.addView(page, new ScrollView.LayoutParams(-1, -2));
                 for (int i = 0; i < order.size(); i++) addView(order.get(i), new LayoutParams(parameters.get(i)));
             }
             flowing = next;
+            pinned = compactPaging;
         }
         centerOpening(flowing);
         super.onMeasure(widthSpec, heightSpec);

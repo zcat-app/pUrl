@@ -321,13 +321,44 @@ public class UserGuideActivity extends crypto.crab.app.purl.ui.AppearanceActivit
         final float row = dock.getWidth() > 0 ? dock.getWidth() - dock.getPaddingLeft() - dock.getPaddingRight()
                 : Math.min(column, metrics.widthPixels - rail) - 2 * gutter;
         final float gap = 12 * metrics.density;
+        final float zorroChrome = 44 * metrics.density + getResources().getDimension(R.dimen.e_icon_button);
+        final float normalWidth = zorro
+                ? 2 * (Math.max(labelWidth(back), labelWidth(next)) + zorroChrome) + gap
+                : oneLine(back) + gap + oneLine(next);
+        final boolean compact = zorro && configuration.fontScale >= 1.3f
+                && (normalWidth > row || configuration.screenHeightDp < 480);
+        final View guideRoot = findViewById(R.id.guide_root);
+        if (guideRoot instanceof ResponsiveGuideColumn columnView) columnView.setCompactPaging(compact);
+        if (zorro) {
+            final View dockFrame = (View) dock.getParent();
+            final int dockPad = Math.round((compact ? 5 : 12) * metrics.density);
+            dockFrame.setPadding(0, dockPad, 0, dockPad);
+            final float cell = back.getVisibility() == VISIBLE ? (row - 8 * metrics.density) / 2 : row;
+            for (MaterialButton button : new MaterialButton[]{back, next}) {
+                final int side = Math.round((compact ? 6 : 18) * metrics.density);
+                final int vertical = Math.round((compact ? 4 : 10) * metrics.density);
+                button.setPaddingRelative(side, vertical, side, vertical);
+                button.setMinHeight(Math.round((compact ? 48 : 52) * metrics.density));
+                button.setIconPadding(Math.round((compact ? 4 : 8) * metrics.density));
+                // Leave the full text readable in locales that need the icon's space.
+                final int icon = Math.round(compact ? 18 * metrics.density
+                        : getResources().getDimension(R.dimen.e_icon_button));
+                button.setIconSize(icon);
+                final int resource = button == back ? R.drawable.e_ic_chevron_left
+                        : pageIndex == pages.length - 1 ? R.drawable.e_ic_check : R.drawable.e_ic_chevron_right;
+                final boolean showIcon = !compact || labelWidth(button) + 2 * side + icon
+                        + button.getIconPadding() <= cell;
+                if (showIcon != (button.getIcon() != null)) button.setIconResource(showIcon ? resource : 0);
+            }
+        }
+        final float activeGap = compact ? 8 * metrics.density : gap;
         final float need = Math.max(oneLine(back), oneLine(next));
         final boolean stack = back.getVisibility() == VISIBLE
-                && (zorro ? 2 * need + gap : oneLine(back) + gap + oneLine(next)) > row;
+                && (zorro ? 2 * need + activeGap : oneLine(back) + activeGap + oneLine(next)) > row;
         dock.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         dock.removeView(next);
         dock.addView(next, stack ? 0 : dock.getChildCount());
-        final int gapPx = Math.round(gap);
+        final int gapPx = Math.round(activeGap);
         for (final MaterialButton button : new MaterialButton[]{back, next}) {
             final LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) button.getLayoutParams();
             final boolean fill = stack;
@@ -340,9 +371,13 @@ public class UserGuideActivity extends crypto.crab.app.purl.ui.AppearanceActivit
         dock.requestLayout();
     }
 
+    private static float labelWidth(final MaterialButton button) {
+        return button.getPaint().measureText(button.getText().toString());
+    }
+
     /** Width the whole label needs on one line: text, icon, icon gap and horizontal padding. */
     private static float oneLine(final MaterialButton button) {
-        return button.getPaint().measureText(button.getText().toString()) + button.getPaddingStart() + button.getPaddingEnd()
+        return labelWidth(button) + button.getPaddingStart() + button.getPaddingEnd()
                 + (button.getIcon() == null ? 0 : button.getIconSize() + button.getIconPadding());
     }
 

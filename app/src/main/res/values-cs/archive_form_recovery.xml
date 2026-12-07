@@ -1,0 +1,5 @@
+<resources>
+    <string name="archive_form_blocked">Formulář zablokován</string>
+    <string name="archive_form_snapshot_available">Uložená stránka je stále k dispozici.</string>
+    <string name="archive_show_snapshot_action">Zobrazit snímek</string>
+</resources>

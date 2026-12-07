@@ -102,7 +102,7 @@ public class ArchiveSnapshotDeviceTest {
         var instrumentation = InstrumentationRegistry.getInstrumentation();
         try (var scenario = launch(); var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             select(scenario, Uri.fromFile(file(bytes)));
-            await(() -> "LEGACY_SNAPSHOT".equals(read(scenario, a -> web(a).getTitle())), "Legacy snapshot rendered");
+            await(() -> "LEGACY_SNAPSHOT".equals(read(scenario, ArchiveSnapshotDeviceTest::currentTitle)), "Legacy snapshot rendered");
             showLinks(scenario, "touch");
             selectOnlineDestination(scenario, destination, "touch");
             assertEquals("Selection never connects", 0, fixture.connections.get());
@@ -403,11 +403,11 @@ public class ArchiveSnapshotDeviceTest {
         try (var archive = launch();
              var finish = BoundedActivityAction.finishBeforeClose(archive)) {
             select(archive, Uri.fromFile(first));
-            await(() -> "FIRST".equals(read(archive, a -> web(a).getTitle())), "First loaded");settled(archive);
+            await(() -> "FIRST".equals(read(archive, ArchiveSnapshotDeviceTest::currentTitle)), "First loaded");settled(archive);
             showLinks(archive, "touch");onView(withId(android.R.id.text1)).inRoot(isDialog()).perform(click());
             var old = read(archive, ArchiveSnapshotDeviceTest::linksDialog);
             select(archive, Uri.fromFile(second));
-            await(() -> "SECOND".equals(read(archive, a -> web(a).getTitle())), "Replacement loaded");settled(archive);
+            await(() -> "SECOND".equals(read(archive, ArchiveSnapshotDeviceTest::currentTitle)), "Replacement loaded");settled(archive);
             BoundedActivityAction.onActivity(archive, a -> old.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick());
             SystemClock.sleep(250);assertEquals(0, fixture.connections.get());
             tapPageControl("Section");SystemClock.sleep(250);
@@ -426,9 +426,25 @@ public class ArchiveSnapshotDeviceTest {
                         && "SECOND".equals(page.getTitle()) && page.getProgress() == 100;
             }), "The reimported snapshot owns the displayed form document");
             settled(archive);
-            tapPageControl("Send POST");SystemClock.sleep(500);assertEquals(0, fixture.connections.get());
-            android.util.Log.i("PurlArchiveSnapshot", "REFUSED_POST title=" + read(archive, a -> web(a).getTitle())
-                    + " url=" + read(archive, a -> web(a).getUrl()));
+            final var committed = read(archive, WebActivity::archiveSnapshotForTests);
+            tapPageControl("Send POST");
+            await(() -> read(archive, a -> a.findViewById(R.id.archive_show_snapshot) != null
+                    && a.findViewById(R.id.archive_show_snapshot).isShown()
+                    && !a.hasRendererForTests()), "Blocked submission shows native recovery");
+            assertEquals(0, fixture.connections.get());
+            archive.recreate();
+            await(() -> read(archive, a -> a.findViewById(R.id.archive_show_snapshot) != null
+                    && a.findViewById(R.id.archive_show_snapshot).isShown()
+                    && !a.hasRendererForTests()), "Recreation keeps recovery and waits for Show snapshot");
+            assertSame(committed, read(archive, WebActivity::archiveSnapshotForTests));
+            onView(withId(R.id.archive_show_snapshot)).perform(click());
+            await(() -> read(archive, a -> {
+                final var page = web(a);
+                return a.archiveSnapshotForTests() == committed && page != null
+                        && Uri.fromFile(committed.file).toString().equals(page.getUrl())
+                        && "SECOND".equals(page.getTitle()) && page.getProgress() == 100;
+            }), "Show snapshot displays the same committed offline document");
+            assertEquals(0, fixture.connections.get());
         }
     }
 
@@ -479,7 +495,7 @@ public class ArchiveSnapshotDeviceTest {
         }
     }
 
-    private void tapPageControl(String label) {
+    static void tapPageControl(String label) {
         AccessibilityNodeInfo target = node(label);
         android.graphics.Rect bounds = new android.graphics.Rect();
         try { assertTrue("Page control enabled: " + label, target.isEnabled());target.getBoundsInScreen(bounds); }
@@ -598,7 +614,7 @@ public class ArchiveSnapshotDeviceTest {
             return (androidx.appcompat.app.AlertDialog) dialog.get(value);
         } catch (Exception failure) { throw new AssertionError(failure); }
     }
-    private AccessibilityNodeInfo node(String label) {
+    private static AccessibilityNodeInfo node(String label) {
         long until = SystemClock.elapsedRealtime() + 5000;
         while (SystemClock.elapsedRealtime() < until) {
             var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
@@ -623,6 +639,10 @@ public class ArchiveSnapshotDeviceTest {
     }
     private ActivityScenario<WebActivity> launch() { active = ActivityScenario.launch(new Intent(context, WebActivity.class)); return active; }
     private static WebView web(WebActivity a) { return a.findViewById(R.id.activity_web_view); }
+    private static String currentTitle(WebActivity activity) {
+        WebView page = web(activity);
+        return page == null ? null : page.getTitle();
+    }
     private static android.app.Dialog archiveDialog(WebActivity a) {
         try { var f = WebViewExportActivity.class.getDeclaredField("dialog");f.setAccessible(true);return (android.app.Dialog)f.get(a); }
         catch (Exception failure) { throw new AssertionError(failure); }

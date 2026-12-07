@@ -1,0 +1,5 @@
+<resources>
+    <string name="archive_form_blocked">Formulario bloqueado</string>
+    <string name="archive_form_snapshot_available">La página guardada sigue disponible.</string>
+    <string name="archive_show_snapshot_action">Mostrar copia</string>
+</resources>

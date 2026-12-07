@@ -1354,8 +1354,8 @@ public final class ViewerPresentation {
     }
 
     /**
-     * Labels hyphenate at syllables, never mid-word at random; at large text the same four views regroup into two
-     * rows of two so full-width labels keep 48dp targets. Ids and listeners are unchanged. Idempotent.
+     * Arrange the original dock actions using their existing compact and large-text modes.
+     * The Direct and Tor Viewer actions share each row equally.
      */
     public static void arrangeTaskBar(View root, float fontScale) {
         for (final int id : new int[] {R.id.action_reload_label, R.id.add_address_label, R.id.advanced_label,
@@ -1413,6 +1413,7 @@ public final class ViewerPresentation {
     private static final class DockArrangement {
         private final View root;
         private final LinearLayout bar;
+        private final boolean equalWeights;
         private final View[] items = new View[4];
         private final int[] ids = {R.id.action_reload_label, R.id.add_address_label, R.id.advanced_label,
                 R.id.viewer_network_details_toggle_label};
@@ -1423,6 +1424,8 @@ public final class ViewerPresentation {
         DockArrangement(View root, LinearLayout bar) {
             this.root = root;
             this.bar = bar;
+            final var workspace = InspectorWorkspace.find(root);
+            equalWeights = workspace != null && workspace.offersConsoleShortcut();
             for (int i = 0; i < items.length; i++) {
                 items[i] = bar.getChildAt(i);
                 originalMinimumHeights[i] = items[i].getMinimumHeight();
@@ -1459,7 +1462,10 @@ public final class ViewerPresentation {
                 }
                 if (label.getHyphenationFrequency() != android.text.Layout.HYPHENATION_FREQUENCY_NONE) label.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
                 if (label.getMaxLines() != Integer.MAX_VALUE) label.setMaxLines(Integer.MAX_VALUE);
-                needs[i] = Math.max(48 * density, android.text.Layout.getDesiredWidth(label.getText(), label.getPaint())
+                // Keep the existing row breakpoint when the closed dock caption is shortened.
+                final CharSequence breakpointLabel = equalWeights && ids[i] == R.id.viewer_network_details_toggle_label
+                        && !items[i].isSelected() ? label.getContext().getText(R.string.viewer_details_short) : label.getText();
+                needs[i] = Math.max(48 * density, android.text.Layout.getDesiredWidth(breakpointLabel, label.getPaint())
                         + label.getCompoundPaddingLeft() + label.getCompoundPaddingRight()
                         + items[i].getPaddingLeft() + items[i].getPaddingRight() + 4 * density);
                 sum += needs[i]; longest = Math.max(longest, needs[i]);
@@ -1498,7 +1504,7 @@ public final class ViewerPresentation {
             }
             for (int i = 0; i < items.length; i++) {
                 final var params = (LinearLayout.LayoutParams) items[i].getLayoutParams();
-                final float weight = next == 4 ? needs[i] : 1;
+                final float weight = next == 4 && !equalWeights ? needs[i] : 1;
                 if (params.weight != weight) { params.weight = weight; items[i].setLayoutParams(params); }
             }
         }
@@ -1926,6 +1932,12 @@ public final class ViewerPresentation {
             setVisible(root.findViewById(R.id.viewer_details_subtitle), !shown(root, R.id.viewer_details_connection));
     }
 
+    static int inspectorDockLabel(View root) {
+        final var workspace = InspectorWorkspace.find(root);
+        return workspace != null && workspace.offersConsoleShortcut()
+                ? R.string.debugger_heading : R.string.viewer_inspect;
+    }
+
     public static void showRequestCount(View root, int count) {
         final Context c = root.getContext();
         final var strip = NymViewerStatusStrip.find(root);
@@ -1937,7 +1949,7 @@ public final class ViewerPresentation {
         changed(root.findViewById(R.id.request_counter_value), String.valueOf(count));
         changed(root.findViewById(R.id.viewer_requests_summary), label);
         final View advanced = root.findViewById(R.id.advanced);
-        final String spoken = c.getString(R.string.viewer_inspect) + ", " + label;
+        final String spoken = c.getString(inspectorDockLabel(root)) + ", " + label;
         if (advanced != null && !spoken.contentEquals(advanced.getContentDescription() == null ? "" : advanced.getContentDescription()))
             advanced.setContentDescription(spoken);
         final View summary = root.findViewById(R.id.viewer_requests_summary);
@@ -1956,7 +1968,7 @@ public final class ViewerPresentation {
             changed(summary, label);
             summary.setContentDescription(label);
             final View advanced = root.findViewById(R.id.advanced);
-            if (advanced != null) advanced.setContentDescription(root.getContext().getString(R.string.viewer_inspect) + ", " + label);
+            if (advanced != null) advanced.setContentDescription(root.getContext().getString(inspectorDockLabel(root)) + ", " + label);
         }
         if (summary == null) return;
         final boolean inspecting = shown(root, R.id.advanced_layout), dense = dense(root.getContext());

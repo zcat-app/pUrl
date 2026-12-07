@@ -673,14 +673,14 @@ public class WebActivity extends WebViewExportActivity {
             final boolean expanded = details.getVisibility() != VISIBLE;
             details.setVisibility(expanded ? VISIBLE : GONE);
             ((TextView) findViewById(R.id.viewer_network_details_toggle_label)).setText(expanded
-                    ? R.string.viewer_network_details_hide : R.string.viewer_details_short);
+                    ? R.string.viewer_network_details_hide
+                    : usesDirectTorDock() ? R.string.viewer_dock_details_short : R.string.viewer_details_short);
             syncDetailsSheet();
             updateNetworkDisplay();
         });
         findViewById(R.id.viewer_cancel_loading).setOnClickListener(v -> cancelViewerLoad());
         findViewById(R.id.viewer_close).setOnClickListener(v -> finish());
         requestCounterView = findViewById(R.id.request_counter_value);
-        ViewerPresentation.showRequestCount(findViewById(R.id.main), 0, routeName());
 
         addAddress.setOnClickListener(v -> {
             if (isImport) {
@@ -696,6 +696,15 @@ public class WebActivity extends WebViewExportActivity {
             compactDebugger.log.bindConsole(consoleLogItems);
         }
         setAdvancedLayout();
+        if (usesDirectTorDock()) {
+            this.<TextView>findViewById(R.id.advanced_label)
+                    .setText(ViewerPresentation.inspectorDockLabel(findViewById(R.id.main)));
+            this.<TextView>findViewById(R.id.viewer_network_details_toggle_label)
+                    .setText(R.string.viewer_dock_details_short);
+            findViewById(R.id.viewer_network_details_toggle)
+                    .setContentDescription(getText(R.string.viewer_dock_details_name));
+        }
+        ViewerPresentation.showRequestCount(findViewById(R.id.main), 0, routeName());
         ViewerPresentation.arrangeTaskBar(findViewById(R.id.main), getResources().getConfiguration().fontScale);
         if (!isNymViewer() && compactDebugger == null) ViewerPresentation.bindInspectorSections(findViewById(R.id.main));
         ViewerPresentation.bindHeader(findViewById(R.id.main));
@@ -832,6 +841,10 @@ public class WebActivity extends WebViewExportActivity {
         });
     }
 
+    private boolean usesDirectTorDock() {
+        return compactDebugger != null && compactDebugger.offersConsoleShortcut();
+    }
+
     /** Presentation only: the sheet/side pane is visible exactly while Network details or Inspect is expanded. */
     private void syncDetailsSheet() {
         if (nymViewerLayout != null) {
@@ -851,7 +864,8 @@ public class WebActivity extends WebViewExportActivity {
         findViewById(R.id.advanced).setSelected(inspect);
         final View detailsToggle = findViewById(R.id.viewer_network_details_toggle);
         detailsToggle.setSelected(details);
-        final String detailsAction = getString(details ? R.string.viewer_network_details_hide : R.string.viewer_network_details);
+        final String detailsAction = getString(details ? R.string.viewer_network_details_hide
+                : usesDirectTorDock() ? R.string.viewer_dock_details_name : R.string.viewer_network_details);
         if (!android.text.TextUtils.equals(detailsToggle.getContentDescription(), detailsAction))
             detailsToggle.setContentDescription(detailsAction);
         if (!isI2pViewer()) {
@@ -969,7 +983,8 @@ public class WebActivity extends WebViewExportActivity {
     private void setViewerInspectorVisible(boolean show) {
         showDebug = show;
         findViewById(R.id.advanced_layout).setVisibility(show ? VISIBLE : GONE);
-        this.<TextView>findViewById(R.id.advanced_label).setText(show ? R.string.hide : R.string.viewer_inspect);
+        this.<TextView>findViewById(R.id.advanced_label).setText(show ? R.string.hide
+                : ViewerPresentation.inspectorDockLabel(findViewById(R.id.main)));
         syncDetailsSheet();
         if (!show && inspectorOpener != null) {
             final View opener = inspectorOpener;
@@ -989,6 +1004,8 @@ public class WebActivity extends WebViewExportActivity {
             if (nymViewerLayout != null) {
                 showDebug = !showDebug;
                 syncDetailsSheet();
+            } else if (!showDebug && compactDebugger != null && compactDebugger.offersConsoleShortcut()) {
+                openViewerInspector(view);
             } else setViewerInspectorVisible(!showDebug);
         });
         findViewById(R.id.viewer_details_close).setOnClickListener(v -> closeDetailsSheet());

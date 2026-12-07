@@ -10,6 +10,8 @@
   <string name="viewer_label_content_length">Content length:</string>
   <string name="viewer_inspect">Inspect</string>
   <string name="viewer_details_short">Details</string>
+  <string name="viewer_dock_details_short">@string/viewer_details_short</string>
+  <string name="viewer_dock_details_name">@string/viewer_network_details</string>
   <string name="viewer_scripts_off">Scripts off</string>
   <string name="viewer_scripts_on">Scripts on</string>
   <string name="viewer_details_close">Close details</string>

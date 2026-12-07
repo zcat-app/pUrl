@@ -5,6 +5,8 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewTreeObserver;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -36,6 +38,8 @@ final class InspectorLog {
     private final TextView emptyQueue, queueCount;
     private Dialog dialog;
     private AlertDialog choices;
+    private View shortcutOpener;
+    private Runnable cancelPendingFocusReturn;
     private TextView picker, emptyConsole, copy;
     private LinearLayout pages;
     private ScrollView detailScroll;
@@ -92,7 +96,18 @@ final class InspectorLog {
         refresh();
     }
     void open(int value) {
+        open(value, null);
+    }
+
+    void openConsole(View opener) {
+        open(CONSOLE, opener);
+    }
+
+    private void open(int value, View shortcut) {
         if (dialog != null) { select(value); return; }
+        cancelFocusReturn();
+        final int logSelection = selection;
+        shortcutOpener = shortcut;
         Dialog current = new Dialog(owner.context);
         current.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         dialog = current;
@@ -131,8 +146,14 @@ final class InspectorLog {
             move(stored,queuePage,full()); move(stored,requestsPage,full());
             console.setAdapter(null); adapter=null; console=null; picker=null; copy=null;
             emptyConsole=null; pages=null; detailScroll=null; dialog=null;
-            View opener = owner.root.findViewById(R.id.debugger_log_bar);
-            if (opener.isShown()) opener.requestFocus();
+            if (shortcut == null) {
+                View opener = owner.root.findViewById(R.id.debugger_log_bar);
+                if (opener.isShown()) opener.requestFocus();
+            } else {
+                selection = logSelection;
+                if (shortcutOpener == shortcut) restoreShortcutFocus(shortcut);
+            }
+            shortcutOpener = null;
         });
         select(value);
         owner.showDialog(current,R.string.debugger_log,owner.dialogWidth(),
@@ -148,7 +169,50 @@ final class InspectorLog {
         ScreenCapturePolicy.showDialog(choices,owner.context);
         ViewerPresentation.adaptDialog(choices,owner.context);
     }
+    private void restoreShortcutFocus(View opener) {
+        if (!opener.isShown()) return;
+        final Runnable restore = () -> {
+            cancelPendingFocusReturn = null;
+            if (dialog != null || !opener.isShown() || !opener.hasWindowFocus()) return;
+            if (!opener.isInTouchMode()) opener.requestFocus();
+            opener.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+        };
+        if (opener.hasWindowFocus()) {
+            postFocusReturn(opener, restore);
+            return;
+        }
+
+        final var observer = opener.getViewTreeObserver();
+        final ViewTreeObserver.OnWindowFocusChangeListener listener = hasFocus -> {
+            if (!hasFocus) return;
+            cancelFocusReturn();
+            postFocusReturn(opener, restore);
+        };
+        cancelPendingFocusReturn = () -> {
+            if (observer.isAlive()) observer.removeOnWindowFocusChangeListener(listener);
+        };
+        observer.addOnWindowFocusChangeListener(listener);
+    }
+
+    private void postFocusReturn(View opener, Runnable restore) {
+        // Let the Activity window finish restoring its keyboard mode and focus first.
+        if (opener.post(restore)) cancelPendingFocusReturn = () -> opener.removeCallbacks(restore);
+    }
+
+    void cancelFocusReturn() {
+        if (cancelPendingFocusReturn != null) {
+            cancelPendingFocusReturn.run();
+            cancelPendingFocusReturn = null;
+        }
+    }
+
+    void workspaceHidden() {
+        cancelFocusReturn();
+        shortcutOpener = null;
+    }
+
     void close() {
+        workspaceHidden();
         if (choices != null) choices.dismiss();
         if (dialog != null) dialog.dismiss();
     }

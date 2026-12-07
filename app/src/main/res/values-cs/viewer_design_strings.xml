@@ -10,6 +10,8 @@
   <string name="viewer_label_content_length">Délka obsahu:</string>
   <string name="viewer_inspect">Prozkoumat</string>
   <string name="viewer_details_short">Podrobnosti</string>
+  <string name="viewer_dock_details_short">Detail</string>
+  <string name="viewer_dock_details_name">Detail sítě</string>
   <string name="viewer_scripts_off">Skripty vypnuty</string>
   <string name="viewer_scripts_on">Skripty zapnuty</string>
   <string name="viewer_details_close">Zavřít podrobnosti</string>

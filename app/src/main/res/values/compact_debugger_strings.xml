@@ -42,6 +42,7 @@
     </plurals>
     <item type="id" name="debugger_heading" />
     <item type="id" name="debugger_log_bar" />
+    <item type="id" name="debugger_console_shortcut" />
     <item type="id" name="debugger_log_count" />
     <item type="id" name="debugger_dialog_body" />
     <item type="id" name="debugger_dialog_close" />

@@ -47,7 +47,7 @@ final class InspectorWorkspace {
     private final TextView heading, state, request, empty, switchLabel, count;
     private final CompoundButton toggle;
     private final ImageButton help, warning, dismissFormsWarning;
-    private final View normalHeader, dock, stage, stateBar, pane, originalSheetHeader, handle;
+    private final View normalHeader, dock, stage, stateBar, pane, originalSheetHeader, handle, logActions;
     private final TextView privacyNotice;
     private final View torWarningBanner;
     private final View formsNotice;
@@ -212,10 +212,60 @@ final class InspectorWorkspace {
         logTitle.setText(R.string.debugger_log); logBar.addView(logTitle,weight());
         count = label(R.id.debugger_log_count,14,R.attr.purlMuted,false);
         setArrow(count,zorro ? R.drawable.e_ic_chevron_right : R.drawable.b_ic_chevron_right_s);
-        logBar.addView(count,weight());
+        logBar.addView(count, offersConsoleShortcut()
+                ? new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT) : weight());
         logBar.setOnClickListener(v -> log.open(log.selected()));
-        sheet.addView(logBar,full());
+        logActions = offersConsoleShortcut() ? pairedLogActions() : logBar;
+        sheet.addView(logActions,full());
         render();
+    }
+
+    boolean offersConsoleShortcut() { return !i2p; }
+
+    private View pairedLogActions() {
+        final var actions = row();
+        actions.setGravity(Gravity.TOP);
+        actions.setBaselineAligned(false);
+        // Keep the separator out of height measurement so only the two labels size the row.
+        final var divider = new GradientDrawable();
+        divider.setColor(lineColor());
+        divider.setSize(dp(1), dp(1));
+        actions.setDividerDrawable(divider);
+        actions.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+
+        final var console = label(R.id.debugger_console_shortcut, 14, R.attr.purlPrimary, true);
+        console.setText(R.string.ux_viewer_console_view);
+        console.setMinimumHeight(dp(60));
+        console.setMinWidth(dp(48));
+        console.setFocusable(true);
+        final boolean largeText = context.getResources().getConfiguration().fontScale >= 1.5f;
+        console.setPaddingRelative(dp(12), dp(6), dp(largeText ? 6 : 12), dp(6));
+        console.setBackground(clickFace(zorro ? color(R.attr.purlTonal) : color(R.attr.purlSurface), 0, 0));
+        setArrow(console, zorro ? R.drawable.e_ic_chevron_right : R.drawable.b_ic_chevron_right_s);
+        if (largeText) console.setCompoundDrawablePadding(dp(2));
+        console.setOnClickListener(log::openConsole);
+
+        logBar.setMinimumWidth(dp(48));
+        logBar.setPaddingRelative(dp(12), dp(6), dp(12), dp(6));
+        logBar.getChildAt(0).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        count.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        describeAction(logBar);
+        describeAction(console);
+        console.setAccessibilityTraversalAfter(R.id.debugger_log_bar);
+
+        actions.addView(logBar, new LinearLayout.LayoutParams(0, MATCH_PARENT, 55));
+        actions.addView(console, new LinearLayout.LayoutParams(0, MATCH_PARENT, 45));
+        return actions;
+    }
+
+    private static void describeAction(View view) {
+        view.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host,
+                    android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(android.widget.Button.class.getName());
+            }
+        });
     }
 
     private void addCommand(int id,int description,int icon,boolean primary) {
@@ -254,7 +304,8 @@ final class InspectorWorkspace {
 
     void render() {
         boolean open = isOpen();
-        setVisible(headingRow,open); setVisible(logBar,open);
+        if (!open) log.workspaceHidden();
+        setVisible(headingRow,open); setVisible(logActions,open);
         setVisible(originalSheetHeader,!open); setVisible(handle,!open);
         boolean asking = ViewerPresentation.inlinePromptShown(root);
         placeCommands(open && (asking || showingI2pPreparation()));
@@ -303,7 +354,8 @@ final class InspectorWorkspace {
     void eventCount(int number) {
         events = number;
         String full = context.getResources().getQuantityString(R.plurals.debugger_events,events,events);
-        count.setText(context.getResources().getConfiguration().fontScale >= 1.5f ? String.valueOf(events) : full);
+        count.setText(offersConsoleShortcut() || context.getResources().getConfiguration().fontScale >= 1.5f
+                ? String.valueOf(events) : full);
         logBar.setContentDescription(context.getString(R.string.debugger_log)+", "+full);
     }
 
@@ -384,6 +436,7 @@ final class InspectorWorkspace {
 
     void showPageControls(View opener) {
         if (!offersPageControls() || pageControls != null) return;
+        log.cancelFocusReturn();
         final Dialog dialog = new Dialog(context);
         dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         final int accent = pageControlColor(R.color.b_primary, R.color.e_primary);
@@ -769,6 +822,7 @@ final class InspectorWorkspace {
 
     void showText(View opener,int title,CharSequence text) {
         if (TextUtils.isEmpty(text)) return;
+        log.cancelFocusReturn();
         if (disclosure != null) disclosure.dialog().dismiss();
         Dialog dialog = new Dialog(context);
         dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);

@@ -1,5 +1,8 @@
 package crypto.crab.app.purl.ui.web;
 
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.*;
 
 import android.content.Context;
@@ -28,7 +31,9 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TestRule;
 import org.junit.runner.RunWith;
 
 import java.lang.reflect.Field;
@@ -44,6 +49,7 @@ import java.util.function.Predicate;
 
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.CleanupPreview;
+import crypto.crab.app.purl.P075Preview;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.TorFixtureController;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
@@ -60,7 +66,8 @@ import okhttp3.ResponseBody;
 /**
  * Controlled production-viewer presentation. The Tor backend and proxy application are fixtures;
  * an in-process HTTP interceptor records requests. This measures neither VPN traffic coverage,
- * native Tor readiness nor live DNS/WebRTC containment. No screenshots or screen-policy changes.
+ * native Tor readiness nor live DNS/WebRTC containment. Native captures are separately opt-in
+ * on owned profiles that restore their capture policy and appearance.
  */
 @RunWith(AndroidJUnit4.class)
 public class ViewerNetworkDisplayDeviceTest {
@@ -150,6 +157,259 @@ public class ViewerNetworkDisplayDeviceTest {
             SharedPreferencesUtils.setAppUseTor(context, oldTor); SharedPreferencesUtils.setAppUseJavascript(context, oldJs);
             SharedPreferencesUtils.setAppUseSafeBrowsing(context, oldSafe); SharedPreferencesUtils.setAppLanguage(context, oldLanguage);
         }
+    }
+
+    @Rule public final TestRule p075OwnedPreview = P075Preview.guard("capturesP075DebuggerConsoleShortcut");
+
+    @Test @IsolatedTorProbe public void capturesP075DebuggerConsoleShortcut() throws Exception {
+        final Appearance original = SharedPreferencesUtils.getAppearance(context);
+        final boolean protectedScreen = SharedPreferencesUtils.isAppProtectScreenContent(context);
+        try {
+            assertTrue(SharedPreferencesUtils.setAppLanguage(context, "cs"));
+            assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, false));
+            for (Appearance.Skin skin : Appearance.Skin.values()) {
+                final Appearance.Mode mode = skin == Appearance.Skin.CLEAR ? Appearance.Mode.LIGHT : Appearance.Mode.DARK;
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin).mode(mode)));
+                captureP075Shortcut(skin, false);
+                awaitIdle();
+                captureP075Shortcut(skin, true);
+                awaitIdle();
+            }
+        } finally {
+            try { assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> original)); }
+            finally { assertTrue(SharedPreferencesUtils.setAppProtectScreenContent(context, protectedScreen)); }
+        }
+    }
+
+    private void captureP075Shortcut(Appearance.Skin skin, boolean withTor) throws Exception {
+        final String prefix = skin.name().toLowerCase(java.util.Locale.ROOT) + (withTor ? "-tor" : "-direct");
+        final int requestCount = requests.get();
+        try (final var scenario = launch(withTor); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            await(scenario, a -> text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded))
+                    && a.findViewById(R.id.advanced).isShown(), "Owned fixture page loaded");
+            final var rendered = new CountDownLatch(1);
+            final var renderer = new AtomicReference<WebView>();
+            BoundedActivityAction.onActivity(scenario, a -> {
+                P075Preview.assertAppearance(a, skin);
+                if (withTor) assertEquals(statusLabel(a, R.string.viewer_tor_ready), text(a, R.id.viewer_route_summary));
+                assertTrue(a.findViewById(R.id.advanced).getContentDescription().toString()
+                        .startsWith(a.getString(R.string.debugger_heading)));
+                final WebView web = a.findViewById(R.id.activity_web_view);
+                renderer.set(web);
+                web.postVisualStateCallback(1L, new WebView.VisualStateCallback() {
+                    @Override public void onComplete(long id) { rendered.countDown(); }
+                });
+            });
+            assertTrue("Owned page drew its document", rendered.await(10, TimeUnit.SECONDS));
+            captureP075Window(scenario, prefix + "-page");
+            BoundedActivityAction.onActivity(scenario, a -> assertP075Dock(a, skin));
+            navigateP075DockWithKeyboard(scenario);
+            assertEquals(requestCount + 1, requests.get());
+
+            revealP075Target(scenario, R.id.advanced);
+            tapP075Target(scenario, R.id.advanced);
+            await(scenario, a -> a.findViewById(R.id.debugger_heading).isShown(), "Debugger opens in one tap");
+            revealP075Target(scenario, R.id.debugger_console_shortcut);
+            BoundedActivityAction.onActivity(scenario, a -> {
+                final ViewGroup log = a.findViewById(R.id.debugger_log_bar);
+                final TextView shortcut = a.findViewById(R.id.debugger_console_shortcut);
+                assertTrue("Both actions fit in the same row", fullyVisible(a, log));
+                assertEquals(log.getHeight(), shortcut.getHeight());
+                assertEquals(a.getString(R.string.ux_viewer_console_view), shortcut.getText().toString());
+                final TextView title = (TextView) log.getChildAt(0);
+                final TextView count = log.findViewById(R.id.debugger_log_count);
+                assertTextFits(title);
+                assertTextFits(count);
+                assertTextFits(shortcut);
+                assertEquals("The Czech Log label fits on one line", 1, title.getLayout().getLineCount());
+                assertEquals("The Czech Console label fits on one line", 1, shortcut.getLayout().getLineCount());
+                final int logHeight = Math.max(textHeight(title), textHeight(count))
+                        + log.getPaddingTop() + log.getPaddingBottom();
+                final int minHeight = Math.round(60 * a.getResources().getDisplayMetrics().density);
+                assertEquals("Pinned actions use their minimum or the taller label's height",
+                        Math.max(minHeight, Math.max(logHeight, textHeight(shortcut))), log.getHeight());
+                assertEquals(R.id.debugger_log_bar, shortcut.getAccessibilityTraversalAfter());
+                assertEquals(android.widget.Button.class.getName(),
+                        shortcut.createAccessibilityNodeInfo().getClassName().toString());
+                assertFalse(((android.widget.CompoundButton) a.findViewById(R.id.enable_debug_switch)).isChecked());
+            });
+            captureP075Window(scenario, prefix + "-debugger");
+
+            tapP075Target(scenario, R.id.debugger_console_shortcut);
+            final var consoleWindow = new AtomicReference<View>();
+            onView(withId(R.id.dialog_console_log)).inRoot(isDialog()).check((view, error) -> {
+                assertNull(error);
+                assertTrue("The real live console is shown without the chooser", view.isShown());
+                assertTrue(((RecyclerView) view).getAdapter().getItemCount() > 0);
+                assertTrue(view.getRootView().findViewById(R.id.console_copy).isEnabled());
+                consoleWindow.set(view.getRootView());
+            });
+            P075Preview.capture("option-a-" + prefix + "-console", consoleWindow.get());
+            final var instrumentation = InstrumentationRegistry.getInstrumentation();
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB);
+            await(scenario, a -> consoleWindow.get().hasWindowFocus() && !consoleWindow.get().isInTouchMode(),
+                    "The real Console enters keyboard mode before Back");
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            await(scenario, a -> a.hasWindowFocus() && !a.findViewById(R.id.debugger_console_shortcut).isInTouchMode()
+                            && a.findViewById(R.id.debugger_console_shortcut).isFocused(),
+                    "Keyboard focus returns to the Console shortcut", R.id.debugger_console_shortcut);
+
+            revealP075Target(scenario, R.id.debugger_log_bar);
+            tapP075Target(scenario, R.id.debugger_log_bar);
+            onView(withId(R.id.ux_viewer_workspace_picker)).inRoot(isDialog()).check((view, error) -> {
+                assertNull(error);
+                assertEquals(view.getContext().getString(R.string.ux_viewer_requests_view),
+                        ((TextView) view).getText().toString());
+            });
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            revealP075Target(scenario, R.id.debugger_heading);
+            keyboardActivate(scenario, R.id.debugger_heading);
+            await(scenario, a -> a.hasWindowFocus() && a.findViewById(R.id.advanced).isFocused()
+                    && renderer.get() == a.findViewById(R.id.activity_web_view) && renderer.get().isShown(),
+                    "Closing Debugger restores focus to its entry and the same page", R.id.advanced);
+            captureP075Window(scenario, prefix + "-return");
+            assertEquals("Debugger and its Console send no additional requests", requestCount + 1, requests.get());
+            checkP075DockActions(scenario, requestCount + 1);
+        }
+    }
+
+    private static int textHeight(TextView label) {
+        return label.getLayout().getHeight() + label.getCompoundPaddingTop() + label.getCompoundPaddingBottom();
+    }
+
+    private void assertP075Dock(WebActivity activity, Appearance.Skin skin) {
+        final int[] actions = {R.id.action_reload, R.id.add_address, R.id.advanced, R.id.viewer_network_details_toggle};
+        final int[] labels = {R.id.action_reload_label, R.id.add_address_label, R.id.advanced_label,
+                R.id.viewer_network_details_toggle_label};
+        final int[] names = {R.string.reload, R.string.design_save, R.string.debugger_heading, R.string.viewer_dock_details_name};
+        final float density = activity.getResources().getDisplayMetrics().density;
+        final boolean large = activity.getResources().getConfiguration().fontScale >= 1.5f;
+        final boolean oneIconRow = large && skin == Appearance.Skin.CLEAR;
+        final int columns = large && skin == Appearance.Skin.ZORRO ? 2 : 4;
+        int targetWidth = 0;
+        Rect previous = null;
+        for (int i = 0; i < actions.length; i++) {
+            final ViewGroup target = activity.findViewById(actions[i]);
+            final Rect bounds = screenBounds(target);
+            assertTrue("Fully visible dock action " + i, fullyVisible(activity, target));
+            assertTrue("48dp action size " + i, bounds.width() >= 48 * density && bounds.height() >= 48 * density);
+            if (i == 0) targetWidth = bounds.width();
+            assertTrue("Equal-width lane " + i, Math.abs(targetWidth - bounds.width()) <= Math.ceil(density));
+            if (previous != null) {
+                if (i % columns == 0) {
+                    assertTrue("Rows keep reading order", previous.bottom <= bounds.top);
+                } else {
+                    assertEquals("Icons start on one horizontal line", previous.top, bounds.top);
+                    assertEquals("Touch lanes are contiguous", previous.right, bounds.left);
+                }
+            }
+            final var node = target.createAccessibilityNodeInfo();
+            assertTrue("Dock action is focusable and clickable", node.isFocusable() && node.isClickable());
+            assertTrue(node.getContentDescription().toString().startsWith(activity.getString(names[i])));
+            final TextView label = target.findViewById(labels[i]);
+            assertEquals("Existing responsive label visibility", !oneIconRow, label.isShown());
+            if (!oneIconRow) assertTextFits(label);
+            final View icon = target.getChildAt(0);
+            final Rect iconBounds = screenBounds(icon);
+            assertTrue("The icon group stays inside its action", bounds.contains(iconBounds));
+            assertEquals("The icon group stays centered in its lane", bounds.exactCenterX(), iconBounds.exactCenterX(), density);
+            previous = bounds;
+        }
+
+        assertP075DetailLabel(activity);
+        final TextView count = activity.findViewById(R.id.request_counter_value);
+        final View debugger = activity.findViewById(R.id.advanced);
+        final Rect badge = screenBounds(count);
+        assertEquals("1", count.getText().toString());
+        assertTextFits(count);
+        assertTrue("The count stays inside the Debugger lane", screenBounds(debugger).contains(badge));
+        assertEquals("The count is read through the Debugger control",
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO, count.getImportantForAccessibility());
+    }
+
+    private void assertP075DetailLabel(WebActivity activity) {
+        final View details = activity.findViewById(R.id.viewer_network_details_toggle);
+        assertEquals("Detail", text(activity, R.id.viewer_network_details_toggle_label));
+        assertEquals("Detail sítě", details.createAccessibilityNodeInfo().getContentDescription().toString());
+    }
+
+    private void navigateP075DockWithKeyboard(ActivityScenario<WebActivity> scenario) {
+        final var twoRows = new AtomicReference<Boolean>();
+        BoundedActivityAction.onActivity(scenario, a -> twoRows.set(
+                a.findViewById(R.id.action_reload).getParent() != a.findViewById(R.id.advanced).getParent()));
+        focusWithKeyboard(scenario, R.id.action_reload);
+        moveP075DockFocus(scenario, KeyEvent.KEYCODE_DPAD_RIGHT, R.id.add_address);
+        if (twoRows.get()) {
+            moveP075DockFocus(scenario, KeyEvent.KEYCODE_DPAD_DOWN, R.id.viewer_network_details_toggle);
+            moveP075DockFocus(scenario, KeyEvent.KEYCODE_DPAD_LEFT, R.id.advanced);
+        } else {
+            moveP075DockFocus(scenario, KeyEvent.KEYCODE_DPAD_RIGHT, R.id.advanced);
+            moveP075DockFocus(scenario, KeyEvent.KEYCODE_DPAD_RIGHT, R.id.viewer_network_details_toggle);
+        }
+    }
+
+    private void moveP075DockFocus(ActivityScenario<WebActivity> scenario, int key, int target) {
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(key);
+        await(scenario, a -> a.hasWindowFocus() && a.findViewById(target).isFocused(),
+                "A hardware direction key moves to the adjacent dock action", target);
+    }
+
+    private void checkP075DockActions(ActivityScenario<WebActivity> scenario, int beforeReload) {
+        revealP075Target(scenario, R.id.add_address);
+        tapP075Target(scenario, R.id.add_address);
+        onView(withId(R.id.save_sheet_title)).inRoot(isDialog()).check((view, error) -> {
+            assertNull(error);
+            assertTrue("Existing Save opens from its lane", view.isShown());
+        });
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+
+        revealP075Target(scenario, R.id.viewer_network_details_toggle);
+        tapP075Target(scenario, R.id.viewer_network_details_toggle);
+        await(scenario, a -> a.findViewById(R.id.viewer_network_details).isShown(), "Details opens from its lane");
+        BoundedActivityAction.onActivity(scenario, a -> {
+            assertEquals("Podrobnosti sítě", text(a, R.id.viewer_details_title));
+            assertEquals("Skrýt", text(a, R.id.viewer_network_details_toggle_label));
+        });
+        click(scenario, R.id.viewer_details_close);
+        await(scenario, a -> !a.findViewById(R.id.viewer_network_details).isShown(), "Details closes");
+        BoundedActivityAction.onActivity(scenario, this::assertP075DetailLabel);
+        assertEquals("Save and Details send no request", beforeReload, requests.get());
+
+        revealP075Target(scenario, R.id.action_reload);
+        tapP075Target(scenario, R.id.action_reload);
+        await(scenario, a -> requests.get() == beforeReload + 1
+                && text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)),
+                "Reload in its lane sends the existing explicit request");
+    }
+
+    private void captureP075Window(ActivityScenario<WebActivity> scenario, String name) {
+        final var window = new AtomicReference<View>();
+        await(scenario, a -> {
+            if (!a.hasWindowFocus() || a.findViewById(R.id.main).isLayoutRequested()) return false;
+            window.set(a.getWindow().getDecorView());
+            return true;
+        }, "Focused capture window " + name);
+        P075Preview.capture("option-a-" + name, window.get());
+    }
+
+    private void revealP075Target(ActivityScenario<WebActivity> scenario, int id) {
+        await(scenario, a -> {
+            final View control = a.findViewById(id);
+            if (!a.hasWindowFocus() || !control.isShown() || !control.isEnabled() || !control.isLaidOut()) return false;
+            control.requestRectangleOnScreen(new Rect(0, 0, control.getWidth(), control.getHeight()), true);
+            return fullyVisible(a, control);
+        }, "Reachable preview control", id);
+    }
+
+    private void tapP075Target(ActivityScenario<WebActivity> scenario, int id) {
+        final var bounds = new AtomicReference<Rect>();
+        BoundedActivityAction.onActivity(scenario, a -> {
+            final View target = a.findViewById(id);
+            final float density = target.getResources().getDisplayMetrics().density;
+            assertTrue("48dp target width and height", target.getWidth() >= 48 * density && target.getHeight() >= 48 * density);
+            bounds.set(screenBounds(target));
+        });
+        P075Preview.tap(bounds.get());
     }
 
     @Test public void backDuringProviderStartupLeavesOnlyAFreshDirectVisitEligibleToLoad() {
@@ -1360,11 +1620,15 @@ public class ViewerNetworkDisplayDeviceTest {
         });
     }
     private void keyboardActivate(ActivityScenario<WebActivity> scenario, int id) {
+        focusWithKeyboard(scenario, id);
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+    }
+
+    private void focusWithKeyboard(ActivityScenario<WebActivity> scenario, int id) {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_TAB);
         await(scenario, a -> !a.findViewById(id).isInTouchMode(), "Hardware keyboard leaves touch mode");
         BoundedActivityAction.onActivity(scenario, a -> assertTrue(a.findViewById(id).requestFocus()));
         await(scenario, a -> a.hasWindowFocus() && a.findViewById(id).isFocused(), "Keyboard target focused");
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
     }
     private boolean fullyVisible(WebActivity activity, View view) {
         final var visible = new Rect();

@@ -6,7 +6,11 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
 import android.view.View;
 import android.webkit.WebView;
 import android.widget.TextView;
@@ -20,14 +24,21 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.tor.IsolatedTorProbe;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
 @RunWith(AndroidJUnit4.class)
@@ -207,6 +218,78 @@ public class ArchiveTransferDeviceTest {
         } finally { Files.deleteIfExists(destination.toPath()); }
     }
 
+    @Test @IsolatedTorProbe public void contentCaptureRejectsNativeOverflowAndRetiresWriter() throws Exception {
+        try (var scenario = launchOnline(); var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitTitle(scenario);
+            try (var owned = new ControlledContentCapture(context, 64)) {
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    assertTrue(activity.canCaptureArchive());
+                    assertTrue(owned.capture.beginNative());
+                    web(activity).saveWebArchive(owned.capture.destination(), false, owned.capture::complete);
+                });
+                final var failure = assertThrows(ExecutionException.class, () -> owned.finished.get(15, TimeUnit.SECONDS));
+                assertEquals("Native archive output exceeds limit", failure.getCause().getMessage());
+                assertTrue("Only bytes within the limit can reach staging", owned.stage.length() <= 64);
+                assertThrows(FileNotFoundException.class, () -> context.getContentResolver()
+                        .openFileDescriptor(owned.capture.uri(), "wt"));
+                assertEquals(0, pickerLaunches.get());
+                assertEquals(1, requests.get());
+            }
+        }
+    }
+
+    @Test @IsolatedTorProbe public void contentCaptureHoldsStageUntilWriterClosesAfterCallback() throws Exception {
+        final var resolver = context.getContentResolver();
+        try (var owned = new ControlledContentCapture(context, 64)) {
+            final Uri uri = owned.capture.uri();
+            assertThrows(FileNotFoundException.class, () -> resolver.openFileDescriptor(uri, "wt"));
+            onMain(() -> assertTrue(owned.capture.beginNative()));
+            try (var writer = resolver.openFileDescriptor(uri, "wt")) {
+                assertNotNull(writer);
+                assertThrows(FileNotFoundException.class, () -> resolver.openFileDescriptor(uri, "r"));
+                assertThrows(FileNotFoundException.class, () -> resolver.openFileDescriptor(uri, "wt"));
+                final byte[] bytes = {19};
+                assertEquals(1, Os.pwrite(writer.getFileDescriptor(), bytes, 0, bytes.length, 0));
+                final var refused = assertThrows(ErrnoException.class,
+                        () -> Os.pwrite(writer.getFileDescriptor(), bytes, 0, bytes.length, 2));
+                assertEquals(OsConstants.EIO, refused.errno);
+                onMain(() -> {
+                    owned.capture.refuseBeforeInvocation();
+                    owned.capture.complete(owned.capture.destination());
+                });
+                assertThrows(TimeoutException.class, () -> owned.finished.get(150, TimeUnit.MILLISECONDS));
+                assertArrayEquals(bytes, Files.readAllBytes(owned.stage.toPath()));
+            }
+            final var failure = assertThrows(ExecutionException.class, () -> owned.finished.get(5, TimeUnit.SECONDS));
+            assertEquals("Native archive write position unavailable", failure.getCause().getMessage());
+            assertThrows(FileNotFoundException.class, () -> resolver.openFileDescriptor(uri, "wt"));
+        }
+    }
+
+    private static final class ControlledContentCapture implements AutoCloseable {
+        final File stage;
+        final ArchiveContentCapture capture;
+        final java.util.concurrent.ExecutorService worker;
+        final java.util.concurrent.Future<Void> finished;
+
+        ControlledContentCapture(Context context, int limit) throws IOException {
+            stage = File.createTempFile("p072-capture-test-", ".mht", context.getCacheDir());
+            capture = new ArchiveContentCapture(context.getPackageName(), stage, limit, () -> false);
+            worker = Executors.newSingleThreadExecutor(task -> {
+                final var thread = new Thread(task, "p072-capture-test");
+                thread.setDaemon(true);
+                return thread;
+            });
+            finished = worker.submit(() -> { capture.collect(); return null; });
+        }
+
+        @Override public void close() throws IOException {
+            capture.refuseBeforeInvocation();
+            worker.shutdownNow();
+            if (finished.isDone()) Files.delete(stage.toPath());
+        }
+    }
+
     @Test public void cancelledPickerIsQuiet() throws Exception {
         try (var scenario = launch();
              var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
@@ -274,42 +357,71 @@ public class ArchiveTransferDeviceTest {
     }
 
     @Test public void failedCaptureNeverOpensDestination() throws Exception {
-        heldCapture = new HeldCapture();
-        WebViewExportActivity.archiveCaptureInvokerForTests = (view, path, callback) -> heldCapture.accept(path, callback);
+        installHeldCapture();
         try (var scenario = launchOnline(); var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             awaitTitle(scenario); startExport(scenario);
             await(() -> heldCapture.callback != null, "Capture dispatched on the original renderer");
-            final var capture = capture(scenario);
+            final var original = captureStage(scenario);
+            assertTrue(original.stage().exists());
+            // Report native refusal without opening the dispatched output.
             BoundedActivityAction.onActivity(scenario, a -> heldCapture.finish(null));
             await(() -> read(scenario, this::currentJob) == null, "Capture failure delivered");
-            await(() -> !capture.stage.exists(), "Original candidate cleanup completed");
+            await(() -> !original.stage().exists(), "Original candidate cleanup completed");
             assertEquals(0, pickerLaunches.get()); assertEquals(0, call("status").getInt("opened"));
             assertEquals(context.getString(R.string.archive_export_fail), read(scenario,
                     a -> ((TextView) dialog(a).findViewById(R.id.info_label)).getText().toString()));
-            assertFalse(capture.reader.getFileDescriptor().valid()); assertFalse(capture.anchor.getFileDescriptor().valid());
-            assertTrue(capture.noWriterProven);
+            if (original.capture() instanceof ArchiveNativeCapture pipe) assertPipeRetired(pipe);
+            else assertContentOpenRefused(((ArchiveContentCapture) original.capture()).uri());
+            assertEquals(1, captures.get()); assertEquals(1, requests.get());
         }
     }
 
     @Test public void destroyedViewerRejectsLateCaptureAndDeletesItsStage() throws Exception {
-        heldCapture = new HeldCapture();
-        WebViewExportActivity.archiveCaptureInvokerForTests = (view, path, callback) -> heldCapture.accept(path, callback);
-        final ArchiveNativeCapture capture;
-        try (var scenario = launchOnline(); var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
-            awaitTitle(scenario); startExport(scenario);
-            await(() -> heldCapture.callback != null, "Original native claim dispatched"); capture = capture(scenario);
+        installHeldCapture();
+        final CaptureStage original;
+        final byte[] prefix = {19};
+        ParcelFileDescriptor writer = null;
+        try {
+            try (var scenario = launchOnline(); var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+                awaitTitle(scenario); startExport(scenario);
+                await(() -> heldCapture.callback != null, "Original native claim dispatched");
+                original = captureStage(scenario);
+                if (original.capture() instanceof ArchiveContentCapture content) {
+                    writer = context.getContentResolver().openFileDescriptor(content.uri(), "wt");
+                    assertNotNull(writer);
+                    assertEquals(1, Os.pwrite(writer.getFileDescriptor(), prefix, 0, prefix.length, 0));
+                }
+            }
+            assertTrue("Original producer remains charged while its native callback is missing", original.stage().exists());
+            if (original.capture() instanceof ArchiveNativeCapture pipe) {
+                final byte[] bytes = ArchiveResearchProvider.bytes(true);
+                assertTrue(bytes.length < pipe.capacity);
+                // The original stable FD remains reserved until this late writer closes and its callback arrives.
+                try (var output = new java.io.FileOutputStream(heldCapture.path)) { output.write(bytes); }
+                onMain(() -> heldCapture.finish(heldCapture.path));
+            } else {
+                final Uri destination = ((ArchiveContentCapture) original.capture()).uri();
+                assertContentOpenRefused(destination);
+                final var descriptor = writer.getFileDescriptor();
+                final var refused = assertThrows(ErrnoException.class,
+                        () -> Os.pwrite(descriptor, prefix, 0, prefix.length, prefix.length));
+                assertEquals(OsConstants.EIO, refused.errno);
+                onMain(() -> heldCapture.finish(heldCapture.path));
+                assertArrayEquals("Late callback cannot retire the held writer or change its staged bytes",
+                        prefix, Files.readAllBytes(original.stage().toPath()));
+                assertContentOpenRefused(destination);
+            }
+        } finally {
+            if (writer != null) writer.close();
         }
-        assertTrue("Original producer remains charged while its native callback is missing", capture.stage.exists());
-        final byte[] bytes = ArchiveResearchProvider.bytes(true); assertTrue(bytes.length < capture.capacity);
-        // Controlled late writer: original stable FD remains reserved until this writer closes and its callback arrives.
-        try (var output = new java.io.FileOutputStream(heldCapture.path)) { output.write(bytes); }
-        onMain(() -> heldCapture.finish(heldCapture.path));
-        await(() -> !capture.stage.exists(), "Cancelled original producer and exact stage retired");
-        assertTrue(capture.noWriterProven); assertFalse(capture.reader.getFileDescriptor().valid());
-        assertFalse(capture.anchor.getFileDescriptor().valid()); assertEquals(0, pickerLaunches.get());
+        await(() -> !original.stage().exists(), "Cancelled original producer and exact stage retired");
+        if (original.capture() instanceof ArchiveNativeCapture pipe) assertPipeRetired(pipe);
+        else assertContentOpenRefused(((ArchiveContentCapture) original.capture()).uri());
+        assertEquals(0, pickerLaunches.get());
         assertEquals("Destroyed owner never opens a selected destination", 0, call("status").getInt("opened"));
         try (var next = launch(); var finish = BoundedActivityAction.finishBeforeClose(next)) {
             assertNull(read(next, ArchiveTransferDeviceTest::dialog));
+            assertEquals(1, captures.get()); assertEquals(1, requests.get());
         }
     }
 
@@ -417,6 +529,28 @@ public class ArchiveTransferDeviceTest {
         void finish(String result) { if (callback != null && finished.compareAndSet(false, true)) callback.onReceiveValue(result); }
     }
 
+    private void installHeldCapture() {
+        heldCapture = new HeldCapture();
+        WebViewExportActivity.archiveCaptureInvokerForTests = (view, path, callback) -> {
+            captures.incrementAndGet();
+            heldCapture.accept(path, callback);
+        };
+    }
+
+    private static void assertPipeRetired(ArchiveNativeCapture pipe) {
+        assertTrue(pipe.noWriterProven);
+        assertFalse(pipe.reader.getFileDescriptor().valid());
+        assertFalse(pipe.anchor.getFileDescriptor().valid());
+    }
+
+    private void assertContentOpenRefused(Uri uri) {
+        assertThrows(FileNotFoundException.class, () -> {
+            try (var unexpected = context.getContentResolver().openFileDescriptor(uri, "wt")) {
+                fail("Revoked native archive URI reopened");
+            }
+        });
+    }
+
     private void startExport(ActivityScenario<WebActivity> scenario) {
         BoundedActivityAction.onActivity(scenario, activity -> {
             assertTrue(activity.findViewById(R.id.add_address).performClick());
@@ -448,11 +582,22 @@ public class ArchiveTransferDeviceTest {
         }
         assertNotNull(read(scenario, a -> field(a, "pendingExport")));
     }
-    private static ArchiveNativeCapture capture(ActivityScenario<WebActivity> scenario) {
+    private record CaptureStage(ArchiveCapture capture, File stage) {}
+
+    private static CaptureStage captureStage(ActivityScenario<WebActivity> scenario) {
         return read(scenario, a -> {
             final var job = field(a, "archiveJob");
-            try { final var f = job.getClass().getDeclaredField("capture"); f.setAccessible(true); return (ArchiveNativeCapture) f.get(job); }
-            catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+            try {
+                final var captureField = job.getClass().getDeclaredField("capture");
+                captureField.setAccessible(true);
+                final var ownerField = job.getClass().getDeclaredField("owner");
+                ownerField.setAccessible(true);
+                final var owner = (ArchiveSnapshotOwners.Candidate) ownerField.get(job);
+                final var stageField = ArchiveSnapshotOwners.Candidate.class.getDeclaredField("stage");
+                stageField.setAccessible(true);
+                final var stage = (ArchiveSnapshotSession.Stage) stageField.get(owner);
+                return new CaptureStage((ArchiveCapture) captureField.get(job), stage.file());
+            } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
         });
     }
     private static void onMain(Runnable action) throws Exception {

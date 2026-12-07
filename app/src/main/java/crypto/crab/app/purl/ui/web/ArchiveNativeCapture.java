@@ -21,7 +21,7 @@ import java.util.function.BooleanSupplier;
  * No Activity, WebView, collector thread or replacement worker is created here.
  * A deadline invalidates output; it never proves native retirement or refunds work.
  */
-final class ArchiveNativeCapture {
+final class ArchiveNativeCapture extends ArchiveCapture {
     private static final int PIPE_BYTES = 4096;
     // Linux UAPI fcntl commands, shared by the supported Android ABIs.
     private static final int F_SETPIPE_SZ = 1031, F_GETPIPE_SZ = 1032;
@@ -67,8 +67,10 @@ final class ArchiveNativeCapture {
         }
     }
 
+    @Override String destination() { return destination; }
+
     /** Main immediately before the sole saveWebArchive invocation. False forbids it. */
-    synchronized boolean beginNative() {
+    @Override synchronized boolean beginNative() {
         if (Looper.myLooper() != Looper.getMainLooper()) throw new IllegalStateException("Main thread required");
         if (invoked || refused) return false;
         if (stopRequested()) { refused = true; notifyAll(); return false; }
@@ -76,26 +78,26 @@ final class ArchiveNativeCapture {
     }
 
     /** Exact native callback only; descriptor I/O remains on the collecting worker. */
-    synchronized void complete(String result) {
+    @Override synchronized void complete(String result) {
         if (!invoked || callbackSeen) return;
         saved = result; callbackSeen = true; notifyAll();
     }
 
     /** A stale dispatch cannot later open a descriptor number retired by collect. */
-    synchronized void refuseBeforeInvocation() {
+    @Override synchronized void refuseBeforeInvocation() {
         if (!invoked) refused = true;
         cancelled = true; problem(new InterruptedIOException("Native archive dispatch cancelled")); notifyAll();
     }
 
     /** A thrown invocation does not establish that native work never started. */
-    synchronized void invocationFailed(RuntimeException error) {
+    @Override synchronized void invocationFailed(RuntimeException error) {
         problem(new IOException("Native archive invocation unavailable", error)); notifyAll();
     }
 
     /** Returns/throws only after actual original descriptor/writer retirement.
      * Missing callback or unproved closure keeps this original worker occupied.
      */
-    void collect() throws IOException {
+    @Override void collect() throws IOException {
         offMain();
         synchronized (this) {
             if (collecting) throw new IOException("Native archive collector already owned");

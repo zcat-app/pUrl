@@ -44,6 +44,12 @@
         <!--   No analytics from the web view should be shared     -->
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
 
+        <provider
+            android:name=".ui.web.ArchiveOutputProvider"
+            android:authorities="${applicationId}.archive-output"
+            android:exported="false"
+            android:grantUriPermissions="false" />
+
         <activity android:name=".ui.web.ExplicitVisitActivity" android:exported="false" android:configChanges="uiMode" />
         <activity android:name=".nym.NymMixnetSettingsActivity" android:exported="false" android:configChanges="uiMode" />
         <activity android:name=".nym.NymVisitActivity" android:exported="false" android:configChanges="uiMode" />

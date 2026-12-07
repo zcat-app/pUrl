@@ -10,6 +10,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
+import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -20,13 +21,17 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Test APK only. Gates provider opening and stores only explicit test-owned transfer data. */
 public final class ArchiveTransferProvider extends ContentProvider {
-    static final String AUTHORITY = "crypto.crab.app.purl.test.archive_transfer";
+    private static final String AUTHORITY_SUFFIX = ".archive_transfer";
     private volatile CountDownLatch gate = new CountDownLatch(1);
     private final AtomicInteger opened = new AtomicInteger(), closed = new AtomicInteger(), queried = new AtomicInteger();
-    public static Uri uri(String path) { return Uri.parse("content://" + AUTHORITY + "/" + path); }
+    public static Uri uri(String path) {
+        final var testPackage = InstrumentationRegistry.getInstrumentation().getContext().getPackageName();
+        return Uri.parse("content://" + testPackage + AUTHORITY_SUFFIX + "/" + path);
+    }
     @Override public boolean onCreate() { return true; }
     private String path(Uri uri) {
-        if (!AUTHORITY.equals(uri.getAuthority())) throw new IllegalArgumentException();
+        if (!(getContext().getPackageName() + AUTHORITY_SUFFIX).equals(uri.getAuthority()))
+            throw new IllegalArgumentException();
         String path = uri.getLastPathSegment();
         if (!"import".equals(path) && !"blocked".equals(path) && !"export".equals(path)
                 && !"fail-export".equals(path) && !"post".equals(path) && !"raw-links".equals(path)

@@ -124,7 +124,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
         final Object generation;
         ArchiveSnapshotOwners owners;
         ArchiveSnapshotOwners.Candidate owner;
-        volatile ArchiveNativeCapture capture;
+        volatile ArchiveCapture capture;
         ArchiveSnapshotOwners.Exported exported;
         Uri destination;
         String name;
@@ -432,7 +432,10 @@ public abstract class WebViewExportActivity  extends TorActivity {
             job.owner = owners.reserveExport();
             if (!owners.prepareStage(job.owner)) throw new IOException("Archive preparation busy");
         } catch (IOException unavailable) { archiveFailed(job); return; }
-        if (!ARCHIVE_WORKER.submit(job.operation, new CaptureWork(job))) {
+        final var webViewProvider = WebView.getCurrentWebViewPackage();
+        final boolean useContentOutput = webViewProvider != null
+                && ArchiveContentCapture.supports(webViewProvider.packageName, webViewProvider.versionName);
+        if (!ARCHIVE_WORKER.submit(job.operation, new CaptureWork(job, getPackageName(), useContentOutput))) {
             cancelArchiveJob(job); resetDialog(); Toast.makeText(context, R.string.archive_busy, Toast.LENGTH_LONG).show();
         } else {
             job.timeout = new CaptureDeadline(job); archiveHandler.postDelayed(job.timeout, 30_000);
@@ -451,13 +454,21 @@ public abstract class WebViewExportActivity  extends TorActivity {
 
     private static final class CaptureWork implements Runnable {
         final ArchiveJob job;
-        CaptureWork(ArchiveJob job) { this.job = job; }
+        final String packageName;
+        final boolean useContentOutput;
+        CaptureWork(ArchiveJob job, String packageName, boolean useContentOutput) {
+            this.job = job;
+            this.packageName = packageName;
+            this.useContentOutput = useContentOutput;
+        }
         @Override public void run() {
             ArchiveSnapshotOwners.Producer producer = null;
             try {
                 job.operation.check(); producer = job.owners.awaitProducer(job.owner);
                 final File stage = producer.file();
-                final var capture = new ArchiveNativeCapture(stage, ArchiveDocument.INPUT_LIMIT, job.operation::isCancelled);
+                final ArchiveCapture capture = useContentOutput
+                        ? new ArchiveContentCapture(packageName, stage, ArchiveDocument.INPUT_LIMIT, job.operation::isCancelled)
+                        : new ArchiveNativeCapture(stage, ArchiveDocument.INPUT_LIMIT, job.operation::isCancelled);
                 job.capture = capture;
                 new Handler(Looper.getMainLooper()).post(new CaptureDispatch(job, capture));
                 capture.collect(); // Actual callback/FD/EOF retirement; no timeout refund.
@@ -478,8 +489,8 @@ public abstract class WebViewExportActivity  extends TorActivity {
         }
     }
     private static final class CaptureDispatch implements Runnable {
-        final ArchiveJob job; final ArchiveNativeCapture capture;
-        CaptureDispatch(ArchiveJob job, ArchiveNativeCapture capture) { this.job = job; this.capture = capture; }
+        final ArchiveJob job; final ArchiveCapture capture;
+        CaptureDispatch(ArchiveJob job, ArchiveCapture capture) { this.job = job; this.capture = capture; }
         @Override public void run() {
             final var activity = job.target.get();
             if (activity == null || !activity.current(job) || !activity.archiveForeground
@@ -488,8 +499,8 @@ public abstract class WebViewExportActivity  extends TorActivity {
             if (!capture.beginNative()) return;
             try {
                 final var fixture = archiveCaptureInvokerForTests;
-                if (fixture != null) fixture.save(activity.getWebView(), capture.destination, capture::complete);
-                else activity.getWebView().saveWebArchive(capture.destination, false, capture::complete);
+                if (fixture != null) fixture.save(activity.getWebView(), capture.destination(), capture::complete);
+                else activity.getWebView().saveWebArchive(capture.destination(), false, capture::complete);
             } catch (RuntimeException failure) { capture.invocationFailed(failure); }
         }
     }

@@ -1,13 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Visit Info only: a quiet filled button, with separate touch and keyboard states. -->
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_pressed="true">
-        <shape android:shape="oval"><solid android:color="@color/e_surface_selected" /><stroke android:width="2dp" android:color="@color/e_focus_ring" /></shape>
-    </item>
-    <item android:state_focused="true">
-        <shape android:shape="oval"><solid android:color="@color/e_surface_alt" /><stroke android:width="3dp" android:color="@color/e_focus_ring" /></shape>
-    </item>
-    <item>
-        <shape android:shape="oval"><solid android:color="@color/e_surface_alt" /><stroke android:width="@dimen/e_stroke_ink" android:color="@color/e_outline" /></shape>
-    </item>
-</selector>
+<!-- Visit adopts the inset Info face from Nym Preview. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="4dp">
+    <ripple android:color="@color/e_visit_info_press">
+        <item>
+            <selector>
+                <item android:state_focused="true">
+                    <shape>
+                        <corners android:radius="7dp" />
+                        <solid android:color="@color/e_surface_alt" />
+                        <stroke android:width="5dp" android:color="@color/e_ink" />
+                    </shape>
+                </item>
+                <item>
+                    <shape>
+                        <corners android:radius="7dp" />
+                        <solid android:color="@color/e_surface_alt" />
+                        <stroke android:width="2dp" android:color="@color/e_outline" />
+                    </shape>
+                </item>
+            </selector>
+        </item>
+    </ripple>
+</inset>

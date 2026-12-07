@@ -11,7 +11,7 @@
       <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:paddingStart="@dimen/e_gutter" android:paddingEnd="@dimen/e_gutter" android:paddingTop="4dp" android:paddingBottom="32dp" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" app:layout_constraintWidth_max="@dimen/e_column_max" android:layout_height="wrap_content">
 <LinearLayout style="@style/E.Purl.Panel"  android:orientation="vertical" android:layout_marginTop="10dp" android:layout_width="match_parent" android:layout_height="wrap_content">
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical"><TextView style="@style/E.Purl.Text.Section"  android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:text="@string/appearance_visit_title" android:accessibilityHeading="true" />
-<ImageButton android:id="@+id/visit_info" android:background="@drawable/e_bg_visit_info" style="@style/E.Purl.IconButton" android:src="@drawable/e_ic_info" android:contentDescription="@string/visit_info" />
+<ImageButton android:id="@+id/visit_info" android:background="@drawable/e_bg_visit_info" style="@style/E.Purl.IconButton" android:src="@drawable/nym_ic_info_mark" android:contentDescription="@string/visit_info" />
 </LinearLayout>
 <LinearLayout
     android:id="@+id/visit_zorro_guide"

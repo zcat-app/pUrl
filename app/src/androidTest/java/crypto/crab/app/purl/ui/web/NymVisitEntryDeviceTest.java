@@ -69,7 +69,7 @@ public final class NymVisitEntryDeviceTest {
         assumeTrue("Use a debuggable build or a non-ARM64 test device for this refusal case",
                 (app.flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0
                         || Build.SUPPORTED_ABIS.length == 0 || !"arm64-v8a".equals(Build.SUPPORTED_ABIS[0]));
-        checkRefusal("https://example.org/nym-entry", R.string.nym_start_unavailable);
+        checkRefusal("https://example.org/nym-entry", R.string.nym_platform_unqualified);
     }
 
     @Test public void anOnionInAnExplicitNymEntryCannotStartTorOrLoad() {

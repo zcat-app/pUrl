@@ -56,11 +56,12 @@ records the artifact checks.
 
 ## Artwork and fonts
 
-The app uses system fonts and custom Clear and Zorro art. The droplet artwork is
-the project owner's confirmed z-image generation with a Canva export/edit in
-its provenance. The two launcher PNGs retain the approved dimensions and
-decoded pixels with their editorial metadata removed. The Guide retains its
-two approved intro layouts, and the 38 excluded obsolete PNGs remain absent.
+The app uses system fonts and custom Clear and Zorro art. The Linked p launcher
+uses an original [vector foreground](../app/src/main/res/drawable/purl_linked_p_foreground.xml)
+and a cobalt [adaptive icon background](../app/src/main/res/mipmap-anydpi/purl_round.xml).
+The project owner's former droplet artwork was generated with z-image and
+edited in Canva. The Guide retains its two approved intro layouts, and the 38
+excluded obsolete PNGs remain absent.
 
 Some interface icons derive from Google Material Design icons. The repository
 and licence archive carry the [attribution](../licenses/Material-Design-Icons.txt)

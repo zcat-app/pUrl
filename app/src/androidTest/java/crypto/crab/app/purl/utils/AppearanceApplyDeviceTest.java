@@ -110,7 +110,7 @@ public class AppearanceApplyDeviceTest {
             reveal(home, override);
             onMain(() -> click(home, override));
             assertHomeDraft(home, override);
-            onMain(() -> click(home, R.id.design_settings, R.id.nav_settings));
+            onMain(() -> click(home, R.id.design_settings, R.id.nav_settings, R.id.home_settings));
             final var originalSettings = openAppearanceAbove(home);
             selectAppearance(originalSettings, CHOSEN);
 
@@ -149,7 +149,7 @@ public class AppearanceApplyDeviceTest {
             reveal(home, override);
             onMain(() -> click(home, override));
             assertHomeDraft(home, override);
-            onMain(() -> click(home, R.id.design_settings, R.id.nav_settings));
+            onMain(() -> click(home, R.id.design_settings, R.id.nav_settings, R.id.home_settings));
             final var settings = openAppearanceAbove(home);
             final var writerField = SettingsActivity.class.getDeclaredField("APPEARANCE_WRITER");
             writerField.setAccessible(true);
@@ -245,7 +245,7 @@ public class AppearanceApplyDeviceTest {
         assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> CHOSEN));
         inHomeTask(CHOSEN, () -> {
             final var home = awaitResumed(MainActivity.class);
-            onMain(() -> click(home, R.id.design_settings, R.id.nav_settings));
+            onMain(() -> click(home, R.id.design_settings, R.id.nav_settings, R.id.home_settings));
             final var settings = openAppearanceAbove(home);
             final var committed = Files.readAllBytes(appearanceFile);
             final var pending = ScreenCaptureStore.pending(appearanceFile.toFile()).toPath();

@@ -758,7 +758,7 @@ public final class LiveDeliveryDeviceTest {
                 }finally{Files.deleteIfExists(pendingWrite);}
 
                 // Returning from Sharing refreshes the same open Library's File limit off-main.
-                tap(screen,R.id.live_transfer_settings);
+                if(!read(screen,s->s.transferSettingsOpen))tap(screen,R.id.live_transfer_settings);
                 tap(screen,R.id.live_servers_open);
                 final var sharingRef=new java.util.concurrent.atomic.AtomicReference<crypto.crab.app.purl.ui.SharingServersActivity>();
                 await(()->{
@@ -775,8 +775,13 @@ public final class LiveDeliveryDeviceTest {
                 BoundedActivityAction.onMain(()->{
                     assertTrue(sharing.findViewById(R.id.sharing_file_limit).performClick());
                 },10000);
-                onView(withId(R.id.live_limit_value)).perform(androidx.test.espresso.action.ViewActions.replaceText("4"));
-                onView(withId(android.R.id.button1)).perform(click());
+                onView(withId(R.id.live_limit_value))
+                        .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                        .perform(androidx.test.espresso.action.ViewActions.replaceText("4"),
+                                androidx.test.espresso.action.ViewActions.closeSoftKeyboard());
+                onView(withId(android.R.id.button1))
+                        .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                        .perform(click());
                 await(()->LiveFileSettings.read(context)==4,10000,"Sharing saved updated 4 MiB File limit");
                 BoundedActivityAction.onMain(sharing::finish,10000);
                 await(()->read(screen,s->s.liveLimitMiB==4 && s.liveLimitAvailable),15000,"Returning from Sharing refreshes open Library File limit");

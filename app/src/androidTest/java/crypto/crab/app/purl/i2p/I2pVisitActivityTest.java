@@ -170,6 +170,7 @@ public final class I2pVisitActivityTest {
     @Test public void onlyFreshI2pViewerOffersConnectAndOpenAndDismissingStartsNothing() {
         final var baseline = new AtomicReference<Object>();
         try (final var scenario = launch(); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            I2pBrowsingDeviceTest.awaitStart(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 baseline.set(active());
                 assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
@@ -183,6 +184,7 @@ public final class I2pVisitActivityTest {
                 assertSame(baseline.get(), active());
             });
             scenario.recreate();
+            I2pBrowsingDeviceTest.awaitStart(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
                 final var dialog = (AlertDialog) field(activity, "confirmation");

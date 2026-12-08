@@ -899,12 +899,12 @@ public class ViewerNetworkDisplayDeviceTest {
             final var page = pageBounds(scenario);
             final float density = context.getResources().getDisplayMetrics().density;
             js(scenario, "document.getElementById('inner').scrollTop=240");
-            final int before = Integer.parseInt(js(scenario, "document.getElementById('inner').scrollTop"));
+            final double before = Double.parseDouble(js(scenario, "document.getElementById('inner').scrollTop"));
             assertTrue(before >= 180);
             drag(page.exactCenterX(), page.top + 28 * density, 0, 108 * density);
             SystemClock.sleep(350);
             assertTrue("The browser consumed the drag inside the element",
-                    Integer.parseInt(js(scenario, "document.getElementById('inner').scrollTop")) < before);
+                    Double.parseDouble(js(scenario, "document.getElementById('inner').scrollTop")) < before);
             assertEquals("0", js(scenario, "window.scrollY"));
             assertEquals("Inner scrolling leaves the GET alone", 1, requests.get());
         }
@@ -939,12 +939,20 @@ public class ViewerNetworkDisplayDeviceTest {
     private static void drag(float x, float y, float dx, float dy) {
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         final long down = SystemClock.uptimeMillis();
+        final var props = new MotionEvent.PointerProperties[]{new MotionEvent.PointerProperties()};
+        props[0].id = 0;
+        props[0].toolType = MotionEvent.TOOL_TYPE_FINGER;
+        final var coords = new MotionEvent.PointerCoords[]{new MotionEvent.PointerCoords()};
+        coords[0].pressure = 1f;
+        coords[0].size = 1f;
         for (int step = 0; step <= 16; step++) {
             final int action = step == 0 ? MotionEvent.ACTION_DOWN
                     : step == 16 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE;
             final float fraction = step / 16f;
-            final var event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x + dx * fraction, y + dy * fraction, 0);
-            event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+            coords[0].x = x + dx * fraction;
+            coords[0].y = y + dy * fraction;
+            final var event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, props, coords,
+                    0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
             try { instrumentation.sendPointerSync(event); }
             finally { event.recycle(); }
             if (step < 16) SystemClock.sleep(22);

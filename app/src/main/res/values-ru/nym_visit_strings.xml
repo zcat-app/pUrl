@@ -31,7 +31,7 @@
     <string name="nym_route_choice_description">Nym для этого просмотра. Требуется общедоступный адрес HTTPS.</string>
     <string name="nym_javascript_warning_title">JavaScript с Nym</string>
     <string name="nym_javascript_warning">JavaScript может раскрывать идентифицирующие данные и другие сетевые пути браузера или системы. Рекомендуем оставить его выключенным. Выбор действует только в этом окне. Скрипты ждут готовности маршрута Nym и удаления WebRTC в начале документа. Маршрутизация системных подсказок DNS и безопасного просмотра пока не проверена. Если WebView обрабатывает запрос самостоятельно, он может использовать данные для входа из ссылки без дополнительного подтверждения.</string>
-    <string name="nym_javascript_unverified">JavaScript в Nym остаётся выключенным до проверки собственных запросов браузера в этой версии WebView.</string>
+    <string name="nym_javascript_unverified">JavaScript остаётся выключенным, пока маршрутизация Nym недоступна в этом WebView.</string>
     <string name="nym_javascript_reduced_protection">JavaScript включён в этом окне Nym. Сайты по-прежнему могут собирать идентифицирующие данные.</string>
     <string name="nym_javascript_next_document">JavaScript запустится на следующей странице, которую вы явно загрузите через Nym. На текущей странице скрипты остаются выключенными.</string>
     <string name="nym_javascript_off_notice">JavaScript выключен в этом окне Nym (рекомендуется).</string>

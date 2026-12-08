@@ -17,6 +17,14 @@ export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$toolchain/aarch64-linux-andro
 export CC_aarch64_linux_android="$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"
 export CXX_aarch64_linux_android="$toolchain/aarch64-linux-android30-clang++"
 export AR_aarch64_linux_android="$toolchain/llvm-ar"
+export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$toolchain/armv7a-linux-androideabi30-clang"
+export CC_armv7_linux_androideabi="$CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER"
+export CXX_armv7_linux_androideabi="$toolchain/armv7a-linux-androideabi30-clang++"
+export AR_armv7_linux_androideabi="$toolchain/llvm-ar"
+export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$toolchain/x86_64-linux-android30-clang"
+export CC_x86_64_linux_android="$CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER"
+export CXX_x86_64_linux_android="$toolchain/x86_64-linux-android30-clang++"
+export AR_x86_64_linux_android="$toolchain/llvm-ar"
 printf '%s  %s\n' aa021794230fbc2f0be355999e2cf67398dd563de066a2e17001ffbd0b69101b "$verifier" | sha256sum -c -
 python3 "$source_dir/prepare.py" "$registry" "$output"
 workspace="$(realpath -- "$source_dir/../../../..")"
@@ -43,19 +51,26 @@ if [[ ! -v CARGO_ENCODED_RUSTFLAGS && -n "${RUSTFLAGS:-}" ]]; then
 fi
 printf -v encoded_remaps '%s\x1f' "${remaps[@]}"
 export CARGO_ENCODED_RUSTFLAGS="${cargo_flags:+$cargo_flags$'\x1f'}${encoded_remaps%$'\x1f'}"
-cargo build --manifest-path "$output/Cargo.toml" --target-dir "$target_dir" \
-    --locked --offline --jobs 2 --release --target aarch64-linux-android
-library="$target_dir/aarch64-linux-android/release/libpurl_nym_native.so"
-for root in "$workspace" "$cargo_home" "$registry" "$output" "$target_dir" "${build_dir:-}"; do
-    if [[ -n "$root" ]] && LC_ALL=C rg -aFq -- "$root/" "$library"; then
-        printf 'The Nym library still contains a local build path.\n' >&2
-        exit 1
-    fi
+for pair in \
+    "aarch64-linux-android:arm64-v8a" \
+    "armv7-linux-androideabi:armeabi-v7a" \
+    "x86_64-linux-android:x86_64"; do
+    rust_target="${pair%%:*}"
+    android_abi="${pair##*:}"
+    cargo build --manifest-path "$output/Cargo.toml" --target-dir "$target_dir" \
+        --locked --offline --jobs 2 --release --target "$rust_target"
+    library="$target_dir/$rust_target/release/libpurl_nym_native.so"
+    for root in "$workspace" "$cargo_home" "$registry" "$output" "$target_dir" "${build_dir:-}"; do
+        if [[ -n "$root" ]] && LC_ALL=C rg -aFq -- "$root/" "$library"; then
+            printf 'The Nym library (%s) still contains a local build path.\n' "$android_abi" >&2
+            exit 1
+        fi
+    done
+    "$toolchain/llvm-readelf" -h -l -W "$library"
+    "$toolchain/llvm-nm" --dynamic --defined-only "$library" | rg 'Java_crypto_crab_app_purl_nym_NymNative_'
+    sha256sum "$library"
+    mkdir -p "$output/jni/$android_abi"
+    cp "$library" "$output/jni/$android_abi/"
 done
-"$toolchain/llvm-readelf" -h -l -W "$library"
-"$toolchain/llvm-nm" --dynamic --defined-only "$library" | rg 'Java_crypto_crab_app_purl_nym_NymNative_'
-sha256sum "$library"
-mkdir -p "$output/jni/arm64-v8a"
-cp "$library" "$output/jni/arm64-v8a/"
 # Import the verified classes only. Keep pURL's existing application network policy.
 unzip -p "$verifier" classes.jar > "$output/verifier.jar"

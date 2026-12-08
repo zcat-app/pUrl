@@ -25,7 +25,8 @@ import java.util.regex.Pattern;
 final class ArchiveContentCapture extends ArchiveCapture {
     // Chromium 151 changed the MHTML pathname open to NOFOLLOW. Its Android URI path opens wt.
     private static final int CHROMIUM_URI_ARCHIVE_MILESTONE = 151;
-    private static final Pattern CHROMIUM_VERSION = Pattern.compile("([1-9][0-9]*)\\.[0-9]+\\.[0-9]+\\.[0-9]+");
+    private static final Pattern CHROMIUM_VERSION =
+            Pattern.compile("([1-9][0-9]*)\\.[0-9]+\\.[0-9]+\\.[0-9]+(?:[.\\-+ ].*)?");
     private static Handler writerHandler;
 
     private final Uri uri;
@@ -56,8 +57,7 @@ final class ArchiveContentCapture extends ArchiveCapture {
     }
 
     static boolean supports(String packageName, String versionName) {
-        if (!("com.google.android.webview".equals(packageName) || "com.android.webview".equals(packageName))
-                || versionName == null) return false;
+        if (packageName == null || packageName.isBlank() || versionName == null) return false;
         final var version = CHROMIUM_VERSION.matcher(versionName);
         if (!version.matches()) return false;
         try { return Integer.parseInt(version.group(1)) >= CHROMIUM_URI_ARCHIVE_MILESTONE; }

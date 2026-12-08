@@ -11,7 +11,7 @@ patches, build scripts and notices together with the distributed version.
 | Tor Android | AAR `0.4.9.18.1`, SHA-256 `85083f2e4dcffdda46849b10cda81cbfaf7e484fb0fad3c23b91ee5f7c9ab061`. [Wrapper release commit](https://github.com/guardianproject/tor-android/commit/ddbcc4d3c4bb7b969df21f8d485a2212ffb3ffc6) · [Published AAR](https://repo.maven.apache.org/maven2/info/guardianproject/tor-android/0.4.9.18.1/tor-android-0.4.9.18.1.aar) · [Source and notice hashes](tor-sources.json). The AAR also includes the IPFire-derived GeoIP data and the Tor control client. |
 | libjpeg-turbo | Upstream `3.2.1`, built from the pinned in-tree source archive with the scalar configuration. [Archive, version and notices](../vendor/libjpeg-turbo/README.md). |
 | Magic Wormhole | Go `1.27.4`, checked-in vendored sources and pinned bindings generator. [Source inputs, tooling and notice inventory](../liveDeliveryNative/README.md). |
-| Nym for ARM64 | Patched `nym-sdk` and `nym-socks5-client-core` `3.0.1`, Rust/Cargo `1.100.1`, the [locked dependency graph](../app/src/main/nym/Cargo.lock) and [ordinary native build](../app/src/main/nym/build-native.sh). The Android verifier uses the Rust crate `0.7.1` and the separate platform verifier AAR `0.2.0`, SHA-256 `aa021794230fbc2f0be355999e2cf67398dd563de066a2e17001ffbd0b69101b`. |
+| Nym | Patched `nym-sdk` and `nym-socks5-client-core` `3.0.1`, Rust/Cargo `1.100.1`, the [locked dependency graph](../app/src/main/nym/Cargo.lock) and [ordinary native build](../app/src/main/nym/build-native.sh). The Android verifier uses the Rust crate `0.7.1` and the separate platform verifier AAR `0.2.0`, SHA-256 `aa021794230fbc2f0be355999e2cf67398dd563de066a2e17001ffbd0b69101b`. |
 
 The [Android and Java dependency index](android-java-sources.json) records the
 exact release runtime and desugaring inputs, their licence declarations, source
@@ -36,7 +36,7 @@ archives are staged with the release materials. The wrapper's prebuilt Gradle JA
 and the ELF cleaner's unrelated prebuilt files are recorded as exclusions from
 the source archives.
 
-The [ARM64 Nym notice summary](nym-notice-bundle.json) identifies the release
+The [Nym notice summary](nym-notice-bundle.json) identifies the release
 attachment `nym-arm64-notices.zip` by SHA-256. The archive contains the full
 texts and the [635-package index](nym-arm64-notice-resolution.json). The
 repository supplies the [Nym SDK licence](../licenses/Nym-ARM64/Nym-SDK-3.0.1-Apache-2.0.txt)
@@ -49,7 +49,7 @@ The published `ed25519-consensus` 2.1.0 manifest declares MIT OR Apache-2.0.
 The licence companion provides the [Apache-2.0 option and original declaration](../licenses/Nym-ARM64/ed25519-consensus-2.1.0/README.md).
 The unchanged crate remains in the corresponding-source attachment.
 
-Before distribution, verify the I2P derivative, Tor build inputs, ARM64 Nym
+Before distribution, verify the I2P derivative, Tor build inputs, Nym
 locked crates and Android and Java archives against the final APK and the
 release checksums. The [release checklist](../docs/process/releasing.md)
 records the artifact checks.

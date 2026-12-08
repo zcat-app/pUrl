@@ -1,22 +1,26 @@
 # P-063 Nym release qualification
 
-## Covered basic browsing class
+## Runtime admission scope
 
-| Attribute | Current qualification |
+| Attribute | Current runtime admission |
 | --- | --- |
-| Android | API 34 |
-| Native process | 64-bit on aarch64 with 4 KiB process pages |
-| Build | Ordinary non-debuggable release with the packaged `arm64-v8a` Nym worker library and Android verifier. The original worker verifies native initialization and its listener before route readiness. |
+| Android | Android 11+ (API 30+, matching `minSdk 30`) |
+| Native process | All supported app ABIs (`arm64-v8a`, `x86_64` on 4 KiB or 16 KiB process pages; `armeabi-v7a` on 4 KiB process pages) |
+| Build | Ordinary non-debuggable release with the packaged Nym worker library (`libpurl_nym_native.so`) for the running ABI and Android verifier. Debuggable builds remain refused (`PLATFORM_UNQUALIFIED`); builds without a packaged library for the running ABI return `WORKER_MISSING`. The original worker verifies native initialization and its listener before route readiness. |
 | Shipped native stack | Nym SDK and client core 3.0.1, with the locked Rust dependencies and Android verifier from [the native source directory](../../app/src/main/nym/). |
-| WebView | The provider selected by Android. The viewer must initialize it and obtain a positive `PROXY_OVERRIDE` result. An update or package replacement is eligible for a fresh check. |
-| Basic-browsing provider exclusions | None recorded for this release. The evidence record can exclude a known broken provider build before probing its capability. |
+| WebView (basic browsing & consented native Forms) | Any non-excluded provider selected by Android. The viewer must initialize it and obtain a positive `PROXY_OVERRIDE` result. An update or package replacement triggers a fresh check. |
+| WebView (consented script networking) | Basic Nym admission plus a matching positive `DOCUMENT_START_SCRIPT` result for document-start WebRTC removal. |
+| Provider exclusions (denylist) | None recorded for this release. Known broken WebView builds can be excluded by `(packageName, versionCode)` before probing capability. |
 
-The provider observation is process-local and keyed by package, version code
-and package update time. It grants no renderer lease, worker ownership or
-destination authority. B-1 destination and requester qualification, the
-explicit Start and Load decisions, and the original worker and proxy barriers
-continue to apply. Native Forms and script networking retain their separate
-provider evidence and consent requirements.
+Each provider capability observation is process-local and keyed by package,
+version code and package update time. It grants no renderer lease, worker
+ownership or destination authority. B-1 destination and requester qualification,
+the explicit Start and Load decisions, and the original worker and proxy
+barriers continue to apply. Consented scripts-off native Forms and consented
+script networking preserve their separate B-3 consent and renderer controls.
+Runtime capability checks do not establish TLS, same-port downgrade or
+invalid-certificate handling on unexercised WebView providers; those rely on
+representative verification below and the optional provider denylist.
 
 ## Current qualification and prior evidence
 
@@ -70,11 +74,36 @@ after recovery through that pair. The exclusion follows the tested requester
 and resolver pair. The displayed city and the phone's location grant no
 admission authority.
 
-Additional Android APIs, process ABIs and page sizes require evidence covering
-their relevant native and platform behavior before this record includes them.
-The current ARM64 library's 16 KiB package alignment supports testing a 16 KiB
-process. Runtime support requires a corresponding load, traffic and retirement
-result. Preserve the existing availability of the other routes.
+## Directly exercised vs. capability-admitted configurations
+
+Directly exercised hardware and emulator evidence currently covers:
+- **Nokia ARM64 phone (Android 14 / API 34, 64-bit `aarch64`, 4 KiB pages):**
+  - Basic scripts-off Nym Start, explicit HTTPS Load, worker termination/recovery,
+    malformed-requester refusal, scoped logging and Stop on Nym SDK 3.0.1 with
+    Google WebView 158.0.8127.92.
+  - Native forms and scripts/secure WebSocket TLS/downgrade/invalid-certificate
+    checks on Google WebView version code `810305003` (recorded in P-063).
+- **Android 11 (API 30) x86-64 emulator (4 KiB pages):**
+  - Signed in-place Google WebView provider upgrade, process-local capability
+    cache invalidation and protected SOCKS proxy traffic (without the ARM64 Nym
+    worker binary).
+
+Capability-admitted without direct live-traffic hardware evidence yet:
+- Android 11–13 (API 30–33) and Android 15+ (API 35+) devices.
+- 16 KiB page-size 64-bit devices (both `arm64-v8a` and `x86_64` libraries are
+  verified for 16 KiB ELF `LOAD` alignment, but 16 KiB runtime
+  load/traffic/retirement has not been directly executed on hardware or a strict
+  16 KiB guest).
+- `x86_64` and `armeabi-v7a` live Nym worker runtime (both targets cross-compile
+  offline cleanly with Rust 1.100.1 + NDK r30 and pass ELF verification —
+  16 KiB LOAD on `x86_64` and 4 KiB LOAD on `armeabi-v7a` — while live Nym
+  network traffic has so far been exercised directly on Nokia ARM64 API 34).
+- Non-Google WebView providers (e.g., GrapheneOS Vanadium, Mulch, Cromite, OEM
+  WebViews) and newer Google WebView builds beyond those listed above.
+
+If an incompatible Android version, page-size runtime issue or broken WebView
+build is observed, exclude it explicitly via the provider denylist or platform
+guard while preserving the other routes.
 
 ## Refusal presentation
 

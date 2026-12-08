@@ -97,26 +97,34 @@ class PureChecks(unittest.TestCase):
                 with self.subTest(mutation=mutation), self.assertRaises(verifier.Refusal):
                     verifier.native_libraries(apk)
 
-    def test_nym_inventory_requires_exact_arm64_entry_in_selected_mode(self):
+    def test_nym_inventory_requires_all_supported_abis_in_selected_mode(self):
         with tempfile.TemporaryDirectory() as directory:
-            for nym_entry in (None, verifier.NYM_NATIVE, "lib/x86_64/libpurl_nym_native.so"):
-                apk = Path(directory) / "candidate.apk"
+            for case, nym_entries in (
+                ("none", set()),
+                ("all_abis", verifier.NYM_NATIVES),
+                ("arm64_only", {"lib/arm64-v8a/libpurl_nym_native.so"}),
+                ("x86_64_only", {"lib/x86_64/libpurl_nym_native.so"}),
+            ):
+                apk = Path(directory) / f"candidate-{case}.apk"
                 with zipfile.ZipFile(apk, "w") as archive:
                     for abi in sorted(verifier.ABIS):
                         for library in sorted(verifier.LIBRARIES):
                             archive.writestr(f"lib/{abi}/{library}", elf(abi))
-                    if nym_entry:
-                        archive.writestr(nym_entry, elf(nym_entry.split("/")[1]))
-                with self.subTest(nym_entry=nym_entry):
-                    if nym_entry is None:
+                    for entry in sorted(nym_entries):
+                        archive.writestr(entry, elf(entry.split("/")[1]))
+                with self.subTest(case=case):
+                    if not nym_entries:
                         self.assertEqual(len(verifier.native_libraries(apk)), 24)
                     else:
                         with self.assertRaises(verifier.Refusal):
                             verifier.native_libraries(apk)
-                    if nym_entry == verifier.NYM_NATIVE:
+                    if nym_entries == verifier.NYM_NATIVES:
                         libraries = verifier.native_libraries(apk, with_nym_native=True)
-                        self.assertEqual(len(libraries), 25)
-                        self.assertEqual(libraries[nym_entry]["elf_load_alignment"], 16384)
+                        self.assertEqual(len(libraries), 27)
+                        self.assertEqual(libraries["lib/arm64-v8a/libpurl_nym_native.so"]["elf_load_alignment"], 16384)
+                        self.assertEqual(libraries["lib/x86_64/libpurl_nym_native.so"]["elf_load_alignment"], 16384)
+                        self.assertEqual(libraries["lib/armeabi-v7a/libpurl_nym_native.so"]["elf_load_alignment"],
+                                         "32-bit; 16 KiB runtime not claimed")
                     else:
                         with self.assertRaises(verifier.Refusal):
                             verifier.native_libraries(apk, with_nym_native=True)

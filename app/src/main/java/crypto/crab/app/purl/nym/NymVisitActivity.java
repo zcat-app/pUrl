@@ -469,12 +469,16 @@ public final class NymVisitActivity extends WebActivity {
 
     private void render() {
         if (start == null || isDestroyed()) return;
+        refreshRendererCapabilities();
         renderControls();
         refreshNymStatus();
     }
 
     @Override protected void onNymProxyAvailabilityChanged() {
-        if (start != null && !isDestroyed()) renderControls();
+        if (start != null && !isDestroyed()) {
+            refreshRendererCapabilities();
+            renderControls();
+        }
     }
 
     private void renderControls() {

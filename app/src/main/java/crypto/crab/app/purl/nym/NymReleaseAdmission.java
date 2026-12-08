@@ -17,10 +17,15 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ui.web.TorBrowserContainment;
 import dalvik.system.BaseDexClassLoader;
 
-/** Release evidence is separate from the public requester and resolver qualification. */
+/** Runtime platform and WebView capability admission, separate from requester/resolver policy. */
 final class NymReleaseAdmission {
+    static final int MIN_ANDROID_API = 30; // Android 11 (Build.VERSION_CODES.R)
+    static final long PAGE_SIZE_4K = 4096L;
+    static final long PAGE_SIZE_16K = 16384L;
+
     enum Result {
         AVAILABLE(0),
         PLATFORM_UNQUALIFIED(R.string.nym_platform_unqualified),
@@ -40,13 +45,23 @@ final class NymReleaseAdmission {
     record Platform(int androidApi, String architecture, boolean is64Bit, long pageSize) { }
     record Provider(String packageName, long version, long lastUpdateTime) { }
     record ProviderBuild(String packageName, long version) { }
+    record Observation(Provider provider, Result result) { }
 
-    record ReleaseEvidence(Set<Platform> platforms, Set<ProviderBuild> excludedProviders) {
+    record ReleaseEvidence(Set<ProviderBuild> excludedProviders) {
         Result platformResult(Platform platform, int appFlags, boolean nativeWorkerPresent) {
-            if ((appFlags & ApplicationInfo.FLAG_DEBUGGABLE) != 0 || !platforms.contains(platform)) {
+            if ((appFlags & ApplicationInfo.FLAG_DEBUGGABLE) != 0 || !supportsPlatform(platform)) {
                 return Result.PLATFORM_UNQUALIFIED;
             }
             return nativeWorkerPresent ? Result.AVAILABLE : Result.WORKER_MISSING;
+        }
+
+        static boolean supportsPlatform(Platform platform) {
+            if (platform == null || platform.androidApi() < MIN_ANDROID_API
+                    || platform.architecture() == null || platform.architecture().isBlank()) {
+                return false;
+            }
+            return platform.pageSize() == PAGE_SIZE_4K
+                    || (platform.is64Bit() && platform.pageSize() == PAGE_SIZE_16K);
         }
 
         boolean excludes(Provider provider) {
@@ -54,18 +69,14 @@ final class NymReleaseAdmission {
         }
     }
 
-    // See docs/verification/P-063-nym-release-qualification.md for the evidence and its scope.
-    static final ReleaseEvidence BASIC_RELEASE = new ReleaseEvidence(
-            Set.of(new Platform(34, "aarch64", true, 4096L)), Set.of());
+    // Optional denylist for known-broken WebView builds only; empty by default.
+    // See docs/verification/P-063-nym-release-qualification.md for runtime scope and directly exercised cells.
+    static final ReleaseEvidence BASIC_RELEASE = new ReleaseEvidence(Set.of());
 
     private static final ProxySupport WEBVIEW_PROXY = new ProxySupport(NymReleaseAdmission::observedProvider,
             BASIC_RELEASE::excludes, () -> WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE));
-
-    // Optional native paths require evidence beyond the provider's proxy API.
-    private static final ProviderBuild VERIFIED_GOOGLE_WEBVIEW =
-            new ProviderBuild("com.google.android.webview", 810305003L);
-    private static final Set<ProviderBuild> VERIFIED_NATIVE_FORMS = Set.of(VERIFIED_GOOGLE_WEBVIEW);
-    private static final Set<ProviderBuild> VERIFIED_SCRIPT_NETWORK = Set.of(VERIFIED_GOOGLE_WEBVIEW);
+    private static final ProxySupport WEBVIEW_DOCUMENT_START = new ProxySupport(NymReleaseAdmission::observedProvider,
+            BASIC_RELEASE::excludes, () -> WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT));
 
     private NymReleaseAdmission() { }
 
@@ -89,18 +100,24 @@ final class NymReleaseAdmission {
         return platform == Result.AVAILABLE ? WEBVIEW_PROXY.probeResult() : platform;
     }
 
+    /** Called after viewer startup. Admits consented scripts-off native forms under basic Nym admission. */
     static boolean permitsNativeForms(Context context) {
-        return permitsCapability(context, VERIFIED_NATIVE_FORMS);
+        return permits(context);
     }
 
+    /** Called after viewer startup. Requires basic Nym admission plus document-start WebRTC removal. */
     static boolean permitsScriptNetwork(Context context) {
-        return permitsCapability(context, VERIFIED_SCRIPT_NETWORK);
+        if (TorBrowserContainment.isDocumentStartDisabledForTests()) return false;
+        return platformResult(context) == Result.AVAILABLE
+                && permitsScriptNetwork(WEBVIEW_PROXY, WEBVIEW_DOCUMENT_START);
     }
 
-    private static boolean permitsCapability(Context context, Set<ProviderBuild> verified) {
-        if (platformResult(context) != Result.AVAILABLE) return false;
-        final var provider = observedProvider();
-        return provider != null && !BASIC_RELEASE.excludes(provider) && verified.contains(buildOf(provider));
+    static boolean permitsScriptNetwork(ProxySupport proxy, ProxySupport documentStart) {
+        final var proxyCheck = proxy.probeObservation();
+        if (proxyCheck.result() != Result.AVAILABLE || proxyCheck.provider() == null) return false;
+        final var scriptCheck = documentStart.probeObservation();
+        return scriptCheck.result() == Result.AVAILABLE
+                && proxyCheck.provider().equals(scriptCheck.provider());
     }
 
     private static Result platformResult(Context context) {
@@ -157,20 +174,24 @@ final class NymReleaseAdmission {
             return providerResult(current);
         }
 
-        synchronized Result probeResult() {
+        Result probeResult() {
+            return probeObservation().result();
+        }
+
+        synchronized Observation probeObservation() {
             final var current = observe.get();
-            if (current != null && current.equals(checkedProvider)) return checkedResult;
+            if (current != null && current.equals(checkedProvider)) return new Observation(current, checkedResult);
             checkedProvider = null;
             final var eligibility = providerResult(current);
-            if (eligibility != Result.AVAILABLE) return eligibility;
+            if (eligibility != Result.AVAILABLE) return new Observation(current, eligibility);
             try {
                 final var result = check.getAsBoolean() ? Result.AVAILABLE : Result.PROXY_UNSUPPORTED;
-                if (!current.equals(observe.get())) return Result.PROBE_INCONCLUSIVE;
+                if (!current.equals(observe.get())) return new Observation(current, Result.PROBE_INCONCLUSIVE);
                 checkedProvider = current;
                 checkedResult = result;
-                return result;
+                return new Observation(current, result);
             } catch (RuntimeException | LinkageError unavailable) {
-                return Result.PROBE_INCONCLUSIVE;
+                return new Observation(current, Result.PROBE_INCONCLUSIVE);
             }
         }
 

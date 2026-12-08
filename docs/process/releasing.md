@@ -138,9 +138,10 @@ python3 scripts/release-verify.py --apk PATH/purl-VERSION.apk --build-tools SDK/
 It copies a bounded snapshot, checks identity, flags, signature, signer,
 alignment and the exact native library inventory, and confirms the original
 hash did not change. It expects 24 baseline libraries across ARM64, ARMv7
-and x86-64. For a candidate that includes the Nym library, pass
-`--with-nym-native` to require `lib/arm64-v8a/libpurl_nym_native.so` as the
-25th library. This verifies
+and x86-64. For a candidate that includes the Nym native libraries, pass
+`--with-nym-native` to require `libpurl_nym_native.so` across all three
+supported ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`) for 27 libraries total.
+This verifies
 packaging. The Nym route's runtime qualification is recorded separately under
 [SPEC B-13](../SPEC.md#b-13-shared-viewer-route-and-network-status).
 It retains full manifest-range signature verification and independently checks

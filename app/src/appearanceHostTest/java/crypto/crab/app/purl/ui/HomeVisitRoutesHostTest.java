@@ -46,6 +46,9 @@ public final class HomeVisitRoutesHostTest {
     public static class AvailableNym {
         @Implementation
         protected static boolean isAvailableForVisit(Context context) { return true; }
+
+        @Implementation
+        protected static int offerRefusal(Context context) { return 0; }
     }
 
     @Test

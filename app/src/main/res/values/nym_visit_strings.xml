@@ -33,7 +33,7 @@
     <item type="id" name="archive_child_nym" />
     <string name="nym_javascript_warning_title">JavaScript with Nym</string>
     <string name="nym_javascript_warning">JavaScript can expose identifying information and browser or system network paths. We recommend leaving it off. Your choice applies to this viewer only. Scripts wait for a ready Nym route and document-start WebRTC removal. Routing of system DNS hints and Safe Browsing remains unverified. When WebView handles a request itself, it may use embedded sign-in information without another prompt.</string>
-    <string name="nym_javascript_unverified">JavaScript stays off on Nym until native browser requests are verified for this WebView.</string>
+    <string name="nym_javascript_unverified">JavaScript stays off while Nym routing is unavailable in this WebView.</string>
     <string name="nym_javascript_reduced_protection">JavaScript is on for this Nym viewer. Websites can still collect identifying information.</string>
     <string name="nym_javascript_next_document">JavaScript will start on the next page you explicitly load through Nym. The current page keeps scripts off.</string>
     <string name="nym_javascript_off_notice">JavaScript is off for this Nym viewer (recommended).</string>

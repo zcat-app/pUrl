@@ -20,7 +20,8 @@ LIBRARIES = {
     "libpurl_owned_raster.so", "libpurl_owned_transfer.so", "libpurl_owned_ui.so",
     "librealm-jni.so", "libtor.so",
 }
-NYM_NATIVE = "lib/arm64-v8a/libpurl_nym_native.so"
+NYM_NATIVE_LIBRARY = "libpurl_nym_native.so"
+NYM_NATIVES = {f"lib/{abi}/{NYM_NATIVE_LIBRARY}" for abi in ABIS}
 MAX_APK_BYTES = 256 * 1024 * 1024
 
 
@@ -136,7 +137,7 @@ def native_libraries(apk, *, with_nym_native=False):
         native = [entry for entry in entries if entry.filename.startswith("lib/") and entry.filename.endswith(".so")]
         expected = {f"lib/{abi}/{library}" for abi in ABIS for library in LIBRARIES}
         if with_nym_native:
-            expected.add(NYM_NATIVE)
+            expected.update(NYM_NATIVES)
         require({entry.filename for entry in native} == expected, "APK native libraries differ from the selected universal ABI/library set.")
         result = {}
         for entry in native:
@@ -218,7 +219,7 @@ def main():
     parser.add_argument("--cert-sha256", required=True, help="Independently trusted signer, never inferred from this APK")
     parser.add_argument("--apk-sha256", required=True, help="Frozen final APK bytes")
     parser.add_argument("--source-commit", required=True, help="Recorded build source, not a reproducibility claim")
-    parser.add_argument("--with-nym-native", action="store_true", help="Require the optional ARM64 Nym library in the release inventory")
+    parser.add_argument("--with-nym-native", action="store_true", help="Require the optional Nym libraries (arm64-v8a, armeabi-v7a, x86_64) in the release inventory")
     parser.add_argument("--out-dir", type=Path, help="New explicit public receipt/checksum directory; optional")
     args = parser.parse_args()
     try:

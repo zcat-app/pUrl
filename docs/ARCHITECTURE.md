@@ -46,6 +46,15 @@ The separate `archiveCapture` androidTest-only overlay measures native MHT outpu
 ownership through `test-archive-capture.init.gradle`/`--archive-capture`; it does
 not enable production I2P archiving.
 It now exercises the production-source `ArchiveNativeCapture` pipe primitive.
+For WebView providers reporting Chromium major version 151 or later (regardless
+of provider package name, including Google WebView, AOSP WebView, Vanadium,
+Mulch, Cromite and OEM Chromium builds), `WebViewExportActivity` selects
+`ArchiveContentCapture` backed by the non-exported same-UID
+`ArchiveOutputProvider` (`content://` URI opened `"wt"` via
+`ProxyFileDescriptorCallback`), avoiding Chromium 151's `O_NOFOLLOW` rejection
+of `/proc/self/fd` pathnames while preserving the same 16 MiB cap and writer
+retirement barriers. Earlier Chromium versions continue using
+`ArchiveNativeCapture`.
 The approved minimum is now Android11/API30. The primitive configures its
 already-owned descriptors with public Os.fcntlInt; the temporary API26 JNI pipe
 adapter was removed. Descriptor lifetime stays with the original collector.
@@ -331,11 +340,18 @@ establish DNS/Safe Browsing containment.
   host and port. WebView and OkHttp still verify the server name and certificate.
   SDK certificate-revocation fetches operate independently of the viewer broker.
   The [release qualification record](verification/P-063-nym-release-qualification.md)
-  defines covered platform configurations and provider exclusions. After WebView
-  starts, the app checks the Android-selected provider's proxy override support
-  and reuses the result in that process while the provider build stays the same.
-  The separate native-form and script-network gates retain their own verified
-  provider evidence, renderer and route checks, and user consent.
+  records the runtime admission rules, directly exercised cells and optional
+  provider exclusions. `NymReleaseAdmission` admits ordinary non-debuggable
+  Android 11+ (API 30+) builds across all supported app ABIs (`arm64-v8a`,
+  `armeabi-v7a`, `x86_64` — 4 KiB pages on 32-bit and 4 KiB or 16 KiB pages on
+  64-bit) that package `libpurl_nym_native` for the running process when the
+  active Android WebView provider is not excluded and reports `PROXY_OVERRIDE`,
+  caching provider capability checks per
+  `(packageName, versionCode, lastUpdateTime)`. Consented scripts-off native
+  Forms follow basic Nym admission (`PROXY_OVERRIDE`); consented script
+  networking additionally requires a matching provider-keyed
+  `DOCUMENT_START_SCRIPT` check for document-start WebRTC removal, while
+  preserving each feature's separate renderer/route checks and user consent.
 - **Renderer lifetime (P-049).** Each actual WebView owns fresh matcher, request
   scope, retained redirects, cookie notices, route lease and snapshot readers.
   Retirement cancels work and blocks/stops the view before actual destruction;

@@ -209,9 +209,11 @@ information on those requests without another prompt.
 At the native policy proxy check the hostname and port and require the
 current Nym generation. For HTTPS and WSS require ordinary platform TLS
 hostname and certificate verification, including refusal of cleartext
-on port 443. Enable a native capability only on providers with evidence
-of valid TLS delivery and applicable same-port downgrade and
-invalid-certificate refusal. Preserve public-address admission, no
+on port 443. Admit native capabilities under B-13 runtime capability checks
+and provider exclusions, backed by representative evidence of valid TLS
+delivery and applicable same-port downgrade and invalid-certificate refusal;
+runtime capability checks do not verify TLS, downgrade or certificate
+behavior on unexercised providers. Preserve public-address admission, no
 direct fallback, B-13 qualification and B-3 and B-6 through B-8's
 distinction between adapter restrictions and consented native cookie
 and redirect handling.
@@ -257,8 +259,9 @@ lease, or resolution authority becomes stale. Verify the exact encoded
 target and corresponding socket dial in a controlled requester for each
 enabled address family. The selected public requester is trusted to honor
 the numeric target. This mode does not attest the actual socket dial in
-the public deployment. Qualify the HTTP adapter and each enabled native
-capability separately under the existing URL and provider rules.
+the public deployment. Verify the HTTP adapter and each enabled native
+capability on representative configurations, and gate runtime admission
+under the existing URL and B-13 capability rules.
 
 Before starting a Nym visit, show the exact destination, the fixed Nym route,
 the foreground and unmetered conditions, and the DNS and data-use limitations.
@@ -1168,34 +1171,41 @@ complete DNS containment or anonymity. pURL never changes other apps'
 ordinary routing. The tested SDK's local listener permits deliberate use by
 a peer app. Exclusive listener access is outside this first-release promise.
 
-**Nym release qualification.** Enable basic scripts-off Nym browsing on every
-supported Android configuration covered by current release evidence. Record the
-covered Android versions or ranges, process ABIs, process page sizes, shipped
-native stack and any exclusions for each ordinary non-debuggable release.
-Extend coverage as compatible configurations qualify. Preserve other eligible
-routes and explain why Nym is unavailable when qualification is missing.
+**Nym release qualification.** Admit Nym browsing on any supported Android 11+
+(API 30+) configuration in an ordinary non-debuggable release that packages a
+compatible Nym native library and its dependencies for the running process ABI
+(all supported app ABIs: 64-bit `arm64-v8a` and `x86_64` on 4 KiB or 16 KiB
+page sizes, and 32-bit `armeabi-v7a` on 4 KiB page sizes), subject to the
+runtime WebView capability checks and optional provider exclusions below.
+Record the directly exercised Android versions, devices or emulators, process
+ABIs, page sizes, shipped native stack and any known exclusions in the release
+qualification record. Preserve other eligible routes and explain why Nym is
+unavailable when platform, packaged-library or provider requirements are not
+met.
 
-Require a compatible packaged Nym library and its dependencies for the running
-process. Qualify representative configurations for each covered native
-implementation with real Nym traffic, refusal, Stop and recovery, cross-process
-logging, and compatibility checks. Record which configurations were exercised
-directly and why the evidence applies to any additional configurations. Carry
-forward evidence while the relevant implementation, build inputs and platform
-behavior remain equivalent. Repeat affected checks when that basis changes.
-Exclude configurations with missing evidence or known incompatible behavior.
+Qualify representative configurations for each shipped native implementation
+with real Nym traffic, refusal, Stop and recovery, cross-process logging and
+compatibility checks. Record which hardware and emulator cells were exercised
+directly and note unexercised cells honestly. Carry forward evidence while the
+relevant implementation, build inputs and platform behavior remain equivalent;
+repeat affected checks when that basis changes. Exclude known incompatible
+provider builds via the release denylist rather than gating supported Android
+versions, page sizes or WebView builds behind hard-coded allowlists.
 
-For basic browsing, qualify Android-selected WebView providers by capability
-across updates and package replacements. Verify the update behavior with a
-signed, in-place provider update on the same pURL installation. Emulator
-evidence may cover viewer startup, capability rechecking and protected proxy
-traffic. Record full Nym route evidence separately.
+Qualify Android-selected WebView providers by runtime capability across updates
+and package replacements. Verify update behavior with a signed, in-place
+provider update on the same pURL installation. Emulator evidence may cover
+viewer startup, capability rechecking and protected proxy traffic. Record full
+Nym route evidence separately.
 
 Before Start, require successful initialization of the Android-selected WebView
-and a positive proxy override check. Reuse the result in the current app
-process for the same provider package, version and update time. Discard it when
-the provider changes or its identity becomes unavailable. Refuse an
-inconclusive check and allow a fresh attempt. Apply known release exclusions
-even when the provider reports support.
+and a positive `PROXY_OVERRIDE` capability check. Apply the same process-local
+provider-keyed check discipline to `DOCUMENT_START_SCRIPT` when evaluating Nym
+script networking. Reuse each result in the current app process only for the
+same provider package, version and update time. Discard it when the provider
+changes or its identity becomes unavailable. Refuse an inconclusive check and
+allow a fresh attempt. Apply known release exclusions even when the provider
+reports support.
 
 Start requires explicit confirmation, an eligible destination, current
 requester and resolution authority, a foreground viewer on a validated,
@@ -1205,9 +1215,15 @@ successful proxy application, and the viewer’s matching renderer lease.
 Require explicit Load before destination queries or traffic. On failure, close
 admission without fallback or replay and explain the reason.
 
-Qualify native Forms and script networking separately and preserve their own
-consent and renderer controls. Missing optional evidence disables the affected
-capability while eligible basic browsing remains available. Preserve existing
+Gate native Forms and script networking by runtime capability while preserving
+their separate B-3 consent and renderer controls. Consented scripts-off native
+Forms require basic Nym admission (`PROXY_OVERRIDE` and no provider exclusion).
+Consented script networking additionally requires runtime `DOCUMENT_START_SCRIPT`
+support for document-start WebRTC removal; without it, scripts stay off while
+eligible basic browsing and consented scripts-off native Forms remain available.
+Runtime capability checks do not establish TLS, downgrade or certificate
+handling on unexercised providers; back them with representative verification
+and exclude known incompatible builds via the denylist. Preserve existing
 debugger and archive requirements and publish the scoped DNS, idle-data and
 battery evidence.
 

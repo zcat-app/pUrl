@@ -7,7 +7,6 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Rect;
 import android.net.Uri;
-import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -66,9 +65,8 @@ public final class NymVisitEntryDeviceTest {
 
     @Test public void unverifiedReleaseLeavesTheFixedViewerUnavailableAcrossRecreation() {
         final var app = InstrumentationRegistry.getInstrumentation().getTargetContext().getApplicationInfo();
-        assumeTrue("Use a debuggable build or a non-ARM64 test device for this refusal case",
-                (app.flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0
-                        || Build.SUPPORTED_ABIS.length == 0 || !"arm64-v8a".equals(Build.SUPPORTED_ABIS[0]));
+        assumeTrue("Use a debuggable build for this platform refusal case",
+                (app.flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         checkRefusal("https://example.org/nym-entry", R.string.nym_platform_unqualified);
     }
 

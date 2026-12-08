@@ -20,9 +20,11 @@ Completed means the ticket's recorded scope, including any stated limitations.
 In progress includes review; Paused includes deferred work. These are topic
 states, not an indication that an agent is currently running.
 
-### New (0)
+### New (1)
 
-None.
+| Topic | Scope |
+| --- | --- |
+| [P-071](tickets/P-071-library-wormhole-recovery.md) | Recover Library after Wormhole failure and clarify its actions |
 
 ### In progress (1)
 
@@ -37,7 +39,7 @@ None.
 | [P-047](tickets/P-047-local-archive-scanning-feasibility.md) | Establish a bounded local scanner and definition policy for private archives |
 | [P-055](tickets/P-055-additional-c-d-skins.md) | Add Route first and Comic Ninja as later selectable skins |
 
-### Completed (65)
+### Completed (66)
 
 | Topic | Scope |
 | --- | --- |
@@ -106,6 +108,7 @@ None.
 | [P-068](tickets/P-068-saved-links.md) | Bring the approved Saved links screens onto current main |
 | [P-069](tickets/P-069-visit-info-i2p-sheets.md) | Port Visit, Info and the revised I2P sheets |
 | [P-070](tickets/P-070-library-transfer-warnings.md) | Library and live transfer warning cards and details |
+| [P-078](tickets/P-078-capability-based-admission.md) | Replace hard-coded Nym and MHT capture allowlists with runtime capability checks |
 
 <!-- topic-board:end -->
 

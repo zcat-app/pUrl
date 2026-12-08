@@ -48,10 +48,18 @@ public final class TorBrowserContainment {
      * its AndroidX setter is still experimental.
      */
     public static boolean install(final WebView webView) {
-        if (documentStartUnsupportedForTests) return false;
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return false;
+        if (!supportsDocumentStartScript()) return false;
         WebViewCompat.addDocumentStartJavaScript(webView, RTC_REMOVAL, Set.of("*"));
         return true;
+    }
+
+    public static boolean supportsDocumentStartScript() {
+        return !documentStartUnsupportedForTests
+                && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
+    }
+
+    public static boolean isDocumentStartDisabledForTests() {
+        return documentStartUnsupportedForTests;
     }
 
     /** Instrumentation-only simulation of a provider without document-start scripts. */

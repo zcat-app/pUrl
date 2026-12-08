@@ -470,8 +470,8 @@ public class WebActivity extends WebViewExportActivity {
     private final class Renderer {
         final long generation = ++rendererGeneration;
         final WebView view;
-        final boolean nativeFormsSupported;
-        final boolean scriptNetworkSupported;
+        volatile boolean nativeFormsSupported;
+        volatile boolean scriptNetworkSupported;
         final AppRequestMatcher matcher;
         final ViewerRequestScope scope = new ViewerRequestScope();
         final RedirectHandoffRegistry<RetainedRedirect> handoffs = new RedirectHandoffRegistry<>(value -> value.work.finish());
@@ -484,10 +484,26 @@ public class WebActivity extends WebViewExportActivity {
         NativeRouteIdentity requestedIdentity;
         Renderer(WebView view) {
             this.view = view;
-            nativeFormsSupported = supportsNativeForms();
-            scriptNetworkSupported = supportsScriptNetwork();
+            refreshCapabilities();
             matcher = new AppRequestMatcher(() -> { if (renderer == this && !retired) onCaptureUnavailable(); });
         }
+
+        boolean refreshCapabilities() {
+            final boolean forms = supportsNativeForms();
+            final boolean scripts = supportsScriptNetwork();
+            final boolean changed = nativeFormsSupported != forms || scriptNetworkSupported != scripts;
+            nativeFormsSupported = forms;
+            scriptNetworkSupported = scripts;
+            return changed;
+        }
+    }
+
+    protected final void refreshRendererCapabilities() {
+        final var owner = renderer;
+        if (!currentRenderer(owner) || !owner.refreshCapabilities()) return;
+        configureViewer();
+        updateTorPanel();
+        updateNativeFormsNotice();
     }
     private void bindRenderer(WebView view) {
         if (view instanceof ViewerWebView direct && viewerRoute() == ViewerRoute.DIRECT)

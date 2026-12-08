@@ -31,7 +31,7 @@
     <string name="nym_route_choice_description">Nym jen pro tuto návštěvu. Vyžaduje veřejnou adresu HTTPS.</string>
     <string name="nym_javascript_warning_title">JavaScript s Nym</string>
     <string name="nym_javascript_warning">JavaScript může odhalit identifikační údaje a další síťové cesty prohlížeče nebo systému. Doporučujeme ho nechat vypnutý. Volba platí pouze pro tento prohlížeč. Skripty čekají na připravenou trasu Nym a odstranění WebRTC při zahájení dokumentu. Směrování systémových podnětů DNS a Bezpečného prohlížení není ověřené. Když WebView zpracuje požadavek samo, může použít přihlašovací údaje z odkazu bez dalšího dotazu.</string>
-    <string name="nym_javascript_unverified">JavaScript zůstává pro Nym vypnutý, dokud tento WebView nemá ověřené nativní požadavky prohlížeče.</string>
+    <string name="nym_javascript_unverified">JavaScript zůstává vypnutý, dokud není směrování přes Nym v tomto WebView dostupné.</string>
     <string name="nym_javascript_reduced_protection">JavaScript je v tomto prohlížeči Nym zapnutý. Weby mohou stále shromažďovat identifikační údaje.</string>
     <string name="nym_javascript_next_document">JavaScript se spustí na další stránce, kterou výslovně načtete přes Nym. Na aktuální stránce zůstává vypnutý.</string>
     <string name="nym_javascript_off_notice">JavaScript je pro tento prohlížeč Nym vypnutý (doporučeno).</string>

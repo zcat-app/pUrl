@@ -47,16 +47,20 @@ Entry gateway catalog. [Cargo manifest](../../app/src/main/nym/Cargo.toml) ·
    task builds and packages `libpurl_nym_native.so`, which Java calls through
    [NymNative](../../app/src/main/java/crypto/crab/app/purl/nym/NymNative.java). Configure
    `purlNymRegistryArchives`, `purlNymVerifierAar` and `purlNymRustBin` together in
-   local Gradle configuration. The current build uses Rust/Cargo `1.100.0`, NDK
-   `29.0.14206865`, a hash-verified verifier AAR and locked offline Cargo. Confirm
-   the ARM64 JNI library and verifier classes are present in the resulting release.
+   local Gradle configuration. The current build uses Rust/Cargo `1.100.1`, NDK
+   `30.0.16248370`, a hash-verified verifier AAR and locked offline Cargo. Confirm
+   the JNI libraries for all three app ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`)
+   and verifier classes are present in the resulting release.
    [Gradle inputs](../../gradle/nym-native.gradle) ·
    [Native build script](../../app/src/main/nym/build-native.sh)
-3. Use the admitted non-debuggable ARM64 configuration for affected release
+3. Use a representative non-debuggable configuration for affected release
    checks. Exercise the affected Entry selections, HTTPS relay and destination
    refusal, Stop and route loss. Include native forms or WebSocket when their
-   transport path changes. Keep the runtime admission tied to the evidenced
-   Android, page size and WebView configuration. [Release admission](../../app/src/main/java/crypto/crab/app/purl/nym/NymReleaseAdmission.java) ·
+   transport path changes. Keep the qualification record updated with which
+   Android, page-size and WebView cells were directly exercised and record any
+   known-broken WebView builds in the optional provider exclusion denylist.
+   [Release admission](../../app/src/main/java/crypto/crab/app/purl/nym/NymReleaseAdmission.java) ·
+   [Release qualification record](../verification/P-063-nym-release-qualification.md) ·
    [P-063 evidence and test scope](../plan/tickets/P-063-nym-viewer-integration.md)
 
 ## Magic Wormhole

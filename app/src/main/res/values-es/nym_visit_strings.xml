@@ -31,7 +31,7 @@
     <string name="nym_route_choice_description">Nym para esta visita. Requiere una dirección HTTPS pública.</string>
     <string name="nym_javascript_warning_title">JavaScript con Nym</string>
     <string name="nym_javascript_warning">JavaScript puede revelar datos identificativos y otras rutas de red del navegador o del sistema. Recomendamos dejarlo desactivado. La elección solo se aplica a este visor. Los scripts esperan a que la ruta Nym esté lista y se elimine WebRTC al iniciar el documento. Sigue sin verificarse el enrutamiento de las sugerencias DNS del sistema y de Navegación segura. Cuando WebView gestiona una solicitud por su cuenta, puede usar los datos de inicio de sesión del enlace sin volver a preguntar.</string>
-    <string name="nym_javascript_unverified">JavaScript permanece desactivado en Nym hasta que se verifiquen las solicitudes nativas del navegador en este WebView.</string>
+    <string name="nym_javascript_unverified">JavaScript permanece desactivado mientras el enrutamiento de Nym no esté disponible en este WebView.</string>
     <string name="nym_javascript_reduced_protection">JavaScript está activado en este visor Nym. Los sitios aún pueden recopilar datos identificativos.</string>
     <string name="nym_javascript_next_document">JavaScript se ejecutará en la próxima página que cargues explícitamente a través de Nym. La página actual mantiene los scripts desactivados.</string>
     <string name="nym_javascript_off_notice">JavaScript está desactivado en este visor Nym (recomendado).</string>

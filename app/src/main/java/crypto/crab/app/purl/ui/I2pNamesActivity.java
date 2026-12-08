@@ -40,6 +40,16 @@ import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 
 /** Local address management. The immutable candidate and writes remain owned by the naming Editor. */
 public final class I2pNamesActivity extends AppearanceActivity {
+    /** Reuses an existing same-task editor instance so reopening never spawns a duplicate Busy screen. */
+    public static android.content.Intent openIntent(android.content.Context context) {
+        return new android.content.Intent(context, I2pNamesActivity.class)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+    }
+
+    public static void open(android.app.Activity caller) {
+        caller.startActivity(openIntent(caller));
+    }
+
     private enum Scene { OVERVIEW, DETAILS, EDITOR, REVIEW }
 
     /** Records the original edit target's exact fields, never a reconstructed confirmation. */

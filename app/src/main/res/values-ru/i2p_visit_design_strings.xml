@@ -20,4 +20,12 @@
     <string name="i2p_visit_details_collapsed">Свёрнуто</string>
     <string name="i2p_visit_destination_label">Назначение · %1$s</string>
     <string name="i2p_visit_names_count">Доверенных имён: %1$d · локальный список; никогда не запускает I2P.</string>
+    <string name="i2p_confirm_title">Просмотр через I2P</string>
+    <string name="i2p_confirm_resources">I2P расходует трафик и заряд при подключении и просмотре. Для работы этой версии нужна сеть без учёта трафика, а pURL должен оставаться на переднем плане.</string>
+    <string name="i2p_confirm_session_end">Сеанс завершится, если pURL уйдёт с переднего плана, устройство заблокируется или сеть изменится либо станет недоступна.</string>
+    <string name="i2p_confirm_return">Когда вернётесь, нажмите кнопку «%1$s», а затем кнопку «%2$s».</string>
+    <string name="i2p_confirm_identity">Идентификатор маршрутизатора</string>
+    <string name="i2p_confirm_identity_label">Создать первый постоянный идентификатор маршрутизатора</string>
+    <string name="i2p_confirm_identity_use">Новый идентификатор создаётся, только если его ещё нет. Чтобы использовать существующий идентификатор, оставьте флажок снятым.</string>
+    <string name="i2p_confirm_identity_limits">Этот выбор никогда не сбрасывает, не заменяет и не восстанавливает существующий или неоднозначный идентификатор.</string>
 </resources>

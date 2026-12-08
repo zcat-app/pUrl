@@ -19,6 +19,8 @@ final class SharingServersPresentation {
     final CompoundButton official,custom;
     private final View legacy;
     private final TextView restore;
+    private final LinearLayout fileLimit;
+    private final TextView fileLimitValue;
     private final LinearLayout savedActions,savedProvider;
     private final TextView savedHeading;
     // Original fields this composition gave a minimum height, with that height.
@@ -40,6 +42,40 @@ final class SharingServersPresentation {
         ui.add(root,ui.header(R.string.settings_section_servers,R.id.sharing_back,activity::finish,false,null));
         body=ui.column();body.setId(R.id.sharing_content);var scroll=ui.scroller(body);scroll.setId(R.id.sharing_scroll);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         intro=ui.column();intro.setId(R.id.settings_servers_intro);ui.add(body,intro);guidance();
+        fileLimit=ui.row();
+        fileLimit.setId(R.id.sharing_file_limit);
+        fileLimit.setMinimumHeight(ui.dp(56));
+        fileLimit.setPadding(ui.dp(16),ui.dp(12),ui.dp(16),ui.dp(12));
+        fileLimit.setBackground(ui.shape(ui.panel,ui.outline,ui.zorro?6:16));
+        fileLimit.setFocusable(true);
+        fileLimit.setAccessibilityDelegate(new View.AccessibilityDelegate(){
+            @Override public void onInitializeAccessibilityNodeInfo(View host,android.view.accessibility.AccessibilityNodeInfo info){
+                super.onInitializeAccessibilityNodeInfo(host,info);
+                info.setClassName(android.widget.Button.class.getName());
+            }
+        });
+        final var limitLabel=ui.text(ui.str(R.string.live_limit_title),16,true,ui.ink);
+        fileLimitValue=ui.text("",15,false,ui.muted);
+        fileLimitValue.setId(R.id.sharing_file_limit_value);
+        final boolean stacked=activity.getResources().getConfiguration().fontScale>=1.5f
+                || activity.getResources().getConfiguration().screenWidthDp<360;
+        final LinearLayout copy=stacked?ui.column():ui.row();
+        if(stacked){ui.add(copy,limitLabel);ui.add(copy,fileLimitValue);}
+        else{
+            copy.addView(limitLabel,new LinearLayout.LayoutParams(0,-2,1));
+            copy.addView(fileLimitValue,new LinearLayout.LayoutParams(-2,-2));
+        }
+        fileLimit.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
+        final var chevron=new android.widget.ImageView(activity);
+        chevron.setImageResource(ui.zorro?R.drawable.e_ic_chevron_right:R.drawable.b_ic_chevron_right_s);
+        chevron.setImageTintList(ColorStateList.valueOf(ui.primary));
+        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        final var glyph=new LinearLayout.LayoutParams(ui.dp(22),ui.dp(22));
+        glyph.setMarginStart(ui.dp(12));
+        fileLimit.addView(chevron,glyph);
+        final var limitPlacement=new LinearLayout.LayoutParams(-1,-2);
+        limitPlacement.bottomMargin=ui.dp(18);
+        body.addView(fileLimit,limitPlacement);
         feedback=ui.column();feedback.setId(R.id.sharing_status_panel);feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);ui.add(body,feedback);status=take(R.id.sharing_status);ui.add(feedback,status);
         form=ui.column();form.setId(R.id.sharing_form_group);ui.add(body,form);
         var hidden=ui.column();hidden.setVisibility(View.GONE);ui.add(form,hidden);official=take(R.id.sharing_official);custom=take(R.id.sharing_custom);ui.add(hidden,official);ui.add(hidden,custom);
@@ -137,6 +173,12 @@ final class SharingServersPresentation {
         return text;
     }
     private void guidance(){intro.removeAllViews();if(ui.zorro)ui.add(intro,ui.message(ui.str(R.string.settings_section_server_intro),R.drawable.settings_zorro_servers,this::info));else{var line=ui.row();ui.surface(line,ui.panel);line.setPadding(ui.dp(16),ui.dp(16),ui.dp(16),ui.dp(16));line.addView(ui.text(ui.str(R.string.settings_section_server_intro),16,false,ui.muted),new LinearLayout.LayoutParams(0,-2,1));var help=ui.icon(R.drawable.settings_help_glyph,View.generateViewId(),R.string.settings_section_info,true);line.addView(help,new LinearLayout.LayoutParams(ui.dp(48),ui.dp(48)));help.setOnClickListener(v->info());ui.add(intro,line);}ui.gap(intro,18);}
+    void bindFileLimit(Runnable open){fileLimit.setOnClickListener(v->open.run());}
+    void fileLimit(CharSequence value,boolean ready){
+        fileLimitValue.setText(value);
+        fileLimit.setContentDescription(ui.str(R.string.live_limit_title)+", "+value);
+        fileLimit.setEnabled(ready);
+    }
     void renderMode(boolean customMode){
         selector.setText(ui.str(customMode?R.string.settings_section_custom:R.string.settings_section_official));selector.setEnabled(official.isEnabled()&&custom.isEnabled());
         ui.groupVisible(officialPanel,!customMode);customPanel.setVisibility(customMode?View.VISIBLE:View.GONE);ui.groupVisible(effectivePanel,customMode);restoreHome.setVisibility(customMode?View.VISIBLE:View.GONE);

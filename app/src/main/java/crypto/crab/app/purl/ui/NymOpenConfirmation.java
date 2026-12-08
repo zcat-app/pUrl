@@ -55,7 +55,7 @@ final class NymOpenConfirmation {
                 .setMessage(warning(link))
                 .setPositiveButton(R.string.nym_sign_in_clean, (source, which) -> {
                     if (consume(source) && stillSelected.getAsBoolean())
-                        activity.startActivity(RequestUtils.nymViewerIntent(activity, link.clean()));
+                        NymVisitActivity.openCleanedLink(activity, link.clean());
                 })
                 .setNegativeButton(R.string.nym_sign_in_continue, (source, which) -> {
                     if (consume(source) && stillSelected.getAsBoolean())

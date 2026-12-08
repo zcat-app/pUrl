@@ -36,7 +36,7 @@ public final class ArchiveTransferProvider extends ContentProvider {
         if (!"import".equals(path) && !"blocked".equals(path) && !"export".equals(path)
                 && !"fail-export".equals(path) && !"post".equals(path) && !"raw-links".equals(path)
                 && !"empty".equals(path) && !"ambiguous".equals(path) && !"bad-format".equals(path)
-                && !"raw-i2p-links".equals(path) && !"post-large".equals(path) && !"raw-http".equals(path) && !"post-jpeg".equals(path) && !"generic-max".equals(path) && !"generic-empty".equals(path)) throw new IllegalArgumentException();
+                && !"raw-i2p-links".equals(path) && !"post-large".equals(path) && !"raw-http".equals(path) && !"post-jpeg".equals(path) && !"generic-max".equals(path) && !"generic-empty".equals(path) && !"generic-limit-edge".equals(path)) throw new IllegalArgumentException();
         return path;
     }
     @Override public Bundle call(String method, String arg, Bundle extras) {
@@ -67,7 +67,7 @@ public final class ArchiveTransferProvider extends ContentProvider {
         String path = path(uri);
         opened.incrementAndGet();
         if ("fail-export".equals(path)) throw new FileNotFoundException("Synthetic open failure");
-        if ("blocked".equals(path)) {
+        if ("blocked".equals(path) || ("export".equals(path) && "true".equals(uri.getQueryParameter("hold")))) {
             try {
                 if (!gate.await(30, TimeUnit.SECONDS)) throw new FileNotFoundException("Synthetic gate deadline");
             } catch (InterruptedException error) { throw new FileNotFoundException("Synthetic gate interrupted"); }
@@ -76,7 +76,12 @@ public final class ArchiveTransferProvider extends ContentProvider {
             File file = new File(getContext().getCacheDir(), "export".equals(path) ? "transfer-output.mht" : "transfer-input.mht");
             if(path.startsWith("generic-")) {
                 try(final var output=new java.io.FileOutputStream(file)) {
-                    final var chunk=new byte[32768];int length=path.equals("generic-empty")?0:128*1024*1024;
+                    final var chunk=new byte[32768];
+                    final int length=switch(path){
+                        case "generic-empty"->0;
+                        case "generic-limit-edge"->1024*1024+1;
+                        default->128*1024*1024;
+                    };
                     for(int offset=0;offset<length;offset+=chunk.length){for(int i=0;i<chunk.length;i++)chunk[i]=(byte)((offset+i)*31+7);output.write(chunk,0,Math.min(chunk.length,length-offset));}
                 }
             } else if (!"export".equals(path)) Files.write(file.toPath(),switch(path){

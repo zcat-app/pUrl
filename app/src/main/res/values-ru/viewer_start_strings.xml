@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_connect_and_open">Подключить и открыть</string>
+    <string name="viewer_start_destination_route">Адрес и маршрут</string>
+    <string name="viewer_start_route_label">Маршрут через %1$s</string>
+    <string name="viewer_start_opening">Открытие страницы</string>
+    <string name="viewer_start_open_separate">Кнопка «%1$s» подготавливает маршрут. Чтобы открыть страницу, нажмите кнопку «%2$s».</string>
+    <string name="viewer_start_open_together">Кнопка «%1$s» открывает страницу один раз, когда маршрут готов.</string>
+    <string name="viewer_start_conditions">Условия подключения</string>
+</resources>

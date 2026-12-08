@@ -9,6 +9,7 @@ import android.os.IBinder;
 import android.os.Parcel;
 import android.os.Process;
 import android.os.RemoteException;
+import crypto.crab.app.purl.live.OwnedServiceIdentity;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
@@ -102,7 +103,7 @@ public final class OwnedContentService extends Service {
         private long nextBinding;
         private final Context context;
         private OwnedContentStore store;
-        private AndroidOwnedContentFiles files;
+        private volatile AndroidOwnedContentFiles files;
         private volatile TransferLease lease;
         private volatile IncomingIntent incoming; // Retained even after uncertain bind/dispatch; no replacement.
         private boolean openFailed;
@@ -136,6 +137,7 @@ public final class OwnedContentService extends Service {
         }
         private Binder endpoint(long binding) { return new Binder() {
             @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+                if(code==OwnedServiceIdentity.TRANSACTION)return transferParentIdentity(binding,data,reply,flags);
                 if(code==LIVE_REVOKE_TRANSACTION)return revokeLive(binding,data,flags);
                 if(code==LIBRARY_CANCEL_TRANSACTION)return cancelLibrary(binding,data,reply,flags);
                 if(code==LIBRARY_TRANSACTION || code==LIVE_ROUTE_TRANSACTION)return libraryTransaction(binding,data,reply,flags,code==LIVE_ROUTE_TRANSACTION);
@@ -170,6 +172,25 @@ public final class OwnedContentService extends Service {
                 finally { admission.release(); }
             }
         }; }
+        /** Identity only. This callback must not reenter the owner executor waiting on IDENTIFY. */
+        private boolean transferParentIdentity(long binding,Parcel data,Parcel reply,int flags) {
+            final var c=client;
+            final var originalFiles=files;
+            if(c==null || originalFiles==null) return false;
+            final java.util.function.BooleanSupplier current=()->client==c && !c.dead && c.binding==binding
+                    && binding==activeBinding && c.token.isBinderAlive();
+            if(!current.getAsBoolean())return false;
+            try {
+                final var challenge=OwnedServiceIdentity.request(data,reply,flags);
+                final var witness=data.readStrongBinder();
+                if(witness==null || data.dataAvail()!=0 || !originalFiles.claimTransferParent(challenge,witness,
+                        Binder.getCallingPid(),c.epoch,current))return false;
+                final var own=OwnedServiceIdentity.self(context,OwnedServiceIdentity.Role.STORAGE,challenge.job().boot,c.epoch);
+                if(!current.getAsBoolean())return false;
+                OwnedServiceIdentity.reply(reply,challenge,own);
+                return true;
+            } catch(IOException | RuntimeException | LinkageError rejected) { return false; }
+        }
         private static <T> T await(FutureTask<T> task) throws ExecutionException {
             boolean interrupted = false;
             try {
@@ -550,9 +571,11 @@ public final class OwnedContentService extends Service {
         private void liveReserve(Client c,int callerPid,DataInputStream in,java.io.DataOutputStream out) throws Exception {
             if(lease!=null || incoming!=null || liveOwner!=null || !mainLibraryCaller(callerPid))throw new IOException("Live owner busy");
             final int mode=in.readUnsignedByte();if(mode>3)throw new IOException("Invalid live direction");
-            final boolean receive=mode==1 || mode==3;liveFileOnly=mode==3;liveTor=in.readBoolean();liveMaximum=in.readLong();
-            if(liveMaximum<1024*1024 || liveMaximum>crypto.crab.app.purl.live.LiveFilePolicy.configuredBytes(2047) || liveMaximum%(1024*1024)!=0)throw new IOException("Invalid live limit snapshot");
-            final var servers=crypto.crab.app.purl.utils.SharingServerConfig.custom(in.readUTF(),in.readUTF(),in.readUTF()).requireRoute(liveTor);
+            final boolean receive=mode==1 || mode==3;
+            final boolean fileOnly=mode==3,tor=in.readBoolean();
+            final long maximum=in.readLong();
+            if(maximum<1024*1024 || maximum>crypto.crab.app.purl.live.LiveFilePolicy.configuredBytes(2047) || maximum%(1024*1024)!=0)throw new IOException("Invalid live limit snapshot");
+            final var servers=crypto.crab.app.purl.utils.SharingServerConfig.custom(in.readUTF(),in.readUTF(),in.readUTF()).requireRoute(tor);
             final OwnedLibrary.Decision exact=mode==0?libraryDecision(in):null;
             OwnedContentLedger.Allocation generic=null;String offered=null;
             if(mode==2) {
@@ -563,6 +586,13 @@ public final class OwnedContentService extends Service {
             }
             end(in);
             final var action=store.operation();
+            if(exact!=null)exact.receipt.checkCurrent();
+            final var allocation=exact==null?generic:exact.allocation;
+            final var identity=receive?null:store.storedIdentity(allocation,action);
+            if(!receive)OwnedContentLedger.requirePayloadLength(identity.length,maximum);
+
+            // Claim the live owner after source validation and before any reservation can commit.
+            liveFileOnly=fileOnly;liveTor=tor;liveMaximum=maximum;
             liveOwner=c;liveServers=servers;liveBound=false;liveControlCalls=0;liveReceived=null;livePhase=new OwnedLiveTransportPhase();
             if(receive) {
                 final var reservation=store.reserveInbound(action);incoming=new IncomingIntent(action,reservation);
@@ -572,15 +602,11 @@ public final class OwnedContentService extends Service {
                 if(liveTor)incoming.binding.reserveReceiveRoute();
                 liveJob=incoming.binding.liveJob();incoming.binding.liveIdentity(out);
             } else {
-                if(exact!=null)exact.receipt.checkCurrent();final var allocation=mode==2?generic:exact.allocation;
-                final var identity=store.storedIdentity(allocation,action);
-                OwnedContentLedger.requirePayloadLength(identity.length,liveMaximum);
                 liveName=mode==2?offered:crypto.crab.app.purl.live.LiveFilePolicy.reviewedName(identity.kind==OwnedContentLedger.Kind.SELECTED_POST);
                 ensureSourcePool();
                 final var reservation=store.reserveTransfer(action,allocation);
                 lease=new TransferLease(c,allocation,action,identity,reservation);store.registerWorker(reservation.worker);
                 final var registered=store.handoffWorker(reservation.worker);
-                lease.observer=crypto.crab.app.purl.live.OwnedProcessObserver.forSource(context.getPackageName(),(int)registered.pid,Process.myUid(),registered.boot,registered.startTicks,registered.length);
                 lease.registered=registered;lease.binding=files.transfer(registered);lease.pid=(int)registered.pid;
                 if(liveTor)lease.binding.reserveReceiveRoute();liveJob=lease.binding.liveJob();lease.binding.liveIdentity(out);
             }
@@ -600,7 +626,23 @@ public final class OwnedContentService extends Service {
             if(++liveControlCalls>crypto.crab.app.purl.live.OwnedTransferService.MAX_LIVE_CONTROLS)throw new IOException("Live control admission exhausted");
             final var binding=incoming!=null?incoming.binding:lease!=null?lease.binding:null;
             if(binding==null)throw new IOException("Live binding lost");
-            final var facts=binding.live(command,code,deadline);
+            final OwnedTransferBinding.LiveFacts facts;
+            try {
+                facts=binding.live(command,code,deadline);
+            } catch(IOException unavailable) {
+                final var original=lease;
+                if(command!=5 || original==null)throw unavailable;
+                // Cancel can reach the original storage reaper even when native control cannot reply.
+                livePhase.revoke(false,binding::revokeLive);
+                original.requestRetirement();
+                store.cleanupHidden();
+                livePhase.retired();
+                lease=null;
+                clearLiveOwner();
+                // Storage proved retirement, with no native outcome or code to report.
+                writeLiveFacts(out,new OwnedTransferBinding.LiveFacts(false,true,0,false,0,0,"","",0,false),-1);
+                return;
+            }
             long received=0;
             if(facts.retired() || facts.canStop()) {
                 final boolean success=facts.outcome()==1 && !facts.fenced();
@@ -630,9 +672,15 @@ public final class OwnedContentService extends Service {
                     else {original.requestRetirement();store.cleanupHidden();}
                     lease=null;
                 }
-                liveOwner=null;liveJob=null;liveServers=null;liveName=null;
+                clearLiveOwner();
                 if(received==0)received=-1;
             }
+            writeLiveFacts(out,facts,received);
+        }
+        private void clearLiveOwner() {
+            liveOwner=null;liveJob=null;liveServers=null;liveName=null;
+        }
+        private void writeLiveFacts(java.io.DataOutputStream out,OwnedTransferBinding.LiveFacts facts,long received) throws IOException {
             out.writeBoolean(facts.prepared());out.writeBoolean(facts.fenced() || livePhase.revoked());out.writeInt(facts.outcome());out.writeBoolean(facts.retired());
             out.writeLong(facts.progress());out.writeLong(facts.total());out.writeUTF(facts.code());out.writeUTF(facts.name());out.writeLong(facts.deadline());
             out.writeLong(received);
@@ -703,8 +751,6 @@ public final class OwnedContentService extends Service {
                 lease=new TransferLease(c,allocation,action,identity,reservation);
                 store.registerWorker(reservation.worker); // Exact Binder calling-PID proof, durable before source authority.
                 final var registered=store.handoffWorker(reservation.worker);
-                lease.observer=crypto.crab.app.purl.live.OwnedProcessObserver.forSource(context.getPackageName(),
-                        (int)registered.pid,Process.myUid(),registered.boot,registered.startTicks,registered.length);
                 lease.registered=registered; lease.binding=files.transfer(registered); lease.pid=(int)registered.pid;
                 lease.binding.prepare(lease.endpoint,lease.consumerToken,high,low,Process.myPid(),
                         servers.mailboxUrl(),servers.fileRelay().host(),Integer.toString(servers.fileRelay().port()),name);
@@ -860,14 +906,16 @@ public final class OwnedContentService extends Service {
             volatile OwnedTransferBinding binding;
             volatile OwnedContentJournal.Worker registered;
             volatile int pid;
-            volatile crypto.crab.app.purl.live.OwnedProcessObserver observer;
+            private final OwnedTransferWorkspaceGate.SourceAttempts sourceAttempts;
             volatile long last;
             byte[] lastBody,lastLibraryReply;
             SourceReply lastReply;
             Source selected;
+            private boolean workerRetired;
             TransferLease(Client owner,OwnedContentLedger.Allocation allocation,OwnedContentLedger.Operation action,
-                    OwnedContentLedger.StoredIdentity identity,OwnedContentLedger.TransferReservation reservation) {
+                    OwnedContentLedger.StoredIdentity identity,OwnedContentLedger.TransferReservation reservation) throws IOException {
                 this.owner=owner; this.allocation=allocation; this.action=action; this.identity=identity; this.reservation=reservation;
+                sourceAttempts=new OwnedTransferWorkspaceGate.SourceAttempts(identity.length);
                 endpoint=new Binder() {
                     @Override protected boolean onTransact(int code,Parcel data,Parcel reply,int flags) {
                         if(code!=SOURCE_TRANSACTION || reply==null || !synchronousFlags(flags)
@@ -875,9 +923,9 @@ public final class OwnedContentService extends Service {
                                 || data.hasFileDescriptors() || data.dataSize()>MAX_SOURCE_REQUEST+128 || !consumerAdmission.tryAcquire()) return false;
                         try {
                             final var exact=registered;
-                            if(exact==null || binding==null || !binding.workspaceSourceAllowed(exact,true)) return false;
-                            final var original=observer;
-                            if(original==null || original.observeSourceAttempt()!=exact.startTicks) return false;
+                            final var original=binding;
+                            if(original==null || !original.sourceCaller(exact,Binder.getCallingPid(),Binder.getCallingUid())
+                                    || !sourceAttempts.enter() || !original.workerResponding()) return false;
                             if(data.dataAvail()<52 || data.readInt()!=MAGIC || data.readInt()!=3 || data.readStrongBinder()!=consumerToken)
                                 return false;
                             final long high=data.readLong(), low=data.readLong(), request=data.readLong();
@@ -892,7 +940,8 @@ public final class OwnedContentService extends Service {
                                 finally { if(owner.dead) retire(owner); }
                             });
                             worker.execute(task); final var value=await(task);
-                            if(owner.dead || client!=owner || lease!=TransferLease.this) return false;
+                            if(owner.dead || client!=owner || lease!=TransferLease.this
+                                    || !original.sourceReplyCurrent(Binder.getCallingPid(),value.command==SOURCE_CANCEL)) return false;
                             reply.writeInt(MAGIC); reply.writeInt(3); reply.writeInt(value.command);
                             reply.writeLongArray(value.status); reply.writeLongArray(value.facts); reply.writeByteArray(value.digest);
                             reply.writeByteArray(value.count==0?new byte[0]:sourceBuffer,0,value.count);
@@ -957,7 +1006,8 @@ public final class OwnedContentService extends Service {
                 return lastReply;
             }
             void requestRetirement() throws IOException {
-                final var original=observer; if(original!=null) original.cancel();
+                if(workerRetired)return; // A prior attempt may have completed retirement before the sweep failed.
+                sourceAttempts.fence();
                 // Fencing/reader close remains on the original worker; native callbacks do not release the pins.
                 try { store.cancel(action); }
                 finally {
@@ -965,9 +1015,9 @@ public final class OwnedContentService extends Service {
                         if(selected!=null && !selected.retired) { selected.reader.close(); selected.retired=true; }
                     } finally { files.requestTransferRetirement(); }
                 }
-                if(original!=null && !original.probeQuiescent()) throw new IOException("Process probe still owned");
                 if(binding==null || registered==null)throw new IOException("Original transfer bind unresolved");
                 binding.awaitRetirement(registered,false);store.retireWorker(reservation.worker);
+                workerRetired=true;
             }
         }
         /** Same admission/worker as v1; new framing cannot reinterpret an old command reply. */

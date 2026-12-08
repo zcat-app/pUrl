@@ -49,4 +49,16 @@
     <string name="nym_script_help_state">JavaScript отключён. Рекомендуем оставить его выключенным.</string>
     <string name="nym_script_help_action">Если сайту нужен JavaScript, нажмите кнопку «%1$s» в окне просмотра.</string>
     <string name="nym_script_help_details">Сайт может использовать JavaScript, чтобы открыть меню или проверить форму перед отправкой.\n\nВредоносный сайт может использовать JavaScript, чтобы собрать сведения о вашем устройстве и узнавать вас при следующих посещениях.\n\nЕсли JavaScript включён, pURL может показывать данные, отправленные в поддерживаемых запросах.\n\nПри обработке некоторых запросов Android может использовать данные для входа из ссылки без дополнительного подтверждения.\n\nВыбор действует только в этом окне просмотра. Скрипты могут запуститься на следующей странице, которую вы загрузите через Nym. Видеозвонки с WebRTC здесь могут быть недоступны.</string>
+    <string name="nym_start_title">Просмотр через Nym</string>
+    <string name="nym_start_nodes">Входной и выходной узлы</string>
+    <string name="nym_start_network">Nym работает, пока окно просмотра находится на переднем плане и доступна проверенная сеть без учёта трафика.</string>
+    <string name="nym_start_idle">Nym может расходовать трафик даже в режиме ожидания.</string>
+    <string name="nym_start_dns">Разрешение имён (DNS)</string>
+    <string name="nym_start_managed_lookup">При открытии страницы pURL отправляет запросы DNS через Nym на %1$s.</string>
+    <string name="nym_start_resolver_visibility">Резолвер видит имена открываемых сайтов. pURL проверяет полученные адреса и доверяет общедоступному выходному узлу подключиться к выбранному адресу.</string>
+    <string name="nym_start_requester_resolves">При открытии страницы выбранный общедоступный выходной узел Nym определяет адреса сайтов по их именам.</string>
+    <string name="nym_start_privacy">Ограничения конфиденциальности</string>
+    <string name="nym_start_dns_hints">При испытаниях прототипа подсказки DNS в браузере использовали системный резолвер.</string>
+    <string name="nym_start_system_routes">Маршрутизация Безопасного просмотра и другого системного трафика пока не проверена.</string>
+    <string name="nym_start_local_interface">Другое приложение может намеренно использовать локальный интерфейс Nym.</string>
 </resources>

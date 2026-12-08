@@ -55,7 +55,7 @@ final class SettingsPresentation {
         var connection=ui.group(body,R.string.settings_section_connection,false);
         nav(connection,R.id.settings_browsing_open,R.string.settings_section_browsing,R.string.settings_section_browsing_summary,R.drawable.b_ic_shield,()->show(Page.BROWSING));
         nav(connection,R.id.nym_settings_open,R.string.nym_mixnet_title,R.string.settings_section_nym_summary,R.drawable.b_ic_nym_on_s,()->activity.startActivity(new Intent(activity,NymMixnetSettingsActivity.class)));
-        var namesRow=nav(connection,R.id.i2p_names_open,R.string.settings_section_addresses,0,R.drawable.b_ic_i2p,()->activity.startActivity(new Intent(activity,I2pNamesActivity.class)));
+        var namesRow=nav(connection,R.id.i2p_names_open,R.string.settings_section_addresses,0,R.drawable.b_ic_i2p,()->I2pNamesActivity.open(activity));
         // The observer can still publish the accepted count, without inventing a zero while unknown.
         var names=ui.text("",14,false,ui.muted);names.setId(R.id.i2p_names_summary);names.setVisibility(View.GONE);ui.add((LinearLayout)namesRow.getChildAt(1),names);
         var serverRow=nav(connection,R.id.sharing_servers_open,R.string.settings_section_servers,0,R.drawable.b_ic_dns,()->activity.startActivity(new Intent(activity,SharingServersActivity.class)));
@@ -118,6 +118,7 @@ final class SettingsPresentation {
         if(next.equals(host.getTag()))return;host.setAccessibilityLiveRegion(message==0?View.ACCESSIBILITY_LIVE_REGION_NONE:View.ACCESSIBILITY_LIVE_REGION_POLITE);host.setTag(next);host.removeAllViews();ui.add(host,ui.message(next,message==0?R.drawable.settings_zorro_calm:R.drawable.settings_zorro_warning,null));
     }
     void show(Page next){
+        if(next!=Page.APPEARANCE && next!=Page.HOME)activity.cancelAppearanceSave();
         page=next;for(var e:screens.entrySet())e.getValue().setVisibility(e.getKey()==next?View.VISIBLE:View.GONE);
         ((TextView)header.getChildAt(1)).setText(switch(next){case HOME->ui.str(R.string.purl_settings);case BROWSING->ui.str(R.string.settings_section_browsing);case PROTECTION->ui.str(R.string.settings_section_protection);case APPEARANCE->ui.str(R.string.appearance_title);});
         header.findViewById(R.id.settings_sections_menu).setVisibility(next==Page.HOME?View.VISIBLE:View.GONE);
@@ -139,7 +140,7 @@ final class SettingsPresentation {
         });
     }
     private static int range(ScrollView scroll){return Math.max(0,scroll.getChildAt(0).getHeight()-scroll.getHeight()+scroll.getPaddingTop()+scroll.getPaddingBottom());}
-    void back(){if(page==Page.HOME)activity.finish();else show(Page.HOME);}
+    void back(){if(page==Page.HOME)activity.finishAfterAppearance();else show(Page.HOME);}
     void language(){
         ((android.view.ViewGroup)languages.getParent()).removeView(languages);
         ui.show("language",R.string.language,languages,true,()->{((android.view.ViewGroup)languages.getParent()).removeView(languages);ui.add(languageHome,languages);});

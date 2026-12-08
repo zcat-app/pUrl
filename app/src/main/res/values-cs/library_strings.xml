@@ -71,4 +71,12 @@
     <string name="library_add_range_short">Přidat</string>
     <string name="library_prepare_short">Náhled</string>
     <string name="library_delete_pending_short">Zahodit</string>
+    <string name="library_unavailable_title">Knihovna není dostupná</string>
+    <string name="library_could_not_open">Knihovnu se nepodařilo otevřít.</string>
+    <string name="library_checking_cleanup">Kontroluje se úklid…</string>
+    <string name="library_cleanup_checked">Zkontrolováno.</string>
+    <string name="library_no_cleanup_pending">Na úklid nic nečeká.</string>
+    <string name="library_cleanup_still_pending">Úklid stále není dokončen.</string>
+    <string name="library_transfer_failed">Přenos se nezdařil.</string>
+    <string name="library_check_cleanup">Zkontrolovat úklid</string>
 </resources>

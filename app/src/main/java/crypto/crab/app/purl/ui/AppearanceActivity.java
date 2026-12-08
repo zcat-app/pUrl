@@ -5,6 +5,8 @@ import android.content.ComponentCallbacks;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -21,6 +23,7 @@ import androidx.core.view.WindowInsetsCompat;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
+import java.util.UUID;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.utils.Appearance;
@@ -32,7 +35,16 @@ import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 public abstract class AppearanceActivity extends AppCompatActivity {
     private static final AppearanceSession SESSION = new AppearanceSession();
     private static final Set<AppearanceActivity> WINDOWS = Collections.newSetFromMap(new IdentityHashMap<>());
+    private static final String APPEARANCE_OWNER = "appearance.owner";
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final long APPEARANCE_HANDOFF_MS = 3000L;
+    private static AppearanceSave pendingAppearanceSave;
+    private static AppearanceChange applying;
     private Appearance.Effective presentation;
+    private String appearanceOwner;
+    private boolean stopped;
+    private boolean postCreated;
+    private boolean resumed;
     private TextView pendingNotice;
     private View statusInset;
     private static boolean systemDark;
@@ -68,7 +80,11 @@ public abstract class AppearanceActivity extends AppCompatActivity {
                 ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
         setTheme(theme(presentation));
         super.onCreate(state);
+        appearanceOwner = state == null ? null : state.getString(APPEARANCE_OWNER);
+        if (appearanceOwner == null) appearanceOwner = UUID.randomUUID().toString();
+        SESSION.created(this, appearanceOwner);
         WINDOWS.add(this);
+        if (pendingAppearanceSave != null && !pendingAppearanceSave.owns(this)) pendingAppearanceSave.cancel();
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
                 .setAppearanceLightStatusBars(presentation.skin() == Appearance.Skin.CLEAR && !presentation.dark()); // Zorro's inset is its ink masthead band
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
@@ -84,6 +100,206 @@ public abstract class AppearanceActivity extends AppCompatActivity {
     public static void appearanceSaved() {
         for (var activity : WINDOWS.toArray(new AppearanceActivity[0])) activity.refreshAppearanceNotice();
     }
+
+    /** Capture only the idle task that originated this write. A saved value alone grants no relaunch. */
+    static AppearanceSave beginAppearanceSave(SettingsActivity settings) {
+        if (pendingAppearanceSave != null) pendingAppearanceSave.cancel();
+        if (applying != null || !settings.isAppearancePage() || !focused(settings)) return null;
+        MainActivity home = null;
+        for (var owner : WINDOWS) {
+            if (owner == settings) continue;
+            if (home != null || owner.getClass() != MainActivity.class || !stoppedHome(owner, settings)) return null;
+            home = (MainActivity) owner;
+        }
+        if (home == null && !settings.isTaskRoot()) return null;
+        pendingAppearanceSave = new AppearanceSave(settings, home);
+        return pendingAppearanceSave;
+    }
+
+    private static boolean focused(AppearanceActivity owner) {
+        return owner.resumed && owner.postCreated && owner.hasWindowFocus() && liveWindow(owner);
+    }
+
+    private static boolean liveWindow(AppearanceActivity owner) {
+        return WINDOWS.contains(owner) && !owner.isFinishing() && !owner.isDestroyed();
+    }
+
+    private static boolean stoppedHome(AppearanceActivity home, SettingsActivity settings) {
+        return home.stopped && home.postCreated && !home.hasWindowFocus()
+                && home.getTaskId() == settings.getTaskId() && liveWindow(home);
+    }
+
+    static final class AppearanceSave {
+        private final SettingsActivity settings;
+        private final MainActivity home;
+        private final int task;
+        private final Runnable timeout = this::cancel;
+        private Appearance accepted;
+        private boolean returningHome;
+
+        private AppearanceSave(SettingsActivity settings, MainActivity home) {
+            this.settings = settings;
+            this.home = home;
+            task = settings.getTaskId();
+        }
+
+        void complete(Appearance accepted) {
+            if (pendingAppearanceSave != this) return;
+            if (accepted == null) {
+                cancel();
+                return;
+            }
+            this.accepted = accepted;
+            tryApply();
+            // Back can finish Settings before Android gives the original Home focus.
+            if (pendingAppearanceSave == this) MAIN.postDelayed(timeout, APPEARANCE_HANDOFF_MS);
+        }
+
+        private boolean owns(AppearanceActivity owner) {
+            return owner == settings || owner == home;
+        }
+
+        private void tryApply() {
+            if (pendingAppearanceSave != this || accepted == null) return;
+            if (!accepted.equals(SharedPreferencesUtils.getAppearance(settings)) || applying != null) {
+                cancel();
+                return;
+            }
+            if ((returningHome ? home : settings).getTaskId() != task) {
+                cancel();
+                return;
+            }
+            if (returningHome) {
+                if (WINDOWS.contains(settings) || !focused(home)) return;
+            } else if (!focused(settings) || home != null && !stoppedHome(home, settings)) {
+                cancel();
+                return;
+            }
+            final var desired = accepted.effective(systemDark);
+            cancel();
+            if (!SESSION.apply(Set.copyOf(WINDOWS), desired)) return;
+            applying = new AppearanceChange(returningHome ? null : settings, home, desired);
+            applying.start();
+        }
+
+        private void cancel() {
+            if (pendingAppearanceSave != this) return;
+            pendingAppearanceSave = null;
+            MAIN.removeCallbacks(timeout);
+        }
+    }
+
+    final void cancelAppearanceSave() {
+        if (pendingAppearanceSave != null && pendingAppearanceSave.settings == this) pendingAppearanceSave.cancel();
+    }
+
+    final boolean isApplyingAppearance() {
+        return applying != null && applying.owns(this);
+    }
+
+    /** Both Settings Back controls already arrive here after returning to the landing page. */
+    final void finishAfterAppearance() {
+        if (isApplyingAppearance() && !applying.homeReady()) {
+            applying.finishRequested = true;
+        } else {
+            if (pendingAppearanceSave != null && pendingAppearanceSave.settings == this && pendingAppearanceSave.home != null)
+                pendingAppearanceSave.returningHome = true;
+            finish();
+        }
+    }
+
+    private static final class AppearanceChange {
+        private final AppearanceActivity settings;
+        private final AppearanceActivity home;
+        private final Appearance.Effective desired;
+        private final Appearance.Effective previous;
+        private final Runnable timeout = this::finishChange;
+        private boolean settingsRequested;
+        private boolean finishRequested;
+
+        AppearanceChange(SettingsActivity settings, MainActivity home, Appearance.Effective desired) {
+            this.settings = settings;
+            this.home = home;
+            this.desired = desired;
+            previous = (home == null ? this.settings : this.home).presentation;
+        }
+
+        boolean owns(AppearanceActivity owner) {
+            return settings != null && settings.appearanceOwner.equals(owner.appearanceOwner)
+                    || home != null && home.appearanceOwner.equals(owner.appearanceOwner);
+        }
+
+        void start() {
+            // An Android relaunch is asynchronous. Release a queued Back if the expected handoff never arrives.
+            MAIN.postDelayed(timeout, APPEARANCE_HANDOFF_MS);
+            recreate(home == null ? settings : home);
+        }
+
+        void ready(AppearanceActivity owner) {
+            if (!owns(owner) || owner == home || owner == settings || !desired.equals(owner.presentation)) return;
+            if (settings == null) {
+                finishChange();
+            } else if (home != null && home.appearanceOwner.equals(owner.appearanceOwner)) {
+                // Finish the stopped Home's native transaction before requesting the foreground relaunch.
+                MAIN.post(this::replaceSettings);
+            } else if (homeReady()) {
+                finishChange();
+            }
+        }
+
+        private boolean homeReady() {
+            if (home == null) return true;
+            for (var window : WINDOWS) {
+                if (window != home && window.postCreated && !window.isFinishing()
+                        && home.appearanceOwner.equals(window.appearanceOwner) && desired.equals(window.presentation)) return true;
+            }
+            return false;
+        }
+
+        private void replaceSettings() {
+            if (applying != this || !homeReady()) return;
+            final var current = settingsWindow();
+            if (current == null || finishRequested || desired.equals(current.presentation)) {
+                finishChange();
+            } else if (!settingsRequested) {
+                settingsRequested = true;
+                recreate(current);
+            }
+        }
+
+        private void recreate(AppearanceActivity owner) {
+            try {
+                owner.recreate();
+            } catch (IllegalStateException unavailable) {
+                finishChange();
+            }
+        }
+
+        private AppearanceActivity settingsWindow() {
+            if (settings == null) return null;
+            for (var window : WINDOWS) {
+                if (settings.appearanceOwner.equals(window.appearanceOwner)
+                        && !window.isFinishing() && !window.isDestroyed()) return window;
+            }
+            return null;
+        }
+
+        private void finishChange() {
+            if (applying != this) return;
+            applying = null;
+            MAIN.removeCallbacks(timeout);
+            if (WINDOWS.stream().noneMatch(window -> desired.equals(window.presentation))) {
+                SESSION.restore(desired, previous);
+            }
+            appearanceSaved();
+            SettingsActivity.refreshAppearanceOwners();
+            if (finishRequested) {
+                final var current = settingsWindow();
+                if (current != null) current.finish();
+            }
+        }
+    }
+
     @Override public void onConfigurationChanged(Configuration config) {
         systemDark = (getApplicationContext().getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
@@ -94,10 +310,53 @@ public abstract class AppearanceActivity extends AppCompatActivity {
         super.onConfigurationChanged(pinned);
         appearanceSaved();
     }
-    @Override protected void onResume() { super.onResume(); holdNavigationSelection(navigation); refreshAppearanceNotice(); }
+    @Override protected void onStart() {
+        super.onStart();
+        stopped = false;
+    }
+    @Override protected void onPostCreate(Bundle state) {
+        super.onPostCreate(state);
+        postCreated = true;
+        if (applying != null) applying.ready(this);
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        resumed = true;
+        holdNavigationSelection(navigation);
+        refreshAppearanceNotice();
+        if (pendingAppearanceSave != null && pendingAppearanceSave.home == this) pendingAppearanceSave.tryApply();
+    }
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (pendingAppearanceSave == null) return;
+        if (pendingAppearanceSave.home == this && focused) pendingAppearanceSave.tryApply();
+        else if (pendingAppearanceSave.settings == this && !pendingAppearanceSave.returningHome && !focused)
+            pendingAppearanceSave.cancel();
+    }
+    @Override protected void onPause() {
+        resumed = false;
+        if (pendingAppearanceSave != null && (pendingAppearanceSave.home == this
+                || pendingAppearanceSave.settings == this && !pendingAppearanceSave.returningHome)) pendingAppearanceSave.cancel();
+        super.onPause();
+    }
+    @Override protected void onStop() {
+        stopped = true;
+        super.onStop();
+    }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putString(APPEARANCE_OWNER, appearanceOwner);
+    }
     @Override protected void onDestroy() {
         WINDOWS.remove(this);
         SESSION.detach(this, isChangingConfigurations());
+        if (!isChangingConfigurations() && applying != null && applying.owns(this)) applying.finishChange();
+        final var pending = pendingAppearanceSave;
+        if (pending != null && pending.owns(this)) {
+            if (pending.settings == this && pending.returningHome && !isChangingConfigurations())
+                MAIN.post(pending::tryApply);
+            else pending.cancel();
+        }
         super.onDestroy();
     }
     protected boolean usesGlobalAppearanceNotice() {
@@ -106,8 +365,8 @@ public abstract class AppearanceActivity extends AppCompatActivity {
 
     protected final void refreshAppearanceNotice() {
         if (pendingNotice != null) {
-            boolean show = usesGlobalAppearanceNotice()
-                    && SESSION.pending(SharedPreferencesUtils.getAppearance(this), systemDark);
+            boolean show = usesGlobalAppearanceNotice() && !isApplyingAppearance()
+                    && !presentation.equals(SharedPreferencesUtils.getAppearance(this).effective(systemDark));
             pendingNotice.setVisibility(show ? View.VISIBLE : View.GONE);
         }
     }

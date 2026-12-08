@@ -472,7 +472,7 @@ public final class ActualLibraryStatesHostTest {
                 assertKeptList(activity, content, session, scenario, zorro, profile, at, density);
                 if (scenario.equals("library-cleanup")) {
                     final View retry = shown(content, R.id.library_retry_cleanup);
-                    assertNotNull(at + " cleanup retry", retry);
+                    assertNull(at + " synthetic status alone grants no cleanup retry", retry);
                     assertNotNull(at + " hidden-cleanup count", findText(content, r.getString(R.string.library_pending_cleanup, 3)));
                 }
                 if (scenario.startsWith("notice") || scenario.equals("library-cleanup")) {

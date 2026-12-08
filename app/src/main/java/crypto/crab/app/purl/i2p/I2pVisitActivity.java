@@ -62,6 +62,15 @@ public final class I2pVisitActivity extends WebActivity {
         }
     };
     private int localRefusal;
+    private static final long INITIAL_OPEN_MS = 120_000;
+    private boolean mayOfferInitialOpen;
+    private long initialOpenAcceptedAt = -1;
+    private record InitialOpen(I2pController.Preparation preparation, String url, long acceptedAt) {
+        boolean current() {
+            return android.os.SystemClock.elapsedRealtime() - acceptedAt < INITIAL_OPEN_MS;
+        }
+    }
+    private InitialOpen initialOpen;
     private long startSerial;
     private AlertDialog confirmation;
     private I2pVisitSheets sheets;
@@ -75,12 +84,14 @@ public final class I2pVisitActivity extends WebActivity {
     private volatile I2pController.RendererRoute i2pRenderer;
     private I2pController.ReadyRoute preparedRoute;
     private final Consumer<I2pGenerationOwner.Snapshot> changed = snapshot -> {
+        if (snapshot != null && snapshot.cause != null) initialOpen = null;
         if (visible && isSafeContext(this)) render(snapshot);
     };
 
     @Override public void onCreate(Bundle savedInstanceState) {
         archiveEntryRequired = ArchiveOnlineActivity.isArchiveEntry(getIntent());
         final var retained = getLastCustomNonConfigurationInstance();
+        mayOfferInitialOpen = savedInstanceState == null && retained == null && !archiveEntryRequired;
         if (archiveEntryRequired) {
             if (retained instanceof RetainedOwner value) archiveEntry = value.entry;
             else if (savedInstanceState == null) archiveEntry = ArchiveOnlineActivity.consumeI2pEntry(getIntent());
@@ -111,6 +122,7 @@ public final class I2pVisitActivity extends WebActivity {
     @Override protected void onPause() {
         preparationResumed = false;
         stopWatchingPreparationShell();
+        discardInitialOpen();
         super.onPause();
     }
 
@@ -166,6 +178,7 @@ public final class I2pVisitActivity extends WebActivity {
         findViewById(R.id.i2p_visit_start).setOnClickListener(view -> confirmStart());
         findViewById(R.id.i2p_visit_cancel).setOnClickListener(view -> {
             if (preparation == null && !readingNaming) { finish(); return; }
+            discardInitialOpen();
             startSerial++;
             if (preparation != null) {
                 localRefusal = R.string.i2p_visit_cancelled_owner;
@@ -255,14 +268,28 @@ public final class I2pVisitActivity extends WebActivity {
         if (!viewerProviderAvailable() || !visible || !isSafeContext(this) || !initialEntryAllowed() || destination == null || readingNaming || confirmation != null) return;
         final var observed = controller.preparationSnapshot(preparation);
         if (observed != null && observed.retirement != I2pGenerationOwner.Retirement.COMPLETE) return;
-        final var start = I2pVisitDialogs.start(this, destination.exactUrl, this::startConfirmed);
-        confirmation = start.dialog();
-        confirmation.setOnDismissListener(dialog -> confirmation = null); ScreenCapturePolicy.showDialog(confirmation, this);
-        I2pVisitDialogs.decorate(confirmation, this, false);
+        final boolean offer = mayOfferInitialOpen && !controller.hasActivePreparation();
+        final var start = I2pVisitDialogs.start(this, destination.exactUrl, offer,
+                (dialog, checked) -> acceptStart(dialog, checked, false));
+        final var dialog = start.dialog();
+        confirmation = dialog;
+        dialog.setOnDismissListener(owner -> { if (confirmation == owner) confirmation = null; });
+        ScreenCapturePolicy.showDialog(dialog, this);
+        I2pVisitDialogs.decorateStart(start, this,
+                offer ? () -> acceptStart(dialog, start.identity().isChecked(), true) : null);
     }
 
-    private void startConfirmed(boolean explicitFirstIdentity) {
-        if (!viewerProviderAvailable() || !visible || !isSafeContext(this) || !initialEntryAllowed() || destination == null) return;
+    private void acceptStart(android.content.DialogInterface dialog, boolean explicitFirstIdentity, boolean open) {
+        if (!viewerProviderAvailable() || confirmation != dialog || !visible || !isSafeContext(this)
+                || !initialEntryAllowed() || destination == null) return;
+        if (open && (!mayOfferInitialOpen || !resumedForInitialOpen())) return;
+        mayOfferInitialOpen = false;
+        if (open && controller.hasActivePreparation()) {
+            localRefusal = R.string.i2p_visit_conflict;
+            render(controller.preparationSnapshot(preparation));
+            return;
+        }
+        final long acceptedAt = open ? android.os.SystemClock.elapsedRealtime() : -1;
         final var refusal = controller.startRefusal(this, destination);
         if (refusal != I2pController.StartRefusal.NONE) {
             localRefusal = startReason(refusal); render(controller.preparationSnapshot(preparation)); return;
@@ -274,7 +301,7 @@ public final class I2pVisitActivity extends WebActivity {
             localRefusal = R.string.i2p_visit_backend_unavailable; render(controller.preparationSnapshot(preparation)); return;
         }
         try {
-            final var shared = controller.joinPreparation(this, destination, changed);
+            final var shared = open ? null : controller.joinPreparation(this, destination, changed);
             if (shared != null) {
                 displayOnly = false; retirementDisplayHandler.removeCallbacks(retirementDisplay);
                 preparation = shared; ownership = controller.ownerFor(shared, this); runSubmitted = false;
@@ -284,6 +311,7 @@ public final class I2pVisitActivity extends WebActivity {
         } catch (IllegalStateException refused) {
             localRefusal = R.string.i2p_visit_conflict; render(controller.preparationSnapshot(preparation)); return;
         }
+        initialOpenAcceptedAt = acceptedAt;
         readingNaming = true; localRefusal = 0; render(controller.preparationSnapshot(preparation));
         final long admittedSerial = ++startSerial;
         try {
@@ -294,14 +322,19 @@ public final class I2pVisitActivity extends WebActivity {
                     if (visible && isSafeContext(this)) render(controller.preparationSnapshot(preparation));
                     return;
                 }
+                final long authorizedAt = initialOpenAcceptedAt;
+                initialOpenAcceptedAt = -1;
                 if (result.identity() != I2pWriterOwnership.IdentityAdmission.ADMITTED) {
                     localRefusal = result.identity() == I2pWriterOwnership.IdentityAdmission.CONSENT_REQUIRED
                             ? R.string.i2p_visit_identity_consent_required : R.string.i2p_visit_saved_state_unavailable;
                     render(controller.preparationSnapshot(preparation)); return;
                 }
                 if (result.naming() != I2pNamingStore.Status.PRESENT || !controller.admitsNaming(destination)) {
-                    localRefusal = result.naming() == I2pNamingStore.Status.PRESENT
-                            ? R.string.i2p_visit_mapping_missing : R.string.i2p_visit_naming_unavailable;
+                    localRefusal = switch (result.naming()) {
+                        case NEVER_INITIALIZED -> R.string.i2p_visit_naming_setup_required;
+                        case PRESENT -> R.string.i2p_visit_mapping_missing;
+                        default -> R.string.i2p_visit_naming_unavailable;
+                    };
                     render(controller.preparationSnapshot(preparation)); return;
                 }
                 try {
@@ -309,6 +342,10 @@ public final class I2pVisitActivity extends WebActivity {
                     preparation = controller.beginPreparation(this, changed);
                     displayOnly = false; retirementDisplayHandler.removeCallbacks(retirementDisplay);
                     ownership = controller.ownerFor(preparation, this);
+                    if (authorizedAt >= 0 && resumedForInitialOpen()) {
+                        final var pending = new InitialOpen(preparation, destination.exactUrl, authorizedAt);
+                        if (pending.current()) initialOpen = pending;
+                    }
                     preparation.explicitFirstIdentity = explicitFirstIdentity;
                     controller.observePreparation(preparation, ownership, this, changed);
                 } catch (IllegalStateException refused) {
@@ -317,6 +354,7 @@ public final class I2pVisitActivity extends WebActivity {
                 }
             });
         } catch (IllegalStateException refused) {
+            initialOpenAcceptedAt = -1;
             readingNaming = false; localRefusal = R.string.i2p_visit_conflict;
             render(controller.preparationSnapshot(preparation));
         }
@@ -325,7 +363,7 @@ public final class I2pVisitActivity extends WebActivity {
     int namedAddressCount() { return controller.cachedTrustedNameCount(); }
 
     void openI2pNames() {
-        startActivity(new Intent(this, crypto.crab.app.purl.ui.I2pNamesActivity.class));
+        crypto.crab.app.purl.ui.I2pNamesActivity.open(this);
     }
 
     void openInspectFromOptions(View opener) {
@@ -333,8 +371,10 @@ public final class I2pVisitActivity extends WebActivity {
     }
 
     void stopI2pFromSheet() {
-        if (visible && isSafeContext(this) && preparation != null && confirmation == null)
+        if (visible && isSafeContext(this) && preparation != null && confirmation == null) {
+            discardInitialOpen();
             controller.stop(preparation, ownership, this);
+        }
     }
 
     CharSequence connectionFacts(I2pVisitPresentation.Panel panel) {
@@ -407,8 +447,12 @@ public final class I2pVisitActivity extends WebActivity {
         final boolean retired = snapshot == null || snapshot.retirement == I2pGenerationOwner.Retirement.COMPLETE;
         final int explanation = localRefusal != 0 ? localRefusal : fullReady ? R.string.i2p_visit_ready_load : snapshot == null || snapshot.cause == null
                 ? R.string.i2p_visit_load_unavailable : causeReason(snapshot);
+        final CharSequence explanationText = explanation == R.string.i2p_visit_naming_setup_required
+                ? getString(explanation, getString(R.string.i2p_connection_options), getString(R.string.i2p_names_title),
+                        getString(R.string.i2p_names_setup))
+                : getText(explanation);
         final TextView reason = findViewById(R.id.viewer_route_reason);
-        if (!android.text.TextUtils.equals(reason.getText(), getText(explanation))) reason.setText(explanation);
+        if (!android.text.TextUtils.equals(reason.getText(), explanationText)) reason.setText(explanationText);
         String elapsedText = "", limitText = "", trafficText = "";
         if (snapshot != null) {
             // The design's inline "Limits and traffic" line restates only the owner's last real wire observation (no clock of its
@@ -438,7 +482,7 @@ public final class I2pVisitActivity extends WebActivity {
                 : I2pVisitDisplay.stopRows(snapshot);
         final boolean specificReason = explanation != R.string.i2p_visit_load_unavailable
                 && explanation != R.string.i2p_visit_ready_load;
-        final var panel = new I2pVisitPresentation.Panel(stageText, getString(explanation),
+        final var panel = new I2pVisitPresentation.Panel(stageText, explanationText.toString(),
                 elapsedText, limitText, !(active && !withdrawn),
                 viewerProviderAvailable() && destination != null && I2pBrowsingCapabilities.supportsPort(destination.port)
                         && retired && !readingNaming,
@@ -491,11 +535,22 @@ public final class I2pVisitActivity extends WebActivity {
     }
     @Override protected void acquireI2pRenderer(WebView view, NativeFormProxyCoordinator.RouteCallback callback) {
         if (displayOnly || controller == null || preparation == null) { callback.failed(NativeFormProxyCoordinator.Failure.STALE); return; }
+        final var pending = initialOpen;
+        initialOpen = null; // Only the first acquisition of this original preparation can receive the grant.
+        final boolean combine = pending != null && pending.preparation() == preparation && pending.current();
         try {
-            i2pRenderer = controller.acquireRenderer(preparation, ownership, this, view, new I2pController.RendererCallback() {
+            i2pRenderer = controller.acquireRenderer(preparation, ownership, this, view,
+                    combine ? pending.url() : null, new I2pController.RendererCallback() {
                 private boolean granted;
                 @Override public void ready(I2pController.RendererRoute route) {
-                    i2pRenderer = route; granted = true; callback.acquired(route.nativeLease());
+                    i2pRenderer = route; granted = true;
+                    try {
+                        callback.acquired(route.nativeLease());
+                        if (combine && pending.current()) connectAndOpen(view, pending.url(),
+                                () -> pending.current() && controller.consumeInitialVisit(route, pending.url()));
+                    } finally {
+                        controller.discardInitialVisit(route);
+                    }
                     if (visible) render(controller.preparationSnapshot(preparation));
                 }
                 @Override public void refused(NativeFormProxyCoordinator.Failure reason) {
@@ -505,6 +560,16 @@ public final class I2pVisitActivity extends WebActivity {
             });
         } catch (IOException unavailable) { callback.failed(NativeFormProxyCoordinator.Failure.STALE); }
     }
+    private boolean resumedForInitialOpen() {
+        return getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED);
+    }
+
+    private void discardInitialOpen() {
+        initialOpenAcceptedAt = -1;
+        initialOpen = null;
+        if (controller != null) controller.discardInitialVisit(i2pRenderer);
+    }
+
     @Override protected void releaseI2pRendererAfterDestroy(WebView view) {
         final var route = i2pRenderer;
         if (route != null && route.owns(view)) {

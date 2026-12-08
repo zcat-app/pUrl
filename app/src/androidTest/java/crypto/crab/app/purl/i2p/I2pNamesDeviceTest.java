@@ -1,20 +1,25 @@
 package crypto.crab.app.purl.i2p;
 
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.action.ViewActions.swipeUp;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.*;
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.Application;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.net.ConnectivityManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -32,6 +37,9 @@ import org.hamcrest.Matcher;
 import static org.hamcrest.CoreMatchers.any;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import net.i2p.data.Base64;
@@ -40,7 +48,11 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Locale;
@@ -50,6 +62,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -58,6 +71,7 @@ import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
 import crypto.crab.app.purl.ui.I2pNamesActivity;
 import crypto.crab.app.purl.ui.SettingsActivity;
+import crypto.crab.app.purl.ui.VisitActivity;
 import crypto.crab.app.purl.utils.Appearance;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
@@ -175,6 +189,216 @@ public final class I2pNamesDeviceTest {
             BoundedActivityAction.finishBeforeClose(screen).close(); screen.close(); scenarios.remove(screen);
             await(() -> !session.isBusy(), "Locale editor closes");
         }
+    }
+
+    @Test public void viewerOptionsReusesExistingSameTaskEditorAndPreservesOriginalDraft() throws Exception {
+        assertEquals("Private emulator", "ranchu", Build.HARDWARE);
+        final var connectivity = context.getSystemService(ConnectivityManager.class);
+        assertNotNull(connectivity);
+        assertNull("Offline guest only", connectivity.getActiveNetwork());
+        final var routerRoot = new File(context.getNoBackupFilesDir(), "i2p-router-v1").toPath();
+        assertTrue(Files.notExists(routerRoot, java.nio.file.LinkOption.NOFOLLOW_LINKS));
+        assertNoPreparationProcess();
+
+        final var acceptedEntry = new I2pNamingCodec.Entry("accepted.i2p", target(1), "Synthetic accepted source");
+        final byte[] accepted = I2pNamingCodec.encode(I2pNamingCodec.snapshot(1, java.util.List.of(acceptedEntry)));
+        try (final var store = AndroidI2pNamingFiles.open(context)) {
+            final var empty = store.refresh();
+            assertEquals(I2pNamingStore.Status.NEVER_INITIALIZED, empty.status);
+            assertEquals(I2pNamingStore.CommitStatus.COMMITTED,
+                    store.commitAccepted(store.prepare(empty, java.util.List.of(acceptedEntry))).status);
+        }
+        assertArrayEquals(accepted, Files.readAllBytes(current.toPath()));
+
+        final var preferences = SharedPreferencesUtils.getSharedPreferences(context);
+        final boolean hadScriptsPreference = preferences.contains("APP_USE_JS");
+        final boolean previousScripts = SharedPreferencesUtils.isAppUseJavascript(context);
+        assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, false));
+        int fixtureTask = -1;
+        final var extraNamesCreated = new AtomicInteger();
+        final var watcherRef = new AtomicReference<ActivityLifecycleCallback>();
+        try {
+            final var parent = launch(SettingsActivity.class);
+            final var settings = read(parent, a -> a);
+            fixtureTask = settings.getTaskId();
+            onView(withId(R.id.i2p_names_open)).perform(scrollTo(), click());
+            final var original = awaitResumed(I2pNamesActivity.class);
+            await(() -> onUi(() -> readyForChange(original)), "Original editor has loaded the local snapshot");
+            assertEquals(settings.getTaskId(), original.getTaskId());
+
+            final var destination = target(2);
+            physical(R.id.i2p_names_add_entry);
+            final Object editor = onUi(() -> {
+                final EditText name = original.findViewById(R.id.i2p_names_name);
+                name.setText("draft.i2p");
+                original.<EditText>findViewById(R.id.i2p_names_destination).setText(destination);
+                original.<EditText>findViewById(R.id.i2p_names_provenance).setText("Unaccepted source");
+                name.setSelection(2, 5);
+                final var owner = I2pBrowsingDeviceTest.field(original, "editor");
+                assertNotNull(owner);
+                assertEquals(I2pNamingSession.Phase.READY, ((I2pNamingSession.Editor) owner).view().phase);
+                assertSame(owner, currentNamingEditor());
+                return owner;
+            });
+
+            final ActivityLifecycleCallback watcher = (activity, stage) -> {
+                if (stage == Stage.CREATED && activity instanceof I2pNamesActivity && activity != original) {
+                    extraNamesCreated.incrementAndGet();
+                }
+            };
+            watcherRef.set(watcher);
+            ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(watcher);
+
+            onMain(() -> original.startActivity(new Intent(original, VisitActivity.class)));
+            final var visit = awaitResumed(VisitActivity.class);
+            assertEquals(settings.getTaskId(), visit.getTaskId());
+            final String address = "http://disposable-stack.i2p/exact";
+            onMain(() -> visit.<EditText>findViewById(R.id.visit_url).setText(address));
+            physical(R.id.visit_open);
+            final var viewer = awaitResumed(I2pVisitActivity.class);
+            assertEquals(settings.getTaskId(), viewer.getTaskId());
+            onMain(() -> assertViewerUndispatched(viewer, address));
+            physical(R.id.i2p_connection_options);
+            final String namesTitle = viewer.getString(R.string.i2p_names_title);
+            onView(withText(namesTitle)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+
+            final var resumed = awaitResumed(I2pNamesActivity.class);
+            assertSame("Reopening I2P addresses reuses the original same-task editor", original, resumed);
+            assertEquals("No duplicate I2pNamesActivity was created", 0, extraNamesCreated.get());
+            assertEquals(settings.getTaskId(), resumed.getTaskId());
+            onMain(() -> {
+                assertFalse(viewer.isFinishing());
+                assertFalse(viewer.isDestroyed());
+                assertFalse(visit.isFinishing());
+                assertFalse(visit.isDestroyed());
+                assertFalse(visibleStatus(original, R.string.i2p_names_busy));
+                final EditText name = original.findViewById(R.id.i2p_names_name);
+                assertTrue(name.isShown());
+                assertEquals("draft.i2p", name.getText().toString());
+                assertEquals(2, name.getSelectionStart());
+                assertEquals(5, name.getSelectionEnd());
+                assertEquals(destination, original.<EditText>findViewById(R.id.i2p_names_destination).getText().toString());
+                assertEquals("Unaccepted source", original.<EditText>findViewById(R.id.i2p_names_provenance).getText().toString());
+                assertSame(editor, I2pBrowsingDeviceTest.field(original, "editor"));
+                assertSame(editor, currentNamingEditor());
+                assertViewerUndispatched(viewer, address);
+            });
+            assertArrayEquals(accepted, Files.readAllBytes(current.toPath()));
+
+            pressBack();
+            await(() -> onUi(() -> readyForChange(original)), "Original editor returned to its overview");
+            pressBack();
+            assertSame("Back from reused editor resumes the exact Viewer", viewer, awaitResumed(I2pVisitActivity.class));
+            await(() -> !session.isBusy(), "Original editor actually released its file owner");
+            onMain(() -> assertViewerUndispatched(viewer, address));
+            pressBack();
+            assertSame("Viewer Back resumes the exact Visit", visit, awaitResumed(VisitActivity.class));
+            onMain(() -> assertEquals(address, visit.<EditText>findViewById(R.id.visit_url).getText().toString()));
+            pressBack();
+            assertSame(settings, awaitResumed(SettingsActivity.class));
+            assertArrayEquals(accepted, Files.readAllBytes(current.toPath()));
+            assertNull("The guest remained offline", connectivity.getActiveNetwork());
+            assertTrue("No I2P identity or router was created", Files.notExists(routerRoot, java.nio.file.LinkOption.NOFOLLOW_LINKS));
+            assertNoPreparationProcess();
+            final var receipt = new android.os.Bundle();
+            receipt.putString("purlP073AddressesStack", "REUSED_EXISTING_EDITOR_PRESERVED_DRAFT_AND_BACK");
+            receipt.putInt("purlP073Requests", 0);
+            receipt.putString("purlP073Preparation", "absent_with_live_activity_manager_anchor");
+            InstrumentationRegistry.getInstrumentation().sendStatus(2, receipt);
+        } finally {
+            final var watcher = watcherRef.get();
+            if (watcher != null) ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(watcher);
+            assertTrue(hadScriptsPreference ? SharedPreferencesUtils.setAppUseJavascript(context, previousScripts)
+                    : preferences.edit().remove("APP_USE_JS").commit());
+            final int ownedTask = fixtureTask;
+            onMain(() -> {
+                final var monitor = ActivityLifecycleMonitorRegistry.getInstance();
+                for (final var stage : new Stage[]{Stage.RESUMED, Stage.PAUSED, Stage.STARTED, Stage.STOPPED}) {
+                    for (final Activity activity : monitor.getActivitiesInStage(stage)) {
+                        if (activity.getTaskId() == ownedTask && (activity instanceof I2pNamesActivity
+                                || activity instanceof I2pVisitActivity || activity instanceof VisitActivity)) activity.finish();
+                    }
+                }
+            });
+        }
+    }
+
+    private Object currentNamingEditor() {
+        synchronized (session) {
+            return I2pBrowsingDeviceTest.field(session, "active");
+        }
+    }
+
+    private static void assertViewerUndispatched(I2pVisitActivity viewer, String address) {
+        assertEquals(address, viewer.<TextView>findViewById(R.id.i2p_visit_destination).getText().toString());
+        assertFalse(viewer.findViewById(R.id.i2p_visit_load).isEnabled());
+        assertEquals("0", viewer.<TextView>findViewById(R.id.request_counter_value).getText().toString());
+        assertNull(I2pBrowsingDeviceTest.preparation(viewer));
+        final var controller = I2pBrowsingDeviceTest.field(viewer, "controller");
+        assertNull(I2pBrowsingDeviceTest.field(controller, "active"));
+        final var webView = (android.webkit.WebView) I2pBrowsingDeviceTest.field(viewer, "webView");
+        if (webView != null) {
+            assertFalse(webView.getSettings().getJavaScriptEnabled());
+            assertNull(viewer.i2pRendererRoute(webView));
+        }
+    }
+
+    private static <T extends Activity> T awaitResumed(Class<T> expected) throws Exception {
+        final var resumed = new AtomicReference<T>();
+        await(() -> {
+            resumed.set(onUi(() -> {
+                final var monitor = ActivityLifecycleMonitorRegistry.getInstance();
+                return monitor.getActivitiesInStage(Stage.RESUMED).stream().filter(expected::isInstance)
+                        .filter(a -> !a.isFinishing() && !a.isDestroyed()).map(expected::cast).findFirst().orElse(null);
+            }));
+            return resumed.get() != null;
+        }, "Expected native resumed Activity: " + expected.getSimpleName());
+        return resumed.get();
+    }
+
+    private static <T> T onUi(java.util.function.Supplier<T> query) {
+        final var result = new AtomicReference<T>();
+        try { onMain(() -> result.set(query.get())); }
+        catch (Exception failure) { throw new AssertionError(failure); }
+        return result.get();
+    }
+
+    private void assertNoPreparationProcess() throws Exception {
+        final String appProcess = context.getPackageName();
+        final int pid = android.os.Process.myPid();
+        final int uid = android.os.Process.myUid();
+        assertEquals(appProcess, Application.getProcessName());
+        assertEquals(context.getApplicationInfo().uid, uid);
+        final String workerRole = appProcess + I2pPreparationProtocol.PROCESS_SUFFIX;
+        final var manager = context.getSystemService(ActivityManager.class);
+        assertNotNull(manager);
+        final var running = manager.getRunningAppProcesses();
+        assertNotNull(running);
+        assertTrue("ActivityManager sees the exact live app process", running.stream().anyMatch(
+                entry -> entry.pid == pid && entry.uid == uid && appProcess.equals(entry.processName)));
+        assertTrue(running.stream().noneMatch(entry -> workerRole.equals(entry.processName)));
+
+        final String prefix = "ActivityManager: Start proc ";
+        final String appStart = prefix + pid + ":" + appProcess + "/";
+        final var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        boolean observedAppStart = false;
+        int characters = 0;
+        try (var descriptor = automation.executeShellCommand("logcat -b main -b system -d -v threadtime -s ActivityManager:I");
+             var reader = new BufferedReader(new InputStreamReader(new FileInputStream(descriptor.getFileDescriptor()),
+                     StandardCharsets.UTF_8))) {
+            for (String line; (line = reader.readLine()) != null;) {
+                characters += line.length() + 1;
+                assertTrue("Bounded ActivityManager log", characters <= 8 * 1024 * 1024);
+                final int message = line.indexOf(prefix);
+                if (message < 0) continue;
+                if (line.startsWith(appStart, message)) observedAppStart = true;
+                final int role = line.indexOf(':', message + prefix.length());
+                assertFalse("No preparation process started after the current app start",
+                        observedAppStart && role >= 0 && line.startsWith(workerRole + "/", role + 1));
+            }
+        }
+        assertTrue("ActivityManager log covers the current disposable app start (PID " + pid
+                + ", " + characters + " characters read)", observedAppStart);
     }
     @Test public void explicitAddReplaceCancelDeletePersistExactCompleteGenerations() throws Exception {
         final var screen = launch(I2pNamesActivity.class); ready(screen);

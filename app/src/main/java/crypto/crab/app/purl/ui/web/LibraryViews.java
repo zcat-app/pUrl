@@ -470,6 +470,11 @@ final class LibraryViews {
         lp.setMarginStart(dp(c, 12));
         head.addView(label, lp);
         card.addView(head);
+        appendWorkingProgress(c, card, reason, cancel);
+        return card;
+    }
+
+    static void appendWorkingProgress(Context c, LinearLayout card, CharSequence reason, View cancel) {
         final var track = new ImageView(c);
         track.setId(R.id.library_working_progress);
         track.setContentDescription(reason);
@@ -485,7 +490,21 @@ final class LibraryViews {
         card.addView(track);
         card.addView(line(c, reason, 14, false, true));
         if (cancel != null) card.addView(cancel);
-        return card;
+    }
+
+    /** Retain the original Library row semantics while it waits on its owner. */
+    static void disableLandingRow(View row) {
+        row.setEnabled(false);
+        row.setFocusable(false);
+        muteLandingContent(row, soft(row.getContext()));
+    }
+
+    private static void muteLandingContent(View view, int color) {
+        if (view instanceof TextView text) text.setTextColor(color);
+        if (view instanceof ImageView icon) icon.setAlpha(0.72f);
+        if (view instanceof ViewGroup group)
+            for (int i = 0; i < group.getChildCount(); i++)
+                muteLandingContent(group.getChildAt(i), color);
     }
 
     /**

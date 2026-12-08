@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="id" name="viewer_connect_and_open" />
+    <string name="viewer_connect_and_open">Connect and open</string>
+    <string name="viewer_start_destination_route">Destination and route</string>
+    <string name="viewer_start_route_label">Route through %1$s</string>
+    <string name="viewer_start_opening">Opening the page</string>
+    <string name="viewer_start_open_separate">The “%1$s” button prepares the route. Use the “%2$s” button to open the page.</string>
+    <string name="viewer_start_open_together">The “%1$s” button opens this page once when the route is ready.</string>
+    <string name="viewer_start_conditions">Connection conditions</string>
+</resources>

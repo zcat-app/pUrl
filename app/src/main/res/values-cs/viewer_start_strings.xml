@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_connect_and_open">Připojit a otevřít</string>
+    <string name="viewer_start_destination_route">Cíl a trasa</string>
+    <string name="viewer_start_route_label">Trasa přes %1$s</string>
+    <string name="viewer_start_opening">Otevření stránky</string>
+    <string name="viewer_start_open_separate">Tlačítko „%1$s“ připraví trasu. Stránku otevřete tlačítkem „%2$s“.</string>
+    <string name="viewer_start_open_together">Tlačítko „%1$s“ otevře tuto stránku jednou, až bude trasa připravená.</string>
+    <string name="viewer_start_conditions">Podmínky připojení</string>
+</resources>

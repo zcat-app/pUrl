@@ -84,7 +84,7 @@ final class OwnedSourceAdapter implements Source {
                 && connection.endpoint!=null && connection.endpoint.isBinderAlive() && connection.token.isBinderAlive()
                 && state.facts[0]==job.source && state.facts[3]==job.operation
                 && state.facts[4]==job.generation && state.facts[5]==job.length
-                && java.security.MessageDigest.isEqual(state.digest,job.digest);
+                && job.matchesDigest(state.digest);
     }
     private void fenceNative() {
         state.fence();

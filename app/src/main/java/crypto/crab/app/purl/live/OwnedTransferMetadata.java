@@ -14,11 +14,11 @@ final class OwnedTransferMetadata {
     // This fixed component is independent of file length; Source and status calls
     // consume their separate cumulative allowances before producing metadata.
     static final int SEND_OWNER = 1536;
-    // One retained proc observer plus fixed worst-case OPEN/FINISH/CANCEL extras
+    // Keep the fixed identity and worst-case OPEN/FINISH/CANCEL allowance
     // on BOTH endpoints, beyond the combined per-call768B component envelope.
     static final int TERMINAL_EXTRAS = 19968;
-    // One reverse workspace witness on both endpoints: retained proc scratch plus
-    // bounded job/UUID/native-claim/Parcel metadata. Debited before any producer.
+    // One reverse workspace witness on both endpoints, including fixed backing for
+    // job/UUID/native-claim/Parcel metadata. Debited before any producer.
     static final int WORKSPACE_WITNESS = 24576;
     private long used = OwnedProcessObserver.FIXED_BACKING + TERMINAL_EXTRAS + WORKSPACE_WITNESS;
     synchronized void charge(long bytes) throws IOException {

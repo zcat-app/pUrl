@@ -18,6 +18,8 @@ import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.KeyEvent;
+import android.view.InputDevice;
+import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.webkit.WebView;
 import android.widget.TextView;
@@ -86,6 +88,9 @@ public class ViewerNetworkDisplayDeviceTest {
     private volatile int responseCode = 200;
     private volatile boolean requestFails;
     private volatile PageGate pageGate;
+    private static final String DEFAULT_PAGE = "<!doctype html><title>network-display</title>"
+            + "<link rel='icon' href='data:,'><p>Owned response</p>";
+    private volatile String responsePage = DEFAULT_PAGE;
 
     @Before public void before() throws Exception {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -116,7 +121,7 @@ public class ViewerNetworkDisplayDeviceTest {
                         .code(responseCode).message(responseCode == 200 ? "OK" : "Synthetic failure")
                         .header("Content-Type", "text/html; charset=UTF-8").header("Cache-Control", "no-store")
                         .body(ResponseBody.create(MediaType.parse("text/html"),
-                                "<!doctype html><title>network-display</title><link rel='icon' href='data:,'><p>Owned response</p>"))
+                                responsePage))
                         .build();
             } finally { if (gate != null) gate.exited.countDown(); }
         }).build();
@@ -859,6 +864,90 @@ public class ViewerNetworkDisplayDeviceTest {
             } while (!found && SystemClock.elapsedRealtime() < deadline);
             assertTrue("First loaded Direct page opens Page controls before Inspect", found);
             assertEquals(1, requests.get());
+        }
+    }
+
+    @Test public void directRefreshSendsOneGetAndKeepsShortAndHorizontalDrags() throws Exception {
+        responsePage = "<!doctype html><meta name='viewport' content='width=device-width, initial-scale=1'>"
+                + "<link rel='icon' href='data:,'><div style='height:200vh'>Owned response</div>";
+        try (final var scenario = launch(false); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitLoaded(scenario);
+            final var page = pageBounds(scenario);
+            final float density = context.getResources().getDisplayMetrics().density;
+            final float startX = page.exactCenterX(), startY = page.top + 16 * density;
+            drag(startX, startY, 0, 25 * density);
+            drag(startX, startY, 100 * density, 15 * density);
+            SystemClock.sleep(350);
+            assertEquals("Short and sideways drags leave the GET alone", 1, requests.get());
+
+            drag(startX, startY, 0, 108 * density);
+            await(scenario, a -> requests.get() == 2, "A deliberate page pull uses Reload exactly once");
+            awaitLoaded(scenario);
+            SystemClock.sleep(350);
+            assertEquals(java.util.List.of("1 GET /network-display", "2 GET /network-display"),
+                    new java.util.ArrayList<>(requestReceipts));
+        }
+    }
+
+    @Test public void directRefreshDoesNotTakeTouchFromAnInnerScroller() throws Exception {
+        SharedPreferencesUtils.setAppUseJavascript(context, true);
+        responsePage = "<!doctype html><meta name='viewport' content='width=device-width, initial-scale=1'>"
+                + "<link rel='icon' href='data:,'><div id='inner' style='height:48vh;overflow-y:scroll'>"
+                + "<div style='height:180vh'>Inner scroll content</div></div><div style='height:130vh'>Root</div>";
+        try (final var scenario = launch(false); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitLoaded(scenario);
+            final var page = pageBounds(scenario);
+            final float density = context.getResources().getDisplayMetrics().density;
+            js(scenario, "document.getElementById('inner').scrollTop=240");
+            final int before = Integer.parseInt(js(scenario, "document.getElementById('inner').scrollTop"));
+            assertTrue(before >= 180);
+            drag(page.exactCenterX(), page.top + 28 * density, 0, 108 * density);
+            SystemClock.sleep(350);
+            assertTrue("The browser consumed the drag inside the element",
+                    Integer.parseInt(js(scenario, "document.getElementById('inner').scrollTop")) < before);
+            assertEquals("0", js(scenario, "window.scrollY"));
+            assertEquals("Inner scrolling leaves the GET alone", 1, requests.get());
+        }
+    }
+
+    private void awaitLoaded(ActivityScenario<WebActivity> scenario) {
+        await(scenario, a -> a.findViewById(R.id.activity_web_view).isShown()
+                && text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)), "Loaded Direct fixture");
+    }
+
+    private Rect pageBounds(ActivityScenario<WebActivity> scenario) {
+        final var result = new Rect();
+        BoundedActivityAction.onActivity(scenario, a -> {
+            final View view = a.findViewById(R.id.activity_web_view);
+            assertTrue(view instanceof ViewerWebView);
+            assertTrue(view.isShown());
+            result.set(screenBounds(view));
+            assertTrue("Fixture touch stays inside the page", result.height() > 135 * view.getResources().getDisplayMetrics().density);
+        });
+        return result;
+    }
+
+    private static String js(ActivityScenario<WebActivity> scenario, String script) throws InterruptedException {
+        final var result = new AtomicReference<String>();
+        final var done = new CountDownLatch(1);
+        BoundedActivityAction.onActivity(scenario, a -> a.<WebView>findViewById(R.id.activity_web_view)
+                .evaluateJavascript(script, value -> { result.set(value); done.countDown(); }));
+        assertTrue("Browser evaluated the fixture observation", done.await(5, TimeUnit.SECONDS));
+        return result.get();
+    }
+
+    private static void drag(float x, float y, float dx, float dy) {
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final long down = SystemClock.uptimeMillis();
+        for (int step = 0; step <= 16; step++) {
+            final int action = step == 0 ? MotionEvent.ACTION_DOWN
+                    : step == 16 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE;
+            final float fraction = step / 16f;
+            final var event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x + dx * fraction, y + dy * fraction, 0);
+            event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+            try { instrumentation.sendPointerSync(event); }
+            finally { event.recycle(); }
+            if (step < 16) SystemClock.sleep(22);
         }
     }
 

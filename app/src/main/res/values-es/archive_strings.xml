@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_saved_without_private_copy">El archivo se guardó en la ubicación elegida. pURL no pudo guardar una copia privada.</string>
+</resources>

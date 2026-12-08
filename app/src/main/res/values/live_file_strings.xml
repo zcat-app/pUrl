@@ -14,4 +14,10 @@
     <string name="live_file_limit_error">This file exceeds the %1$d MiB file limit. Increase File limit before choosing or sending it again.</string>
     <string name="live_local_file_ready">File ready to send</string>
     <string name="live_local_file_notice">You chose this file to send. It has not been scanned.</string>
+    <string name="live_limit_value_text">%1$d MiB</string>
+    <string name="live_limit_loading">Loading…</string>
+    <string name="live_limit_unavailable">Unavailable</string>
+    <string name="live_limit_saving">Saving the file limit…</string>
+    <string name="live_limit_save_failed">Couldn’t save the file limit.</string>
+    <string name="live_limit_save_failed_old">Couldn’t save the file limit. The saved limit is still %1$s.</string>
 </resources>

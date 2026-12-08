@@ -14,4 +14,10 @@
     <string name="live_file_limit_error">El archivo supera el límite de %1$d MiB. Aumenta el Límite de archivo antes de elegirlo o enviarlo de nuevo.</string>
     <string name="live_local_file_ready">Archivo listo para enviar</string>
     <string name="live_local_file_notice">Elegiste este archivo para enviarlo. No se ha analizado.</string>
+    <string name="live_limit_value_text">%1$d MiB</string>
+    <string name="live_limit_loading">Cargando…</string>
+    <string name="live_limit_unavailable">No disponible</string>
+    <string name="live_limit_saving">Guardando el límite de archivo…</string>
+    <string name="live_limit_save_failed">No se pudo guardar el límite de archivo.</string>
+    <string name="live_limit_save_failed_old">No se pudo guardar el límite de archivo. El límite guardado sigue siendo de %1$s.</string>
 </resources>

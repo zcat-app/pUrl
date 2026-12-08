@@ -64,6 +64,45 @@ public class ViewerPageStateTest {
         assertFalse(page.isLoadedAt(URL));
     }
 
+    @Test public void refreshAdmissionRequiresLoadedOriginalGetAndExactPageGeneration() {
+        final var cookies = cookies();
+        final var page = new ViewerPageState();
+        final var get = navigation(cookies, URL);
+        page.request(get, URL, "GET");
+        page.response(get, 200);
+        assertNull(page.loadedGet(URL));
+        page.finished(URL);
+        assertSame(get, page.loadedGet(URL));
+        page.prepare();
+        assertNull(page.loadedGet(URL));
+        final var unknown = navigation(cookies, URL);
+        page.request(unknown, URL);
+        page.response(unknown, 200);
+        page.finished(URL);
+        assertNull(page.loadedGet(URL));
+        final var replacement = navigation(cookies, URL);
+        page.request(replacement, URL, "GET");
+        page.response(replacement, 200);
+        page.finished(URL);
+        assertSame(replacement, page.loadedGet(URL));
+        assertNotSame(get, page.loadedGet(URL));
+        page.providerFailure(URL, 1, 0);
+        assertNull(page.loadedGet(URL));
+    }
+
+    @Test public void retainedGetAfterPostKeepsPostOrigin() {
+        final var cookies = cookies();
+        final var page = new ViewerPageState();
+        final var post = navigation(cookies, URL);
+        final var target = "https://purl.invalid/redirected";
+        page.request(post, URL, "POST");
+        assertTrue(page.retainedResponse(post, target, 200));
+        page.request(post, target, "GET");
+        page.finished(target);
+        assertEquals(ViewerPageState.Outcome.LOADED, page.outcome());
+        assertNull(page.loadedGet(target));
+    }
+
     @Test public void nativeForwardedFormUsesOnlyScopedBrowserCompletionObservation() {
         final var cookies = cookies(); final var page = new ViewerPageState();
         final var token = navigation(cookies, URL); page.request(token, URL);

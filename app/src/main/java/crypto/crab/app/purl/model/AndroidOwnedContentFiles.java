@@ -1,11 +1,13 @@
 package crypto.crab.app.purl.model;
 
 import android.content.Context;
+import android.os.IBinder;
 import android.os.Process;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
 import android.system.StructStat;
+import crypto.crab.app.purl.live.OwnedServiceIdentity;
 
 import java.io.File;
 import java.io.FileDescriptor;
@@ -18,6 +20,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.StandardOpenOption;
 import java.util.HashSet;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /** Android private-file operations only. No descriptor, channel or pathname is returned to callers. */
 final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
@@ -26,7 +29,7 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
     private final File parent, root;
     private final String mainProcess;
     private final Context context;
-    private OwnedTransferBinding transfer;
+    private volatile OwnedTransferBinding transfer;
     private volatile AndroidOwnedRasterWorker raster;
     private volatile java.util.function.BooleanSupplier rasterOwner=()->true;
     private android.os.IBinder rasterReleaseWitness;
@@ -162,6 +165,11 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
     OwnedTransferBinding transfer(OwnedContentJournal.Worker exact) throws IOException {
         if (transfer == null || !transfer.matches(exact)) throw new IOException("Unknown transfer endpoint");
         return transfer;
+    }
+    boolean claimTransferParent(OwnedServiceIdentity.Challenge challenge, IBinder witness, int pid, UUID epoch,
+            BooleanSupplier current) {
+        final var pending=transfer;
+        return pending!=null && pending.claimParentProof(challenge,witness,pid,epoch,current);
     }
     void setRasterOwner(java.util.function.BooleanSupplier current,android.os.IBinder originalClient){
         rasterOwner=current;rasterReleaseWitness=originalClient;

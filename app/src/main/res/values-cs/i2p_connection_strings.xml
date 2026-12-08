@@ -1,5 +1,6 @@
 <resources>
     <string name="i2p_connection_options">Možnosti</string>
+    <string name="i2p_visit_naming_setup_required">Při spuštění se nenašel seznam adres I2P. V nabídce „%1$s“ otevřete „%2$s“. Tlačítko „%3$s“ vás provede vytvořením prázdného seznamu pro úplné adresy .b32.i2p. Pro čitelný název přidejte a potvrďte důvěryhodné přiřazení.</string>
     <string name="i2p_connection_checks">Kontrola trasy</string>
     <string name="i2p_connection_privacy">Soukromí I2P</string>
     <string name="i2p_connection_unchecked">Zatím neproběhla</string>

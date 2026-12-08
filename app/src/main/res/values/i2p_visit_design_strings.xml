@@ -20,4 +20,12 @@
     <string name="i2p_visit_details_collapsed">Collapsed</string>
     <string name="i2p_visit_destination_label">Destination · %1$s</string>
     <string name="i2p_visit_names_count">Trusted names: %1$d · local list; never starts I2P.</string>
+    <string name="i2p_confirm_title">Visit through I2P</string>
+    <string name="i2p_confirm_resources">I2P uses data and battery while connecting and browsing. This version requires an unmetered network and pURL in the foreground.</string>
+    <string name="i2p_confirm_session_end">The session ends when pURL leaves the foreground, the device locks, or the network changes or becomes unavailable.</string>
+    <string name="i2p_confirm_return">When you return, use the “%1$s” button, then the “%2$s” button.</string>
+    <string name="i2p_confirm_identity">Router identity</string>
+    <string name="i2p_confirm_identity_label">Create the first persistent router identity</string>
+    <string name="i2p_confirm_identity_use">A new identity is created only if none exists. Leave the box unchecked to use an existing identity.</string>
+    <string name="i2p_confirm_identity_limits">This choice never resets, replaces or repairs an existing or ambiguous identity.</string>
 </resources>

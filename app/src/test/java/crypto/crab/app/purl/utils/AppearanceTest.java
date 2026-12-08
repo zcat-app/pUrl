@@ -1,4 +1,5 @@
 package crypto.crab.app.purl.utils;
+import java.util.Set;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public class AppearanceTest {
@@ -44,5 +45,54 @@ public class AppearanceTest {
  @Test public void freshProcessUsesSavedModeAndCurrentSystemWithoutRestoringAuthority() {
   var desired=Appearance.defaults().select(Appearance.Skin.ZORRO).mode(Appearance.Mode.SYSTEM);
   assertEquals(desired.effective(true),new AppearanceSession().attach(new Object(),desired,true));
+ }
+ @Test public void exactIdleOwnersCanApplyOnceBeforeBothConfigurationReplacements() {
+  var session = new AppearanceSession();
+  var initial = Appearance.defaults();
+  var desired = initial.select(Appearance.Skin.ZORRO);
+  Object home = new Object(), settings = new Object(), unrelated = new Object();
+  session.attach(home, initial, false);
+  session.created(home, "home");
+  session.attach(settings, initial, false);
+  assertFalse(session.apply(Set.of(home, settings), desired.effective(false)));
+  session.created(settings, "settings");
+  session.attach(unrelated, initial, false);
+  session.created(unrelated, "library");
+  assertFalse(session.apply(Set.of(home, settings), desired.effective(false)));
+  session.detach(unrelated, false);
+  assertFalse(session.apply(Set.of(home, settings), initial.effective(false)));
+  assertTrue(session.apply(Set.of(home, settings), desired.effective(false)));
+  assertFalse(session.apply(Set.of(home, settings), desired.effective(false)));
+  session.detach(home, true);
+  session.detach(settings, true);
+  Object newHome = new Object(), newSettings = new Object();
+  assertEquals(desired.effective(false), session.attach(newHome, desired, false));
+  session.created(newHome, "home");
+  assertFalse(session.apply(Set.of(newHome), initial.effective(false)));
+  assertEquals(desired.effective(false), session.attach(newSettings, desired, false));
+  session.created(newSettings, "settings");
+  assertTrue(session.apply(Set.of(newHome, newSettings), initial.effective(false)));
+ }
+
+ @Test public void unrelatedAttachAndNormalClosureCannotConsumeAnEditorsConfigurationGap() {
+  var session = new AppearanceSession();
+  var initial = Appearance.defaults();
+  var desired = initial.select(Appearance.Skin.ZORRO);
+  Object editor = new Object(), settings = new Object(), next = new Object();
+  session.attach(editor, initial, false);
+  session.created(editor, "editor");
+  session.attach(settings, initial, false);
+  session.created(settings, "settings");
+  session.detach(editor, true);
+  session.detach(settings, false);
+  assertEquals(initial.effective(false), session.attach(next, desired, false));
+  session.created(next, "other");
+  assertFalse(session.apply(Set.of(next), desired.effective(false)));
+  Object replacement = new Object();
+  assertEquals(initial.effective(false), session.attach(replacement, desired, false));
+  session.created(replacement, "editor");
+  session.detach(next, false);
+  session.detach(replacement, false);
+  assertEquals(desired.effective(false), session.attach(new Object(), desired, false));
  }
 }

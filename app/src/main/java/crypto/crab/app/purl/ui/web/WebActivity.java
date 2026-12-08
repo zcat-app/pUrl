@@ -229,7 +229,9 @@ public class WebActivity extends WebViewExportActivity {
     private View addAddress;
     private AlertDialog archiveDetailsDialog;
     private TextView urlView;
-    private TextView loadingView;
+    private View loadingView;
+    private ViewerNetworkDisplay.Stage displayedRouteStage;
+    private ViewerPresentation.BlockedTorDetails blockedTorDetails;
     private WebView webView;
     private DefaultNetworkVpnObserver vpnObserver;
     private VpnObservation.Result vpnResult = VpnObservation.Result.UNKNOWN;
@@ -488,6 +490,8 @@ public class WebActivity extends WebViewExportActivity {
         }
     }
     private void bindRenderer(WebView view) {
+        if (view instanceof ViewerWebView direct && viewerRoute() == ViewerRoute.DIRECT)
+            direct.setRefresh(this::directRefreshAnchor, this::reloadAfterPull);
         final var next = new Renderer(view);
         renderer = next; webView = view; webViewClient = null;
         displayedPage = next.page;
@@ -501,7 +505,7 @@ public class WebActivity extends WebViewExportActivity {
         if (renderer != null && !renderer.retired) return true;
         if (!viewerShellReady() || !viewerProviderAvailable() || rendererDestructionFailed
                 || rendererContainer == null) return false;
-        final var view = new WebView(this);
+        final var view = new ViewerWebView(this);
         view.setId(R.id.activity_web_view);
         view.setVisibility(GONE);
         rendererContainer.addView(view, Math.min(rendererIndex, rendererContainer.getChildCount()), rendererParams);
@@ -911,6 +915,17 @@ public class WebActivity extends WebViewExportActivity {
         final var size = getResources().getConfiguration();
         final boolean compactRecovery = formsRecovery && size.fontScale >= 1.3f
                 && (size.screenWidthDp <= 360 || size.screenHeightDp < 600);
+        final boolean showBlockedTorDetails = !isImport && viewerRoute() == ViewerRoute.TOR
+                && displayedRouteStage == ViewerNetworkDisplay.Stage.BLOCKED
+                && size.screenWidthDp < 600
+                && root.findViewById(R.id.viewer_network_details).isShown()
+                && !root.findViewById(R.id.advanced_layout).isShown();
+        if (showBlockedTorDetails && blockedTorDetails == null) {
+            blockedTorDetails = new ViewerPresentation.BlockedTorDetails(root);
+        } else if (!showBlockedTorDetails && blockedTorDetails != null) {
+            blockedTorDetails.restore();
+            blockedTorDetails = null;
+        }
         ViewerPresentation.apply(root, ViewerPresentation.observe(root, pageVisible), formsRecovery, compactRecovery);
         if (compactTorDock != compactRecovery) {
             compactTorDock = compactRecovery;
@@ -966,6 +981,26 @@ public class WebActivity extends WebViewExportActivity {
         }
         return super.dispatchTouchEvent(event);
     }
+
+    private Object directRefreshAnchor(ViewerWebView view) {
+        final var current = renderer;
+        if (!resumed || isImport || !entryAdmitted || viewerRoute() != ViewerRoute.DIRECT
+                || !currentRenderer(current) || current.view != view || !view.isShown()
+                || actionReload == null || !actionReload.isEnabled() || !torRouteReady()
+                || !nativeFormsProxy.isRouteReady(view, current.lease)) return null;
+        final var address = view.getUrl();
+        final var page = current.page.loadedGet(address);
+        return page != null && address.equals(url) ? new DirectRefreshAnchor(page, address, current.lease) : null;
+    }
+
+    private void reloadAfterPull(ViewerWebView view, Object original) {
+        synchronized (navigationAdmission) {
+            if (original.equals(directRefreshAnchor(view))) actionReload.performClick();
+        }
+    }
+
+    private record DirectRefreshAnchor(RedirectCookieNoticeState.Token page, String address,
+                                       NativeFormProxyCoordinator.RouteLease lease) { }
 
     private void closeDetailsSheet() {
         if (findViewById(R.id.viewer_network_details).getVisibility() == VISIBLE) {
@@ -1245,6 +1280,7 @@ public class WebActivity extends WebViewExportActivity {
     @Override
     protected void onPause() {
         stopObservingInitialRenderer();
+        if (webView instanceof ViewerWebView view) view.cancelRefresh();
         if (nymViewerLayout != null) {
             nymViewerLayout.dismissMenu();
             nymViewerLayout.dismissScriptCompatibility();
@@ -1383,6 +1419,24 @@ public class WebActivity extends WebViewExportActivity {
         if (!isImport && (!isTorEnabled || isTorReady)) {
             restCalls(isTorEnabled);
         }
+    }
+
+    /** The combined decision may use only a ready, original renderer. It never waits or opens a consent dialog. */
+    protected final boolean canConnectAndOpen(WebView originalView, String exactUrl) {
+        final var current = renderer;
+        return resumed && isSafeContext(context) && !isImport && entryAdmitted && !navigationAttempted
+                && (isI2pViewer() || isNymViewer()) && currentRenderer(current) && current.view == originalView
+                && exactUrl.equals(url) && torRouteReady()
+                && nativeFormsProxy.isRouteReady(originalView, current.lease)
+                && !needsTorJavaScriptChoice() && (!torDocumentScriptless || !torScriptsRequested())
+                && (isNymViewer() ? NymDestinationPolicy.permitsUrl(exactUrl) : permitsViewerDestination(exactUrl));
+    }
+
+    protected final void connectAndOpen(WebView originalView, String exactUrl, java.util.function.BooleanSupplier authorize) {
+        if (!canConnectAndOpen(originalView, exactUrl) || !authorize.getAsBoolean()
+                || !permitsViewerDestination(exactUrl)) return;
+        configureViewer();
+        dispatchPage(null);
     }
 
     private void updateTorPanel() {
@@ -1550,8 +1604,10 @@ public class WebActivity extends WebViewExportActivity {
                 findViewById(R.id.viewer_network_details_toggle).setVisibility(VISIBLE);
             }
         }
-        syncDetailsSheet();
-        if (isImport) return;
+        if (isImport) {
+            syncDetailsSheet();
+            return;
+        }
         final var snapshot = torController.snapshot();
         final var active = renderer;
         final boolean lease = currentRenderer(active) && nativeFormsReady && active.lease != null
@@ -1575,6 +1631,8 @@ public class WebActivity extends WebViewExportActivity {
                 routeFailed, availability);
         // The Direct label can appear during admission, so it alone cannot hide a connection explanation.
         networkStage = stage == ViewerNetworkDisplay.Stage.DIRECT && !matchingLease ? null : stage;
+        displayedRouteStage = stage;
+        syncDetailsSheet();
         // Read-only restatement of the same observations for the Route checks list (Tor viewers only).
         checklistEngine = isTorEnabled && !isI2pViewer() ? snapshot.state : null;
         checklistTransport = verifiedTransport; checklistMatching = matchingLease; checklistFailed = routeFailed;
@@ -1926,7 +1984,7 @@ public class WebActivity extends WebViewExportActivity {
                         if (isI2pViewer() && work != null) work.recordDebuggerAdmission(debugger.admit(work));
                         if (!local && request.isForMainFrame() && work != null
                                 && redirectCookieNotices.isCurrent(cookieNoticeToken))
-                            owner.page.request(cookieNoticeToken, request.getUrl());
+                            owner.page.request(cookieNoticeToken, request.getUrl(), request.getMethod());
                     }
                     if (request.isForMainFrame()) {
                         WebActivity.this.runOnUiThread(() -> {
@@ -3072,6 +3130,10 @@ public class WebActivity extends WebViewExportActivity {
             try { authorizeI2pLoad(url); }
             catch (IOException refused) { initialNavigationPending = false; needsExplicitLoad = true; updateTorPanel(); return; }
         }
+        dispatchPage(initialLink);
+    }
+
+    private void dispatchPage(CredentialLink initialLink) {
         initialNavigationPending = false;
         explicitRouteWait = false;
         needsExplicitLoad = false;

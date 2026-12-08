@@ -46,6 +46,51 @@ public final class ViewerPresentation {
         return new Plan(Scene.STATE, sheetOpen ? SHEET_SHARE : 1f, sheetOpen, true);
     }
 
+    /** The phone Details sheet borrows the recovery bar's space (and the one existing Tor checklist when Details has no own route-checks slot). */
+    static final class BlockedTorDetails {
+        private final LinearLayout details, checklist;
+        private final ViewGroup originalParent;
+        private final int originalIndex, originalBarVisibility;
+        private final ViewGroup.LayoutParams originalLayout;
+        private final View recoveryBar;
+        private final DockArrangement dock;
+        private final boolean zorro, movedChecklist;
+
+        BlockedTorDetails(View root) {
+            details = root.findViewById(R.id.viewer_network_details);
+            checklist = root.findViewById(R.id.viewer_checklist);
+            movedChecklist = root.findViewById(R.id.viewer_details_route_checks) == null && checklist != null;
+            originalParent = movedChecklist ? (ViewGroup) checklist.getParent() : null;
+            originalIndex = movedChecklist ? originalParent.indexOfChild(checklist) : -1;
+            originalLayout = movedChecklist ? checklist.getLayoutParams() : null;
+            recoveryBar = root.findViewById(R.id.viewer_state_bar);
+            originalBarVisibility = recoveryBar.getVisibility();
+            dock = root.findViewById(R.id.viewer_task_bar).getTag(R.id.viewer_task_bar) instanceof DockArrangement prior
+                    ? prior : null;
+            zorro = zorro(root);
+
+            if (movedChecklist) {
+                originalParent.removeView(checklist);
+                details.addView(checklist, 0, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                if (zorro) applyBlockedTorChecklistInk(checklist, true);
+            }
+            if (dock != null) dock.coverRecoveryBar(recoveryBar);
+            recoveryBar.setVisibility(View.GONE);
+            root.findViewById(R.id.viewer_details_scroll).scrollTo(0, 0);
+        }
+
+        void restore() {
+            if (movedChecklist) {
+                if (zorro) applyBlockedTorChecklistInk(checklist, false);
+                details.removeView(checklist);
+                originalParent.addView(checklist, originalIndex, originalLayout);
+            }
+            recoveryBar.setVisibility(originalBarVisibility);
+            if (dock != null) dock.coverRecoveryBar(null);
+        }
+    }
+
     /** A side pane needs room for a useful page beside it; otherwise use the existing phone-style overlay. */
     static void arrangeDetailsPane(View root) {
         if (root.findViewById(R.id.nym_debug_view_switch) != null) return;
@@ -888,6 +933,23 @@ public final class ViewerPresentation {
             line.setContentDescription(plain(c.getString(row.label())) + ", " + c.getString(state));
             box.addView(line, new LinearLayout.LayoutParams(-1, -2));
         }
+        if (zorro && (containerId == R.id.viewer_details_route_checks
+                || containerId == R.id.viewer_checklist && box.getParent() instanceof View parent
+                        && parent.getId() == R.id.viewer_network_details)) applyBlockedTorChecklistInk(box, true);
+    }
+
+    private static void applyBlockedTorChecklistInk(LinearLayout checklist, boolean inDetails) {
+        final int ink = checklist.getContext().getColor(R.color.e_ink);
+        for (int i = 0; i < checklist.getChildCount(); i++) {
+            final TextView label = (TextView) checklist.getChildAt(i);
+            if (inDetails) {
+                label.setTag(R.id.viewer_checklist, label.getTextColors());
+                label.setTextColor(ink);
+            } else if (label.getTag(R.id.viewer_checklist) instanceof ColorStateList original) {
+                label.setTextColor(original);
+                label.setTag(R.id.viewer_checklist, null);
+            }
+        }
     }
 
     /** A short screen at large text: the task bar becomes one icon row and the header drops its overline. */
@@ -1421,6 +1483,7 @@ public final class ViewerPresentation {
         private final CharSequence[] measuredLabels = new CharSequence[4];
         private int columns = -1, measuredWidth, labelledHeight;
         private boolean compactRecovery;
+        private int coveredRecoveryHeight = -1, coveredDockWidth;
         DockArrangement(View root, LinearLayout bar) {
             this.root = root;
             this.bar = bar;
@@ -1438,14 +1501,22 @@ public final class ViewerPresentation {
             if (columns > 0) labelledHeight = bar.getHeight();
             arrange(width);
         }
-        private boolean leavesNoticeRoom(float density) {
+        void coverRecoveryBar(View state) {
+            // Details borrows the recovery space. Keep that space out of the dock's height budget.
+            coveredRecoveryHeight = state == null || state.getVisibility() == View.GONE ? -1 : state.getHeight();
+            coveredDockWidth = bar.getWidth();
+        }
+
+        private boolean leavesNoticeRoom(float density, int width) {
             if (root.getHeight() <= 0 || labelledHeight <= 0) return true; // measure the labelled composition first
             final View header = root.findViewById(R.id.viewer_top), state = root.findViewById(R.id.viewer_state_bar);
             final View wrapper = root.findViewById(R.id.viewer_task_bar_wrap);
             final int chrome = wrapper == null ? 0 : Math.max(0, wrapper.getHeight() - bar.getHeight());
+            final int recoveryHeight = width == coveredDockWidth && coveredRecoveryHeight >= 0
+                    ? coveredRecoveryHeight : state == null || state.getVisibility() == View.GONE ? 0 : state.getHeight();
             final int remaining = root.getHeight() - root.getPaddingTop() - root.getPaddingBottom() - chrome
                     - (header == null || header.getVisibility() == View.GONE ? 0 : header.getHeight())
-                    - (state == null || state.getVisibility() == View.GONE ? 0 : state.getHeight()) - labelledHeight;
+                    - recoveryHeight - labelledHeight;
             return remaining >= Math.round(MINIMUM_DP * density);
         }
         void arrange(int width) {
@@ -1462,9 +1533,10 @@ public final class ViewerPresentation {
                 }
                 if (label.getHyphenationFrequency() != android.text.Layout.HYPHENATION_FREQUENCY_NONE) label.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
                 if (label.getMaxLines() != Integer.MAX_VALUE) label.setMaxLines(Integer.MAX_VALUE);
-                // Keep the existing row breakpoint when the closed dock caption is shortened.
+                // Keep the row breakpoint when the closed caption is shortened or Tor Details covers recovery.
                 final CharSequence breakpointLabel = equalWeights && ids[i] == R.id.viewer_network_details_toggle_label
-                        && !items[i].isSelected() ? label.getContext().getText(R.string.viewer_details_short) : label.getText();
+                        && (!items[i].isSelected() || coveredRecoveryHeight >= 0)
+                        ? label.getContext().getText(R.string.viewer_details_short) : label.getText();
                 needs[i] = Math.max(48 * density, android.text.Layout.getDesiredWidth(breakpointLabel, label.getPaint())
                         + label.getCompoundPaddingLeft() + label.getCompoundPaddingRight()
                         + items[i].getPaddingLeft() + items[i].getPaddingRight() + 4 * density);
@@ -1473,7 +1545,7 @@ public final class ViewerPresentation {
             // Four pinned labelled rows can consume the entire content stage.
             // Reuse the existing compact icon row when even two labels cannot fit.
             // Their complete command names remain on the original targets/tooltips.
-            final int next = compactRecovery || dense(bar.getContext()) || !leavesNoticeRoom(density) ? 0
+            final int next = compactRecovery || dense(bar.getContext()) || !leavesNoticeRoom(density, width) ? 0
                     : sum <= available ? 4 : longest * 2 <= available ? 2 : 0;
             final int rowColumns = next == 0 ? 4 : next;
             for (int i = 0; i < items.length; i++) {

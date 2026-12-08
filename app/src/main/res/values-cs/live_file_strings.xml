@@ -14,4 +14,10 @@
     <string name="live_file_limit_error">Soubor překračuje limit %1$d MiB. Před dalším výběrem nebo odesláním zvyšte Limit souboru.</string>
     <string name="live_local_file_ready">Soubor je připraven k odeslání</string>
     <string name="live_local_file_notice">Tento soubor jste vybrali k odeslání. Nebyl zkontrolován.</string>
+    <string name="live_limit_value_text">%1$d MiB</string>
+    <string name="live_limit_loading">Načítání…</string>
+    <string name="live_limit_unavailable">Nedostupný</string>
+    <string name="live_limit_saving">Ukládá se limit souboru…</string>
+    <string name="live_limit_save_failed">Limit souboru se nepodařilo uložit.</string>
+    <string name="live_limit_save_failed_old">Limit souboru se nepodařilo uložit. Uložený limit zůstává %1$s.</string>
 </resources>

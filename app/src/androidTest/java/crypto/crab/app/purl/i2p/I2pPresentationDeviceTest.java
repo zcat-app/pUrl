@@ -7,31 +7,50 @@ import static androidx.test.espresso.action.ViewActions.*;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.Application;
 import android.app.UiAutomation;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
 import android.graphics.Rect;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.os.Build;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Parcel;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import androidx.appcompat.app.AlertDialog;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.ui.I2pNamesActivity;
+import crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator;
+import crypto.crab.app.purl.ui.web.ViewerNetworkDisplay;
+import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.Appearance;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -42,6 +61,197 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 @crypto.crab.app.purl.tor.IsolatedTorProbe
 public final class I2pPresentationDeviceTest {
+    @Test public void checkedFirstIdentityDistinguishesNamingRefusalsOffline() throws Exception {
+        final Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertEquals("Only the disposable addresses package", "crypto.crab.app.purl.i2pnames", app.getPackageName());
+        requireFocusedCell();
+        assertTrue(android.os.Process.is64Bit());
+        assertEquals("x86_64", Build.SUPPORTED_ABIS[0]);
+        assertEquals(4096, android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE));
+        assertEquals("1", shell("settings get global airplane_mode_on").trim());
+        final var connectivity = app.getSystemService(ConnectivityManager.class);
+        assertNotNull(connectivity);
+        await(() -> connectivity.getActiveNetwork() == null, "No real default network on the disposable guest");
+        I2pRunAdmission.requireAvailable();
+
+        final var noBackup = app.getNoBackupFilesDir().toPath();
+        final var routerRoot = noBackup.resolve("i2p-router-v1");
+        final var namingRoot = noBackup.resolve("i2p-naming-v1");
+        final var record = namingRoot.resolve("current");
+        final var marker = namingRoot.resolve("lock");
+        assertTrue("Require an absent disposable router namespace", Files.notExists(routerRoot, LinkOption.NOFOLLOW_LINKS));
+        assertTrue("Require an absent disposable naming namespace", Files.notExists(namingRoot, LinkOption.NOFOLLOW_LINKS));
+        assertEquals(I2pWriterOwnership.IdentityAdmission.CONSENT_REQUIRED, I2pWriterOwnership.identityAdmission(app, false));
+        assertEquals(I2pWriterOwnership.IdentityAdmission.ADMITTED, I2pWriterOwnership.identityAdmission(app, true));
+        final var session = AndroidI2pNamingSession.get(app);
+        assertTrue(session.isUnused());
+        final var controller = I2pLifetimeDeviceTest.main(I2pController::get);
+        final var parent = (AndroidI2pParentAdmission) I2pBrowsingDeviceTest.field(controller, "parentFacts");
+        assertNotNull(parent);
+        final var callback = (ConnectivityManager.NetworkCallback) I2pBrowsingDeviceTest.field(parent, "network");
+        final var facts = (I2pParentAdmissionFacts) I2pBrowsingDeviceTest.field(parent, "facts");
+        final var handler = new Handler(((HandlerThread) I2pBrowsingDeviceTest.field(parent, "networkThread")).getLooper());
+        final Network token;
+        final Parcel parcel = Parcel.obtain();
+        try {
+            parcel.writeInt(Integer.MAX_VALUE); // A test token with no issued Android network.
+            parcel.setDataPosition(0);
+            token = Network.CREATOR.createFromParcel(parcel);
+        } finally { parcel.recycle(); }
+        assertNull(connectivity.getNetworkCapabilities(token));
+        assertNoNamingProbeWorker(app);
+        final var preferences = SharedPreferencesUtils.getSharedPreferences(app);
+        final boolean hadScriptsPreference = preferences.contains("APP_USE_JS");
+        final boolean previousScripts = SharedPreferencesUtils.isAppUseJavascript(app);
+        try {
+            SharedPreferencesUtils.setAppUseJavascript(app, false);
+            runNamingProbeCallback(handler, () -> {
+                assertNull("No existing default-network observation", parent.snapshot().network.token);
+                callback.onAvailable(token);
+                final var registration = (I2pParentAdmissionFacts.Registration) parent.snapshot().registration;
+                // Supply positive facts only inside this process. Android remains disconnected.
+                final var yes = I2pParentAdmissionFacts.Signal.YES;
+                facts.capabilities(registration, token, yes, yes, yes, yes);
+                callback.onBlockedStatusChanged(token, false);
+            });
+
+            assertNamingRefusal(app, controller, parent, token, I2pNamingStore.Status.NEVER_INITIALIZED,
+                    R.string.i2p_visit_naming_setup_required);
+            assertTrue("Observation creates no accepted record", Files.notExists(record, LinkOption.NOFOLLOW_LINKS));
+            assertArrayEquals(new byte[0], Files.readAllBytes(marker));
+            try (var store = AndroidI2pNamingFiles.open(app)) {
+                final var initial = store.refresh();
+                assertEquals(I2pNamingStore.Status.NEVER_INITIALIZED, initial.status);
+                final var accepted = store.commitAccepted(store.prepare(initial, List.of()));
+                assertEquals(I2pNamingStore.CommitStatus.COMMITTED, accepted.status);
+                final var empty = store.refresh().snapshot;
+                assertEquals(1, empty.generation);
+                assertTrue(empty.entries.isEmpty());
+            }
+            final byte[] acceptedRecord = Files.readAllBytes(record);
+            final byte[] acceptedMarker = Files.readAllBytes(marker);
+            assertArrayEquals(new byte[]{1}, acceptedMarker);
+            assertNamingRefusal(app, controller, parent, token, I2pNamingStore.Status.PRESENT,
+                    R.string.i2p_visit_mapping_missing);
+            assertArrayEquals(acceptedRecord, Files.readAllBytes(record));
+            assertArrayEquals(acceptedMarker, Files.readAllBytes(marker));
+
+            final byte[] damagedRecord = {1, 2, 3};
+            Files.write(record, damagedRecord, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+            assertNamingRefusal(app, controller, parent, token, I2pNamingStore.Status.CORRUPT,
+                    R.string.i2p_visit_naming_unavailable);
+            assertArrayEquals(damagedRecord, Files.readAllBytes(record));
+            assertArrayEquals(acceptedMarker, Files.readAllBytes(marker));
+            assertTrue("No I2P identity or router state was created", Files.notExists(routerRoot, LinkOption.NOFOLLOW_LINKS));
+            assertNoNamingProbeWorker(app);
+        } finally {
+            try {
+                runNamingProbeCallback(handler, () -> callback.onLost(token));
+                assertNull(parent.networkFor(parent.snapshot()));
+                await(session::isUnused, "Naming reader released its real file owner");
+                if (Files.isDirectory(namingRoot, LinkOption.NOFOLLOW_LINKS)) {
+                    Files.deleteIfExists(record);
+                    Files.deleteIfExists(marker);
+                    Files.delete(namingRoot);
+                }
+            } finally {
+                if (hadScriptsPreference) SharedPreferencesUtils.setAppUseJavascript(app, previousScripts);
+                else assertTrue(preferences.edit().remove("APP_USE_JS").commit());
+            }
+        }
+    }
+
+    private static void assertNamingRefusal(Context app, I2pController controller, AndroidI2pParentAdmission parent,
+                                            Network token, I2pNamingStore.Status status, int reason) {
+        final String url = "http://first-use-probe.i2p/";
+        final var intent = new Intent(app, I2pVisitActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, url);
+        try (ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(intent);
+             var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            I2pBrowsingDeviceTest.await(scenario, activity -> {
+                final View start = activity.findViewById(R.id.i2p_visit_start);
+                return start != null && start.isShown() && start.isEnabled()
+                        && activity.findViewById(R.id.activity_web_view) != null;
+            }, 15000, "Focused I2P preparation screen and renderer offer explicit Start");
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertNull(app.getSystemService(ConnectivityManager.class).getActiveNetwork());
+                assertEquals(token, parent.networkFor(parent.snapshot()));
+                assertEquals(I2pController.StartRefusal.NONE, controller.startRefusal(activity, I2pVisitDestination.parse(url)));
+                assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
+                final var dialog = (AlertDialog) I2pBrowsingDeviceTest.field(activity, "confirmation");
+                assertNotNull(dialog);
+                final CheckBox consent = dialog.findViewById(R.id.i2p_first_identity_consent);
+                assertFalse(consent.isChecked());
+                consent.setChecked(true);
+                assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
+            });
+            I2pBrowsingDeviceTest.await(scenario,
+                    activity -> activity.i2pNetworkStage() == ViewerNetworkDisplay.Stage.BLOCKED,
+                    15000, "Checked first-identity Start reaches a local refusal for " + status);
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertEquals(status, I2pBrowsingDeviceTest.field(controller, "namingStatus"));
+                final String expected = reason == R.string.i2p_visit_naming_setup_required
+                        ? activity.getString(reason, activity.getString(R.string.i2p_connection_options),
+                                activity.getString(R.string.i2p_names_title), activity.getString(R.string.i2p_names_setup))
+                        : activity.getString(reason);
+                for (int id : new int[]{R.id.viewer_route_reason, R.id.i2p_visit_load_reason}) {
+                    assertEquals(expected, ((TextView) activity.findViewById(id)).getText().toString());
+                }
+                assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
+                assertEquals("0", ((TextView) activity.findViewById(R.id.request_counter_value)).getText().toString());
+                assertNull(I2pBrowsingDeviceTest.preparation(activity));
+                assertNull(I2pBrowsingDeviceTest.field(controller, "active"));
+                assertEquals(NativeFormProxyCoordinator.Availability.IDLE, NativeFormProxyCoordinator.getInstance(app).availability());
+            });
+        }
+    }
+
+    private static void runNamingProbeCallback(Handler handler, Runnable action) throws Exception {
+        final var task = new FutureTask<Void>(action, null);
+        assertTrue(handler.post(task));
+        try { task.get(3, TimeUnit.SECONDS); }
+        finally { task.cancel(false); handler.removeCallbacks(task); }
+    }
+
+    private static void assertNoNamingProbeWorker(Context app) throws Exception {
+        final String appProcess = app.getPackageName();
+        final int pid = android.os.Process.myPid();
+        final int uid = android.os.Process.myUid();
+        assertEquals("Instrumentation uses the target application's main process", appProcess, Application.getProcessName());
+        assertEquals("Instrumentation uses the target application's UID", app.getApplicationInfo().uid, uid);
+        final String process = appProcess + I2pPreparationProtocol.PROCESS_SUFFIX;
+        final var manager = app.getSystemService(ActivityManager.class);
+        assertNotNull(manager);
+        final var running = manager.getRunningAppProcesses();
+        assertNotNull(running);
+        assertTrue("ActivityManager sees the exact live app process", running.stream().anyMatch(
+                entry -> entry.pid == pid && entry.uid == uid && appProcess.equals(entry.processName)));
+        assertTrue(running.stream().noneMatch(entry -> process.equals(entry.processName)));
+
+        // UiAutomation executes an argument string directly, so filter the logcat stream here.
+        final String prefix = "ActivityManager: Start proc ";
+        final String appStart = prefix + pid + ":" + appProcess + "/";
+        final String workerRole = process + "/";
+        final var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        boolean observedAppStart = false;
+        int characters = 0;
+        try (var descriptor = automation.executeShellCommand("logcat -b main -b system -d -v threadtime -s ActivityManager:I");
+             var reader = new BufferedReader(new InputStreamReader(new FileInputStream(descriptor.getFileDescriptor()),
+                     StandardCharsets.UTF_8))) {
+            for (String line; (line = reader.readLine()) != null;) {
+                characters += line.length() + 1;
+                assertTrue("Bounded ActivityManager log", characters <= 8 * 1024 * 1024);
+                final int message = line.indexOf(prefix);
+                if (message < 0) continue;
+                if (line.startsWith(appStart, message)) observedAppStart = true;
+                final int role = line.indexOf(':', message + prefix.length());
+                assertFalse("No private preparation process started after the current app start",
+                        observedAppStart && role >= 0 && line.startsWith(workerRole, role + 1));
+            }
+        }
+        assertTrue("ActivityManager log covers the current disposable app start (PID " + pid
+                + ", " + characters + " characters read)", observedAppStart);
+    }
+
     @Test public void replacementReadingUsesTheNewFrameAndRealScrollInputs() throws Exception {
         requireFocusedCell();
         final var instrumentation = InstrumentationRegistry.getInstrumentation();

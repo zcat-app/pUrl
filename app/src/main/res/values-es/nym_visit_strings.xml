@@ -49,4 +49,16 @@
     <string name="nym_script_help_state">JavaScript está desactivado. Recomendamos dejarlo así.</string>
     <string name="nym_script_help_action">Si el sitio lo necesita, pulsa el botón «%1$s» en el visor.</string>
     <string name="nym_script_help_details">Un sitio puede usar JavaScript para abrir un menú o comprobar un formulario antes de que lo envíes.\n\nUn sitio malicioso puede usar JavaScript para recopilar datos de tu dispositivo y reconocerte en distintas visitas.\n\nCon JavaScript activado, pURL puede mostrar los datos enviados en las solicitudes compatibles.\n\nEn algunas solicitudes, Android puede usar los datos de inicio de sesión de un enlace sin volver a preguntar.\n\nTu elección solo se aplica a este visor. Los scripts pueden ejecutarse en la próxima página que cargues a través de Nym. Es posible que las videollamadas que usan WebRTC no funcionen en este visor.</string>
+    <string name="nym_start_title">Visita mediante Nym</string>
+    <string name="nym_start_nodes">Nodos de entrada y salida</string>
+    <string name="nym_start_network">Nym funciona mientras el visor está en primer plano y dispone de una red validada y sin medición.</string>
+    <string name="nym_start_idle">Nym puede consumir datos aunque esté inactivo.</string>
+    <string name="nym_start_dns">Resolución de nombres (DNS)</string>
+    <string name="nym_start_managed_lookup">Al abrir la página, pURL envía consultas DNS a %1$s a través de Nym.</string>
+    <string name="nym_start_resolver_visibility">El resolvedor ve los nombres de destino. pURL comprueba las direcciones que recibe y confía en que el nodo de salida público se conecte a la dirección elegida.</string>
+    <string name="nym_start_requester_resolves">El nodo de salida público de Nym que has elegido resuelve los nombres de destino al abrir la página.</string>
+    <string name="nym_start_privacy">Límites de privacidad</string>
+    <string name="nym_start_dns_hints">En las pruebas del prototipo, las sugerencias DNS del navegador usaron el resolvedor del sistema.</string>
+    <string name="nym_start_system_routes">Aún no se ha verificado el enrutamiento de Navegación segura ni del resto del tráfico del sistema.</string>
+    <string name="nym_start_local_interface">Otra aplicación puede usar deliberadamente la interfaz local de Nym.</string>
 </resources>

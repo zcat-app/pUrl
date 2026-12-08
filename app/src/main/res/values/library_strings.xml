@@ -71,4 +71,12 @@
     <string name="library_add_range_short">Add</string>
     <string name="library_prepare_short">Preview</string>
     <string name="library_delete_pending_short">Discard</string>
+    <string name="library_unavailable_title">Library unavailable</string>
+    <string name="library_could_not_open">The library couldn’t open.</string>
+    <string name="library_checking_cleanup">Checking cleanup…</string>
+    <string name="library_cleanup_checked">Checked.</string>
+    <string name="library_no_cleanup_pending">No cleanup is pending.</string>
+    <string name="library_cleanup_still_pending">Cleanup is still pending.</string>
+    <string name="library_transfer_failed">Transfer failed.</string>
+    <string name="library_check_cleanup">Check cleanup</string>
 </resources>

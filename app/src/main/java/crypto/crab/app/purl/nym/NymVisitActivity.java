@@ -25,6 +25,7 @@ import crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator;
 import crypto.crab.app.purl.ui.web.NativeRouteIdentity;
 import crypto.crab.app.purl.ui.web.ViewerNetworkDisplay;
 import crypto.crab.app.purl.ui.web.ViewerPresentation;
+import crypto.crab.app.purl.ui.web.ViewerStartChoice;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.NymDestinationPolicy;
 import crypto.crab.app.purl.utils.ScreenCapturePolicy;
@@ -32,6 +33,7 @@ import crypto.crab.app.purl.utils.RequestUtils;
 
 /** Fixed Nym viewer. A per-visit controller owns its original worker and renderer lease. */
 public final class NymVisitActivity extends WebActivity {
+    private static final String CREDENTIAL_CLEANED = "crypto.crab.app.purl.NYM_CREDENTIAL_CLEANED";
     private static final String CONFIRMED_LINK = "crypto.crab.app.purl.NYM_CONFIRMED_LINK";
     private static final int MAX_PENDING_LINKS = 16;
     private static final long LINK_HANDOFF_MS = 30_000;
@@ -41,6 +43,9 @@ public final class NymVisitActivity extends WebActivity {
     private record PendingStart(String destination, String display, String gateway, String requester,
                                 NymRequesterPolicy.Profile profile) { }
 
+    private record InitialOpen(NymVisitController session, String destination) { }
+    private boolean mayOfferInitialOpen;
+    private InitialOpen initialOpen;
     private NymDestinationPolicy.CredentialLink initialLink;
     private String confirmedDestination;
     private volatile NymVisitController controller;
@@ -81,9 +86,16 @@ public final class NymVisitActivity extends WebActivity {
         }
     }
 
+    /** The cleaned credential decision opens the same viewer, with separate Start and Load. */
+    public static void openCleanedLink(android.app.Activity activity, String cleanUrl) {
+        activity.startActivity(RequestUtils.nymViewerIntent(activity, cleanUrl).putExtra(CREDENTIAL_CLEANED, true));
+    }
+
     @Override public void onCreate(Bundle savedState) {
         final Intent intent = getIntent();
         archiveEntryRequired = ArchiveOnlineActivity.isArchiveEntry(intent);
+        mayOfferInitialOpen = savedState == null && !archiveEntryRequired && !intent.hasExtra(CONFIRMED_LINK)
+                && !intent.getBooleanExtra(CREDENTIAL_CLEANED, false);
         final PendingLink pending = pendingLinks.remove(intent.getStringExtra(CONFIRMED_LINK));
         intent.removeExtra(CONFIRMED_LINK);
         if (savedState == null && !archiveEntryRequired && pending != null
@@ -128,6 +140,7 @@ public final class NymVisitActivity extends WebActivity {
     }
 
     @Override protected void onPause() {
+        initialOpen = null;
         loadInterrupted = true;
         super.onPause();
     }
@@ -204,32 +217,42 @@ public final class NymVisitActivity extends WebActivity {
 
     private void showStartConfirmation() {
         final var pending = pendingStart;
+        final boolean offer = mayOfferInitialOpen;
         final boolean zorro = isZorro(this);
         final var body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        final var destination = startText(getString(R.string.nym_confirm_start, pending.display(), "").strip());
+        final var destination = startText(offer ? pending.display() : getString(R.string.nym_confirm_start, pending.display(), "").strip());
         destination.setId(R.id.nym_start_destination);
-        body.addView(destination);
-
-        final var entry = startChoice(body, getString(R.string.nym_entry_summary,
+        final LinearLayout nodes;
+        if (offer) {
+            ViewerStartChoice.destination(body, zorro, destination, R.string.nym_route_name);
+            ViewerStartChoice.opening(body, zorro, R.string.nym_start, R.string.nym_load);
+            nodes = ViewerStartChoice.section(body, zorro, R.string.nym_start_nodes);
+        } else {
+            body.addView(destination);
+            nodes = body;
+        }
+        final var configuration = getResources().getConfiguration();
+        final boolean stackNodes = offer && configuration.screenWidthDp <= 320 && configuration.fontScale >= 2f;
+        final var entry = startChoice(nodes, stackNodes, getString(R.string.nym_entry_summary,
                 NymEntryPicker.choiceSummary(this, pending.gateway())), R.id.nym_start_entry_summary,
                 R.id.nym_start_change_entry, R.string.nym_entry_change_description);
-        final var exit = startChoice(body, NymExitPicker.summary(this, pending.requester(), pending.profile()),
+        final var exit = startChoice(nodes, stackNodes, NymExitPicker.summary(this, pending.requester(), pending.profile()),
                 R.id.nym_start_exit_summary, R.id.nym_start_change_exit, R.string.nym_exit_change_description);
 
-        final var details = startText(detailsFor(pending.profile()));
-        details.setId(R.id.nym_start_disclosure);
-        body.addView(details);
+        if (offer) addStartDisclosures(body, zorro, pending.profile());
+        else {
+            final var details = startText(detailsFor(pending.profile()));
+            details.setId(R.id.nym_start_disclosure);
+            body.addView(details);
+        }
         final var scroll = new ScrollView(this);
         scroll.addView(body);
         final var dialog = new AlertDialog.Builder(this, zorro ? R.style.E_Dialog_Pinned : R.style.B_Dialog_Pinned)
-                .setTitle(R.string.nym_start)
+                .setTitle(offer ? R.string.nym_start_title : R.string.nym_start)
                 .setView(scroll)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.nym_start, (owner, which) -> {
-                    if (confirmation == owner && pendingStart == pending)
-                        startConfirmed(pending.destination(), pending.gateway(), pending.profile());
-                })
+                .setPositiveButton(R.string.nym_start, (owner, which) -> acceptStart(owner, pending, false))
                 .create();
         entry.setOnClickListener(view -> chooseSessionNode(pending, dialog, true));
         exit.setOnClickListener(view -> chooseSessionNode(pending, dialog, false));
@@ -242,22 +265,49 @@ public final class NymVisitActivity extends WebActivity {
         ScreenCapturePolicy.showDialog(dialog, this);
         ViewerPresentation.adaptDialog(dialog, this);
         if (zorro) ViewerPresentation.actionsDivider(dialog);
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(mayStart(pending.profile())
-                && (pending.gateway() == null || NymEntryCatalog.validIdentity(pending.gateway())));
+        final boolean enabled = mayStart(pending.profile())
+                && (pending.gateway() == null || NymEntryCatalog.validIdentity(pending.gateway()));
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(enabled);
+        if (offer) ViewerStartChoice.add(dialog, zorro, enabled, () -> acceptStart(dialog, pending, true));
     }
 
-    private TextView startChoice(LinearLayout body, String label, int summaryId, int changeId, int description) {
+    private void addStartDisclosures(LinearLayout body, boolean zorro, NymRequesterPolicy.Profile profile) {
+        final var network = ViewerStartChoice.section(body, zorro, R.string.viewer_start_conditions);
+        ViewerStartChoice.text(network, zorro, R.string.nym_start_network);
+        ViewerStartChoice.text(network, zorro, R.string.nym_start_idle);
+        if (profile != null) {
+            final var dns = ViewerStartChoice.section(body, zorro, R.string.nym_start_dns);
+            final var resolver = profile.resolver();
+            final TextView summary;
+            if (resolver == NymRequesterPolicy.Resolver.REQUESTER) {
+                summary = ViewerStartChoice.text(dns, zorro, R.string.nym_start_requester_resolves);
+            } else {
+                summary = ViewerStartChoice.text(dns, zorro, getString(R.string.nym_start_managed_lookup, resolver.endpoint.host()));
+                ViewerStartChoice.text(dns, zorro, R.string.nym_start_resolver_visibility);
+            }
+            summary.setId(R.id.nym_start_disclosure);
+        }
+        final var privacy = ViewerStartChoice.section(body, zorro, R.string.nym_start_privacy);
+        ViewerStartChoice.text(privacy, zorro, R.string.nym_start_dns_hints);
+        ViewerStartChoice.text(privacy, zorro, R.string.nym_start_system_routes);
+        ViewerStartChoice.text(privacy, zorro, R.string.nym_start_local_interface);
+    }
+
+    private TextView startChoice(LinearLayout body, boolean stack, String label, int summaryId, int changeId, int description) {
         final var row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
+        if (stack) row.setOrientation(LinearLayout.VERTICAL);
         final var summary = startText(label);
         summary.setId(summaryId);
         summary.setPaddingRelative(0, 0, dp(12), 0);
-        row.addView(summary, new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(summary, stack ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
         final var change = ViewerPresentation.detailsLink(this, isZorro(this));
         change.setId(changeId);
         change.setText(R.string.nym_exit_change);
         change.setContentDescription(getString(description));
-        row.addView(change, new LinearLayout.LayoutParams(-2, -2));
+        final var action = new LinearLayout.LayoutParams(-2, -2);
+        if (stack) action.gravity = Gravity.END;
+        row.addView(change, action);
         body.addView(row);
         return change;
     }
@@ -324,8 +374,13 @@ public final class NymVisitActivity extends WebActivity {
         };
     }
 
-    private void startConfirmed(String destination, String gateway, NymRequesterPolicy.Profile profile) {
-        if (!foreground || isFinishing()) return;
+    private void acceptStart(android.content.DialogInterface dialog, PendingStart pending, boolean open) {
+        if (confirmation != dialog || pendingStart != pending || !foreground || isFinishing()
+                || open && (!mayOfferInitialOpen || !resumedForInitialOpen())) return;
+        mayOfferInitialOpen = false;
+        final var destination = pending.destination();
+        final var profile = pending.profile();
+        final var gateway = pending.gateway();
         if (!mayStart(profile) || !destination.equals(viewerDestinationUrl())) {
             render();
             return;
@@ -344,19 +399,30 @@ public final class NymVisitActivity extends WebActivity {
         try {
             controller = NymVisitController.start(this, destination, nymInitialLink(destination), profile, gateway, this::changed);
             confirmedDestination = destination;
+            if (open) {
+                loadInterrupted = false;
+                initialOpen = new InitialOpen(controller, destination);
+            }
         } catch (IOException unavailable) {
             localFailure = R.string.nym_start_unavailable;
         }
         render();
     }
 
-    private void load() {
+    private boolean resumedForInitialOpen() {
+        return getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED);
+    }
+
+    private void load() { load(false); }
+
+    private void load(boolean open) {
         final var session = controller;
         final var view = getWebView();
         final var destination = confirmedDestination;
         if (!foreground || arming || session == null || view == null || !hasNymRendererLease()
-                || !getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) return;
+                || !resumedForInitialOpen()) return;
         if (destination == null || !destination.equals(viewerDestinationUrl())) { stopVisit(); return; }
+        if (open && !canConnectAndOpen(view, destination)) return;
         arming = true;
         loadInterrupted = false;
         try {
@@ -365,9 +431,9 @@ public final class NymVisitActivity extends WebActivity {
                 if (controller != session || getWebView() != view || !foreground || isFinishing()
                         || !destination.equals(viewerDestinationUrl())) {
                     session.stop();
-                } else if (!loadInterrupted && getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)
-                        && session.activateLoad(view, destination)) {
-                    loadPageExplicitly();
+                } else if (!loadInterrupted && resumedForInitialOpen()) {
+                    if (open) connectAndOpen(view, destination, () -> session.activateLoad(view, destination));
+                    else if (session.activateLoad(view, destination)) loadPageExplicitly();
                 }
                 render();
             });
@@ -379,6 +445,7 @@ public final class NymVisitActivity extends WebActivity {
     }
 
     private void stopVisit() {
+        initialOpen = null;
         arming = false;
         if (controller != null) controller.stop();
         retireNymRenderer();
@@ -390,6 +457,7 @@ public final class NymVisitActivity extends WebActivity {
             switch (controller.state()) {
                 case WORKER_READY -> { if (foreground) prepareNymRenderer(); }
                 case STOPPING, STOPPED, RETIREMENT_UNPROVED -> {
+                    initialOpen = null;
                     arming = false;
                     retireNymRenderer();
                 }
@@ -500,9 +568,13 @@ public final class NymVisitActivity extends WebActivity {
     @Override protected void acquireNymRenderer(WebView view, NativeFormProxyCoordinator.RouteCallback callback) {
         final var current = controller;
         if (current == null) { super.acquireNymRenderer(view, callback); return; }
+        final var pending = initialOpen;
+        initialOpen = null; // Only the original controller's first acquisition can use this decision.
         current.acquireRenderer(view, new NativeFormProxyCoordinator.RouteCallback() {
             @Override public void acquired(NativeFormProxyCoordinator.RouteLease lease) {
                 callback.acquired(lease);
+                if (pending != null && pending.session() == controller && pending.session() == current
+                        && view == getWebView() && !loadInterrupted && pending.destination().equals(confirmedDestination)) load(true);
                 render();
             }
             @Override public void failed(NativeFormProxyCoordinator.Failure failure) { callback.failed(failure); }

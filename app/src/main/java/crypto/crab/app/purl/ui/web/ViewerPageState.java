@@ -7,6 +7,7 @@ final class ViewerPageState {
     enum Outcome { NOT_LOADED, LOADING, LOADED, FAILED }
     private RedirectCookieNoticeState.Token token;
     private String address;
+    private boolean getOrigin;
     private Outcome outcome = Outcome.NOT_LOADED;
     private int failureMessage, httpStatus;
     private boolean terminalRefusal;
@@ -21,11 +22,15 @@ final class ViewerPageState {
     private boolean responseObserved, nativeForwarded, finishObserved, adapterFailure, adapterHttpFailure;
 
     synchronized void prepare() { reset(); outcome = Outcome.LOADING; }
-    synchronized void reset() { terminalRefusal = false; refusalNavigation = null; token = null; address = null; outcome = Outcome.NOT_LOADED; failureMessage = httpStatus = 0; responseObserved = nativeForwarded = finishObserved = adapterFailure = adapterHttpFailure = false; }
+    synchronized void reset() { terminalRefusal = false; refusalNavigation = null; token = null; address = null; getOrigin = false; outcome = Outcome.NOT_LOADED; failureMessage = httpStatus = 0; responseObserved = nativeForwarded = finishObserved = adapterFailure = adapterHttpFailure = false; }
     synchronized void request(RedirectCookieNoticeState.Token current, String url) {
+        request(current, url, null);
+    }
+    synchronized void request(RedirectCookieNoticeState.Token current, String url, String method) {
         if (current == null || (terminalRefusal && RedirectCookieNoticeState.samePage(token, current))) return;
         final String nextAddress = normalize(url);
         if (!RedirectCookieNoticeState.samePage(token, current)) {
+            getOrigin = "GET".equals(method);
             terminalRefusal = false; refusalNavigation = null;
             outcome = Outcome.LOADING; failureMessage = httpStatus = 0;
             responseObserved = nativeForwarded = finishObserved = adapterFailure = adapterHttpFailure = false;
@@ -95,6 +100,9 @@ final class ViewerPageState {
     private boolean matches(String url) { return address != null && address.equals(normalize(url)); }
     synchronized Outcome outcome() { return outcome; }
     synchronized boolean isLoadedAt(String url) { return url != null && outcome == Outcome.LOADED && matches(url); }
+    synchronized RedirectCookieNoticeState.Token loadedGet(String url) {
+        return getOrigin && isLoadedAt(url) ? token : null;
+    }
     synchronized int failureMessage() { return failureMessage; }
     synchronized int httpStatus() { return httpStatus; }
     private static String normalize(String url) {

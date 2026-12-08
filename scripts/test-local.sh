@@ -25,6 +25,22 @@ fi
 
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
+live_recovery_sdk=
+case "$focused_class" in
+    crypto.crab.app.purl.model.OwnedLiveRecoveryDeviceTest\#exactOverLimitRefusalLeavesOriginalClientReadyForNewReservation|\
+    crypto.crab.app.purl.model.OwnedLiveRecoveryDeviceTest\#registeredWorkerExitAllowsFreshClientAfterOriginalRetirement)
+        [[ "$mode" == --full && "${PURL_TEST_READ_ONLY:-}" == 1 ]] || fail 'Library transfer recovery requires an exact --full read-only check.'
+        case "${PURL_TEST_AVD:-}" in
+            Purl_P053_API30_ReadOnly) live_recovery_sdk=30 ;;
+            Purl_P053_API36_ReadOnly) live_recovery_sdk=36 ;;
+            *) fail 'Library transfer recovery requires an owned API 30 or 36 read-only AVD.' ;;
+        esac
+        for key in class annotation notAnnotation purlLiveRecoveryProbe purlLiveRecoveryExpectedSdk; do
+            [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] || fail "Library transfer recovery owns $key."
+        done ;;
+    crypto.crab.app.purl.model.OwnedLiveRecoveryDeviceTest|crypto.crab.app.purl.model.OwnedLiveRecoveryDeviceTest\#*)
+        fail 'Select an exact Library transfer recovery method.' ;;
+esac
 p065_suffix=
 if [[ "$mode" == --sharing-servers || "$mode" == --screen-capture ]]; then
     p065_case=${PURL_P065_CASE:-}
@@ -1189,6 +1205,9 @@ elif [[ "$mode" == --live-delivery ]]; then
     live_class=crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest
     [[ "$live_tor_lifecycle" == false ]] || live_class+='#torLossBeforeAndAfterReceiptRetiresAndPreservesOriginalDecision'
     test_args+=("-Pandroid.testInstrumentationRunnerArguments.class=$live_class" "-Pandroid.testInstrumentationRunnerArguments.purlLiveNonce=$live_nonce")
+    # These two File limit methods have their own exact offline and peer runs.
+    live_limit_class=crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest
+    test_args+=("-Pandroid.testInstrumentationRunnerArguments.notClass=$live_limit_class#externalFileLimitAppliesToNextPreparationAndRejectsAnOpenSendReview,$live_limit_class#activeReceiveRetainsLimitAndNextReceiveUsesExternalChange")
     if [[ "$live_direct" == true ]]; then
         test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.ui.web.NativeTorLiveCase')
         if [[ "${PURL_LIVE_GENERAL_ONLY:-}" == 1 ]]; then
@@ -1226,7 +1245,10 @@ else
     if [[ "$terminal_proxy" == true ]]; then
         test_args+=('-Pandroid.testInstrumentationRunnerArguments.purlTerminalProxyTrial=true')
     fi
-    if [[ "$i2p_names" != true && "$memory_receipt" != true && "$http_bounds" != true && "$terminal_proxy" != true && "$i2p_debugger" != true && "$prefetch_trial" != true && "$focused_class" != crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest#actualOnionOverrideCancelFinishesWithoutFreshTorBootstrapOrDestinationRequest && "$provider_admission" != true && "$privacy_notice_check" != true && "$network_layout_check" != true ]]; then
+    if [[ -n "$live_recovery_sdk" ]]; then
+        test_args+=('-Pandroid.testInstrumentationRunnerArguments.purlLiveRecoveryProbe=true'
+                    "-Pandroid.testInstrumentationRunnerArguments.purlLiveRecoveryExpectedSdk=$live_recovery_sdk")
+    elif [[ "$i2p_names" != true && "$memory_receipt" != true && "$http_bounds" != true && "$terminal_proxy" != true && "$i2p_debugger" != true && "$prefetch_trial" != true && "$focused_class" != crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest#actualOnionOverrideCancelFinishesWithoutFreshTorBootstrapOrDestinationRequest && "$provider_admission" != true && "$privacy_notice_check" != true && "$network_layout_check" != true ]]; then
         test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.tor.IsolatedTorProbe')
     fi
 fi

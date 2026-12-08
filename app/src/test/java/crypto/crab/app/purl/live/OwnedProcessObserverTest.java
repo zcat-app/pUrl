@@ -8,25 +8,47 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class OwnedProcessObserverTest {
-    @Test public void sourceLengthGrantsEnoughOriginalObservationsAndExhaustionOpensNothing() throws Exception {
-        final byte[] boot="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa".getBytes(StandardCharsets.US_ASCII);
-        final byte[] role="crypto.crab.app.purl:live_transfer".getBytes(StandardCharsets.US_ASCII);
-        final var stat=new StringBuilder("123 (live_transfer) S");for(int field=4;field<=22;field++)stat.append(' ').append(field==22?456:0);stat.append('\n');
-        final byte[][] fields={(new String(boot,StandardCharsets.US_ASCII)+"\n").getBytes(StandardCharsets.US_ASCII),
-            (new String(role,StandardCharsets.US_ASCII)+"\0ignored").getBytes(StandardCharsets.US_ASCII),
-            "Pid:\t123\nUid:\t1000\t1000\t1000\t1000\nState:\tS (sleeping)\n".getBytes(StandardCharsets.US_ASCII),stat.toString().getBytes(StandardCharsets.US_ASCII)};
-        final var opens=new AtomicInteger();
-        final int maximum=OwnedProcessObserver.attemptsForSource(128L*1024*1024);
-        assertEquals(4096+128+36,maximum);
-        final var observer=new OwnedProcessObserver(field->{opens.incrementAndGet();return new ByteArrayInputStream(fields[field]);},123,1000,role,boot,456,maximum);
-        for(int i=0;i<maximum;i++)assertEquals(456,observer.observeSourceAttempt());
-        assertEquals(4*maximum,opens.get());assertTrue(observer.probeQuiescent());
-        assertThrows(IOException.class,observer::observeSourceAttempt);assertEquals(4*maximum,opens.get());
-        assertThrows(IOException.class,observer::observe);assertEquals(4*maximum,opens.get());
+    private static final String BOOT="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    private static final String ROLE="crypto.crab.app.purl:live_transfer";
+    private static final String STATUS="Pid:\t123\nUid:\t1000\t1000\t1000\t1000\nState:\tS (sleeping)\n";
+
+    @Test public void acceptsTheExactOwnRoleUidAndStartTickWithinTheFirstArgument() throws Exception {
+        final var opened=new AtomicInteger();
+        final var observer=observer(BOOT+"\n",ROLE+"\0ignored",STATUS,stat(123,456),opened);
+        assertEquals(456,observer.observe());
+        assertEquals(4,opened.get());
     }
-    @Test public void sourceAttemptEnvelopeCoversEmptyAndRepresentationalCeiling() throws Exception {
-        assertEquals(37,OwnedProcessObserver.attemptsForSource(0));assertEquals(39,OwnedProcessObserver.attemptsForSource(32769));
-        assertEquals(OwnedProcessObserver.MAX_SOURCE_ATTEMPTS,OwnedProcessObserver.attemptsForSource(LiveFilePolicy.MAX_BYTES));
-        assertThrows(IOException.class,()->OwnedProcessObserver.attemptsForSource(-1));assertThrows(IOException.class,()->OwnedProcessObserver.attemptsForSource(LiveFilePolicy.MAX_BYTES+1));
+
+    @Test public void refusesOtherBootRolesUidsPidsOrStartTicks() throws Exception {
+        assertRefused("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\n",ROLE+"\0",STATUS,stat(123,456));
+        assertRefused(BOOT+"\n",ROLE+"_other\0",STATUS,stat(123,456));
+        assertRefused(BOOT+"\n",ROLE,STATUS,stat(123,456));
+        assertRefused(BOOT+"\n",ROLE+"\0",STATUS.replace("1000\t1000\n", "1000\t1001\n"),stat(123,456));
+        assertRefused(BOOT+"\n",ROLE+"\0",STATUS,stat(124,456));
+        assertRefused(BOOT+"\n",ROLE+"\0",STATUS,stat(123,457));
+    }
+
+    private static void assertRefused(String boot,String role,String status,String stat) throws Exception {
+        final var opens=new AtomicInteger();
+        final var observer=observer(boot,role,status,stat,opens);
+        assertThrows(IOException.class,observer::observe);
+        final int attempted=opens.get();
+        assertThrows(IOException.class,observer::observe);
+        assertEquals(attempted,opens.get());
+    }
+
+    private static OwnedProcessObserver observer(String boot,String role,String status,String stat,AtomicInteger opens)
+            throws IOException {
+        final String[] fields={boot,role,status,stat};
+        return new OwnedProcessObserver(field->{
+            opens.incrementAndGet();
+            return new ByteArrayInputStream(fields[field].getBytes(StandardCharsets.US_ASCII));
+        },123,1000,ROLE.getBytes(StandardCharsets.US_ASCII),BOOT.getBytes(StandardCharsets.US_ASCII),456);
+    }
+
+    private static String stat(int pid,int ticks) {
+        final var result=new StringBuilder(pid+" (live_transfer) S");
+        for(int field=4;field<=22;field++)result.append(' ').append(field==22?ticks:0);
+        return result.append('\n').toString();
     }
 }

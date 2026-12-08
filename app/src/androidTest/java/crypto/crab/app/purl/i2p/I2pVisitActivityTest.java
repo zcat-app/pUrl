@@ -167,6 +167,35 @@ public final class I2pVisitActivityTest {
         assertEquals(URL, RequestUtils.viewerIntent(context(), URL).getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
         assertEquals(tor, SharedPreferencesUtils.isAppUseTor(context()));
     }
+    @Test public void onlyFreshI2pViewerOffersConnectAndOpenAndDismissingStartsNothing() {
+        final var baseline = new AtomicReference<Object>();
+        try (final var scenario = launch(); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                baseline.set(active());
+                assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
+                final var dialog = (AlertDialog) field(activity, "confirmation");
+                assertNotNull(dialog);
+                assertEquals(activity.getText(R.string.viewer_connect_and_open),
+                        ((TextView) dialog.findViewById(R.id.viewer_connect_and_open)).getText());
+                assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isShown());
+                assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isShown());
+                dialog.dismiss();
+                assertSame(baseline.get(), active());
+            });
+            scenario.recreate();
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
+                final var dialog = (AlertDialog) field(activity, "confirmation");
+                assertNotNull(dialog);
+                assertNull(dialog.findViewById(R.id.viewer_connect_and_open));
+                assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isShown());
+                assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
+                assertSame(baseline.get(), active());
+                dialog.dismiss();
+            });
+        }
+    }
+
     @Test public void initialScreenAndActualRecreationDoNotStartOrReplayAndLoadIsDisabled() {
         final var before = new AtomicReference<Object>();
         try (final var scenario = launch(); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
@@ -220,17 +249,20 @@ public final class I2pVisitActivityTest {
                 activity.findViewById(R.id.i2p_visit_start).performClick();
                 final var dialog = (AlertDialog) field(activity, "confirmation"); assertNotNull(dialog);
                 canceled.set(dialog);
-                // The complete disclosure is three real views, each with its own full text: the exact destination, the full resource
-                // notice, and the real unchecked consent (checked below). Visible content is read from the views the user sees.
                 final TextView destination = dialog.findViewById(R.id.i2p_visit_dialog_destination);
                 final TextView notice = dialog.findViewById(R.id.i2p_visit_dialog_notice);
+                final View combined = dialog.findViewById(R.id.viewer_connect_and_open);
                 assertNotNull(destination); assertNotNull(notice);
                 assertEquals(URL, destination.getText().toString());
-                assertEquals(activity.getString(R.string.i2p_visit_resource_notice), notice.getText().toString());
-                assertEquals("No second, hidden copy of the disclosure", android.view.View.GONE,
-                        dialog.findViewById(android.R.id.message) == null ? android.view.View.GONE : dialog.findViewById(android.R.id.message).getVisibility());
+                assertEquals(activity.getText(combined == null ? R.string.i2p_visit_resource_notice
+                        : R.string.i2p_confirm_resources), notice.getText());
+                assertEquals("No second, hidden copy of the disclosure", View.GONE,
+                        dialog.findViewById(android.R.id.message) == null ? View.GONE
+                                : dialog.findViewById(android.R.id.message).getVisibility());
                 final CheckBox identity = dialog.findViewById(R.id.i2p_first_identity_consent);
-                assertNotNull(identity); assertFalse(identity.isChecked()); identity.setChecked(true);
+                assertNotNull(identity); assertFalse(identity.isChecked());
+                if (combined != null) assertEquals(activity.getText(R.string.i2p_confirm_identity_label), identity.getText());
+                identity.setChecked(true);
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
             });
             assertNotSame("Dismissal polling stays off the UI thread", Looper.getMainLooper(), Looper.myLooper());

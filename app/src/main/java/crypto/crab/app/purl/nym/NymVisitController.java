@@ -68,6 +68,8 @@ public final class NymVisitController implements ServiceConnection {
     private Runnable observer;
     private Object claimedRenderer;
     private volatile RendererRoute route;
+    private static final long START_TIMEOUT_MS = 100_000, LOAD_TIMEOUT_MS = 10_000;
+    private long startUntil, loadUntil;
     private Runnable pendingLoad;
     private final Runnable startDeadline = () -> fail(Failure.START_TIMEOUT);
     private final Runnable loadDeadline = () -> { if (pendingLoad != null) fail(Failure.LOAD_TIMEOUT); };
@@ -117,7 +119,8 @@ public final class NymVisitController implements ServiceConnection {
         session.reservation = coordinator.reservePreparation(session);
         if (session.reservation == null) throw new IOException("Nym route unavailable");
         session.availability = coordinator.observeAvailability(session::checkRetirement);
-        session.main.postDelayed(session.startDeadline, 100_000);
+        session.startUntil = SystemClock.uptimeMillis() + START_TIMEOUT_MS;
+        session.main.postAtTime(session.startDeadline, session.startUntil);
         if (session.watchNetwork()) session.commands.execute(session::reserveWorker);
         else session.main.post(() -> session.onWorkerReservation(false));
         return session;
@@ -271,6 +274,10 @@ public final class NymVisitController implements ServiceConnection {
             return true;
         }
         if (state != State.STARTING) return true;
+        if (SystemClock.uptimeMillis() >= startUntil) {
+            fail(Failure.START_TIMEOUT);
+            return true;
+        }
         final int port = data.getInt(NymWorkerService.BROKER_PORT);
         if (reply.what != NymWorkerService.READY || port < 1 || port > 65535 || !qualification.isCurrent()) {
             fail(Failure.UNAVAILABLE);
@@ -371,7 +378,8 @@ public final class NymVisitController implements ServiceConnection {
             return;
         }
         pendingLoad = onArmed;
-        main.postDelayed(loadDeadline, 10_000);
+        loadUntil = SystemClock.uptimeMillis() + LOAD_TIMEOUT_MS;
+        main.postAtTime(loadDeadline, loadUntil);
         postCommand(worker, NymWorkerService.ARM_LOAD);
     }
 
@@ -379,6 +387,10 @@ public final class NymVisitController implements ServiceConnection {
         final var selected = route;
         final var onArmed = pendingLoad;
         if (onArmed == null || selected == null || !selected.isCurrent()) return;
+        if (SystemClock.uptimeMillis() >= loadUntil) {
+            fail(Failure.LOAD_TIMEOUT);
+            return;
+        }
         pendingLoad = null;
         main.removeCallbacks(loadDeadline);
         selected.workerLoadArmed = true;
@@ -390,7 +402,7 @@ public final class NymVisitController implements ServiceConnection {
         requireMain();
         final var selected = rendererRoute(renderer);
         if (selected == null || !selected.workerLoadArmed || selected.loadArmed
-                || !confirmedUrl.equals(exactUrl)) return false;
+                || !confirmedUrl.equals(exactUrl) || !selectedNetworkCurrent()) return false;
         selected.loadArmed = true;
         return true;
     }

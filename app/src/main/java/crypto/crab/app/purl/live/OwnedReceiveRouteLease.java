@@ -38,6 +38,7 @@ public final class OwnedReceiveRouteLease implements AutoCloseable {
     private final UUID expectedIncarnation;
     private UUID incarnation;
     private volatile IBinder callback;
+    private volatile OwnedServiceIdentity.Verified transferIdentity;
     private final IBinder.DeathRecipient callbackDeath=this::close,ownerDeath=this::close;
     private final Binder endpoint=new Binder() {
         @Override protected boolean onTransact(int code,Parcel data,Parcel reply,int flags) {
@@ -45,12 +46,13 @@ public final class OwnedReceiveRouteLease implements AutoCloseable {
                     || data.hasFileDescriptors() || data.dataSize()>8192) return false;
             try {
                 if(data.readInt()!=MAGIC) return false;
-                if(code==CLAIM) return reply!=null && claim(data,reply,Binder.getCallingPid());
+                if(code==CLAIM) return reply!=null && claim(data,reply,Binder.getCallingPid(),Binder.getCallingUid());
                 if((code!=CURRENT && code!=DETACH) || data.dataAvail()!=16) return false;
                 final long nativeGeneration=data.readLong(),torGeneration=data.readLong();
                 final boolean current;
                 synchronized(OwnedReceiveRouteLease.this) {
                     current=!fenced && claimed && Binder.getCallingPid()==transferPid && callback!=null
+                            && transferIdentity!=null && transferIdentity.current()
                             && callback.isBinderAlive() && nativeGeneration==job.generation
                             && torGeneration==route.generation && (code==DETACH || route.isCurrent());
                 }
@@ -186,7 +188,7 @@ public final class OwnedReceiveRouteLease implements AutoCloseable {
     }
     private static void worker() {if(Looper.myLooper()==Looper.getMainLooper())throw new IllegalStateException("Original route control requires a worker");}
     IBinder endpoint() {return endpoint;}
-    private synchronized boolean claim(Parcel data,Parcel reply,int caller) throws Exception {
+    private synchronized boolean claim(Parcel data,Parcel reply,int caller,int callerUid) throws Exception {
         if(fenced || claimed)throw refused();
         claimed=true; // Even uncertain/malformed admission is one-use.
         final var proposed=expectedJob.incoming?OwnedTransferService.Job.readReceive(data):OwnedTransferService.Job.read(data);
@@ -195,25 +197,39 @@ public final class OwnedReceiveRouteLease implements AutoCloseable {
         final String mailbox=data.readString(),relay=data.readString(),port=data.readString();
         if(data.dataAvail()!=0 || !expectedJob.same(proposed) || !expectedIncarnation.equals(proposedIncarnation)
                 || !OwnedTransferService.Job.uuid(proposedIncarnation)
-                || caller==mainPid || originalOwner==null || !owner.equals(originalOwner)
+                || caller<=0 || caller==mainPid || originalOwner==null || !owner.equals(originalOwner)
                 || proposedCallback==null || !proposedCallback.isBinderAlive()
                 || !servers.mailboxUrl().equals(mailbox) || !servers.fileRelay().host().equals(relay)
                 || !Integer.toString(servers.fileRelay().port()).equals(port) || !route.isCurrent())throw refused();
-        OwnedTransferService.observeProcess(context,caller,":live_transfer",proposed.boot);
-        job=proposed;incarnation=proposedIncarnation;transferPid=caller;callback=proposedCallback;
-        callback.linkToDeath(callbackDeath,0);
-        if(fenced || !route.isCurrent())throw refused();
-        reply.writeInt(MAGIC);reply.writeInt(1);reply.writeInt(mainPid);reply.writeLong(route.generation);
-        reply.writeString(route.endpoint.getAddress().getHostAddress());reply.writeInt(route.endpoint.getPort());return true;
+        final var identity=OwnedServiceIdentity.verifyExisting(context,OwnedServiceIdentity.Role.TRANSFER,
+                OwnedServiceIdentity.Challenge.fresh(expectedJob),null);
+        if(fenced || !route.isCurrent() || !identity.birth.matchesCaller(caller,callerUid,expectedJob.boot)
+                || !expectedIncarnation.equals(identity.birth.incarnation()))throw refused();
+        boolean accepted=false;
+        try {
+            identity.endpoint.linkToDeath(callbackDeath,0);
+            proposedCallback.linkToDeath(callbackDeath,0);
+            job=proposed;incarnation=proposedIncarnation;transferPid=caller;callback=proposedCallback;transferIdentity=identity;
+            if(fenced || !route.isCurrent() || !identity.current() || !proposedCallback.isBinderAlive())throw refused();
+            reply.writeInt(MAGIC);reply.writeInt(1);reply.writeInt(mainPid);reply.writeLong(route.generation);
+            reply.writeString(route.endpoint.getAddress().getHostAddress());reply.writeInt(route.endpoint.getPort());
+            accepted=true;return true;
+        } finally {
+            if(!accepted) {
+                unlinkTransfer(identity.endpoint);
+                unlinkTransfer(proposedCallback);
+            }
+        }
     }
     @Override public void close() {
         if(!closed.compareAndSet(false,true))return;
         control.cancelled.set(true); // Local failure blocks completion immediately; existing worker owns the one cancellation RPC.
         fenced=true;final IBinder original=callback;
+        final var role=transferIdentity;if(role!=null)unlinkTransfer(role.endpoint);
         controller.removeListener(listener);
         try {owner.unlinkToDeath(ownerDeath,0);}catch(RuntimeException ignored) { }
         if(original!=null) {
-            try {original.unlinkToDeath(callbackDeath,0);}catch(RuntimeException ignored) { }
+            unlinkTransfer(original);
             final var data=Parcel.obtain();
             try {
                 data.writeInt(MAGIC);data.writeStrongBinder(owner);
@@ -229,8 +245,12 @@ public final class OwnedReceiveRouteLease implements AutoCloseable {
         fenced=true;controller.removeListener(listener);
         try {owner.unlinkToDeath(ownerDeath,0);}catch(RuntimeException ignored) { }
         final var original=callback;
-        if(original!=null)try {original.unlinkToDeath(callbackDeath,0);}catch(RuntimeException ignored) { }
+        if(original!=null)unlinkTransfer(original);
+        final var role=transferIdentity;if(role!=null)unlinkTransfer(role.endpoint);
         // No invalidation, socket, content, storage/quota or worker-retirement receipt.
+    }
+    private void unlinkTransfer(IBinder exact) {
+        try {exact.unlinkToDeath(callbackDeath,0);}catch(RuntimeException ignored) { }
     }
     private static IOException refused(){return new IOException("Original confirmed Tor route refused");}
 

@@ -4,6 +4,7 @@ import static crypto.crab.app.purl.utils.LanguageUtils.updateBaseContextLocale;
 import static crypto.crab.app.purl.utils.ViewUtils.isSafeContext;
 
 import android.content.Context;
+import android.content.DialogInterface;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.Editable;
@@ -16,14 +17,20 @@ import android.widget.RadioGroup;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.textfield.TextInputLayout;
 
 import java.io.IOException;
+import java.util.Objects;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.live.LiveFileSettings;
 import crypto.crab.app.purl.utils.AddressTextView;
 import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
@@ -34,6 +41,14 @@ import crypto.crab.app.purl.utils.SharingServerSaveGate;
 public final class SharingServersActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private static final String DRAFT = "sharing_draft", CUSTOM = "sharing_custom", MAILBOX = "sharing_mailbox",
             HOST = "sharing_host", PORT = "sharing_port", SAVED_VIEW = "sharing_saved_view";
+    private static final String LIMIT_DRAFT = "sharing_limit_draft";
+    // A replacement Activity reads behind any accepted write from its predecessor.
+    private static final ExecutorService LIMIT_IO = new ThreadPoolExecutor(0,1,15,TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(8),runnable->{
+                final var thread=new Thread(runnable,"purl-file-limit-settings");
+                thread.setDaemon(true);
+                return thread;
+            });
     private final ExecutorService files = Executors.newSingleThreadExecutor(runnable -> {
         final var thread = new Thread(runnable, "purl-sharing-settings"); thread.setDaemon(true); return thread;
     });
@@ -53,6 +68,11 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
     private TextView[] errorTexts, fieldLabels;
     private boolean zorro, savedView;
     private SharingServersPresentation sections;
+    private FileLimitEditor fileLimitEditor;
+    private Integer fileLimitMiB;
+    private boolean fileLimitLoading=true,fileLimitSaving;
+    private long fileLimitRead;
+    private String restoredLimitDraft;
     private boolean rendering, loading = true, saving, draftReady, loadFailed;
     private SharingServerConfig candidate;
     private SharingServerSaveGate.Watch saveWatch;
@@ -86,6 +106,9 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
         port.setRawInputType(InputType.TYPE_CLASS_NUMBER);
         effective = findViewById(R.id.sharing_effective); status = findViewById(R.id.sharing_status);
         zorro = presentation().skin() == crypto.crab.app.purl.utils.Appearance.Skin.ZORRO;
+        restoredLimitDraft=savedInstanceState==null?null:savedInstanceState.getString(LIMIT_DRAFT);
+        sections.bindFileLimit(()->showFileLimit(null));
+        publishFileLimit();
         fields = new EditText[]{mailbox, host, port};
         boxes = new TextInputLayout[]{findViewById(R.id.sharing_mailbox_layout), findViewById(R.id.sharing_host_layout), findViewById(R.id.sharing_port_layout)};
         errorRows = new View[]{findViewById(R.id.sharing_mailbox_error_row), findViewById(R.id.sharing_host_error_row), findViewById(R.id.sharing_port_error_row)};
@@ -153,11 +176,15 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
             state.putString(MAILBOX, mailbox.getText().toString()); state.putString(HOST, host.getText().toString());
             state.putString(PORT, port.getText().toString());
         }
+        if(fileLimitEditor!=null && fileLimitEditor.dialog().isShowing() && !fileLimitSaving)
+            state.putString(LIMIT_DRAFT,fileLimitEditor.draft());
+        else if(restoredLimitDraft!=null)state.putString(LIMIT_DRAFT,restoredLimitDraft);
         sections.save(state);
         super.onSaveInstanceState(state);
     }
     @Override protected void onStart() {
         super.onStart(); saveWatch = SharingServerSaveGate.observe(saveStateChanged); saveStateChanged.run();
+        if(!fileLimitSaving)loadFileLimit();
     }
     @Override protected void onStop() {
         if (saveWatch != null) { saveWatch.close(); saveWatch = null; }
@@ -165,9 +192,106 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
     }
     @Override protected void onDestroy() {
         if (saveWatch != null) saveWatch.close();
+        if(fileLimitEditor!=null)fileLimitEditor.dialog().dismiss();
         if (sections != null) sections.close();
         files.shutdown(); super.onDestroy();
     }
+    private void publishFileLimit(){
+        final CharSequence value=fileLimitLoading?getText(R.string.live_limit_loading)
+                :fileLimitMiB==null?getText(R.string.live_limit_unavailable)
+                :getString(R.string.live_limit_value_text,fileLimitMiB);
+        sections.fileLimit(value,!fileLimitLoading && !fileLimitSaving);
+    }
+
+    private static Integer installedFileLimit(Context context){
+        try{return LiveFileSettings.read(context);}
+        catch(IOException|RuntimeException failure){return null;}
+    }
+
+    private void loadFileLimit(){
+        fileLimitLoading=true;
+        final long request=++fileLimitRead;
+        publishFileLimit();
+        final Context application=getApplicationContext();
+        try{
+            LIMIT_IO.execute(()->{
+                final Integer installed=installedFileLimit(application);
+                runOnUiThread(()->{
+                    if(!isSafeContext(this) || request!=fileLimitRead)return;
+                    fileLimitMiB=installed;
+                    fileLimitLoading=false;
+                    publishFileLimit();
+                    final String draft=restoredLimitDraft;
+                    restoredLimitDraft=null;
+                    if(draft!=null && fileLimitEditor==null)showFileLimit(draft);
+                });
+            });
+        }catch(java.util.concurrent.RejectedExecutionException refusal){
+            fileLimitLoading=false;
+            fileLimitMiB=null;
+            publishFileLimit();
+        }
+    }
+
+    private void showFileLimit(@Nullable String draft){
+        if(!isSafeContext(this) || fileLimitLoading || fileLimitSaving || fileLimitEditor!=null)return;
+        final var help=sections.ui.paragraph(getText(R.string.live_limit_help),true);
+        help.setTextColor(sections.ui.muted);
+        final var builder=new AlertDialog.Builder(this,zorro?R.style.E_Dialog_Pinned:R.style.B_Dialog_Pinned);
+        final String text=draft!=null?draft:fileLimitMiB==null?"":fileLimitMiB.toString();
+        final var editor=new FileLimitEditor(this,builder,text,help,false);
+        final var dialog=editor.dialog();
+        fileLimitEditor=editor;
+        dialog.setOnDismissListener(ignored->{if(fileLimitEditor==editor)fileLimitEditor=null;});
+        ScreenCapturePolicy.showDialog(dialog,this);
+        if(fileLimitMiB==null)editor.feedback(getText(R.string.live_limit_read_error));
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->saveFileLimit(editor));
+    }
+
+    private void saveFileLimit(FileLimitEditor editor){
+        if(!isSafeContext(this) || editor!=fileLimitEditor || !editor.dialog().isShowing() || fileLimitSaving)return;
+        final Integer wanted=editor.requestedLimit();
+        if(wanted==null)return;
+        final Integer before=fileLimitMiB;
+        final Context application=getApplicationContext();
+        fileLimitSaving=true;
+        editor.feedback(getText(R.string.live_limit_saving));
+        editor.busy(true);
+        publishFileLimit();
+        try{
+            LIMIT_IO.execute(()->{
+                boolean saved=false;
+                Integer installed;
+                try{
+                    LiveFileSettings.save(application,wanted);
+                    installed=wanted;
+                    saved=true;
+                }catch(IOException|RuntimeException failure){
+                    installed=installedFileLimit(application);
+                }
+                final boolean accepted=saved;
+                final Integer confirmed=installed;
+                runOnUiThread(()->finishFileLimit(editor,before,confirmed,accepted));
+            });
+        }catch(java.util.concurrent.RejectedExecutionException refusal){
+            finishFileLimit(editor,before,before,false);
+        }
+    }
+
+    private void finishFileLimit(FileLimitEditor editor,Integer before,Integer installed,boolean accepted){
+        if(!isSafeContext(this))return;
+        fileLimitSaving=false;
+        fileLimitMiB=installed;
+        publishFileLimit();
+        if(fileLimitEditor!=editor || !editor.dialog().isShowing())return;
+        if(accepted){editor.dialog().dismiss();return;}
+        editor.busy(false);
+        if(installed==null)editor.feedback(getText(R.string.live_limit_read_error));
+        else if(Objects.equals(installed,before))editor.feedback(getString(R.string.live_limit_save_failed_old,
+                getString(R.string.live_limit_value_text,installed)));
+        else editor.feedback(getText(R.string.live_limit_save_failed));
+    }
+
     private static boolean samePair(SharingServerConfig stored, @Nullable SharingServerConfig shown) {
         return shown != null && stored.mode() == shown.mode() && stored.mailboxUrl().equals(shown.mailboxUrl())
                 && stored.fileRelay().authority().equals(shown.fileRelay().authority());

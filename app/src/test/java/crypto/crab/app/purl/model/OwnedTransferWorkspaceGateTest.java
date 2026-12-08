@@ -1,4 +1,5 @@
 package crypto.crab.app.purl.model;
+import crypto.crab.app.purl.live.LiveFilePolicy;
 import org.junit.Test;
 import java.io.IOException;
 import static org.junit.Assert.*;
@@ -38,6 +39,23 @@ public final class OwnedTransferWorkspaceGateTest {
   for(int command:new int[]{8,9,10}) assertFalse(original.sourceAllowed(command==11));
   assertTrue(original.sourceAllowed(11==11));assertFalse(original.current());
   assertThrows(IOException.class,original::begin);assertTrue(original.sourceAllowed(true));
+ }
+
+ @Test public void sourceAdmissionRetainsLengthDerivedCountsAndNeverReopensAfterFence() throws Exception {
+  assertExhausted(0, 37);
+  assertExhausted(32769, 39);
+  assertExhausted(128L*1024*1024, 4096+128+36);
+  assertExhausted(LiveFilePolicy.MAX_BYTES, 65536+2048+36);
+  assertThrows(IOException.class,()->new OwnedTransferWorkspaceGate.SourceAttempts(-1));
+  assertThrows(IOException.class,()->new OwnedTransferWorkspaceGate.SourceAttempts(LiveFilePolicy.MAX_BYTES+1));
+  final var pending=new OwnedTransferWorkspaceGate.SourceAttempts(32769);
+  assertTrue(pending.enter());pending.fence();assertFalse(pending.enter());assertFalse(pending.enter());
+ }
+
+ private static void assertExhausted(long bytes,int count) throws Exception {
+  final var attempts=new OwnedTransferWorkspaceGate.SourceAttempts(bytes);
+  for(int i=0;i<count;i++)assertTrue(attempts.enter());
+  assertFalse(attempts.enter());assertFalse(attempts.enter());
  }
 
 }

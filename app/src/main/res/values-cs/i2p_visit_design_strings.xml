@@ -20,4 +20,12 @@
     <string name="i2p_visit_details_collapsed">Sbaleno</string>
     <string name="i2p_visit_destination_label">Cíl · %1$s</string>
     <string name="i2p_visit_names_count">Důvěryhodné názvy: %1$d · místní seznam; nikdy nespouští I2P.</string>
+    <string name="i2p_confirm_title">Návštěva přes I2P</string>
+    <string name="i2p_confirm_resources">I2P spotřebovává data a baterii při připojování i prohlížení. Tato verze vyžaduje síť bez měření dat a pURL v popředí.</string>
+    <string name="i2p_confirm_session_end">Relace končí, když pURL opustí popředí, zamknete zařízení nebo se síť změní či přestane být dostupná.</string>
+    <string name="i2p_confirm_return">Po návratu zvolte tlačítko „%1$s“ a potom tlačítko „%2$s“.</string>
+    <string name="i2p_confirm_identity">Identita routeru</string>
+    <string name="i2p_confirm_identity_label">Vytvořit první trvalou identitu routeru</string>
+    <string name="i2p_confirm_identity_use">Nová identita se vytvoří, jen pokud žádná neexistuje. Pro použití stávající identity ponechte volbu nezaškrtnutou.</string>
+    <string name="i2p_confirm_identity_limits">Tato volba nikdy neresetuje, nenahrazuje ani neopravuje stávající či nejednoznačnou identitu.</string>
 </resources>

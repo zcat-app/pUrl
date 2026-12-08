@@ -257,6 +257,7 @@ public final class I2pController {
         private final RendererCallback callback;
         private volatile boolean retired;
         private boolean destroyed;
+        private I2pGenerationOwner.Visit initialVisit;
         private I2pClientDisposals.Task disposal;
         private volatile NativeFormProxyCoordinator.RouteLease lease;
         private volatile I2pGenerationOwner.Ready ready;
@@ -337,7 +338,7 @@ public final class I2pController {
 
     /** Acquisition performs no navigation. Only the current attached owner may add a renderer. */
     RendererRoute acquireRenderer(Preparation value, I2pPreparationAdmission.Owner visibleOwner,
-                                  Activity activity, WebView view, RendererCallback callback) throws IOException {
+                                  Activity activity, WebView view, String initialUrl, RendererCallback callback) throws IOException {
         requireMain();
         if (value == null || value != active || !value.admission.current(visibleOwner, activity)
                 || !parentFacts.isVisibleActivity(activity) || view == null || callback == null
@@ -346,6 +347,7 @@ public final class I2pController {
         final var session = value.owner.join(view);
         if (session == null) throw new IOException("I2P owner retired");
         final var renderer = new RendererRoute(value, view, session, callback, visibleOwner, activity);
+        if (initialUrl != null) renderer.initialVisit = value.owner.prepareInitialVisit(session, initialUrl);
         value.renderers.put(view, renderer);
         value.registry.acquirePrivate(view, value.nativeCohort, new NativeFormProxyCoordinator.RouteCallback() {
             @Override public void acquired(NativeFormProxyCoordinator.RouteLease lease) {
@@ -456,6 +458,21 @@ public final class I2pController {
             throw new IllegalStateException("I2P client disposal must leave the main thread");
     }
 
+    boolean consumeInitialVisit(RendererRoute renderer, String exactUrl) {
+        requireMain();
+        if (renderer == null || !renderer.admits(exactUrl)) return false;
+        final var visit = renderer.initialVisit;
+        renderer.initialVisit = null;
+        return exactUrl.equals(renderer.preparation.owner.consume(visit, renderer.ready)) && renderer.isCurrent();
+    }
+
+    void discardInitialVisit(RendererRoute renderer) {
+        requireMain();
+        if (renderer == null || renderer.initialVisit == null) return;
+        renderer.preparation.owner.cancelVisit(renderer.initialVisit);
+        renderer.initialVisit = null;
+    }
+
     /** A fresh explicit Load is a one-use owner receipt; status callbacks never call this method. */
     String consumeLoad(RendererRoute renderer, String exactUrl) throws IOException {
         requireMain();
@@ -544,6 +561,11 @@ public final class I2pController {
                 && (value.nativeCohort != null ? value.nativeCohort.isCurrent()
                     : value.reservation != null && value.reservation.isCurrent());
     }
+    boolean hasActivePreparation() {
+        requireMain();
+        return active != null && active.owner.snapshot().retirement != I2pGenerationOwner.Retirement.COMPLETE;
+    }
+
     /** Explicit compatible join only: no naming writer, new reservation, dispatch, RUN or clock. */
     Preparation joinPreparation(Activity activity, I2pVisitDestination destination,
                                 Consumer<I2pGenerationOwner.Snapshot> changed) {

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_saved_without_private_copy">Архив сохранён в выбранном месте. Копию в хранилище pURL сохранить не удалось.</string>
+</resources>

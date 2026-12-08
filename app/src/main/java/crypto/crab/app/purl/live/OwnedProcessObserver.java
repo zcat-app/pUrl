@@ -9,33 +9,17 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Fresh bounded kernel identity observation; never a worker/descriptor/quota retirement receipt. */
-public final class OwnedProcessObserver {
-    public static final int BUFFER_BYTES = 8193, FIXED_BACKING = 16384,
-            MAX_SOURCE_ATTEMPTS = (int)((LiveFilePolicy.MAX_BYTES+32767)/32768 + (LiveFilePolicy.MAX_BYTES+1048575)/1048576)+36;
+final class OwnedProcessObserver {
+    static final int BUFFER_BYTES = 8193, FIXED_BACKING = 16384;
     interface Inputs { InputStream open(int field) throws IOException; }
     private final Inputs inputs;
     private final byte[] scratch = new byte[BUFFER_BYTES], command, boot;
     private final long expectedPid, expectedUid, expectedTicks;
     private final AtomicBoolean entered = new AtomicBoolean(), cancelled = new AtomicBoolean();
     private volatile InputStream active;
-    private int sourceAttempts;
-    private final int sourceAttemptLimit;
-    static int attemptsForSource(long bytes)throws IOException {
-        if(bytes<0 || bytes>LiveFilePolicy.MAX_BYTES)throw refused();
-        return (int)((bytes+32767)/32768 + Math.max(1,(bytes+1048575)/1048576))+36;
-    }
-    public static OwnedProcessObserver forSource(String packageName,int pid,int uid,UUID boot,long startTicks,long bytes)throws IOException {
-        return forRole(packageName,pid,uid,":live_transfer",boot,startTicks,attemptsForSource(bytes));
-    }
-
-    /** Caller supplies the already authenticated original role and birth; no caller-selected pathname. */
-    public static OwnedProcessObserver forRole(String packageName, int pid, int uid, String suffix,
-            UUID boot, long startTicks) throws IOException {
-        return forRole(packageName,pid,uid,suffix,boot,startTicks,MAX_SOURCE_ATTEMPTS);
-    }
-    private static OwnedProcessObserver forRole(String packageName,int pid,int uid,String suffix,
-            UUID boot,long startTicks,int sourceAttemptLimit)throws IOException {
-        if (pid <= 0 || uid < 0 || startTicks < 0 || boot == null || boot.version() != 4 || boot.variant() != 2
+    /** Open only this process's kernel identity. The values assert the role and caller's expected boot. */
+    static OwnedProcessObserver forSelf(String packageName, int pid, int uid, String suffix, UUID boot) throws IOException {
+        if (pid <= 0 || uid < 0 || boot == null || boot.version() != 4 || boot.variant() != 2
                 || !(":owned_content".equals(suffix) || ":live_transfer".equals(suffix))
                 || packageName == null || packageName.isEmpty() || packageName.length() > 255)
             throw refused();
@@ -44,35 +28,20 @@ public final class OwnedProcessObserver {
             if (!(c>='a'&&c<='z' || c>='A'&&c<='Z' || c>='0'&&c<='9' || c=='_' || c=='.')) throw refused();
         }
         final var role=(packageName+suffix).getBytes(StandardCharsets.US_ASCII);
-        final var root="/proc/"+pid+"/";
-        final var files=new File[]{new File("/proc/sys/kernel/random/boot_id"),new File(root+"cmdline"),
-                new File(root+"status"),new File(root+"stat")};
+        final var files=new File[]{new File("/proc/sys/kernel/random/boot_id"),new File("/proc/self/cmdline"),
+                new File("/proc/self/status"),new File("/proc/self/stat")};
         return new OwnedProcessObserver(field->new FileInputStream(files[field]),pid,uid,role,
-                boot.toString().getBytes(StandardCharsets.US_ASCII),startTicks,sourceAttemptLimit);
+                boot.toString().getBytes(StandardCharsets.US_ASCII),0);
     }
     // Package-local fixture seam; not process authority or a positive Files profile.
     OwnedProcessObserver(Inputs inputs,long pid,long uid,byte[] command,byte[] boot,long ticks) throws IOException {
-        this(inputs,pid,uid,command,boot,ticks,MAX_SOURCE_ATTEMPTS);
-    }
-    OwnedProcessObserver(Inputs inputs,long pid,long uid,byte[] command,byte[] boot,long ticks,int sourceAttemptLimit) throws IOException {
-        if(sourceAttemptLimit<36 || sourceAttemptLimit>MAX_SOURCE_ATTEMPTS)throw refused();
-        this.sourceAttemptLimit=sourceAttemptLimit;
         if(inputs==null || pid<=0 || pid>Integer.MAX_VALUE || uid<0 || uid>Integer.MAX_VALUE
                 || ticks<0 || command==null || command.length<1 || command.length>280 || boot==null || boot.length!=36)
             throw refused();
         this.inputs=inputs;expectedPid=pid;expectedUid=uid;expectedTicks=ticks;
         this.command=command.clone();this.boot=boot.clone();
     }
-    /** Parent-side attempt cap precedes all per-RPC request/replay/status producers. */
-    public long observeSourceAttempt() throws IOException {
-        if(!entered.compareAndSet(false,true)) throw refused();
-        try {
-            if(sourceAttempts>=sourceAttemptLimit) {cancel();throw refused();}
-            sourceAttempts++;
-            return observeEntered();
-        } finally {entered.set(false);}
-    }
-    public long observe() throws IOException {
+    long observe() throws IOException {
         if(!entered.compareAndSet(false,true)) throw refused();
         try {return observeEntered();} finally {entered.set(false);}
     }
@@ -122,9 +91,7 @@ public final class OwnedProcessObserver {
         return true;
     }
     private void current() throws IOException {if(cancelled.get()) throw refused();}
-    public void cancel() {cancelled.set(true);}
-    public boolean entered() {return entered.get();}
-    public boolean probeQuiescent() {return !entered.get() && active==null;} // Constituent fact only.
+    private void cancel() {cancelled.set(true);}
     private static IOException refused() {return new IOException("Process observation refused");}
     private static boolean space(byte b) {return b==' ' || b=='\t' || b=='\n' || b=='\r';}
     private static boolean liveState(byte b) {return b=='R' || b=='S' || b=='D';}

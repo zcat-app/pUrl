@@ -235,16 +235,18 @@ neither requester behavior nor reachability. If the required enforcement
 cannot be established, the Nym route stays unavailable.
 
 This option applies only to the public HTTPS and WSS destinations already
-admitted by B-1. Onion addresses still require Tor, and I2P destinations
-still require I2P. For a Nym generation using pURL-managed destination
-resolution, send its destination queries through the same current Nym
-generation to an explicitly identified, authenticated resolver. Begin
-those queries only after explicit Load. Bootstrap the resolver through the
-same Nym generation at a separately validated public numeric address and
-authenticate its declared name. Disclose the resolver and its visibility of
-destination DNS queries before Start. Use no phone-side resolver for these
-destination queries. Keep the URL hostname and Android hostname and
-certificate verification for each HTTPS or WSS request.
+admitted by B-1. Onion addresses still require Tor, and I2P destinations still
+require I2P. For a Nym generation using pURL-managed destination resolution,
+send its destination queries through the same current Nym generation to an
+explicitly identified, authenticated resolver. Begin those queries only after
+explicit Load or the current one-use Connect and open authorization reaches the
+ordinary Load activation boundary, after full readiness for the original worker
+and matching renderer. Bootstrap the resolver through the same Nym generation
+at a separately validated public numeric address and authenticate its declared
+name. Disclose the resolver and its visibility of destination DNS queries
+before Start. Use no phone-side resolver for these destination queries. Keep
+the URL hostname and Android hostname and certificate verification for each
+HTTPS or WSS request.
 
 For each new connection attempt, including retries and redirects requiring
 a new connection, send only an exact validated numeric address and port
@@ -261,9 +263,39 @@ capability separately under the existing URL and provider rules.
 Before starting a Nym visit, show the exact destination, the fixed Nym route,
 the foreground and unmetered conditions, and the DNS and data-use limitations.
 Dismissing the confirmation before Start starts neither the worker nor a
-destination request. Confirm the route explicitly before Start. After Start
-establishes readiness, an explicit Load authorizes a fresh GET. Preserve this
-distinction on retry.
+destination request. Confirm the route explicitly before Start. After plain
+Start establishes readiness, an explicit Load authorizes a fresh GET. An
+eligible first attempt may instead use the explicitly confirmed Connect and
+open choice defined below, before any destination lookup or request. Recovery
+requires separate Start and Load.
+
+**Connect and open.** For the first Start confirmation of a new, ordinary
+in-app I2P or Nym viewer, offer a separately labelled **Connect and open** choice
+in the existing Start confirmation. Show the exact destination, the fixed route
+and the existing route-specific conditions and disclosures before confirmation.
+Explain that this choice connects and opens the destination once if the route
+becomes ready. Plain **Start** prepares an empty route. Keep **Cancel**
+available during preparation. The combined choice is unavailable when joining
+an existing I2P generation, after the viewer has accepted its first Start
+confirmation, and on recreated or recovery entries, Archive Links or Raw Links
+children, or Nym entries from the credential-link decision.
+
+Confirmation grants one initial GET of that exact address for the same
+foreground viewer, route attempt and first admitted renderer. Dispatch it at
+most once and only after full current route readiness, including the matching
+native lease and applicable worker authorization. Destination connections and
+controlled resolver queries require the same current authority. The request
+uses the existing B-3 consent and B-6 through B-8 request and redirect rules.
+This authorization never submits a form or changes script, form, route,
+resolver or preference settings.
+
+Consume the grant at dispatch. Discard any undelivered grant after
+cancellation, departure from the resumed viewer, owner or renderer replacement,
+recreation, route or network change, denial, failure, timeout or expiry. It
+cannot transfer to another attempt or an already-running generation. A route
+that remains usable after a discarded grant shows a separate explicit **Load**
+action. Retry prepares only an empty route. Returning to the viewer,
+reconnecting and restoring state do not resend a page or form.
 
 ### B-2 No direct fallback from Tor
 
@@ -994,7 +1026,7 @@ Page loading and page errors are separate from route readiness. Green means the 
 
 Use accessible state names, distinct icons, adequate contrast and non-color cues; support large text and all shipped locales. Announce meaningful state changes without moving focus or announcing an elapsed counter every second. Controls remain reachable while waiting. Show detailed router state and remaining resource limits on demand. The strip is inside pURL, not a new persistent background service or operating-system notification requirement.
 
-**Bounds.** **Responsive startup and deadlines.** Start returns control immediately. Show the current observed stage and elapsed attempt time, with Cancel always available. After 60 seconds without usable viewer readiness, add “I2P is still connecting. You can cancel at any time.” After 120 seconds, explain “Connecting is taking longer. We’ll keep trying; when ready, choose Load to open the page.” At that point discard the pending visit authorization, without silently resending or queuing it. Continue preparing only the empty route within the same authorized attempt. Ten minutes from confirmed Start is the provisional hard startup ceiling, not an expected duration or ETA. Earlier definitive failure ends the attempt immediately. At the ceiling, close admission and show the timeout reason while retiring the generation. Cancel follows the same retirement barriers. Retry is available only after verified retirement and applicable proxy clearing; it prepares an empty route. A separate explicit Load authorizes a fresh GET. No timer, retry, return to the app or connectivity change resends a page or form.
+**Bounds.** **Responsive startup and deadlines.** Start returns control immediately. Show the current observed stage and elapsed attempt time, with Cancel always available. After 60 seconds without usable viewer readiness, add “I2P is still connecting. You can cancel at any time.” For an eligible confirmed I2P Connect and open action under B-1, the initial GET may dispatch only before 120 seconds have elapsed from accepting that confirmation and once this viewer has reached full current readiness. At 120 seconds discard any undelivered initial authorization. For either Start choice, after 120 seconds without usable readiness, explain “Connecting is taking longer. We’ll keep trying; when ready, choose Load to open the page.” The same authorized route attempt may continue preparing an empty route under its existing startup ceiling. A later successful preparation offers a separate explicit Load. Ten minutes from confirmed Start is the provisional hard startup ceiling, not an expected duration or ETA. Earlier definitive failure ends the attempt immediately. At the ceiling, close admission and show the timeout reason while retiring the generation. Cancel follows the same retirement barriers. Retry is available only after verified retirement and applicable proxy clearing; it prepares an empty route. A separate explicit Load authorizes a fresh GET. No timer, retry, return to the app or connectivity change resends a page or form.
 
 Display only observed stages, such as verifying bootstrap, connecting the client, establishing tunnels, or preparing this viewer's route. Use indeterminate activity when no measurable progress is available. Do not invent percentages, speed estimates or time remaining to readiness. The hard deadline may be shown explicitly as an attempt limit in details. Startup expiry covers the combined preparation needed for this viewer; independent stage deadlines must fit within it rather than accumulate beyond it.
 
@@ -1094,7 +1126,7 @@ Direct still requires the current viewer's matching native route lease and all e
 
 Amber distinguishes preparation from retirement in progress. Blocked identifies refusal, failure or ambiguous retirement/clearing. Tor viewer closure does not imply its process-lifetime service stopped. I2P Off requires verified generation retirement and relevant proxy barriers under B-12; acknowledgement, timeout or screen closure alone is insufficient. The three network checks remain available in Details for Tor/I2P with their actual scope, without replacing route stages or claiming engine readiness proves leak containment.
 
-**Page and controls.** Independently show Not loaded, Loading, Loaded or Page failed, with applicable HTTP/TLS/request errors. A destination failure does not alone mark a healthy route failed. Retain accurate privacy limitations and existing script/form consent beside controls. Direct retains Load and Details; offer Retry for an actual recoverable admission failure rather than imposing a routine connection wizard. Tor/I2P retain applicable Prepare/Retry, Load, Cancel and route-specific Stop controls in consistent reachable locations. Prepare/Retry makes only an empty route usable; explicit Load authorizes a fresh GET. Cancel never replays. Distinguish Stop loading/Close viewer from engine shutdown; I2P Stop explains that it ends all owners of the generation and remains pending until proved retirement.
+**Page and controls.** Independently show Not loaded, Loading, Loaded or Page failed, with applicable HTTP/TLS/request errors. A destination failure does not alone mark a healthy route failed. Retain accurate privacy limitations and existing script/form consent beside controls. Direct retains Load and Details; offer Retry for an actual recoverable admission failure rather than imposing a routine connection wizard. Tor/I2P retain applicable Prepare/Retry, Load, Cancel and route-specific Stop controls in consistent reachable locations. Prepare/Retry makes only an empty route usable; explicit Load authorizes a fresh GET. The optional confirmed Connect and open action in B-1 applies only to its eligible first I2P or Nym attempt. Cancel never replays. Distinguish Stop loading/Close viewer from engine shutdown; I2P Stop explains that it ends all owners of the generation and remains pending until proved retirement.
 
 Network callbacks and status transitions never start/restart a router, switch routes, replay a page/form or accept script consent. They consume existing authoritative admission/lifetime state. I2P's foreground/unmetered/network-replacement policy does not become a Tor or Direct lifetime rule. Use consistent symbol meanings and text hierarchy, adequate touch targets, all shipped locales and large-text layouts. Announce meaningful changes once without stealing focus, relying only on color or repeatedly reading elapsed time. Details expose observations, route-specific stages, limits and limitations; every actual blocking reason and page failure remains visible in compact mode.
 
@@ -1112,7 +1144,13 @@ A future result identifies only the actually exercised route/mechanism, timestam
 
 Show Nym and its observed state using the existing route and separate page
 status rules. Ready requires the present viewer's matching native lease and
-original verified Nym generation. Show actual refusal and retirement state.
+original verified Nym generation.
+Require explicit Load or the still-current, explicitly confirmed one-use
+Connect and open grant in B-1 before destination queries or traffic. Both
+require the original worker’s Load acknowledgement and activation on the
+matching renderer. Plain Start requires a separate Load. The combined grant
+expires if the original Nym startup or Load acknowledgement times out.
+Show actual refusal and retirement state.
 Show unavailable when qualification for the selected B-1 resolution mode
 is missing and blocked when worker termination or proxy retirement is
 unconfirmed. For pURL-managed resolution, identify the resolver and disclose

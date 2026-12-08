@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/activity_web_view_loading"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/e_paper"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:importantForAccessibility="no"
+        android:indeterminate="true"
+        app:indicatorColor="@color/e_primary"
+        app:indicatorTrackGapSize="0dp"
+        app:trackColor="@color/e_surface"
+        app:trackCornerRadius="0dp"
+        app:trackStopIndicatorSize="0dp"
+        app:trackThickness="4dp" />
+</LinearLayout>

@@ -176,6 +176,38 @@ public final class NymBrowsingDeviceTest {
         }
     }
 
+    @Test public void quad9FirstConnectAndOpenReachesTheConfirmedPageWithoutSeparateLoad() {
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        Assume.assumeTrue("Explicit P-077 live-network acceptance required", "true".equals(
+                InstrumentationRegistry.getArguments().getString("purlNymConnectAndOpen")));
+        final var context = instrumentation.getTargetContext();
+        assertEquals("A separate acceptance installation is required", PACKAGE, context.getPackageName());
+        final var profile = NymRequesterPolicy.PRODUCTION.select(NymRequesterPolicy.Resolver.QUAD9_SECURE);
+        assertNotNull("Build the exact Quad9 requester profile under test", profile);
+        try (final var scenario = ActivityScenario.<NymVisitActivity>launch(RequestUtils.nymViewerIntent(context, URL));
+             final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitStartAction(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertNotLoaded(activity);
+                assertTrue(activity.findViewById(R.id.nym_visit_start).performClick());
+                final var dialog = confirmation(activity);
+                assertTrue(text(dialog.findViewById(R.id.nym_start_destination)).contains(URL));
+                assertTrue(text(dialog.findViewById(R.id.nym_start_disclosure)).contains(profile.resolver().endpoint.host()));
+                assertNull(controller(activity));
+                assertTrue(dialog.findViewById(R.id.viewer_connect_and_open).performClick());
+            });
+            awaitPublicPage(scenario, 210_000);
+            stopLoaded(scenario);
+            awaitStartAction(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertTrue(activity.findViewById(R.id.nym_visit_start).performClick());
+                final var dialog = confirmation(activity);
+                assertNull(dialog.findViewById(R.id.viewer_connect_and_open));
+                assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
+            });
+        }
+    }
+
     private static void startAutomaticReady(ActivityScenario<NymVisitActivity> scenario,
             NymRequesterPolicy.Profile profile) {
         BoundedActivityAction.onActivity(scenario, activity ->
@@ -529,6 +561,17 @@ public final class NymBrowsingDeviceTest {
         } finally {
             BoundedActivityAction.onActivity(scenario, activity -> observation.get().uninstall(activity));
         }
+    }
+
+    private static void awaitPublicPage(ActivityScenario<NymVisitActivity> scenario, long timeoutMs) {
+        await(scenario, activity -> {
+            failIfRouteFailed(activity);
+            final var outcome = pageOutcome(activity);
+            assertFalse("Viewer page failure: " + text(activity.findViewById(R.id.viewer_page_summary)),
+                    "FAILED".equals(outcome));
+            return "LOADED".equals(outcome);
+        }, timeoutMs, "Public HTTPS success rendered through the Nym HTTP adapter");
+        BoundedActivityAction.onActivity(scenario, NymBrowsingDeviceTest::loadedRoute);
     }
 
     private static String requestFailure(NymVisitActivity activity) {

@@ -1461,10 +1461,14 @@ P-054 uses one shared feature implementation with explicit
 Clear resources and Zorro `e_<name>` layout variants selected by `skinLayout`.
 `AppearanceSession` pins one effective skin/mode across the existing UI stack;
 `AppearanceActivity` retains that context and displays deferred selection changes.
-Normal final closure permits the next UI session to activate the stored choice;
-configuration handoff does not create a false activation boundary. The base draws
-a status-inset band (Zorro ink, Clear background) behind transparent system bars.
-Appearance actions do not recreate Activities or acquire route/content authority.
+An accepted save on the focused Appearance page can activate an idle Settings task.
+Its same-task stopped Home, when present, binds the selected appearance on native
+recreation before Settings is recreated or a queued Back returns to Home. The
+existing instance-state owners restore the draft, route choice and Settings page.
+Other owners retain the pinned appearance until normal final closure. Configuration
+handoffs keep their screen identity and cannot admit an unrelated appearance change.
+The base draws a status-inset band (Zorro ink, Clear background) behind transparent
+system bars. Appearance changes grant no route or content-processing authority.
 
 The viewer header, body stage and task dock are separate layout regions. The
 stage holds `ShareScrollView` notices and the existing weighted page/details body.
@@ -1548,8 +1552,8 @@ applied when that page is next laid out; a hidden page has no scroll range yet, 
 a position still waiting is saved as restored until the layout that applies it. A
 restored modal, its reading position and a position restored into an open dialog are
 held the same way, as state until the modal is open or the position is applied.
-Native radio tables preserve the existing serial appearance writer and pinned
-`AppearanceSession` semantics. `AppearanceActivity` owns global-banner visibility
+Native radio tables use the serial appearance writer, with immediate activation
+only at the idle boundary above. `AppearanceActivity` owns global-banner visibility
 on every refresh, including configuration callbacks from another Activity. Settings
 keeps pending appearance feedback in the Appearance page's own status region. Other
 Settings pages and sibling Activities use the global banner while a change is pending.

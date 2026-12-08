@@ -10,6 +10,7 @@ import android.widget.RadioGroup;
 import android.widget.TextView;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.SwitchCompat;
+import java.util.concurrent.atomic.AtomicReference;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.i2p.AndroidI2pNamingSession;
 import crypto.crab.app.purl.i2p.I2pNamingSession;
@@ -86,28 +87,49 @@ public class SettingsActivity extends AppearanceActivity implements ScreenCaptur
         skinChoices.setOnCheckedChangeListener((group,id)->{if(!renderingAppearance&&!savingAppearance&&id!=View.NO_ID)saveAppearance(current->current.select(id==R.id.skin_zorro?Appearance.Skin.ZORRO:Appearance.Skin.CLEAR));});
         modeChoices.setOnCheckedChangeListener((group,id)->{if(!renderingAppearance&&!savingAppearance&&id!=View.NO_ID){var target=SharedPreferencesUtils.getAppearance(this).skin();saveAppearance(current->current.mode(target,id==R.id.mode_light?Appearance.Mode.LIGHT:id==R.id.mode_dark?Appearance.Mode.DARK:Appearance.Mode.SYSTEM));}});
     }
+    boolean isAppearancePage() {
+        return sections != null && sections.page == SettingsPresentation.Page.APPEARANCE;
+    }
     @Override protected boolean usesGlobalAppearanceNotice() {
-        return sections == null || sections.page != SettingsPresentation.Page.APPEARANCE;
+        return !isAppearancePage();
     }
     void renderAppearance(){
         if(skinChoices==null)return;var value=SharedPreferencesUtils.getAppearance(this);renderingAppearance=true;
+        final boolean changing = savingAppearance || isApplyingAppearance();
         try{skinChoices.check(value.skin()==Appearance.Skin.CLEAR?R.id.skin_clear:R.id.skin_zorro);modeChoices.check(switch(value.mode()){case SYSTEM->R.id.mode_system;case LIGHT->R.id.mode_light;case DARK->R.id.mode_dark;});
-            for(var group:new RadioGroup[]{skinChoices,modeChoices})for(int i=0;i<group.getChildCount();i++)group.getChildAt(i).setEnabled(!savingAppearance);
+            for(var group:new RadioGroup[]{skinChoices,modeChoices})for(int i=0;i<group.getChildCount();i++)group.getChildAt(i).setEnabled(!changing);
         }finally{renderingAppearance=false;}
         boolean systemDark=(getApplicationContext().getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;
         boolean deferred=!value.effective(systemDark).equals(presentation());
         refreshAppearanceNotice();
-        int message=savingAppearance?R.string.appearance_saving:appearanceSaveFailed?R.string.appearance_failed:deferred?R.string.appearance_deferred:0;
+        int message=changing?R.string.appearance_saving:appearanceSaveFailed?R.string.appearance_failed:deferred?R.string.appearance_deferred:0;
         appearanceStatus.setVisibility(message==0||sections.ui.zorro?View.GONE:View.VISIBLE);if(message!=0)appearanceStatus.setText(message);sections.appearanceMessage(message);
     }
     @Override public void onConfigurationChanged(android.content.res.Configuration configuration){
         super.onConfigurationChanged(configuration);if(sections!=null)renderAppearance();
     }
     private void saveAppearance(java.util.function.UnaryOperator<Appearance> change){
-        if(savingAppearance)return;savingAppearance=true;appearanceSaveFailed=false;refreshAppearanceOwners();Context application=getApplicationContext();
-        APPEARANCE_WRITER.execute(()->{boolean accepted=SharedPreferencesUtils.updateAppearance(application,change);new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{savingAppearance=false;appearanceSaveFailed=!accepted;AppearanceActivity.appearanceSaved();refreshAppearanceOwners();});});
+        if(savingAppearance || isApplyingAppearance())return;
+        savingAppearance=true;appearanceSaveFailed=false;refreshAppearanceOwners();
+        final var save = beginAppearanceSave(this);
+        final Context application=getApplicationContext();
+        APPEARANCE_WRITER.execute(()->{
+            final var selected = new AtomicReference<Appearance>();
+            final boolean accepted=SharedPreferencesUtils.updateAppearance(application,current->{
+                final var value = change.apply(current);
+                selected.set(value);
+                return value;
+            });
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{
+                savingAppearance=false;
+                appearanceSaveFailed=!accepted;
+                if(save!=null)save.complete(accepted?selected.get():null);
+                AppearanceActivity.appearanceSaved();
+                refreshAppearanceOwners();
+            });
+        });
     }
-    private static void refreshAppearanceOwners(){for(var owner:new java.util.ArrayList<>(APPEARANCE_OWNERS))if(!owner.isDestroyed()&&owner.skinChoices!=null)owner.renderAppearance();}
+    static void refreshAppearanceOwners(){for(var owner:new java.util.ArrayList<>(APPEARANCE_OWNERS))if(!owner.isDestroyed()&&owner.skinChoices!=null)owner.renderAppearance();}
     @Override protected void attachBaseContext(Context context){super.attachBaseContext(updateBaseContextLocale(context));}
     private void changeLanguage(String code){
         SharedPreferencesUtils.setAppLanguage(this,code);updateBaseContextLocale(this);sections.ui.dismiss();Intent intent=new Intent(this,SettingsActivity.class);intent.putExtra("reloadLocale",true);startActivity(intent);finish();

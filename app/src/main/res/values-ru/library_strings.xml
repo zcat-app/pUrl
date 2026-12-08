@@ -71,4 +71,12 @@
     <string name="library_add_range_short">Добавить</string>
     <string name="library_prepare_short">Просмотр</string>
     <string name="library_delete_pending_short">Удалить</string>
+    <string name="library_unavailable_title">Библиотека недоступна</string>
+    <string name="library_could_not_open">Не удалось открыть библиотеку.</string>
+    <string name="library_checking_cleanup">Проверка очистки…</string>
+    <string name="library_cleanup_checked">Проверено.</string>
+    <string name="library_no_cleanup_pending">Очистка не требуется.</string>
+    <string name="library_cleanup_still_pending">Очистка ещё не завершена.</string>
+    <string name="library_transfer_failed">Передача не удалась.</string>
+    <string name="library_check_cleanup">Проверить очистку</string>
 </resources>

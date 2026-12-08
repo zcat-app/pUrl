@@ -285,7 +285,7 @@ public final class VisitActivity extends AppearanceActivity {
         button(names);
         names.setOnClickListener(view -> {
             dialog.dismiss();
-            startActivity(new android.content.Intent(this, I2pNamesActivity.class));
+            I2pNamesActivity.open(this);
         });
         sheet.findViewById(R.id.visit_options_close).setOnClickListener(view -> dialog.dismiss());
         dialog.setOnShowListener(ignored -> {

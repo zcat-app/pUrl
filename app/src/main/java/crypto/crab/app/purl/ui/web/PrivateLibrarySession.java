@@ -5,6 +5,8 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import crypto.crab.app.purl.live.LiveFilePolicy;
+import crypto.crab.app.purl.live.LiveFileSettings;
 import crypto.crab.app.purl.model.OwnedLibraryClient;
 import crypto.crab.app.purl.model.SelectedPostCodec;
 import java.io.ByteArrayInputStream;
@@ -62,6 +64,16 @@ final class PrivateLibrarySession {
     private final Map<Long,LibrarySummary.Entry> observedSummaries=new java.util.LinkedHashMap<>();
     private boolean summariesLoaded;
     OwnedLibraryClient.Status status;
+    enum CleanupOutcome { NONE, CHECKING, CHECKED, PENDING, REFUSED, TRANSFER_FAILED }
+    record CleanupSnapshot(OwnedLibraryClient.Status status,int keptCount,boolean recoveredDecision) { }
+    CleanupOutcome cleanupOutcome=CleanupOutcome.NONE;
+    Notice cleanupRefusal=Notice.STORAGE;
+    CleanupSnapshot cleanupSnapshot;
+
+    boolean canRetryCleanup() {
+        return state==State.LIBRARY && !busy && !closing && hasRetryableCleanup();
+    }
+
     OwnedLibraryClient.Item original,item;
     OwnedLibraryClient.Review review;
     SelectedPostCodec.Description description;
@@ -84,17 +96,38 @@ final class PrivateLibrarySession {
     private volatile boolean liveSendCodeWithdrawn;
     String liveOffer="",liveFileName="shared-file.bin";
     boolean liveFileOnly;
-    int liveLimitMiB=crypto.crab.app.purl.live.LiveFilePolicy.RECOMMENDED_MIB;
+    int liveLimitMiB=LiveFilePolicy.RECOMMENDED_MIB;
     boolean liveLimitAvailable=true;
-    long fileMaximum(){return crypto.crab.app.purl.live.LiveFilePolicy.configuredBytes(liveLimitMiB);}
-    long receiveMaximum(){return liveFileOnly?fileMaximum():Math.min(fileMaximum(),16L*1024*1024);}
+    private long activeReceiveMaximum;
+    long receiveMaximum() {
+        if(liveRunning)return activeReceiveMaximum;
+        return receiveMaximum(LiveFilePolicy.configuredBytes(liveLimitMiB),liveFileOnly);
+    }
+    private static long receiveMaximum(long maximum,boolean fileOnly) {
+        return fileOnly?maximum:Math.min(maximum,16*MIB);
+    }
+    private int readFileLimit() throws IOException {
+        try {
+            liveLimitMiB=LiveFileSettings.read(context);
+            liveLimitAvailable=true;
+            return liveLimitMiB;
+        }catch(IOException|RuntimeException failure){
+            liveLimitAvailable=false;
+            throw failure;
+        }
+    }
     void updateFileLimit(int mib) {
         requireMain();if(liveRunning || busy || closing || state==State.UNAVAILABLE)return;
-        crypto.crab.app.purl.live.LiveFilePolicy.configuredBytes(mib);
+        LiveFilePolicy.configuredBytes(mib);
         final State previous=state;commit=true; // Save is one atomic preference commit, not cancellation of the pending file.
         start(previous,false,token->{
-            try{crypto.crab.app.purl.live.LiveFileSettings.save(context,mib);liveLimitMiB=mib;liveLimitAvailable=true;state=previous;}
-            catch(IOException|RuntimeException failure){liveLimitAvailable=false;throw failure;}
+            try {
+                LiveFileSettings.save(context,mib);
+                liveLimitMiB=mib;liveLimitAvailable=true;state=previous;
+            }catch(IOException|RuntimeException failure){
+                try{readFileLimit();}catch(IOException|RuntimeException unreadable){failure.addSuppressed(unreadable);}
+                throw failure;
+            }
         });
     }
     private boolean importedForSend;
@@ -119,7 +152,7 @@ final class PrivateLibrarySession {
             final var t=new Thread(task,"private-library");t.setDaemon(true);ownerThread=t;return t;
         });
         worker.execute(()->{
-            try{client=new OwnedLibraryClient(context);try{liveLimitMiB=crypto.crab.app.purl.live.LiveFileSettings.read(context);}catch(IOException unavailable){liveLimitAvailable=false;}refresh();finish(State.LIBRARY,Notice.NONE);}
+            try{client=new OwnedLibraryClient(context);try{readFileLimit();}catch(IOException unavailable){/* Refuse file operations until the setting is readable. */}refresh();finish(State.LIBRARY,Notice.NONE);}
             catch(Exception|Error failure){
                 Thread.interrupted();
                 if(cancelled && !closing && failure instanceof IOException && !(failure instanceof ProjectionCleanupFailure)
@@ -192,10 +225,15 @@ final class PrivateLibrarySession {
     }
     private void start(State fallback,boolean retireImage,Notice cancellation,Work work) {
         requireMain();if(busy || closing || state==State.UNAVAILABLE)return;
+        final boolean checking=cleanupOutcome==CleanupOutcome.CHECKING;
+        if(!checking)cleanupOutcome=CleanupOutcome.NONE;
         cancelled=false;busy=true;notice=Notice.NONE;state=State.WORKING;final long token=++generation;
         // Native Activity synchronously detaches all old private Views before a worker can release them.
         notifyUi();
-        if(state==State.UNAVAILABLE){busy=false;commit=false;notifyUi();return;}
+        if(state==State.UNAVAILABLE){
+            if(checking){cleanupOutcome=CleanupOutcome.NONE;cleanupSnapshot=null;}
+            busy=false;commit=false;notifyUi();return;
+        }
         worker.execute(()->{
             State next=fallback;Notice result=Notice.NONE;boolean projectionCleanupFailed=false;
             try{if(retireImage)retirePicture();work.run(token);check(token);next=state;}
@@ -226,6 +264,11 @@ final class PrivateLibrarySession {
     private void finish(State next,Notice result) {
         main.post(()->{
             if(closing){worker.execute(this::cleanupAndClose);return;}
+            if(cleanupOutcome==CleanupOutcome.CHECKING){
+                cleanupOutcome=cleanupResult(next,result,status);
+                if(cleanupOutcome==CleanupOutcome.REFUSED && result!=Notice.NONE)cleanupRefusal=result;
+                cleanupSnapshot=null;
+            }
             state=next;notice=result;busy=false;
             if(importedForSend){importedForSend=false;if(result==Notice.NONE && next==State.OPAQUE && !cancelled){openLive(false);return;}}
             notifyUi();
@@ -295,7 +338,30 @@ final class PrivateLibrarySession {
         sourceRows=Map.of();
         if(sourceMetadata!=null){sourceMetadata.close();sourceMetadata=null;}
     }
-    void reload(){start(State.LIBRARY,token->{client.acknowledgeRecovery();client.sweep();if(sourceMetadata==null)sourceMetadataAttempted=false;refresh(true);state=State.LIBRARY;});}
+    static CleanupOutcome cleanupResult(State next, Notice notice, OwnedLibraryClient.Status receipt) {
+        if(next!=State.LIBRARY || notice==Notice.CANCELLED)return CleanupOutcome.NONE;
+        if(notice!=Notice.NONE || receipt==null || receipt.recoveryBlocked())return CleanupOutcome.REFUSED;
+        return receipt.tombstones()>0?CleanupOutcome.PENDING:CleanupOutcome.CHECKED;
+    }
+    void reload(){
+        requireMain();
+        if(state!=State.LIBRARY || busy || closing)return;
+        final var original=client;
+        if(original==null || !original.isAlive() || status!=null && status.recoveryBlocked()){
+            cleanupOutcome=CleanupOutcome.NONE;
+            state=State.UNAVAILABLE;notice=Notice.CLEANUP;notifyUi();return;
+        }
+        cleanupSnapshot=new CleanupSnapshot(status,items.size(),recoveredDecision);
+        cleanupRefusal=Notice.STORAGE;
+        cleanupOutcome=CleanupOutcome.CHECKING;
+        start(State.LIBRARY,token->{
+            original.acknowledgeRecovery();original.sweep();
+            if(sourceMetadata==null)sourceMetadataAttempted=false;
+            refresh(true);
+            if(status.recoveryBlocked())throw new IOException("Library cleanup remains blocked");
+            state=State.LIBRARY;
+        });
+    }
     void importSaved(Uri uri) {
         if(state!=State.LIBRARY || uri==null)return;
         if(!"content".equals(uri.getScheme()) || uri.toString().length()>8192){notice=Notice.PROVIDER;notifyUi();return;}
@@ -336,8 +402,10 @@ final class PrivateLibrarySession {
         requireMain();if(uri==null || busy || closing || state!=State.LIBRARY)return;
         if(!"content".equals(uri.getScheme()) || uri.toString().length()>8192){notice=Notice.PROVIDER;notifyUi();return;}
         start(State.LIBRARY,token->{
-            if(!liveLimitAvailable)throw new IOException("File limit unavailable");clearPending();
-            final long maximum=fileMaximum();
+            check(token);
+            final long maximum=LiveFilePolicy.configuredBytes(readFileLimit());
+            check(token);
+            clearPending();
             final long id=client.begin(OwnedLibraryClient.Kind.OPAQUE,maximum);
             try(final var memory=client.reserveMemory(128*1024)) {
                 String display=null;
@@ -589,6 +657,7 @@ final class PrivateLibrarySession {
     void openLive(boolean receive) {
         requireMain();
         if(busy || closing || receive && state!=State.LIBRARY || !receive && !(state==State.POST || state==State.RAW || state==State.OPAQUE) || !receive && state!=State.OPAQUE && review==null)return;
+        cleanupOutcome=CleanupOutcome.NONE;
         dismissedWarnings.remove(WarningScope.SEND_SETUP);
         dismissedWarnings.remove(WarningScope.REVIEW_RECEIVE);
         liveCodeDetailsExpanded=false;
@@ -633,21 +702,50 @@ final class PrivateLibrarySession {
         requireMain();if(liveRunning){cancel();return;}
         if(state!=State.LIVE)return;liveCode="";liveOffer="";
         final var destination=liveReturn;
+        if(destination==State.LIBRARY && liveDone && liveEnd==LiveEnd.FAILED && hasRetryableCleanup())
+            cleanupOutcome=CleanupOutcome.TRANSFER_FAILED;
         if(destination==State.RAW){start(State.RAW,token->{prepareRaw(token);state=State.RAW;});}
         else{state=destination;notifyUi();}
     }
-    void startLive() {
-        requireMain();if(state!=State.LIVE || liveRunning || liveDone || liveServers==null)return;
-        if(!liveLimitAvailable){notice=Notice.LIMIT;notifyUi();return;}
-        if(!liveReceive && item.length()>fileMaximum()){fileLimitNoticeMiB=liveLimitMiB;notice=Notice.FILE_LIMIT;notifyUi();return;}
-        final long maximum=fileMaximum();
-        final String code=liveCode;final boolean receive=liveReceive,tor=liveTor,fileOnly=liveFileOnly;final String offered=liveFileName;final var file=!receive && item!=null && item.kind()==OwnedLibraryClient.Kind.OPAQUE?item:null;
+    private boolean hasRetryableCleanup(){
+        final var original=client;
+        return original!=null && original.isAlive() && status!=null && !status.recoveryBlocked() && status.tombstones()>0;
+    }
+    void startLive(int reviewedLimitMiB) {
+        requireMain();
+        if(state!=State.LIVE || busy || closing || liveRunning || liveDone || liveServers==null
+                || !liveReceive && item==null)return;
+        final long maximum=LiveFilePolicy.configuredBytes(reviewedLimitMiB);
+        final String code=liveCode;
+        final boolean receive=liveReceive,tor=liveTor,fileOnly=liveFileOnly;
+        final String offered=liveFileName;
+        final var file=!receive && item.kind()==OwnedLibraryClient.Kind.OPAQUE?item:null;
+        final long sendLength=receive?0:item.length();
         final var servers=liveServers;final var exact=receive?null:review;
+        activeReceiveMaximum=receiveMaximum(maximum,fileOnly);
+        liveEnd=LiveEnd.NONE;
         liveSendCodeWithdrawn=false;
         liveRunning=true;liveCancel=liveTransportRetired=false;liveDecision.set(0);cancelled=false;busy=true;notice=Notice.NONE;
         liveDeadline=liveAbsoluteDeadline=receive?android.os.SystemClock.elapsedRealtime()+(fileOnly?crypto.crab.app.purl.live.LiveFilePolicy.MAX_SESSION_MS:300000):0;
-        final long token=++generation;if(receive)scheduleLiveExpiry(token);notifyUi();
+        final long token=++generation;notifyUi();
         worker.execute(()->{
+            final int persistedLimit;
+            try{persistedLimit=readFileLimit();}
+            catch(IOException|RuntimeException unavailable){finishLiveAdmissionRefusal(Notice.LIMIT);return;}
+            if(liveCancel || closing){finishLiveAdmissionRefusal(Notice.CANCELLED);return;}
+            if(receive && android.os.SystemClock.elapsedRealtime()>=liveAbsoluteDeadline){
+                liveEnd=LiveEnd.EXPIRED;
+                finishLiveAdmissionRefusal(Notice.CANCELLED);return;
+            }
+            if(!receive && sendLength>LiveFilePolicy.configuredBytes(persistedLimit)){
+                fileLimitNoticeMiB=persistedLimit;
+                finishLiveAdmissionRefusal(Notice.FILE_LIMIT);return;
+            }
+            if(persistedLimit!=reviewedLimitMiB){
+                finishLiveAdmissionRefusal(Notice.NONE);return;
+            }
+            // This read is the operation's admission point. Later settings writes cannot change its bounds.
+            if(receive)main.post(()->scheduleLiveExpiry(token));
             boolean finished=false,reserved=false;
             try {
                 retirePicture();releaseRaw();releaseExtraction();
@@ -734,6 +832,17 @@ final class PrivateLibrarySession {
                 try{refresh();}catch(IOException rejected){state=State.UNAVAILABLE;notice=Notice.CLEANUP;}
                 finish(state,notice);
             }
+        });
+    }
+    private void finishLiveAdmissionRefusal(Notice refusal) {
+        main.post(()->{
+            if(closing){worker.execute(this::cleanupAndClose);return;}
+            liveRunning=false;
+            busy=false;
+            liveConsent=false;
+            liveDeadline=liveAbsoluteDeadline=0;
+            notice=liveCancel?Notice.CANCELLED:refusal;
+            notifyUi();
         });
     }
     private void scheduleLiveExpiry(long token) {

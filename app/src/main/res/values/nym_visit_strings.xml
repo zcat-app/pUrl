@@ -51,4 +51,16 @@
     <string name="nym_script_help_state">JavaScript is off. We recommend keeping it off.</string>
     <string name="nym_script_help_action">If the site needs it, use the “%1$s” button in the viewer.</string>
     <string name="nym_script_help_details">A site may use JavaScript to open a menu or check a form before you submit it.\n\nA malicious site can use JavaScript to collect details about your device and recognize you across visits.\n\nWith JavaScript on, pURL can show the data sent in supported requests.\n\nFor some requests, Android may use sign-in information from a link without asking again.\n\nYour choice applies only to this viewer. Scripts can run on the next page you load through Nym. Video calls that use WebRTC may be unavailable in this viewer.</string>
+    <string name="nym_start_title">Visit through Nym</string>
+    <string name="nym_start_nodes">Entry and exit nodes</string>
+    <string name="nym_start_network">Nym runs while the viewer is in the foreground on a validated, unmetered network.</string>
+    <string name="nym_start_idle">Nym can use data while idle.</string>
+    <string name="nym_start_dns">Name resolution (DNS)</string>
+    <string name="nym_start_managed_lookup">When opening the page, pURL sends DNS queries through Nym to %1$s.</string>
+    <string name="nym_start_resolver_visibility">That resolver can see destination names. pURL checks the addresses it returns and trusts the public exit node to connect to the selected address.</string>
+    <string name="nym_start_requester_resolves">The selected public Nym exit node resolves destination names when the page opens.</string>
+    <string name="nym_start_privacy">Privacy limits</string>
+    <string name="nym_start_dns_hints">Browser DNS hints used the system resolver in prototype tests.</string>
+    <string name="nym_start_system_routes">Routing for Safe Browsing and other system traffic has yet to be verified.</string>
+    <string name="nym_start_local_interface">Another app can deliberately use the local Nym interface.</string>
 </resources>

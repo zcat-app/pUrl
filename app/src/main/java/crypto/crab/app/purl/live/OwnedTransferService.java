@@ -16,6 +16,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import crypto.crab.app.purl.utils.SharingServerConfig;
 import deliverycore.Client;
 import deliverycore.Deliverycore;
@@ -57,7 +58,7 @@ public final class OwnedTransferService extends Service {
     public static final class Job {
         public final UUID job, boot;
         public final long worker, operation, generation, source, length;
-        public final byte[] digest;
+        private final byte[] digest;
         public final boolean incoming;
         public Job(UUID job, UUID boot, long worker, long operation, long generation, long source,
                 long length, byte[] digest) throws IOException {
@@ -75,6 +76,8 @@ public final class OwnedTransferService extends Service {
         public static Job incoming(UUID job,UUID boot,long worker,long operation,long generation) throws IOException {
             return new Job(job,boot,worker,operation,generation,0,0,new byte[32],true);
         }
+        public byte[] digest() { return digest.clone(); }
+        public boolean matchesDigest(byte[] other) { return java.security.MessageDigest.isEqual(digest,other); }
         private static boolean zeroDigest(byte[] digest) {
             if(digest==null || digest.length!=32)return false;
             for(final byte value:digest)if(value!=0)return false;
@@ -104,12 +107,6 @@ public final class OwnedTransferService extends Service {
                     && operation==other.operation && generation==other.generation && source==other.source
                     && length==other.length && java.security.MessageDigest.isEqual(digest,other.digest);
         }
-    }
-    /** Read bounded /proc metadata for the exact process, never a caller-selected path. */
-    public static long[] observeProcess(Context context, int pid, String suffix, UUID boot) throws IOException {
-        if(context==null) throw new IOException("Process identity refused");
-        final var original=OwnedProcessObserver.forRole(context.getPackageName(),pid,Process.myUid(),suffix,boot,0);
-        return new long[]{pid,original.observe()}; // One-shot authentication only; v3 owns a retained observer.
     }
     /** Original private execution owner. PREPARE binds it but never calls start(). */
     private static final class SendOwner implements Events {
@@ -156,7 +153,7 @@ public final class OwnedTransferService extends Service {
         private void current() throws IOException {
             if(fenced || original.fenced || original.sendOwner!=this || original.job.incoming
                     || original.client!=nativeClient || original.source!=source || original.operation!=nativeOperation
-                    || original.nativeWorkspaceOwner!=identity[0] || original.parent==null || !original.parent.isBinderAlive()
+                    || original.nativeWorkspaceOwner!=identity[0] || !original.parentCurrent()
                     || source==null || !source.originalFor(nativeClient,nativeOperation,original.job,original.parentPid))throw refused();
         }
         /** Called by JNI too, outside Go owner locks. No returned authority boolean. */
@@ -238,6 +235,12 @@ public final class OwnedTransferService extends Service {
         final Binder endpoint;
         volatile boolean fenced;
         Job job; int parentPid; long parentStartTicks; IBinder parent;
+        private IBinder parentComponent;
+        private UUID parentEpoch;
+        private OwnedServiceIdentity.Birth ownBirth;
+        private boolean identifyAttempted;
+        private volatile boolean identified;
+        private final AtomicBoolean routeProofAttempted=new AtomicBoolean();
         volatile boolean prepared;
         volatile boolean routeMetadataReserved,routeMetadataConsumed;
         volatile OwnedSourceAdapter source;
@@ -260,9 +263,10 @@ public final class OwnedTransferService extends Service {
             this.context=context;
             endpoint=new Binder() {
                 @Override protected boolean onTransact(int code,Parcel data,Parcel reply,int flags) throws RemoteException {
+                    if(code==OwnedServiceIdentity.TRANSACTION)return routeIdentity(data,reply,flags);
                     if(code==REVOKE_LIVE) {
                         if((flags&~0x10)!=IBinder.FLAG_ONEWAY || Binder.getCallingUid()!=Process.myUid()
-                                || data.hasFileDescriptors() || data.dataSize()>256 || parent==null || job==null)return false;
+                                || data.hasFileDescriptors() || data.dataSize()>256 || !identified)return false;
                         try {
                             if(data.readInt()!=MAGIC || data.readStrongBinder()!=parent)return false;
                             final var original=job.incoming?Job.readReceive(data):Job.read(data);
@@ -278,7 +282,7 @@ public final class OwnedTransferService extends Service {
                     try {
                         if(data.dataAvail()<4 || data.readInt()!=MAGIC) return false;
                         if(code==IDENTIFY || code==RECEIVE_IDENTIFY) { working.control(); return identify(caller,data,reply,code==RECEIVE_IDENTIFY); }
-                        if(job==null || caller!=parentPid || parent==null || !parent.isBinderAlive()) return false;
+                        if(!parentCurrent() || caller!=parentPid) return false;
                         if(code==CANCEL) {
                             if(data.dataAvail()!=0) return false;
                             fence(); reply.writeInt(MAGIC); reply.writeInt(1); return true;
@@ -313,7 +317,7 @@ public final class OwnedTransferService extends Service {
                                 transferPid=data.readLong();transferTicks=data.readLong();transferUid=data.readLong();
                                 if(storage==null || storageToken==null || !Job.uuid(storageOwner) || storagePid!=parentPid
                                         || storageTicks!=parentStartTicks || storageUid!=Process.myUid() || transferPid!=Process.myPid()
-                                        || transferTicks<=0 || transferUid!=Process.myUid())throw new IOException("Incoming storage owner refused");
+                                        || transferTicks!=ownBirth.ticks() || transferUid!=Process.myUid())throw new IOException("Incoming storage owner refused");
                             } else {storage=null;storageToken=null;storageOwner=null;storagePid=storageTicks=storageUid=transferPid=transferTicks=transferUid=0;}
                             final IBinder routeLease=route==1?data.readStrongBinder():null;
                             final IBinder routeOwner=route==1?data.readStrongBinder():null;
@@ -349,7 +353,7 @@ public final class OwnedTransferService extends Service {
         }
         private boolean live(Parcel data,Parcel reply,int flags) {
             if(reply==null || !synchronous(flags) || Binder.getCallingUid()!=Process.myUid()
-                    || Binder.getCallingPid()!=parentPid || parent==null || !parent.isBinderAlive()
+                    || Binder.getCallingPid()!=parentPid || !parentCurrent()
                     || data.hasFileDescriptors() || data.dataSize()>2048)return false;
             try {
                 synchronized(this){if(++liveCalls>MAX_LIVE_CONTROLS+1)throw new IOException("Live control limit");working.charge(LIVE_CONTROL_BACKING);}
@@ -414,30 +418,57 @@ public final class OwnedTransferService extends Service {
         }
         private boolean identify(int caller,Parcel data,Parcel reply,boolean incoming) throws Exception {
             OwnedTransferBoundary.requireAdmitted();
-            final var proposed=incoming?Job.readReceive(data):Job.read(data);
+            if(fenced || identifyAttempted || caller<=0 || caller==Process.myPid())return false;
+            identifyAttempted=true;
+            final int callerUid=Binder.getCallingUid();
+            final var challenge=OwnedServiceIdentity.Challenge.read(data);
+            final var proposed=challenge.job();
             final var witness=data.readStrongBinder();
-            if(data.dataAvail()!=0 || witness==null || caller==Process.myPid()) return false;
-            final var storageIdentity=observeProcess(context,caller,":owned_content",proposed.boot);
-            if(job!=null && parentStartTicks!=storageIdentity[1])return false;
-            if(job!=null && (!job.same(proposed) || parent!=witness || caller!=parentPid)) return false;
-            if(job==null) {
-                job=proposed; parent=witness; parentPid=caller;parentStartTicks=storageIdentity[1];
-                witness.linkToDeath(this::fence,0);
-            }
+            if(data.dataAvail()!=0 || witness==null || proposed.incoming!=incoming) return false;
+            final var storage=OwnedServiceIdentity.verifyExisting(context,OwnedServiceIdentity.Role.STORAGE,challenge,witness);
+            if(fenced || !storage.birth.matchesCaller(caller,callerUid,proposed.boot) || !witness.isBinderAlive())return false;
+            final var birth=OwnedServiceIdentity.self(context,OwnedServiceIdentity.Role.TRANSFER,proposed.boot,incarnation);
+            storage.endpoint.linkToDeath(this::fence,0);
+            witness.linkToDeath(this::fence,0);
             final var proof=Parcel.obtain(); final var acknowledgment=Parcel.obtain();
             try {
-                proof.writeInt(MAGIC); job.write(proof);
-                proof.writeLong(incarnation.getMostSignificantBits()); proof.writeLong(incarnation.getLeastSignificantBits());
-                if(!witness.transact(job.incoming?RECEIVE_IDENTIFY:IDENTIFY,proof,acknowledgment,0) || acknowledgment.hasFileDescriptors()
-                        || acknowledgment.dataSize()!=8 || acknowledgment.readInt()!=MAGIC || acknowledgment.readInt()!=1)
+                proof.writeInt(MAGIC); challenge.write(proof); birth.write(proof);
+                OwnedServiceIdentity.writeUuid(proof,storage.birth.incarnation());
+                if(fenced || !witness.transact(incoming?RECEIVE_IDENTIFY:IDENTIFY,proof,acknowledgment,0)
+                        || acknowledgment.hasFileDescriptors() || acknowledgment.dataSize()!=8
+                        || acknowledgment.readInt()!=MAGIC || acknowledgment.readInt()!=1
+                        || fenced || !storage.current() || !witness.isBinderAlive())
                     throw new IOException("Process witness refused");
             } finally { proof.recycle(); acknowledgment.recycle(); }
+            job=proposed; parent=witness; parentPid=caller; parentStartTicks=storage.birth.ticks();
+            parentComponent=storage.endpoint; parentEpoch=storage.birth.incarnation(); ownBirth=birth;
+            identified=true;
             reply.writeInt(MAGIC); reply.writeInt(1); reply.writeInt(10); return true;
         }
+
+        private boolean parentCurrent() {
+            return identified && parent.isBinderAlive() && parentComponent.isBinderAlive();
+        }
+
+        /** The main route owner calls the exact already-bound component, never an address from the request. */
+        private boolean routeIdentity(Parcel data,Parcel reply,int flags) {
+            try {
+                if(fenced || !parentCurrent() || !prepared || !routeMetadataReserved)return false;
+                final var challenge=OwnedServiceIdentity.request(data,reply,flags);
+                if(data.dataAvail()!=0 || !job.same(challenge.job()) || !routeProofAttempted.compareAndSet(false,true))return false;
+                final var birth=OwnedServiceIdentity.self(context,OwnedServiceIdentity.Role.TRANSFER,job.boot,incarnation);
+                if(fenced || !parentCurrent() || !ownBirth.equals(birth))return false;
+                OwnedServiceIdentity.reply(reply,challenge,birth);
+                return true;
+            } catch(IOException | RuntimeException | LinkageError rejected) { return false; }
+        }
+
         private boolean prepare(IBinder endpoint,IBinder token,long high,long low,long storagePid,
                 SharingServerConfig servers,String name,int route,IBinder routeEndpoint,IBinder routeOwner) {
             try {
-                if(fenced || storagePid!=parentPid || endpoint==null || token==null) throw new IOException("Source endpoint refused");
+                if(fenced || !parentCurrent() || storagePid!=parentPid || endpoint==null || token==null
+                        || high!=parentEpoch.getMostSignificantBits() || low!=parentEpoch.getLeastSignificantBits())
+                    throw new IOException("Source endpoint refused");
                 final var connection=OwnedSourceAdapter.Connection.leased(endpoint,token,high,low,storagePid,working);
                 final var capturedRoute=route==1?new OwnedReceiveRouteLease.Remote(routeEndpoint,routeOwner,job,incarnation,servers,this::fence):null;
                 incomingRoute=capturedRoute;
@@ -445,7 +476,7 @@ public final class OwnedTransferService extends Service {
                 // Actual generated factory, with system-only local trust. No default Client or replacement cryptography.
                 client=Deliverycore.newPlatformClient(servers.mailboxUrl(),servers.fileRelay().host(),servers.fileRelay().port(),
                         route,capturedRoute==null?"":capturedRoute.proxyIP,capturedRoute==null?0:capturedRoute.proxyPort,job.generation,generation->
-                        !fenced && generation==job.generation && parent.isBinderAlive() && endpoint.isBinderAlive()
+                        !fenced && generation==job.generation && parentCurrent() && endpoint.isBinderAlive()
                                 && (capturedRoute==null || capturedRoute.current(generation))?1:0,trust);
                 if(client==null || client.routeGeneration()!=job.generation) throw new IOException("Native policy refused");
                 nativeWorkspaceOwner=client.claimPlatformWorkspace(job.job.toString(),job.worker,job.operation,job.generation,
@@ -469,7 +500,7 @@ public final class OwnedTransferService extends Service {
                 long storagePid,long storageTicks,long storageUid,long transferPid,long transferTicks,long transferUid,
                 int routeMode,IBinder routeLease,IBinder routeOwner) {
             try {
-                if(fenced || !job.incoming || parent==null || !parent.isBinderAlive())
+                if(fenced || !job.incoming || !parentCurrent())
                     throw new IOException("Incoming owner refused");
                 final OwnedReceiveRouteLease.Remote capturedRoute;
                 if(routeMode==1) {
@@ -482,7 +513,7 @@ public final class OwnedTransferService extends Service {
                 trust=new PlatformSystemChainValidator(context,servers.mailbox().host());trust.admit(job.generation);
                 client=Deliverycore.newPlatformClient(servers.mailboxUrl(),servers.fileRelay().host(),servers.fileRelay().port(),
                         routeMode,capturedRoute==null?"":capturedRoute.proxyIP,capturedRoute==null?0:capturedRoute.proxyPort,
-                        job.generation,generation->!fenced && OwnedLiveDeadline.current(liveAbsolute,android.os.SystemClock.elapsedRealtime()) && generation==job.generation && parent.isBinderAlive()
+                        job.generation,generation->!fenced && OwnedLiveDeadline.current(liveAbsolute,android.os.SystemClock.elapsedRealtime()) && generation==job.generation && parentCurrent()
                                 && (capturedRoute==null || capturedRoute.current(generation))?1:0,trust);
                 if(client==null || client.routeGeneration()!=job.generation)throw new IOException("Incoming native policy refused");
                 nativeWorkspaceOwner=client.claimPlatformReceiveWorkspace(job.job.toString(),job.worker,
@@ -503,8 +534,8 @@ public final class OwnedTransferService extends Service {
                 proof.writeInt(MAGIC); job.write(proof);
                 proof.writeLong(incarnation.getMostSignificantBits()); proof.writeLong(incarnation.getLeastSignificantBits());
                 proof.writeLong(nativeWorkspaceOwner);
-                if(fenced || !parent.transact(WORKSPACE,proof,reply,0) || reply.hasFileDescriptors()
-                        || reply.dataSize()!=8 || reply.readInt()!=MAGIC || reply.readInt()!=1 || fenced)
+                if(fenced || !parentCurrent() || !parent.transact(WORKSPACE,proof,reply,0) || reply.hasFileDescriptors()
+                        || reply.dataSize()!=8 || reply.readInt()!=MAGIC || reply.readInt()!=1 || fenced || !parentCurrent())
                     throw new IOException("Native workspace witness refused");
             } catch(RemoteException failed) { throw new IOException("Native workspace witness failed",failed); }
             finally { proof.recycle();reply.recycle(); }

@@ -132,6 +132,7 @@ public abstract class WebViewExportActivity  extends TorActivity {
         boolean submitted;
         volatile boolean completed;
         volatile boolean importFailed;
+        volatile boolean retentionUnavailable;
         Runnable timeout; // Main-only; removed on every UI terminal transition.
         ArchiveJob(boolean exporting, WebViewExportActivity target) {
             this.exporting = exporting; this.target = new WeakReference<>(target); generation = target.captureGeneration;
@@ -558,8 +559,15 @@ public abstract class WebViewExportActivity  extends TorActivity {
                         () -> resolver.openOutputStream(job.destination, "wt"), ArchiveDocument.INPUT_LIMIT);
                 // Provider streams are actually closed before releasing this original lease.
                 reader.close(); reader = null; job.operation.check();
-                if ("file".equalsIgnoreCase(job.destination.getScheme())) job.savedPath = job.destination.getPath();
-                else job.savedPath = job.owners.publishRetained(job.exported).getAbsolutePath();
+                if ("file".equalsIgnoreCase(job.destination.getScheme())) {
+                    job.savedPath = job.destination.getPath();
+                } else {
+                    try {
+                        job.savedPath = job.owners.publishRetained(job.exported).getAbsolutePath();
+                    } catch (IOException | RuntimeException retentionFailure) {
+                        job.retentionUnavailable = true;
+                    }
+                }
             } catch (Exception failure) { job.importFailed = true; }
             finally {
                 if (reader != null) reader.close();
@@ -578,8 +586,13 @@ public abstract class WebViewExportActivity  extends TorActivity {
             if (!activity.archiveForeground) return; // Resume observes completion; never repeats the copy.
             if (!isSafeContext(activity.context)) { activity.cancelArchiveJob(job); return; }
             activity.archiveJob = null;
-            activity.createResultDialog(activity.getString(job.importFailed ? R.string.archive_export_fail : R.string.processing_mht_ok,
-                    job.savedPath), job.importFailed ? null : job.savedPath, !job.importFailed);
+            if (job.importFailed) {
+                activity.createResultDialog(activity.getString(R.string.archive_export_fail), null, false);
+            } else if (job.retentionUnavailable) {
+                activity.createResultDialog(activity.getString(R.string.archive_saved_without_private_copy), null, true);
+            } else {
+                activity.createResultDialog(activity.getString(R.string.processing_mht_ok, job.savedPath), job.savedPath, true);
+            }
         }
     }
 

@@ -3,6 +3,7 @@ package crypto.crab.app.purl.ui;
 import android.app.Application;
 import android.os.Looper;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.TextView;
 import androidx.test.core.app.ApplicationProvider;
 import android.widget.RadioGroup;
@@ -25,6 +26,7 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 36, application = Application.class)
 public final class AppearanceSettingsHostTest {
+    private static final String HOME_DRAFT = "https://example.invalid/?utm_source=appearance";
     private Application application;
     @Before public void setup() {
         RuntimeEnvironment.setQualifiers("en-w411dp-h891dp-port-notnight-xhdpi");
@@ -90,6 +92,81 @@ public final class AppearanceSettingsHostTest {
             owner.pause().stop().destroy();
             assertTrue(blocker.delete()); assertTrue(pending.delete());
         }
+    }
+
+    @Test public void idleSaveRelaunchesHomeAndSettingsWithTheNewTheme() throws Exception {
+        final var home = Robolectric.buildActivity(MainActivity.class).setup();
+        final var oldHome = home.get();
+        final int route = prepareHome(oldHome);
+        home.windowFocusChanged(false).pause().stop();
+        final var settings = Robolectric.buildActivity(SettingsActivity.class).setup().windowFocusChanged(true);
+        final var oldSettings = settings.get();
+        try {
+            oldSettings.findViewById(R.id.settings_appearance_open).performClick();
+            assertTrue(oldSettings.findViewById(R.id.skin_zorro).isShown());
+            oldSettings.findViewById(R.id.skin_zorro).performClick();
+            final var desired = Appearance.defaults().select(Appearance.Skin.ZORRO);
+            final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (settings.get() == oldSettings && System.nanoTime() < deadline) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                Thread.sleep(5);
+            }
+            assertNotSame(oldHome, home.get());
+            assertNotSame(oldSettings, settings.get());
+            assertEquals(desired.effective(false), home.get().presentation());
+            assertEquals(desired.effective(false), settings.get().presentation());
+            assertTrue(settings.get().findViewById(R.id.skin_zorro).isShown());
+            assertEquals(R.id.skin_zorro, ((RadioGroup) settings.get().findViewById(R.id.appearance_skin)).getCheckedRadioButtonId());
+            assertEquals(HOME_DRAFT, ((EditText) home.get().findViewById(R.id.home_field)).getText().toString());
+            assertEquals(route, ((RadioGroup) home.get().findViewById(R.id.home_route_choices)).getCheckedRadioButtonId());
+            settings.get().findViewById(R.id.back_arrow).performClick();
+            assertTrue(settings.get().findViewById(R.id.settings_appearance_open).isShown());
+            settings.get().findViewById(R.id.back_arrow).performClick();
+            assertTrue(settings.get().isFinishing());
+            assertEquals(desired, SharedPreferencesUtils.getAppearance(application));
+        } finally {
+            settings.pause().stop().destroy();
+            home.destroy();
+        }
+    }
+
+    @Test public void rapidSecondBackWaitsForTheReplacementHome() {
+        final var home = Robolectric.buildActivity(MainActivity.class).setup();
+        final var oldHome = home.get();
+        final int route = prepareHome(oldHome);
+        home.windowFocusChanged(false).pause().stop();
+        final var settings = Robolectric.buildActivity(SettingsActivity.class).setup().windowFocusChanged(true);
+        final var oldSettings = settings.get();
+        try {
+            oldSettings.findViewById(R.id.settings_appearance_open).performClick();
+            final var desired = Appearance.defaults().select(Appearance.Skin.ZORRO);
+            assertTrue(SharedPreferencesUtils.updateAppearance(application, current -> desired));
+            final var save = AppearanceActivity.beginAppearanceSave(oldSettings);
+            assertNotNull(save);
+            save.complete(desired);
+            oldSettings.findViewById(R.id.back_arrow).performClick();
+            oldSettings.findViewById(R.id.back_arrow).performClick();
+            assertFalse(oldSettings.isFinishing());
+            assertSame(oldHome, home.get());
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertTrue(oldSettings.isFinishing());
+            assertNotSame(oldHome, home.get());
+            assertEquals(desired.effective(false), home.get().presentation());
+            assertEquals(HOME_DRAFT, ((EditText) home.get().findViewById(R.id.home_field)).getText().toString());
+            assertEquals(route, ((RadioGroup) home.get().findViewById(R.id.home_route_choices)).getCheckedRadioButtonId());
+        } finally {
+            settings.pause().stop().destroy();
+            home.destroy();
+        }
+    }
+
+    private int prepareHome(MainActivity home) {
+        ((EditText) home.findViewById(R.id.home_field)).setText(HOME_DRAFT);
+        final int route = SharedPreferencesUtils.isAppUseTor(application) ? R.id.visit_route_direct : R.id.visit_route_tor;
+        home.findViewById(R.id.home_route_toggle).performClick();
+        home.findViewById(route).performClick();
+        assertEquals(route, ((RadioGroup) home.findViewById(R.id.home_route_choices)).getCheckedRadioButtonId());
+        return route;
     }
 
     private void choose(SettingsActivity settings, int control, Appearance expected) throws Exception {

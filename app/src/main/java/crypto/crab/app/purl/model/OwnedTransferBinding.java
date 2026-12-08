@@ -14,20 +14,24 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import crypto.crab.app.purl.live.OwnedTransferService;
+import crypto.crab.app.purl.live.OwnedServiceIdentity;
 
 /** One exact private component/job binding retained by trusted Files, including ambiguous failure. */
 final class OwnedTransferBinding implements ServiceConnection {
     private final Context context;
     private final OwnedTransferService.Job job;
+    private final OwnedServiceIdentity.Challenge challenge;
     private final CountDownLatch connected=new CountDownLatch(1);
-    private IBinder endpoint;
+    private volatile IBinder endpoint;
     private volatile boolean dead;
     private boolean attempted, bound;
     private boolean routeMetadataAttempted;
     private volatile boolean routeMetadataAdmitted;
     private volatile OwnedContentStore.WorkerIdentity identity;
     private final Binder witness;
-    private volatile crypto.crab.app.purl.live.OwnedProcessObserver workspaceObserver;
+    private int parentProofCaller;
+    private UUID parentEpoch;
+    private java.util.function.BooleanSupplier parentCurrent;
     private final OwnedTransferWorkspaceGate workspace=new OwnedTransferWorkspaceGate();
     OwnedTransferBinding(Context context,OwnedContentJournal.Worker pending) throws IOException {
         if(pending==null || (pending.kind!=OwnedContentJournal.WorkerKind.TRANSFER
@@ -42,15 +46,18 @@ final class OwnedTransferBinding implements ServiceConnection {
                 ?OwnedTransferService.Job.incoming(pending.job,pending.boot,pending.id,pending.operation,pending.generation)
                 :new OwnedTransferService.Job(pending.job,pending.boot,pending.id,pending.operation,pending.generation,
                     pending.source,pending.length,pending.digest());
+        challenge=OwnedServiceIdentity.Challenge.fresh(job);
         witness=new Binder() {
             @Override protected boolean onTransact(int code,Parcel data,Parcel reply,int flags) {
                 if((code!=identifyCode() && code!=OwnedTransferService.WORKSPACE) || reply==null || !synchronous(flags)
                         || Binder.getCallingUid()!=Process.myUid() || data.hasFileDescriptors()
-                        || data.dataSize()!=(code==identifyCode()?128:136)) return false;
+                        || data.dataSize()!=(code==identifyCode()
+                            ?4+OwnedServiceIdentity.CHALLENGE_BYTES+OwnedServiceIdentity.BIRTH_BYTES+16:136)) return false;
                 final int actualPid=Binder.getCallingPid();
                 try {
-                    if(code==OwnedTransferService.WORKSPACE) workspace.enterWitness(); // Bound once before any metadata/proc producer.
+                    if(code==OwnedTransferService.WORKSPACE) workspace.enterWitness(); // Bound once before any metadata producer.
                     if(data.readInt()!=OwnedTransferService.MAGIC) return false;
+                    if(code==identifyCode()) return identifyWorker(data,reply,actualPid,Binder.getCallingUid());
                     // Job frame is checked byte-exactly without accepting caller-selected observations.
                     final var expected=Parcel.obtain();
                     try {
@@ -61,33 +68,53 @@ final class OwnedTransferBinding implements ServiceConnection {
                     } finally { expected.recycle(); }
                     final var incarnation=new UUID(data.readLong(),data.readLong());
                     if(incarnation.version()!=4 || incarnation.variant()!=2) return false;
-                    final long nativeOwner=code==OwnedTransferService.WORKSPACE?data.readLong():0;
-                    if(data.dataAvail()!=0) return false;
-                    final long[] observed;
-                    if(code==OwnedTransferService.WORKSPACE) {
-                        final var original=identity;
-                        if(original==null || original.pid!=actualPid || !original.incarnation.equals(incarnation)) return false;
-                        workspaceObserver=crypto.crab.app.purl.live.OwnedProcessObserver.forRole(context.getPackageName(),
-                                actualPid,Process.myUid(),":live_transfer",job.boot,original.startTicks);
-                        observed=new long[]{actualPid,workspaceObserver.observe()};
-                    } else observed=OwnedTransferService.observeProcess(context,actualPid,":live_transfer",job.boot);
+                    final long nativeOwner=data.readLong();
+                    if(data.dataAvail()!=0 || !workerResponding()) return false;
                     synchronized(OwnedTransferBinding.this) {
-                        if(dead) return false;
-                        if(code==identifyCode()) {
-                            if(identity!=null) return false;
-                            identity=new OwnedContentStore.WorkerIdentity(job.job,job.boot,incarnation,job.operation,job.generation,
-                                    observed[0],observed[1]);
-                        } else {
-                            if(identity==null || identity.pid!=actualPid || identity.startTicks!=observed[1]
-                                    || !identity.incarnation.equals(incarnation)) return false;
-                            workspace.confirm(nativeOwner);
-                        }
+                        if(!workerCurrent(actualPid) || !identity.incarnation.equals(incarnation)) return false;
+                        workspace.confirm(nativeOwner);
                     }
                     reply.writeInt(OwnedTransferService.MAGIC); reply.writeInt(1); return true;
                 } catch(IOException | RuntimeException failed) { dead=true; return false; }
             }
         };
     }
+
+    /** Called directly by the original storage service Binder, while its owner is in IDENTIFY. */
+    synchronized boolean claimParentProof(OwnedServiceIdentity.Challenge proposed, IBinder proposedWitness,
+            int callerPid, UUID epoch, java.util.function.BooleanSupplier current) {
+        if(!attempted || dead || identity!=null || parentProofCaller!=0 || endpoint==null || !endpoint.isBinderAlive()
+                || proposedWitness!=witness || callerPid<=0 || callerPid==Process.myPid() || !challenge.matches(proposed)
+                || !current.getAsBoolean())
+            return false;
+        parentProofCaller=callerPid;
+        parentEpoch=epoch;
+        parentCurrent=current;
+        return true;
+    }
+
+    private synchronized boolean identifyWorker(Parcel data,Parcel reply,int callerPid,int callerUid) throws IOException {
+        final var proposed=OwnedServiceIdentity.Challenge.read(data);
+        final var birth=OwnedServiceIdentity.Birth.read(data);
+        final var epoch=OwnedServiceIdentity.readUuid(data);
+        if(dead || endpoint==null || !endpoint.isBinderAlive() || identity!=null || parentProofCaller!=callerPid
+                || !epoch.equals(parentEpoch) || !challenge.matches(proposed) || !birth.matchesCaller(callerPid,callerUid,job.boot)
+                || data.dataAvail()!=0 || parentCurrent==null || !parentCurrent.getAsBoolean()) return false;
+        identity=new OwnedContentStore.WorkerIdentity(job.job,job.boot,birth.incarnation(),job.operation,job.generation,
+                birth.pid(),birth.ticks());
+        reply.writeInt(OwnedTransferService.MAGIC); reply.writeInt(1); return true;
+    }
+
+    private boolean workerCurrent(int callerPid) {
+        return !dead && identity!=null && identity.pid==callerPid && endpoint!=null && endpoint.isBinderAlive();
+    }
+
+    /** A fresh kernel-mediated ping to the original component, with no monitor held across IPC. */
+    boolean workerResponding() {
+        final var exact=endpoint;
+        return !dead && exact!=null && exact.pingBinder() && !dead;
+    }
+
     OwnedContentStore.WorkerIdentity authenticate() throws IOException {
         synchronized(this) { if(attempted) throw new IOException("Transfer bind already attempted"); attempted=true; }
         try {
@@ -95,28 +122,29 @@ final class OwnedTransferBinding implements ServiceConnection {
             if(!bound || !connected.await(30,TimeUnit.SECONDS)) throw new IOException("Transfer bind unavailable");
             final var data=Parcel.obtain(); final var reply=Parcel.obtain();
             try {
-                data.writeInt(OwnedTransferService.MAGIC); job.write(data); data.writeStrongBinder(witness);
+                data.writeInt(OwnedTransferService.MAGIC); challenge.write(data); data.writeStrongBinder(witness);
                 if(dead || endpoint==null || !endpoint.transact(identifyCode(),data,reply,0)
                         || reply.hasFileDescriptors() || reply.dataSize()!=12 || reply.readInt()!=OwnedTransferService.MAGIC
                         || reply.readInt()!=1 || reply.readInt()!=10) throw new IOException("Transfer handshake refused");
             } finally { data.recycle(); reply.recycle(); }
             synchronized(this) {
-                if(dead || identity==null || identity.pid==Process.myPid()) throw new IOException("Transfer identity unavailable");
+                if(identity==null || !workerCurrent((int)identity.pid) || parentCurrent==null || !parentCurrent.getAsBoolean())
+                    throw new IOException("Transfer identity unavailable");
                 return identity;
             }
         } catch(Exception | LinkageError failed) { dead=true; requestRetirement(); throw new IOException("Transfer authentication failed"); }
     }
     synchronized boolean matches(OwnedContentJournal.Worker exact) {
-        return !dead && identity!=null && exact!=null && exact.kind==(job.incoming?OwnedContentJournal.WorkerKind.INBOUND:OwnedContentJournal.WorkerKind.TRANSFER)
+        return exact!=null && workerCurrent((int)exact.pid) && exact.kind==(job.incoming?OwnedContentJournal.WorkerKind.INBOUND:OwnedContentJournal.WorkerKind.TRANSFER)
                 && exact.phase==OwnedContentJournal.WorkerPhase.REGISTERED && !exact.cancelled
                 && (!job.incoming || exact.inboundStage==OwnedContentJournal.InboundStage.CONTROL && exact.output==0)
                 && job.job.equals(exact.job) && job.boot.equals(exact.boot) && job.operation==exact.operation
                 && job.generation==exact.generation && job.worker==exact.id && job.source==exact.source
-                && job.length==exact.length && java.security.MessageDigest.isEqual(job.digest,exact.digest())
+                && job.length==exact.length && job.matchesDigest(exact.digest())
                 && identity.incarnation.equals(exact.incarnation) && identity.pid==exact.pid && identity.startTicks==exact.startTicks;
     }
     synchronized boolean incomingStorageCurrent(OwnedContentStore store,OwnedContentLedger.WorkerToken token) {
-        if(!job.incoming || dead || identity==null || !workspace.current())return false;
+        if(!job.incoming || identity==null || !workerCurrent((int)identity.pid) || !workspace.current())return false;
         final var exact=store.currentInboundWorker(token); // Journal-issued only; no caller stage/digest/length assertion.
         return exact.kind==OwnedContentJournal.WorkerKind.INBOUND && exact.source==0
                 && exact.inboundStage!=OwnedContentJournal.InboundStage.NONE
@@ -125,12 +153,20 @@ final class OwnedTransferBinding implements ServiceConnection {
                 && job.generation==exact.generation && job.worker==exact.id
                 && identity.incarnation.equals(exact.incarnation) && identity.pid==exact.pid && identity.startTicks==exact.startTicks;
     }
-    synchronized boolean incomingCaller(int pid) {return job.incoming && !dead && identity!=null && identity.pid==pid;}
+    synchronized boolean incomingCaller(int pid) {return job.incoming && workerCurrent(pid);}
     synchronized boolean workspaceConfirmed(OwnedContentJournal.Worker exact) {
         return matches(exact) && workspace.current();
     }
     synchronized boolean workspaceSourceAllowed(OwnedContentJournal.Worker exact,boolean terminalClose) {
         return !job.incoming && matches(exact) && workspace.sourceAllowed(terminalClose);
+    }
+
+    synchronized boolean sourceCaller(OwnedContentJournal.Worker exact,int callerPid,int callerUid) {
+        return exact!=null && exact.pid==callerPid && callerUid==Process.myUid() && workspaceSourceAllowed(exact,true);
+    }
+
+    synchronized boolean sourceReplyCurrent(int callerPid,boolean terminalClose) {
+        return workerCurrent(callerPid) && workspace.sourceAllowed(terminalClose);
     }
     /** Dispatch acknowledgment only; not successful native factory/reader/transport or release. */
     void prepare(IBinder source,IBinder token,long high,long low,long storagePid,
@@ -234,7 +270,7 @@ final class OwnedTransferBinding implements ServiceConnection {
         out.writeBoolean(job.incoming);
         for(final var id:new UUID[]{job.job,job.boot,actual.incarnation}){out.writeLong(id.getMostSignificantBits());out.writeLong(id.getLeastSignificantBits());}
         for(final long n:new long[]{job.worker,job.operation,job.generation,job.source,job.length})out.writeLong(n);
-        out.write(job.digest);
+        out.write(job.digest());
     }
     record LiveFacts(boolean prepared,boolean fenced,int outcome,boolean retired,long progress,long total,String code,String name,long deadline,boolean canStop) { }
     LiveFacts live(int command,String code) throws IOException {return live(command,code,0);}
@@ -274,7 +310,6 @@ final class OwnedTransferBinding implements ServiceConnection {
     /** Fence new work, retaining the original binding for exact terminal Source_CANCEL/OBSERVE. */
     void requestNativeCancellation() {
         workspace.fence();
-        final var originalObserver=workspaceObserver; if(originalObserver!=null) originalObserver.cancel();
         final var remote=endpoint;
         if(remote!=null) {
             final var data=Parcel.obtain(); final var reply=Parcel.obtain();

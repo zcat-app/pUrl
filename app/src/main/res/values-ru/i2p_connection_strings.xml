@@ -1,5 +1,6 @@
 <resources>
     <string name="i2p_connection_options">Параметры</string>
+    <string name="i2p_visit_naming_setup_required">Локальный список адресов I2P не найден. В меню «%1$s» откройте «%2$s». Нажмите «%3$s», чтобы создать пустой список для полных адресов .b32.i2p. Для читаемого имени добавьте и примите доверенное сопоставление.</string>
     <string name="i2p_connection_checks">Проверка маршрута</string>
     <string name="i2p_connection_privacy">Конфиденциальность I2P</string>
     <string name="i2p_connection_unchecked">Проверок ещё не было</string>

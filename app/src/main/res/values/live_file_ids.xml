@@ -3,4 +3,7 @@
     <item name="live_file_only" type="id"/>
     <item name="live_limit" type="id"/>
     <item name="live_limit_value" type="id"/>
+    <item name="live_limit_feedback" type="id"/>
+    <item name="sharing_file_limit" type="id"/>
+    <item name="sharing_file_limit_value" type="id"/>
 </resources>

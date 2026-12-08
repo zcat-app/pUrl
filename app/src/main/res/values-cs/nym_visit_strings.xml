@@ -49,4 +49,16 @@
     <string name="nym_script_help_state">JavaScript je vypnutý. Doporučujeme ho nechat vypnutý.</string>
     <string name="nym_script_help_action">Pokud ho web potřebuje, použijte v prohlížeči tlačítko „%1$s“.</string>
     <string name="nym_script_help_details">Web může pomocí JavaScriptu otevřít nabídku nebo zkontrolovat formulář před odesláním.\n\nŠkodlivý web může pomocí JavaScriptu sbírat údaje o vašem zařízení a poznat vás při dalších návštěvách.\n\nKdyž je JavaScript zapnutý, pURL může zobrazit data odeslaná v podporovaných požadavcích.\n\nU některých požadavků může Android použít přihlašovací údaje z odkazu bez dalšího dotazu.\n\nVolba platí jen pro tento prohlížeč. Skripty mohou běžet na další stránce, kterou načtete přes Nym. Videohovory využívající WebRTC tu nemusí fungovat.</string>
+    <string name="nym_start_title">Návštěva přes Nym</string>
+    <string name="nym_start_nodes">Vstupní a výstupní uzel</string>
+    <string name="nym_start_network">Nym běží, když je prohlížeč v popředí a má ověřené připojení bez měření dat.</string>
+    <string name="nym_start_idle">Nym může přenášet data i v nečinnosti.</string>
+    <string name="nym_start_dns">Překlad názvů (DNS)</string>
+    <string name="nym_start_managed_lookup">Při otevírání stránky posílá pURL dotazy DNS přes Nym na %1$s.</string>
+    <string name="nym_start_resolver_visibility">Resolver vidí názvy cílových webů. pURL kontroluje vrácené adresy a důvěřuje veřejnému výstupnímu uzlu, že se připojí ke zvolené adrese.</string>
+    <string name="nym_start_requester_resolves">Vybraný veřejný výstupní uzel Nym překládá názvy cílových serverů při otevírání stránky.</string>
+    <string name="nym_start_privacy">Limity soukromí</string>
+    <string name="nym_start_dns_hints">Při testování prototypu používaly DNS nápovědy prohlížeče systémový resolver.</string>
+    <string name="nym_start_system_routes">Směrování služby Bezpečné prohlížení a dalšího systémového provozu zatím nebylo ověřeno.</string>
+    <string name="nym_start_local_interface">Jiná aplikace může místní rozhraní Nym použít záměrně.</string>
 </resources>

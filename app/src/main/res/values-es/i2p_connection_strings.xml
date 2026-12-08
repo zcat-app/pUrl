@@ -1,5 +1,6 @@
 <resources>
     <string name="i2p_connection_options">Opciones</string>
+    <string name="i2p_visit_naming_setup_required">No se encontró una lista local de direcciones I2P. Abre «%2$s» en «%1$s». Elige «%3$s» para crear una lista vacía para direcciones .b32.i2p completas. Para usar un nombre legible, añade y acepta su registro de confianza.</string>
     <string name="i2p_connection_checks">Comprobación de ruta</string>
     <string name="i2p_connection_privacy">Privacidad de I2P</string>
     <string name="i2p_connection_unchecked">Aún sin comprobaciones</string>

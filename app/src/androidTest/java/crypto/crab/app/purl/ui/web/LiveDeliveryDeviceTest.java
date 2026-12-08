@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.live.LiveFileSettings;
 import crypto.crab.app.purl.model.OwnedLibraryClient;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
 import org.json.JSONObject;
@@ -629,21 +630,45 @@ public final class LiveDeliveryDeviceTest {
             tap(screen,R.id.library_delete);state(screen,PrivateLibrarySession.State.LIBRARY);
         }finally{try{exportProvider("release");exportProvider("reset");}finally{ordinaryProvider("revoke-live-export");}}
     }
+    private void receiveAcrossExternalFileLimitChange(ActivityScenario<PrivateLibraryActivity> screen)throws Exception {
+        final var originalOwner=read(screen,s->s);
+        setFileLimit(screen,1);
+        final int aboveOriginalLimit=1024*1024+1;
+        tap(screen,R.id.live_receive);if(!read(screen,s->s.liveFileOnly))tap(screen,R.id.live_file_only);route(screen,false);
+        final String refusedNonce=peer("send","opaque",aboveOriginalLimit,"");final String refusedCode=response(refusedNonce,"code").getString("code");
+        BoundedActivityAction.onActivity(screen,a->((EditText)find(a.findViewById(R.id.library_rows),R.id.live_code)).setText(refusedCode));start(screen);
+        await(()->read(screen,s->!s.liveOffer.isEmpty() || !s.liveRunning),90000,"Offer above captured local limit");
+        assertEquals(aboveOriginalLimit,(long)read(screen,s->s.liveTotal));
+        LiveFileSettings.save(context,2);
+        assertEquals("The already-started connection retains its 1 MiB offer limit",
+                1024L*1024,(long)read(screen,PrivateLibrarySession::receiveMaximum));
+        onView(withId(R.id.live_accept)).check(androidx.test.espresso.assertion.ViewAssertions.matches(org.hamcrest.Matchers.not(androidx.test.espresso.matcher.ViewMatchers.isEnabled())));
+        BoundedActivityAction.onActivity(screen,a->session(a).decideLive(2));assertFalse(read(screen,s->s.liveOffer.isEmpty()));assertEquals(PrivateLibrarySession.Notice.LIMIT,read(screen,s->s.notice));
+        tap(screen,R.id.live_decline);await(()->read(screen,s->!s.liveRunning && !s.busy),60000,"Over-limit offer declined without payload admission");
+        final var refused=response(refusedNonce,"done");assertFalse(refused.getBoolean("ack"));assertPeerRetired(refused);assertNull(read(screen,s->s.item));
+        tap(screen,R.id.live_back);state(screen,PrivateLibrarySession.State.LIBRARY);
+
+        // A new connection on the same Library owner admits the exact size it just refused.
+        assertEquals(2,LiveFileSettings.read(context));
+        receive(screen,"opaque",aboveOriginalLimit,false,true,true);
+        assertSame(originalOwner,read(screen,s->s));
+        assertEquals(2,(int)read(screen,s->s.liveLimitMiB));
+    }
+    @Test public void activeReceiveRetainsLimitAndNextReceiveUsesExternalChange()throws Exception {
+        final String nonce=InstrumentationRegistry.getArguments().getString("purlLiveNonce","");
+        assertTrue("Owned synthetic peer required",nonce.matches("[a-f0-9]{32}"));
+        assertEquals("ranchu",android.os.Build.HARDWARE);
+        try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
+            receiveAcrossExternalFileLimitChange(screen);
+        }
+    }
     @GeneralFileLiveCase
     @Test public void generalFileReceiveAndMaximumExportPreserveEveryByteWithoutPreview()throws Exception {
         ordinaryProvider("grant-live-export");exportProvider("reset");
         try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
-            setFileLimit(screen,64);setFileLimit(screen,1);
-            tap(screen,R.id.live_receive);if(!read(screen,s->s.liveFileOnly))tap(screen,R.id.live_file_only);route(screen,false);
-            final String refusedNonce=peer("send","opaque",1024*1024+1,"");final String refusedCode=response(refusedNonce,"code").getString("code");
-            BoundedActivityAction.onActivity(screen,a->((EditText)find(a.findViewById(R.id.library_rows),R.id.live_code)).setText(refusedCode));start(screen);
-            await(()->read(screen,s->!s.liveOffer.isEmpty() || !s.liveRunning),90000,"Offer above captured local limit");
-            assertEquals(1024*1024+1,(long)read(screen,s->s.liveTotal));
-            onView(withId(R.id.live_accept)).check(androidx.test.espresso.assertion.ViewAssertions.matches(org.hamcrest.Matchers.not(androidx.test.espresso.matcher.ViewMatchers.isEnabled())));
-            BoundedActivityAction.onActivity(screen,a->session(a).decideLive(2));assertFalse(read(screen,s->s.liveOffer.isEmpty()));assertEquals(PrivateLibrarySession.Notice.LIMIT,read(screen,s->s.notice));
-            tap(screen,R.id.live_decline);await(()->read(screen,s->!s.liveRunning && !s.busy),60000,"Over-limit offer declined without payload admission");
-            final var refused=response(refusedNonce,"done");assertFalse(refused.getBoolean("ack"));assertPeerRetired(refused);assertNull(read(screen,s->s.item));
-            tap(screen,R.id.live_back);state(screen,PrivateLibrarySession.State.LIBRARY);setFileLimit(screen,128);
+            setFileLimit(screen,64);
+            receiveAcrossExternalFileLimitChange(screen);
+            setFileLimit(screen,128);
             for(String kind:new String[]{"opaque","malformed","post"}) {
                 receive(screen,kind,kind.equals("opaque")?0:32769,false,false,true);
                 assertNull(read(screen,s->s.review));assertFalse(read(screen,s->s.kept));
@@ -668,6 +693,71 @@ public final class LiveDeliveryDeviceTest {
                 new android.app.Instrumentation.ActivityResult(Activity.RESULT_OK,new Intent().setData(ArchiveTransferProvider.uri(path)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)),true);
             try{tap(screen,R.id.library_send_kept);onView(withId(android.R.id.button1)).perform(click());assertEquals(1,monitor.getHits());}
             finally{instrumentation.removeMonitor(monitor);}
+    }
+    @Test public void externalFileLimitAppliesToNextPreparationAndRejectsAnOpenSendReview()throws Exception {
+        final var arguments=InstrumentationRegistry.getArguments();
+        assertEquals("Owned disposable guest only","true",arguments.getString("purlP071LimitOffline"));
+        assertEquals("ranchu",android.os.Build.HARDWARE);
+        assertEquals("x86_64",android.os.Build.SUPPORTED_ABIS[0]);
+        assertNull(context.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork());
+        final var limitFile=context.getFilesDir().toPath().resolve("live-file-limit-v1");
+        assertTrue("Start with a fresh disposable file limit",Files.notExists(limitFile));
+
+        try{
+            LiveFileSettings.save(context,2);
+            try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+                final var owner=read(screen,s->s);
+                LiveFileSettings.save(context,1);
+                chooseFile(screen,"generic-limit-edge");
+                state(screen,PrivateLibrarySession.State.LIBRARY);
+                assertSame(owner,read(screen,s->s));
+                assertEquals(1,(int)read(screen,s->s.fileLimitNoticeMiB));
+                assertEquals(PrivateLibrarySession.Notice.FILE_LIMIT,read(screen,s->s.notice));
+                assertNull(read(screen,s->s.item));
+
+                ordinaryProvider("reset");
+                Files.writeString(limitFile,"invalid\n");
+                chooseFile(screen,"generic-limit-edge");
+                state(screen,PrivateLibrarySession.State.LIBRARY);
+                assertEquals(PrivateLibrarySession.Notice.STORAGE,read(screen,s->s.notice));
+                assertFalse(read(screen,s->s.liveLimitAvailable));
+                assertNull(read(screen,s->s.item));
+                assertEquals(0,ordinaryProvider("status").getInt("queried"));
+                assertEquals(0,ordinaryProvider("status").getInt("opened"));
+
+                LiveFileSettings.save(context,2);
+                chooseFile(screen,"generic-limit-edge");
+                state(screen,PrivateLibrarySession.State.LIVE);
+                final var reviewed=read(screen,s->s.item);
+                assertEquals(1024L*1024+1,reviewed.length());
+                route(screen,false);
+                tap(screen,R.id.live_consent);
+                tap(screen,R.id.live_start);
+                LiveFileSettings.save(context,1);
+                onView(withId(android.R.id.button1)).perform(click());
+
+                state(screen,PrivateLibrarySession.State.LIVE);
+                assertSame(owner,read(screen,s->s));
+                assertSame(reviewed,read(screen,s->s.item));
+                assertArrayEquals(reviewed.digest(),read(screen,s->s.item.digest()));
+                assertEquals(1,(int)read(screen,s->s.liveLimitMiB));
+                assertEquals(PrivateLibrarySession.Notice.FILE_LIMIT,read(screen,s->s.notice));
+                assertFalse(read(screen,s->s.liveRunning || s.liveDone || s.liveConsent));
+                assertTrue(read(screen,s->s.liveCode.isEmpty()));
+
+                final var pendingWrite=limitFile.resolveSibling("live-file-limit-v1.new");
+                Files.createDirectory(pendingWrite);
+                try{
+                    beginLiveLimitSave(screen,3);
+                    state(screen,PrivateLibrarySession.State.LIVE);
+                    assertEquals(PrivateLibrarySession.Notice.STORAGE,read(screen,s->s.notice));
+                    assertSame(reviewed,read(screen,s->s.item));
+                    assertEquals(1,LiveFileSettings.read(context));
+                    assertEquals(1,(int)read(screen,s->s.liveLimitMiB));
+                    assertTrue(read(screen,s->s.liveLimitAvailable));
+                }finally{Files.deleteIfExists(pendingWrite);}
+            }
+        }finally{Files.deleteIfExists(limitFile);}
     }
     @GeneralFileLiveCase
     @Test public void documentPickerSendsEmptyAndMaximumFilesWithoutLibraryReview()throws Exception {

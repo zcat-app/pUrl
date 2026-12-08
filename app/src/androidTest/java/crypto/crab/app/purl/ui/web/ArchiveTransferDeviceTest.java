@@ -339,6 +339,82 @@ public class ArchiveTransferDeviceTest {
         }
     }
 
+    @Test @IsolatedTorProbe public void completeExternalArchiveCanBeReopenedAfterPrivateRetentionRefusal() throws Exception {
+        final var args = InstrumentationRegistry.getArguments();
+        assertEquals("true", args.getString("purlP072RetentionDiagnostic"));
+        assertEquals(getClass().getName() + "#completeExternalArchiveCanBeReopenedAfterPrivateRetentionRefusal",
+                args.getString("class"));
+        assertEquals("ranchu", android.os.Build.HARDWARE);
+        assertEquals("x86_64", android.os.Build.SUPPORTED_ABIS[0]);
+        assertTrue(android.os.Build.VERSION.SDK_INT == 30 || android.os.Build.VERSION.SDK_INT == 36);
+        assertNull("The disposable guest must be offline",
+                context.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork());
+
+        final Uri saved = ArchiveTransferProvider.uri("export");
+        final Uri held = saved.buildUpon().appendQueryParameter("hold", "true").build();
+        final byte[] sealed;
+        try (var scenario = launchOnline(); var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitTitle(scenario);
+            beginExport(scenario);
+            final var exactFile = pendingReceipt(scenario).snapshot.file.toPath();
+            sealed = Files.readAllBytes(exactFile);
+            final var ownerRoot = exactFile.getParent();
+            assertTrue("Only this test's newly minted export owner may be used",
+                    ownerRoot.startsWith(archiveDirectory().getCanonicalFile().toPath())
+                            && ownerRoot.getFileName().toString().startsWith("session-"));
+            final var manifest = ownerRoot.resolveSibling(ownerRoot.getFileName() + ".owner");
+            assertTrue(Files.isRegularFile(manifest, java.nio.file.LinkOption.NOFOLLOW_LINKS));
+
+            deliver(scenario, true, Activity.RESULT_OK, held);
+            await(() -> call("status").getInt("opened") == 1, "One external provider open is waiting");
+            assertTrue(read(scenario, a -> a.snapshotOwners().status().readers > 0));
+            assertEquals(0, call("status").getInt("closed"));
+            final var withheldManifest = Files.createTempFile(manifest.getParent(), ".p072-test-owner-", ".bak");
+            try {
+                // The reader owns the exact sealed bytes. Only private publication needs this manifest after close.
+                Files.move(manifest, withheldManifest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                call("release");
+                await(() -> read(scenario, this::currentJob) == null && call("status").getInt("closed") == 1,
+                        "The destination stream closed and Save completed");
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    final var result = dialog(activity);
+                    final boolean zorro = crypto.crab.app.purl.ui.AppearanceActivity.isZorro(activity);
+                    final TextView message = result.findViewById(R.id.info_label);
+                    final TextView status = result.findViewById(zorro ? R.id.info_status_label : R.id.info_headline);
+                    assertEquals(activity.getString(R.string.archive_saved_without_private_copy), message.getText().toString());
+                    assertEquals(activity.getString(zorro ? R.string.archive_result_done : R.string.archive_result_saved_title),
+                            status.getText().toString());
+                    assertFalse(result.findViewById(R.id.info_path).isShown());
+                });
+                await(() -> !Files.exists(exactFile), "The synthetic private candidate retired");
+                final File[] copies = archiveDirectory().listFiles(File::isFile);
+                assertNotNull(copies);
+                for (File copy : copies) assertTrue("No new private copy was published", originalExports.contains(copy.getName()));
+                deliver(scenario, true, Activity.RESULT_OK, held);
+                assertEquals("A duplicate result cannot write again", 1, call("status").getInt("opened"));
+                assertEquals(1, captures.get());
+                assertEquals(1, pickerLaunches.get());
+            } finally {
+                call("release");
+                Files.deleteIfExists(withheldManifest);
+            }
+        }
+
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var picker = instrumentation.addMonitor(new android.content.IntentFilter(Intent.ACTION_OPEN_DOCUMENT),
+                new android.app.Instrumentation.ActivityResult(Activity.RESULT_OK, new Intent().setData(saved)), true);
+        try (var reopened = launch(); var finish = BoundedActivityAction.finishBeforeClose(reopened)) {
+            BoundedActivityAction.onActivity(reopened, activity -> assertTrue(activity.findViewById(R.id.open_archive).performClick()));
+            awaitTitle(reopened);
+            assertEquals("Offline Open asked for an explicit document choice", 1, picker.getHits());
+            assertArrayEquals("The chosen destination independently reopens with the exact native bytes",
+                    sealed, Files.readAllBytes(read(reopened, a -> a.archiveSnapshotForTests().file).toPath()));
+            assertFalse(read(reopened, a -> web(a).getSettings().getJavaScriptEnabled()));
+            assertEquals(2, call("status").getInt("opened"));
+            assertEquals(1, requests.get());
+        } finally { instrumentation.removeMonitor(picker); }
+    }
+
     @Test public void destinationOpenFailureShowsFailureAndRemovesNewStage() throws Exception {
         try (var scenario = launchOnline();
              var finish = BoundedActivityAction.finishBeforeClose(scenario)) {

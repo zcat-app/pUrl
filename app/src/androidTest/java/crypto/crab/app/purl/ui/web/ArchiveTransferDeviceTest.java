@@ -401,10 +401,13 @@ public class ArchiveTransferDeviceTest {
         }
 
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
-        final var picker = instrumentation.addMonitor(new android.content.IntentFilter(Intent.ACTION_OPEN_DOCUMENT),
+        final var openFilter = new android.content.IntentFilter(Intent.ACTION_OPEN_DOCUMENT);
+        openFilter.addCategory(Intent.CATEGORY_OPENABLE);
+        openFilter.addDataType("*/*");
+        final var picker = instrumentation.addMonitor(openFilter,
                 new android.app.Instrumentation.ActivityResult(Activity.RESULT_OK, new Intent().setData(saved)), true);
         try (var reopened = launch(); var finish = BoundedActivityAction.finishBeforeClose(reopened)) {
-            BoundedActivityAction.onActivity(reopened, activity -> assertTrue(activity.findViewById(R.id.open_archive).performClick()));
+            BoundedActivityAction.onActivity(reopened, activity -> assertTrue(activity.findViewById(R.id.archive_choose_visual).performClick()));
             awaitTitle(reopened);
             assertEquals("Offline Open asked for an explicit document choice", 1, picker.getHits());
             assertArrayEquals("The chosen destination independently reopens with the exact native bytes",

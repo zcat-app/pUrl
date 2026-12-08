@@ -45,6 +45,10 @@ final class PrivateLibrarySession {
     private final Context context;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ThreadPoolExecutor worker;
+    private final java.util.concurrent.ExecutorService limitIo=java.util.concurrent.Executors.newSingleThreadExecutor(task->{
+        final var t=new Thread(task,"private-library-limit");t.setDaemon(true);return t;
+    });
+    private long limitRefreshSequence;
     private volatile Thread ownerThread;
     private volatile OwnedLibraryClient client;
     private volatile long generation;
@@ -116,9 +120,30 @@ final class PrivateLibrarySession {
             throw failure;
         }
     }
+    void refreshFileLimit() {
+        requireMain();if(closing || liveRunning || busy || state==State.UNAVAILABLE)return;
+        final long request=++limitRefreshSequence;
+        try {
+            limitIo.execute(()->{
+                int loaded=liveLimitMiB;boolean available;
+                try{loaded=LiveFileSettings.read(context);available=true;}
+                catch(IOException|RuntimeException failure){available=false;}
+                final int finalLoaded=loaded;final boolean finalAvailable=available;
+                main.post(()->{
+                    if(closing || liveRunning || busy || state==State.UNAVAILABLE || request!=limitRefreshSequence)return;
+                    if(finalAvailable!=liveLimitAvailable || finalAvailable && finalLoaded!=liveLimitMiB){
+                        if(finalAvailable)liveLimitMiB=finalLoaded;
+                        liveLimitAvailable=finalAvailable;
+                        notifyUi();
+                    }
+                });
+            });
+        }catch(java.util.concurrent.RejectedExecutionException ignored){}
+    }
     void updateFileLimit(int mib) {
         requireMain();if(liveRunning || busy || closing || state==State.UNAVAILABLE)return;
         LiveFilePolicy.configuredBytes(mib);
+        ++limitRefreshSequence;
         final State previous=state;commit=true; // Save is one atomic preference commit, not cancellation of the pending file.
         start(previous,false,token->{
             try {
@@ -277,6 +302,7 @@ final class PrivateLibrarySession {
     private void refresh() throws IOException {refresh(false);}
     private void refresh(boolean retryUnavailable) throws IOException {
         final long token=generation;
+        try{readFileLimit();}catch(IOException|RuntimeException unavailable){/* Keep liveLimitAvailable false until readable. */}
         final var currentItems=List.copyOf(client.list());
         status=client.refresh();recoveredDecision=client.recoveredDecision();
         final boolean scan=current(token);
@@ -401,6 +427,7 @@ final class PrivateLibrarySession {
     void importFile(Uri uri) {
         requireMain();if(uri==null || busy || closing || state!=State.LIBRARY)return;
         if(!"content".equals(uri.getScheme()) || uri.toString().length()>8192){notice=Notice.PROVIDER;notifyUi();return;}
+        ++limitRefreshSequence;
         start(State.LIBRARY,token->{
             check(token);
             final long maximum=LiveFilePolicy.configuredBytes(readFileLimit());
@@ -573,7 +600,9 @@ final class PrivateLibrarySession {
     }
     void open(OwnedLibraryClient.Item selected) {
         if(state!=State.LIBRARY || selected==null)return;
+        ++limitRefreshSequence;
         start(State.LIBRARY,token->{
+            try{readFileLimit();}catch(IOException|RuntimeException unavailable){/* Keep liveLimitAvailable false until readable. */}
             clearPending();item=selected;original=selected.kind()==OwnedLibraryClient.Kind.RAW_PAGE?selected:null;kept=true;
             review=client.review(selected,token);
             if(selected.kind()==OwnedLibraryClient.Kind.SELECTED_POST) {
@@ -667,6 +696,7 @@ final class PrivateLibrarySession {
         try{liveServers=crypto.crab.app.purl.utils.SharedPreferencesUtils.getSharingServerConfig(context);state=State.LIVE;}
         catch(Exception failure){notice=Notice.STORAGE;}
         notifyUi();
+        refreshFileLimit();
     }
     String shareableSendCode() {
         requireMain();
@@ -705,7 +735,7 @@ final class PrivateLibrarySession {
         if(destination==State.LIBRARY && liveDone && liveEnd==LiveEnd.FAILED && hasRetryableCleanup())
             cleanupOutcome=CleanupOutcome.TRANSFER_FAILED;
         if(destination==State.RAW){start(State.RAW,token->{prepareRaw(token);state=State.RAW;});}
-        else{state=destination;notifyUi();}
+        else{state=destination;notifyUi();refreshFileLimit();}
     }
     private boolean hasRetryableCleanup(){
         final var original=client;
@@ -716,6 +746,7 @@ final class PrivateLibrarySession {
         if(state!=State.LIVE || busy || closing || liveRunning || liveDone || liveServers==null
                 || !liveReceive && item==null)return;
         final long maximum=LiveFilePolicy.configuredBytes(reviewedLimitMiB);
+        ++limitRefreshSequence;
         final String code=liveCode;
         final boolean receive=liveReceive,tor=liveTor,fileOnly=liveFileOnly;
         final String offered=liveFileName;
@@ -884,10 +915,11 @@ final class PrivateLibrarySession {
         busy=true;worker.execute(this::cleanupAndClose);
     }
     private void cleanupAndClose() {
-        try{if(client!=null){clearPending();closeSourceMetadata();client.close();}synchronized(PrivateLibrarySession.class){if(active==this)active=null;}worker.shutdown();}
+        try{if(client!=null){clearPending();closeSourceMetadata();client.close();}synchronized(PrivateLibrarySession.class){if(active==this)active=null;}limitIo.shutdown();worker.shutdown();}
         catch(Exception failure){
             state=State.UNAVAILABLE;notice=Notice.CLEANUP;
             if(client!=null)client.close(); // Still unbind the original client so private workers receive owner retirement.
+            limitIo.shutdown();
             /* Unproved physical/UI resources retain this owner and all charges. */
         }
     }

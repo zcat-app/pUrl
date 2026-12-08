@@ -756,6 +756,51 @@ public final class LiveDeliveryDeviceTest {
                     assertEquals(1,(int)read(screen,s->s.liveLimitMiB));
                     assertTrue(read(screen,s->s.liveLimitAvailable));
                 }finally{Files.deleteIfExists(pendingWrite);}
+
+                // Returning from Sharing refreshes the same open Library's File limit off-main.
+                tap(screen,R.id.live_transfer_settings);
+                tap(screen,R.id.live_servers_open);
+                final var sharingRef=new java.util.concurrent.atomic.AtomicReference<crypto.crab.app.purl.ui.SharingServersActivity>();
+                await(()->{
+                    BoundedActivityAction.onMain(()->{
+                        for(final var activity:androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)){
+                            if(activity instanceof crypto.crab.app.purl.ui.SharingServersActivity s
+                                    && s.findViewById(R.id.sharing_file_limit).isEnabled())sharingRef.set(s);
+                        }
+                    },10000);
+                    return sharingRef.get()!=null;
+                },15000,"Sharing screen loaded above open Library");
+                final var sharing=sharingRef.get();
+                BoundedActivityAction.onMain(()->{
+                    assertTrue(sharing.findViewById(R.id.sharing_file_limit).performClick());
+                },10000);
+                onView(withId(R.id.live_limit_value)).perform(androidx.test.espresso.action.ViewActions.replaceText("4"));
+                onView(withId(android.R.id.button1)).perform(click());
+                await(()->LiveFileSettings.read(context)==4,10000,"Sharing saved updated 4 MiB File limit");
+                BoundedActivityAction.onMain(sharing::finish,10000);
+                await(()->read(screen,s->s.liveLimitMiB==4 && s.liveLimitAvailable),15000,"Returning from Sharing refreshes open Library File limit");
+                assertSame(owner,read(screen,s->s));
+                BoundedActivityAction.onActivity(screen,a->{
+                    final var btn=(android.widget.TextView)find(a.findViewById(R.id.library_rows),R.id.live_limit);
+                    assertNotNull(btn);
+                    assertEquals(crypto.crab.app.purl.utils.DisplayBreaks.text(context.getString(R.string.live_limit_action,4)).toString(),
+                            btn.getText().toString());
+                });
+
+                // External write before openLive(true) refreshes Receive setup on the same open Library.
+                tap(screen,R.id.live_back); // leave Transfer settings
+                tap(screen,R.id.live_back); // leave Send setup -> OPAQUE
+                state(screen,PrivateLibrarySession.State.OPAQUE);
+                tap(screen,R.id.library_delete);
+                state(screen,PrivateLibrarySession.State.LIBRARY);
+                LiveFileSettings.save(context,3);
+                tap(screen,R.id.live_receive);
+                await(()->read(screen,s->s.liveLimitMiB==3 && s.liveLimitAvailable),10000,"Opening Receive refreshes externally saved File limit");
+                if(!read(screen,s->s.liveFileOnly))tap(screen,R.id.live_file_only);
+                assertEquals(3L*1024*1024,(long)read(screen,PrivateLibrarySession::receiveMaximum));
+                tap(screen,R.id.live_back);
+                state(screen,PrivateLibrarySession.State.LIBRARY);
             }
         }finally{Files.deleteIfExists(limitFile);}
     }

@@ -128,7 +128,9 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
     @Override protected void onSaveInstanceState(Bundle state){state.putBoolean(LOST,true);super.onSaveInstanceState(state);}
     @Override protected void onStart(){super.onStart();crypto.crab.app.purl.tor.TorController.get(this).addListener(liveReadiness);}
     @Override protected void onResume(){
-        super.onResume();resumed=true;if(language!=null && !language.equals(SharedPreferencesUtils.getAppLanguage(this)))recreate();
+        super.onResume();resumed=true;
+        if(language!=null && !language.equals(SharedPreferencesUtils.getAppLanguage(this))){recreate();return;}
+        if(session!=null && confirmation==null)session.refreshFileLimit();
     }
     @Override protected void onStop(){crypto.crab.app.purl.tor.TorController.get(this).removeListener(liveReadiness);resumed=false;dismissWarning();dismissConfirmation();cancelChild();if(rawLinks!=null)rawLinks.dismiss();super.onStop();}
     @Override protected void onDestroy(){

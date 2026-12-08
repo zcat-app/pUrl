@@ -1,0 +1,15 @@
+// Synthetic service-only retention fixture; never distribute these diagnostic APKs.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        if (project.providers.gradleProperty('purlOwnedContentRecovery').getOrElse('false') != 'true')
+            throw new GradleException('Recovery diagnostic requires -PpurlOwnedContentRecovery=true')
+        project.ext.purlOwnedContentRecoveryInit = true
+        project.plugins.withId('com.android.application') {
+            def sourceRoot = new File(project.rootDir, 'app/src/ownedContentRecovery')
+            project.android.buildTypes.debug.applicationIdSuffix = '.ownedrecovery'
+            project.android.sourceSets.debug.java.srcDir new File(sourceRoot, 'diagnostic/java')
+            project.android.sourceSets.debug.manifest.srcFile new File(sourceRoot, 'AndroidManifest.xml')
+            project.android.sourceSets.androidTest.java.srcDir new File(sourceRoot, 'androidTest/java')
+        }
+    }
+}

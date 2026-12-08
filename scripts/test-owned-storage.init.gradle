@@ -1,0 +1,8 @@
+// P-048 opt-in test-only source. No application manifest, source, resource or dependency changes.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        project.plugins.withId('com.android.application') {
+            project.android.sourceSets.androidTest.java.srcDir new File(project.rootDir, 'app/src/ownedStorageDiagnostic/java')
+        }
+    }
+}

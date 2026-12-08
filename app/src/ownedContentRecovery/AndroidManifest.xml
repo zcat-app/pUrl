@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <service android:name="crypto.crab.app.purl.model.OwnedContentRecoveryFixtureService"
+            android:exported="false" android:process=":owned_content" />
+        <service android:name="crypto.crab.app.purl.live.OwnedInboundStorageFixtureService"
+            android:exported="false" android:process=":live_transfer" />
+    </application>
+</manifest>

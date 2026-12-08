@@ -3,13 +3,27 @@
 This is the canonical repository guide for Codex, Claude Code, and other coding
 agents. `CLAUDE.md` imports this file. Update shared instructions here.
 
+## UI approval before review
+
+Read and follow the [pURL interface design rules](docs/design/ui-design-rules.md) before proposing, implementing or reviewing any UI change. They record Home and Cleaning decisions, theme-specific constraints, walkthrough findings and required approval points.
+
+All UI changes, including layout, styling and user-facing text, require the
+user's explicit approval of the resulting previews **before** starting any
+independent reviewer or review gate. Show the previews first and wait for that
+approval. Permission to implement is not approval of the resulting UI, and
+approval of an earlier revision does not approve a changed revision. If the UI
+changes again, show updated previews and obtain approval before reviewing it.
+Authorized focused builds, checks and preview generation may prepare that result;
+they do not replace the user's visual approval.
+
 ## Git ownership
 
-pURL is a subdirectory of the parent Android monorepo. That parent repository
-is the canonical Git owner; ordinary Git commands from `pUrl/` discover it.
-Do not recreate a nested pURL `.git` directory or maintain parallel main branches.
-Legacy metadata, branch bundles and historical worktree snapshots are retained
-under ignored local recovery paths. Unfinished work stays on canonical-repository
+pURL is an independent Git repository rooted at this directory; its canonical
+remote is `github.com/zcat-app/pUrl`. Ordinary Git commands from anywhere in
+the tree discover this repository. The former parent `android` monorepo is
+retired as an owner and is kept locally only as a read-only archive of
+pre-split worktrees, branch bundles and recovery paths under ignored
+directories; do not commit or push there. Unfinished work stays on repository
 branches/worktrees; completed squash-integrated branches require content and
 completion checks, because ancestry alone does not establish their integration.
 
@@ -30,6 +44,8 @@ inspection, and MHT archiving. Package: `crypto.crab.app.purl`.
   never weaken the spec to fit an implementation or make a failing check pass.
 - Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing URL cleaning,
   intent routing, browsing/Tor, persistence, or localization. It includes the screen map.
+- See the [dependency upgrade guide](docs/process/dependency-upgrade.md) for the
+  Tor Android, embedded Nym and Magic Wormhole pins, build inputs and validation.
 - [docs/HANDOFF.md](docs/HANDOFF.md) is a dated session record with findings and
   proposals. Consult it for related follow-up work; recheck its Git state, test
   results, and hypotheses. Its historical workflow proposal is superseded by
@@ -37,13 +53,15 @@ inspection, and MHT archiving. Package: `crypto.crab.app.purl`.
 - [docs/plan/README.md](docs/plan/README.md) indexes candidate improvements. Use the
   workflow and [ticket template](docs/process/ticket-template.md) for selected work;
   the candidate list does not authorize implementation by itself.
-- Substantive improvement reviews use an independent fresh-context **Astra
-  (`gpt-6-astra`) agent at high reasoning effort**, following
+- Substantive improvement reviews use an independent fresh-context **Astra 6.2
+  (`gpt-6.2-astra`) agent at high reasoning effort**, following
   [the reviewer procedure](docs/process/reviewer-prompt.md). Spawn it with no
   inherited conversation history; record its actual verdict and evidence.
-  Do not run a separate pre-review agent. Implementation analysis, meaningful tests
-  and a brief implementer correction check lead directly to this independent review gate;
-  that check is not another full review.
+  Do not run a separate pre-review agent. Collect independent test results, make
+  consolidated corrections, and finish required verification before independent
+  review. The implementer briefly checks acceptance, test evidence and the file
+  inventory. Account for every affected path on review and re-review. UI changes
+  also require the preview approval above before the gate starts.
 - [docs/agents/COMPARISON.md](docs/agents/COMPARISON.md) explains how this guide
   combines repository initialization with the previous Claude guide. Its input
   snapshots are historical evidence, not additional instruction sources.
@@ -539,12 +557,13 @@ This is not broad product coverage.
 Inspect Git state first and preserve existing edits and staging. Before substantive
 implementation, write the domain/causal analysis, alternatives, risks, ordered change
 plan and meaningful test plan in the ticket; summarize them to the user before coding.
-After three consecutive substantive review rounds requiring rework, stop patching
-and reassess the original diagnosis and approach using all accumulated findings;
-compare alternatives before continuing. Reassess sooner when evidence contradicts
-the premise. Follow [the workflow](docs/process/workflow.md) for both requirements;
-neither adds a routine approval or extra agent pre-review gate. Implement a focused
-change, run relevant checks, and report remaining limitations. Update this guide
+By default, a ticket gets one independent review and one re-review. Honor any
+user-specified stopping round. Each further round requires explicit authorization.
+After a second substantive REWORK, stop correction work and reassess the original
+diagnosis and approach using all findings. Reassess sooner when evidence contradicts
+the premise. Follow [the workflow](docs/process/workflow.md#review-limit-and-reassessment)
+for the review limit and reassessment. Implement a focused change, run relevant
+checks, and report remaining limitations. Update this guide
 or its architecture reference when the documented behavior changes. Update the spec
 only after the user's explicit approval of the proposed amendment. Follow the lightweight workflow for
 selected improvements and keep process proportional to the task.

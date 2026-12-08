@@ -2,9 +2,9 @@
 
 ## Required runtime
 
-Use a separate agent with model `gpt-6-astra` (Astra), reasoning effort `high`,
+Use a separate agent with model `gpt-6.2-astra` (Astra 6.2), reasoning effort `high`,
 and fresh context. With the collaboration API, set `fork_turns: "none"`,
-`model: "gpt-6-astra"`, and `reasoning_effort: "high"` on `spawn_agent`.
+`model: "gpt-6.2-astra"`, and `reasoning_effort: "high"` on `spawn_agent`.
 Other runtimes must provide equivalent explicit settings. This document is a
 repository procedure, not an automatically discovered model configuration.
 

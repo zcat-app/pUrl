@@ -103,7 +103,7 @@ its limited scope and keep the approval gate pending.
 
 Review the full diff against acceptance, cited spec, test adequacy, and privacy
 boundaries. Substantive changes should receive an independent human or fresh-context
-review; record its actual result. The agent reviewer uses **Astra (`gpt-6-astra`),
+review; record its actual result. The agent reviewer uses **Astra 6.2 (`gpt-6.2-astra`),
 high reasoning effort, and fresh context**. Follow the
 [reviewer procedure and prompt](reviewer-prompt.md); pass the model and effort
 explicitly when spawning it, without inherited conversation history. If that model

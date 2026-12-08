@@ -301,8 +301,10 @@ public final class P069ViewerCorrectionsHostTest {
             return input.identity;
         }
         @Implementation protected I2pController.RendererRoute acquireRenderer(I2pController.Preparation value,
-                I2pPreparationAdmission.Owner owner, Activity activity, WebView view, I2pController.RendererCallback callback) {
+                I2pPreparationAdmission.Owner owner, Activity activity, WebView view, String initialUrl,
+                I2pController.RendererCallback callback) {
             assertSame(input.preparation, value);
+            assertNull(initialUrl);
             assertNull(input.callback);
             input.callback = callback;
             input.route = ReflectionHelpers.callConstructor(I2pController.RendererRoute.class,

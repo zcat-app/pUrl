@@ -35,7 +35,7 @@ input, then applies a production lockfile patch and four source patches for the
 bound-listener receipt, numeric SOCKS address, requester directory check and
 Entry gateway catalog. [Cargo manifest](../../app/src/main/nym/Cargo.toml) ·
 [Preparation script](../../app/src/main/nym/prepare.py) ·
-[P-061 lockfile](../../tools/nym-prototype/native/Cargo.lock) ·
+[Cargo lockfile](../../app/src/main/nym/Cargo.lock) ·
 [Upstream Nym SDK](https://crates.io/crates/nym-sdk)
 
 1. Refresh the verified lockfile and archive inputs, and synchronize the Cargo

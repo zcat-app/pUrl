@@ -39,8 +39,6 @@ liveDeliveryNative/tools/source-inputs.json:generic-api-key:83
 liveDeliveryNative/tools/source-inputs.json:generic-api-key:122
 liveDeliveryNative/tools/source-inputs.json:generic-api-key:259
 liveDeliveryNative/tools/source-inputs.json:generic-api-key:427
-tools/nym-prototype/native/Cargo.lock:generic-api-key:3216
-tools/nym-prototype/native/Cargo.lock:generic-api-key:3230
 vendor/i2p/provenance/class-name-map.json:generic-api-key:18
 vendor/i2p/provenance/source-original-manifest.json:generic-api-key:19
 vendor/i2p/provenance/source-original-manifest.json:generic-api-key:20

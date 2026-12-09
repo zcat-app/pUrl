@@ -496,10 +496,10 @@
   "tools/go/vendor/golang.org/x/tools/internal/versions/versions.go": "c63d071bcf95bb6a3f1f869a51255198980de8c36ddbff20227653cd33b4769d",
   "tools/go/vendor/modules.txt": "157983b37d649bcdfdd58449ad7a882b0b78977e46e9f86fe729ca2ab89ed4aa",
   "tools/ordinary-generated-inputs.json": "6a80bec53594863e89692e7633f70b8b35731bca018c37090ac0e702e006f4ca",
-  "tools/production-baseline-provenance.json": "5d8146b7a81a1b2f0830562838e3cc05f77c4e6d82e1d4b5756cbe5816366530",
+  "tools/production-baseline-provenance.json": "40479c798c8c638cb5357e0c999e35bcdde4d285d2dae4a65f22f6d45d28a387",
   "tools/region/proxy.go.inc": "637c67a1c08343ac5ba0e6ff86147c2f9a79a96843b10d18605e535c96f8223d",
   "tools/region/region.c.inc": "4207a9af57a50c9671e2c94464bfbe55e73d102d8795ee24b71cfc4e362a75a5",
   "tools/region/region.h.inc": "a660f1647feefd150a074b9f1edc83579a295b50825b3fa1e8871bf579210824",
   "tools/runtime-packages.json": "431296e14758b38028f6040549c328e4d71c36d64f9ab52e9c3a4a038dfa73df",
-  "tools/source-origins.json": "8be1d5b023785516083460359f996cfcfeddb1152fff929f732a15a60b96d14f"
+  "tools/source-origins.json": "aa9236516b4bd63109d4360e0c1f3a2716b89d4cef2c64ed4ee0163a0b968d04"
 }

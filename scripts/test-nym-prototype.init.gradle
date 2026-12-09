@@ -1,7 +1,0 @@
-// P-061 diagnostic modules. Included only when this init script is explicit.
-gradle.settingsEvaluated { settings ->
-    settings.include ':nymPrototype'
-    settings.project(':nymPrototype').projectDir = new File(settings.rootDir, 'tools/nym-prototype/android')
-    settings.include ':nymPeer'
-    settings.project(':nymPeer').projectDir = new File(settings.rootDir, 'tools/nym-prototype/peer')
-}

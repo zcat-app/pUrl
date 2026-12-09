@@ -45,6 +45,9 @@ id_ed25519
 
 # Local analysis and working notes
 .scratch/
+.agents/
+.aws/
+.codex/
 /docs/HANDOFF.md
 /docs/handoffs/
 /docs/slices/

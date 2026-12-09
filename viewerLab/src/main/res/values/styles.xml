@@ -1,5 +1,0 @@
-<resources>
-    <style name="LabTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowLightStatusBar">true</item>
-    </style>
-</resources>

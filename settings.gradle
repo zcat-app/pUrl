@@ -39,9 +39,6 @@ dependencyResolutionManagement {
         mavenCentral()
         maven { url "https://raw.githubusercontent.com/guardianproject/gpmaven/master" }
         maven { url 'https://jitpack.io' }
-        if (providers.gradleProperty('purlViewerLab').orNull == 'true') {
-            maven { url 'https://maven.mozilla.org/maven2/' }
-        }
     }
 }
 
@@ -49,16 +46,8 @@ rootProject.name = "pUrl"
 include ':app'
 include ':liveDeliveryNative'
 
-// Standalone experiment: never included in ordinary production builds.
-if (providers.gradleProperty('purlViewerLab').orNull == 'true') {
-    include ':viewerLab'
-}
-
 // Explicit binary-maintenance tooling; never included in ordinary app builds.
 if (providers.gradleProperty('purlI2pVendorMaintenance').orNull == 'true') {
     include ':i2pRelocation'
     project(':i2pRelocation').projectDir = file('tools/i2p-relocation')
 }
-
-// Separate task for the opt-in app-host layout matrix. Never part of ordinary builds or APKs.
-if (providers.gradleProperty('purlAppearanceHost').orNull == 'true') { include ':appearanceHost' }

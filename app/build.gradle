@@ -133,11 +133,7 @@ apply from: rootProject.file('gradle/android-java-platform.gradle')
 apply from: rootProject.file('gradle/i2p-vendor.gradle')
 
 // Opt-in real presentation-context host tests; never an app/runtime source overlay.
-if (providers.gradleProperty('purlAppearanceHost').orNull == 'true' || providers.gradleProperty('purlSettingsHost').orNull == 'true') {
-    if (providers.gradleProperty('purlAppearanceHost').orNull == 'true') {
-        android.sourceSets.test.java.srcDir 'src/appearanceHostTest/java'
-        android.sourceSets.test.java.srcDir rootProject.file('appearanceHost/src/test/java')
-    }
+if (providers.gradleProperty('purlSettingsHost').orNull == 'true') {
     android.sourceSets.test.java.srcDir 'src/settingsHostTest/java'
     android.testOptions.unitTests.includeAndroidResources = true
     android.testOptions.unitTests.all {

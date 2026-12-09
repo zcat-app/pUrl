@@ -22,8 +22,6 @@ mime4j = "0.8.15"
 # Source-built scalar JPEG completeness validation inside the owned raster worker.
 jpegTurbo = "3.2.1"
 
-geckoview = "161.0.20261130185826"
-
 desugar = "2.1.5"
 bouncycastle = "1.87"
 
@@ -38,7 +36,6 @@ bouncycastle = { module = "org.bouncycastle:bcprov-jdk15to18", version.ref = "bo
 desugar = { module = "com.android.tools:desugar_jdk_libs_nio", version.ref = "desugar" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 mime4j = { module = "org.apache.james:apache-mime4j-core", version.ref = "mime4j" }
-geckoview = { module = "org.mozilla.geckoview:geckoview", version.ref = "geckoview" }
 android-request-inspector-webview = { module = "com.github.acsbendi:Android-Request-Inspector-WebView", version.ref = "androidRequestInspectorWebview" }
 browser = { module = "androidx.browser:browser", version.ref = "browser" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

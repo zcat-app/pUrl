@@ -4455,7 +4455,7 @@
         "preceding_source_sha256": "6b9067b7cdbd0594156a7ff897aeeaa5ca2bb4f470f8054b0d78a81dace21fa2",
         "scope": "exact staged transport/private workspace implementation; API/host scopes verified, full module/private consumer/runtime review pending"
       },
-      "aligned_staged_core_reference": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/P-051-production-platform-native-source-1/files/liveDeliveryNative/src/main/go/core/rendezvous/client.go",
+      "aligned_staged_core_reference": "<local-archive>/.scratch/P-051-production-platform-native-source-1/files/liveDeliveryNative/src/main/go/core/rendezvous/client.go",
       "copyright_and_license": "Existing core and upstream notice/license bytes preserved",
       "preceding_origin": {
         "local_core_path": "core/rendezvous/client.go",
@@ -4493,7 +4493,7 @@
         "preceding_source_sha256": "95679746772b8d562debe346d56db5785b09a92f86e822e9e9fb4161c92ee1fe",
         "scope": "exact staged transport/private workspace implementation; API/host scopes verified, full module/private consumer/runtime review pending"
       },
-      "aligned_staged_core_reference": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/P-051-production-platform-native-source-1/files/liveDeliveryNative/src/main/go/core/wormhole/send.go",
+      "aligned_staged_core_reference": "<local-archive>/.scratch/P-051-production-platform-native-source-1/files/liveDeliveryNative/src/main/go/core/wormhole/send.go",
       "copyright_and_license": "Existing core and upstream notice/license bytes preserved",
       "preceding_origin": {
         "local_core_path": "core/wormhole/send.go",
@@ -4565,7 +4565,7 @@
           "preceding_source_sha256": "234a4ad2568a0c762685901caabd843fce2e8c51cbbc5db6df86cb4b1515bb19",
           "scope": "exact staged transport/private workspace implementation; API/host scopes verified, full module/private consumer/runtime review pending"
         },
-        "aligned_staged_core_reference": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/P-051-production-platform-native-source-1/files/liveDeliveryNative/src/main/go/core/wormhole/wormhole.go",
+        "aligned_staged_core_reference": "<local-archive>/.scratch/P-051-production-platform-native-source-1/files/liveDeliveryNative/src/main/go/core/wormhole/wormhole.go",
         "copyright_and_license": "Existing core and upstream notice/license bytes preserved",
         "preceding_origin": {
           "local_core_path": "core/wormhole/wormhole.go",
@@ -4631,9 +4631,9 @@
     "bytes": 13414,
     "origin": {
       "previous_origin": {
-        "candidate_manifest": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/manifest.json",
+        "candidate_manifest": "<local-archive>/.scratch/parallel-receive-native-bridge-1/manifest.json",
         "candidate_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
-        "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/leaves/liveDeliveryNative/tools/region/region.c.inc",
+        "candidate_source": "<local-archive>/.scratch/parallel-receive-native-bridge-1/leaves/liveDeliveryNative/tools/region/region.c.inc",
         "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
         "preceding_origin": {
           "reviewed_private_region": "region.c.inc"
@@ -4651,9 +4651,9 @@
     "bytes": 1315,
     "origin": {
       "previous_origin": {
-        "candidate_manifest": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/manifest.json",
+        "candidate_manifest": "<local-archive>/.scratch/parallel-receive-native-bridge-1/manifest.json",
         "candidate_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
-        "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/leaves/liveDeliveryNative/tools/region/region.h.inc",
+        "candidate_source": "<local-archive>/.scratch/parallel-receive-native-bridge-1/leaves/liveDeliveryNative/tools/region/region.h.inc",
         "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
         "preceding_origin": {
           "reviewed_private_region": "region.h.inc"
@@ -4779,7 +4779,7 @@
         "preceding_source_sha256": null,
         "scope": "exact staged transport/private workspace implementation; API/host scopes verified, full module/private consumer/runtime review pending"
       },
-      "aligned_staged_core_reference": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/P-051-production-platform-native-source-1/files/liveDeliveryNative/src/main/go/core/rendezvous/purl_working.go",
+      "aligned_staged_core_reference": "<local-archive>/.scratch/P-051-production-platform-native-source-1/files/liveDeliveryNative/src/main/go/core/rendezvous/purl_working.go",
       "copyright_and_license": "Existing core and upstream notice/license bytes preserved",
       "preceding_origin": null,
       "preceding_source_sha256": null,
@@ -4799,7 +4799,7 @@
         "preceding_source_sha256": null,
         "scope": "exact staged transport/private workspace implementation; API/host scopes verified, full module/private consumer/runtime review pending"
       },
-      "aligned_staged_core_reference": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/P-051-production-platform-native-source-1/files/liveDeliveryNative/src/main/go/core/wormhole/purl_upgrade.go",
+      "aligned_staged_core_reference": "<local-archive>/.scratch/P-051-production-platform-native-source-1/files/liveDeliveryNative/src/main/go/core/wormhole/purl_upgrade.go",
       "copyright_and_license": "Existing core and upstream notice/license bytes preserved",
       "preceding_origin": null,
       "preceding_source_sha256": null,
@@ -4819,7 +4819,7 @@
         "preceding_source_sha256": null,
         "scope": "exact staged transport/private workspace implementation; API/host scopes verified, full module/private consumer/runtime review pending"
       },
-      "aligned_staged_core_reference": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/P-051-production-platform-native-source-1/files/liveDeliveryNative/src/main/go/core/wormhole/purl_working_envelope.go",
+      "aligned_staged_core_reference": "<local-archive>/.scratch/P-051-production-platform-native-source-1/files/liveDeliveryNative/src/main/go/core/wormhole/purl_working_envelope.go",
       "copyright_and_license": "Existing core and upstream notice/license bytes preserved",
       "preceding_origin": null,
       "preceding_source_sha256": null,
@@ -4835,7 +4835,7 @@
       "current_delta": "receive fixed-workspace claim only in receive_operation.go and platform_workspace.go; other leaves exact reviewed bytes",
       "preceding_origin": {
         "scope": "exact approved sender/workspace source successor; runtime remains unverified",
-        "source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/P-051-transfer-workspace-ownership-source-1/files/liveDeliveryNative/src/main/go/deliverycore/platform_workspace.go",
+        "source": "<local-archive>/.scratch/P-051-transfer-workspace-ownership-source-1/files/liveDeliveryNative/src/main/go/deliverycore/platform_workspace.go",
         "source_transition_sha256": "0a1ad8193833162a57c149a989c738f48fad1a567639e8c8a95f8d263a0d7b10"
       },
       "preceding_source_sha256": "4abb9a66923369b5ae0ad4065497296aa8cdeff3a6750395342a28bb2485ad7e",
@@ -4930,9 +4930,9 @@
   {
     "bytes": 6579,
     "origin": {
-      "candidate_manifest": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/manifest.json",
+      "candidate_manifest": "<local-archive>/.scratch/parallel-receive-native-bridge-1/manifest.json",
       "candidate_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
-      "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-2/leaves/liveDeliveryNative/src/main/go/deliverycore/receive_sink.go",
+      "candidate_source": "<local-archive>/.scratch/parallel-receive-native-bridge-2/leaves/liveDeliveryNative/src/main/go/deliverycore/receive_sink.go",
       "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
       "preceding_origin": {
         "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
@@ -4943,7 +4943,7 @@
       "preceding_source_sha256": "c6034b65d7db17a7a152d7b30d71b47def36f22323eda3399cc96b593f0571a1",
       "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified",
       "typed_profile_correction": {
-        "path": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-2/manifest.json",
+        "path": "<local-archive>/.scratch/parallel-receive-native-bridge-2/manifest.json",
         "sha256": "725c561f1bf8d8be88615ee12419cf36fa8c3f851f301f6096b62b848d5cbde3"
       }
     },
@@ -4971,9 +4971,9 @@
       "previous_origin": {
         "previous_origin": {
           "previous_origin": {
-            "candidate_manifest": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/manifest.json",
+            "candidate_manifest": "<local-archive>/.scratch/parallel-receive-native-bridge-1/manifest.json",
             "candidate_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
-            "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/leaves/liveDeliveryNative/tools/build.py",
+            "candidate_source": "<local-archive>/.scratch/parallel-receive-native-bridge-1/leaves/liveDeliveryNative/tools/build.py",
             "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
             "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified"
           },
@@ -4992,13 +4992,13 @@
   {
     "bytes": 11424,
     "origin": {
-      "candidate_manifest": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-1/manifest.json",
+      "candidate_manifest": "<local-archive>/.scratch/parallel-receive-native-bridge-1/manifest.json",
       "candidate_manifest_sha256": "5824b5fe106b1515a625e857f4e0bf89185b2f0c8376c36b7fcb2b2d62fcbd36",
-      "candidate_source": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-3/leaves/liveDeliveryNative/src/main/go/deliverycore/receive_android.go",
+      "candidate_source": "<local-archive>/.scratch/parallel-receive-native-bridge-3/leaves/liveDeliveryNative/src/main/go/deliverycore/receive_android.go",
       "copyright_and_license": "existing source/core/vendor licenses and packaged notices retained",
       "scope": "Frozen private Android Receive bridge candidate; generation, cgo link and runtime unverified",
       "typed_seq_reference_correction": {
-        "path": "/home/ubuntu5/Projects/open/android/pUrl/.scratch/parallel-receive-native-bridge-3/manifest.json",
+        "path": "<local-archive>/.scratch/parallel-receive-native-bridge-3/manifest.json",
         "sha256": "27564399a94059663d0e10cfed2c3b6ea372d1de773732d5043f73a188ea7394"
       }
     },

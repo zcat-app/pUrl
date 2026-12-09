@@ -45,6 +45,18 @@ id_ed25519
 
 # Local analysis and working notes
 .scratch/
+/docs/HANDOFF.md
+/docs/handoffs/
+/docs/slices/
+/docs/plan/
+/docs/verification/
+/docs/design/
+/docs/agents/
+/docs/research/
+/docs/process/reviewer-prompt.md
+/docs/process/ticket-template.md
+/docs/process/workflow.md
+/docs/process/p054-*.md
 
 # Optional I2P binary-maintenance outputs
 /tools/i2p-relocation/build/

@@ -24,7 +24,7 @@ See the visual **[User Guide](docs/USER_GUIDE.md)** for the main screens and ste
 - **Private library & live sharing**: App-private, no-backup library for `Selected post` snapshots (plain text + re-encoded PNGs without EXIF/GPS container metadata) and `Raw saved page` archives, plus relay-only **Magic Wormhole** `Send live` / `Receive live` with configurable `File limit` (1–2047 MiB, default 128 MiB) and official or custom servers.
 - **Skins, screen protection & languages**: `Clear cards` (default; `Follow system`, `Light`, `Dark`) and `Zorro` (`Night` default, `Paper`, `Follow system`), `Protect screen content` (enabled by default), and 4 languages (`English`, `Čeština`, `Español`, `Русский`).
 
-<sub>† **Nym availability**: Included in non-debuggable release builds across supported Android 11+ ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`) on WebView providers supporting `PROXY_OVERRIDE` (and `DOCUMENT_START_SCRIPT` for consented scripts). See the [Nym release qualification record](docs/verification/P-063-nym-release-qualification.md) for directly exercised hardware vs. capability-admitted devices.</sub>
+<sub>† **Nym availability**: Included in non-debuggable release builds across supported Android 11+ ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`) on WebView providers supporting `PROXY_OVERRIDE` (and `DOCUMENT_START_SCRIPT` for consented scripts).</sub>
 
 ---
 

@@ -49,7 +49,8 @@ See the visual **[User Guide](docs/USER_GUIDE.md)** for the main screens and ste
 ## Download, Requirements & Building
 
 - **Requirements**: Android 11 or newer (API 30+).
-- **Download**: Universal APK releases (`purl-2.0.0.apk`) will be published on [GitHub Releases](https://github.com/zcat-app/pUrl/releases) with `SHA256SUMS` and signing verification receipts (see [Release & verification guide](docs/process/releasing.md)). There is currently no Google Play or F-Droid store listing.
+- **Download**: Universal APK releases (`purl-2.0.0.apk`) are published on [GitHub Releases](https://github.com/zcat-app/pUrl/releases) with `SHA256SUMS` and signing verification receipts (see [Release & verification guide](docs/process/releasing.md)). There is currently no Google Play or official F-Droid store listing.
+- **zcat-app F-Droid repository**: Install and update via F-Droid, Droid-ify, or Neo Store using the [1-tap repository page](https://zcat-app.github.io/fdroid/) or repo URL `https://zcat-app.github.io/fdroid/repo` (repo signing SHA-256: `A3:44:DE:A5:1A:6B:35:5F:F2:2D:1A:20:83:E9:8F:39:E9:E3:CC:8E:A0:27:CA:2E:42:83:0A:FC:CD:6A:2A:59`).
 - **Obtainium**: Add `https://github.com/zcat-app/pUrl` using the **GitHub** source with release-title regex `^pURL [0-9]+\.[0-9]+\.[0-9]+$` and APK regex `^purl-[0-9]+\.[0-9]+\.[0-9]+\.apk$` (prereleases disabled, sort by date).
 - **Signing certificate (AppVerifier / `apksigner`)**: Verify `crypto.crab.app.purl` (`CN=pURL, O=zcat-app`, RSA-4096, APK Signature Scheme v2 + v3) against the official SHA-256 fingerprint:
   `96:3F:73:A9:76:50:86:88:7C:36:EA:7C:F4:7E:51:F7:41:24:CC:CC:6D:2C:38:EE:52:3C:90:AB:51:01:C5:2E`

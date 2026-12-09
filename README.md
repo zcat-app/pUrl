@@ -1,17 +1,67 @@
 # pURL
 
-pURL ("pure URL") is a small Java Android app that removes unwanted URL
-parameters before copying, sharing or opening a link. It also includes
-bookmarks, a private library, offline snapshots and a viewer with explicit
-Direct, Tor and I2P choices, JavaScript controls and request tools.
+**pURL** (*pure URL*) is a privacy-focused Android app for cleaning link parameters, managing local bookmarks, keeping an app-private offline library, sharing files live via Magic Wormhole, and opening websites with explicit per-viewer routing.
 
-Cleaning and bookmark operations are local. Loading online pages, routing
-services and explicit sharing use their respective networks. There is no
-pURL application backend. Route controls do not establish complete DNS
-isolation.
+**Android 11+ (API 30+)** · **GPL-3.0-or-later** · **2 permissions on Android 11+** (`INTERNET`, `ACCESS_NETWORK_STATE`) · **No pURL backend**
 
-- [Product contract](docs/SPEC.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Contributor guide](AGENTS.md): build, validation and code conventions
-- [Local device testing](docs/process/local-testing.md)
-- [Licences and credits](docs/licensing.md)
+---
+
+## Preview
+
+| Clear cards — Home | Clear cards — Parameter cleaning | Clear cards — Tor viewer & details | Zorro (Night) — Home |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/images/01-home-clear.png" alt="pURL Home in Clear cards" width="190"> | <img src="docs/images/02-cleaning-clear.png" alt="Cleaning URL parameters in Clear cards" width="190"> | <img src="docs/images/03-viewer-tor-clear.png" alt="Tor viewer with Network details in Clear cards" width="190"> | <img src="docs/images/10-zorro-home-dark.png" alt="pURL Home in Zorro Night skin" width="190"> |
+
+See the visual **[User Guide](docs/USER_GUIDE.md)** for the main screens and step-by-step guides.
+
+---
+
+## Features
+
+- **URL parameter cleaning**: Clean links from Home, Android Share, text selection (`pURL - edit` / `pURL - cut`), or by setting pURL as your default browser so tapped links open in the cleaner first. Parameters are dropped by default (without labeling them as trackers), known-site rules keep essential parameters, every choice is explained, and session-only **Undo** goes back up to 20 steps.
+- **Saved links**: Local bookmark manager with `Topics` filtering, search, sorting, destination labels (`Web`, `Onion service`, `I2P · Eepsite`), atomic editing, and readable JSON `Import / Export` with pre-import review.
+- **Routed in-app viewer**: Every online viewer uses one fixed route — **Direct**, **Tor** (`.onion` and public web), **I2P** (`.b32.i2p` and trusted local `.i2p` names), or **Nym†** (public HTTPS mixnet) — with no silent fallback to Direct. Direct follows your global JavaScript setting (on by default); Tor, I2P, and Nym keep scripts off until per-viewer consent (with document-start WebRTC removal). Includes request inspection/debugging (`Step`, `Drop`, `Run`) and offline MHT snapshots.
+- **Private library & live sharing**: App-private, no-backup library for `Selected post` snapshots (plain text + re-encoded PNGs without EXIF/GPS container metadata) and `Raw saved page` archives, plus relay-only **Magic Wormhole** `Send live` / `Receive live` with configurable `File limit` (1–2047 MiB, default 128 MiB) and official or custom servers.
+- **Skins, screen protection & languages**: `Clear cards` (default; `Follow system`, `Light`, `Dark`) and `Zorro` (`Night` default, `Paper`, `Follow system`), `Protect screen content` (enabled by default), and 4 languages (`English`, `Čeština`, `Español`, `Русский`).
+
+<sub>† **Nym availability**: Included in non-debuggable release builds across supported Android 11+ ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`) on WebView providers supporting `PROXY_OVERRIDE` (and `DOCUMENT_START_SCRIPT` for consented scripts). See the [Nym release qualification record](docs/verification/P-063-nym-release-qualification.md) for directly exercised hardware vs. capability-admitted devices.</sub>
+
+---
+
+## Privacy & Network Boundaries
+
+**Stays local**
+- Link cleaning, Saved links, Private library storage, and Settings edits run locally on your phone. There is no pURL application backend.
+- Saved links and Settings are included in Android backup and device transfer; the Private library and WebView profile are excluded.
+- Files are accessed only through Android's system file picker (no broad storage permissions on Android 11+).
+
+**Uses the network**
+- Opening websites (in-app viewer or external `Browser`), Tor bootstrap and routing, I2P HTTPS reseed (StormyCloud) and routing, Nym gateways, directory/certificate-revocation validation, and pURL-managed DNS (Quad9), Google Safe Browsing (`Site checks`, enabled by default; can be turned off in Settings), and Magic Wormhole live transfers.
+
+**Known limitations**
+- **DNS hints & Safe Browsing**: Browser DNS hints can use Android's system resolver outside Tor, I2P, and Nym even with JavaScript off. Google Safe Browsing lookup routing is unverified.
+- **Status vs. leak tests**: Viewer network details (**Details** in Direct/Tor, **Options → Network details** in I2P, **⋮ → Network** in Nym) show a passive Android `VPN` observation plus `DNS leak: Not tested` and `WebRTC leak: Not tested` — pURL 2.0.0 does not run active leak tests.
+- **Not Tor Browser**: pURL does not promise Tor Browser-equivalent anonymity or fingerprint resistance. Closing a Tor viewer does not stop pURL's process-lifetime Tor service until Android ends the pURL process (for example via Force stop).
+- **Private library & received files**: Kept items live in Android's `noBackupFilesDir` (excluded from Android backup and device transfer, deleted on uninstall or Clear data, not encrypted at rest, and have no file export — only `Send live`; `Save a copy…` applies to opaque received files). Received content is **Not scanned** for malware.
+
+---
+
+## Download, Requirements & Building
+
+- **Requirements**: Android 11 or newer (API 30+).
+- **Download**: Universal APK releases (`purl-2.0.0.apk`) will be published on [GitHub Releases](https://github.com/zcat-app/pUrl/releases) with `SHA256SUMS` and signing verification receipts (see [Release & verification guide](docs/process/releasing.md)). There is currently no Google Play or F-Droid store listing.
+- **Building from source**: Building requires JDK 25, a locally source-built Realm JNI Maven repository (OpenSSL 3.5.10), and native toolchains (Android NDK, Go for Magic Wormhole, and Rust for Nym). See the [Contributor guide](AGENTS.md), [Corresponding source index](corresponding-source/README.md), and [Dependency upgrade guide](docs/process/dependency-upgrade.md).
+
+---
+
+## Documentation & Licence
+
+- **[User Guide](docs/USER_GUIDE.md)** — visual overview and step-by-step guides
+- **[Product Specification](docs/SPEC.md)** — baseline product contract and privacy boundaries
+- **[Architecture](docs/ARCHITECTURE.md)** — codebase structure, screens, and limitations
+- **[Contributor Guide](AGENTS.md)** — build setup, validation, and workflow
+- **[Local Device Testing](docs/process/local-testing.md)** — resource-aware emulator and device test runner
+- **[Dependency Upgrade Guide](docs/process/dependency-upgrade.md)** — Tor, Nym, and Magic Wormhole upgrade notes
+- **[Licences and Credits](docs/licensing.md)** — pURL-owned code is licensed under **[GPL-3.0-or-later](LICENSE)** ([scope](LICENSING.md)); third-party libraries and artwork keep their own licences
+
+Contact: [GitHub](https://github.com/zcat-app/pUrl) · [Bluesky (`@zcat-app.bsky.social`)](https://bsky.app/profile/zcat-app.bsky.social)

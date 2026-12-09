@@ -1,0 +1,7 @@
+pURL 2.0.0:
+- Redesigned Clear cards and Zorro skins with system/light/dark appearance and accessibility improvements
+- Parameter explanations and 20-step session Undo in the URL cleaner
+- Bookmark editing, Topics filtering, and JSON Import/Export
+- Private library for Selected post and Raw saved page (HTML/MHT) snapshots
+- Built-in viewer with explicit Direct, Tor, I2P, and Nym (public HTTPS) routes plus request inspection
+- Relay-only live transfer via Magic Wormhole

@@ -100,7 +100,8 @@ def signer(text, expected):
     require(not re.search(r"\bAndroid Debug\b", subjects[0], re.I), "Android Debug signing is forbidden for distribution.")
     actual = fingerprint(certs[0])
     require(actual == expected, "APK signer does not match the independently trusted certificate SHA-256.")
-    require(re.search(r"^Verified using v2 scheme .*: true$", text, re.M), "APK signature scheme v2 is required by the current release policy.")
+    require(re.search(r"^Verified using v[23] scheme .*: true$", text, re.M),
+            "APK signature scheme v2 or v3 is required by the current release policy.")
     return actual
 
 

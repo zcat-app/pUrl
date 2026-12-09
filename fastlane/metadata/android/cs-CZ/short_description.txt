@@ -1,0 +1,1 @@
+Čištění URL, záložky, offline archiv, ladění požadavků, Tor/I2P/Nym a Wormhole

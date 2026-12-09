@@ -1,0 +1,7 @@
+pURL 2.0.0:
+- Nuevos estilos Tarjetas claras y Zorro (sistema/claro/oscuro) y mejoras de accesibilidad
+- Explicaciones de parámetros y Deshacer de 20 pasos en el limpiador
+- Edición de Enlaces guardados, temas e importación/exportación JSON
+- Biblioteca privada para Publicación seleccionada y Página guardada sin depurar (HTML/MHT)
+- Visor con rutas explícitas Directa, Tor, I2P y Nym (HTTPS público) e inspección de solicitudes
+- Transferencia en vivo solo por relé con Magic Wormhole

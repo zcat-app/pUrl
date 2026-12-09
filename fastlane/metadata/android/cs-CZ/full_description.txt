@@ -1,0 +1,25 @@
+pURL („pure URL“) je lokální aplikace zaměřená na soukromí pro Android: čištění odkazů, správa záložek, offline archivace webů, ladění požadavků, prohlížení přes Tor, I2P a Nym a živý přenos souborů přes Magic Wormhole.
+
+Hlavní funkce:
+- Čištění URL
+- Adresář odkazů (Uložené)
+- Lokální archivace webových stránek
+- Ladění požadavků a ovládání skriptů
+- Přístup k .onion službám a .i2p eepsitům
+- Směrování přes Tor a mixnet Nym
+- Živý přenos souborů přes Magic Wormhole
+
+Co aplikace umí:
+- Čištění URL: Odstraňuje nežádoucí parametry z domovské obrazovky, nabídky Sdílet, výběru textu („pURL - edit“ / „pURL - cut“) nebo nastavením pURL jako výchozího prohlížeče – s pravidly pro známé weby, srozumitelným vysvětlením a 20krokovým Zpět v relaci.
+- Adresář odkazů: Lokální Uložené odkazy s filtrováním podle témat, vyhledáváním, řazením, úpravami a importem/exportem JSON.
+- Lokální archivace webů: Soukromá knihovna bez automatické zálohy pro Úplné uložené stránky (HTML/MHT) a Vybrané příspěvky (čistý text + nově zakódované PNG bez EXIF/GPS metadat).
+- Ladění požadavků a skripty: Inspekce a krokování webových požadavků (Krok, Zahodit, Spustit) a přepínání JavaScriptu pro každý prohlížeč zvlášť.
+- Onion služby, eepsity a směrované prohlížení: Výslovná volba trasy pro každý prohlížeč – Přímé spojení, Tor (.onion i běžný web), I2P (.b32.i2p a důvěryhodné lokální .i2p názvy) nebo mixnet Nym (veřejné HTTPS tam, kde to podporuje WebView) bez tichého přepnutí na přímé spojení.
+- Živý přenos přes Magic Wormhole: Přenos souborů a snímků výhradně přes relé – trasou Přímé spojení nebo přes Tor (oficiální i vlastní servery, nastavitelný limit 1–2047 MiB).
+- Vzhled a soukromí: Motivy Přehledné karty (výchozí) a Zorro (systémový, světlý, tmavý), ochrana obsahu obrazovky zapnutá ve výchozím nastavení a lokalizace v češtině, angličtině, španělštině a ruštině.
+
+Soukromí a omezení:
+- Žádný backend pURL; na Androidu 11+ jen 2 oprávnění (INTERNET, ACCESS_NETWORK_STATE).
+- Čištění, Uložené odkazy i Soukromá knihovna zůstávají lokálně; síťové funkce se spouštějí jen na vaši výslovnou akci.
+- Uložené odkazy a Nastavení jsou součástí zálohy Androidu; Soukromá knihovna je ze zálohy vyloučena a není šifrována na disku.
+- Není to Tor Browser: volba trasy nezaručuje úplnou izolaci DNS, spuštěná služba Tor běží, dokud Android neukončí proces pURL, a uložené soubory ani přenosy nejsou skenovány na malware.

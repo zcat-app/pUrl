@@ -1,0 +1,25 @@
+pURL ("pure URL") is a privacy-focused Android app for cleaning links, saving bookmarks, archiving web pages offline, inspecting requests, browsing over Tor, I2P, and Nym, and sharing files with Magic Wormhole.
+
+Core features:
+- URL cleanup
+- URL address book
+- Local website archiving
+- Request debugging & script controls
+- Access to .onion services & .i2p eepsites
+- Tor & Nym mixnet routing
+- Live file sharing with Magic Wormhole
+
+What it includes:
+- URL cleanup: Remove unwanted query parameters from Home, Android Share, text selection ("pURL - edit" / "pURL - cut"), or by setting pURL as your default browser — with known-site rules, clear explanations, and 20-step session Undo.
+- URL address book: Local Saved links with Topics filtering, search, sorting, editing, and JSON Import/Export.
+- Local website archiving: App-private, no-backup Private library for Raw saved pages (HTML/MHT) and Selected post snapshots (plain text + re-encoded PNGs without EXIF/GPS metadata).
+- Request debugging & script controls: Inspect and step through web requests (Step, Drop, Run) with per-viewer JavaScript toggles.
+- Onion services, eepsites & routed browsing: Explicit per-viewer Direct, Tor (.onion & web), I2P (.b32.i2p & trusted local .i2p names), or Nym mixnet (public HTTPS, where supported by WebView) with no silent fallback to Direct.
+- Magic Wormhole live sharing: Relay-only live transfer of files and snapshots over Direct or Tor (official or custom servers, configurable limit 1–2047 MiB).
+- Interface & privacy touches: Clear cards (default) and Zorro skins (system, light, or dark), screen-content protection on by default, and English, Czech, Spanish, and Russian localization.
+
+Privacy & scope:
+- No pURL application backend; only 2 permissions on Android 11+ (INTERNET, ACCESS_NETWORK_STATE).
+- Cleaning, Saved links, and the Private library stay local; network features run only when you explicitly start them.
+- Saved links and Settings are included in Android backup; the Private library is excluded and not encrypted at rest.
+- Not Tor Browser: route controls do not establish complete DNS isolation, a started Tor service keeps running until Android ends the pURL process, and saved files/transfers are not scanned for malware.

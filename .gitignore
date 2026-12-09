@@ -20,8 +20,12 @@ purlKeystore.jks
 *.keystore
 *.p12
 *.pfx
+*.pk8
+*.bks
+*.jceks
 *.key
 *.pem
+*.idsig
 keystore.properties
 signing.properties
 

@@ -1,0 +1,1 @@
+Clean URLs, save bookmarks, archive pages, debug requests, browse Tor/I2P/Nym

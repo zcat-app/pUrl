@@ -1,0 +1,7 @@
+pURL 2.0.0:
+- Nové motivy Přehledné karty a Zorro se systémovým/světlým/tmavým vzhledem a lepší přístupností
+- Vysvětlení parametrů a 20kroková funkce Zpět v čističi odkazů
+- Úpravy záložek, filtrování podle témat a import/export JSON
+- Soukromá knihovna pro Vybraný příspěvek a Úplnou uloženou stránku (HTML/MHT)
+- Prohlížeč s explicitní volbou Přímého spojení, Tor, I2P a Nym (veřejné HTTPS) a laděním požadavků
+- Živý přenos přes relé Magic Wormhole

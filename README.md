@@ -50,6 +50,9 @@ See the visual **[User Guide](docs/USER_GUIDE.md)** for the main screens and ste
 
 - **Requirements**: Android 11 or newer (API 30+).
 - **Download**: Universal APK releases (`purl-2.0.0.apk`) will be published on [GitHub Releases](https://github.com/zcat-app/pUrl/releases) with `SHA256SUMS` and signing verification receipts (see [Release & verification guide](docs/process/releasing.md)). There is currently no Google Play or F-Droid store listing.
+- **Obtainium**: Add `https://github.com/zcat-app/pUrl` using the **GitHub** source with release-title regex `^pURL [0-9]+\.[0-9]+\.[0-9]+$` and APK regex `^purl-[0-9]+\.[0-9]+\.[0-9]+\.apk$` (prereleases disabled, sort by date).
+- **Signing certificate (AppVerifier / `apksigner`)**: Verify `crypto.crab.app.purl` (`CN=pURL, O=zcat-app`, RSA-4096, APK Signature Scheme v2 + v3) against the official SHA-256 fingerprint:
+  `96:3F:73:A9:76:50:86:88:7C:36:EA:7C:F4:7E:51:F7:41:24:CC:CC:6D:2C:38:EE:52:3C:90:AB:51:01:C5:2E`
 - **Building from source**: Building requires JDK 25, a locally source-built Realm JNI Maven repository (OpenSSL 3.5.10), and native toolchains (Android NDK, Go for Magic Wormhole, and Rust for Nym). See the [Contributor guide](AGENTS.md), [Corresponding source index](corresponding-source/README.md), and [Dependency upgrade guide](docs/process/dependency-upgrade.md).
 
 ---

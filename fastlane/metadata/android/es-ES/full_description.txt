@@ -1,0 +1,25 @@
+pURL («pure URL») es una aplicación local orientada a la privacidad para Android: limpiar enlaces, guardar marcadores, archivar páginas sin conexión, inspeccionar solicitudes, navegar por Tor, I2P y Nym y transferir archivos con Magic Wormhole.
+
+Funciones principales:
+- Limpieza de URL
+- Agenda de enlaces (Enlaces guardados)
+- Archivo local de sitios web
+- Depuración de solicitudes y control de scripts
+- Acceso a servicios .onion y eepsites .i2p
+- Enrutamiento por Tor y mixnet Nym
+- Transferencia en vivo con Magic Wormhole
+
+Qué incluye:
+- Limpieza de URL: Elimina parámetros no deseados desde Inicio, el menú Compartir de Android, la selección de texto («pURL - edit» / «pURL - cut») o configurando pURL como navegador predeterminado, con reglas para sitios conocidos, explicaciones claras y Deshacer de 20 pasos en la sesión.
+- Agenda de enlaces: Enlaces guardados locales con filtrado por temas, búsqueda, ordenación, edición e importación/exportación JSON.
+- Archivo local de webs: Biblioteca privada sin copia de seguridad para Página guardada sin depurar (HTML/MHT) y Publicación seleccionada (texto plano + PNG recodificados sin metadatos EXIF/GPS).
+- Depuración de solicitudes y scripts: Inspecciona y avanza paso a paso las solicitudes web (Paso, Anula, Sigue) con control de JavaScript por visor.
+- Servicios onion, eepsites y navegación enrutada: Ruta explícita por visor: Directa, Tor (.onion y web), I2P (.b32.i2p y nombres locales .i2p de confianza) o mixnet Nym (HTTPS público, donde WebView lo admita), sin cambio silencioso a Directa.
+- Transferencia en vivo con Magic Wormhole: Transferencia de archivos e instantáneas solo mediante relé, por ruta Directa o Tor (servidores oficiales o propios, límite configurable de 1–2047 MiB).
+- Interfaz y privacidad: Estilos Tarjetas claras (predeterminado) y Zorro (sistema, claro u oscuro), protección de contenido de pantalla activada por defecto e idiomas español, inglés, checo y ruso.
+
+Privacidad y alcance:
+- Sin servidor backend de pURL; solo 2 permisos en Android 11+ (INTERNET, ACCESS_NETWORK_STATE).
+- La limpieza, los Enlaces guardados y la Biblioteca privada permanecen locales; las funciones de red solo se ejecutan cuando las inicias explícitamente.
+- Enlaces guardados y Ajustes forman parte de la copia de seguridad de Android; la Biblioteca privada queda excluida y no está cifrada en reposo.
+- No es Tor Browser: los controles de ruta no garantizan aislamiento completo de DNS, un servicio Tor iniciado sigue activo hasta que Android cierre el proceso de pURL y los archivos guardados o transferidos no se analizan en busca de malware.

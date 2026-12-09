@@ -176,6 +176,27 @@ class FlowChecks(unittest.TestCase):
         self.assertEqual(json.loads((self.args.out_dir / "verification.json").read_text()), receipt)
         self.assertEqual((self.args.out_dir / "SHA256SUMS").read_text(), f"{self.args.apk_sha256}  purl-1.2.0.apk\n")
 
+    def test_v3_scheme_on_api30_is_accepted_and_v1_only_is_refused(self):
+        v3_signer = (
+            "Verified using v1 scheme (JAR signing): false\n"
+            "Verified using v2 scheme (APK Signature Scheme v2): false\n"
+            "Verified using v3 scheme (APK Signature Scheme v3): true\n"
+            "Number of signers: 1\n"
+            "Signer #1 certificate DN: CN=Synthetic Test\n"
+            f"Signer #1 certificate SHA-256 digest: {CERT}\n"
+        )
+        self.assertEqual(verifier.signer(v3_signer, CERT), CERT)
+        v1_only = (
+            "Verified using v1 scheme (JAR signing): true\n"
+            "Verified using v2 scheme (APK Signature Scheme v2): false\n"
+            "Verified using v3 scheme (APK Signature Scheme v3): false\n"
+            "Number of signers: 1\n"
+            "Signer #1 certificate DN: CN=Synthetic Test\n"
+            f"Signer #1 certificate SHA-256 digest: {CERT}\n"
+        )
+        with self.assertRaises(verifier.Refusal):
+            verifier.signer(v1_only, CERT)
+
     def test_identity_and_freeze_failures_create_no_evidence(self):
         for field, value in (("version_code", 9), ("cert_sha256", "b" * 64), ("apk_sha256", "0" * 64),
                              ("source_commit", "main"), ("version_name", "1.2.0-rc1")):

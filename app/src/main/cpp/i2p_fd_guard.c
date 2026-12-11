@@ -6,8 +6,10 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/capability.h>
+#include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/prctl.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <stddef.h>
 #include <linux/audit.h>
@@ -207,4 +209,33 @@ Java_crypto_crab_app_purl_i2p_I2pFdGuard_nativeFence(JNIEnv *env, jclass cls) {
 JNIEXPORT jint JNICALL
 Java_crypto_crab_app_purl_i2p_I2pFdGuard_nativeCloseOnExecFlag(JNIEnv *env, jclass cls) {
     (void)env; (void)cls; return O_CLOEXEC;
+}
+
+// Map a verified anonymous 512-byte terminal record directly via mmap without touching /proc/self/fd{,info}.
+// Grants no FD-guard admission.
+JNIEXPORT jobject JNICALL
+Java_crypto_crab_app_purl_i2p_I2pFdGuard_nativeMapTerminal(JNIEnv *env, jclass cls, jint fd, jint bytes) {
+    (void)cls;
+    if (fd < 0 || bytes != 512) return NULL;
+    struct stat st;
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || (st.st_mode & 07777) != 0600
+            || st.st_uid != getuid() || st.st_nlink != 0 || st.st_size != bytes) return NULL;
+    int file_flags = fcntl(fd, F_GETFL, 0);
+    int fd_flags = fcntl(fd, F_GETFD, 0);
+    if (file_flags < 0 || fd_flags < 0
+            || (file_flags & O_ACCMODE) != O_RDWR || (fd_flags & FD_CLOEXEC) == 0) return NULL;
+    void *ptr = mmap(NULL, (size_t)bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (ptr == MAP_FAILED) return NULL;
+    jobject buf = (*env)->NewDirectByteBuffer(env, ptr, (jlong)bytes);
+    if (!buf) { (void)munmap(ptr, (size_t)bytes); return NULL; }
+    return buf;
+}
+
+JNIEXPORT void JNICALL
+Java_crypto_crab_app_purl_i2p_I2pFdGuard_nativeUnmapTerminal(JNIEnv *env, jclass cls, jobject buf, jint bytes) {
+    (void)cls;
+    if (!buf || bytes != 512) return;
+    void *ptr = (*env)->GetDirectBufferAddress(env, buf);
+    jlong cap = (*env)->GetDirectBufferCapacity(env, buf);
+    if (ptr && cap == (jlong)bytes) (void)munmap(ptr, (size_t)bytes);
 }

@@ -319,6 +319,29 @@ public final class I2pGenerationOwnerTest {
         assertTrue(foreign.owner.claimRun(foreign.worker)); // Ignored event did not revoke another attempt.
     }
 
+    @Test public void preIdentityServiceRetirementUnblocksMissingWorkerAndRejectsLateWorker() {
+        final var foreign = new Fixture(); foreign.launch();
+        final var f = new Fixture();
+        assertFalse(f.owner.serviceRetirementObserved(f.owner.epoch()));
+        f.cohort = f.owner.reserveNative(f.owner.epoch());
+        assertTrue(f.owner.beginServiceStart(f.owner.epoch(), f.cohort));
+        assertFalse(f.owner.serviceRetirementObserved(f.owner.epoch())); // Active, not revoked.
+        assertFalse(f.owner.serviceRetirementObserved(foreign.owner.epoch()));
+        assertTrue(f.owner.missingWorkerRetirementFailed(f.owner.epoch()));
+        assertEquals(Retirement.BLOCKED, f.owner.snapshot().retirement);
+        f.clock.set(900000);
+        assertEquals(Retirement.BLOCKED, f.owner.snapshot().retirement); // Elapsed time never completes.
+        assertTrue(f.owner.serviceRetirementObserved(f.owner.epoch()));
+        assertEquals(Retirement.STOPPING, f.owner.snapshot().retirement); // Native barrier still required.
+        assertTrue(f.owner.nativeCleared(f.cohort));
+        assertEquals(Retirement.COMPLETE, f.owner.snapshot().retirement);
+        assertFalse(f.owner.missingWorkerRetirementFailed(f.owner.epoch()));
+        final var late = f.owner.acceptWorker(f.owner.epoch(), 10, 100, 50, f.binder);
+        assertEquals(Acceptance.CONFLICT, late.acceptance);
+        assertEquals(Retirement.BLOCKED, f.owner.snapshot().retirement);
+        assertFalse(foreign.owner.serviceRetirementObserved(foreign.owner.epoch()));
+    }
+
     private static final class Fixture {
         final AtomicLong clock;
         final I2pRoutePolicy policy = new I2pRoutePolicy(1, Collections.emptyMap());

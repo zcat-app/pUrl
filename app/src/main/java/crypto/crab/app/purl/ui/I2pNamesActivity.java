@@ -90,7 +90,7 @@ public final class I2pNamesActivity extends AppearanceActivity {
     private String selectedName;
     private DraftTarget draftTarget;
     private Scene scene = Scene.OVERVIEW, editorOrigin = Scene.OVERVIEW, reviewOrigin = Scene.OVERVIEW;
-    private boolean rendering, refreshRequested, readingRefresh, hasDraft, restoringDetails;
+    private boolean rendering, refreshRequested, readingRefresh, hasDraft, restoringDetails, reopenOnStart;
     private int savedMessage, editorPosition;
     private long draftVersion, previewVersion = -1;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -220,6 +220,10 @@ public final class I2pNamesActivity extends AppearanceActivity {
 
     @Override protected void onStart() {
         super.onStart();
+        if (reopenOnStart) {
+            reopenOnStart = false;
+            if (editor == null) refreshRequested = true;
+        }
         watch = session.observe(changed);
         render();
         if (reviewPositionPending) revealReview();
@@ -231,6 +235,12 @@ public final class I2pNamesActivity extends AppearanceActivity {
             watch = null;
         }
         ui.removeCallbacks(ownerUpdated);
+        if (!isChangingConfigurations() && editor != null && scene == Scene.OVERVIEW
+                && !hasDraft && acceptedReview == null) {
+            editor.close();
+            editor = null;
+            reopenOnStart = true;
+        }
         super.onStop();
     }
 
@@ -378,6 +388,11 @@ public final class I2pNamesActivity extends AppearanceActivity {
         I2pNamesButtons.remember(refresh);
         modalRefresh = refresh;
         bindRefresh();
+        if (canClearAll(ownerView())) {
+            var clearAll = sheet.action(R.string.i2p_names_clear_all, I2pNamesViews.Action.DANGER, this::previewClearAll);
+            clearAll.setId(R.id.i2p_names_clear_all);
+            clearAll.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        }
         sheet.action(R.string.close, I2pNamesViews.Action.PRIMARY, null);
         sheet.show(menu, () -> { if (modalRefresh == refresh) modalRefresh = null; });
     }
@@ -492,6 +507,17 @@ public final class I2pNamesActivity extends AppearanceActivity {
         return null;
     }
 
+    private boolean canClearAll(I2pNamingSession.View state) {
+        return canChange(state) && state.status == I2pNamingStore.Status.PRESENT
+                && state.snapshot != null && !state.snapshot.entries.isEmpty();
+    }
+
+    private void previewClearAll() {
+        var view = ownerView();
+        if (scene == Scene.OVERVIEW && canClearAll(view))
+            startReview(I2pNamingSession.Action.CLEAR_ALL, null, "", "", "");
+    }
+
     private void previewSetup() {
         var view = ownerView();
         if (scene == Scene.OVERVIEW && canChange(view) && view.status == I2pNamingStore.Status.NEVER_INITIALIZED)
@@ -522,7 +548,10 @@ public final class I2pNamesActivity extends AppearanceActivity {
 
     private void back() {
         switch (scene) {
-            case OVERVIEW -> finish();
+            case OVERVIEW -> {
+                if (editor != null) { editor.close(); editor = null; }
+                finish();
+            }
             case DETAILS -> {
                 changeScene(Scene.OVERVIEW);
                 overview.restoreFocus(selectedName);
@@ -533,7 +562,10 @@ public final class I2pNamesActivity extends AppearanceActivity {
                 if (editorOrigin == Scene.OVERVIEW && selectedName != null) overview.restoreFocus(selectedName);
             }
             case REVIEW -> {
-                if (acceptedReview != null) { finish(); return; }
+                if (acceptedReview != null) {
+                    if (editor != null) { editor.close(); editor = null; }
+                    finish(); return;
+                }
                 previewVersion = -1;
                 if (editor != null) editor.cancelPreview();
                 returnTo(reviewOrigin);
@@ -594,7 +626,9 @@ public final class I2pNamesActivity extends AppearanceActivity {
         if (state != null && state.phase == I2pNamingSession.Phase.COMMITTED && acceptedReview != null) {
             lastSavedSnapshot = state.snapshot;
             savedMessage = acceptedReview.action == I2pNamingSession.Action.INITIALIZE_EMPTY
-                    ? R.string.i2p_names_empty_saved : R.string.i2p_names_saved;
+                    ? R.string.i2p_names_empty_saved
+                    : acceptedReview.action == I2pNamingSession.Action.CLEAR_ALL
+                    ? R.string.i2p_names_clear_all_saved : R.string.i2p_names_saved;
             if (reviewOrigin == Scene.EDITOR) {
                 hasDraft = false;
                 draftTarget = null;
@@ -692,13 +726,15 @@ public final class I2pNamesActivity extends AppearanceActivity {
         if (displayed != null) {
             final int label = switch (displayed.action) {
                 case INITIALIZE_EMPTY -> R.string.i2p_names_empty_accept;
+                case CLEAR_ALL -> R.string.i2p_names_clear_all_accept;
                 case DELETE -> R.string.i2p_names_delete_accept;
                 default -> R.string.i2p_names_confirm;
             };
             if (!getString(label).contentEquals(accept.getText())) accept.setText(label);
         }
         applyConfirmState(exact != null && !editor.isWorking(),
-                displayed != null && displayed.action == I2pNamingSession.Action.DELETE);
+                displayed != null && (displayed.action == I2pNamingSession.Action.DELETE
+                        || displayed.action == I2pNamingSession.Action.CLEAR_ALL));
         findViewById(R.id.i2p_names_cancel).setEnabled(exact != null && !editor.isWorking());
     }
 
@@ -1001,13 +1037,21 @@ public final class I2pNamesActivity extends AppearanceActivity {
         if (zorro) scroll.scrollTo(0, 0);
         oldContainer.removeAllViews(); newContainer.removeAllViews();
         final boolean first = exact.action == I2pNamingSession.Action.INITIALIZE_EMPTY;
-        final int visibility = first ? View.GONE : View.VISIBLE;
+        final boolean clearAll = exact.action == I2pNamingSession.Action.CLEAR_ALL;
+        final boolean destructive = exact.action == I2pNamingSession.Action.DELETE || clearAll;
+        final int visibility = (first || clearAll) ? View.GONE : View.VISIBLE;
         for (int id : new int[] {R.id.i2p_names_old_label, R.id.i2p_names_new_label}) findViewById(id).setVisibility(visibility);
         oldContainer.setVisibility(visibility); newContainer.setVisibility(visibility);
         if (first) {
             reviewTitle.setText(R.string.i2p_names_setup_title); reviewTitle.setContentDescription(null);
             reviewKicker.setText(R.string.i2p_names_first_use); reviewKicker.setVisibility(zorro ? View.VISIBLE : View.GONE);
             confirmation.setText(R.string.i2p_names_empty_consent);
+            gated = false;
+        } else if (clearAll) {
+            reviewTitle.setText(R.string.i2p_names_clear_all_title); reviewTitle.setContentDescription(null);
+            reviewKicker.setText(getString(R.string.i2p_names_kicker, getString(R.string.i2p_names_clear_all)));
+            reviewKicker.setVisibility(zorro ? View.VISIBLE : View.GONE);
+            confirmation.setText(R.string.i2p_names_clear_all_consent);
             gated = false;
         } else {
             final var subject = exact.newEntry != null ? exact.newEntry.name : exact.oldEntry.name;
@@ -1025,12 +1069,11 @@ public final class I2pNamesActivity extends AppearanceActivity {
             if (dockHint != null) dockHint.setText(mappings == 2 ? R.string.i2p_names_gate_both : R.string.i2p_names_gate_one);
         }
         final var icon = findViewById(R.id.i2p_names_review_icon);
-        if (icon != null) icon.setVisibility(exact.action == I2pNamingSession.Action.DELETE ? View.VISIBLE : View.GONE);
+        if (icon != null) icon.setVisibility(destructive ? View.VISIBLE : View.GONE);
         if (!zorro && reviewFrame instanceof MaterialCardView card) {
-            final boolean delete = exact.action == I2pNamingSession.Action.DELETE;
-            card.setCardBackgroundColor(getColor(delete ? R.color.b_error_container : R.color.b_primary_soft));
-            card.setStrokeColor(getColor(delete ? R.color.b_error : R.color.b_primary));
-            final int ink = getColor(delete ? R.color.b_on_error_container : R.color.b_on_bg);
+            card.setCardBackgroundColor(getColor(destructive ? R.color.b_error_container : R.color.b_primary_soft));
+            card.setStrokeColor(getColor(destructive ? R.color.b_error : R.color.b_primary));
+            final int ink = getColor(destructive ? R.color.b_on_error_container : R.color.b_on_bg);
             reviewTitle.setTextColor(ink); confirmation.setTextColor(ink);
         }
         // End editing before positioning the review: retained input/IME focus must not

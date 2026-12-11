@@ -2,6 +2,10 @@
     <string name="i2p_connection_options">Options</string>
     <string name="i2p_visit_naming_setup_required">No local I2P address list was found. Open “%2$s” in “%1$s”. Choose “%3$s” to create an empty list for full .b32.i2p addresses. For a readable name, add and accept its trusted mapping.</string>
     <string name="i2p_connection_checks">Route check</string>
+    <string name="i2p_facts_section_session">Session status</string>
+    <string name="i2p_facts_section_vpn">VPN and leak checks</string>
+    <string name="i2p_facts_section_limits">Route and limits</string>
+    <string name="i2p_facts_section_inspection">Request inspection</string>
     <string name="i2p_connection_privacy">I2P privacy</string>
     <string name="i2p_connection_unchecked">No checks yet</string>
     <string name="i2p_connection_start_guide">Start I2P, then load the site.</string>

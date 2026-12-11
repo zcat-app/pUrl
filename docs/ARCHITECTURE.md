@@ -915,11 +915,27 @@ If independent private expiry wins before the main controller tick, the display
 can show the positively observed startup/session ceiling after unclassified
 process loss, without rewriting the cause latch or retirement proof. Earlier
 cancelled clocks and specific authenticated terminal reasons retain precedence.
-The reviewed
-`I2pProcessIdentity` correction treats precise ENOENT/ESRCH process disappearance
-as retirement while retaining refusal for other errors or mismatched incarnations.
-Its accepted physical process/Binder checks do not establish router readiness or
-persistent upstream-state recovery. See P-046 for the exact component evidence.
+`I2pPreparationService` and `I2pController` authenticate peer processes using
+synchronous two-way Binder transactions (`flags = 0`, which carry kernel-authenticated
+`Binder.getCallingPid()` / `Binder.getCallingUid()` and surface refusals synchronously;
+only `STOP` uses `FLAG_ONEWAY`, authenticated by the bound `IBinder` reference) plus
+`ActivityManager.getRunningAppProcesses()` role checks and self-only `/proc/self/stat`
+reads (`I2pProcessIdentity.readSelf()`), avoiding cross-process `/proc/<other_pid>`
+reads that fail with `ENOENT` on non-debuggable release builds (`PR_SET_DUMPABLE=0` +
+`hidepid=2`). The worker's start ticks are self-reported (`retained(callingPid, myUid, ticks)`);
+parent-side identity rests on kernel `callingPid`/`callingUid`, the `IBinder` object,
+AMS role, and `bootId`, while a misreported start tick fails the worker's own
+`I2pWriterOwnership` lease check.
+`I2pProcessIdentity` proves retirement via `Os.kill(pid, 0)` (`ESRCH` /
+foreign-UID `EPERM`) paired with Binder obituary and AMS role verification (AMS absence
+never overrides a live kernel `kill(pid, 0) == 0`), and cold writer recovery uses
+`I2pWriterRecovery.KernelProcess.foreign(pid)` for positively observed non-writer PID
+occupants. Pre-`IDENTITY` worker loss is verified via
+`I2pGenerationOwner.serviceRetirementObserved` (after Binder obituary or unclaimed-window
+expiry, unbind/stop, and positive AMS absence), allowing `I2pController.checkRetirement()`
+to unblock without guessing. Its accepted physical process/Binder checks do not establish
+router readiness or persistent upstream-state recovery. See P-046 for the exact component
+evidence.
 
 Ordinary builds now resolve four pinned, relocated I2P 2.13.0 artifacts from
 `vendor/i2p/maven` through private coordinates, alongside the maintained full BC

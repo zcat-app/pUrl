@@ -71,16 +71,16 @@ final class I2pVisitDialogs {
         destination.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);
         if (offer) {
             ViewerStartChoice.destination(content, zorro, destination, R.string.design_route_i2p);
+            final var consent = ViewerStartChoice.section(content, zorro, R.string.i2p_confirm_identity);
+            consent.addView(identity, new LinearLayout.LayoutParams(-1, -2));
+            ViewerStartChoice.text(consent, zorro, R.string.i2p_confirm_identity_use);
+            ViewerStartChoice.text(consent, zorro, R.string.i2p_confirm_identity_limits);
             ViewerStartChoice.opening(content, zorro, R.string.i2p_visit_start_confirm, R.string.load_page);
             final var conditions = ViewerStartChoice.section(content, zorro, R.string.viewer_start_conditions);
             ViewerStartChoice.text(conditions, zorro, R.string.i2p_confirm_resources).setId(R.id.i2p_visit_dialog_notice);
             ViewerStartChoice.text(conditions, zorro, R.string.i2p_confirm_session_end);
             ViewerStartChoice.text(conditions, zorro, host.getString(R.string.i2p_confirm_return,
                     host.getString(R.string.i2p_visit_start_confirm), host.getString(R.string.load_page)));
-            final var consent = ViewerStartChoice.section(content, zorro, R.string.i2p_confirm_identity);
-            consent.addView(identity, new LinearLayout.LayoutParams(-1, -2));
-            ViewerStartChoice.text(consent, zorro, R.string.i2p_confirm_identity_use);
-            ViewerStartChoice.text(consent, zorro, R.string.i2p_confirm_identity_limits);
         } else {
             addPlainStart(host, zorro, content, destination, identity, gap, density);
         }

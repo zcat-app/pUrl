@@ -249,6 +249,63 @@ public final class I2pNamingSessionTest {
             assertEquals(refusal ? 0 : 1, f.disk.writes); assertNull(f.session.tryJoin(f.session.revision(), 1));
         }
     }
+    @Test public void clearAllCommitsEmptyAtNextGenerationAndRespectsRouteBarrier() throws Exception {
+        final var f = new Fixture();
+        // Refused on NEVER_INITIALIZED.
+        final var uninit = f.open();
+        assertTrue(uninit.preview(I2pNamingSession.Action.CLEAR_ALL, null, "", "", "")); f.jobs.run();
+        assertEquals(I2pNamingSession.Phase.INVALID, uninit.view().phase);
+        uninit.close(); f.jobs.run();
+        // Seed generation 1 with one entry.
+        f.disk.enrolled = true;
+        f.disk.current = I2pNamingCodec.encode(I2pNamingCodec.snapshot(1, Collections.singletonList(entry("a.i2p", 1, "src"))));
+        final var e1 = f.open();
+        assertTrue(e1.preview(I2pNamingSession.Action.CLEAR_ALL, null, "", "", "")); f.jobs.run();
+        assertEquals(I2pNamingSession.Phase.CONFIRMING, e1.view().phase);
+        final var confirm = e1.view().confirmation;
+        assertNotNull(confirm);
+        assertEquals(2L, confirm.proposed.generation);
+        assertTrue(confirm.proposed.entries.isEmpty());
+        assertTrue(e1.accept(confirm)); f.jobs.run();
+        assertEquals(I2pNamingSession.Phase.COMMITTED, e1.view().phase);
+        assertEquals(2L, f.stored().generation);
+        assertTrue(f.stored().entries.isEmpty());
+        // Already empty PRESENT is refused.
+        final var e2 = f.open();
+        assertTrue(e2.preview(I2pNamingSession.Action.CLEAR_ALL, null, "", "", "")); f.jobs.run();
+        assertEquals(I2pNamingSession.Phase.INVALID, e2.view().phase);
+        assertFalse(f.session.isRetiring());
+        final var busyAttempt = f.session.tryOpenOrRetiring();
+        assertNull(busyAttempt.editor);
+        assertFalse(busyAttempt.retiring);
+        e2.close();
+        assertTrue(f.session.isRetiring());
+        final var retiringAttempt = f.session.tryOpenOrRetiring();
+        assertNull(retiringAttempt.editor);
+        assertTrue(retiringAttempt.retiring);
+        f.jobs.run();
+        assertFalse(f.session.isRetiring());
+        final var openedAttempt = f.session.tryOpenOrRetiring();
+        assertNotNull(openedAttempt.editor);
+        assertFalse(openedAttempt.retiring);
+        f.jobs.run();
+        openedAttempt.editor.close();
+        f.jobs.run();
+        // Active RouteUse blocks CLEAR_ALL with ROUTE_BLOCKED.
+        f.disk.current = I2pNamingCodec.encode(I2pNamingCodec.snapshot(3, Collections.singletonList(entry("b.i2p", 2, "src"))));
+        f.disk.inode++;
+        final var read = f.open(); read.close(); f.jobs.run();
+        final var use = f.session.tryJoin(f.session.revision(), 3);
+        assertNotNull(use);
+        final var e3 = f.open();
+        assertTrue(e3.preview(I2pNamingSession.Action.CLEAR_ALL, null, "", "", "")); f.jobs.run();
+        assertTrue(e3.accept(e3.view().confirmation)); f.jobs.run();
+        assertEquals(I2pNamingSession.Phase.ROUTE_BLOCKED, e3.view().phase);
+        assertFalse(use.isCurrent());
+        assertEquals(3L, f.stored().generation);
+        use.releaseAfterRetirement();
+    }
+
     @Test public void closeBeforeWorkerHandoffRetiresOnceAndPreservesAcceptedBytes() throws Exception {
         for (final boolean preview : new boolean[]{false, true}) closeAtWorkerCompletion(0, preview);
     }

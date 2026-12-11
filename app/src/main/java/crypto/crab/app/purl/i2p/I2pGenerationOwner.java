@@ -126,7 +126,7 @@ final class I2pGenerationOwner {
     private FirstReady firstReady;
     private I2pWireTerminalRecord.Reason wireTerminal;
     private WireObservation wire;
-    private boolean dispatched, runClaimed, engineReady, binderDead, processAbsent, writersRetired,
+    private boolean dispatched, runClaimed, engineReady, binderDead, processAbsent, serviceRetired, writersRetired,
             nativeCleared, conflictingWorker;
     private final java.util.EnumSet<Barrier> failed = java.util.EnumSet.noneOf(Barrier.class);
 
@@ -173,6 +173,11 @@ final class I2pGenerationOwner {
         if (pid <= 0 || uid < 0 || startTicks <= 0 || binder == null)
             throw new IllegalArgumentException("Validated worker identity required");
         if (worker == null) {
+            if (serviceRetired) {
+                conflictingWorker = true;
+                revoke(Cause.PROTOCOL_FAILURE);
+                return new WorkerResult(Acceptance.CONFLICT, null);
+            }
             worker = new Worker(this, pid, uid, startTicks, binder);
             return new WorkerResult(Acceptance.ACCEPTED, worker);
         }
@@ -351,8 +356,16 @@ final class I2pGenerationOwner {
      */
     synchronized boolean missingWorkerRetirementFailed(Epoch expected) {
         refresh();
-        if (expected != epoch || !dispatched || worker != null) return false;
+        if (expected != epoch || !dispatched || worker != null || serviceRetired) return false;
         revoke(Cause.PROCESS_LOST); failed.add(Barrier.PROCESS); return true;
+    }
+
+    /** Positive pre-IDENTITY service/process absence observation (never elapsed time or timeout). */
+    synchronized boolean serviceRetirementObserved(Epoch expected) {
+        refresh();
+        if (expected != epoch || !dispatched || worker != null || runClaimed || conflictingWorker
+                || cause.get() == null) return false;
+        serviceRetired = true; failed.remove(Barrier.PROCESS); return true;
     }
 
     synchronized boolean retirementFailed(Worker expected, Barrier barrier) {
@@ -375,7 +388,8 @@ final class I2pGenerationOwner {
         final Retirement retirement;
         if (terminal == null) retirement = Retirement.ACTIVE;
         else if (conflictingWorker || !failed.isEmpty()) retirement = Retirement.BLOCKED;
-        else if ((!dispatched || (worker != null && binderDead && processAbsent))
+        else if ((!dispatched || (worker != null && binderDead && processAbsent)
+                || (worker == null && serviceRetired))
                 && (!runClaimed || writersRetired) && (cohort == null || nativeCleared))
             retirement = Retirement.COMPLETE;
         else retirement = Retirement.STOPPING;

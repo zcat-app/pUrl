@@ -12,7 +12,7 @@ import java.util.concurrent.Executor;
  * authenticated process/native retirement. A revocation never means those barriers completed.
  */
 public final class I2pNamingSession {
-    public enum Action { ADD, REPLACE, DELETE, INITIALIZE_EMPTY }
+    public enum Action { ADD, REPLACE, DELETE, INITIALIZE_EMPTY, CLEAR_ALL }
     public enum Phase { READING, READY, PREPARING, CONFIRMING, COMMITTING, COMMITTED,
         INVALID, STALE, UNCERTAIN, UNAVAILABLE, CLOSE_FAILED, ROUTE_BLOCKED, CLOSED }
     public enum InvalidReason { NONE, MAPPING, UNCHANGED }
@@ -64,10 +64,21 @@ public final class I2pNamingSession {
         this.factory = factory; this.worker = worker; this.afterJobHandoff = afterJobHandoff;
     }
     /** No disk/lock wait on caller. Null means another editor/job or uncertain writer retirement. */
-    public Editor tryOpen() {
+    public Editor tryOpen() { return tryOpenOrRetiring().editor; }
+
+    static final class OpenAttempt {
+        final Editor editor;
+        final boolean retiring;
+        private OpenAttempt(Editor editor, boolean retiring) { this.editor = editor; this.retiring = retiring; }
+    }
+
+    /** Atomically opens an Editor or reports whether an active Editor is currently retiring. */
+    OpenAttempt tryOpenOrRetiring() {
         final Editor editor;
         synchronized (this) {
-            if (active != null || writerBlocked) return null;
+            if (active != null || writerBlocked) {
+                return new OpenAttempt(null, active != null && active.closeRequested && !writerBlocked);
+            }
             editor = new Editor(); active = editor; editor.job = true;
         }
         editor.submit(() -> {
@@ -78,7 +89,8 @@ public final class I2pNamingSession {
             }
             editor.set(Phase.READY, editor.state.status, editor.state.snapshot, null);
         });
-        changed(); return editor;
+        changed();
+        return new OpenAttempt(editor, false);
     }
     /**
      * Display-only observation, no I/O, lock, Editor, revision or route effect: the entry count of the last accepted snapshot this process
@@ -90,6 +102,7 @@ public final class I2pNamingSession {
         return active != null || writerBlocked || authority == null ? -1 : authority.entries.size();
     }
     public synchronized boolean isBusy() { return active != null; }
+    public synchronized boolean isRetiring() { return active != null && active.closeRequested && !writerBlocked; }
     public synchronized boolean isWriterBlocked() { return writerBlocked; }
     synchronized boolean isUnused() { return active == null && routes.isEmpty() && !writerBlocked; }
     public synchronized long revision() { return revision; }
@@ -165,6 +178,14 @@ public final class I2pNamingSession {
                         if (state.status != I2pNamingStore.Status.NEVER_INITIALIZED || state.snapshot != null
                                 || selectedName != null || !name.isEmpty() || !destination.isEmpty() || !provenance.isEmpty())
                             throw new IOException("Positive empty first use required");
+                        next = null;
+                    } else if (action == Action.CLEAR_ALL) {
+                        // Explicit user reset of a healthy non-empty list to empty at generation + 1.
+                        if (state.status != I2pNamingStore.Status.PRESENT || state.snapshot == null
+                                || state.snapshot.entries.isEmpty()
+                                || selectedName != null || !name.isEmpty() || !destination.isEmpty() || !provenance.isEmpty())
+                            throw new IOException("Non-empty accepted naming list required");
+                        entries.clear();
                         next = null;
                     } else if (action == Action.ADD) {
                         next = new I2pNamingCodec.Entry(name, destination, provenance); entries.add(next);

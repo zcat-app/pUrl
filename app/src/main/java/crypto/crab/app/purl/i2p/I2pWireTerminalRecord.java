@@ -65,7 +65,11 @@ final class I2pWireTerminalRecord {
         }
         return null;
     }
-    /** Setup-only bounded Linux fdinfo observation; no later Android fcntl API or reflection. */
+    /**
+     * Retained codec/test-only Linux fdinfo parser.
+     * Release-unsafe for runtime use on non-debuggable Android builds ({@code /proc/self/fdinfo}
+     * access restriction under {@code PR_SET_DUMPABLE=0}); production code uses {@code Os.fcntlInt}.
+     */
     static boolean readWriteCloseOnExec(byte[] bytes, int count, int atomicCloseOnExecFlag) {
         if (bytes == null || count < 1 || count > 512 || count > bytes.length || atomicCloseOnExecFlag <= 0) return false;
         final var text = new String(bytes, 0, count, StandardCharsets.US_ASCII);

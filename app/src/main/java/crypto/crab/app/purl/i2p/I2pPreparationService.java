@@ -8,28 +8,32 @@ import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.os.Binder;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
-import android.os.Message;
-import android.os.Messenger;
+import android.os.Parcel;
+import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.os.RemoteException;
 import android.os.SystemClock;
 
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Authenticated private incarnation; PREPARE opens no router state, RUN requires all separate gates. */
 public final class I2pPreparationService extends Service {
     private volatile long deadline;
     private final I2pFetchWatchdogSlot fetchSlot = new I2pFetchWatchdogSlot(SystemClock::elapsedRealtime, () -> deadline);
-    private volatile boolean claimed;
+    private final AtomicBoolean claimed = new AtomicBoolean();
     private volatile boolean accepted;
     private volatile long handshakeDeadline = Long.MAX_VALUE;
     private HandlerThread commandsThread;
-    private Messenger commands, parent;
+    private Handler commandsHandler;
+    private Binder serviceBinder;
+    private volatile IBinder parent;
     private String epoch, nonce, boot;
     private int parentPid;
     private long parentTicks, confirmedStart;
@@ -66,55 +70,120 @@ public final class I2pPreparationService extends Service {
         requireGuard();
         super.onCreate();
         if (!isWorkerProcess(this) || Build.VERSION.SDK_INT < 29) selfRetire();
+        try { own = I2pProcessIdentity.readSelf(); }
+        catch (Exception unavailable) { selfRetire(); }
         deadline = SystemClock.elapsedRealtime() + I2pPreparationProtocol.UNCLAIMED_MS;
         // Independent of command handling, proc reads, callbacks and potentially blocked Binder sends.
         new Thread(() -> {
             while (SystemClock.elapsedRealtime() < deadline
-                    && (!claimed || accepted || SystemClock.elapsedRealtime() < handshakeDeadline)
+                    && (!claimed.get() || accepted || SystemClock.elapsedRealtime() < handshakeDeadline)
                     && !fetchSlot.expired()) SystemClock.sleep(25);
             selfRetire();
         }, "purl-i2p-prepare-watchdog").start();
         commandsThread = new HandlerThread("purl-i2p-prepare-commands"); commandsThread.start();
-        commands = new Messenger(new Handler(commandsThread.getLooper(), this::command));
+        commandsHandler = new Handler(commandsThread.getLooper());
+        serviceBinder = new Binder() {
+            @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+                final int kind = I2pPreparationProtocol.commandCode(code);
+                if (kind != I2pPreparationProtocol.PREPARE && kind != I2pPreparationProtocol.ACCEPT
+                        && kind != I2pPreparationProtocol.RUN && kind != I2pPreparationProtocol.FIRST_READY
+                        && kind != I2pPreparationProtocol.STOP) {
+                    return super.onTransact(code, data, reply, flags);
+                }
+                requireGuard();
+                if (data.dataSize() > I2pPreparationProtocol.MAX_PARCEL_BYTES) return false;
+                if (kind != I2pPreparationProtocol.RUN && data.hasFileDescriptors()) return false;
+                data.enforceInterface(I2pPreparationProtocol.WORKER_DESCRIPTOR);
+                final int callingUid = Binder.getCallingUid(), callingPid = Binder.getCallingPid();
+                if (callingUid != Process.myUid()) {
+                    if (reply != null) reply.writeNoException();
+                    return true;
+                }
+                final boolean oneway = (flags & IBinder.FLAG_ONEWAY) != 0;
+                if (kind != I2pPreparationProtocol.STOP && (oneway || callingPid <= 0 || callingPid == Process.myPid()))
+                    return false;
+                final Bundle payload = data.readBundle(getClassLoader());
+                if (payload == null) return false;
+                if (kind == I2pPreparationProtocol.STOP) {
+                    if (!commandsHandler.post(() -> handleStop(payload))) selfRetire();
+                    if (reply != null) reply.writeNoException();
+                    return true;
+                }
+                if (kind == I2pPreparationProtocol.PREPARE) {
+                    if (callingPid != payload.getInt("parentPid", -1)) selfRetire();
+                    final boolean peerOk;
+                    final long identityToken = Binder.clearCallingIdentity();
+                    try {
+                        peerOk = I2pPeerProcess.matchesPeer(I2pPreparationService.this,
+                                getPackageName() + I2pPreparationProtocol.PROCESS_SUFFIX, callingPid, getPackageName());
+                    } finally { Binder.restoreCallingIdentity(identityToken); }
+                    if (!peerOk) selfRetire();
+                    if (!claimed.compareAndSet(false, true)) {
+                        if (reply != null) reply.writeNoException();
+                        return true; // No second incarnation/clock can be installed.
+                    }
+                    if (!commandsHandler.post(() -> handlePrepare(callingPid, payload))) selfRetire();
+                    if (reply != null) reply.writeNoException();
+                    return true;
+                }
+                if (!commandsHandler.post(() -> handleCommand(kind, callingPid, payload))) {
+                    if (kind == I2pPreparationProtocol.RUN) {
+                        final ParcelFileDescriptor leaked = payload.getParcelable("terminalRecord");
+                        if (leaked != null) try { leaked.close(); } catch (java.io.IOException ignored) { }
+                    }
+                    selfRetire();
+                }
+                if (reply != null) reply.writeNoException();
+                return true;
+            }
+        };
     }
 
-    @Override public IBinder onBind(Intent intent) { requireGuard(); return commands.getBinder(); }
+    @Override public IBinder onBind(Intent intent) { requireGuard(); return serviceBinder; }
     @Override public int onStartCommand(Intent intent, int flags, int startId) { requireGuard(); return START_NOT_STICKY; }
 
-    private boolean command(Message message) {
+    private void handleStop(Bundle data) {
         requireGuard();
-        if (message.sendingUid != Process.myUid()) return true;
-        final var data = message.getData();
-        if (message.what == I2pPreparationProtocol.PREPARE) {
-            if (claimed) return true; // No second incarnation/clock can be installed.
-            claimed = true;
-            epoch = data.getString("epoch"); boot = data.getString("boot");
-            parentPid = data.getInt("parentPid", -1); parentTicks = data.getLong("parentTicks", -1);
-            confirmedStart = data.getLong("confirmedStart", -1);
-            expectedNetwork = data.getParcelable("network");
-            final long now = SystemClock.elapsedRealtime();
-            if (!I2pPreparationProtocol.nonce(epoch) || message.replyTo == null || expectedNetwork == null
-                    || parentPid <= 0 || parentPid == Process.myPid() || parentTicks <= 0
-                    || confirmedStart < 0 || confirmedStart > now
-                    || now - confirmedStart >= I2pPreparationProtocol.STARTUP_MS) selfRetire();
-            deadline = confirmedStart + I2pPreparationProtocol.STARTUP_MS;
-            handshakeDeadline = Math.min(deadline, now + I2pPreparationProtocol.UNCLAIMED_MS);
-            parent = message.replyTo;
-            try {
-                parent.getBinder().linkToDeath(I2pPreparationService::selfRetire, 0);
-                if (!I2pPreparationProtocol.boot().equals(boot)
-                        || !getPackageName().equals(I2pPreparationProtocol.processName(parentPid))) selfRetire();
-                final var identity = I2pProcessIdentity.read(parentPid, Process.myUid());
-                if (identity.startTicks != parentTicks || !parent.getBinder().isBinderAlive()) selfRetire();
-                own = I2pProcessIdentity.read(Process.myPid(), Process.myUid());
-                nonce = UUID.randomUUID().toString().replace("-", "");
-                send(I2pPreparationProtocol.IDENTITY);
-            } catch (Exception unavailable) { selfRetire(); }
-            return true;
+        if (!claimed.get()) selfRetire();
+        final IBinder caller = data.getBinder("parentBinder");
+        if (parent != null && caller != null && parent.equals(caller)
+                && epoch != null && epoch.equals(data.getString("epoch"))
+                && boot != null && boot.equals(data.getString("boot"))
+                && parentPid == data.getInt("parentPid", -1)
+                && parentTicks == data.getLong("parentTicks", -1)
+                && confirmedStart == data.getLong("confirmedStart", -1)) {
+            selfRetire();
         }
-        if (!matches(message)) return true;
-        if (message.what == I2pPreparationProtocol.STOP) selfRetire();
-        if (message.what == I2pPreparationProtocol.RUN) {
+    }
+
+    private void handlePrepare(int callingPid, Bundle data) {
+        requireGuard();
+        epoch = data.getString("epoch"); boot = data.getString("boot");
+        parentPid = data.getInt("parentPid", -1); parentTicks = data.getLong("parentTicks", -1);
+        confirmedStart = data.getLong("confirmedStart", -1);
+        expectedNetwork = data.getParcelable("network");
+        final IBinder parentBinder = data.getBinder("parentBinder");
+        final long now = SystemClock.elapsedRealtime();
+        if (!I2pPreparationProtocol.nonce(epoch) || parentBinder == null || expectedNetwork == null
+                || parentPid <= 0 || parentPid != callingPid || parentPid == Process.myPid() || parentTicks <= 0
+                || confirmedStart < 0 || confirmedStart > now
+                || now - confirmedStart >= I2pPreparationProtocol.STARTUP_MS) selfRetire();
+        deadline = confirmedStart + I2pPreparationProtocol.STARTUP_MS;
+        handshakeDeadline = Math.min(deadline, now + I2pPreparationProtocol.UNCLAIMED_MS);
+        parent = parentBinder;
+        try {
+            parent.linkToDeath(I2pPreparationService::selfRetire, 0);
+            if (!I2pPreparationProtocol.boot().equals(boot) || !parent.isBinderAlive()) selfRetire();
+            own = I2pProcessIdentity.readSelf();
+            nonce = UUID.randomUUID().toString().replace("-", "");
+            send(I2pPreparationProtocol.IDENTITY);
+        } catch (Exception unavailable) { selfRetire(); }
+    }
+
+    private void handleCommand(int what, int callingPid, Bundle data) {
+        requireGuard();
+        if (!matches(callingPid, data)) return;
+        if (what == I2pPreparationProtocol.RUN) {
             if (!prepared || runClaimed) selfRetire();
             runClaimed = true;
             try { I2pRunAdmission.requireAvailable(); }
@@ -137,7 +206,7 @@ public final class I2pPreparationService extends Service {
             try { new Thread(() -> { try { new I2pRouterRuntime(this, new I2pRouterRuntime.Generation() {
                 @Override public void requireAlive() throws java.io.IOException {
                     if (!accepted || !prepared || SystemClock.elapsedRealtime() >= deadline
-                            || !parent.getBinder().isBinderAlive() || I2pRunFence.read(admissionBinder) == I2pRunFence.TERMINAL)
+                            || !parent.isBinderAlive() || I2pRunFence.read(admissionBinder) == I2pRunFence.TERMINAL)
                         throw new java.io.IOException("Owned RUN admission lost");
                 }
                 @Override public I2pCountedTlsChannel.FetchWindow beginFetch() throws java.io.IOException {
@@ -191,29 +260,28 @@ public final class I2pPreparationService extends Service {
             }, "purl-i2p-router").start(); }
             catch (Throwable startFailure) { selfRetire(); }
         }
-        if (message.what == I2pPreparationProtocol.FIRST_READY) {
+        if (what == I2pPreparationProtocol.FIRST_READY) {
             final long at = data.getLong("firstReady", -1), now = SystemClock.elapsedRealtime();
             if (!runClaimed || firstReadyClaimed) selfRetire();
             final long readyDeadline;
             try { readyDeadline = I2pPreparationProtocol.firstReadyDeadline(confirmedStart, at, now, deadline); }
-            catch (java.io.IOException invalidClock) { selfRetire(); return true; }
+            catch (java.io.IOException invalidClock) { selfRetire(); return; }
             firstReadyClaimed = true;
             deadline = readyDeadline; // Never engine-ready/timer/reconnect-reset.
         }
-        if (message.what == I2pPreparationProtocol.ACCEPT && !accepted) {
+        if (what == I2pPreparationProtocol.ACCEPT && !accepted) {
             accepted = true;
             connectivity = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
             if (connectivity == null) selfRetire();
             try { connectivity.registerDefaultNetworkCallback(network, new Handler(commandsThread.getLooper())); }
             catch (RuntimeException unavailable) { selfRetire(); }
         }
-        return true;
     }
 
-    private boolean matches(Message message) {
-        if (parent == null || own == null || message.replyTo == null
-                || !parent.getBinder().equals(message.replyTo.getBinder())) return false;
-        final var data = message.getData();
+    private boolean matches(int callingPid, Bundle data) {
+        final IBinder caller = data.getBinder("parentBinder");
+        if (parent == null || own == null || nonce == null || caller == null
+                || !parent.equals(caller) || callingPid != parentPid) return false;
         return epoch.equals(data.getString("epoch")) && nonce.equals(data.getString("nonce"))
                 && boot.equals(data.getString("boot")) && parentPid == data.getInt("parentPid", -1)
                 && parentTicks == data.getLong("parentTicks", -1)
@@ -226,8 +294,8 @@ public final class I2pPreparationService extends Service {
     }
 
     private void send(int kind) {
-        final var response = Message.obtain(null, kind);
         final var receipt = new Bundle();
+        receipt.putBinder("workerBinder", serviceBinder);
         receipt.putString("epoch", epoch); receipt.putString("nonce", nonce); receipt.putString("boot", boot);
         receipt.putInt("parentPid", parentPid); receipt.putLong("parentTicks", parentTicks);
         receipt.putInt("pid", own.pid); receipt.putInt("uid", own.uid); receipt.putLong("ticks", own.startTicks);
@@ -260,8 +328,9 @@ public final class I2pPreparationService extends Service {
                 receipt.putInt("wireReseeds", wire.reseeds); receipt.putInt("wirePeerLimit", wire.peerLimit);
             }
         }
-        response.setData(receipt);
-        try { parent.send(response); } catch (RemoteException unavailable) { selfRetire(); }
+        try {
+            I2pPreparationProtocol.transact(parent, I2pPreparationProtocol.PARENT_DESCRIPTOR, kind, receipt, false);
+        } catch (RemoteException | RuntimeException unavailable) { selfRetire(); }
     }
 
     private final ConnectivityManager.NetworkCallback network = new ConnectivityManager.NetworkCallback() {

@@ -33,6 +33,11 @@
     <string name="i2p_names_empty_consent">Creates an empty local list. Readable .i2p names need trusted mappings. You can use full .b32.i2p addresses when I2P browsing is available. No network connection is made.</string>
     <string name="i2p_names_empty_accept">Create</string>
     <string name="i2p_names_empty_saved">Setup complete. No readable names are trusted.</string>
+    <string name="i2p_names_clear_all">Clear address list</string>
+    <string name="i2p_names_clear_all_title">Clear address list?</string>
+    <string name="i2p_names_clear_all_consent">Removes all saved readable .i2p names from this phone and keeps the local list empty. Full .b32.i2p addresses remain usable when I2P browsing is available. Any active I2P session ends. No network connection is made.</string>
+    <string name="i2p_names_clear_all_accept">Clear list</string>
+    <string name="i2p_names_clear_all_saved">Address list cleared. No readable names are trusted.</string>
     <string name="i2p_names_old">Old mapping</string>
     <string name="i2p_names_new">New mapping</string>
     <string name="i2p_names_r_name">Name</string>

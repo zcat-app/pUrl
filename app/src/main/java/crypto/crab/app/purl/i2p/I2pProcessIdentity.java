@@ -1,5 +1,7 @@
 package crypto.crab.app.purl.i2p;
 
+import android.content.Context;
+import android.os.Process;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
@@ -25,8 +27,30 @@ public final class I2pProcessIdentity {
         }
     }
 
+    /** Reads only this process's own /proc/self/stat (safe on non-debuggable release builds). */
+    public static Snapshot readSelf() throws Exception {
+        final int pid = Process.myPid(), uid = Process.myUid();
+        if (pid <= 0 || uid < 0) throw new IOException("Invalid process identity");
+        final byte[] bytes = new byte[4097];
+        int total = 0;
+        try (var input = new FileInputStream("/proc/self/stat")) {
+            int count;
+            while (total < bytes.length && (count = input.read(bytes, total, bytes.length - total)) != -1) {
+                total += count;
+            }
+        }
+        if (total == 0 || total > 4096) throw new IOException("Process observation bound");
+        return parseStat(new String(bytes, 0, total, StandardCharsets.US_ASCII), pid, uid);
+    }
+
+    /**
+     * Diagnostic/test-only cross-process {@code /proc/<pid>/stat} reader.
+     * Release-unsafe for other PIDs on non-debuggable Android builds ({@code PR_SET_DUMPABLE=0}
+     * + {@code hidepid=2}); production code must use {@link #readSelf()} and AMS/Binder checks.
+     */
     public static Snapshot read(int pid, int uid) throws Exception {
         if (pid <= 0 || uid < 0) throw new IOException("Invalid process identity");
+        if (pid == Process.myPid() && uid == Process.myUid()) return readSelf();
         String directory = "/proc/" + pid;
         if (Os.stat(directory).st_uid != uid) throw new IOException("Process UID mismatch");
         byte[] bytes = new byte[4097];
@@ -73,39 +97,60 @@ public final class I2pProcessIdentity {
         }
     }
 
-    /** Only a fresh kernel ESRCH is absence; a disappearing proc read requires another probe. */
+    /** Only a fresh kernel ESRCH is absence without cross-process /proc reads. */
     public static boolean retired(Snapshot admitted) throws Exception {
         if (admitted == null) throw new IOException("Missing admitted identity");
-        if (kernelAbsent(admitted.pid)) return true;
-        final Snapshot observed;
-        try {
-            observed = read(admitted.pid, admitted.uid);
-        } catch (Exception observation) {
-            if (!procDisappearance(observation)) throw observation;
-            return kernelAbsent(admitted.pid);
-        }
-        if (!admitted.same(observed))
-            throw new IOException("PID identity changed before retirement proof");
+        if (admitted.pid == Process.myPid()) throw new IOException("Current process cannot be retired");
+        return kernelAbsent(admitted.pid);
+    }
+
+    /** Release-safe retirement check paired with Binder obituary: ESRCH (absent), EPERM (foreign UID),
+     * or same-UID PID positively confirmed by AMS to belong to a non-worker role.
+     * AMS absence never overrides a live kernel {@code kill(pid, 0) == 0}; if AMS omits the PID,
+     * re-verify with the kernel directly.
+     */
+    static boolean retired(Context context, String selfProcessName, String workerProcessName,
+                           Snapshot admitted) throws Exception {
+        if (admitted == null) throw new IOException("Missing admitted identity");
+        if (admitted.pid == Process.myPid()) return !admitted.same(readSelf());
+        final int probe = probePid(admitted.pid);
+        if (probe == PID_ABSENT || probe == PID_FOREIGN_UID) return true;
+        final var role = I2pPeerProcess.classifyPid(context, selfProcessName, admitted.pid, workerProcessName);
+        if (role == I2pPeerProcess.PidRole.OTHER_ROLE) return true;
+        if (role == I2pPeerProcess.PidRole.ABSENT) return probePid(admitted.pid) != PID_SAME_UID;
         return false;
     }
 
     /** Cold writer recovery only, after the independent no-delegation/confinement gate.
-     * Unlike active Stop's retired(), a positively read newer/different incarnation is useful:
-     * it excludes the old incarnation without treating the new process as owned or killing it.
+     * Release-safe: never reads cross-process /proc/<other_pid>.
      */
-    static I2pWriterRecovery.KernelProcess observeForWriterRecovery(Snapshot admitted) throws Exception {
+    static I2pWriterRecovery.KernelProcess observeForWriterRecovery(Context context, String selfProcessName,
+            String workerProcessName, Snapshot admitted) throws Exception {
         if (admitted == null) throw new IOException("Missing recorded writer identity");
-        if (kernelAbsent(admitted.pid)) return I2pWriterRecovery.KernelProcess.absent();
-        final Snapshot observed;
-        try {
-            final int observedUid = Os.stat("/proc/" + admitted.pid).st_uid;
-            observed = read(admitted.pid, observedUid);
-        } catch (Exception observation) {
-            if (!procDisappearance(observation)) throw observation;
-            if (kernelAbsent(admitted.pid)) return I2pWriterRecovery.KernelProcess.absent();
-            throw new IOException("Recovery process changed during read", observation);
+        if (admitted.pid == Process.myPid()) {
+            final var self = readSelf();
+            return I2pWriterRecovery.KernelProcess.present(self.pid, self.uid, self.startTicks);
         }
-        return I2pWriterRecovery.KernelProcess.present(observed.pid, observed.uid, observed.startTicks);
+        final int probe = probePid(admitted.pid);
+        if (probe == PID_ABSENT) return I2pWriterRecovery.KernelProcess.absent();
+        if (probe == PID_FOREIGN_UID) return I2pWriterRecovery.KernelProcess.foreign(admitted.pid);
+        final var role = I2pPeerProcess.classifyPid(context, selfProcessName, admitted.pid, workerProcessName);
+        if (role == I2pPeerProcess.PidRole.OTHER_ROLE) return I2pWriterRecovery.KernelProcess.foreign(admitted.pid);
+        throw new IOException("Previous writer PID occupied or unverified");
+    }
+
+    private static final int PID_SAME_UID = 0, PID_ABSENT = 1, PID_FOREIGN_UID = 2;
+
+    /** Signal zero only observes; never sends a terminating signal to a remembered PID. */
+    private static int probePid(int pid) throws ErrnoException {
+        try {
+            Os.kill(pid, 0);
+            return PID_SAME_UID;
+        } catch (ErrnoException observation) {
+            if (observation.errno == OsConstants.ESRCH) return PID_ABSENT;
+            if (observation.errno == OsConstants.EPERM) return PID_FOREIGN_UID;
+            throw observation;
+        }
     }
 
     /** Signal zero only observes; never sends a terminating signal to a remembered PID. */
@@ -117,15 +162,5 @@ public final class I2pProcessIdentity {
             if (observation.errno == OsConstants.ESRCH) return true;
             throw observation; // EPERM/other errors are not evidence of death.
         }
-    }
-
-    /** FileInputStream exposes the actual syscall errno as an immediate IOException cause. */
-    private static boolean procDisappearance(Exception observation) {
-        final Throwable cause = observation instanceof ErrnoException ? observation
-                : observation instanceof IOException ? observation.getCause() : null;
-        if (!(cause instanceof ErrnoException) || observation.getSuppressed().length != 0
-                || cause.getSuppressed().length != 0) return false;
-        final int errno = ((ErrnoException) cause).errno;
-        return errno == OsConstants.ENOENT || errno == OsConstants.ESRCH;
     }
 }

@@ -34,7 +34,7 @@ final class I2pVisitSheets {
     private View returnFocus;
     private Page page;
     private LinearLayout body;
-    private TextView phase, facts;
+    private TextView phase, facts, factsReason;
     private TextView scriptSummary, scriptNotice;
     private LinearLayout scriptActionSlot;
     private int scriptActionLabel;
@@ -203,7 +203,12 @@ final class I2pVisitSheets {
         frame.setPadding(dp(16), dp(16), dp(16), dp(10));
         final TextView heading = text(true);
         frame.addView(heading, block());
-        final ScrollView scroll = new ScrollView(host);
+        final ScrollView scroll = new ScrollView(host) {
+            @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+                super.onSizeChanged(w, h, oldw, oldh);
+                if (oldh > h && h > 0 && getScrollY() > 0) scrollBy(0, oldh - h);
+            }
+        };
         scroll.setClipToPadding(false);
         scroll.setPadding(0, dp(8), 0, dp(6));
         body = column();
@@ -222,6 +227,7 @@ final class I2pVisitSheets {
             final var behavior = BottomSheetBehavior.from(bottom);
             final int available = host.getWindowManager().getCurrentWindowMetrics().getBounds().height();
             behavior.setMaxHeight(Math.round(available * .88f));
+            behavior.setSkipCollapsed(true);
             behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
         }
         sheet.setOnDismissListener(ignored -> {
@@ -235,7 +241,7 @@ final class I2pVisitSheets {
 
     private void showPage(Page requested, TextView heading, LinearLayout footer, MaterialButton close) {
         page = requested;
-        phase = facts = null;
+        phase = facts = factsReason = null;
         scriptSummary = scriptNotice = null;
         scriptActionSlot = null;
         scriptActionLabel = -1;
@@ -285,13 +291,43 @@ final class I2pVisitSheets {
                         anchor -> showPage(Page.FACTS, heading, footer, close));
             }
             case FACTS -> {
-                phase = addPhase();
-                facts = text(false);
-                facts.setId(R.id.i2p_connection_facts_text);
-                body.addView(facts, block());
+                final LinearLayout statusCard = column();
+                statusCard.setBackground(shape(zorro ? R.color.e_surface_alt : R.color.b_primary_soft,
+                        zorro ? R.color.e_outline_soft : R.color.b_outline_variant, zorro ? 3 : 14));
+                statusCard.setPadding(dp(14), dp(12), dp(14), dp(12));
+                phase = text(false);
+                phase.setId(R.id.i2p_connection_phase);
+                phase.setTypeface(phase.getTypeface(), Typeface.BOLD);
+                phase.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+                statusCard.addView(phase, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT));
+                factsReason = text(false);
+                factsReason.setVisibility(View.GONE);
+                final var reasonParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+                reasonParams.topMargin = dp(6);
+                statusCard.addView(factsReason, reasonParams);
+                final var statusSpace = block();
+                statusSpace.bottomMargin = dp(12);
+                body.addView(statusCard, statusSpace);
+
                 row(body, R.id.i2p_connection_checks, R.string.i2p_connection_checks, 0,
                         zorro ? R.drawable.e_ic_check : R.drawable.b_ic_check_circle,
                         anchor -> showPage(Page.CHECKS, heading, footer, close));
+
+                final LinearLayout factsCard = column();
+                factsCard.setBackground(shape(zorro ? R.color.e_surface : R.color.b_surface,
+                        zorro ? R.color.e_outline_soft : R.color.b_outline_variant, zorro ? 3 : 14));
+                factsCard.setPadding(dp(14), dp(14), dp(14), dp(14));
+                facts = text(false);
+                facts.setId(R.id.i2p_connection_facts_text);
+                facts.setLineSpacing(0, 1.25f);
+                factsCard.addView(facts, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT));
+                final var factsSpace = block();
+                factsSpace.topMargin = dp(4);
+                factsSpace.bottomMargin = dp(12);
+                body.addView(factsCard, factsSpace);
             }
             case CHECKS -> {
                 phase = addPhase();
@@ -417,7 +453,14 @@ final class I2pVisitSheets {
     }
 
     void refreshConnectionFacts() {
-        if (dialog != null && facts != null && panel != null) setText(facts, host.connectionFacts(panel));
+        if (dialog != null && panel != null) {
+            if (factsReason != null) {
+                final String reason = panel.reason();
+                setText(factsReason, reason);
+                factsReason.setVisibility(reason.isEmpty() ? View.GONE : View.VISIBLE);
+            }
+            if (facts != null) setText(facts, host.connectionFacts(panel));
+        }
     }
 
     private String observedCheck() {

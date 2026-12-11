@@ -33,6 +33,11 @@
     <string name="i2p_names_empty_consent">Vytvoří prázdný místní seznam. Čitelné názvy .i2p potřebují důvěryhodná mapování. Úplné adresy .b32.i2p lze používat, když je dostupné prohlížení I2P. Síťové spojení se nenaváže.</string>
     <string name="i2p_names_empty_accept">Vytvořit</string>
     <string name="i2p_names_empty_saved">Nastavení dokončeno. Žádné čitelné názvy nejsou důvěryhodné.</string>
+    <string name="i2p_names_clear_all">Vymazat seznam adres</string>
+    <string name="i2p_names_clear_all_title">Vymazat seznam adres?</string>
+    <string name="i2p_names_clear_all_consent">Odstraní všechny uložené čitelné názvy .i2p z tohoto telefonu a ponechá místní seznam prázdný. Úplné adresy .b32.i2p zůstanou použitelné, když je dostupné prohlížení I2P. Případná aktivní relace I2P skončí. Síťové spojení se nenaváže.</string>
+    <string name="i2p_names_clear_all_accept">Vymazat seznam</string>
+    <string name="i2p_names_clear_all_saved">Seznam adres byl vymazán. Žádné čitelné názvy nejsou důvěryhodné.</string>
     <string name="i2p_names_old">Staré mapování</string>
     <string name="i2p_names_new">Nové mapování</string>
     <string name="i2p_names_r_name">Název</string>

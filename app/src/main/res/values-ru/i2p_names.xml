@@ -33,6 +33,11 @@
     <string name="i2p_names_empty_consent">Создаёт пустой локальный список. Читаемым именам .i2p нужны доверенные сопоставления. Полные адреса .b32.i2p можно использовать, когда доступен просмотр I2P. Сетевое соединение не устанавливается.</string>
     <string name="i2p_names_empty_accept">Создать</string>
     <string name="i2p_names_empty_saved">Настройка завершена. Доверенных читаемых имён нет.</string>
+    <string name="i2p_names_clear_all">Очистить список адресов</string>
+    <string name="i2p_names_clear_all_title">Очистить список адресов?</string>
+    <string name="i2p_names_clear_all_consent">Удаляет все сохранённые читаемые имена .i2p с этого телефона и оставляет локальный список пустым. Полные адреса .b32.i2p остаются доступными, когда доступен просмотр I2P. Любая активная сессия I2P завершается. Сетевое соединение не устанавливается.</string>
+    <string name="i2p_names_clear_all_accept">Очистить список</string>
+    <string name="i2p_names_clear_all_saved">Список адресов очищен. Доверенных читаемых имён нет.</string>
     <string name="i2p_names_old">Старое сопоставление</string>
     <string name="i2p_names_new">Новое сопоставление</string>
     <string name="i2p_names_r_name">Имя</string>

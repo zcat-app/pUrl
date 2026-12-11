@@ -1,6 +1,7 @@
 package crypto.crab.app.purl.i2p;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 
 /** Initialize once, before any owned-file authority in the private router process. */
 public final class I2pFdGuard {
@@ -61,7 +62,27 @@ public final class I2pFdGuard {
         }
     }
 
+    /** Direct mmap of an already-verified unlinked terminal record; never grants FD-guard admission. */
+    static synchronized ByteBuffer mapTerminal(int fd, int bytes) throws IOException {
+        try {
+            loadNativeLibrary();
+            final var mapped = nativeMapTerminal(fd, bytes);
+            if (mapped == null || mapped.capacity() != bytes) throw new IOException("Terminal mapping unavailable");
+            return mapped;
+        } catch (LinkageError | SecurityException failure) {
+            throw new IOException("Terminal mapping unavailable", failure);
+        }
+    }
+
+    static synchronized void unmapTerminal(ByteBuffer mapped, int bytes) {
+        if (mapped == null || !loaded) return;
+        try { nativeUnmapTerminal(mapped, bytes); }
+        catch (LinkageError | SecurityException ignored) { }
+    }
+
     private static native int nativeCloseOnExecFlag();
+    private static native ByteBuffer nativeMapTerminal(int fd, int bytes);
+    private static native void nativeUnmapTerminal(ByteBuffer mapped, int bytes);
 
     private static native boolean nativeInitialize();
     private static native boolean nativeVerify();

@@ -204,6 +204,23 @@ public final class I2pVisitActivity extends WebActivity {
 
     @Override protected boolean viewerShellReady() { return sheets != null; }
 
+    @Override protected void onRestart() {
+        super.onRestart();
+        if (preparation == null && isRecoverableLocalRefusal(localRefusal)) localRefusal = 0;
+    }
+
+    private static boolean isRecoverableLocalRefusal(int reason) {
+        return reason == R.string.i2p_visit_naming_setup_required
+                || reason == R.string.i2p_visit_naming_unavailable
+                || reason == R.string.i2p_visit_mapping_missing
+                || reason == R.string.i2p_visit_identity_consent_required
+                || reason == R.string.i2p_visit_start_refused
+                || reason == R.string.i2p_visit_conflict
+                || reason == R.string.i2p_visit_stopped
+                || reason == R.string.i2p_visit_cancelled_owner
+                || reason == R.string.i2p_visit_owner_lost;
+    }
+
     @Override protected void onStart() {
         super.onStart(); visible = true;
         if (preparation != null) {
@@ -381,14 +398,51 @@ public final class I2pVisitActivity extends WebActivity {
         final TextView vpn = findViewById(R.id.viewer_vpn_details);
         final TextView page = findViewById(R.id.viewer_page_summary);
         final CharSequence inspection = viewerInspectionNotice();
-        return page.getText() + "\n\n" + i2pDetailsText() + "\n\n" + vpn.getText()
-                + "\n" + getString(R.string.viewer_vpn_scope)
-                + "\n" + getString(R.string.viewer_vpn_limits)
-                + "\n\n" + getString(R.string.viewer_active_tests_unavailable)
-                + (panel.elapsed().isEmpty() ? "" : "\n\n" + panel.elapsed())
-                + (panel.limit().isEmpty() ? "" : "\n\n" + panel.limit())
-                + "\n\n" + getString(R.string.i2p_visit_resource_notice)
-                + (inspection.length() == 0 ? "" : "\n\n" + inspection);
+        final var snapshot = controller == null ? null : controller.preparationSnapshot(preparation);
+        final var counters = snapshot == null ? null : snapshot.wire;
+        final boolean zorro = crypto.crab.app.purl.ui.AppearanceActivity.isZorro(this);
+        final int headingColor = getColor(zorro ? R.color.e_primary : R.color.b_primary);
+        final var out = new android.text.SpannableStringBuilder();
+
+        appendFactHeading(out, getString(R.string.i2p_facts_section_session), headingColor, false);
+        out.append(page.getText());
+        out.append('\n').append(getString(R.string.i2p_visit_observed_phase, phaseText(snapshot)));
+        out.append('\n').append(counters == null
+                ? getString(R.string.i2p_wire_unknown)
+                : getString(R.string.i2p_wire_last_observed, counters.received, counters.sent,
+                    counters.total, counters.peers, counters.peerLimit, counters.reseeds,
+                    Math.max(0, (android.os.SystemClock.elapsedRealtime() - counters.at) / 1000)));
+        if (!panel.elapsed().isEmpty()) out.append('\n').append(panel.elapsed());
+        if (!panel.limit().isEmpty()) out.append('\n').append(panel.limit());
+
+        appendFactHeading(out, getString(R.string.i2p_facts_section_vpn), headingColor, true);
+        out.append(vpn.getText());
+        out.append('\n').append(getString(R.string.viewer_vpn_scope));
+        out.append('\n').append(getString(R.string.viewer_vpn_limits));
+        out.append("\n\n").append(getString(R.string.viewer_active_tests_unavailable));
+
+        appendFactHeading(out, getString(R.string.i2p_facts_section_limits), headingColor, true);
+        out.append(super.i2pDetailsText());
+        out.append("\n\n").append(getString(R.string.i2p_visit_resource_notice));
+
+        if (inspection.length() > 0) {
+            appendFactHeading(out, getString(R.string.i2p_facts_section_inspection), headingColor, true);
+            out.append(inspection);
+        }
+        return out;
+    }
+
+    private static void appendFactHeading(android.text.SpannableStringBuilder out, String heading,
+                                          int color, boolean separate) {
+        if (separate) out.append("\n\n");
+        final int start = out.length();
+        out.append(heading);
+        final int end = out.length();
+        out.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        out.setSpan(new android.text.style.ForegroundColorSpan(color),
+                start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        out.append('\n');
     }
 
     @Override protected void onI2pPrivacyDetailsRequested(View anchor) {

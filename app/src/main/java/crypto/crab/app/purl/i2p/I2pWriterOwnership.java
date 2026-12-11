@@ -78,7 +78,7 @@ final class I2pWriterOwnership {
             try {
                 if (!I2pPreparationProtocol.boot().equals(record.boot)
                         || !I2pProcessIdentity.retained(record.pid, record.uid, record.ticks)
-                        .same(I2pProcessIdentity.read(Process.myPid(), Process.myUid()))) throw new IOException("Writer incarnation changed");
+                        .same(I2pProcessIdentity.readSelf())) throw new IOException("Writer incarnation changed");
                 requireRoot(root, record);
                 if (!Arrays.equals(bytes, read(root))) throw new IOException("Writer record changed");
             } catch (IOException failure) { throw failure; }
@@ -101,7 +101,7 @@ final class I2pWriterOwnership {
         final var info = directory(root);
         if (!record.matches(boot, worker.uid, worker.pid, worker.startTicks, epoch, nonce, info.st_dev, info.st_ino))
             throw new IOException("Retired writer record mismatch");
-        requireRetired(record, binder);
+        requireRetired(context, context.getPackageName(), record, binder);
         if (!Arrays.equals(bytes, read(root))) throw new IOException("Retired writer changed");
         return new Retired(bytes, binder);
     }
@@ -118,7 +118,7 @@ final class I2pWriterOwnership {
         I2pFdGuard.requireAdmitted();
         if (own == null || own.pid != Process.myPid() || own.uid != Process.myUid()) throw new IOException("Current writer required");
         try {
-            if (!boot.equals(I2pPreparationProtocol.boot()) || !own.same(I2pProcessIdentity.read(own.pid, own.uid)))
+            if (!boot.equals(I2pPreparationProtocol.boot()) || !own.same(I2pProcessIdentity.readSelf()))
                 throw new IOException("Current writer identity changed");
         } catch (IOException failure) { throw failure; }
         catch (Exception failure) { throw new IOException("Current writer unavailable", failure); }
@@ -142,9 +142,9 @@ final class I2pWriterOwnership {
             if (retiredBytes != null || retiredBinder != null) {
                 if (retiredBytes == null || retiredBinder == null || !Arrays.equals(previous, retiredBytes))
                     throw new IOException("Retained old writer proof unavailable");
-                requireRetired(record, retiredBinder); // Existing independently observed Stop/handoff path.
+                requireRetired(context, context.getPackageName() + I2pPreparationProtocol.PROCESS_SUFFIX, record, retiredBinder); // Existing independently observed Stop/handoff path.
             } else {
-                requireColdRetired(root, record); // No fabricated Binder-death observation or Stop status.
+                requireColdRetired(context, root, record); // No fabricated Binder-death observation or Stop status.
             }
             if (!Arrays.equals(previous, read(root))) throw new IOException("Old writer changed before handoff");
         }
@@ -152,8 +152,8 @@ final class I2pWriterOwnership {
         if (!fresh) {
             if (!Arrays.equals(previous, read(root))) throw new IOException("Old writer changed before commit");
             final var record = I2pWriterRecord.decode(previous);
-            if (retiredBytes == null && retiredBinder == null) requireColdRetired(root, record);
-            else requireRetired(record, retiredBinder);
+            if (retiredBytes == null && retiredBinder == null) requireColdRetired(context, root, record);
+            else requireRetired(context, context.getPackageName() + I2pPreparationProtocol.PROCESS_SUFFIX, record, retiredBinder);
         }
         final var rootInfo = directory(root);
         final var next = new I2pWriterRecord(boot, own.uid, own.pid, own.startTicks, epoch, nonce, rootInfo.st_dev, rootInfo.st_ino);
@@ -172,8 +172,9 @@ final class I2pWriterOwnership {
     /** No live-generation/off/native authority is created here. The real missing confinement gate
      * refuses before this path can accept an old policy label as descriptor/helper proof.
      */
-    private static void requireColdRetired(Path root, I2pWriterRecord record) throws IOException {
+    private static void requireColdRetired(Context context, Path root, I2pWriterRecord record) throws IOException {
         final var info = directory(root);
+        final var workerRole = context.getPackageName() + I2pPreparationProtocol.PROCESS_SUFFIX;
         I2pWriterRecovery.require(record, Process.myUid(), info.st_uid, info.st_dev, info.st_ino,
                 new I2pWriterRecovery.Observations() {
                     @Override public void requireConfinement() throws IOException {
@@ -185,24 +186,28 @@ final class I2pWriterOwnership {
                     }
                     @Override public I2pWriterRecovery.KernelProcess kernel(I2pWriterRecord old) throws IOException {
                         try {
-                            return I2pProcessIdentity.observeForWriterRecovery(I2pProcessIdentity.retained(old.pid, old.uid, old.ticks));
+                            return I2pProcessIdentity.observeForWriterRecovery(context, workerRole, workerRole,
+                                    I2pProcessIdentity.retained(old.pid, old.uid, old.ticks));
                         } catch (Exception failure) { throw new IOException("Recovery original incarnation unavailable", failure); }
                     }
                 });
         requireRoot(root, record);
     }
 
-    private static void requireRetired(I2pWriterRecord record, IBinder binder) throws IOException {
+    private static void requireRetired(Context context, String selfProcessName, I2pWriterRecord record, IBinder binder) throws IOException {
         if (binder == null || record.uid != Process.myUid()) throw new IOException("Original writer Binder not retired");
+        final var workerRole = context.getPackageName() + I2pPreparationProtocol.PROCESS_SUFFIX;
         try {
             final var original = I2pProcessIdentity.retained(record.pid, record.uid, record.ticks);
-            if (!record.boot.equals(I2pPreparationProtocol.boot()) || !I2pProcessIdentity.retired(original))
+            if (!record.boot.equals(I2pPreparationProtocol.boot())
+                    || !I2pProcessIdentity.retired(context, selfProcessName, workerRole, original))
                 throw new IOException("Original writer kernel retirement unproved");
             // Forwarding the dead handle creates a different local BinderProxy. Its
             // optimistic cached alive bit does not inherit the parent's obituary.
             // Prove the exact old kernel incarnation gone BEFORE probing that proxy.
             synchronizeRetiredBinder(binder);
-            if (!record.boot.equals(I2pPreparationProtocol.boot()) || !I2pProcessIdentity.retired(original)
+            if (!record.boot.equals(I2pPreparationProtocol.boot())
+                    || !I2pProcessIdentity.retired(context, selfProcessName, workerRole, original)
                     || binder.isBinderAlive()) throw new IOException("Original writer kernel retirement unproved");
         } catch (IOException failure) { throw failure; }
         catch (Exception failure) { throw new IOException("Original writer retirement unavailable", failure); }

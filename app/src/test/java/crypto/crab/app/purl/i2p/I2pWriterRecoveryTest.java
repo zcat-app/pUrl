@@ -59,11 +59,14 @@ public class I2pWriterRecoveryTest {
         assertEquals(1, facts.probes);
         for (final var observed : new I2pWriterRecovery.KernelProcess[]{
                 I2pWriterRecovery.KernelProcess.present(4321, 10123, 987654322),
-                I2pWriterRecovery.KernelProcess.present(4321, 10124, 987654321)}) {
+                I2pWriterRecovery.KernelProcess.present(4321, 10124, 987654321),
+                I2pWriterRecovery.KernelProcess.foreign(4321)}) {
             final var reused = new Observation(); reused.kernel = observed;
             assertEquals(I2pWriterRecovery.Boundary.CONFINED_SAME_BOOT_KERNEL_RETIREMENT, require(reused));
             assertEquals(1, reused.probes);
         }
+        final var wrongForeign = new Observation(); wrongForeign.kernel = I2pWriterRecovery.KernelProcess.foreign(4322);
+        assertThrows(IOException.class, () -> require(wrongForeign));
         final var wrong = new Observation(); wrong.kernel = I2pWriterRecovery.KernelProcess.present(4322, 10123, 987654322);
         assertThrows(IOException.class, () -> require(wrong));
         final var missing = new Observation(); missing.kernel = null;

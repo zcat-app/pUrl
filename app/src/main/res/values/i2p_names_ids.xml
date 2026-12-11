@@ -14,6 +14,7 @@
     <item type="id" name="i2p_names_list_label" />
     <item type="id" name="i2p_names_notice" />
     <item type="id" name="i2p_names_refresh" />
+    <item type="id" name="i2p_names_clear_all" />
     <item type="id" name="i2p_names_resume_draft" />
     <item type="id" name="i2p_names_search" />
     <item type="id" name="i2p_names_selected" />

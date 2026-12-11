@@ -6,13 +6,14 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.net.Network;
+import android.os.Binder;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
-import android.os.Message;
-import android.os.Messenger;
+import android.os.Parcel;
 import android.os.Process;
+import android.os.RemoteException;
 import android.os.SystemClock;
 
 import java.util.UUID;
@@ -41,9 +42,9 @@ public final class I2pController {
     private static I2pController instance;
     private final Application app;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Executor observations = worker("purl-i2p-observation"), commands = worker("purl-i2p-command");
+    private final Executor observations = worker("purl-i2p-observation", 4), commands = worker("purl-i2p-command", 8);
     private final I2pClientDisposals clientDisposals = new I2pClientDisposals(I2pController::requireMain,
-            worker("purl-i2p-client-disposal"), action -> {
+            worker("purl-i2p-client-disposal", 1), action -> {
                 if (!main.post(action)) throw new java.util.concurrent.RejectedExecutionException("Parent main unavailable");
             }, new I2pClientDisposals.Owner() {
                 @Override public I2pClientDisposals.Task next() {
@@ -72,10 +73,10 @@ public final class I2pController {
         final Consumer<I2pNamingStore.Status> completed;
         I2pNamingSession.Editor editor;
         I2pNamingSession.Watch watch;
-        Runnable changed;
+        Runnable changed, retireTimeout;
         I2pNamingCodec.Snapshot snapshot;
         I2pNamingStore.Status status = I2pNamingStore.Status.UNAVAILABLE;
-        boolean closing;
+        boolean closing, waitingForRetire;
         NamingRead(Consumer<I2pNamingStore.Status> completed) { this.completed = completed; }
     }
     private I2pWriterOwnership.Retired lastRetiredWriter;
@@ -154,12 +155,34 @@ public final class I2pController {
         final var read = new NamingRead(completed); namingObservation = read;
         read.changed = () -> main.post(() -> progressNamingRead(read));
         read.watch = namingSession.observe(read.changed);
-        read.editor = namingSession.tryOpen();
-        if (read.editor == null) { finishNamingRead(read); return; }
+        final var attempt = namingSession.tryOpenOrRetiring();
+        read.editor = attempt.editor;
+        if (read.editor == null) {
+            if (attempt.retiring) {
+                read.waitingForRetire = true;
+                read.retireTimeout = () -> {
+                    if (read == namingObservation && read.editor == null) finishNamingRead(read);
+                };
+                main.postDelayed(read.retireTimeout, 1000);
+                return;
+            }
+            finishNamingRead(read); return;
+        }
         main.post(() -> progressNamingRead(read));
     }
     private void progressNamingRead(NamingRead read) {
-        requireMain(); if (read != namingObservation || read.editor == null) return;
+        requireMain(); if (read != namingObservation) return;
+        if (read.editor == null) {
+            if (!read.waitingForRetire) return;
+            final var attempt = namingSession.tryOpenOrRetiring();
+            read.editor = attempt.editor;
+            if (read.editor == null) {
+                if (!attempt.retiring) finishNamingRead(read);
+                return;
+            }
+            read.waitingForRetire = false;
+            if (read.retireTimeout != null) { main.removeCallbacks(read.retireTimeout); read.retireTimeout = null; }
+        }
         final var view = read.editor.view();
         if (!read.closing && view.phase != I2pNamingSession.Phase.READING) {
             read.status = view.status;
@@ -176,6 +199,7 @@ public final class I2pController {
     }
     private void finishNamingRead(NamingRead read) {
         if (read != namingObservation) return;
+        if (read.retireTimeout != null) { main.removeCallbacks(read.retireTimeout); read.retireTimeout = null; }
         if (read.watch != null) read.watch.close();
         namingObservation = null; namingRead = false; naming = read.snapshot; namingStatus = read.status;
         namingRevision = namingSession.revision();
@@ -196,11 +220,12 @@ public final class I2pController {
         I2pProcessIdentity.Snapshot parentIdentity, workerIdentity;
         I2pGenerationOwner.Worker worker;
         String boot, workerNonce;
-        IBinder binder, conflictingBinder;
-        Messenger remote, replies;
+        volatile IBinder binder;
+        IBinder conflictingBinder, parentEndpoint;
         ServiceConnection connection;
-        boolean bound, dispatched, identityPending, prepared, stopQueued,
-                observationTimeoutPosted, observationFailed, nativeCleanupFailed, protocolConflict, tickPosted, runRequested, firstReadySent;
+        long dispatchedAt, preIdentityWaitStart;
+        boolean bound, dispatched, bindingFailed, prepared, stopQueued,
+                observationFailed, preIdentityPolling, preIdentityFailed, preIdentityStopIssued, nativeCleanupFailed, protocolConflict, tickPosted, runRequested, firstReadySent;
         volatile boolean processAbsent, engineReadyObserved;
         ReadyRoute readyRoute;
         NativeFormProxyCoordinator.PrivateCohort nativeCohort;
@@ -632,7 +657,7 @@ public final class I2pController {
         try {
             observations.execute(() -> {
                 I2pProcessIdentity.Snapshot identity = null; String boot = null;
-                try { identity = I2pProcessIdentity.read(Process.myPid(), Process.myUid()); boot = I2pPreparationProtocol.boot(); }
+                try { identity = I2pProcessIdentity.readSelf(); boot = I2pPreparationProtocol.boot(); }
                 catch (Exception unavailable) { /* No dispatch has become possible. */ }
                 final var captured = identity; final var capturedBoot = boot;
                 main.post(() -> dispatch(value, captured, capturedBoot));
@@ -789,10 +814,11 @@ public final class I2pController {
                 value.owner.revoke(I2pGenerationOwner.Cause.START_FAILED);
             progress(value); return; // A valid reattach may resume only this not-yet-dispatched PREPARE.
         }
-        value.replies = new Messenger(new Handler(Looper.getMainLooper(), message -> receipt(value, message)));
+        value.parentEndpoint = parentEndpoint(value);
         value.connection = connection(value);
         if (!value.owner.beginServiceStart(value.owner.epoch(), value.cohort)) { progress(value); return; }
         value.dispatched = true; // Set before any framework effect; exceptions cannot undo this obligation.
+        value.dispatchedAt = SystemClock.elapsedRealtime();
         try {
             final var intent = new Intent(app, I2pPreparationService.class);
             if (app.startService(intent) == null) throw new IllegalStateException("Explicit private start refused");
@@ -802,9 +828,56 @@ public final class I2pController {
         progress(value);
     }
 
+    private IBinder parentEndpoint(Preparation value) {
+        return new Binder() {
+            @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+                final int kind = I2pPreparationProtocol.commandCode(code);
+                if (kind != I2pPreparationProtocol.IDENTITY && kind != I2pPreparationProtocol.PREPARED
+                        && kind != I2pPreparationProtocol.STAGE && kind != I2pPreparationProtocol.ENGINE_READY) {
+                    return super.onTransact(code, data, reply, flags);
+                }
+                if (data.dataSize() > I2pPreparationProtocol.MAX_PARCEL_BYTES || data.hasFileDescriptors()) return false;
+                data.enforceInterface(I2pPreparationProtocol.PARENT_DESCRIPTOR);
+                final int callingUid = Binder.getCallingUid(), callingPid = Binder.getCallingPid();
+                if ((flags & IBinder.FLAG_ONEWAY) != 0 || callingUid != Process.myUid()
+                        || callingPid <= 0 || callingPid == Process.myPid()) return false;
+                final Bundle payload = data.readBundle(app.getClassLoader());
+                if (payload == null) return false;
+                final IBinder bound = value.binder;
+                final IBinder workerBinder = payload.getBinder("workerBinder");
+                if (bound == null || workerBinder == null || workerBinder != bound
+                        || callingPid != payload.getInt("pid", -1)) {
+                    if (reply != null) reply.writeNoException();
+                    return true;
+                }
+                final boolean peerVerified;
+                if (kind == I2pPreparationProtocol.IDENTITY) {
+                    boolean matched = false;
+                    final long identityToken = Binder.clearCallingIdentity();
+                    try {
+                        matched = I2pPeerProcess.matchesPeer(app, app.getPackageName(), callingPid,
+                                app.getPackageName() + I2pPreparationProtocol.PROCESS_SUFFIX)
+                                && I2pPreparationProtocol.boot().equals(value.boot);
+                    } catch (Exception unavailable) { matched = false; }
+                    finally { Binder.restoreCallingIdentity(identityToken); }
+                    peerVerified = matched;
+                } else {
+                    peerVerified = false;
+                }
+                main.post(() -> receipt(value, kind, callingPid, payload, peerVerified));
+                if (reply != null) reply.writeNoException();
+                return true;
+            }
+        };
+    }
+
     private ServiceConnection connection(Preparation value) {
         return new ServiceConnection() {
             @Override public void onServiceConnected(ComponentName component, IBinder binder) {
+                if (value != active) {
+                    try { app.unbindService(this); } catch (RuntimeException ignored) { }
+                    return;
+                }
                 if (!new ComponentName(app, I2pPreparationService.class).equals(component) || binder == null) {
                     protocolConflict(value, binder); progress(value); return;
                 }
@@ -812,13 +885,14 @@ public final class I2pController {
                     if (value.binder != binder) protocolConflict(value, binder);
                     progress(value); return;
                 }
-                value.binder = binder; value.remote = new Messenger(binder);
+                value.binder = binder;
                 try {
                     binder.linkToDeath(() -> {
                         value.binderDead.set(true); value.owner.revoke(I2pGenerationOwner.Cause.PROCESS_LOST);
                         main.post(() -> progress(value));
                     }, 0);
-                    queueCommand(value, I2pPreparationProtocol.PREPARE);
+                    if (value.owner.snapshot().cause != null) queueCommand(value, I2pPreparationProtocol.STOP);
+                    else queueCommand(value, I2pPreparationProtocol.PREPARE);
                 } catch (Exception unavailable) {
                     value.binderDead.set(true); value.owner.revoke(I2pGenerationOwner.Cause.PROCESS_LOST);
                 }
@@ -827,38 +901,42 @@ public final class I2pController {
             @Override public void onServiceDisconnected(ComponentName component) {
                 value.owner.revoke(I2pGenerationOwner.Cause.PROCESS_LOST); progress(value); // Not Binder death proof.
             }
-            @Override public void onBindingDied(ComponentName component) { onServiceDisconnected(component); }
-            @Override public void onNullBinding(ComponentName component) { onServiceDisconnected(component); }
+            @Override public void onBindingDied(ComponentName component) {
+                value.bindingFailed = true; onServiceDisconnected(component);
+            }
+            @Override public void onNullBinding(ComponentName component) {
+                value.bindingFailed = true; onServiceDisconnected(component);
+            }
         };
     }
 
-    private boolean receipt(Preparation value, Message message) {
-        if (value != active || message.sendingUid != Process.myUid()
-                || (message.what != I2pPreparationProtocol.IDENTITY && message.what != I2pPreparationProtocol.PREPARED
-                && message.what != I2pPreparationProtocol.STAGE && message.what != I2pPreparationProtocol.ENGINE_READY)) return true;
-        final var data = new Bundle(message.getData());
+    private void receipt(Preparation value, int kind, int callingPid, Bundle data, boolean peerVerified) {
+        requireMain();
+        if (value != active || (kind != I2pPreparationProtocol.IDENTITY && kind != I2pPreparationProtocol.PREPARED
+                && kind != I2pPreparationProtocol.STAGE && kind != I2pPreparationProtocol.ENGINE_READY)) return;
         if (!value.epoch.equals(data.getString("epoch")) || !value.boot.equals(data.getString("boot"))
                 || data.getInt("parentPid", -1) != value.parentIdentity.pid
                 || data.getLong("parentTicks", -1) != value.parentIdentity.startTicks
                 || data.getLong("confirmedStart", -1) != value.confirmedStart
                 || data.getInt("uid", -1) != Process.myUid()
+                || callingPid != data.getInt("pid", -1)
                 || !value.network.equals(data.getParcelable("network"))
-                || !I2pPreparationProtocol.nonce(data.getString("nonce")) || value.binder == null) return true;
+                || !I2pPreparationProtocol.nonce(data.getString("nonce")) || value.binder == null) return;
         if (value.worker != null) {
-            if (data.getInt("pid", -1) != value.worker.pid || data.getLong("ticks", -1) != value.worker.startTicks
+            if (callingPid != value.worker.pid || data.getLong("ticks", -1) != value.worker.startTicks
                     || !value.workerNonce.equals(data.getString("nonce"))) {
                 protocolConflict(value, value.binder);
-                progress(value); return true;
-            } else if (message.what == I2pPreparationProtocol.PREPARED && value.owner.snapshot().cause == null
+                progress(value); return;
+            } else if (kind == I2pPreparationProtocol.PREPARED && value.owner.snapshot().cause == null
                     && value.admission.current()) { value.prepared = true; value.observedStage = "private-worker-prepared"; }
             // A delayed stage is only presentation for this exact authenticated incarnation.
             // It cannot revive readiness or admission after a terminal callback.
-            if ((message.what == I2pPreparationProtocol.STAGE || message.what == I2pPreparationProtocol.ENGINE_READY)
+            if ((kind == I2pPreparationProtocol.STAGE || kind == I2pPreparationProtocol.ENGINE_READY)
                     && value.runRequested && data.getLong("namingGeneration", -1) == value.owner.policy().namingGeneration()) {
                 final var stage = data.getString("stage");
                 if (stage != null && stage.length() <= 96) value.observedStage = stage;
             }
-            if ((message.what == I2pPreparationProtocol.STAGE || message.what == I2pPreparationProtocol.ENGINE_READY)
+            if ((kind == I2pPreparationProtocol.STAGE || kind == I2pPreparationProtocol.ENGINE_READY)
                     && value.runRequested && value.owner.snapshot().cause == null && value.admission.current()
                     && data.getLong("namingGeneration", -1) == value.owner.policy().namingGeneration()) {
                 try {
@@ -876,7 +954,7 @@ public final class I2pController {
                     if (observed.at >= value.confirmedStart && observed.at <= SystemClock.elapsedRealtime())
                         value.owner.observeWire(value.worker, observed);
                 } catch (IllegalArgumentException invalidObservation) { /* Unknown, no authority. */ }
-                if (message.what == I2pPreparationProtocol.ENGINE_READY) {
+                if (kind == I2pPreparationProtocol.ENGINE_READY) {
                     int port = data.getInt("brokerPort", -1);
                     if (port < 1 || port > 65535 || !value.owner.engineReady(value.worker, value.owner.policy(), parentFacts.snapshot().network.token))
                         protocolConflict(value, value.binder);
@@ -900,49 +978,37 @@ public final class I2pController {
                     } // Engine readiness alone never confers full viewer readiness or Load.
                 }
             }
-            progress(value); return true;
+            progress(value); return;
         }
-        if (message.what != I2pPreparationProtocol.IDENTITY || value.identityPending) return true;
-        value.identityPending = true;
+        if (kind != I2pPreparationProtocol.IDENTITY) return;
+        if (!peerVerified) {
+            value.owner.missingWorkerRetirementFailed(value.owner.epoch());
+            progress(value); return;
+        }
+        final I2pProcessIdentity.Snapshot identity;
         try {
-            observations.execute(() -> {
-                I2pProcessIdentity.Snapshot observed = null;
-                try {
-                    final int pid = data.getInt("pid", -1);
-                    if (pid == Process.myPid() || !I2pPreparationProtocol.boot().equals(value.boot)
-                            || !(app.getPackageName() + I2pPreparationProtocol.PROCESS_SUFFIX)
-                            .equals(I2pPreparationProtocol.processName(pid))) throw new IllegalStateException("Foreign private incarnation");
-                    observed = I2pProcessIdentity.read(pid, Process.myUid());
-                    if (observed.startTicks != data.getLong("ticks", -1)) observed = null;
-                } catch (Exception unavailable) { /* A receipt alone is not a live identity observation. */ }
-                final var identity = observed;
-                main.post(() -> {
-                    value.identityPending = false;
-                    if (identity == null) value.owner.missingWorkerRetirementFailed(value.owner.epoch());
-                    else {
-                        final var accepted = value.owner.acceptWorker(value.owner.epoch(), identity.pid, identity.uid,
-                                identity.startTicks, value.binder);
-                        value.worker = accepted.worker; value.workerIdentity = identity;
-                        value.workerNonce = data.getString("nonce");
-                        if (accepted.acceptance == I2pGenerationOwner.Acceptance.ACCEPTED)
-                            queueCommand(value, value.owner.snapshot().cause == null
-                                    && value.admission.current() ? I2pPreparationProtocol.ACCEPT : I2pPreparationProtocol.STOP);
-                    }
-                    progress(value);
-                });
-            });
-        } catch (RuntimeException rejected) {
-            value.identityPending = false; value.owner.missingWorkerRetirementFailed(value.owner.epoch()); progress(value);
+            identity = I2pProcessIdentity.retained(callingPid, Process.myUid(), data.getLong("ticks", -1));
+        } catch (IOException invalid) {
+            value.owner.missingWorkerRetirementFailed(value.owner.epoch());
+            progress(value); return;
         }
-        return true;
+        final var accepted = value.owner.acceptWorker(value.owner.epoch(), identity.pid, identity.uid,
+                identity.startTicks, value.binder);
+        if (accepted.acceptance == I2pGenerationOwner.Acceptance.ACCEPTED) {
+            value.worker = accepted.worker; value.workerIdentity = identity;
+            value.workerNonce = data.getString("nonce");
+            queueCommand(value, value.owner.snapshot().cause == null
+                    && value.admission.current() ? I2pPreparationProtocol.ACCEPT : I2pPreparationProtocol.STOP);
+        }
+        progress(value);
     }
 
     private void queueCommand(Preparation value, int kind) {
-        if (kind == I2pPreparationProtocol.STOP) { if (value.stopQueued) return; value.stopQueued = true; }
-        final var remote = value.remote;
+        if (kind == I2pPreparationProtocol.STOP && value.stopQueued) return;
+        final var remote = value.binder;
         if (remote == null) return;
-        final var command = Message.obtain(null, kind); command.replyTo = value.replies;
         final var data = new Bundle();
+        data.putBinder("parentBinder", value.parentEndpoint);
         data.putString("epoch", value.epoch); data.putString("boot", value.boot);
         data.putInt("parentPid", value.parentIdentity.pid); data.putLong("parentTicks", value.parentIdentity.startTicks);
         data.putLong("confirmedStart", value.confirmedStart); data.putParcelable("network", value.network);
@@ -964,15 +1030,17 @@ public final class I2pController {
                 return; // progress observes the sticky cause and retires; never send a fabricated time.
             }
         }
-        command.setData(data);
         try {
             commands.execute(() -> {
+                int actualKind = kind;
                 // A queued ACCEPT cannot regain preparation admission after Cancel or a negative callback.
-                if ((kind == I2pPreparationProtocol.ACCEPT || kind == I2pPreparationProtocol.RUN) && (value.owner.snapshot().cause != null
-                        || !value.admission.current())) command.what = I2pPreparationProtocol.STOP;
+                if ((actualKind == I2pPreparationProtocol.ACCEPT || actualKind == I2pPreparationProtocol.RUN)
+                        && (value.owner.snapshot().cause != null || !value.admission.current()))
+                    actualKind = I2pPreparationProtocol.STOP;
                 try {
-                    if (command.what == I2pPreparationProtocol.RUN) value.terminalMap.putRun(data);
-                    command.setData(data); remote.send(command);
+                    if (actualKind == I2pPreparationProtocol.RUN) value.terminalMap.putRun(data);
+                    I2pPreparationProtocol.transact(remote, I2pPreparationProtocol.WORKER_DESCRIPTOR,
+                            actualKind, data, actualKind == I2pPreparationProtocol.STOP);
                 } catch (Exception unavailable) {
                     value.owner.revoke(I2pGenerationOwner.Cause.PROCESS_LOST); main.post(() -> progress(value));
                 } finally {
@@ -980,6 +1048,7 @@ public final class I2pController {
                     if (sent != null) try { sent.close(); } catch (IOException ignored) { }
                 }
             });
+            if (kind == I2pPreparationProtocol.STOP) value.stopQueued = true;
         } catch (RuntimeException rejected) { value.owner.revoke(I2pGenerationOwner.Cause.PROCESS_LOST); }
     }
 
@@ -1024,12 +1093,32 @@ public final class I2pController {
                     } else clearReservation(value); // Existing PREPARE-only cleanup is unchanged.
                 }
                 else if (!value.observationFailed) observeRetirement(value);
-            } else if (!value.observationTimeoutPosted) {
-                value.observationTimeoutPosted = true;
-                main.postDelayed(() -> {
-                    if (value.worker == null) value.owner.missingWorkerRetirementFailed(value.owner.epoch());
-                    progress(value);
-                }, I2pPreparationProtocol.OBSERVATION_MS);
+            } else if (state.retirement != I2pGenerationOwner.Retirement.COMPLETE && !value.preIdentityFailed) {
+                if (value.binder != null && !value.binderDead.get()) {
+                    if (value.preIdentityWaitStart == 0) value.preIdentityWaitStart = SystemClock.elapsedRealtime();
+                    queueCommand(value, I2pPreparationProtocol.STOP);
+                    if (!value.preIdentityStopIssued) {
+                        value.preIdentityStopIssued = true;
+                        stopPreparationService();
+                    }
+                    if (SystemClock.elapsedRealtime() - value.preIdentityWaitStart >= I2pPreparationProtocol.OBSERVATION_MS) {
+                        value.preIdentityFailed = true;
+                        value.owner.missingWorkerRetirementFailed(value.owner.epoch());
+                    }
+                } else if (value.binderDead.get() || value.bindingFailed
+                        || SystemClock.elapsedRealtime() - value.dispatchedAt >= I2pPreparationProtocol.UNCLAIMED_MS) {
+                    if (value.bound) {
+                        try { app.unbindService(value.connection); value.bound = false; }
+                        catch (RuntimeException uncertain) {
+                            value.nativeCleanupFailed = true; value.owner.nativeClearFailed(value.cohort);
+                        }
+                    }
+                    if (!value.preIdentityStopIssued) {
+                        value.preIdentityStopIssued = true;
+                        stopPreparationService();
+                    }
+                    if (!value.nativeCleanupFailed) observePreIdentityRetirement(value);
+                }
             }
         }
         state = value.owner.snapshot();
@@ -1095,7 +1184,10 @@ public final class I2pController {
                 final long end = SystemClock.elapsedRealtime() + I2pPreparationProtocol.OBSERVATION_MS;
                 try {
                     do {
-                        if (I2pProcessIdentity.retired(value.workerIdentity)) { absent = true; break; }
+                        if (I2pProcessIdentity.retired(app, app.getPackageName(),
+                                app.getPackageName() + I2pPreparationProtocol.PROCESS_SUFFIX, value.workerIdentity)) {
+                            absent = true; break;
+                        }
                         SystemClock.sleep(25);
                     } while (SystemClock.elapsedRealtime() < end);
                 } catch (Exception unavailable) { /* Not positive retirement evidence. */ }
@@ -1120,9 +1212,63 @@ public final class I2pController {
         }
     }
 
+    private void stopPreparationService() {
+        try { app.stopService(new Intent(app, I2pPreparationService.class)); }
+        catch (RuntimeException ignored) { /* Service absence is observed independently below. */ }
+    }
+
+    private void observePreIdentityRetirement(Preparation value) {
+        if (value.preIdentityPolling || value.worker != null || value.owner.snapshot().retirement == I2pGenerationOwner.Retirement.COMPLETE) return;
+        value.preIdentityPolling = true;
+        try {
+            observations.execute(() -> {
+                boolean absent = false;
+                final long end = SystemClock.elapsedRealtime() + I2pPreparationProtocol.OBSERVATION_MS;
+                final var selfName = app.getPackageName();
+                final var workerName = selfName + I2pPreparationProtocol.PROCESS_SUFFIX;
+                do {
+                    if (value != active) break;
+                    if (I2pPeerProcess.workerPresence(app, selfName, workerName) == I2pPeerProcess.WorkerPresence.ABSENT) {
+                        absent = true;
+                        break;
+                    }
+                    SystemClock.sleep(25);
+                } while (SystemClock.elapsedRealtime() < end);
+                final boolean retired = absent;
+                main.post(() -> {
+                    value.preIdentityPolling = false;
+                    if (value != active || value.worker != null) return;
+                    if (retired && !value.protocolConflict && !value.nativeCleanupFailed
+                            && (value.binder == null || value.binderDead.get())
+                            && value.owner.serviceRetirementObserved(value.owner.epoch())) {
+                        clearReservation(value);
+                        progress(value);
+                    } else {
+                        value.preIdentityFailed = true;
+                        value.owner.missingWorkerRetirementFailed(value.owner.epoch());
+                        value.admission.publish();
+                    }
+                });
+            });
+        } catch (RuntimeException rejected) {
+            value.preIdentityPolling = false;
+            value.preIdentityFailed = true;
+            value.owner.missingWorkerRetirementFailed(value.owner.epoch());
+            value.admission.publish();
+        }
+    }
+
     /** Explicit check of the same retained incarnation; never dispatches a replacement. */
     void checkRetirement(Preparation value) {
-        requireMain(); if (value != active || value.worker == null || value.owner.snapshot().cause == null) return;
+        requireMain(); if (value != active || value.owner.snapshot().cause == null) return;
+        if (value.worker == null) {
+            if (!value.dispatched || value.protocolConflict || value.nativeCleanupFailed) return;
+            value.preIdentityFailed = false;
+            value.preIdentityStopIssued = false;
+            value.preIdentityWaitStart = SystemClock.elapsedRealtime();
+            progress(value);
+            return;
+        }
         value.observationFailed = false;
         value.writerObservationFailed = false;
         if (value.processAbsent) progress(value);
@@ -1162,8 +1308,8 @@ public final class I2pController {
         if (map != null) try { map.close(); } catch (IOException ignored) { }
     }
 
-    private static Executor worker(String name) {
-        final var executor = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(1),
+    private static Executor worker(String name, int capacity) {
+        final var executor = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(capacity),
                 action -> { final var thread = new Thread(action, name); thread.setDaemon(true); return thread; },
                 new ThreadPoolExecutor.AbortPolicy());
         executor.allowCoreThreadTimeOut(true); return executor;

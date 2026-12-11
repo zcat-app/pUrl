@@ -10,15 +10,24 @@ final class I2pWriterRecovery {
         String boot() throws IOException;
         KernelProcess kernel(I2pWriterRecord record) throws IOException;
     }
-    /** Absent means an actual ESRCH observation; present carries a positively read incarnation. */
+    /** Absent means an actual ESRCH observation; present carries a positively read incarnation;
+     * foreign carries a positively observed non-writer occupant of the same numeric PID.
+     */
     static final class KernelProcess {
         final int pid, uid;
         final long ticks;
-        private KernelProcess(int pid, int uid, long ticks) { this.pid = pid; this.uid = uid; this.ticks = ticks; }
-        static KernelProcess absent() { return new KernelProcess(0, 0, 0); }
+        final boolean foreign;
+        private KernelProcess(int pid, int uid, long ticks, boolean foreign) {
+            this.pid = pid; this.uid = uid; this.ticks = ticks; this.foreign = foreign;
+        }
+        static KernelProcess absent() { return new KernelProcess(0, 0, 0, false); }
         static KernelProcess present(int pid, int uid, long ticks) throws IOException {
             if (pid <= 0 || uid < 0 || ticks <= 0) throw new IOException("Recovery process observation malformed");
-            return new KernelProcess(pid, uid, ticks);
+            return new KernelProcess(pid, uid, ticks, false);
+        }
+        static KernelProcess foreign(int pid) throws IOException {
+            if (pid <= 0) throw new IOException("Recovery foreign PID malformed");
+            return new KernelProcess(pid, -1, 0, true);
         }
     }
     private I2pWriterRecovery() { }
@@ -37,7 +46,7 @@ final class I2pWriterRecovery {
             final var observed = observations.kernel(record);
             if (observed == null || (observed.pid != 0 && observed.pid != record.pid))
                 throw new IOException("Recovery original PID observation unavailable");
-            if (observed.pid != 0 && observed.uid == record.uid && observed.ticks == record.ticks)
+            if (!observed.foreign && observed.pid != 0 && observed.uid == record.uid && observed.ticks == record.ticks)
                 throw new IOException("Previous writer remains live");
             // A positive different incarnation excludes the old writer. Never signal/refer to it as old.
             boundary = Boundary.CONFINED_SAME_BOOT_KERNEL_RETIREMENT;

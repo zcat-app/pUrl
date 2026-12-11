@@ -33,6 +33,11 @@
     <string name="i2p_names_empty_consent">Crea una lista local vacía. Los nombres legibles .i2p necesitan registros de confianza. Puedes usar direcciones .b32.i2p completas cuando la navegación I2P esté disponible. No se establece ninguna conexión.</string>
     <string name="i2p_names_empty_accept">Crear</string>
     <string name="i2p_names_empty_saved">Configuración completada. No hay nombres legibles de confianza.</string>
+    <string name="i2p_names_clear_all">Vaciar lista de direcciones</string>
+    <string name="i2p_names_clear_all_title">¿Vaciar lista de direcciones?</string>
+    <string name="i2p_names_clear_all_consent">Elimina todos los nombres legibles .i2p guardados en este teléfono y deja la lista local vacía. Las direcciones .b32.i2p completas siguen funcionando cuando la navegación I2P esté disponible. Cualquier sesión I2P activa termina. No se establece ninguna conexión.</string>
+    <string name="i2p_names_clear_all_accept">Vaciar lista</string>
+    <string name="i2p_names_clear_all_saved">Lista de direcciones vaciada. No hay nombres legibles de confianza.</string>
     <string name="i2p_names_old">Mapa anterior</string>
     <string name="i2p_names_new">Mapa nuevo</string>
     <string name="i2p_names_r_name">Nombre</string>

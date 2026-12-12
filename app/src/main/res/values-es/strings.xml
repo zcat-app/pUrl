@@ -520,8 +520,8 @@
     <string name="cleaning_undo">Deshacer</string>
     <string name="cleaning_occurrence_reason">Aparición %1$d · %2$s: %3$s</string>
     <string name="cleaning_reason_default_drop">Predeterminado: eliminado. Esto no lo clasifica como seguimiento.</string>
-    <string name="cleaning_reason_rule_keep">Conservado por la regla incluida %1$s: primera aparición coincidente.</string>
-    <string name="cleaning_reason_rule_later">Eliminado por defecto: la regla incluida %1$s conserva solo la primera aparición coincidente.</string>
+    <string name="cleaning_reason_rule_keep">La regla de %1$s conservó la primera coincidencia de esta clave.</string>
+    <string name="cleaning_reason_rule_later">La regla de %1$s ya conservó un valor anterior de esta clave.</string>
     <string name="cleaning_reason_manual_keep">Conservado por tu elección explícita.</string>
     <string name="cleaning_reason_manual_drop">Eliminado por tu elección explícita.</string>
     <string name="cleaning_dismiss_output_warning">Ocultar aviso de enlace editado</string>

@@ -163,7 +163,13 @@ restoration has empty history. Field changes group until focus/control/recreatio
 Undo restores complete prior state and never calls outgoing actions. Deterministic
 UTF-16/scalar snapshot payload is limited to 20 predecessors/256 KiB, including
 active groups; whole-step eviction and visible oversized interruption retain the
-current input without truncation. See [P-040](plan/tickets/P-040-cleaning-explanations-undo.md).
+current input without truncation. `CleaningDraftState` stores the current source,
+an output delta using common UTF-16 prefix and suffix lengths, two bits per
+occurrence and the current selections. The input fields do not save redundant
+framework text snapshots. The decoder accepts earlier full-string and array
+drafts. This reduces parcel size without imposing a size limit. Arbitrary
+unrelated large source and output edits can still exceed Android transaction
+budgets. See [P-040](plan/tickets/P-040-cleaning-explanations-undo.md).
 
 `CleaningRowsLayout` keeps the existing editor ScrollView, header and skin-specific
 row layouts while constructing parameter rows near the viewport or as keyboard and
@@ -189,7 +195,7 @@ acceptance, and do not resolve the separate long-URL native text-layout cost.
 | Launcher | `ui.MainActivity` | Shared Home draft. Clean opens `PurlActivity`. Visit opens `VisitActivity` with the populated draft and its initial route. The Home Menu and navigation open their existing Activity owners. |
 | Text selection ("pURL - cut") | `ui.preprocess.ClipboardActivity` | silent clean, result straight to clipboard + toast, no UI |
 | Text selection ("pURL - edit") | `ui.preprocess.ContextActivity` | forwards to `PurlActivity` for manual editing |
-| Share sheet (`ACTION_SEND`) | `ui.ShareActivity` | forwards to `PurlActivity` |
+| Share sheet (`ACTION_SEND`) | `ui.ShareActivity` | forwards the exact text and share action to `PurlActivity` |
 | `ACTION_VIEW` http/https | `ui.preprocess.OpenLinkActivity` | always forwards the exact input to `PurlActivity`; no automatic visit |
 
 The hostless VIEW/DEFAULT/BROWSABLE HTTP(S) filter declares generic browser handling
@@ -203,7 +209,17 @@ The preprocess/share activities are UI-less routers: they read the intent, put t
 and `finish()`. Intent extra keys are public constants — `ViewUtils.URL_TO_PROCESS`,
 `WebActivity.URL_TO_LOAD_IN_WEBVIEW`, `AddressBookDetailActivity.EDIT_URL_DETAIL` / `EDIT_URL_NAME`.
 
-`PurlActivity` is the editor screen: it re-parses on every keystroke and renders one row per
+Only the share router forwards `ACTION_SEND`. The current editor retains the
+original message with its ordered `RawSharedLinks` candidates across rotation.
+A fresh owner derives candidates from the original Intent without replaying a
+choice. A caption or multiple links start as literal text. Choose link opens
+a transient sheet, with the original message below the links. A different
+selection is one source edit. Copy and Share use the exact output, including
+a whole message. The whole message cannot be saved as a link or visited.
+The editor stays open when launching the chooser. Home and Cleaning reject
+blank whole-draft pastes without trimming nonblank text.
+
+`PurlActivity` re-parses edited source text and renders one row per
 parameter into a `LinearLayout` (`R.id.dynamicLayout`), green = kept, red = dropped, toggled by
 one stable keep/drop icon per occurrence. That control updates its icon and localized
 next-effect/current-state semantics without replacing the view or reparsing selections.

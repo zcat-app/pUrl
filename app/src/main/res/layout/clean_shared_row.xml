@@ -1,0 +1,11 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingBottom="12dp">
+  <TextView android:id="@+id/clean_message_label" style="@style/B.Text.TitleSmall" android:layout_width="match_parent"
+      android:layout_height="wrap_content" android:accessibilityHeading="true" android:text="@string/clean_shared_message" />
+  <TextView android:id="@+id/clean_message_text" style="@style/B.Text.Body" android:layout_width="match_parent"
+      android:layout_height="wrap_content" android:layout_marginTop="4dp" android:hyphenationFrequency="none" />
+  <com.google.android.material.button.MaterialButton android:id="@+id/clean_link_option" style="@style/B.Btn.Outlined"
+      android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+      android:gravity="start|center_vertical" android:singleLine="false" android:textAllCaps="false"
+      android:hyphenationFrequency="none" android:textDirection="ltr" />
+</LinearLayout>

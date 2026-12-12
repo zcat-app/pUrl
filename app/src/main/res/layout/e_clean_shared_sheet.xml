@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:theme="@style/E.ThemeOverlay.Purl.NoElevationOverlay" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:clipToPadding="false" android:background="@drawable/e_bg_sheet" android:paddingStart="20dp" android:paddingEnd="20dp" android:paddingBottom="16dp">
+  <View android:layout_width="40dp" android:layout_height="5dp" android:layout_gravity="center_horizontal" android:layout_marginTop="12dp" android:layout_marginBottom="12dp" android:background="@drawable/e_bg_handle" android:importantForAccessibility="no" />
+  <TextView style="@style/E.Purl.Text.Title" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:accessibilityHeading="true" android:text="@string/clean_choose_link" android:layout_marginBottom="8dp" />
+  <androidx.recyclerview.widget.RecyclerView android:id="@+id/clean_shared_list"
+      android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scrollbars="vertical" />
+  <com.google.android.material.button.MaterialButton android:id="@+id/clean_choice_cancel" style="@style/E.Widget.Purl.Button"
+      android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+      android:layout_marginTop="12dp" android:text="@android:string/cancel" />
+</LinearLayout>

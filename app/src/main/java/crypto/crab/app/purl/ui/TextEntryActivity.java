@@ -44,7 +44,9 @@ public abstract class TextEntryActivity extends AppearanceActivity {
     }
 
     protected void processText(String text) {
-        startActivity(new Intent(this, PurlActivity.class).putExtra(URL_TO_PROCESS, text));
+        final var editor = new Intent(this, PurlActivity.class).putExtra(URL_TO_PROCESS, text);
+        if (Intent.ACTION_SEND.equals(expectedAction())) editor.setAction(Intent.ACTION_SEND);
+        startActivity(editor);
     }
 
     @Nullable

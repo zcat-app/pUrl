@@ -15,6 +15,7 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" app:layout_columnMaxWidth="@dimen/b_column_max" android:layout_gravity="center_horizontal" android:paddingStart="@dimen/b_gutter" android:paddingEnd="@dimen/b_gutter" android:paddingTop="4dp" android:paddingBottom="24dp">
           <ViewStub android:id="@+id/clean_entry_stub" android:inflatedId="@+id/clean_entry_panel" android:layout="@layout/b_clean_entry" android:layout_width="match_parent" android:layout_height="wrap_content" />
           <LinearLayout android:id="@+id/clean_result_group" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <com.google.android.material.button.MaterialButton android:id="@+id/clean_choose_link" style="@style/B.Btn.Filled" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginBottom="12dp" android:text="@string/clean_choose_link" android:visibility="gone" />
             <include layout="@layout/b_clean_result_card" />
             <include layout="@layout/cleaning_open_link" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="12dp">

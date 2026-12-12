@@ -47,6 +47,7 @@ import crypto.crab.app.purl.utils.ViewUtils;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.ui.cleaning.CleaningRuleNames;
 import crypto.crab.app.purl.ui.cleaning.CleaningSession;
+import crypto.crab.app.purl.ui.cleaning.RawSharedLinks;
 import crypto.crab.app.purl.url.Parameter;
 import crypto.crab.app.purl.url.UrlWithParams;
 import crypto.crab.app.purl.utils.NymDestinationPolicy;
@@ -80,6 +81,8 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private boolean originalOpen;
     private boolean originalEditing;
     private boolean isTriggeredFromOutside = false;
+    private record Editor(CleaningSession session, String message, java.util.List<String> links) { }
+    private Editor editor;
 
     private boolean automaticSwitch;
     private long timestampCheck;
@@ -111,15 +114,32 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         dynamicLayout = findViewById(R.id.dynamicLayout);
 
         final Object retained = getLastCustomNonConfigurationInstance();
-        session = retained instanceof CleaningSession ? (CleaningSession) retained
-                : savedInstanceState == null ? new CleaningSession(initialUrl())
-                : new CleaningSession(readDraft(savedInstanceState));
+        if (retained instanceof Editor existing) {
+            editor = existing;
+        } else {
+            final String input = initialUrl();
+            final java.util.List<String> links = Intent.ACTION_SEND.equals(getIntent().getAction())
+                    && getIntent().hasExtra(URL_TO_PROCESS) ? RawSharedLinks.candidates(input) : java.util.List.of();
+            final String message = links.isEmpty() ? null : input;
+            final CleaningSession owner;
+            if (savedInstanceState != null) owner = new CleaningSession(readDraft(savedInstanceState), message);
+            else if (message != null) owner = new CleaningSession(
+                    CleaningSession.messageDraft(message, message, false, false), message);
+            else owner = new CleaningSession(input);
+            editor = new Editor(owner, message, links);
+        }
+        session = editor.session();
+        if (!editor.links().isEmpty()) {
+            final View choose = findViewById(R.id.clean_choose_link);
+            choose.setVisibility(VISIBLE);
+            choose.setOnClickListener(this::chooseSharedLink);
+        }
         detailsVisible = savedInstanceState == null || savedInstanceState.getBoolean("cleaning.details");
         originalOpen = savedInstanceState == null ? getResources().getBoolean(R.bool.clean_original_expanded)
                 : savedInstanceState.getBoolean("cleaning.originalOpen");
         originalEditing = savedInstanceState != null && savedInstanceState.getBoolean("cleaning.originalEditing");
         // A fresh draft with nothing yet entered is the designed clean_empty state; a recreated one keeps its own mode.
-        entryMode = savedInstanceState == null ? session.state().source.isEmpty() : savedInstanceState.getBoolean(ENTRY_MODE);
+        entryMode = savedInstanceState == null ? CleaningInput.blank(session.state().source) : savedInstanceState.getBoolean(ENTRY_MODE);
         rendering = true;
         bindCountLine(findViewById(R.id.cleaning_counts));
         bindCountUnits(findViewById(R.id.cleaning_kept_count));
@@ -488,7 +508,23 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         return text;
     }
 
+    private boolean wholeMessage() {
+        return editor.message() != null && editor.message().equals(resultUrl);
+    }
+
+    private void chooseSharedLink(View trigger) {
+        if (hasPendingEditorSheet() || !isSafeContext(this)) return;
+        captureSelections();
+        session.closeField();
+        SharedLinkSheet.show(this, trigger, zorro(), editor.message(), editor.links(), link -> {
+            if (link.equals(session.state().source)) return;
+            session.chooseLink(link);
+            renderState(true);
+        });
+    }
+
     private OpeningPresentation openingPresentation() {
+        if (wholeMessage()) return OpeningPresentation.forInput("", false);
         return OpeningPresentation.forInput(resultUrl, false);
     }
 
@@ -564,6 +600,24 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         // Long links have their own bounded viewport. Let it consume vertical swipes while it can
         // scroll, and return them to the page at either edge; taps and selection stay with TextView.
         final TextView originalView = findViewById(R.id.original_view);
+        // The current draft owns both selections and exact text. Do not save extra editable
+        // text snapshots (including display spans and framework undo) in the view hierarchy.
+        originalView.setSaveEnabled(false);
+        for (final EditText field : new EditText[]{originalUrlEditText, editedURLEditText}) {
+            field.setSaveEnabled(false);
+            ViewCompat.setOnReceiveContentListener(field, new String[]{"text/*"}, (view, payload) -> {
+                if (payload.getSource() != androidx.core.view.ContentInfoCompat.SOURCE_CLIPBOARD
+                        || Math.abs(field.getSelectionEnd() - field.getSelectionStart()) != field.length())
+                    return payload;
+                final var clip = payload.getClip();
+                for (int i = 0; i < clip.getItemCount(); i++) {
+                    final var text = clip.getItemAt(i).getText();
+                    if (text == null || !CleaningInput.blank(text)) return payload;
+                }
+                Toast.makeText(this, R.string.design_entry_clip_empty, Toast.LENGTH_SHORT).show();
+                return null;
+            });
+        }
         enableLinkViewportScrolling(originalView);
         enableLinkViewportScrolling(originalUrlEditText);
         enableLinkViewportScrolling(editedURLEditText);
@@ -692,13 +746,14 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final var state = session.state();
         if (zorro() && state.output.isEmpty()) setShown(R.id.clean_dock, false);
         if (entryMode) {
-            if (!state.source.isEmpty()) setEntryErrorVisible(false);
+            if (!CleaningInput.blank(state.source)) setEntryErrorVisible(false);
             updateEntry();
         }
         final int total = urlWithParams.parameters.size();
         final boolean sourceSupported = OpeningPresentation.forInput(state.source, false).supported();
         final boolean outputSupported = openingPresentation().supported();
-        final boolean outputError = !entryMode && !outputSupported;
+        final boolean message = wholeMessage();
+        final boolean outputError = !entryMode && !outputSupported && !message;
         if (editedURLEditText.isActivated() != outputError) {
             editedURLEditText.setActivated(outputError);
             editedURLEditText.setPaddingRelative(outputError ? dp(12) : 0, editedURLEditText.getPaddingTop(),
@@ -707,11 +762,19 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         setShown(R.id.cleaning_error_icon, outputError);
         renderOutputWarning(state);
         final TextView feedback = findViewById(R.id.cleaning_input_feedback);
-        feedback.setText(state.output.isEmpty() ? R.string.feedback_output_empty
+        feedback.setTextColor(getColor(message ? (zorro() ? R.color.e_ink_soft : R.color.b_on_primary_container)
+                : (zorro() ? R.color.e_cut_text : R.color.b_error)));
+        if (!entryMode) setShown(R.id.cleaning_browser_section, !message);
+        for (int id : new int[]{R.id.action_save, R.id.action_save_round}) {
+            final var action = findViewById(id);
+            if (action != null) action.setEnabled(!message);
+        }
+        feedback.setText(message ? R.string.clean_shared_hint
+                : CleaningInput.blank(state.output) ? R.string.feedback_output_empty
                 : !outputSupported ? R.string.feedback_output_invalid : R.string.feedback_source_invalid);
         feedback.setVisibility(!entryMode && (!outputSupported || !sourceSupported) ? VISIBLE : GONE);
         final boolean neutralOutput = !sourceSupported || !outputSupported || state.directOutput;
-        ((TextView) findViewById(R.id.cleaning_output_label)).setText(neutralOutput
+        ((TextView) findViewById(R.id.cleaning_output_label)).setText(message ? R.string.clean_shared_message : neutralOutput
                 ? R.string.feedback_output_label : R.string.design_cleaned_link);
         final CharSequence outputHint = neutralOutput ? getString(R.string.feedback_edit_output)
                 : isTriggeredFromOutside ? getString(R.string.cleaning_output_hint) : null;
@@ -726,7 +789,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         setShown(R.id.cleaning_clean_note, clean);
         // The factual no-parameters result is already in the card below the URL.
         // Keep warning/direct-edit counts, but do not repeat this result above it.
-        setShown(R.id.cleaning_counts, !clean);
+        setShown(R.id.cleaning_counts, !clean && !message);
         setShown(R.id.cleaning_counts_icon, false);
         setShown(R.id.cleaning_heading_row, total > 0);
         // Undo/Restore/Detail only matter when there is something to act on: parameters, history or a direct edit.
@@ -860,7 +923,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     /** Clear locks Check parameters (with the reason beside it) until a link exists; Zorro's Clean link stays and refuses an empty field with the error. */
     private void updateEntry() {
-        final boolean empty = session.state().source.isEmpty();
+        final boolean empty = CleaningInput.blank(session.state().source);
         final View check = findViewById(R.id.entry_check);
         if (check != null && !zorro()) {
             check.setEnabled(!empty);
@@ -911,7 +974,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private void commitEntry() {
         captureSelections();
         session.closeField();
-        if (session.state().source.isEmpty()) {
+        if (CleaningInput.blank(session.state().source)) {
             showEntryError(R.string.design_entry_error_empty);
             return;
         }
@@ -931,7 +994,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final var clipboard = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         final var clip = clipboard == null ? null : clipboard.getPrimaryClip();
         final CharSequence text = clip != null && clip.getItemCount() > 0 ? clip.getItemAt(0).getText() : null;
-        if (text == null || text.length() == 0) { showEntryError(R.string.design_entry_clip_empty); return; }
+        if (CleaningInput.blank(text)) { showEntryError(R.string.design_entry_clip_empty); return; }
         if (text.length() > CleaningSession.MAX_PAYLOAD / 8) { showEntryError(R.string.design_entry_clip_long); return; }
         originalUrlEditText.setText(text.toString());
         originalUrlEditText.setSelection(originalUrlEditText.getText().length());
@@ -957,7 +1020,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     }
 
     private boolean hasOutputForAction() {
-        if (resultUrl != null && !resultUrl.isEmpty()) return true;
+        if (!CleaningInput.blank(resultUrl)) return true;
         if (entryMode) {
             showEntryError(R.string.design_entry_error_empty);
         } else {
@@ -1088,7 +1151,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         });
         bindCommand(R.id.action_save, R.id.action_save_round, view -> {
             session.closeField();
-            if (!hasOutputForAction()) return;
+            if (wholeMessage() || !hasOutputForAction()) return;
             startActivity(new Intent(this, crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity.class)
                     .putExtra(crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity.EDIT_URL_DETAIL, resultUrl));
         });
@@ -1377,8 +1440,14 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final String host = hostOf(state.base);
         final String where = host == null ? getString(R.string.design_explain_this_link) : host;
         final var rule = crypto.crab.app.purl.enums.FastCleanEnum.forUrl(state.base);
-        return rule == null ? getString(R.string.design_explain_keeps_none, where)
-                : getString(R.string.design_explain_keeps_rule, where, getString(CleaningRuleNames.of(rule)), rule.keptParameter);
+        if (rule == null) return getString(R.string.design_explain_keeps_none, where);
+        final var keys = new java.util.ArrayList<String>();
+        for (final var parameter : crypto.crab.app.purl.utils.ParseURLUtils.parseURLWithParams(state.source).parameters) {
+            if (parameter.shouldBeAdded) keys.add(parameter.key);
+        }
+        return keys.isEmpty() ? getString(R.string.clean_no_defaults, where)
+                : getString(R.string.design_explain_keeps_rule, where, getString(CleaningRuleNames.of(rule)),
+                        String.join(", ", keys));
     }
 
     private static String hostOf(final String base) {
@@ -1443,21 +1512,21 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private void openExplicitViewer(final boolean tor) {
         session.closeField();
         nymOpen.dismiss();
-        if (!hasOutputForAction()) return;
+        if (wholeMessage() || !hasOutputForAction()) return;
         if (isSafeContext(this)) startActivity(RequestUtils.viewerIntent(this, resultUrl, tor));
     }
 
     private void openNym() {
         session.closeField();
         final String target = resultUrl;
-        if (isFinishing() || !isSafeContext(this) || !NymDestinationPolicy.permitsExplicitVisit(target)) return;
+        if (wholeMessage() || isFinishing() || !isSafeContext(this) || !NymDestinationPolicy.permitsExplicitVisit(target)) return;
         nymOpen.open(target, zorro(), () -> target.equals(resultUrl) && !isFinishing() && isSafeContext(this));
     }
 
     /** Browser discovery is explicit and local; the shared dispatcher retains special-route gates. */
     private void dispatchBrowser() {
         nymOpen.dismiss();
-        if (!hasOutputForAction()) return;
+        if (wholeMessage() || !hasOutputForAction()) return;
         if (isSafeContext(context)) RequestUtils.websiteVisitRequest(
                 this, resultUrl, false);
     }
@@ -1470,11 +1539,8 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         sendIntent.setType("text/plain");
 
         Intent shareIntent = Intent.createChooser(sendIntent, null);
+        captureSelections();
         context.startActivity(shareIntent);
-
-        if (isTriggeredFromOutside) {
-            finish();
-        }
     }
 
 
@@ -1484,38 +1550,21 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         // Saving a background draft does not end a field step. Actual recreation
         // closes it in onRetainCustomNonConfigurationInstance below.
         final var draft = session.state();
-        state.putString("cleaning.source", draft.source);
-        state.putString("cleaning.output", draft.output);
+        CleaningDraftState.write(state, draft, draft.source.equals(editor.message()));
         state.putBoolean("cleaning.details", detailsVisible);
         state.putBoolean("cleaning.originalOpen", originalOpen);
         state.putBoolean("cleaning.originalEditing", originalEditing);
-        state.putBoolean("cleaning.outputWarningDismissed", draft.outputWarningDismissed);
         state.putBoolean(ENTRY_MODE, entryMode);
-        state.putBoolean("cleaning.direct", draft.directOutput);
-        final var selected = new boolean[draft.occurrences.size()];
-        final var manual = new boolean[selected.length];
-        for (int i = 0; i < selected.length; i++) {
-            selected[i] = draft.occurrences.get(i).selected;
-            manual[i] = draft.occurrences.get(i).manual();
-        }
-        state.putBooleanArray("cleaning.selected", selected);
-        state.putBooleanArray("cleaning.manual", manual);
-        state.putIntArray("cleaning.carets", new int[]{draft.sourceStart, draft.sourceEnd, draft.outputStart, draft.outputEnd});
         super.onSaveInstanceState(state);
     }
 
     private static CleaningSession.State readDraft(final Bundle state) {
-        final var carets = state.getIntArray("cleaning.carets");
-        return CleaningSession.draft(state.getString("cleaning.source", ""), state.getString("cleaning.output"),
-                state.getBooleanArray("cleaning.selected"), state.getBooleanArray("cleaning.manual"),
-                state.getBoolean("cleaning.direct"), state.getBoolean("cleaning.outputWarningDismissed"),
-                carets == null ? 0 : carets[0],
-                carets == null ? 0 : carets[1], carets == null ? 0 : carets[2], carets == null ? 0 : carets[3]);
+        return CleaningDraftState.read(state);
     }
 
     @Override
     protected void onRestoreInstanceState(final Bundle state) {
-        // Framework restores field text too; only the complete session draft is authoritative.
+        // A legacy framework snapshot may also carry field text. The session remains authoritative.
         rendering = true;
         super.onRestoreInstanceState(state);
         rendering = false;
@@ -1525,7 +1574,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     @Override
     public Object onRetainCustomNonConfigurationInstance() {
         session.closeField();
-        return session;
+        return editor;
     }
 
     @Override

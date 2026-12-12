@@ -6,6 +6,34 @@ import crypto.crab.app.purl.ui.cleaning.CleaningSession.Field;
 import crypto.crab.app.purl.ui.cleaning.CleaningSession.Reason;
 
 public class CleaningSessionTest {
+    @Test public void choosingAnotherLinkIsOneEditAndUndoRestoresTheWholeMessage() {
+        final String link = "https://youtube.com/watch?v=abc&list=xyz&t=90&si=tracking";
+        final String message = "Read " + link + " and https://example.org/";
+        final var initial = CleaningSession.messageDraft(message, message, false, false);
+        final var session = new CleaningSession(initial, message);
+        session.selections(2, 5, 6, 9);
+        session.chooseLink(link);
+        assertEquals(1, session.historySize());
+        assertEquals("https://youtube.com/watch?v=abc&list=xyz&t=90", session.state().output);
+        session.toggle(0);
+        session.toggle(1);
+        session.toggle(2);
+        final var manual = session.state();
+        assertEquals("https://youtube.com/watch", manual.output);
+        session.chooseLink(link);
+        assertSame(manual, session.state());
+        session.chooseLink("https://example.org/");
+        assertTrue(session.undo());
+        assertTrue(manual.sameContent(session.state()));
+        for (int i = 0; i < 4; i++) assertTrue(session.undo());
+        assertTrue(initial.sameContent(session.state()));
+        assertEquals(2, session.state().sourceStart);
+        assertEquals(9, session.state().outputEnd);
+        session.reset();
+        assertFalse(session.canUndo());
+        assertEquals(message, session.state().output);
+    }
+
     @Test public void pairedRuleExplainsEachSelectedKeyAndOnlyLaterDuplicates() {
         final var session = new CleaningSession("https://google.com/maps/search/?query=&api=1&query=X&query=Y");
         final var rows = session.state().occurrences;

@@ -23,13 +23,19 @@
   <string name="design_explain_keeps_title">Qué conserva este sitio</string>
   <string name="design_explain_this_link">este enlace</string>
   <string name="design_explain_keeps_none">Ninguna regla conserva parámetros para %1$s.</string>
-  <string name="design_explain_keeps_rule">En %1$s, la regla %2$s conserva «%3$s». Solo se conserva la primera coincidencia.</string>
+  <string name="design_explain_keeps_rule">En %1$s, la regla de %2$s seleccionó %3$s de forma predeterminada.</string>
   <string name="design_explain_keeps_chosen">Elegiste conservar: %1$s.</string>
   <string name="design_save_address_book">Guardar</string>
   <string name="design_entry_clip_empty">El portapapeles no tiene texto.</string>
   <string name="design_entry_clip_long">El texto del portapapeles es demasiado largo.</string>
   <string name="design_entry_error_empty">Escribe o pega un enlace.</string>
-  <string name="cleaning_reason_rule_keep_general">Regla del sitio: conserva la primera coincidencia.</string>
-  <string name="cleaning_reason_rule_later_general">Eliminado por defecto. La regla conserva solo la primera coincidencia.</string>
+  <string name="cleaning_reason_rule_keep_general">La regla del sitio conservó la primera coincidencia de esta clave.</string>
+  <string name="cleaning_reason_rule_later_general">La regla del sitio ya conservó un valor anterior de esta clave.</string>
   <string name="design_save_address_book_description">Guardar enlace</string>
+  <string name="clean_choose_link">Elegir enlace</string>
+  <string name="clean_shared_message">Mensaje original</string>
+  <string name="clean_shared_hint">Elige un enlace para limpiarlo. Al copiar o compartir se usa el mensaje completo.</string>
+  <string name="clean_link_position">Enlace %1$d de %2$d. %3$s</string>
+  <string name="clean_no_defaults">No se seleccionó ninguna clave de forma predeterminada para %1$s.</string>
+  <string name="clean_defaults_help">Las reglas del sitio eligen los parámetros iniciales. Puedes cambiar cada selección o quitarlos todos.</string>
 </resources>

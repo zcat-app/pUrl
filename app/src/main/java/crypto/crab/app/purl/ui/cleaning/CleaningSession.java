@@ -93,6 +93,8 @@ public final class CleaningSession {
         }
     }
 
+    // Only the incoming ACTION_SEND message has this identity. Its candidates are never actions.
+    private final String message;
     private State current;
     private final ArrayDeque<State> predecessors = new ArrayDeque<>();
     private long payload;
@@ -100,9 +102,28 @@ public final class CleaningSession {
     private State activePredecessor;
     private boolean interrupted;
 
-    public CleaningSession(String source) { current = defaults(source == null ? "" : source); }
+    public CleaningSession(String source) { this(defaults(source == null ? "" : source), null); }
     /** A draft-only restore deliberately creates no predecessor history. */
-    public CleaningSession(State draft) { current = Objects.requireNonNull(draft); }
+    public CleaningSession(State draft) { this(draft, null); }
+    public CleaningSession(State draft, String message) {
+        this.message = message;
+        current = Objects.requireNonNull(draft);
+    }
+
+    /** A caption is plain text until a user chooses or edits a link. */
+    public static State messageDraft(String source, String output, boolean direct, boolean dismissed) {
+        return new State(source, output, source, "", Collections.emptyList(), direct, direct && dismissed,
+                source.length(), source.length(), output.length(), output.length());
+    }
+
+    private State fresh(String source) {
+        return source.equals(message) ? messageDraft(source, source, false, false) : defaults(source);
+    }
+
+    public void chooseLink(String link) {
+        closeField();
+        if (!link.equals(current.source)) change(fresh(link));
+    }
     public State state() { return current; }
     public int historySize() { return predecessors.size(); }
     public long historyPayload() { return payload; }
@@ -112,7 +133,7 @@ public final class CleaningSession {
 
     public void edit(Field field, String text) {
         if (text.equals(field == Field.SOURCE ? current.source : current.output)) return;
-        final var next = field == Field.SOURCE ? defaults(text) : current.with(text, current.occurrences, true, false);
+        final var next = field == Field.SOURCE ? fresh(text) : current.with(text, current.occurrences, true, false);
         if (current.sameContent(next)) return;
         if (activeField != field) {
             closeField();
@@ -146,7 +167,7 @@ public final class CleaningSession {
     }
     public void reset() {
         closeField();
-        change(defaults(current.source).selections(current.sourceStart, current.sourceEnd,
+        change(fresh(current.source).selections(current.sourceStart, current.sourceEnd,
                 current.outputStart, current.outputEnd));
     }
     private void change(State next) {

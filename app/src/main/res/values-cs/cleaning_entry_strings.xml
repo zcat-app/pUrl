@@ -23,13 +23,19 @@
   <string name="design_explain_keeps_title">Co tento web ponechává</string>
   <string name="design_explain_this_link">tento odkaz</string>
   <string name="design_explain_keeps_none">Pro %1$s žádné pravidlo parametry neponechává.</string>
-  <string name="design_explain_keeps_rule">Na %1$s pravidlo %2$s ponechá „%3$s“. Ponechá se jen první shoda.</string>
+  <string name="design_explain_keeps_rule">Na webu %1$s pravidlo %2$s předvybralo %3$s.</string>
   <string name="design_explain_keeps_chosen">Sami jste zvolili ponechat: %1$s.</string>
   <string name="design_save_address_book">Uložit</string>
   <string name="design_entry_clip_empty">Ve schránce není text.</string>
   <string name="design_entry_clip_long">Text ve schránce je příliš dlouhý.</string>
   <string name="design_entry_error_empty">Zadejte nebo vložte odkaz.</string>
-  <string name="cleaning_reason_rule_keep_general">Pravidlo webu: ponechá první shodu.</string>
-  <string name="cleaning_reason_rule_later_general">Výchozí volba: odstranit. Pravidlo webu ponechá jen první shodu.</string>
+  <string name="cleaning_reason_rule_keep_general">Pravidlo webu ponechalo první shodu pro tento klíč.</string>
+  <string name="cleaning_reason_rule_later_general">Pravidlo webu už ponechalo dřívější hodnotu tohoto klíče.</string>
   <string name="design_save_address_book_description">Uložit odkaz</string>
+  <string name="clean_choose_link">Vybrat odkaz</string>
+  <string name="clean_shared_message">Původní zpráva</string>
+  <string name="clean_shared_hint">Vyberte odkaz k vyčištění. Kopírování a sdílení se týká celé zprávy.</string>
+  <string name="clean_link_position">Odkaz %1$d z %2$d. %3$s</string>
+  <string name="clean_no_defaults">Pro %1$s nebyl ve výchozím nastavení vybrán žádný klíč.</string>
+  <string name="clean_defaults_help">Pravidla webu předvyberou parametry. Každou volbu můžete změnit nebo odstranit všechny parametry.</string>
 </resources>

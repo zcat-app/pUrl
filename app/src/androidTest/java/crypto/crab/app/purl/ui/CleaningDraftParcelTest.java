@@ -64,7 +64,21 @@ public class CleaningDraftParcelTest {
             session.selections(2, 8, 1, 7);
             assertTrue(session.historyPayload() <= CleaningSession.MAX_PAYLOAD);
             final var expected = session.state();
-            saved.writeBundle(explicitState(expected));
+            final var legacy = legacyState(expected);
+            assertTrue(expected.sameContent(CleaningDraftState.read(legacy)));
+            saved.writeBundle(legacy);
+            final int legacyBytes = saved.dataSize();
+            saved.setDataSize(0);
+            saved.setDataPosition(0);
+            final var compact = new Bundle();
+            compact.putBoolean("cleaning.details", true);
+            compact.putBoolean("cleaning.originalOpen", false);
+            compact.putBoolean("cleaning.originalEditing", false);
+            compact.putBoolean("cleaning.entry", false);
+            CleaningDraftState.write(compact, expected, false);
+            saved.writeBundle(compact);
+            if (source.length() > 65536) assertTrue(saved.dataSize() < legacyBytes);
+
             for (int trial = 0; trial < 3; trial++) {
                 saved.setDataPosition(0);
                 final long start = SystemClock.elapsedRealtimeNanos();
@@ -80,7 +94,7 @@ public class CleaningDraftParcelTest {
                 assertEquals(0, restored.historySize());
                 Log.i("CleaningDraftParcel", "sdk=" + Build.VERSION.SDK_INT + " case=" + label
                         + " units=" + source.length() + " rows=" + rows + " intentBytes=" + incoming.dataSize()
-                        + " draftBytes=" + saved.dataSize() + " trial=" + trial + " restoreNs=" + elapsed);
+                        + " legacyBytes=" + legacyBytes + " draftBytes=" + saved.dataSize() + " trial=" + trial + " restoreNs=" + elapsed);
             }
         } finally {
             saved.recycle();
@@ -88,8 +102,8 @@ public class CleaningDraftParcelTest {
         }
     }
 
-    // Mirror only PurlActivity.onSaveInstanceState's explicit keys. Framework view state is excluded.
-    private static Bundle explicitState(CleaningSession.State draft) {
+    // The pre-C9 explicit keys. Framework view state is excluded from both measurements.
+    private static Bundle legacyState(CleaningSession.State draft) {
         final var state = new Bundle();
         state.putString("cleaning.source", draft.source);
         state.putString("cleaning.output", draft.output);

@@ -23,13 +23,19 @@
   <string name="design_explain_keeps_title">Что сохраняет этот сайт</string>
   <string name="design_explain_this_link">эта ссылка</string>
   <string name="design_explain_keeps_none">Для %1$s нет правил сохранения параметров.</string>
-  <string name="design_explain_keeps_rule">На %1$s правило %2$s сохраняет «%3$s». Сохраняется только первое совпадение.</string>
+  <string name="design_explain_keeps_rule">На сайте %1$s правило %2$s по умолчанию выбрало %3$s.</string>
   <string name="design_explain_keeps_chosen">Вы выбрали сохранить: %1$s.</string>
   <string name="design_save_address_book">Сохранить</string>
   <string name="design_entry_clip_empty">В буфере нет текста.</string>
   <string name="design_entry_clip_long">Текст в буфере слишком длинный.</string>
   <string name="design_entry_error_empty">Введите или вставьте ссылку.</string>
-  <string name="cleaning_reason_rule_keep_general">Правило сайта: сохраняет первое совпадение.</string>
-  <string name="cleaning_reason_rule_later_general">По умолчанию удалён. Правило сайта сохраняет только первое совпадение.</string>
+  <string name="cleaning_reason_rule_keep_general">Правило сайта оставило первое совпадение для этого ключа.</string>
+  <string name="cleaning_reason_rule_later_general">Правило сайта уже оставило предыдущее значение этого ключа.</string>
   <string name="design_save_address_book_description">Сохранить ссылку</string>
+  <string name="clean_choose_link">Выбрать ссылку</string>
+  <string name="clean_shared_message">Исходное сообщение</string>
+  <string name="clean_shared_hint">Выберите ссылку для очистки. При копировании и отправке используется всё сообщение.</string>
+  <string name="clean_link_position">Ссылка %1$d из %2$d. %3$s</string>
+  <string name="clean_no_defaults">Для %1$s по умолчанию не выбрано ни одного ключа.</string>
+  <string name="clean_defaults_help">Правила сайта задают начальный выбор параметров. Можно изменить любой выбор или убрать все параметры.</string>
 </resources>

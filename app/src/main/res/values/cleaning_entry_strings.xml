@@ -23,13 +23,19 @@
   <string name="design_explain_keeps_title">What this site keeps</string>
   <string name="design_explain_this_link">this link</string>
   <string name="design_explain_keeps_none">No site rule keeps parameters for %1$s.</string>
-  <string name="design_explain_keeps_rule">On %1$s, the %2$s rule keeps “%3$s”. Only the first match is kept.</string>
+  <string name="design_explain_keeps_rule">On %1$s, the %2$s rule selected %3$s by default.</string>
   <string name="design_explain_keeps_chosen">You chose to keep: %1$s.</string>
   <string name="design_save_address_book">Save</string>
   <string name="design_entry_clip_empty">The clipboard has no text.</string>
   <string name="design_entry_clip_long">Clipboard text is too long.</string>
   <string name="design_entry_error_empty">Enter or paste a link.</string>
-  <string name="cleaning_reason_rule_keep_general">Site rule: keeps the first match.</string>
-  <string name="cleaning_reason_rule_later_general">Removed by default. The site rule keeps only the first match.</string>
+  <string name="cleaning_reason_rule_keep_general">Site rule kept the first match for this key.</string>
+  <string name="cleaning_reason_rule_later_general">Site rule already kept an earlier value for this key.</string>
   <string name="design_save_address_book_description">Save link</string>
+  <string name="clean_choose_link">Choose link</string>
+  <string name="clean_shared_message">Original message</string>
+  <string name="clean_shared_hint">Choose a link to clean. Copy and Share use the whole message.</string>
+  <string name="clean_link_position">Link %1$d of %2$d. %3$s</string>
+  <string name="clean_no_defaults">No keys were selected by default for %1$s.</string>
+  <string name="clean_defaults_help">Site rules choose the initial parameters. You can change each choice, even to remove them all.</string>
 </resources>

@@ -122,6 +122,10 @@ public class UrlDraftEditText extends TextInputEditText {
         final int last = whole ? length() : Math.max(0, Math.max(getSelectionStart(), getSelectionEnd()));
         final var joined = readClip(clip, plain, length() - (last - first), whole);
         if (joined == null) return;
+        if (getId() == R.id.home_field && first == 0 && last == length() && CleaningInput.blank(joined)) {
+            showEmptyClipboard();
+            return;
+        }
         if (whole) {
             setText(joined);
         } else {

@@ -651,11 +651,16 @@ public final class I2pPresentationDeviceTest {
         final var editor = (I2pNamingSession.Editor) I2pBrowsingDeviceTest.field(activity, "editor");
         final View button = activity.findViewById(R.id.i2p_names_replace);
         final var bounds = new Rect();
-        button.getGlobalVisibleRect(bounds);
+        final boolean visible = button.getGlobalVisibleRect(bounds);
+        final ScrollView page = activity.findViewById(R.id.i2p_names_scroll);
+        final Rect viewport = new Rect();
+        page.getGlobalVisibleRect(viewport);
         final TextView message = activity.findViewById(R.id.i2p_names_editor_message);
         return "scene=" + I2pBrowsingDeviceTest.field(activity, "scene")
                 + " phase=" + (editor == null ? "none" : editor.view().phase)
-                + " enabled=" + button.isEnabled() + " bounds=" + bounds
+                + " enabled=" + button.isEnabled() + " visible=" + visible + " bounds=" + bounds
+                + " viewport=" + viewport + " scrollY=" + page.getScrollY()
+                + " canScrollDown=" + page.canScrollVertically(1)
                 + " imeBottom=" + visibleImeBottom(button)
                 + " feedback=" + (message.isShown() ? message.getText() : "none");
     }
@@ -668,28 +673,66 @@ public final class I2pPresentationDeviceTest {
 
     private static void tapReachable(int id) { tapReachable(id, false); }
 
+    private static void settleTarget(androidx.test.espresso.UiController ui, View view, boolean requireIme) {
+        final int[] previous = new int[2]; view.getLocationOnScreen(previous);
+        int priorIme = requireIme ? visibleImeBottom(view) : -1;
+        int stable = 0;
+        for (int frame = 0; frame < 40 && stable < 3; frame++) {
+            ui.loopMainThreadForAtLeast(50);
+            final int[] position = new int[2]; view.getLocationOnScreen(position);
+            final int ime = requireIme ? visibleImeBottom(view) : -1;
+            if (!view.isLayoutRequested() && java.util.Arrays.equals(previous, position)
+                    && (!requireIme || ime >= 0 && ime == priorIme && !view.getRootView().isLayoutRequested()))
+                stable++;
+            else stable = 0;
+            priorIme = ime;
+            System.arraycopy(position, 0, previous, 0, 2);
+        }
+        assertTrue("Target stops moving before touch", stable >= 3);
+    }
+
+    private static void revealReplace(androidx.test.espresso.UiController ui, View button) {
+        final ScrollView page = button.getRootView().findViewById(R.id.i2p_names_scroll);
+        final View field = page.findViewById(R.id.i2p_names_destination);
+        final long deadline = SystemClock.elapsedRealtime() + 12000;
+        for (int count = 0; ; count++) {
+            settleTarget(ui, button, true);
+            final Rect viewport = new Rect(), clipped = new Rect(), window = new Rect();
+            page.getWindowVisibleDisplayFrame(window);
+            assertTrue("Editor viewport above the keyboard", page.getGlobalVisibleRect(viewport)
+                    && viewport.intersect(window));
+            if (button.getGlobalVisibleRect(clipped) && viewport.contains(clipped)
+                    && isDisplayingAtLeast(90).matches(button)) return;
+            assertTrue("Bounded real scrolling to Replace", count < 10 && SystemClock.elapsedRealtime() < deadline);
+
+            // The Destination and Source fields own vertical gestures within their bounds.
+            // Swipe the surrounding page through the padding to the left of those fields.
+            final int[] fieldLocation = new int[2], actionLocation = new int[2];
+            field.getLocationOnScreen(fieldLocation);
+            button.getLocationOnScreen(actionLocation);
+            final float x = viewport.left + (fieldLocation[0] - viewport.left) * .75f;
+            assertTrue("Page gutter outside nested inputs", x > viewport.left && x < fieldLocation[0]);
+            final boolean down = actionLocation[1] + button.getHeight() > viewport.bottom;
+            assertTrue("Editor can scroll toward Replace", page.canScrollVertically(down ? 1 : -1));
+            final float upper = viewport.top + viewport.height() * .22f;
+            final float lower = viewport.top + viewport.height() * .78f;
+            new androidx.test.espresso.action.GeneralSwipeAction(androidx.test.espresso.action.Swipe.SLOW,
+                    v -> new float[]{x, down ? lower : upper}, v -> new float[]{x, down ? upper : lower},
+                    androidx.test.espresso.action.Press.FINGER).perform(ui, page);
+        }
+    }
+
     private static void tapReachable(int id, boolean requireIme) {
         final var delivered = new java.util.concurrent.atomic.AtomicInteger();
         onView(withId(id)).perform(new androidx.test.espresso.ViewAction() {
             @Override public org.hamcrest.Matcher<View> getConstraints() { return withEffectiveVisibility(Visibility.VISIBLE); }
             @Override public String getDescription() { return "Reveal control and wait for stable target coordinates"; }
             @Override public void perform(androidx.test.espresso.UiController ui, View view) {
-                if (!isDisplayingAtLeast(90).matches(view)) scrollTo().perform(ui, view);
-                final int[] previous = new int[2]; view.getLocationOnScreen(previous);
-                int priorIme = requireIme ? visibleImeBottom(view) : -1;
-                int stable = 0;
-                for (int frame = 0; frame < 40 && stable < 3; frame++) {
-                    ui.loopMainThreadForAtLeast(50);
-                    final int[] position = new int[2]; view.getLocationOnScreen(position);
-                    final int ime = requireIme ? visibleImeBottom(view) : -1;
-                    if (!view.isLayoutRequested() && java.util.Arrays.equals(previous, position)
-                            && (!requireIme || ime >= 0 && ime == priorIme && !view.getRootView().isLayoutRequested()))
-                        stable++;
-                    else stable = 0;
-                    priorIme = ime;
-                    System.arraycopy(position, 0, previous, 0, 2);
+                if (requireIme) revealReplace(ui, view);
+                else {
+                    if (!isDisplayingAtLeast(90).matches(view)) scrollTo().perform(ui, view);
+                    settleTarget(ui, view, false);
                 }
-                assertTrue("Target stops moving before touch", stable >= 3);
                 if (requireIme) {
                     assertTrue("IME is still open immediately before Replace", visibleImeBottom(view) >= 0);
                     assertTrue("Replace enabled before touch", view.isEnabled());

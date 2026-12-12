@@ -18,6 +18,7 @@
     <plurals name="saved_export_without">
         <item quantity="one">Exportovat bez %1$d odkazu</item>
         <item quantity="few">Exportovat bez %1$d odkazů</item>
+        <item quantity="many">Exportovat bez %1$d odkazu</item>
         <item quantity="other">Exportovat bez %1$d odkazů</item>
     </plurals>
 </resources>

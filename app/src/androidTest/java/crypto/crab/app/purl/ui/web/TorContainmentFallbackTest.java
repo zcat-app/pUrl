@@ -54,7 +54,11 @@ public class TorContainmentFallbackTest {
     private static final String URL = "https://purl.invalid/tor-page";
     private static final InetSocketAddress ENDPOINT = new InetSocketAddress("127.0.0.1", 19050);
     private static final String HTML = "<!doctype html><html><head><title>tor-page</title>"
-            + "<link rel='icon' href='data:,'></head><body>Tor page</body></html>";
+            // WebView 83 requested /favicon.ico with an empty data URI. Use a valid
+            // transparent 16x16 PNG to keep the network receipt assertions exact.
+            + "<link rel='icon' type='image/png' sizes='16x16' href='data:image/png;base64,"
+            + "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAEklEQVR4nGNgGAWjYBSMAggAAAQQAAFVN1rQAAAAAElFTkSuQmCC"
+            + "'></head><body>Tor page</body></html>";
 
     private Context context;
     private boolean oldTor, oldJs;

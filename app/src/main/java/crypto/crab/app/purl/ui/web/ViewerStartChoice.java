@@ -85,7 +85,23 @@ public final class ViewerStartChoice {
         address.setTextIsSelectable(true);
         address.setMinHeight(d(48));
         address.setGravity(Gravity.CENTER_VERTICAL);
-        address.setPadding(d(3), d(12), d(3), d(19));
+        outlineAddress(address, palette, zorro);
+        final var position = (LinearLayout.LayoutParams) address.getLayoutParams();
+        position.topMargin = d(6);
+        position.bottomMargin = d(13);
+    }
+
+    static void outlineAddress(TextView address, Context palette, boolean zorro) {
+        final var config = palette.getResources().getConfiguration();
+        final boolean large = config.fontScale >= 1.5f || config.screenWidthDp < 350;
+        final var outline = new GradientDrawable();
+        outline.setColor(android.graphics.Color.TRANSPARENT);
+        outline.setCornerRadius(dp(palette, zorro ? 4 : 12));
+        outline.setStroke(dp(palette, 1), palette.getColor(zorro ? R.color.vp_zorro_address_edge : R.color.vp_address_edge));
+        address.setBackground(outline);
+        final int horizontal = dp(palette, large ? 7 : 10);
+        final int vertical = dp(palette, 6);
+        address.setPadding(horizontal, vertical, horizontal, vertical);
     }
 
     private int d(int value) { return dp(context, value); }

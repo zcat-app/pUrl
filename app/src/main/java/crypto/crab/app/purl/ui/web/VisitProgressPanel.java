@@ -81,10 +81,7 @@ final class VisitProgressPanel extends LinearLayout {
         address.setText(url);
         address.setTextIsSelectable(true);
         address.setSaveEnabled(false);
-        final int contour = color(R.color.vp_address_edge, R.color.vp_zorro_address_edge);
-        address.setBackground(box(Color.TRANSPARENT, contour, 1, zorro ? 4 : 12));
-        final int horizontal = dp(large ? 7 : 10);
-        address.setPadding(horizontal, dp(6), horizontal, dp(6));
+        ViewerStartChoice.outlineAddress(address, context, zorro);
         if (!large || !zorro) body.addView(address, match(6));
 
         final var card = column();

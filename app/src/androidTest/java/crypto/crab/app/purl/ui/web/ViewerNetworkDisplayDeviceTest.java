@@ -911,7 +911,7 @@ public class ViewerNetworkDisplayDeviceTest {
     }
 
     private void awaitLoaded(ActivityScenario<WebActivity> scenario) {
-        await(scenario, a -> a.findViewById(R.id.activity_web_view).isShown()
+        await(scenario, a -> a.findViewById(R.id.activity_web_view) instanceof WebView web && web.isShown()
                 && text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)), "Loaded Direct fixture");
     }
 

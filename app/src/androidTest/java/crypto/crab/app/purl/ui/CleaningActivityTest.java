@@ -12,6 +12,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.SystemClock;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.UnderlineSpan;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -21,11 +24,18 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.ui.preprocess.ClipboardActivity;
+import crypto.crab.app.purl.ui.preprocess.ContextActivity;
 import crypto.crab.app.purl.ui.preprocess.OpenLinkActivity;
 
 import org.junit.Test;
@@ -228,6 +238,90 @@ public class CleaningActivityTest {
                     instrumentation.removeMonitor(monitor);
                 }
             }
+        }
+    }
+
+    @Test
+    public void textRoutersFinishAndOnlyQuickCleanCanReplaceTheClip() throws Exception {
+        final var exact = "HTTPS://example.org/%2f?utm=x#part%2F";
+        final var styled = new SpannableString(exact);
+        styled.setSpan(new UnderlineSpan(), 0, styled.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        final var caption = "https://example.org/?utm=x read more";
+        final var clipboard = context.getSystemService(ClipboardManager.class);
+        try (final var host = launch("https://host.example/")) {
+            awaitFocus(host);
+            final var previous = new AtomicReference<ClipData>();
+            host.onActivity(activity -> {
+                previous.set(clipboard.getPrimaryClip());
+                clipboard.setPrimaryClip(ClipData.newPlainText("fixture", "unchanged"));
+            });
+            try {
+                for (final var router : new Class<?>[]{ShareActivity.class, ContextActivity.class, ClipboardActivity.class}) {
+                    final boolean share = router == ShareActivity.class;
+                    final var key = share ? Intent.EXTRA_TEXT : Intent.EXTRA_PROCESS_TEXT;
+                    final var entry = new Intent(context, router).setType("text/plain")
+                            .setAction(share ? Intent.ACTION_SEND : Intent.ACTION_PROCESS_TEXT);
+                    dispatch(host, entry, null, "unchanged");
+                    dispatch(host, new Intent(entry).putExtra(key, (CharSequence) null), null, "unchanged");
+                    dispatch(host, new Intent(entry).putExtra(key, 42), null, "unchanged");
+                    dispatch(host, new Intent(entry).setAction(Intent.ACTION_VIEW).putExtra(key, exact), null, "unchanged");
+                    if (router == ClipboardActivity.class) {
+                        for (final var invalid : new String[]{"https://", caption, " " + exact,
+                                "https://example.org/%xz", "http://example.org:65536/", "ftp://example.org/"}) {
+                            dispatch(host, new Intent(entry).putExtra(key, invalid), null, "unchanged");
+                        }
+                        dispatch(host, new Intent(entry).putExtra(key, (CharSequence) styled),
+                                null, "HTTPS://example.org/%2f#part%2F");
+                    } else {
+                        dispatch(host, new Intent(entry).putExtra(key, caption), caption, "unchanged");
+                        dispatch(host, new Intent(entry).putExtra(key, (CharSequence) styled), exact, "unchanged");
+                    }
+                }
+            } finally {
+                host.onActivity(activity -> {
+                    if (previous.get() == null) clipboard.clearPrimaryClip();
+                    else clipboard.setPrimaryClip(previous.get());
+                });
+            }
+        }
+    }
+
+    private static void dispatch(ActivityScenario<PurlActivity> host, Intent entry,
+                                 String expectedEditor, String expectedClip) throws InterruptedException {
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var destroyed = new CountDownLatch(1);
+        final ActivityLifecycleCallback observer = (activity, stage) -> {
+            if (stage == Stage.DESTROYED && activity.getComponentName().equals(entry.getComponent())) {
+                destroyed.countDown();
+            }
+        };
+        final var lifecycle = ActivityLifecycleMonitorRegistry.getInstance();
+        final var monitor = instrumentation.addMonitor(PurlActivity.class.getName(), null, false);
+        lifecycle.addLifecycleCallback(observer);
+        try {
+            host.onActivity(activity -> activity.startActivity(entry));
+            if (expectedEditor != null) {
+                final var editor = instrumentation.waitForMonitorWithTimeout(monitor, 10000);
+                assertNotNull("Missing editor", editor);
+                instrumentation.runOnMainSync(() -> {
+                    try {
+                        assertEquals(expectedEditor, editor.getIntent().getStringExtra(URL_TO_PROCESS));
+                    } finally {
+                        editor.finish();
+                    }
+                });
+            }
+            assertTrue("Router did not finish: " + entry, destroyed.await(10, TimeUnit.SECONDS));
+            awaitFocus(host);
+            assertEquals(expectedEditor == null ? 0 : 1, monitor.getHits());
+            host.onActivity(activity -> {
+                final var clip = activity.getSystemService(ClipboardManager.class).getPrimaryClip();
+                assertNotNull(clip);
+                assertEquals(expectedClip, clip.getItemAt(0).getText().toString());
+            });
+        } finally {
+            lifecycle.removeLifecycleCallback(observer);
+            instrumentation.removeMonitor(monitor);
         }
     }
 

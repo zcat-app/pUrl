@@ -319,7 +319,12 @@ public final class I2pVisitActivityTest {
                 assertEquals(activity.getString(R.string.viewer_connect_without_opening), node.getText().toString());
                 assertTrue(choice.requestFocusFromTouch());
                 assertTrue(choice.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)));
-                assertTrue(choice.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER)));
+                assertFalse("Key down alone must not select Connect only", choice.isChecked());
+                // CompoundButton toggles before returning its OnClickListener result. This checkbox
+                // uses OnCheckedChangeListener, so an effective key up can return false.
+                choice.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER));
+                assertTrue("Key up selects Connect only", choice.isChecked());
+                StartChoiceChecks.primary(dialog, R.string.viewer_connect_only);
             });
             I2pBrowsingDeviceTest.await(scenario, a -> canceled.get().<CheckBox>findViewById(
                     R.id.viewer_connect_only).isChecked(), 5000, "Keyboard selects connect only");

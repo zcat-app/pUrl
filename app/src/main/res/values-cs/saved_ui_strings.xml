@@ -6,6 +6,7 @@
   <string name="saved_ui_settings">Nastavení</string>
   <string name="saved_ui_topics">Témata</string>
   <string name="saved_ui_all">Vše</string>
+  <string name="saved_ui_none_selected">Nic nevybráno</string>
   <string name="saved_ui_sort_topics">Témata</string>
   <string name="saved_ui_sort_az">A–Z</string>
   <string name="saved_ui_sort_za">Z–A</string>

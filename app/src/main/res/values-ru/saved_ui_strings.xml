@@ -6,6 +6,7 @@
   <string name="saved_ui_settings">Настройки</string>
   <string name="saved_ui_topics">Темы</string>
   <string name="saved_ui_all">Все</string>
+  <string name="saved_ui_none_selected">Ничего не выбрано</string>
   <string name="saved_ui_sort_topics">Темы</string>
   <string name="saved_ui_sort_az">А–Я</string>
   <string name="saved_ui_sort_za">Я–А</string>

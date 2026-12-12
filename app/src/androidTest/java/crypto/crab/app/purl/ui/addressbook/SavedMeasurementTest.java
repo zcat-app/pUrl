@@ -97,6 +97,8 @@ public class SavedMeasurementTest {
     private static void position(AddressBookActivity activity, String phase) {
         final RecyclerView list = activity.findViewById(R.id.address_list);
         final var layout = (LinearLayoutManager) list.getLayoutManager();
+        if (phase.equals("afterEdit")) assertEquals(0, layout.findFirstVisibleItemPosition());
+        else assertTrue("Expected a deep position across pause", layout.findFirstVisibleItemPosition() > 500);
         Log.i(TAG, phase + " first=" + layout.findFirstVisibleItemPosition()
                 + " count=" + list.getAdapter().getItemCount());
     }
@@ -123,6 +125,24 @@ public class SavedMeasurementTest {
                 assertTrue("Expected result draw", drawn.await(15, TimeUnit.SECONDS));
                 scenario.onActivity(activity -> position(activity, "afterEdit"));
             }
+        }
+    }
+
+    @Test public void deepFilteredPositionSurvivesRecreationOnlyUntilNextEdit() {
+        final var rows = new ArrayList<BookmarkTransferRecord>();
+        for (int i = 0; i < 1600; i++) rows.add(row(i, "Topic"));
+        assertEquals(UrlRecordDao.ImportResult.IMPORTED, UrlRecordDao.importNew(rows));
+        try (var scenario = ActivityScenario.launch(AddressBookActivity.class)) {
+            scenario.onActivity(activity -> activity.<EditText>findViewById(R.id.address_search).setText("q"));
+            scenario.onActivity(activity -> activity.<RecyclerView>findViewById(R.id.address_list).scrollToPosition(600));
+            scenario.onActivity(activity -> position(activity, "beforePause"));
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                assertEquals("q", activity.<EditText>findViewById(R.id.address_search).getText().toString());
+                position(activity, "rotated");
+                activity.<EditText>findViewById(R.id.address_search).setText("qu");
+            });
+            scenario.onActivity(activity -> position(activity, "afterEdit"));
         }
     }
 
@@ -159,6 +179,9 @@ public class SavedMeasurementTest {
     private static void label(AddressBookActivity activity, String phase) {
         final TextView label = activity.findViewById(R.id.saved_topics);
         final String value = label.getText().toString();
+        assertTrue(label.isShown());
+        assertTrue(value.contains(phase.equals("uncheckedAll")
+                ? activity.getString(R.string.saved_ui_none_selected) : "Alpha"));
         Log.i(TAG, phase + " visible=" + label.isShown() + " namesMissing=" + value.contains("Alpha")
                 + " emptySuffix=" + value.trim().endsWith(":"));
     }
@@ -180,6 +203,19 @@ public class SavedMeasurementTest {
             UrlRecordDao.deleteAddress(BASE + 1);
             scenario.moveToState(Lifecycle.State.RESUMED);
             scenario.onActivity(activity -> label(activity, "deleted"));
+            scenario.recreate();
+            scenario.onActivity(activity -> label(activity, "rotated"));
+            onView(withId(R.id.saved_topics)).perform(click());
+            onView(withText("Alpha")).check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                    androidx.test.espresso.matcher.ViewMatchers.isChecked())).perform(click());
+            scenario.onActivity(activity -> label(activity, "uncheckedAll"));
+            onView(withText(R.string.saved_ui_all)).perform(click());
+            androidx.test.espresso.Espresso.pressBack();
+            scenario.onActivity(activity -> {
+                final RecyclerView list = activity.findViewById(R.id.address_list);
+                assertTrue(list.isShown());
+                assertEquals(1, list.getAdapter().getItemCount());
+            });
         }
     }
 }

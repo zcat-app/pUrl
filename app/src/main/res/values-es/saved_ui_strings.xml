@@ -6,6 +6,7 @@
   <string name="saved_ui_settings">Ajustes</string>
   <string name="saved_ui_topics">Temas</string>
   <string name="saved_ui_all">Todos</string>
+  <string name="saved_ui_none_selected">Ninguno seleccionado</string>
   <string name="saved_ui_sort_topics">Temas</string>
   <string name="saved_ui_sort_az">A–Z</string>
   <string name="saved_ui_sort_za">Z–A</string>

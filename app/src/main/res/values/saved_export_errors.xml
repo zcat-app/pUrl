@@ -1,4 +1,5 @@
 <resources>
+    <string name="saved_export_error_heading">Error. %1$s</string>
     <string name="saved_export_field">“%1$s”. Shorten “%2$s” to %3$,d UTF-8 bytes or less. No file was exported.</string>
     <string name="saved_export_unicode">“%1$s”. Replace invalid text in “%2$s”. No file was exported.</string>
     <string name="saved_export_rows">The export limit is %1$d links. No file was exported.</string>

@@ -919,6 +919,73 @@ public class BookmarkTransferDeviceTest {
                     +" attachedRows="+((android.view.ViewGroup)scroll).getChildCount()+" focus="+(focus==null?"none":focus.getClass().getSimpleName()+"#"+focus.getId()));
         });
     }
+    @Test public void onlyBlockingExportFailuresHaveAnErrorHeading() throws Exception {
+        try (var scenario = ActivityScenario.launch(BookmarkTransferActivity.class);
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final var scene = new SavedTransferScene(activity);
+                final var session = new BookmarkTransferCoordinator.Session();
+                final var host = activity.findViewById(R.id.saved_transfer_message);
+                session.state = BookmarkTransferCoordinator.State.FAILED;
+                for (var failure : BookmarkTransferCoordinator.Failure.values()) {
+                    if (failure == BookmarkTransferCoordinator.Failure.NONE) continue;
+                    session.failure = failure;
+                    final var snapshot = new BookmarkTransferCoordinator.Snapshot(session, false);
+                    scene.render(snapshot, false, 0, true);
+                    assertExportHeading(host, failure != BookmarkTransferCoordinator.Failure.BUSY);
+                    scene.render(snapshot, false, 0, false);
+                    assertExportHeading(host, false);
+                    scene.render(snapshot, true, 0, true);
+                    assertExportHeading(host, false);
+                }
+                session.state = BookmarkTransferCoordinator.State.CANCELLED;
+                session.failure = BookmarkTransferCoordinator.Failure.NONE;
+                scene.render(new BookmarkTransferCoordinator.Snapshot(session, false), false, 0, true);
+                assertExportHeading(host, false);
+            });
+        }
+    }
+
+    @Test public void optionalOmissionStaysAWarningWhenOtherLinksFit() throws Exception {
+        final var show = BookmarkTransferActivity.class.getDeclaredMethod("showExportReview", UrlRecordDao.Candidate.class);
+        show.setAccessible(true);
+        final var row = new UrlRecordDao.Omission("Garden", 1, 0, "fixture");
+        try (var scenario = ActivityScenario.launch(BookmarkTransferActivity.class);
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                for (int included : new int[]{0, 1}) {
+                    try {
+                        show.invoke(activity, new UrlRecordDao.Candidate(included, java.util.List.of(row), false));
+                    } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+                    final androidx.recyclerview.widget.RecyclerView rows = activity.findViewById(R.id.transfer_rows);
+                    final var header = bindHeader(rows, rows.getAdapter());
+                    assertExportHeading(header, included == 0);
+                    assertEquals(included > 0, header.findViewById(R.id.saved_export_without) != null);
+                }
+            });
+        }
+    }
+
+    private static <T extends androidx.recyclerview.widget.RecyclerView.ViewHolder> android.view.View bindHeader(
+            android.view.ViewGroup rows, androidx.recyclerview.widget.RecyclerView.Adapter<T> adapter) {
+        final T holder = adapter.createViewHolder(rows, adapter.getItemViewType(0));
+        adapter.bindViewHolder(holder, 0);
+        return holder.itemView;
+    }
+
+    private static void assertExportHeading(android.view.View host, boolean blocked) {
+        final TextView body = host.findViewWithTag("saved.message.body");
+        final var bubble = (android.view.ViewGroup) body.getParent();
+        final var heading = (TextView) bubble.getChildAt(0);
+        final var c = heading.getContext();
+        assertTrue(heading.isAccessibilityHeading());
+        assertEquals(blocked ? c.getString(R.string.saved_export_error_heading, heading.getText()) : null,
+                heading.getContentDescription());
+        assertEquals(blocked, heading.getCurrentTextColor() == c.getColor(R.color.saved_export_error));
+        assertEquals(blocked && !SavedUi.z(c), heading.getCompoundDrawablesRelative()[0] != null);
+        assertNotEquals(c.getColor(R.color.saved_export_error), body.getCurrentTextColor());
+    }
+
     @Test public void missingRetainedSessionShowsUncertaintyWithoutReplaying() throws Exception {
         final var launches = new java.util.concurrent.atomic.AtomicInteger();
         final var seen = new AtomicReference<Intent>();

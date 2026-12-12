@@ -236,8 +236,10 @@ public class BookmarkTransferActivity extends crypto.crab.app.purl.ui.Appearance
                     body = single ? R.string.saved_export_review_one : R.string.saved_export_review;
                 }
                 final String explanation = getString(body, crypto.crab.app.purl.model.BookmarkTransferCodec.MAX_URL);
+                final boolean blocked = candidate.included() == 0;
                 final var message = SavedUi.message(context, title, explanation,
-                        R.drawable.e_saved_alert_warning, SavedUi.MessageKind.WARNING);
+                        blocked ? R.drawable.e_saved_stop_error : R.drawable.e_saved_alert_warning,
+                        blocked ? SavedUi.MessageKind.EXPORT_ERROR : SavedUi.MessageKind.WARNING);
                 SavedUi.space(message, 12, 12);
                 column.addView(message);
                 column.addView(SavedUi.text(context, getString(R.string.saved_export_counts,

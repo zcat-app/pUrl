@@ -96,7 +96,14 @@ final class SavedTransferScene {
                     s.candidate.omissions().size()) + "\n" + copy;
         }
         if(complete&&s.preview!=null)copy=activity.getResources().getQuantityString(R.plurals.transfer_imported_bookmarks,s.added,s.added);
-        var host=(LinearLayout)activity.findViewById(R.id.saved_transfer_message);host.removeAllViews();SavedUi.MessageKind kind = warning ? SavedUi.MessageKind.WARNING
+        var host=(LinearLayout)activity.findViewById(R.id.saved_transfer_message);host.removeAllViews();
+        final boolean blockedExport = exportOperation && state == BookmarkTransferCoordinator.State.FAILED
+                && switch (s.failure) {
+                    case STORAGE, FORMAT, PROVIDER -> true;
+                    case BUSY, NONE -> false;
+                };
+        SavedUi.MessageKind kind = warning ? SavedUi.MessageKind.WARNING
+                : blockedExport ? SavedUi.MessageKind.EXPORT_ERROR
                 : s.failure != BookmarkTransferCoordinator.Failure.NONE || state == BookmarkTransferCoordinator.State.CANCELLED
                     || state == BookmarkTransferCoordinator.State.IDLE ? SavedUi.MessageKind.STATUS
                 : SavedUi.MessageKind.NEUTRAL;

@@ -25,7 +25,7 @@ import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 /** Saved-only presentation. Callbacks and data authority stay with their original Activity/coordinator. */
 final class SavedUi {
     enum MessageKind {
-        NEUTRAL, WARNING, STATUS, LIMIT
+        NEUTRAL, WARNING, STATUS, LIMIT, EXPORT_ERROR
     }
 
     private SavedUi() { }
@@ -74,6 +74,7 @@ final class SavedUi {
         });
         int outline = context.getColor(switch (kind) {
             case LIMIT -> R.color.e_bubble_border;
+            case EXPORT_ERROR -> R.color.saved_export_error;
             default -> neutralDark ? R.color.e_speech_neutral_outline : R.color.e_outline_soft;
         });
         bubble.setBackground(new Speech(context, stacked, centered, fill, outline));
@@ -116,6 +117,21 @@ final class SavedUi {
         }
         @Override public void setAlpha(int a){paint.setAlpha(a);invalidateSelf();}@Override public void setColorFilter(android.graphics.ColorFilter f){paint.setColorFilter(f);invalidateSelf();}@Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
     }
+    private static void exportErrorHeading(LinearLayout bubble, TextView heading) {
+        final Context c = heading.getContext();
+        final int red = c.getColor(R.color.saved_export_error);
+        heading.setTextColor(red);
+        // Keep the error cue and title on one heading node in both skins.
+        heading.setContentDescription(c.getString(R.string.saved_export_error_heading, heading.getText()));
+        if (z(c)) return; // The stop portrait and speech outline already identify this error.
+        final var panel = (GradientDrawable) bubble.getBackground().mutate();
+        panel.setStroke(dp(c, 1), red);
+        final var icon = c.getDrawable(R.drawable.b_ic_error).mutate();
+        icon.setTint(red);
+        heading.setCompoundDrawablePadding(dp(c, 8));
+        heading.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null);
+    }
+
     static View message(Context c,int title,CharSequence body,int portrait,MessageKind kind) {
         var group=column(c);var bubble=column(c);panel(bubble,kind==MessageKind.WARNING);
         boolean stacked=false;
@@ -127,7 +143,13 @@ final class SavedUi {
             row.addView(art);
             var p=new LinearLayout.LayoutParams(row.getOrientation()==LinearLayout.HORIZONTAL?0:-1,-2,row.getOrientation()==LinearLayout.HORIZONTAL?1:0);p.setMarginStart(dp(c,row.getOrientation()==LinearLayout.HORIZONTAL?12:0));p.topMargin=dp(c,row.getOrientation()==LinearLayout.VERTICAL?8:0);bubble.setLayoutParams(p);row.addView(bubble);group.addView(row);
         }else group.addView(bubble);
-        if(title!=0){var h=text(c,c.getString(title),true);if(z(c))h.setTextColor(c.getColor(R.color.e_label_tip));bubble.addView(h);space(h,0,8);}
+        if (title != 0) {
+            final var heading = text(c, c.getString(title), true);
+            if (kind == MessageKind.EXPORT_ERROR) exportErrorHeading(bubble, heading);
+            else if (z(c)) heading.setTextColor(c.getColor(R.color.e_label_tip));
+            bubble.addView(heading);
+            space(heading, 0, 8);
+        }
         var content=text(c,body,false);content.setTag("saved.message.body");bubble.addView(content);
         if (z(c)) speech(bubble, stacked, stacked, kind);
         return group;

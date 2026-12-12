@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_address_add">Añadir esta dirección</string>
+    <string name="i2p_address_missing">Este nombre no tiene una dirección de confianza. Introduce la dirección completa de una fuente de confianza y compruébala antes de aceptar.</string>
+    <string name="i2p_addresses_busy">La lista local de direcciones está ocupada. Termina de editar y actualiza la lista.</string>
+    <string name="i2p_addresses_refresh">Actualiza la lista local de direcciones para comprobar si terminó la configuración.</string>
+</resources>

@@ -291,6 +291,55 @@ public final class I2pVisitActivityTest {
             });
         }
     }
+    private static void assertMissingName(I2pVisitActivity activity) {
+        assertNull(field(activity, "confirmation"));
+        assertNull(field(activity, "preparation"));
+        assertEquals(activity.getString(R.string.i2p_address_missing),
+                activity.<TextView>findViewById(R.id.viewer_route_reason).getText().toString());
+        assertEquals(activity.getString(R.string.i2p_address_add),
+                activity.<TextView>findViewById(R.id.i2p_visit_start).getText().toString());
+        assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
+        assertEquals("0", activity.<TextView>findViewById(R.id.request_counter_value).getText().toString());
+    }
+
+    @Test public void missingNameOffersExactAddWithNoDestinationOrConsentAndPreservesVisitOnReturn() {
+        final var host = "missing-" + java.util.UUID.randomUUID() + ".i2p";
+        final String url = "https://" + host + "/a?q=%2f#part";
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var monitor = instrumentation.addMonitor(crypto.crab.app.purl.ui.I2pNamesActivity.class.getName(), null, false);
+        try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(new Intent(context(), I2pVisitActivity.class)
+                .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, url));
+             final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            I2pBrowsingDeviceTest.awaitStart(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertMissingName(activity);
+                assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
+                assertNull(field(activity, "confirmation"));
+            });
+            final var child = instrumentation.waitForMonitorWithTimeout(monitor, 5000);
+            assertNotNull(child);
+            try {
+                I2pBrowsingDeviceTest.await(scenario, activity -> {
+                    final TextView name = child.findViewById(R.id.i2p_names_name);
+                    return name != null && name.isShown() && host.contentEquals(name.getText());
+                }, 5000, "Only the exact readable host is prefilled");
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    assertEquals("", child.<TextView>findViewById(R.id.i2p_names_destination).getText().toString());
+                    assertEquals("", child.<TextView>findViewById(R.id.i2p_names_provenance).getText().toString());
+                    assertFalse(child.findViewById(R.id.i2p_names_confirm).isShown());
+                    assertNull(field(activity, "preparation"));
+                });
+            } finally { BoundedActivityAction.onActivity(scenario, activity -> child.finish()); }
+            I2pBrowsingDeviceTest.await(scenario, activity -> child.isDestroyed() && activity.hasWindowFocus()
+                    && I2pBrowsingDeviceTest.canStart(activity), 5000, "Return to the original Visit");
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertMissingName(activity);
+                assertTrue((Boolean) field(activity, "mayOfferInitialOpen"));
+                assertEquals(url, activity.<TextView>findViewById(R.id.i2p_visit_destination).getText().toString());
+            });
+        } finally { instrumentation.removeMonitor(monitor); }
+    }
+
     @Test public void untrustedReadableNameRefusesBeforeCreatingPrivatePreparation() {
         final var before = new AtomicReference<Object>();
         final var url = "http://purl-unmapped-" + java.util.UUID.randomUUID().toString() + ".i2p/";
@@ -300,23 +349,10 @@ public final class I2pVisitActivityTest {
             I2pBrowsingDeviceTest.awaitStart(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 before.set(active());
-                activity.findViewById(R.id.i2p_visit_start).performClick();
-                final var dialog = (AlertDialog) field(activity, "confirmation"); assertNotNull(dialog);
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                assertMissingName(activity);
+                assertSame(before.get(), active());
             });
-            final long deadline = SystemClock.elapsedRealtime() + 5000;
-            final var finished = new AtomicReference<>(false);
-            do {
-                BoundedActivityAction.onActivity(scenario, activity -> finished.set(!(Boolean) field(activity, "readingNaming")));
-                if (finished.get()) break;
-                SystemClock.sleep(25);
-            } while (SystemClock.elapsedRealtime() < deadline);
-            assertTrue("Local naming refusal completes", finished.get());
-            BoundedActivityAction.onActivity(scenario, activity -> {
-                assertSame(before.get(), active()); assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
-                assertFalse(((TextView) activity.findViewById(R.id.viewer_route_reason)).getText().toString().isEmpty());
-            });
-            assertUnloadedRouteStatus(scenario, R.string.i2p_visit_blocked);
+            assertUnloadedRouteStatus(scenario, R.string.i2p_visit_not_started);
         }
     }
     @crypto.crab.app.purl.tor.IsolatedTorProbe
@@ -359,9 +395,8 @@ public final class I2pVisitActivityTest {
                     preparation.set(active());
                     assertTrue(SharedPreferencesUtils.isAppUseTor(context));
                     assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
-                    activity.findViewById(R.id.i2p_visit_start).performClick();
-                    final var dialog = (AlertDialog) field(activity, "confirmation"); assertNotNull(dialog);
-                    dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+                    assertMissingName(activity);
+                    assertTrue((Boolean) field(activity, "mayOfferInitialOpen"));
                     assertSame(preparation.get(), active());
                 });
                 scenario.recreate();
@@ -369,22 +404,10 @@ public final class I2pVisitActivityTest {
                 BoundedActivityAction.onActivity(scenario, activity -> {
                     assertTrue(SharedPreferencesUtils.isAppUseTor(context));
                     assertSame(preparation.get(), active()); assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
-                    activity.findViewById(R.id.i2p_visit_start).performClick();
-                    final var dialog = (AlertDialog) field(activity, "confirmation"); assertNotNull(dialog);
-                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                    assertMissingName(activity);
+                    assertFalse((Boolean) field(activity, "mayOfferInitialOpen"));
                 });
-                final long namingDeadline = SystemClock.elapsedRealtime() + 5000;
-                final var namingFinished = new AtomicReference<>(false);
-                do {
-                    BoundedActivityAction.onActivity(scenario, activity -> namingFinished.set(!(Boolean) field(activity, "readingNaming")));
-                    if (namingFinished.get()) break;
-                    SystemClock.sleep(25);
-                } while (SystemClock.elapsedRealtime() < namingDeadline);
-                assertTrue("Local naming admission completes", namingFinished.get());
-                BoundedActivityAction.onActivity(scenario, activity -> {
-                    assertSame(preparation.get(), active()); assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
-                });
-                assertUnloadedRouteStatus(scenario, R.string.i2p_visit_blocked);
+                assertUnloadedRouteStatus(scenario, R.string.i2p_visit_not_started);
                 assertFalse("Inherited start/resume/recreation never starts actual Tor", started.getBoolean(controller));
                 assertSame(snapshot, controller.snapshot());
                 assertFalse(crypto.crab.app.purl.tor.TorActivity.isServiceRunning(context, nativeService));

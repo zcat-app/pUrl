@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_address_add">Add this address</string>
+    <string name="i2p_address_missing">This name has no trusted address. Enter the full address from a source you trust and check it before accepting.</string>
+    <string name="i2p_addresses_busy">The local address list is busy. Finish any edits, then refresh.</string>
+    <string name="i2p_addresses_refresh">Refresh the local address list to check whether setup finished.</string>
+</resources>

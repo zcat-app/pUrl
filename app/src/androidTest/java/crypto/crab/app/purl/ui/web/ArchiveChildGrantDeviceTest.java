@@ -105,11 +105,18 @@ public final class ArchiveChildGrantDeviceTest {
         });
     }
     @Test public void actualEntryRetainsTicketThroughRecreationButStartsNothingAndConsentCanCancel() throws Exception {
+        checkEntry(true);
+    }
+    @Test public void readableChildRetainsExactTicketAndCannotBypassMissingMapping() throws Exception {
+        checkEntry(false);
+    }
+    private void checkEntry(boolean full) throws Exception {
         final boolean oldJs = SharedPreferencesUtils.isAppUseJavascript(context()), oldTor = SharedPreferencesUtils.isAppUseTor(context());
         final boolean nativeTor = TorActivity.isServiceRunning(context(), org.torproject.jni.TorService.class);
         final Object previous = main(() -> field(controller(), "active"));
         SharedPreferencesUtils.setAppUseJavascript(context(), false); SharedPreferencesUtils.setAppUseTor(context(), true);
-        final var intent = main(this::mint);
+        final var intent = full ? main(() -> ArchiveOnlineActivity.intent(context(),
+                "http://" + "a".repeat(52) + ".b32.i2p/a?q=1#section", NativeRouteIdentity.Policy.I2P_ONLY, null)) : main(this::mint);
         try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(intent);
              final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             I2pBrowsingDeviceTest.awaitStart(scenario);
@@ -119,8 +126,16 @@ public final class ArchiveChildGrantDeviceTest {
             I2pBrowsingDeviceTest.awaitStart(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertLocalEntry(activity, previous); assertSame(entry.get(), field(activity, "archiveEntry"));
-                assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
+                final TextView start = activity.findViewById(R.id.i2p_visit_start);
+                if (!full && activity.getString(R.string.i2p_address_add).contentEquals(start.getText())) {
+                    assertNull(field(activity, "confirmation"));
+                    assertEquals(activity.getString(R.string.i2p_address_missing),
+                            activity.<TextView>findViewById(R.id.viewer_route_reason).getText().toString());
+                    return;
+                }
+                assertTrue(start.performClick());
                 final var confirmation = (AlertDialog) field(activity, "confirmation"); assertNotNull(confirmation);
+                assertNull(confirmation.findViewById(R.id.viewer_connect_and_open));
                 confirmation.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
                 assertLocalEntry(activity, previous);
             });

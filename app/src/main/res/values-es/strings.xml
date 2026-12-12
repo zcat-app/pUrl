@@ -584,6 +584,12 @@
     <string name="viewer_route_timeout">La preparación de la ruta nativa de este visor agotó el tiempo. No se repite ninguna página.</string>
     <string name="viewer_route_recovery_failed">La ruta del visor no se recuperó antes del rechazo o del plazo límite. La carga sigue bloqueada.</string>
     <string name="viewer_cancel_loading">Cancelar / Detener carga</string>
+    <string name="viewer_opening">Abriendo la página…</string>
+    <string name="viewer_loading_host">Cargando %1$s…</string>
+    <string name="viewer_slow_load">Seguimos esperando la página.</string>
+    <string name="viewer_waiting_host">Seguimos esperando a %1$s.</string>
+    <string name="viewer_stop_loading">Detener carga</string>
+    <string name="viewer_page_stopped">Se detuvo la carga de la página.</string>
     <string name="viewer_close">Cerrar visor</string>
     <string name="viewer_requests">Solicitudes</string>
     <string name="viewer_page_scope">El estado describe la página principal, no cada recurso incrustado. Los formularios nativos reenviados por el navegador tienen una inspección limitada de solicitudes y respuestas.</string>
@@ -639,7 +645,6 @@
     <string name="i2p_visit_load_unavailable">La carga no está disponible hasta que este visor tenga una generación I2P verificada y la ruta nativa correspondiente. No se ha enviado ninguna solicitud de página.</string>
     <string name="i2p_visit_backend_unavailable">No se pudo iniciar I2P: esta versión de Android o el entorno I2P incluido no es compatible. No se inició ningún router ni solicitud al destino.</string>
     <string name="i2p_visit_destination_refused">URL I2P no compatible.\nUse b32 estándar o un nombre local aceptado con HTTP en el puerto 80 o HTTPS en el 443.</string>
-    <string name="i2p_visit_mapping_missing">No existe un mapeo local de confianza para este nombre exacto. El marcador no ha cambiado y no se inició ningún router.</string>
     <string name="i2p_visit_naming_unavailable">La autoridad local de nombres no está disponible o necesita configuración o recuperación explícitas. Los registros existentes no se han restablecido.</string>
     <string name="i2p_visit_start_refused">Se rechazó el inicio porque cambió la propiedad o la admisión actual. Elija Iniciar de nuevo tras resolver la condición.</string>
     <string name="i2p_visit_foreground_required">Mantenga pURL en primer plano antes de iniciar I2P.</string>
@@ -658,7 +663,7 @@
     <string name="i2p_visit_stopped">La detención o cancelación explícita cerró la admisión. El estado de la ruta indica si la terminación está confirmada.</string>
     <string name="i2p_visit_connection_failed">Conexión fallida. No se repetirá ninguna página ni formulario; verifique la terminación antes de otro inicio.</string>
     <string name="i2p_visit_elapsed">Intento: %1$d segundos transcurridos; límite aplicable: quedan %2$d segundos.</string>
-    <string name="i2p_visit_still_connecting">I2P sigue conectando. Puede cancelar en cualquier momento.</string>
+    <string name="i2p_visit_still_connecting">Conectando a I2P… La primera conexión puede tardar unos minutos.</string>
     <string name="i2p_visit_load_required">La conexión está tardando más. Seguiremos intentándolo; cuando esté lista, elija Cargar para abrir la página. La visita inicial ya no está en cola.</string>
     <string name="i2p_visit_five_minutes">La sesión I2P caduca en menos de cinco minutos.</string>
     <string name="i2p_visit_one_minute">La sesión I2P caduca en menos de un minuto.</string>

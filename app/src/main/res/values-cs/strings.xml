@@ -588,6 +588,12 @@
     <string name="viewer_route_timeout">Příprava nativní trasy tohoto prohlížeče překročila časový limit. Stránka se neopakuje.</string>
     <string name="viewer_route_recovery_failed">Trasu prohlížeče se nepodařilo obnovit před odmítnutím nebo vypršením limitu. Načítání zůstává blokováno.</string>
     <string name="viewer_cancel_loading">Zrušit / Zastavit načítání</string>
+    <string name="viewer_opening">Otevírám stránku…</string>
+    <string name="viewer_loading_host">Načítám %1$s…</string>
+    <string name="viewer_slow_load">Stále čekám na stránku.</string>
+    <string name="viewer_waiting_host">Stále čekám na %1$s.</string>
+    <string name="viewer_stop_loading">Zastavit načítání</string>
+    <string name="viewer_page_stopped">Načítání stránky bylo zastaveno.</string>
     <string name="viewer_close">Zavřít prohlížeč</string>
     <string name="viewer_requests">Požadavky</string>
     <string name="viewer_page_scope">Stav stránky popisuje hlavní stránku, ne každý vložený zdroj. Nativní formuláře předané prohlížeči mají omezenou inspekci požadavků a odpovědí.</string>
@@ -643,7 +649,6 @@
     <string name="i2p_visit_load_unavailable">Načítání není dostupné, dokud tento prohlížeč nemá ověřenou generaci I2P a odpovídající nativní trasu. Nebyl odeslán požadavek na stránku.</string>
     <string name="i2p_visit_backend_unavailable">I2P nelze spustit: tato verze Androidu nebo přibalené prostředí I2P není podporováno. Router ani požadavek na cíl nebyly spuštěny.</string>
     <string name="i2p_visit_destination_refused">Nepodporovaná adresa I2P.\nPoužijte standardní b32 nebo přijatý místní název s HTTP na portu 80 či HTTPS na portu 443.</string>
-    <string name="i2p_visit_mapping_missing">Pro tento přesný název neexistuje důvěryhodné místní mapování. Záložka se nezměnila a router nebyl spuštěn.</string>
     <string name="i2p_visit_naming_unavailable">Místní autorita názvů není dostupná nebo vyžaduje výslovné nastavení či obnovu. Stávající záznamy nebyly resetovány.</string>
     <string name="i2p_visit_start_refused">Spuštění bylo odmítnuto, protože se změnilo vlastnictví nebo podmínky přijetí. Po vyřešení příčiny znovu zvolte Spustit.</string>
     <string name="i2p_visit_foreground_required">Před spuštěním I2P ponechte pURL v popředí.</string>
@@ -662,7 +667,7 @@
     <string name="i2p_visit_stopped">Výslovné zastavení nebo zrušení uzavřelo přijetí. Stav trasy ukazuje, zda je ukončení potvrzeno.</string>
     <string name="i2p_visit_connection_failed">Připojení selhalo. Stránka ani formulář se neopakují; před dalším spuštěním ověřte ukončení.</string>
     <string name="i2p_visit_elapsed">Pokus: uplynulo %1$d sekund; do platného limitu zbývá %2$d sekund.</string>
-    <string name="i2p_visit_still_connecting">I2P se stále připojuje. Připojování můžete kdykoli zrušit.</string>
+    <string name="i2p_visit_still_connecting">Připojuji se k I2P… První připojení může trvat několik minut.</string>
     <string name="i2p_visit_load_required">Připojování trvá déle. Budeme pokračovat; až bude trasa připravena, zvolte Načíst. Původní návštěva už není ve frontě.</string>
     <string name="i2p_visit_five_minutes">Relace I2P vyprší nejpozději za pět minut.</string>
     <string name="i2p_visit_one_minute">Relace I2P vyprší nejpozději za minutu.</string>

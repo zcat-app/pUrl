@@ -16,6 +16,86 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /** Controlled actual session/backend transactions. Retirement here is a fault model, not Android proof. */
 public final class I2pNamingSessionTest {
+    private static final I2pVisitDestination FULL = I2pVisitDestination.parse(
+            "https://" + "a".repeat(52) + ".b32.i2p/path?q=1");
+
+    private static I2pNamingSession.Editor emptyPreview(Fixture fixture) {
+        final var owner = fixture.open();
+        assertTrue(owner.preview(I2pNamingSession.Action.INITIALIZE_EMPTY, null, "", "", ""));
+        fixture.jobs.run();
+        assertEquals(I2pNamingSession.Phase.CONFIRMING, owner.view().phase);
+        return owner;
+    }
+
+    @Test public void fullVisitCannotAcceptReadableMappingCancelledOrForeignCandidate() throws Exception {
+        final var f = new Fixture();
+        final var owner = emptyPreview(f);
+        assertFalse(owner.acceptFirstVisit(I2pVisitDestination.parse("http://demo.i2p/")));
+        assertFalse(owner.acceptFirstVisit(I2pVisitDestination.parse("http://demo.b32.i2p/")));
+        owner.close();
+        assertFalse(owner.acceptFirstVisit(FULL));
+        f.jobs.run();
+        assertEquals(0, f.disk.writes);
+        final var add = f.open();
+        f.preview(add, I2pNamingSession.Action.ADD, null, "demo.i2p", 1, "source");
+        assertFalse(add.acceptFirstVisit(FULL));
+        add.close();
+        f.jobs.run();
+        assertNull(f.disk.current);
+    }
+
+    @Test public void fullVisitCommitsOnceAndCannotProceedBeforeActualRelease() throws Exception {
+        final var f = new Fixture();
+        final var owner = emptyPreview(f);
+        assertTrue(owner.acceptFirstVisit(FULL));
+        assertFalse(owner.acceptFirstVisit(FULL));
+        owner.close();
+        f.disk.beforeClose = () -> {
+            assertEquals(I2pNamingSession.Phase.COMMITTED, owner.view().phase);
+            assertEquals(-1, f.session.observedRevision(owner.view().snapshot));
+            assertNull(f.session.tryOpen());
+        };
+        f.jobs.run();
+        assertTrue(f.disk.closed);
+        final long revision = f.session.observedRevision(owner.view().snapshot);
+        assertTrue(f.session.stillObserved(revision));
+        assertEquals(1, f.disk.writes);
+        assertEquals(1, f.stored().generation);
+        assertTrue(f.stored().entries.isEmpty());
+        f.disk.beforeClose = null;
+        final var again = f.open();
+        assertFalse(f.session.stillObserved(revision));
+        assertTrue(again.preview(I2pNamingSession.Action.INITIALIZE_EMPTY, null, "", "", ""));
+        f.jobs.run();
+        assertFalse(again.acceptFirstVisit(FULL));
+        again.close();
+        f.jobs.run();
+        assertEquals(1, f.disk.writes);
+    }
+
+    @Test public void fullVisitNeverRebasesRacesOrRetriesUncertainWrites() throws Exception {
+        final var f = new Fixture();
+        final var owner = emptyPreview(f);
+        assertTrue(owner.acceptFirstVisit(FULL));
+        f.disk.enrolled = true;
+        final byte[] existing = initialized().disk.current;
+        f.disk.current = existing.clone();
+        f.jobs.run();
+        assertEquals(I2pNamingSession.Phase.STALE, owner.view().phase);
+        assertArrayEquals(existing, f.disk.current);
+        assertEquals(0, f.disk.writes);
+        final var uncertain = new Fixture();
+        final var other = emptyPreview(uncertain);
+        uncertain.disk.failSync = true;
+        assertTrue(other.acceptFirstVisit(FULL));
+        uncertain.jobs.run();
+        assertEquals(I2pNamingSession.Phase.UNCERTAIN, other.view().phase);
+        assertEquals(-1, uncertain.session.observedRevision(other.view().snapshot));
+        assertFalse(other.acceptFirstVisit(FULL));
+        assertTrue(uncertain.jobs.queue.isEmpty());
+        assertEquals(1, uncertain.disk.writes);
+    }
+
     @Test public void firstAddRequiresTheExactDecisionAndCancelWritesNothing() throws Exception {
         final var f = new Fixture(); final var e = f.open();
         assertEquals(I2pNamingStore.Status.NEVER_INITIALIZED, e.view().status);

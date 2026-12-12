@@ -586,6 +586,12 @@ sear
     <string name="viewer_route_timeout">Время подготовки нативного маршрута этого просмотра истекло. Страница не загружается повторно.</string>
     <string name="viewer_route_recovery_failed">Маршрут просмотра не восстановлен до отказа или истечения срока. Загрузка остаётся заблокированной.</string>
     <string name="viewer_cancel_loading">Отмена / Остановить загрузку</string>
+    <string name="viewer_opening">Открываем страницу…</string>
+    <string name="viewer_loading_host">Загружаем %1$s…</string>
+    <string name="viewer_slow_load">Всё ещё ждём страницу.</string>
+    <string name="viewer_waiting_host">Всё ещё ждём ответа от %1$s.</string>
+    <string name="viewer_stop_loading">Остановить загрузку</string>
+    <string name="viewer_page_stopped">Загрузка страницы остановлена.</string>
     <string name="viewer_close">Закрыть просмотр</string>
     <string name="viewer_requests">Запросы</string>
     <string name="viewer_page_scope">Статус описывает основную страницу, а не каждый встроенный ресурс. Нативные формы, переданные браузеру, имеют ограниченную инспекцию запросов и ответов.</string>
@@ -641,7 +647,6 @@ sear
     <string name="i2p_visit_load_unavailable">Загрузка недоступна, пока у этого окна нет проверенного поколения I2P и соответствующего нативного маршрута. Запрос страницы не отправлен.</string>
     <string name="i2p_visit_backend_unavailable">Не удалось запустить I2P: эта версия Android или встроенная среда I2P не поддерживается. Маршрутизатор и запрос к сайту не запускались.</string>
     <string name="i2p_visit_destination_refused">Недопустимый URL I2P.\nИспользуйте стандартный b32 или принятый локальный адрес: HTTP на порту 80 либо HTTPS на порту 443.</string>
-    <string name="i2p_visit_mapping_missing">Для этого точного имени нет доверенного локального соответствия. Закладка не изменена, маршрутизатор не запущен.</string>
     <string name="i2p_visit_naming_unavailable">Локальное хранилище имён недоступно либо требует явной настройки или восстановления. Существующие записи не сброшены.</string>
     <string name="i2p_visit_start_refused">Запуск отклонён: изменилось текущее владение или условия допуска. Устраните причину и снова выберите «Запустить».</string>
     <string name="i2p_visit_foreground_required">Для запуска I2P приложение pURL должно быть на переднем плане.</string>
@@ -660,7 +665,7 @@ sear
     <string name="i2p_visit_stopped">Явная остановка или отмена закрыла допуск. Статус маршрута показывает, подтверждено ли завершение.</string>
     <string name="i2p_visit_connection_failed">Ошибка подключения. Страница и форма не повторяются; проверьте завершение перед новым запуском.</string>
     <string name="i2p_visit_elapsed">Попытка: прошло %1$d с; до применимого предела осталось %2$d с.</string>
-    <string name="i2p_visit_still_connecting">I2P всё ещё подключается. Отменить можно в любое время.</string>
+    <string name="i2p_visit_still_connecting">Подключаемся к I2P… Первое подключение может занять несколько минут.</string>
     <string name="i2p_visit_load_required">Подключение занимает больше времени. Мы продолжим попытку; когда маршрут будет готов, выберите «Загрузить». Первоначальное посещение больше не ожидает отправки.</string>
     <string name="i2p_visit_five_minutes">Сеанс I2P завершится в течение пяти минут.</string>
     <string name="i2p_visit_one_minute">Сеанс I2P завершится в течение минуты.</string>

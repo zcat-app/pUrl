@@ -116,14 +116,22 @@ public final class I2pPresentationDeviceTest {
             });
 
             assertNamingRefusal(app, controller, parent, token, I2pNamingStore.Status.NEVER_INITIALIZED,
-                    R.string.i2p_visit_naming_setup_required);
+                    R.string.i2p_address_missing);
             assertTrue("Observation creates no accepted record", Files.notExists(record, LinkOption.NOFOLLOW_LINKS));
             assertArrayEquals(new byte[0], Files.readAllBytes(marker));
+            assertBusyAndCancellation(app);
+            assertTrue(Files.notExists(record, LinkOption.NOFOLLOW_LINKS));
+            assertArrayEquals(new byte[0], Files.readAllBytes(marker));
+            // Simulate a surviving router paired with a lost list. Even on this disposable
+            // installation the original namespace must be positively absent before setup.
+            Files.createDirectory(routerRoot);
+            try {
+                assertFullAddressPreflight(app, false);
+                assertTrue(Files.notExists(record, LinkOption.NOFOLLOW_LINKS));
+                assertArrayEquals(new byte[0], Files.readAllBytes(marker));
+            } finally { Files.delete(routerRoot); }
+            assertFullAddressPreflight(app, true);
             try (var store = AndroidI2pNamingFiles.open(app)) {
-                final var initial = store.refresh();
-                assertEquals(I2pNamingStore.Status.NEVER_INITIALIZED, initial.status);
-                final var accepted = store.commitAccepted(store.prepare(initial, List.of()));
-                assertEquals(I2pNamingStore.CommitStatus.COMMITTED, accepted.status);
                 final var empty = store.refresh().snapshot;
                 assertEquals(1, empty.generation);
                 assertTrue(empty.entries.isEmpty());
@@ -131,15 +139,17 @@ public final class I2pPresentationDeviceTest {
             final byte[] acceptedRecord = Files.readAllBytes(record);
             final byte[] acceptedMarker = Files.readAllBytes(marker);
             assertArrayEquals(new byte[]{1}, acceptedMarker);
+            assertFullAddressPreflight(app, true);
+            assertArrayEquals(acceptedRecord, Files.readAllBytes(record));
             assertNamingRefusal(app, controller, parent, token, I2pNamingStore.Status.PRESENT,
-                    R.string.i2p_visit_mapping_missing);
+                    R.string.i2p_address_missing);
             assertArrayEquals(acceptedRecord, Files.readAllBytes(record));
             assertArrayEquals(acceptedMarker, Files.readAllBytes(marker));
 
             final byte[] damagedRecord = {1, 2, 3};
             Files.write(record, damagedRecord, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
             assertNamingRefusal(app, controller, parent, token, I2pNamingStore.Status.CORRUPT,
-                    R.string.i2p_visit_naming_unavailable);
+                    R.string.i2p_names_corrupt);
             assertArrayEquals(damagedRecord, Files.readAllBytes(record));
             assertArrayEquals(acceptedMarker, Files.readAllBytes(marker));
             assertTrue("No I2P identity or router state was created", Files.notExists(routerRoot, LinkOption.NOFOLLOW_LINKS));
@@ -161,6 +171,80 @@ public final class I2pPresentationDeviceTest {
         }
     }
 
+    private static void assertBusyAndCancellation(Context app) {
+        final var session = AndroidI2pNamingSession.get(app);
+        final var held = session.tryOpen();
+        assertNotNull(held);
+        final var intent = new Intent(app, I2pVisitActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW,
+                "http://" + "a".repeat(52) + ".b32.i2p/");
+        try (ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(intent);
+             var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            I2pBrowsingDeviceTest.await(scenario, a -> {
+                final View cancel = a.findViewById(R.id.i2p_visit_cancel);
+                return cancel != null && cancel.isShown() && cancel.isEnabled()
+                        && I2pBrowsingDeviceTest.field(a, "namingCheck") != null;
+            }, 5000, "Busy check is cancellable");
+            BoundedActivityAction.onActivity(scenario, a -> {
+                assertTrue(a.findViewById(R.id.i2p_visit_cancel).performClick());
+                assertNull(I2pBrowsingDeviceTest.field(a, "namingCheck"));
+                assertNull(I2pBrowsingDeviceTest.field(a, "confirmation"));
+            });
+            scenario.recreate();
+            I2pBrowsingDeviceTest.awaitStart(scenario);
+            BoundedActivityAction.onActivity(scenario, a -> {
+                assertEquals(a.getString(R.string.i2p_names_refresh),
+                        a.<TextView>findViewById(R.id.i2p_visit_start).getText().toString());
+                assertTrue(a.findViewById(R.id.i2p_visit_start).performClick());
+            });
+            I2pBrowsingDeviceTest.await(scenario, a -> a.getString(R.string.i2p_addresses_busy)
+                            .contentEquals(a.<TextView>findViewById(R.id.viewer_route_reason).getText()),
+                    7000, "Bounded busy refusal without writer retirement");
+            held.close();
+            await(session::isUnused, "Only the held editor releases its writer");
+            BoundedActivityAction.onActivity(scenario, a -> {
+                assertNull(I2pBrowsingDeviceTest.field(a, "confirmation"));
+                assertNull(I2pBrowsingDeviceTest.preparation(a));
+                assertTrue(a.findViewById(R.id.i2p_visit_start).performClick());
+            });
+            I2pBrowsingDeviceTest.awaitStart(scenario);
+            BoundedActivityAction.onActivity(scenario, a -> {
+                assertEquals(a.getString(R.string.i2p_names_title),
+                        a.<TextView>findViewById(R.id.i2p_visit_start).getText().toString());
+                assertFalse((Boolean) I2pBrowsingDeviceTest.field(a, "mayOfferInitialOpen"));
+            });
+        } finally { held.close(); }
+    }
+
+    private static void assertFullAddressPreflight(Context app, boolean freshOrPresent) {
+        final String url = "http://" + "a".repeat(52) + ".b32.i2p/";
+        final var intent = new Intent(app, I2pVisitActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, url);
+        try (ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(intent);
+             var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            I2pBrowsingDeviceTest.awaitStart(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertTrue(AndroidI2pNamingSession.get(app).isUnused());
+                assertNull(I2pBrowsingDeviceTest.field(activity, "confirmation"));
+                assertNull(I2pBrowsingDeviceTest.field(I2pController.get(), "active"));
+                assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
+                assertEquals("0", activity.<TextView>findViewById(R.id.request_counter_value).getText().toString());
+                final TextView start = activity.findViewById(R.id.i2p_visit_start);
+                if (!freshOrPresent) {
+                    assertEquals(activity.getString(R.string.i2p_names_refresh), start.getText().toString());
+                    assertEquals(activity.getString(R.string.i2p_visit_naming_unavailable),
+                            activity.<TextView>findViewById(R.id.viewer_route_reason).getText().toString());
+                    return;
+                }
+                assertEquals(activity.getString(R.string.i2p_visit_start), start.getText().toString());
+                assertTrue(start.performClick());
+                final var dialog = (AlertDialog) I2pBrowsingDeviceTest.field(activity, "confirmation");
+                assertNotNull(dialog);
+                assertNotNull(dialog.findViewById(R.id.viewer_connect_and_open));
+                assertFalse(((CheckBox) dialog.findViewById(R.id.i2p_first_identity_consent)).isChecked());
+                assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
+            });
+        }
+    }
+
     private static void assertNamingRefusal(Context app, I2pController controller, AndroidI2pParentAdmission parent,
                                             Network token, I2pNamingStore.Status status, int reason) {
         final String url = "http://first-use-probe.i2p/";
@@ -176,23 +260,13 @@ public final class I2pPresentationDeviceTest {
                 assertNull(app.getSystemService(ConnectivityManager.class).getActiveNetwork());
                 assertEquals(token, parent.networkFor(parent.snapshot()));
                 assertEquals(I2pController.StartRefusal.NONE, controller.startRefusal(activity, I2pVisitDestination.parse(url)));
-                assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
-                final var dialog = (AlertDialog) I2pBrowsingDeviceTest.field(activity, "confirmation");
-                assertNotNull(dialog);
-                final CheckBox consent = dialog.findViewById(R.id.i2p_first_identity_consent);
-                assertFalse(consent.isChecked());
-                consent.setChecked(true);
-                assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
-            });
-            I2pBrowsingDeviceTest.await(scenario,
-                    activity -> activity.i2pNetworkStage() == ViewerNetworkDisplay.Stage.BLOCKED,
-                    15000, "Checked first-identity Start reaches a local refusal for " + status);
-            BoundedActivityAction.onActivity(scenario, activity -> {
-                assertEquals(status, I2pBrowsingDeviceTest.field(controller, "namingStatus"));
-                final String expected = reason == R.string.i2p_visit_naming_setup_required
-                        ? activity.getString(reason, activity.getString(R.string.i2p_connection_options),
-                                activity.getString(R.string.i2p_names_title), activity.getString(R.string.i2p_names_setup))
-                        : activity.getString(reason);
+                assertNull(I2pBrowsingDeviceTest.field(activity, "confirmation"));
+                assertEquals(status == I2pNamingStore.Status.CORRUPT ? ViewerNetworkDisplay.Stage.BLOCKED
+                        : ViewerNetworkDisplay.Stage.NOT_STARTED, activity.i2pNetworkStage());
+                assertEquals(activity.getString(status == I2pNamingStore.Status.CORRUPT
+                                ? R.string.i2p_names_refresh : R.string.i2p_address_add),
+                        activity.<TextView>findViewById(R.id.i2p_visit_start).getText().toString());
+                final String expected = activity.getString(reason);
                 for (int id : new int[]{R.id.viewer_route_reason, R.id.i2p_visit_load_reason}) {
                     assertEquals(expected, ((TextView) activity.findViewById(id)).getText().toString());
                 }
@@ -316,13 +390,15 @@ public final class I2pPresentationDeviceTest {
                     final var insets = androidx.core.view.ViewCompat.getRootWindowInsets(a.findViewById(R.id.i2p_names_root));
                     return insets != null && insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
                 }), "Real IME shown");
-                onView(withId(R.id.i2p_names_replace)).perform(scrollTo());
-                assertTrue("IME is still open immediately before Replace", read(current, a -> {
-                    final var insets = androidx.core.view.ViewCompat.getRootWindowInsets(a.findViewById(R.id.i2p_names_root));
-                    return insets != null && insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
-                }));
-                onView(withId(R.id.i2p_names_replace)).perform(click());
-                await(() -> read(current, a -> a.findViewById(R.id.i2p_names_cancel).isShown()), "Review shown");
+                try {
+                    tapReachable(R.id.i2p_names_replace, true);
+                    await(() -> read(current, a -> a.findViewById(R.id.i2p_names_cancel).isShown()), "Review shown");
+                } catch (AssertionError | RuntimeException failure) {
+                    String detail = "unavailable";
+                    try { detail = read(current, I2pPresentationDeviceTest::replaceState); }
+                    catch (AssertionError | RuntimeException diagnostic) { failure.addSuppressed(diagnostic); }
+                    throw new AssertionError("Replace with keyboard open, " + skin + "/" + font + " " + detail, failure);
+                }
                 await(() -> read(current, a -> {
                     final View heading = a.findViewById(R.id.i2p_names_review_title);
                     final var rect = new Rect();
@@ -571,7 +647,28 @@ public final class I2pPresentationDeviceTest {
         // Android's Overview gesture on edge-to-edge/gesture-navigation cells.
         return new float[]{visible.exactCenterX(), visible.top + visible.height() * fraction};
     }
-    private static void tapReachable(int id) {
+    private static String replaceState(Activity activity) {
+        final var editor = (I2pNamingSession.Editor) I2pBrowsingDeviceTest.field(activity, "editor");
+        final View button = activity.findViewById(R.id.i2p_names_replace);
+        final var bounds = new Rect();
+        button.getGlobalVisibleRect(bounds);
+        final TextView message = activity.findViewById(R.id.i2p_names_editor_message);
+        return "scene=" + I2pBrowsingDeviceTest.field(activity, "scene")
+                + " phase=" + (editor == null ? "none" : editor.view().phase)
+                + " enabled=" + button.isEnabled() + " bounds=" + bounds
+                + " imeBottom=" + visibleImeBottom(button)
+                + " feedback=" + (message.isShown() ? message.getText() : "none");
+    }
+
+    private static int visibleImeBottom(View view) {
+        final var insets = androidx.core.view.ViewCompat.getRootWindowInsets(view);
+        final int ime = androidx.core.view.WindowInsetsCompat.Type.ime();
+        return insets != null && insets.isVisible(ime) ? insets.getInsets(ime).bottom : -1;
+    }
+
+    private static void tapReachable(int id) { tapReachable(id, false); }
+
+    private static void tapReachable(int id, boolean requireIme) {
         final var delivered = new java.util.concurrent.atomic.AtomicInteger();
         onView(withId(id)).perform(new androidx.test.espresso.ViewAction() {
             @Override public org.hamcrest.Matcher<View> getConstraints() { return withEffectiveVisibility(Visibility.VISIBLE); }
@@ -579,15 +676,25 @@ public final class I2pPresentationDeviceTest {
             @Override public void perform(androidx.test.espresso.UiController ui, View view) {
                 if (!isDisplayingAtLeast(90).matches(view)) scrollTo().perform(ui, view);
                 final int[] previous = new int[2]; view.getLocationOnScreen(previous);
+                int priorIme = requireIme ? visibleImeBottom(view) : -1;
                 int stable = 0;
                 for (int frame = 0; frame < 40 && stable < 3; frame++) {
                     ui.loopMainThreadForAtLeast(50);
                     final int[] position = new int[2]; view.getLocationOnScreen(position);
-                    if (!view.isLayoutRequested() && java.util.Arrays.equals(previous, position)) stable++;
+                    final int ime = requireIme ? visibleImeBottom(view) : -1;
+                    if (!view.isLayoutRequested() && java.util.Arrays.equals(previous, position)
+                            && (!requireIme || ime >= 0 && ime == priorIme && !view.getRootView().isLayoutRequested()))
+                        stable++;
                     else stable = 0;
+                    priorIme = ime;
                     System.arraycopy(position, 0, previous, 0, 2);
                 }
                 assertTrue("Target stops moving before touch", stable >= 3);
+                if (requireIme) {
+                    assertTrue("IME is still open immediately before Replace", visibleImeBottom(view) >= 0);
+                    assertTrue("Replace enabled before touch", view.isEnabled());
+                    assertTrue("Replace visible after keyboard settles", isDisplayingAtLeast(90).matches(view));
+                }
                 view.setOnTouchListener((target, event) -> {
                     if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) delivered.getAndUpdate(v -> v | 1);
                     if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) delivered.getAndUpdate(v -> v | 2);

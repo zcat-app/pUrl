@@ -21,8 +21,35 @@ final class ViewerPageState {
     }
     private boolean responseObserved, nativeForwarded, finishObserved, adapterFailure, adapterHttpFailure;
 
+    // Display time only. Preparing an app load and adopting its first token are one navigation.
+    private long waitStarted = -1;
+    private boolean cancelled;
     synchronized void prepare() { reset(); outcome = Outcome.LOADING; }
-    synchronized void reset() { terminalRefusal = false; refusalNavigation = null; token = null; address = null; getOrigin = false; outcome = Outcome.NOT_LOADED; failureMessage = httpStatus = 0; responseObserved = nativeForwarded = finishObserved = adapterFailure = adapterHttpFailure = false; }
+    synchronized void prepareRedirect() {
+        final long previous = outcome == Outcome.LOADING ? waitStarted : -1;
+        prepare();
+        waitStarted = previous;
+    }
+    synchronized void cancel() { reset(); cancelled = true; }
+    synchronized boolean cancelled() { return cancelled; }
+
+    /** Re-evaluate the live owner on every wakeup, even if an old callback was already queued. */
+    synchronized long remainingWait(long now, boolean eligible) {
+        if (!eligible || outcome != Outcome.LOADING) {
+            waitStarted = -1;
+            return -1;
+        }
+        if (waitStarted < 0) waitStarted = now;
+        return Math.max(0, 25_000 - (now - waitStarted));
+    }
+
+    synchronized String displayHost() {
+        final var parsed = address == null ? null : HttpUrl.parse(address);
+        if (parsed == null) return "";
+        final String host = parsed.host();
+        return host.length() <= 26 && host.matches("[a-z0-9.-]+") ? host : "";
+    }
+    synchronized void reset() { waitStarted = -1; cancelled = false; terminalRefusal = false; refusalNavigation = null; token = null; address = null; getOrigin = false; outcome = Outcome.NOT_LOADED; failureMessage = httpStatus = 0; responseObserved = nativeForwarded = finishObserved = adapterFailure = adapterHttpFailure = false; }
     synchronized void request(RedirectCookieNoticeState.Token current, String url) {
         request(current, url, null);
     }
@@ -30,6 +57,8 @@ final class ViewerPageState {
         if (current == null || (terminalRefusal && RedirectCookieNoticeState.samePage(token, current))) return;
         final String nextAddress = normalize(url);
         if (!RedirectCookieNoticeState.samePage(token, current)) {
+            if (token != null || outcome != Outcome.LOADING) waitStarted = -1;
+            cancelled = false;
             getOrigin = "GET".equals(method);
             terminalRefusal = false; refusalNavigation = null;
             outcome = Outcome.LOADING; failureMessage = httpStatus = 0;

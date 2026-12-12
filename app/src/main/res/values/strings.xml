@@ -588,6 +588,12 @@
     <string name="viewer_route_timeout">Preparing this viewer’s native route timed out. No page is replayed.</string>
     <string name="viewer_route_recovery_failed">The viewer route could not recover before refusal or the recovery deadline. Loading stays blocked.</string>
     <string name="viewer_cancel_loading">Cancel / Stop loading</string>
+    <string name="viewer_opening">Opening the page…</string>
+    <string name="viewer_loading_host">Loading %1$s…</string>
+    <string name="viewer_slow_load">Still waiting for the page.</string>
+    <string name="viewer_waiting_host">Still waiting for %1$s.</string>
+    <string name="viewer_stop_loading">Stop loading</string>
+    <string name="viewer_page_stopped">Page loading stopped.</string>
     <string name="viewer_close">Close viewer</string>
     <string name="viewer_requests">Requests</string>
     <string name="viewer_page_scope">Page status describes the main page, not every embedded resource. Browser-forwarded native forms have limited request and response inspection.</string>
@@ -643,7 +649,6 @@
     <string name="i2p_visit_load_unavailable">Loading is unavailable until this viewer has a verified I2P generation and matching native route. No page request has been sent.</string>
     <string name="i2p_visit_backend_unavailable">I2P could not start: this Android version or the packaged I2P runtime is unsupported. No router or destination request was started.</string>
     <string name="i2p_visit_destination_refused">Unsupported I2P URL.\nUse standard b32 or an accepted local readable name with HTTP port 80 or HTTPS port 443.</string>
-    <string name="i2p_visit_mapping_missing">No trusted local mapping exists for this exact name. The bookmark is unchanged; no router was started.</string>
     <string name="i2p_visit_naming_unavailable">Local naming authority is unavailable or needs explicit setup or recovery. Existing records have not been reset.</string>
     <string name="i2p_visit_start_refused">Start was refused because current ownership or admission changed. Choose Start again after resolving the condition.</string>
     <string name="i2p_visit_foreground_required">Keep pURL in the foreground before starting I2P.</string>
@@ -662,7 +667,7 @@
     <string name="i2p_visit_stopped">The explicit stop or cancellation closed admission. The route status shows whether retirement is confirmed.</string>
     <string name="i2p_visit_connection_failed">Connection failed. No page or form will be replayed; verify retirement before another Start.</string>
     <string name="i2p_visit_elapsed">Attempt: %1$d seconds elapsed; applicable limit: %2$d seconds remaining.</string>
-    <string name="i2p_visit_still_connecting">I2P is still connecting. You can cancel at any time.</string>
+    <string name="i2p_visit_still_connecting">Connecting to I2P… The first connection can take a few minutes.</string>
     <string name="i2p_visit_load_required">Connecting is taking longer. We’ll keep trying; when ready, choose Load to open the page. The initial visit is no longer queued.</string>
     <string name="i2p_visit_five_minutes">I2P session expires within five minutes.</string>
     <string name="i2p_visit_one_minute">I2P session expires within one minute.</string>

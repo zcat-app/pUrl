@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_address_add">Přidat tuto adresu</string>
+    <string name="i2p_address_missing">Tento název nemá důvěryhodnou adresu. Zadejte úplnou adresu z důvěryhodného zdroje a před přijetím ji zkontrolujte.</string>
+    <string name="i2p_addresses_busy">Místní seznam adres je zaneprázdněný. Dokončete úpravy a seznam obnovte.</string>
+    <string name="i2p_addresses_refresh">Obnovte místní seznam adres a ověřte, zda bylo nastavení dokončeno.</string>
+</resources>

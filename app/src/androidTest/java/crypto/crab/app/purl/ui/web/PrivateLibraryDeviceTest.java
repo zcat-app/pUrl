@@ -530,6 +530,12 @@ public class PrivateLibraryDeviceTest {
         } finally {instrumentation.removeMonitor(monitor);browser.tearDown();}
     }
     @Test public void rawI2pLinkRetiresOriginalReaderAndRequiresExplicitLocalRecovery() throws Exception {
+        checkRawI2pLink("raw-i2p-links", "http://demo.i2p/a?q=1#saved");
+    }
+    @Test public void rawFullAddressChildRequiresSeparateStartAndHasNoShortcut() throws Exception {
+        checkRawI2pLink("raw-i2p-b32", "http://" + "a".repeat(52) + ".b32.i2p/a?q=1#saved");
+    }
+    private void checkRawI2pLink(String fixture, String target) throws Exception {
         final var instrumentation=InstrumentationRegistry.getInstrumentation();
         final boolean oldTor=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseTor(context);
         final boolean oldJs=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseJavascript(context);
@@ -543,14 +549,14 @@ public class PrivateLibraryDeviceTest {
         crypto.crab.app.purl.i2p.I2pVisitActivity child=null;
         try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
             try {
-                importFixture(screen,"raw-i2p-links");state(screen,PrivateLibrarySession.State.CHOICE);
+                importFixture(screen,fixture);state(screen,PrivateLibrarySession.State.CHOICE);
                 tap(screen,0,R.id.library_choose_raw);state(screen,PrivateLibrarySession.State.RAW);
                 await(()->read(screen,a->owner(a).rawReady),"Original Raw renderer ready");
                 final var page=read(screen,a->owner(a).raw);final var original=read(screen,a->(RawPageRenderer)field(a,"rawRenderer"));
                 final var review=read(screen,a->owner(a).review);final long identity=read(screen,a->owner(a).item.id());
                 final var blob=new java.io.File(context.getNoBackupFilesDir(),"owned-content-v1/p-"+String.format(java.util.Locale.ROOT,"%016x",identity));
                 final byte[] exact=new String(ArchiveResearchProvider.bytes(true),java.nio.charset.StandardCharsets.UTF_8)
-                        .replace("</body>","<a href='http://demo.i2p/a?q=1#saved'>I2P fixture</a></body>").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                        .replace("</body>","<a href='" + target + "'>I2P fixture</a></body>").getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 assertArrayEquals(exact,java.nio.file.Files.readAllBytes(blob.toPath()));
                 assertEquals(crypto.crab.app.purl.utils.ViewerDestination.Kind.ORDINARY,page.document.sourceKind);
                 assertTrue(read(screen,a->containsText(a.findViewById(R.id.library_rows),a.getString(R.string.destination_offline_snapshot))));
@@ -560,9 +566,9 @@ public class PrivateLibraryDeviceTest {
                             + " · " + a.getString(R.string.library_stamp_pending);
                     return containsText(a.findViewById(R.id.library_rows), DisplayBreaks.text(metadata));
                 }));
-                rawI2pConfirmation(screen,false);assertEquals(0,monitor.getHits());assertTrue(page.hasRenderer());assertSame(original,read(screen,a->field(a,"rawRenderer")));
+                rawI2pConfirmation(screen,target,false);assertEquals(0,monitor.getHits());assertTrue(page.hasRenderer());assertSame(original,read(screen,a->field(a,"rawRenderer")));
                 assertSame(previous,i2pPreparation());assertEquals(torGeneration,crypto.crab.app.purl.tor.TorController.get(context).snapshot().generation);
-                rawI2pConfirmation(screen,true);
+                rawI2pConfirmation(screen,target,true);
                 child=(crypto.crab.app.purl.i2p.I2pVisitActivity)instrumentation.waitForMonitorWithTimeout(monitor,10000);assertNotNull("Actual fixed I2P entry",child);
                 final var shown=child;
                 mainAction(()->{
@@ -581,9 +587,17 @@ public class PrivateLibraryDeviceTest {
                     final android.webkit.WebView view=shown.findViewById(R.id.activity_web_view);
                     assertFalse(view.getSettings().getJavaScriptEnabled());assertTrue(view.getSettings().getBlockNetworkLoads());
                     assertFalse(shown.findViewById(R.id.i2p_visit_load).isEnabled());
-                    assertTrue(shown.findViewById(R.id.i2p_visit_start).performClick());
-                    final var dialog=(androidx.appcompat.app.AlertDialog)field(shown,"confirmation");assertNotNull(dialog);
-                    assertTrue(dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick());
+                    final TextView start = shown.findViewById(R.id.i2p_visit_start);
+                    if (fixture.equals("raw-i2p-links") && start.getText().toString().equals(shown.getString(R.string.i2p_address_add))) {
+                        assertNull(field(shown,"confirmation"));
+                        assertEquals(shown.getString(R.string.i2p_address_missing),
+                                shown.<TextView>findViewById(R.id.viewer_route_reason).getText().toString());
+                    } else {
+                        assertTrue(start.performClick());
+                        final var dialog=(androidx.appcompat.app.AlertDialog)field(shown,"confirmation");assertNotNull(dialog);
+                        assertNull(dialog.findViewById(R.id.viewer_connect_and_open));
+                        assertTrue(dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick());
+                    }
                     assertNull(field(shown,"preparation"));shown.finish();
                 });
                 await(shown::isDestroyed,"Original I2P entry destroyed");child=null;
@@ -615,7 +629,7 @@ public class PrivateLibraryDeviceTest {
             catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
         });return value.get();
     }
-    private static void rawI2pConfirmation(ActivityScenario<PrivateLibraryActivity> screen,boolean positive) throws Exception {
+    private static void rawI2pConfirmation(ActivityScenario<PrivateLibraryActivity> screen,String target,boolean positive) throws Exception {
         tap(screen,0,R.id.archive_links);
         BoundedActivityAction.onActivity(screen,a->{
             final var links=(ArchiveLinksController)field(a,"rawLinks");final var list=(androidx.appcompat.app.AlertDialog)field(links,"dialog");
@@ -627,7 +641,7 @@ public class PrivateLibraryDeviceTest {
         BoundedActivityAction.onActivity(screen,a->{
             final var links=(ArchiveLinksController)field(a,"rawLinks");final var dialog=(androidx.appcompat.app.AlertDialog)field(links,"dialog");
             final View consent=rawConsentScope(dialog);
-            assertEquals(a.getString(R.string.archive_i2p_confirmation,"http://demo.i2p/a?q=1#saved",a.getString(R.string.i2p_visit_start),a.getString(R.string.load_page)),
+            assertEquals(a.getString(R.string.archive_i2p_confirmation,target,a.getString(R.string.i2p_visit_start),a.getString(R.string.load_page)),
                     ((TextView)consent.findViewById(android.R.id.message)).getText().toString());
             final View action=consent.findViewById(positive?android.R.id.button1:android.R.id.button2);
             assertNotNull(action);

@@ -10,7 +10,18 @@ public final class AndroidI2pNamingSession {
     public static synchronized I2pNamingSession get(Context context) {
         if (instance == null) {
             final var application = context.getApplicationContext();
-            instance = new I2pNamingSession(() -> open(application),
+            instance = new I2pNamingSession(new I2pNamingSession.Factory() {
+                @Override public I2pNamingStore open() throws IOException {
+                    return AndroidI2pNamingSession.open(application);
+                }
+                @Override public void requireFirstUse() throws IOException {
+                    // Every production router requires a prior accepted list. A surviving router
+                    // without one is ambiguous even if process death emptied the RouteUse set.
+                    if (I2pWriterOwnership.identityAdmission(application, false)
+                            != I2pWriterOwnership.IdentityAdmission.CONSENT_REQUIRED)
+                        throw new IOException("Cannot establish a fresh naming namespace");
+                }
+            },
                     Executors.newSingleThreadExecutor(work -> {
                         final var thread = new Thread(work, "purl-i2p-names"); thread.setDaemon(true); return thread;
                     }));

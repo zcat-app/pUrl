@@ -53,9 +53,7 @@ public final class I2pFirstUseDeviceTest {
         try (final var names = AndroidI2pNamingFiles.open(context)) {
             final var initial = names.refresh();
             assertEquals("Fresh disposable naming namespace", I2pNamingStore.Status.NEVER_INITIALIZED, initial.status);
-            assertEquals(I2pNamingStore.CommitStatus.COMMITTED,
-                    names.commitAccepted(names.prepare(initial, java.util.List.of())).status);
-            acceptedNames = I2pNamingCodec.encode(names.refresh().snapshot);
+            acceptedNames = I2pNamingCodec.encode(I2pNamingCodec.snapshot(1, java.util.List.of()));
         }
         final var preferences = new java.util.HashMap<>(SharedPreferencesUtils.getSharedPreferences(context).getAll());
         final boolean oldJs = SharedPreferencesUtils.isAppUseJavascript(context);
@@ -73,6 +71,10 @@ public final class I2pFirstUseDeviceTest {
             I2pBrowsingDeviceTest.await(scenario, a -> I2pController.get().startRefusal(a,
                     I2pVisitDestination.parse(URL)) == I2pController.StartRefusal.NONE, 15000, "Actual initial admission");
             final var coordinator = I2pLifetimeDeviceTest.main(() -> NativeFormProxyCoordinator.getInstance(context));
+            I2pBrowsingDeviceTest.awaitStart(scenario);
+            namesUnchanged(context, acceptedNames);
+            assertFalse(Files.exists(root, LinkOption.NOFOLLOW_LINKS));
+            assertNull(I2pLifetimeDeviceTest.main(() -> I2pBrowsingDeviceTest.field(I2pController.get(), "active")));
             uncheckedOpen(scenario);
             refused(scenario, R.string.i2p_visit_identity_consent_required);
             assertFalse(Files.exists(root, LinkOption.NOFOLLOW_LINKS));

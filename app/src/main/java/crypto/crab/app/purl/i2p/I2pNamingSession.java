@@ -16,7 +16,10 @@ public final class I2pNamingSession {
     public enum Phase { READING, READY, PREPARING, CONFIRMING, COMMITTING, COMMITTED,
         INVALID, STALE, UNCERTAIN, UNAVAILABLE, CLOSE_FAILED, ROUTE_BLOCKED, CLOSED }
     public enum InvalidReason { NONE, MAPPING, UNCHANGED }
-    interface Factory { I2pNamingStore open() throws IOException; }
+    interface Factory {
+        I2pNamingStore open() throws IOException;
+        default void requireFirstUse() throws IOException { }
+    }
     static final class OwnerCloseFailure extends IOException {
         OwnerCloseFailure(Throwable cause) { super("Naming owner retirement unavailable", cause); }
     }
@@ -100,6 +103,14 @@ public final class I2pNamingSession {
      */
     public synchronized int observedAcceptedCount() {
         return active != null || writerBlocked || authority == null ? -1 : authority.entries.size();
+    }
+    // A Visit may show its Start decision only after this exact reader/writer released.
+    // It still has to re-read authority on acceptance. This check grants no RouteUse.
+    synchronized long observedRevision(I2pNamingCodec.Snapshot snapshot) {
+        return snapshot != null && snapshot == authority && active == null && !writerBlocked ? revision : -1;
+    }
+    synchronized boolean stillObserved(long checkedRevision) {
+        return checkedRevision == revision && authority != null && active == null && !writerBlocked;
     }
     public synchronized boolean isBusy() { return active != null; }
     public synchronized boolean isRetiring() { return active != null && active.closeRequested && !writerBlocked; }
@@ -204,6 +215,16 @@ public final class I2pNamingSession {
             });
             changed(); return true;
         }
+        /** Only the foreground, deliberate full-address entry may call this, on its UI thread.
+         * Use the ordinary exact-candidate commit and retirement path. Never accept a mapping. */
+        boolean acceptFirstVisit(I2pVisitDestination destination) {
+            final var exact = view.confirmation;
+            return destination != null && destination.kind == I2pVisitDestination.Kind.STANDARD_B32
+                    && I2pBrowsingCapabilities.supportsPort(destination.port)
+                    && exact != null && exact.action == Action.INITIALIZE_EMPTY
+                    && exact.proposed.generation == 1 && exact.proposed.entries.isEmpty()
+                    && accept(exact);
+        }
         /** No implicit acceptance, retry or rebase. Revocation precedes worker submission/write. */
         public boolean accept(Confirmation confirmation) {
             final boolean blocked;
@@ -218,6 +239,7 @@ public final class I2pNamingSession {
             changed();
             submit(() -> {
                 if (!blocked) {
+                    if (state.status == I2pNamingStore.Status.NEVER_INITIALIZED) factory.requireFirstUse();
                     final var result = store.commitAccepted(confirmation.candidate);
                     state = result.state;
                     set(result.status == I2pNamingStore.CommitStatus.COMMITTED ? Phase.COMMITTED

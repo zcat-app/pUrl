@@ -50,6 +50,28 @@ public final class I2pNamesActivity extends AppearanceActivity {
         caller.startActivity(openIntent(caller));
     }
 
+    private static final String ADD_HOST = "crypto.crab.app.purl.i2p.ADD_HOST";
+    private String pendingHost;
+
+    public static void addAddress(android.app.Activity caller, crypto.crab.app.purl.i2p.I2pVisitDestination target) {
+        if (target.kind == crypto.crab.app.purl.i2p.I2pVisitDestination.Kind.READABLE)
+            caller.startActivity(openIntent(caller).putExtra(ADD_HOST, target.host));
+    }
+
+    @Override protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        requestAddress(intent);
+        render();
+    }
+
+    private void requestAddress(android.content.Intent intent) {
+        final String host = intent.getStringExtra(ADD_HOST);
+        if (host == null || hasDraft || scene != Scene.OVERVIEW || acceptedReview != null) return;
+        final var parsed = crypto.crab.app.purl.i2p.I2pVisitDestination.parse("http://" + host + "/");
+        if (parsed != null && parsed.kind == crypto.crab.app.purl.i2p.I2pVisitDestination.Kind.READABLE
+                && parsed.host.equals(host)) pendingHost = host;
+    }
+
     private enum Scene { OVERVIEW, DETAILS, EDITOR, REVIEW }
 
     /** Records the original edit target's exact fields, never a reconstructed confirmation. */
@@ -188,7 +210,10 @@ public final class I2pNamesActivity extends AppearanceActivity {
         } else {
             editor = session.tryOpen();
         }
-        if (saved != null) restorePresentation(saved, retained instanceof Retained);
+        if (saved != null) {
+            restorePresentation(saved, retained instanceof Retained);
+            pendingHost = saved.getString(ADD_HOST);
+        } else requestAddress(getIntent());
         final var edits = new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
@@ -260,6 +285,7 @@ public final class I2pNamesActivity extends AppearanceActivity {
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
+        out.putString(ADD_HOST, pendingHost);
         out.putString("names.name", name.getText().toString());
         out.putString("names.destination", destination.getText().toString());
         out.putString("names.provenance", provenance.getText().toString());
@@ -462,11 +488,15 @@ public final class I2pNamesActivity extends AppearanceActivity {
     }
 
     private void openDraft(I2pNamingCodec.Entry entry, Scene origin) {
+        openDraft(entry, origin, "");
+    }
+
+    private void openDraft(I2pNamingCodec.Entry entry, Scene origin, String prefilledHost) {
         editorOrigin = origin;
         draftTarget = entry == null ? null : new DraftTarget(entry);
         hasDraft = true;
         rendering = true;
-        name.setText(entry == null ? "" : entry.name);
+        name.setText(entry == null ? prefilledHost : entry.name);
         destination.setText(entry == null ? "" : entry.destination);
         provenance.setText(entry == null ? "" : entry.provenance);
         rendering = false;
@@ -666,6 +696,15 @@ public final class I2pNamesActivity extends AppearanceActivity {
         if (state == null || state.phase != I2pNamingSession.Phase.READING && state.phase != I2pNamingSession.Phase.COMMITTED)
             lastSavedSnapshot = null;
         final boolean available = canChange(state);
+        if (pendingHost != null && available) {
+            final String host = pendingHost;
+            pendingHost = null;
+            if (scene == Scene.OVERVIEW && !hasDraft && ownerEntry(state, host) == null) {
+                // Clear every old field even when a reordered editor just saved another mapping.
+                openDraft(null, Scene.OVERVIEW, host);
+                return;
+            }
+        }
         final boolean firstUse = available && state.status == I2pNamingStore.Status.NEVER_INITIALIZED;
         final var exact = scene == Scene.REVIEW && state != null && previewVersion == draftVersion ? state.confirmation : null;
         final var displayed = exact == null ? acceptedReview : exact;

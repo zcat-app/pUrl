@@ -1039,8 +1039,17 @@ public final class I2pController {
                     actualKind = I2pPreparationProtocol.STOP;
                 try {
                     if (actualKind == I2pPreparationProtocol.RUN) value.terminalMap.putRun(data);
-                    I2pPreparationProtocol.transact(remote, I2pPreparationProtocol.WORKER_DESCRIPTOR,
-                            actualKind, data, actualKind == I2pPreparationProtocol.STOP);
+                    if (kind == I2pPreparationProtocol.STOP) {
+                        // Only the dedicated, deduplicated STOP gets a retry. A demoted ACCEPT/RUN
+                        // already has a separate STOP from progress. Never retry admission commands.
+                        I2pStopDelivery.send(() -> value == active && value.binder == remote
+                                        && !value.binderDead.get() && !value.processAbsent,
+                                () -> I2pPreparationProtocol.transact(remote, I2pPreparationProtocol.WORKER_DESCRIPTOR,
+                                        I2pPreparationProtocol.STOP, data, true));
+                    } else {
+                        I2pPreparationProtocol.transact(remote, I2pPreparationProtocol.WORKER_DESCRIPTOR,
+                                actualKind, data, actualKind == I2pPreparationProtocol.STOP);
+                    }
                 } catch (Exception unavailable) {
                     value.owner.revoke(I2pGenerationOwner.Cause.PROCESS_LOST); main.post(() -> progress(value));
                 } finally {
@@ -1226,14 +1235,16 @@ public final class I2pController {
                 final long end = SystemClock.elapsedRealtime() + I2pPreparationProtocol.OBSERVATION_MS;
                 final var selfName = app.getPackageName();
                 final var workerName = selfName + I2pPreparationProtocol.PROCESS_SUFFIX;
-                do {
-                    if (value != active) break;
-                    if (I2pPeerProcess.workerPresence(app, selfName, workerName) == I2pPeerProcess.WorkerPresence.ABSENT) {
-                        absent = true;
-                        break;
-                    }
-                    SystemClock.sleep(25);
-                } while (SystemClock.elapsedRealtime() < end);
+                try {
+                    do {
+                        if (value != active) break;
+                        if (I2pPeerProcess.workerPresence(app, selfName, workerName) == I2pPeerProcess.WorkerPresence.ABSENT) {
+                            absent = true;
+                            break;
+                        }
+                        SystemClock.sleep(25);
+                    } while (SystemClock.elapsedRealtime() < end);
+                } catch (Exception unavailable) { /* Not positive retirement evidence. */ }
                 final boolean retired = absent;
                 main.post(() -> {
                     value.preIdentityPolling = false;

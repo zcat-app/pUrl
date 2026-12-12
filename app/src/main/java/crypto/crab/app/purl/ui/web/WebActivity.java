@@ -230,6 +230,7 @@ public class WebActivity extends WebViewExportActivity {
     private AlertDialog archiveDetailsDialog;
     private TextView urlView;
     private View loadingView;
+    private final Runnable refreshPageWait = this::syncPageWait;
     private ViewerNetworkDisplay.Stage displayedRouteStage;
     private ViewerPresentation.BlockedTorDetails blockedTorDetails;
     private WebView webView;
@@ -593,6 +594,12 @@ public class WebActivity extends WebViewExportActivity {
         if (expected.retired) return !rendererDestructionFailed;
         if (renderer == expected) invalidateArchiveCapture();
         expected.retired = true;
+        if (renderer == expected && usesPageWait()) {
+            loadingView.removeCallbacks(refreshPageWait);
+            loadingView.setVisibility(GONE);
+            findViewById(R.id.viewer_slow_load).setVisibility(GONE);
+            if (viewerPageLoading()) expected.page.reset();
+        }
         if (renderer == expected && isTorEnabled && !isImport) {
             // The route status and completion text must describe the current document.
             expected.page.reset();
@@ -917,9 +924,11 @@ public class WebActivity extends WebViewExportActivity {
                 localRead == null && !rendererDestructionFailed);
         final boolean pageVisible = recoveryVisible || webView != null && webView.getVisibility() == VISIBLE;
         if (loadedNotices != null) {
+            final var pageOutcome = displayedPage == null ? null : displayedPage.outcome();
             final boolean collapsed = !needsExplicitLoad && !explicitRouteWait && routeRecovery == null
-                    && LoadedViewerNotices.canCollapse(pageVisible,
-                            displayedPage == null ? null : displayedPage.outcome(), networkStage);
+                    && (LoadedViewerNotices.canCollapse(pageVisible, pageOutcome, networkStage)
+                    || usesPageWait() && LoadedViewerNotices.staysCollapsedWhileNavigating(
+                            loadedNotices.isCollapsed(), pageVisible, pageOutcome, networkStage));
             final boolean scriptDisclosure = effectiveJavaScriptEnabled
                     || findViewById(R.id.tor_javascript_choice).getVisibility() == VISIBLE;
             loadedNotices.update(collapsed, scriptDisclosure, nativeFormsConsent);
@@ -1345,6 +1354,16 @@ public class WebActivity extends WebViewExportActivity {
         wakeRequestWaiters();
         if (webView != null && privateViewer()) webView.getSettings().setJavaScriptEnabled(false);
         if (redirectCookieNotices != null) redirectCookieNotices.pause();
+        if (usesPageWait() && loadingView != null) {
+            loadingView.removeCallbacks(refreshPageWait);
+            if (displayedPage.outcome() == ViewerPageState.Outcome.LOADING) {
+                displayedPage.reset();
+                initialNavigationPending = false;
+                needsExplicitLoad = true;
+                loadingView.setVisibility(GONE);
+            }
+            findViewById(R.id.viewer_slow_load).setVisibility(GONE);
+        }
         hideCookieNotice();
         if (webView != null) webView.onPause();
         dismissTorJavaScriptDialog();
@@ -1372,6 +1391,7 @@ public class WebActivity extends WebViewExportActivity {
 
     @Override
     protected void onDestroy() {
+        if (loadingView != null) loadingView.removeCallbacks(refreshPageWait);
         stopObservingInitialRenderer();
         // BEGIN selected admitted-counter observation
         admittedRequestObserverForTests = null;
@@ -1500,7 +1520,7 @@ public class WebActivity extends WebViewExportActivity {
         if (isTorEnabled && !isTorReady) {
             panel.setVisibility(VISIBLE);
             message.setVisibility(VISIBLE);
-            loadingView.setVisibility(GONE);
+            loadingView.setVisibility(resumed && displayedRouteStage == ViewerNetworkDisplay.Stage.CONNECTING ? VISIBLE : GONE);
             if (snapshot.state == TorController.State.STARTING) {
                 message.setText(R.string.tor_connecting_blocked);
             } else {
@@ -1512,7 +1532,8 @@ public class WebActivity extends WebViewExportActivity {
             }
         } else if ((isTorEnabled || requiresFixedNativeRoute()) && !torRouteReady()) {
             panel.setVisibility(VISIBLE);
-            loadingView.setVisibility(GONE);
+            loadingView.setVisibility(resumed && isTorEnabled && displayedRouteStage == ViewerNetworkDisplay.Stage.PREPARING
+                    ? VISIBLE : GONE);
             // Ordinary Direct acquisition has no compact bootstrap sequence.
             if (!isTorEnabled && !routeFailed(snapshot)) message.setText("");
             else message.setText(routeBlockedMessage(snapshot));
@@ -1525,7 +1546,7 @@ public class WebActivity extends WebViewExportActivity {
             message.setText(isTorEnabled ? R.string.tor_ready_load_explicitly : R.string.page_load_explicitly);
             load.setVisibility(VISIBLE);
         }
-        if ((isTorEnabled && torRouteReady() && !hasLoadedHttpPage())
+        if ((isTorEnabled && torRouteReady() && !hasLoadedHttpPage() && !viewerPageLoading())
                 || (!isTorEnabled && entryAdmitted && !routeFailed(snapshot) && !hasLoadedDirectPage())) {
             panel.setVisibility(VISIBLE);
             load.setVisibility(VISIBLE);
@@ -1741,7 +1762,12 @@ public class WebActivity extends WebViewExportActivity {
             if (displayedPage.failureMessage() != 0) text += "\n" + getString(displayedPage.failureMessage());
             if (displayedPage.httpStatus() != 0) text += "\n" + getString(R.string.viewer_page_http_error, displayedPage.httpStatus());
         }
+        if (state == ViewerPageState.Outcome.NOT_LOADED && displayedPage.cancelled())
+            text += "\n" + getString(R.string.viewer_page_stopped);
         ViewerPresentation.showPage(findViewById(R.id.main), isZorro(this), text, state);
+        if (viewerRoute() == ViewerRoute.TOR && actionReload != null)
+            ViewerPresentation.torDockReload(actionReload,
+                    state == ViewerPageState.Outcome.LOADING || displayedPage.cancelled());
         redrawChecklist();
         if (isI2pViewer()) {
             updateBodyInspectionNotice();
@@ -1754,7 +1780,7 @@ public class WebActivity extends WebViewExportActivity {
         }
         if (isTorEnabled && !isI2pViewer() && !isNymViewer() && entryAdmitted && torRouteReady()) {
             final View load = findViewById(R.id.tor_load_page);
-            if (hasLoadedHttpPage()) load.setVisibility(GONE);
+            if (hasLoadedHttpPage() || state == ViewerPageState.Outcome.LOADING) load.setVisibility(GONE);
             else if (state == ViewerPageState.Outcome.FAILED && !explicitRouteWait && routeRecovery == null) {
                 findViewById(R.id.tor_connection_panel).setVisibility(VISIBLE);
                 load.setVisibility(VISIBLE);
@@ -1763,10 +1789,56 @@ public class WebActivity extends WebViewExportActivity {
         }
         syncScene();
         final boolean loading = state == ViewerPageState.Outcome.LOADING;
+
         final boolean showCancel = isNymViewer() ? viewerProviderAvailable() && loading
                 : isI2pViewer() ? loading
                 : loading || explicitRouteWait || initialNavigationPending || routeRecovery != null;
         findViewById(R.id.viewer_cancel_loading).setVisibility(showCancel ? VISIBLE : GONE);
+        if (usesPageWait()) syncPageWait();
+    }
+
+    protected final boolean viewerPageLoading() {
+        return displayedPage != null && displayedPage.outcome() == ViewerPageState.Outcome.LOADING;
+    }
+
+    private boolean usesPageWait() {
+        return !isImport && !isNymViewer() && (isTorEnabled || isI2pViewer());
+    }
+
+    /** Keep one reachable action outside the folding notices. Never grant a load from a timer. */
+    private void syncPageWait() {
+        if (loadingView == null || !usesPageWait()) return;
+        loadingView.removeCallbacks(refreshPageWait);
+        final var page = displayedPage;
+        final boolean loading = page.outcome() == ViewerPageState.Outcome.LOADING;
+        final boolean ready = resumed && currentRenderer(renderer) && renderer.page == page
+                && displayedRouteStage == ViewerNetworkDisplay.Stage.READY && torRouteReady();
+        final boolean active = loading && ready;
+        final boolean waiting = active && debugger.pendingCount() == 0 && torJavaScriptDialog == null
+                && nativeFormsDialog == null && nativeScriptDialog == null;
+        final long remaining = page.remainingWait(SystemClock.uptimeMillis(), waiting);
+        final LinearLayout row = findViewById(R.id.viewer_slow_load);
+        final TextView note = findViewById(R.id.viewer_slow_load_note);
+        final Button cancel = findViewById(R.id.viewer_cancel_loading);
+        if (cancel.getParent() != row) {
+            ((ViewGroup) cancel.getParent()).removeView(cancel);
+            row.addView(cancel);
+        }
+        final String label = getString(loading ? R.string.viewer_stop_loading : R.string.i2p_visit_cancel);
+        if (!label.contentEquals(cancel.getText())) cancel.setText(label);
+        row.setVisibility(cancel.getVisibility() == VISIBLE && resumed ? VISIBLE : GONE);
+        note.setVisibility(remaining >= 0 ? VISIBLE : GONE);
+        if (remaining >= 0) {
+            final String host = page.displayHost();
+            final String message = host.isEmpty()
+                    ? getString(remaining == 0 ? R.string.viewer_slow_load : R.string.viewer_opening)
+                    : getString(remaining == 0 ? R.string.viewer_waiting_host : R.string.viewer_loading_host, host);
+            if (!message.contentEquals(note.getText())) note.setText(message);
+            if (remaining > 0) loadingView.postDelayed(refreshPageWait, remaining);
+        }
+        final boolean connecting = resumed && (displayedRouteStage == ViewerNetworkDisplay.Stage.CONNECTING
+                || displayedRouteStage == ViewerNetworkDisplay.Stage.PREPARING);
+        loadingView.setVisibility(active || connecting ? VISIBLE : GONE);
     }
 
     private void cancelViewerLoad() {
@@ -1782,7 +1854,10 @@ public class WebActivity extends WebViewExportActivity {
         }
         wakeRequestWaiters();
         if (webView != null) webView.stopLoading();
-        if (displayedPage != null) displayedPage.reset();
+        if (displayedPage != null) {
+            if (usesPageWait() && displayedPage.outcome() == ViewerPageState.Outcome.LOADING) displayedPage.cancel();
+            else displayedPage.reset();
+        }
         loadingView.setVisibility(GONE); updateTorPanel();
     }
 
@@ -1936,7 +2011,7 @@ public class WebActivity extends WebViewExportActivity {
                     }
                     url = request.getUrl().toString();
                     urlView.setText(url);
-                    prepareCookieNavigation(url);
+                    prepareCookieNavigation(url, request.isRedirect());
                     addAddress.setVisibility(VISIBLE);
                     return false;
                 }
@@ -3046,9 +3121,15 @@ public class WebActivity extends WebViewExportActivity {
                     refreshNativeForms();
                 }).setNegativeButton(android.R.string.cancel, null).create();
         final var shown = nativeFormsDialog;
-        shown.setOnDismissListener(dialog -> { if (nativeFormsDialog == shown) nativeFormsDialog = null; });
+        shown.setOnDismissListener(dialog -> {
+            if (nativeFormsDialog == shown) {
+                nativeFormsDialog = null;
+                if (resumed) syncPageWait();
+            }
+        });
         ViewerPresentation.consentIcon(shown, this, isZorro(this), ViewerPresentation.Consent.FORMS);
         ScreenCapturePolicy.showDialog(shown, this);
+        syncPageWait();
         ViewerPresentation.consentBody(shown, this, isZorro(this), ViewerPresentation.Consent.FORMS);
     }
 
@@ -3077,7 +3158,12 @@ public class WebActivity extends WebViewExportActivity {
                     Toast.makeText(context, R.string.native_forms_javascript_reload, Toast.LENGTH_LONG).show();
                 });
         final var shown = nativeScriptDialog;
-        shown.setOnDismissListener(dialog -> { if (nativeScriptDialog == shown) nativeScriptDialog = null; });
+        shown.setOnDismissListener(dialog -> {
+            if (nativeScriptDialog == shown) {
+                nativeScriptDialog = null;
+                if (resumed) syncPageWait();
+            }
+        });
         if (isNymViewer()) {
             ViewerPresentation.showNymScriptHelp(shown, this, zorro);
             return;
@@ -3086,6 +3172,7 @@ public class WebActivity extends WebViewExportActivity {
             ViewerPresentation.consentIcon(shown, this, zorro, ViewerPresentation.Consent.SCRIPT_EXPLANATION);
         }
         ScreenCapturePolicy.showDialog(shown, this);
+        syncPageWait();
         ViewerPresentation.consentBody(shown, this, zorro, ViewerPresentation.Consent.SCRIPT_EXPLANATION);
     }
 
@@ -3157,12 +3244,17 @@ public class WebActivity extends WebViewExportActivity {
         if (isNymViewer() && !effectiveJavaScriptEnabled) torDocumentScriptless = true;
         updateTorPanel();
         loadingView.setVisibility(VISIBLE);
-        prepareCookieNavigation(url);
+        prepareCookieNavigation(url, false);
         if (initialLink != null || redirectHandoffs.requiresFetchToken(url)) {
             final long now = SystemClock.uptimeMillis();
             final var ticket = initialLink == null ? redirectHandoffs.authorizeFetch(url, now)
                     : redirectHandoffs.authorizeNymInitial(initialLink, now);
             if (ticket == null) {
+                if (usesPageWait()) {
+                    displayedPage.reset();
+                    needsExplicitLoad = true;
+                    updateTorPanel();
+                }
                 loadingView.setVisibility(GONE);
                 Toast.makeText(context, R.string.web_redirect_unsupported, Toast.LENGTH_SHORT).show();
                 return;
@@ -3245,10 +3337,14 @@ public class WebActivity extends WebViewExportActivity {
         }
         final AlertDialog shownDialog = torJavaScriptDialog;
         shownDialog.setOnDismissListener(dialog -> {
-            if (torJavaScriptDialog == shownDialog) torJavaScriptDialog = null;
+            if (torJavaScriptDialog == shownDialog) {
+                torJavaScriptDialog = null;
+                if (resumed) syncPageWait();
+            }
         });
         ViewerPresentation.consentIcon(torJavaScriptDialog, this, isZorro(this), ViewerPresentation.Consent.JS_CHOICE);
         ScreenCapturePolicy.showDialog(torJavaScriptDialog, this);
+        syncPageWait();
         ViewerPresentation.consentBody(torJavaScriptDialog, this, isZorro(this), ViewerPresentation.Consent.JS_CHOICE);
     }
 
@@ -3384,6 +3480,7 @@ public class WebActivity extends WebViewExportActivity {
     /** UI thread: reflects the queue and keeps the 60-second prompt on the current oldest pause. */
     private void refreshDebugControls() {
         if (!isSafeContext(context)) return;
+        if (usesPageWait() && resumed) syncPageWait();
         putDebugControls();
         // One snapshot of the live paused checkpoints feeds the head, the count and the queue rows, so they cannot disagree.
         final var queue = debugger.queue();
@@ -3634,14 +3731,17 @@ public class WebActivity extends WebViewExportActivity {
         });
     }
 
-    private void prepareCookieNavigation(final String address) {
+    private void prepareCookieNavigation(final String address, boolean redirect) {
         invalidateArchiveCapture();
         synchronized (navigationAdmission) {
             retireCaptures();
             redirectHandoffs.invalidate();
             requestScope.replaceWork();
             redirectCookieNotices.prepareNavigation(address);
-            if (!isImport && renderer != null) renderer.page.prepare();
+            if (!isImport && renderer != null) {
+                if (redirect) renderer.page.prepareRedirect();
+                else renderer.page.prepare();
+            }
         }
         redirectExpiryHandler.removeCallbacks(expireRedirects);
         wakeRequestWaiters();

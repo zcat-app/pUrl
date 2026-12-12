@@ -26,6 +26,7 @@ import org.junit.runner.RunWith;
 
 import java.net.InetSocketAddress;
 import java.net.Proxy;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -63,6 +64,7 @@ public class TorContainmentFallbackTest {
     private WebView competingOwner;
     private final AtomicBoolean cleanupRechecked = new AtomicBoolean();
     private final AtomicInteger requests = new AtomicInteger();
+    private volatile CountDownLatch heldPage;
     private final AtomicInteger mainRequests = new AtomicInteger();
     private final java.util.concurrent.ConcurrentLinkedQueue<String> observedRequests = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
@@ -75,7 +77,18 @@ public class TorContainmentFallbackTest {
         final OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
             observedRequests.add(chain.request().method() + " " + chain.request().url().encodedPath());
             requests.incrementAndGet();
-            if ("GET".equals(chain.request().method()) && URL.equals(chain.request().url().toString())) mainRequests.incrementAndGet();
+            if ("GET".equals(chain.request().method()) && URL.equals(chain.request().url().toString())) {
+                final var gate = heldPage;
+                mainRequests.incrementAndGet();
+                if (gate != null) {
+                    try {
+                        if (!gate.await(50, TimeUnit.SECONDS)) throw new java.io.IOException("Held page deadline");
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw new java.io.IOException(interrupted);
+                    }
+                }
+            }
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                     .header("Content-Type", "text/html; charset=UTF-8").header("Cache-Control", "no-store")
                     .body(ResponseBody.create(MediaType.parse("text/html"), HTML)).build();
@@ -253,6 +266,56 @@ public class TorContainmentFallbackTest {
             SystemClock.sleep(50);
         } while (SystemClock.elapsedRealtime() < deadline);
         throw new AssertionError(what + " did not happen within10000ms; state=" + actual.get());
+    }
+
+    @Test public void heldTorPageKeepsOneStopActionThroughSlowWaitAndCancellation() throws Exception {
+        try (final var scenario = launch(); final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            await(scenario, a -> mainRequests.get() == 1 && web(a) != null && web(a).isShown()
+                    && "tor-page".equals(web(a).getTitle()) && !a.viewerPageLoading()
+                    && a.getString(R.string.reload).contentEquals(((TextView) a.findViewById(R.id.action_reload_label)).getText()),
+                    "Initial Tor page");
+            final var release = new CountDownLatch(1);
+            heldPage = release;
+            try {
+                BoundedActivityAction.onActivity(scenario, a -> a.restCalls(true));
+                await(scenario, a -> mainRequests.get() == 2 && pageWaitShown(a, R.string.viewer_loading_host),
+                        "The replacement load keeps the page and its Stop action visible");
+                final var original = new AtomicReference<View>();
+                BoundedActivityAction.onActivity(scenario, a -> original.set(a.findViewById(R.id.viewer_cancel_loading)));
+                await(scenario, a -> pageWaitShown(a, R.string.viewer_waiting_host),
+                        "A long wait changes the sentence on the current page", 35000);
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    assertSame(original.get(), a.findViewById(R.id.viewer_cancel_loading));
+                    assertTrue(original.get().performClick());
+                });
+            } finally {
+                heldPage = null;
+                release.countDown();
+            }
+            await(scenario, a -> !a.viewerPageLoading() && !a.findViewById(R.id.viewer_slow_load).isShown()
+                    && a.findViewById(R.id.tor_load_page).isEnabled() && a.findViewById(R.id.tor_load_page).isShown(),
+                    "Page cancellation returns to explicit Load on the same route");
+            BoundedActivityAction.onActivity(scenario, a -> assertTrue(reloadDockNamed(a)));
+            assertEquals("Cancellation does not replay", 2, mainRequests.get());
+        }
+    }
+
+    private static boolean reloadDockNamed(WebActivity activity) {
+        final TextView label = activity.findViewById(R.id.action_reload_label);
+        final View dock = activity.findViewById(R.id.action_reload);
+        return activity.getString(R.string.nym_viewer_reload).contentEquals(label.getText())
+                && activity.getString(R.string.nym_viewer_reload_description).contentEquals(dock.getContentDescription());
+    }
+
+    private static boolean pageWaitShown(WebActivity activity, int message) {
+        final TextView note = activity.findViewById(R.id.viewer_slow_load_note);
+        final TextView stop = activity.findViewById(R.id.viewer_cancel_loading);
+        return activity.viewerPageLoading() && web(activity).isShown() && reloadDockNamed(activity)
+                && activity.findViewById(R.id.activity_web_view_loading).isShown()
+                && note.isShown() && activity.getString(message, "purl.invalid").contentEquals(note.getText())
+                && stop.isShown() && activity.getString(R.string.viewer_stop_loading).contentEquals(stop.getText())
+                && stop.getGlobalVisibleRect(new android.graphics.Rect())
+                && !activity.findViewById(R.id.tor_load_page).isShown();
     }
 
     /** An explicit Load waiting for the route must clear on pause without replay after resume. */

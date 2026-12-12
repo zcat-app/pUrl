@@ -173,6 +173,24 @@ final class I2pVisitSheets {
         if (dialog != null) refresh();
     }
 
+    void namingAction(boolean checking, int reason) {
+        final boolean add = reason == R.string.i2p_address_missing;
+        final boolean manual = reason == R.string.i2p_visit_naming_setup_required;
+        final boolean refresh = reason == R.string.i2p_addresses_busy || reason == R.string.i2p_addresses_refresh
+                || reason == R.string.i2p_visit_naming_unavailable || reason == R.string.i2p_names_corrupt
+                || reason == R.string.i2p_names_ambiguous || reason == R.string.i2p_names_close_failed;
+        final MaterialButton start = host.findViewById(R.id.i2p_visit_start);
+        setText(start, host.getText(add ? R.string.i2p_address_add : manual ? R.string.i2p_names_title
+                : refresh ? R.string.i2p_names_refresh : R.string.i2p_visit_start));
+        if (start.isEnabled()) {
+            start.setIconResource(add || manual ? (zorro ? R.drawable.e_ic_key : R.drawable.b_ic_i2p)
+                    : refresh ? (zorro ? R.drawable.e_ic_refresh : R.drawable.b_ic_refresh)
+                    : zorro ? R.drawable.e_ic_play : R.drawable.b_ic_play);
+        }
+        if (checking || add || manual || refresh)
+            host.findViewById(R.id.i2p_visit_load).setVisibility(View.GONE);
+    }
+
     void setNavigationStarted(boolean started) {
         if (started == navigationStarted) return;
         navigationStarted = started;

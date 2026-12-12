@@ -31,10 +31,10 @@ final class SavedTransferScene {
             default -> { return activity.getString(R.string.saved_ui_export_format_body); }
         }
         final String field = activity.getString(label);
-        final String label = issue.label().isEmpty() ? activity.getString(R.string.saved_export_unnamed) : issue.label();
+        final String bookmarkName = issue.label().isEmpty() ? activity.getString(R.string.saved_export_unnamed) : issue.label();
         return issue.reason() == BookmarkTransferCodec.ExportReason.MALFORMED_UNICODE
-                ? activity.getString(R.string.saved_export_unicode, label, field)
-                : activity.getString(R.string.saved_export_field, label, field, limit);
+                ? activity.getString(R.string.saved_export_unicode, bookmarkName, field)
+                : activity.getString(R.string.saved_export_field, bookmarkName, field, limit);
     }
 
     void render(BookmarkTransferCoordinator.Snapshot s,boolean lost,int picker,boolean exportOperation){

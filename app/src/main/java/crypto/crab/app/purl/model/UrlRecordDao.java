@@ -187,20 +187,23 @@ public final class UrlRecordDao {
             buffer.putLong(row.timestamp);
             for (String value : new String[]{row.url, row.name, row.topic, row.description}) {
                 if (buffer.remaining() < 4) {
-                    digest.update(buffer.flip());
+                    buffer.flip();
+                    digest.update(buffer);
                     buffer.clear();
                 }
                 buffer.putInt(value == null ? -1 : value.length());
                 if (value == null) continue;
                 for (int i = 0; i < value.length(); i++) {
                     if (buffer.remaining() < 2) {
-                        digest.update(buffer.flip());
+                        buffer.flip();
+                        digest.update(buffer);
                         buffer.clear();
                     }
                     buffer.putChar(value.charAt(i));
                 }
             }
-            digest.update(buffer.flip());
+            buffer.flip();
+            digest.update(buffer);
             return java.util.Base64.getEncoder().encodeToString(digest.digest());
         } catch (java.security.NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);

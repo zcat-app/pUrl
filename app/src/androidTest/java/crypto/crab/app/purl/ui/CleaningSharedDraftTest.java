@@ -1,7 +1,10 @@
 package crypto.crab.app.purl.ui;
 
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
 import static crypto.crab.app.purl.utils.ViewUtils.URL_TO_PROCESS;
 import static crypto.crab.app.purl.utils.ViewUtils.URL_TYPED_ENTRY;
+import static org.hamcrest.CoreMatchers.sameInstance;
 import static org.junit.Assert.*;
 
 import android.app.Activity;
@@ -18,6 +21,7 @@ import android.widget.TextView;
 
 import androidx.core.view.ContentInfoCompat;
 import androidx.core.view.ViewCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -32,12 +36,17 @@ import java.util.function.Predicate;
 
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ViewTapReadiness;
 import crypto.crab.app.purl.ui.cleaning.CleaningSession;
+import crypto.crab.app.purl.utils.Appearance;
+import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
 @RunWith(AndroidJUnit4.class)
 public class CleaningSharedDraftTest {
     private static final String LINK = "https://youtube.com/watch?v=abc&list=xyz&t=90&si=tracking";
     private static final String MESSAGE = "Read " + LINK + "\n" + LINK;
+    private static final String SECOND = "https://google.com/maps/search/?api=1&query=Prague&utm=ref";
+    private static final String THREE = "Read " + LINK + "\nThen " + SECOND + "\nAgain " + LINK;
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
 
     @Test public void chooserResultsLeaveBothEditorsAndUndoIntact() {
@@ -94,19 +103,11 @@ public class CleaningSharedDraftTest {
                 assertEquals(MESSAGE, output(activity));
             });
             scenario.recreate();
-            scenario.onActivity(activity -> {
-                assertFalse(activity.hasPendingEditorSheet());
-                activity.findViewById(R.id.clean_choose_link).performClick();
-            });
-            instrumentation.waitForIdleSync();
-            scenario.onActivity(activity -> {
-                final RecyclerView list = sheet(activity).findViewById(R.id.clean_shared_list);
-                assertEquals(3, list.getAdapter().getItemCount());
-                final TextView option = list.findViewHolderForAdapterPosition(0).itemView.findViewById(R.id.clean_link_option);
-                assertEquals(LINK, option.getText().toString());
-                assertTrue(option.performClick());
-                assertEquals("https://youtube.com/watch?v=abc&list=xyz&t=90", output(activity));
-            });
+            awaitEditorFocus(scenario);
+            openChoices(scenario, 2);
+            checkOption(scenario, 0, LINK, 2, true);
+            BoundedActivityAction.onActivity(scenario, activity ->
+                    assertEquals("https://youtube.com/watch?v=abc&list=xyz&t=90", output(activity)));
             scenario.recreate();
             scenario.onActivity(activity -> {
                 assertFalse(activity.hasPendingEditorSheet());
@@ -118,13 +119,9 @@ public class CleaningSharedDraftTest {
     }
 
     @Test public void backDismissesOnlyLinkChoicesAndUndoRestoresTheEditedFirstLink() {
-        final String second = "https://google.com/maps/search/?api=1&query=Prague&utm=ref";
-        final String message = "Read " + LINK + "
-Then " + second + "
-Again " + LINK;
         final String edited = "  https://example.org/a%26b  ";
         final var intent = new Intent(instrumentation.getTargetContext(), PurlActivity.class)
-                .setAction(Intent.ACTION_SEND).putExtra(URL_TO_PROCESS, message);
+                .setAction(Intent.ACTION_SEND).putExtra(URL_TO_PROCESS, THREE);
         try (ActivityScenario<PurlActivity> scenario = ActivityScenario.launch(intent);
              var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
             showOption(scenario, 0, LINK, true);
@@ -143,9 +140,9 @@ Again " + LINK;
             awaitEditorFocus(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> assertEditedFirstLink(activity, edited));
 
-            showOption(scenario, 1, second, true);
+            showOption(scenario, 1, SECOND, true);
             BoundedActivityAction.onActivity(scenario, activity -> {
-                assertEquals(second, owner(activity).state().source);
+                assertEquals(SECOND, owner(activity).state().source);
                 assertEquals("https://google.com/maps/search/?api=1&query=Prague", output(activity));
                 assertEquals(4, owner(activity).historySize());
             });
@@ -154,7 +151,7 @@ Again " + LINK;
             scenario.recreate();
             awaitEditorFocus(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
-                assertEquals(second, owner(activity).state().source);
+                assertEquals(SECOND, owner(activity).state().source);
                 assertEquals("https://google.com/maps/search/?api=1&query=Prague", output(activity));
                 assertEquals(4, owner(activity).historySize());
                 assertTrue(activity.findViewById(R.id.action_undo).performClick());
@@ -199,27 +196,127 @@ Again " + LINK;
         }
     }
 
+    @Test public void zorroDarkSelectsFirstCardAfterExpandingOriginalMessage() {
+        exerciseDisclosure(Appearance.Skin.ZORRO, Appearance.Mode.DARK);
+    }
+
+    @Test public void clearShowsSingularAndMultipleGuidanceAndOriginalMessage() {
+        exerciseDisclosure(Appearance.Skin.CLEAR, Appearance.Mode.LIGHT);
+    }
+
+    private void exerciseDisclosure(Appearance.Skin skin, Appearance.Mode mode) {
+        final var context = instrumentation.getTargetContext();
+        final var previous = SharedPreferencesUtils.getAppearance(context);
+        try {
+            assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin).mode(mode)));
+            for (int count : new int[]{1, 3}) {
+                final String message = count == 1 ? "Read this " + LINK : THREE;
+                final var intent = new Intent(context, PurlActivity.class)
+                        .setAction(Intent.ACTION_SEND).putExtra(URL_TO_PROCESS, message);
+                try (ActivityScenario<PurlActivity> scenario = ActivityScenario.launch(intent);
+                     var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+                    BoundedActivityAction.onActivity(scenario, activity -> {
+                        assertEquals(skin, activity.presentation().skin());
+                        assertEquals(mode == Appearance.Mode.DARK, activity.presentation().dark());
+                    });
+                    openChoices(scenario, count);
+                    checkOption(scenario, 0, LINK, count, false);
+                    if (count == 3) {
+                        checkOption(scenario, 1, SECOND, count, false);
+                        checkOption(scenario, 2, LINK, count, false);
+                    }
+                    if (count == 1) {
+                        onView(sameInstance(disclosure(scenario, count, message, true))).perform(click());
+                    }
+                    onView(sameInstance(disclosure(scenario, count, message, false))).perform(click());
+                    disclosure(scenario, count, message, true);
+                    BoundedActivityAction.onActivity(scenario, activity -> {
+                        assertEquals(message, output(activity));
+                        assertEquals(0, owner(activity).historySize());
+                    });
+                    checkOption(scenario, 0, LINK, count, true);
+                    BoundedActivityAction.onActivity(scenario, activity -> {
+                        assertEquals(LINK, owner(activity).state().source);
+                        assertEquals("https://youtube.com/watch?v=abc&list=xyz&t=90", output(activity));
+                        assertEquals(1, owner(activity).historySize());
+                    });
+                }
+            }
+        } finally {
+            assertTrue(SharedPreferencesUtils.updateAppearance(context, ignored -> previous));
+        }
+    }
+
+    private static View disclosure(ActivityScenario<PurlActivity> scenario, int count,
+                                   String message, boolean expanded) {
+        final View label = reach(scenario, count, R.id.clean_message_label);
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            assertEquals(activity.getString(expanded ? R.string.design_disclosure_expanded
+                    : R.string.design_disclosure_collapsed), ViewCompat.getStateDescription(label));
+            final TextView body = ((View) label.getParent()).findViewById(R.id.clean_message_text);
+            assertEquals(expanded, body.isShown());
+            assertEquals(expanded ? message : "", body.getText().toString());
+        });
+        return label;
+    }
+
     private static void showOption(ActivityScenario<PurlActivity> scenario, int position, String raw, boolean select) {
+        openChoices(scenario, 3);
+        checkOption(scenario, position, raw, 3, select);
+    }
+
+    private static void openChoices(ActivityScenario<PurlActivity> scenario, int count) {
         BoundedActivityAction.onActivity(scenario, activity -> {
             assertTrue(activity.findViewById(R.id.clean_choose_link).performClick());
             final RecyclerView list = sheet(activity).findViewById(R.id.clean_shared_list);
-            assertEquals(4, list.getAdapter().getItemCount());
-            list.scrollToPosition(position);
+            assertEquals(count + 1, list.getAdapter().getItemCount());
         });
-        await(scenario, "Focused link option " + position, activity -> {
-            final var dialog = sheet(activity);
-            if (dialog == null || !dialog.isShowing() || !dialog.getWindow().getDecorView().hasWindowFocus())
-                return false;
+    }
+
+    private static View reach(ActivityScenario<PurlActivity> scenario, int position, int id) {
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            final RecyclerView list = sheet(activity).findViewById(R.id.clean_shared_list);
+            ((LinearLayoutManager) list.getLayoutManager()).scrollToPositionWithOffset(position, 0);
+        });
+        return ViewTapReadiness.await(scenario, activity -> {
+            final Dialog dialog = sheet(activity);
+            if (dialog == null || !dialog.isShowing()) return null;
             final RecyclerView list = dialog.findViewById(R.id.clean_shared_list);
             final var row = list.findViewHolderForAdapterPosition(position);
-            if (row == null) return false;
-            final TextView button = row.itemView.findViewById(R.id.clean_link_option);
-            if (!button.isShown() || !button.isLaidOut()) return false;
-            assertEquals(raw, button.getText().toString());
-            if (select) assertTrue(button.performClick());
-            return true;
+            return row == null || list.isLayoutRequested() || list.getScrollState() != RecyclerView.SCROLL_STATE_IDLE
+                    ? null : row.itemView.findViewById(id);
+        }, "Shared link row " + position);
+    }
+
+    private static void checkOption(ActivityScenario<PurlActivity> scenario, int position, String raw,
+                                    int count, boolean select) {
+        final View card = reach(scenario, position, R.id.clean_link_card);
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            assertTrue(card.isClickable());
+            assertTrue(card.isFocusable());
+            assertEquals(Integer.toString(position + 1),
+                    card.<TextView>findViewById(R.id.clean_link_number).getText().toString());
+            final TextView option = card.findViewById(R.id.clean_link_option);
+            assertFalse(option.isClickable());
+            assertEquals(raw, option.getText().toString());
+            assertNotNull(card.getContentDescription());
+            assertTrue(card.getContentDescription().length() > 0);
+            assertEquals(activity.getString(R.string.clean_link_position, position + 1, count, raw),
+                    card.getContentDescription().toString());
+            final TextView guidance = ((View) card.getParent()).findViewById(R.id.clean_choice_guidance);
+            assertEquals(position == 0, guidance.isShown());
+            if (position == 0) {
+                final boolean zorro = activity.presentation().skin() == Appearance.Skin.ZORRO;
+                final int prompt = zorro
+                        ? (count == 1 ? R.string.clean_pick_one_zorro : R.string.clean_pick_many_zorro)
+                        : (count == 1 ? R.string.clean_pick_one : R.string.clean_pick_many);
+                assertEquals(activity.getString(prompt), guidance.getText().toString());
+            }
         });
-        if (select) awaitEditorFocus(scenario);
+        if (select) {
+            onView(sameInstance(card)).perform(click());
+            awaitEditorFocus(scenario);
+        }
     }
 
     private static void awaitEditorFocus(ActivityScenario<PurlActivity> scenario) {

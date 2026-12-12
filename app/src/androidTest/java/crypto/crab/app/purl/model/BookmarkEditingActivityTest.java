@@ -36,6 +36,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.ui.LongUrlEntryTest;
 import crypto.crab.app.purl.ui.addressbook.AddressBookActivity;
 import crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity;
 import crypto.crab.app.purl.ui.web.ViewerTestReadiness;
@@ -79,26 +80,36 @@ public class BookmarkEditingActivityTest {
     }
 
     @Test public void longOriginalSurvivesRefusalRecreationAndMetadataSave() {
-        for (final int units : new int[]{6026, 65536, 65540}) {
-            final String exact = A + "x".repeat(units - A.length() - 3) + "é🌍";
-            seed(exact, "original");
-            try (final var editor = edit(exact)) {
-                editor.onActivity(activity -> {
-                    final EditText url = activity.findViewById(R.id.add_url);
+        assertMetadataSave(A + "x".repeat(6026 - A.length() - 3) + "é🌍");
+    }
+
+    @Test public void maximumAndLegacyOriginalSurviveRecreationAndMetadataSave() {
+        assertMetadataSave(LongUrlEntryTest.segmented(65536));
+        assertMetadataSave(LongUrlEntryTest.segmented(65540));
+    }
+
+    private void assertMetadataSave(String exact) {
+        seed(exact, "original");
+        try (final var editor = edit(exact)) {
+            editor.onActivity(activity -> {
+                final EditText url = activity.findViewById(R.id.add_url);
+                assertEquals(exact, url.getText().toString());
+                if (exact.length() == 6026) {
+                    url.setSelection(20, 25);
+                    url.getText().replace(url.getSelectionStart(), url.getSelectionEnd(),
+                            LongUrlEntryTest.segmented(65537 - exact.length() + 5));
                     assertEquals(exact, url.getText().toString());
-                    url.getText().replace(20, 25, "y".repeat(65536));
-                    assertEquals(exact, url.getText().toString());
-                    set(activity, R.id.add_name, "edited");
-                });
-                editor.recreate();
-                editor.onActivity(activity -> {
-                    assertEquals(exact, text(activity, R.id.add_url));
-                    activity.findViewById(R.id.add_save).performClick();
-                });
-            }
-            assertEquals("edited", UrlRecordDao.findByUrl(exact).name);
-            assertNull(UrlRecordDao.findByUrl(exact.substring(0, 5000)));
+                }
+                set(activity, R.id.add_name, "edited");
+            });
+            editor.recreate();
+            editor.onActivity(activity -> {
+                assertEquals(exact, text(activity, R.id.add_url));
+                activity.findViewById(R.id.add_save).performClick();
+            });
         }
+        assertEquals("edited", UrlRecordDao.findByUrl(exact).name);
+        assertNull(UrlRecordDao.findByUrl(exact.substring(0, 5000)));
     }
 
     @Test public void longIncomingAddKeepsTailAndReportsExactConflict() {

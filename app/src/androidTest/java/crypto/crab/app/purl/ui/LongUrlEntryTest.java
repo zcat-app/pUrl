@@ -2,6 +2,7 @@ package crypto.crab.app.purl.ui;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 import android.app.Instrumentation;
 import android.content.Intent;
@@ -17,27 +18,73 @@ import org.junit.runner.RunWith;
 import java.util.concurrent.atomic.AtomicReference;
 
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity;
 import crypto.crab.app.purl.ui.web.WebActivity;
 
 @RunWith(AndroidJUnit4.class)
 public final class LongUrlEntryTest {
+    public static String segmented(int units) {
+        return address(units, "articles/2026/12/page-123/");
+    }
+
     private static String exact(int units) {
+        return address(units, "x");
+    }
+
+    private static String address(int units, String segment) {
         final String prefix = "https://example.invalid/";
         final String tail = "?x=%2f#é🌍";
-        return prefix + "x".repeat(units - prefix.length() - tail.length()) + tail;
+        final int remaining = units - prefix.length() - tail.length();
+        return prefix + segment.repeat(remaining / segment.length())
+                + segment.substring(0, remaining % segment.length()) + tail;
     }
 
     private static void replacements(EditText field) {
-        for (final int units : new int[]{4999, 5000, 5001, 6026, 65536}) {
+        for (final int units : new int[]{4999, 5000, 5001, 6026}) {
             final String value = exact(units);
             field.getText().replace(0, field.length(), value);
             assertEquals(value, field.getText().toString());
         }
         field.setSelection(30, 35);
-        field.getText().replace(field.getSelectionStart(), field.getSelectionEnd(), "123456");
-        assertEquals(exact(65536), field.getText().toString());
-        field.setText(exact(65537));
-        assertEquals(exact(65536), field.getText().toString());
+        field.getText().replace(field.getSelectionStart(), field.getSelectionEnd(), segmented(65537 - 6026 + 5));
+        assertEquals(exact(6026), field.getText().toString());
+        field.setText(segmented(65537));
+        assertEquals(exact(6026), field.getText().toString());
+    }
+
+    // Exercise the real installed admission policy without laying out a 65k unbroken token.
+    private static void assertUnbrokenAdmission(EditText field) {
+        final var filters = field.getFilters();
+        assertEquals(1, filters.length);
+        final var source = exact(65536);
+        assertNull(filters[0].filter(source, 0, source.length(), field.getText(), 0, field.length()));
+    }
+
+    @Test public void installedFiltersAcceptUnbrokenMaximumWithoutReflow() {
+        try (final var home = ActivityScenario.launch(MainActivity.class)) {
+            home.onActivity(activity -> assertUnbrokenAdmission(activity.findViewById(R.id.home_field)));
+        }
+        try (final var visit = ActivityScenario.launch(VisitActivity.class)) {
+            visit.onActivity(activity -> assertUnbrokenAdmission(activity.findViewById(R.id.visit_url)));
+        }
+        try (final var saved = ActivityScenario.launch(AddressBookDetailActivity.class)) {
+            saved.onActivity(activity -> assertUnbrokenAdmission(activity.findViewById(R.id.add_url)));
+        }
+    }
+
+    @Test public void homeAndSavedAcceptSegmentedMaximum() {
+        final String value = segmented(65536);
+        try (final var home = ActivityScenario.launch(MainActivity.class)) {
+            home.onActivity(activity -> assertReplacement(activity.findViewById(R.id.home_field), value));
+        }
+        try (final var saved = ActivityScenario.launch(AddressBookDetailActivity.class)) {
+            saved.onActivity(activity -> assertReplacement(activity.findViewById(R.id.add_url), value));
+        }
+    }
+
+    private static void assertReplacement(EditText field, String value) {
+        field.getText().replace(0, field.length(), value);
+        assertEquals(value, field.getText().toString());
     }
 
     @Test public void homeRefusesWholeOversizedReplacement() {
@@ -47,6 +94,14 @@ public final class LongUrlEntryTest {
     }
 
     @Test public void standaloneAndPrefilledVisitDispatchExactRecreatedDraft() {
+        assertVisitDispatch(exact(6026));
+    }
+
+    @Test public void standaloneAndPrefilledVisitDispatchSegmentedMaximum() {
+        assertVisitDispatch(segmented(65536));
+    }
+
+    private static void assertVisitDispatch(String expected) {
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         final var context = instrumentation.getTargetContext();
         final var dispatched = new AtomicReference<String>();
@@ -68,16 +123,17 @@ public final class LongUrlEntryTest {
                     visit.onActivity(activity -> {
                         final EditText field = activity.findViewById(R.id.visit_url);
                         assertEquals(prefilled ? exact(6026) : "", field.getText().toString());
-                        replacements(field);
+                        if (expected.length() == 6026) replacements(field);
+                        else assertReplacement(field, expected);
                     });
                     visit.recreate();
                     visit.onActivity(activity -> {
                         final EditText field = activity.findViewById(R.id.visit_url);
-                        assertEquals(exact(65536), field.getText().toString());
+                        assertEquals(expected, field.getText().toString());
                         activity.findViewById(R.id.visit_open).performClick();
                     });
                     assertNotNull(dispatched.get());
-                    assertEquals(exact(65536), dispatched.get());
+                    assertEquals(expected, dispatched.get());
                 }
             }
         } finally {

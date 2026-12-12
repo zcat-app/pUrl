@@ -8,8 +8,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import crypto.crab.app.purl.nym.NymDnsPreferences.Choice;
-import crypto.crab.app.purl.nym.NymDnsPreferences.Result;
+import crypto.crab.app.purl.nym.WebDnsPreferences.Choice;
+import crypto.crab.app.purl.nym.WebDnsPreferences.Result;
 import crypto.crab.app.purl.nym.NymRequesterPolicy.Confirmation;
 import crypto.crab.app.purl.nym.NymRequesterPolicy.Profile;
 import crypto.crab.app.purl.nym.NymRequesterPolicy.Resolver;
@@ -19,7 +19,7 @@ import static org.junit.Assert.*;
 public class NymCustomDnsTest {
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
 
-    private static final String URL = "https://resolver.example.org/private-path/dns-query";
+    private static final String URL = "https://resolver.purl-fixture.org/private-path/dns-query";
     private static final String IP = "11.0.0.82";
     private static final String IP6 = "2600::52";
     private static final NymCustomDns CUSTOM = NymCustomDns.parse(URL, IP);
@@ -35,7 +35,7 @@ public class NymCustomDnsTest {
         bytes[0] = 127;
         assertArrayEquals(new byte[]{11, 0, 0, 82}, CUSTOM.bootstrap());
         assertEquals(16, NymCustomDns.parse(URL, IP6).bootstrap().length);
-        assertNotNull(NymCustomDns.parse("https://resolver.example.org:443/dns-query", "1.1.1.1"));
+        assertNotNull(NymCustomDns.parse("https://resolver.purl-fixture.org:443/dns-query", "1.1.1.1"));
         for (String invalid : List.of("http://site.org/", "https://site.org:8443/path", "https://site.org/?token=a",
                 "https://a:b@site.org/", "https://@site.org/", "https://site.org/#fragment", "https://intranet/",
                 "https://a.local/", "https://site.onion/", "https://site.i2p/", "https://site.org/a/../b",
@@ -45,6 +45,15 @@ public class NymCustomDnsTest {
         for (String invalid : List.of("", "localhost", "1.2.3", "011.0.0.82", "127.0.0.1", "10.0.0.1",
                 "192.0.2.1", "169.254.1.1", "fc00::1", "::ffff:9.9.9.9", "2600::1%1", "2001:db8::1")) {
             assertNull(NymCustomDns.parse(URL, invalid));
+        }
+    }
+
+    @Test public void noSpecialNamesEvenAsProviderOrCanonicalAlias() {
+        for (var host : List.of("office", "x.internal", "x.example", "example.com", "EXAMPLE.ORG.",
+                "child.example.net", "printer.local", "a.home.arpa", "x.invalid", "x.onion", "x.i2p",
+                "x.test", "x.alt", "127.0.0.1", "2600::1")) {
+            assertFalse(WebDnsNames.permits(host));
+            assertNull(NymCustomDns.parse("https://" + host + "/dns-query", IP));
         }
     }
 
@@ -106,7 +115,7 @@ public class NymCustomDnsTest {
 
     @Test public void invalidInactiveEntryIsNeverSelectableAndInvalidActiveEntryNeverFallsBack() throws Exception {
         var file = folder.getRoot().toPath().resolve("choice");
-        var store = new NymDnsPreferences(file, () -> "west", POLICY);
+        var store = new WebDnsPreferences(file, () -> "west", POLICY);
         var preset = store.read();
         for (boolean active : new boolean[]{true, false}) {
             try (var output = new java.io.DataOutputStream(Files.newOutputStream(file))) {
@@ -120,13 +129,13 @@ public class NymCustomDnsTest {
             var saved = store.read();
             assertNull(saved.savedCustom());
             if (active) assertNull(saved.confirm(POLICY));
-            else assertEquals(preset, saved);
+            else assertEquals(new Choice(preset.provider(), "west"), saved);
         }
     }
 
     @Test public void failedSaveAndLaterDefaultChangeCannotAlterOriginalGeneration() throws Exception {
         var file = folder.getRoot().toPath().resolve("choice");
-        var store = new NymDnsPreferences(file, () -> "west", POLICY);
+        var store = new WebDnsPreferences(file, () -> "west", POLICY);
         var original = store.read();
         assertEquals(Result.SAVED, store.save(original, CHOICE));
         assertEquals(CHOICE, store.read());
@@ -135,7 +144,7 @@ public class NymCustomDnsTest {
         assertEquals(Result.FAILED, store.save(CHOICE, original));
         assertEquals(CHOICE, store.read());
         assertEquals(Result.SAVED, store.save(CHOICE, original));
-        var restored = new NymDnsPreferences(file, () -> null, POLICY).read();
+        var restored = new WebDnsPreferences(file, () -> null, POLICY).read();
         assertSame(original.provider(), restored.provider());
         assertEquals(original.requester(), restored.requester());
         assertNull(restored.custom());

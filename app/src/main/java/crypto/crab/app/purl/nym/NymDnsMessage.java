@@ -1,7 +1,5 @@
 package crypto.crab.app.purl.nym;
 
-import crypto.crab.app.purl.utils.NymDestinationPolicy;
-
 import java.io.IOException;
 import java.net.ProtocolException;
 import java.util.ArrayList;
@@ -67,7 +65,7 @@ final class NymDnsMessage {
             }
             expiry = NymDohResolver.earlier(expiry, expiry(started, deadline, alias.getTTL(), age));
             target = alias.getTarget();
-            if (!NymDestinationPolicy.permitsHost(target.toString(true), 443)) {
+            if (!WebDnsNames.permits(target.toString(true))) {
                 throw new ProtocolException("Nym DNS alias refused");
             }
             aliasesFollowed++;

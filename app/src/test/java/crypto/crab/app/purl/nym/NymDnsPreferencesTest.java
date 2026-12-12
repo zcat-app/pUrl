@@ -9,11 +9,11 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import crypto.crab.app.purl.nym.NymDnsPreferences.Choice;
+import crypto.crab.app.purl.nym.WebDnsPreferences.Choice;
 import crypto.crab.app.purl.nym.NymRequesterPolicy.Profile;
 import crypto.crab.app.purl.nym.NymRequesterPolicy.Resolver;
 
-import static crypto.crab.app.purl.nym.NymDnsPreferences.Result.*;
+import static crypto.crab.app.purl.nym.WebDnsPreferences.Result.*;
 import static crypto.crab.app.purl.nym.NymRequesterPolicy.Provider.*;
 import static org.junit.Assert.*;
 
@@ -23,10 +23,39 @@ public class NymDnsPreferencesTest {
     private final Profile quad = new Profile("quad", "west", Resolver.QUAD9_SECURE);
     private final Profile cloud = new Profile("cloud", "east", Resolver.CLOUDFLARE_STANDARD);
     private final NymRequesterPolicy policy = new NymRequesterPolicy(List.of(quad, cloud));
-    private final Choice automatic = new Choice(QUAD9_SECURE, null);
+    private final Choice automatic = Choice.defaults(null);
     private final Choice manual = new Choice(CLOUDFLARE_STANDARD, "east");
 
     private Path file() { return folder.getRoot().toPath().resolve("choice"); }
+
+    @Test public void directIsIndependentOfExitAndDefaultRestorationIsExplicit() {
+        var store = new WebDnsPreferences(file(), () -> "unavailable", policy);
+        var original = store.read();
+        assertTrue(original.originalDefaults());
+        assertTrue(original.directAvailable());
+        assertFalse(original.available(policy));
+        var selected = new Choice(QUAD9_SECURE, "west");
+        assertEquals(SAVED, store.saveProvider(original, selected));
+        assertEquals(selected.withExit("unavailable"), store.read());
+        assertFalse(store.read().directAvailable());
+        assertFalse(store.read().available(policy));
+        assertEquals(SAVED, store.saveProvider(store.read(), automatic));
+        assertEquals(original, store.read());
+    }
+
+    @Test public void customDirectRequiresNoNymEvidenceAndSurvivesRestore() {
+        var store = new WebDnsPreferences(file(), () -> null, new NymRequesterPolicy(List.of()));
+        var custom = NymCustomDns.parse("https://resolver.purl-fixture.org/dns-query", "11.0.0.82");
+        var selected = new Choice(null, null, custom);
+        assertTrue(selected.directAvailable());
+        assertFalse(selected.available(new NymRequesterPolicy(List.of())));
+        assertEquals(SAVED, store.saveProvider(automatic, selected));
+        assertEquals(UNAVAILABLE, store.save(selected, selected));
+        assertEquals(SAVED, store.saveProvider(selected, automatic));
+        assertTrue(store.read().originalDefaults());
+        assertEquals(custom, store.read().savedCustom());
+        assertNull(store.read().custom());
+    }
 
     @Test public void documentedPresetsDoNotAuthorizeUnprovedPublicPairs() {
         assertEquals("https://dns.google/dns-query", GOOGLE_PUBLIC.endpoint.toString());
@@ -63,10 +92,10 @@ public class NymDnsPreferencesTest {
     }
 
     @Test public void freshAndLegacyChoicesHaveNoReadSideEffectsOrManualFallback() {
-        assertEquals(automatic, new NymDnsPreferences(file(), () -> null, policy).read());
-        assertEquals(new Choice(QUAD9_SECURE, "west"), new NymDnsPreferences(file(), () -> "west", policy).read());
+        assertEquals(automatic, new WebDnsPreferences(file(), () -> null, policy).read());
+        assertEquals(Choice.defaults("west"), new WebDnsPreferences(file(), () -> "west", policy).read());
         for (var legacy : List.of("", "east", "unknown")) {
-            var old = new NymDnsPreferences(file(), () -> legacy, policy).read();
+            var old = new WebDnsPreferences(file(), () -> legacy, policy).read();
             assertEquals(legacy, old.requester());
             assertNull(old.chooseForStart(policy));
         }
@@ -74,9 +103,9 @@ public class NymDnsPreferencesTest {
     }
 
     @Test public void bothFieldsCommitTogetherAndStaleOrIncompatibleSavesCannotReplaceThem() {
-        var store = new NymDnsPreferences(file(), () -> null, policy);
+        var store = new WebDnsPreferences(file(), () -> null, policy);
         assertEquals(SAVED, store.save(automatic, manual));
-        assertEquals(manual, new NymDnsPreferences(file(), () -> "west", policy).read());
+        assertEquals(manual, new WebDnsPreferences(file(), () -> "west", policy).read());
         assertEquals(CHANGED, store.save(automatic, automatic));
         assertEquals(UNAVAILABLE, store.save(manual, new Choice(QUAD9_SECURE, "east")));
         assertEquals(manual, store.read());
@@ -85,7 +114,7 @@ public class NymDnsPreferencesTest {
     }
 
     @Test public void failedStagingPreservesOriginalChoice() throws Exception {
-        var store = new NymDnsPreferences(file(), () -> null, policy);
+        var store = new WebDnsPreferences(file(), () -> null, policy);
         assertEquals(SAVED, store.save(automatic, manual));
         Files.createDirectory(file().resolveSibling("choice.pending"));
         assertEquals(FAILED, store.save(manual, automatic));
@@ -93,7 +122,7 @@ public class NymDnsPreferencesTest {
     }
 
     @Test public void corruptRecordNeverRestoresLegacyOrAutomaticWithoutExplicitCorrection() throws Exception {
-        var store = new NymDnsPreferences(file(), () -> "west", policy);
+        var store = new WebDnsPreferences(file(), () -> "west", policy);
         assertEquals(SAVED, store.save(store.read(), manual));
         var record = Files.readAllBytes(file());
         for (int length : new int[]{0, 1, record.length - 1, record.length + 1}) {

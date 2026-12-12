@@ -43,7 +43,7 @@ public class NymDohResolverTest {
     private static final byte[] LOOPBACK = {127, 0, 0, 1};
     private static final byte[] BOOTSTRAP = {11, 0, 0, 82};
     private static final byte[] ADDRESS = {11, 0, 0, 83};
-    private static final Name SITE = Name.fromConstantString("site.example.");
+    private static final Name SITE = Name.fromConstantString("site.purl-fixture.org.");
     private static final String RESOLVER = "resolver.example";
     private static final byte[] TLS_OPENING = {22, 3, 1, 0, 1, 1};
     private static final byte[] SOCKS_OK = {5, 0, 0, 1, 0, 0, 0, 0, 0, 0};
@@ -72,7 +72,7 @@ public class NymDohResolverTest {
 
     @Test public void theCallDeadlineClosesAnIncompleteTlsResponseAfterItsHeadersArrive() throws Exception {
         final var cert = new HeldCertificate.Builder()
-                .addSubjectAlternativeName(RESOLVER).addSubjectAlternativeName("site.example").build();
+                .addSubjectAlternativeName(RESOLVER).addSubjectAlternativeName("site.purl-fixture.org").build();
         final var fixtureTls = new HandshakeCertificates.Builder().heldCertificate(cert).build();
         final var appTrust = new HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate()).build();
         final var resolver = new NymDohResolver(HttpUrl.get("https://" + RESOLVER + "/dns-query"),
@@ -86,7 +86,7 @@ public class NymDohResolverTest {
                 try (var destination = sdk.accept()) {
                     expectConnect(destination, ADDRESS);
                     try (var tls = (SSLSocket) fixtureTls.sslSocketFactory()
-                            .createSocket(destination, "site.example", 443, true)) {
+                            .createSocket(destination, "site.purl-fixture.org", 443, true)) {
                         tls.setUseClientMode(false);
                         tls.setSoTimeout(6000);
                         final var input = tls.getInputStream();
@@ -108,7 +108,7 @@ public class NymDohResolverTest {
             final var client = NymHttpClient.create(broker.endpoint(), () -> true).newBuilder()
                     .sslSocketFactory(appTrust.sslSocketFactory(), appTrust.trustManager()).build();
             assertEquals(NativeRouteBroker.NYM_CONNECTION_LIFETIME_MS, client.callTimeoutMillis());
-            final var call = client.newCall(new Request.Builder().url("https://site.example/").build());
+            final var call = client.newCall(new Request.Builder().url("https://site.purl-fixture.org/").build());
             call.timeout().timeout(3, TimeUnit.SECONDS); // Shorten only this fixture's deadline.
             try (var response = call.execute()) {
                 assertEquals(200, response.code());
@@ -140,7 +140,7 @@ public class NymDohResolverTest {
 
     @Test public void customEndpointsUseExactNamedPathAndBothNumericFamiliesOffline() throws Exception {
         for (var numeric : new String[]{"11.0.0.82", "2600::52"}) {
-            var custom = NymCustomDns.parse("https://resolver.example.org/synthetic/doh", numeric);
+            var custom = NymCustomDns.parse("https://resolver.purl-fixture.org/synthetic/doh", numeric);
             assertNotNull(custom);
             for (var scenario : new Scenario[]{Scenario.POSITIVE, Scenario.WRONG_CERTIFICATE, Scenario.MIXED}) {
                 verify(scenario, custom.endpoint(), custom.bootstrap());
@@ -196,7 +196,7 @@ public class NymDohResolverTest {
             try (var client = brokerClient(broker)) {
                 client.getOutputStream().write(new byte[]{5, 1, 0});
                 assertArrayEquals(new byte[]{5, 0}, read(client.getInputStream(), 2));
-                final byte[] name = "site.example".getBytes(StandardCharsets.US_ASCII);
+                final byte[] name = "site.purl-fixture.org".getBytes(StandardCharsets.US_ASCII);
                 client.getOutputStream().write(new byte[]{5, 1, 0, 3, (byte) name.length});
                 client.getOutputStream().write(name);
                 client.getOutputStream().write(new byte[]{1, (byte) 187});

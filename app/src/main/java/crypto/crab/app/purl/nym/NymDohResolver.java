@@ -59,7 +59,7 @@ final class NymDohResolver implements NymResolver {
 
     @Override public ResolvedAddresses resolve(String canonicalHost, ResolverSocket socket, long deadline)
             throws IOException {
-        if (!NymDestinationPolicy.permitsHost(canonicalHost, 443)) {
+        if (!WebDnsNames.permits(canonicalHost)) {
             throw new ProtocolException("Invalid Nym DNS name");
         }
         final var pool = new ConnectionPool();
@@ -87,7 +87,7 @@ final class NymDohResolver implements NymResolver {
         long expiry = deadline;
         Name target = original;
         while (visited.size() <= MAX_ALIAS_HOPS && !visited.contains(target)) {
-            if (!NymDestinationPolicy.permitsHost(target.toString(true), 443)) {
+            if (!WebDnsNames.permits(target.toString(true))) {
                 throw new ProtocolException("Nym DNS alias refused");
             }
             final var query = NymDnsMessage.query(target, type);

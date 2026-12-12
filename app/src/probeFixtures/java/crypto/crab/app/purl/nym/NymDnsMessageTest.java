@@ -21,8 +21,8 @@ import org.xbill.DNS.Type;
 import static org.junit.Assert.*;
 
 public class NymDnsMessageTest {
-    private static final Name SITE = Name.fromConstantString("site.example.");
-    private static final Name ALIAS = Name.fromConstantString("alias.example.");
+    private static final Name SITE = Name.fromConstantString("site.purl-fixture.org.");
+    private static final Name ALIAS = Name.fromConstantString("alias.purl-fixture.org.");
 
     @Test public void preservesRawFamilyAndUsesEarlierAliasTtlAfterHttpAge() throws Exception {
         final var query = NymDnsMessage.query(SITE, Type.AAAA);

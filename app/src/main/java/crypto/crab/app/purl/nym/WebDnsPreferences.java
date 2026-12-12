@@ -20,17 +20,42 @@ import crypto.crab.app.purl.nym.NymRequesterPolicy.Resolver;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
 /** Main-process defaults only. Neither reading nor saving grants a generation. */
-final class NymDnsPreferences {
+public final class WebDnsPreferences {
     private static final String LEGACY_EXIT = "APP_NYM_DEFAULT_REQUESTER";
     private static final Choice INVALID = new Choice(null, "");
 
     /** Null requester denotes Automatic. A missing provider and custom endpoint means invalid. */
-    record Choice(Provider provider, String requester, NymCustomDns custom, NymCustomDns retained) {
+    record Choice(Provider provider, String requester, NymCustomDns custom, NymCustomDns retained,
+                  boolean originalDefaults) {
         Choice(Provider provider, String requester) { this(provider, requester, null); }
-        Choice(Provider provider, String requester, NymCustomDns custom) { this(provider, requester, custom, null); }
+        Choice(Provider provider, String requester, NymCustomDns custom) {
+            this(provider, requester, custom, null, false);
+        }
+
+        static Choice defaults(String requester) {
+            return new Choice(NymRequesterPolicy.DEFAULT_RESOLVER.provider, requester, null, null, true);
+        }
+
+        Choice withExit(String exit) {
+            return new Choice(provider, exit, custom, retained, originalDefaults);
+        }
+
+        java.util.List<Profile> exits(NymRequesterPolicy policy) {
+            return custom == null ? policy.eligibleProfiles(Resolver.managed(provider)) : policy.customExits();
+        }
+
+        Profile exactExit(NymRequesterPolicy policy) {
+            return requester == null ? null : exits(policy).stream()
+                    .filter(exit -> exit.requester().equals(requester)).findFirst().orElse(null);
+        }
+
+        boolean directAvailable() {
+            return originalDefaults || custom != null || provider != null && DIRECT_PRESETS.contains(provider);
+        }
 
         Choice {
-            if (provider == null ? retained != null : custom != null)
+            if ((provider == null ? retained != null : custom != null)
+                    || originalDefaults && provider != NymRequesterPolicy.DEFAULT_RESOLVER.provider)
                 throw new IllegalArgumentException("Ambiguous DNS choice");
         }
 
@@ -77,19 +102,22 @@ final class NymDnsPreferences {
         }
     }
 
+    // Add a preset only after independent Direct route evidence. Nym receipts never qualify Direct.
+    private static final java.util.Set<Provider> DIRECT_PRESETS = java.util.Set.of();
+
     enum Result { SAVED, CHANGED, UNAVAILABLE, FAILED }
 
     private final Path file;
     private final Supplier<String> legacyExit;
     private final NymRequesterPolicy policy;
 
-    static NymDnsPreferences from(Context context) {
-        return new NymDnsPreferences(context.getNoBackupFilesDir().toPath().resolve("nym-dns-v1"),
+    static WebDnsPreferences from(Context context) {
+        return new WebDnsPreferences(context.getNoBackupFilesDir().toPath().resolve("nym-dns-v1"),
                 () -> SharedPreferencesUtils.getSharedPreferences(context).getString(LEGACY_EXIT, null),
                 NymRequesterPolicy.PRODUCTION);
     }
 
-    NymDnsPreferences(Path file, Supplier<String> legacyExit, NymRequesterPolicy policy) {
+    WebDnsPreferences(Path file, Supplier<String> legacyExit, NymRequesterPolicy policy) {
         this.file = file;
         this.legacyExit = legacyExit;
         this.policy = policy;
@@ -99,9 +127,12 @@ final class NymDnsPreferences {
         try (var input = new DataInputStream(Files.newInputStream(file))) {
             int version = input.readUnsignedByte();
             // 1 = preset only, 2 = active custom, 3 = preset plus inactive custom.
-            if (version < 1 || version > 3) return INVALID;
-            var provider = version == 2 ? null : Provider.valueOf(input.readUTF());
-            var entry = version == 1 ? null : NymCustomDns.parse(input.readUTF(), input.readUTF());
+            // 4 and 5 restore the original per-route defaults, without or with an inactive custom.
+            if (version < 1 || version > 5) return INVALID;
+            boolean original = version >= 4;
+            var provider = original ? NymRequesterPolicy.DEFAULT_RESOLVER.provider
+                    : version == 2 ? null : Provider.valueOf(input.readUTF());
+            var entry = version == 1 || version == 4 ? null : NymCustomDns.parse(input.readUTF(), input.readUTF());
             if (version == 2 && entry == null) return INVALID;
             var exit = switch (input.readUnsignedByte()) {
                 case 0 -> (String) null;
@@ -109,12 +140,13 @@ final class NymDnsPreferences {
                 default -> throw new IOException("Invalid exit mode");
             };
             if (input.read() != -1) return INVALID;
-            return version == 2 ? new Choice(null, exit, entry) : new Choice(provider, exit, null, entry);
+            return version == 2 ? new Choice(null, exit, entry) : new Choice(provider, exit, null, entry, original);
         } catch (NoSuchFileException absent) {
             try {
-                return new Choice(NymRequesterPolicy.DEFAULT_RESOLVER.provider, legacyExit.get());
+                return Choice.defaults(legacyExit.get());
             } catch (RuntimeException unreadable) {
-                return INVALID;
+                // An invalid legacy Nym exit is not a DNS preference for Direct.
+                return Choice.defaults("");
             }
         } catch (IOException | RuntimeException unreadable) {
             return INVALID;
@@ -123,17 +155,33 @@ final class NymDnsPreferences {
 
     /** Serialize both entry points. Only an explicit Save replaces the legacy choice. */
     Result save(Choice expected, Choice candidate) {
-        synchronized (NymDnsPreferences.class) {
+        return save(expected, candidate, true);
+    }
+
+    /** Settings and Direct never change the exit or require it to be compatible. */
+    Result saveProvider(Choice expected, Choice candidate) {
+        return save(expected, candidate.withExit(expected.requester()), false);
+    }
+
+    private boolean eligible(Choice candidate, boolean requireNym) {
+        if (requireNym) return candidate.available(policy);
+        return candidate.directAvailable() || !candidate.exits(policy).isEmpty();
+    }
+
+    private Result save(Choice expected, Choice candidate, boolean requireNym) {
+        synchronized (WebDnsPreferences.class) {
             if (!read().equals(expected)) return Result.CHANGED;
-            if (!candidate.available(policy)) return Result.UNAVAILABLE;
+            if (!eligible(candidate, requireNym)) return Result.UNAVAILABLE;
             var pending = file.resolveSibling(file.getFileName() + ".pending");
             try {
                 try (var stream = new FileOutputStream(pending.toFile());
                      var output = new DataOutputStream(stream)) {
                     // A preset Save carries forward only the last committed entry, never an edited draft.
                     var entry = candidate.custom() == null ? expected.savedCustom() : candidate.custom();
-                    output.writeByte(candidate.custom() != null ? 2 : entry == null ? 1 : 3);
-                    if (candidate.provider() != null) output.writeUTF(candidate.provider().name());
+                    output.writeByte(candidate.originalDefaults() ? (entry == null ? 4 : 5)
+                            : candidate.custom() != null ? 2 : entry == null ? 1 : 3);
+                    if (!candidate.originalDefaults() && candidate.provider() != null)
+                        output.writeUTF(candidate.provider().name());
                     if (entry != null) {
                         output.writeUTF(entry.endpoint().toString());
                         output.writeUTF(entry.numeric());
@@ -144,7 +192,7 @@ final class NymDnsPreferences {
                     stream.getFD().sync();
                 }
                 if (Thread.currentThread().isInterrupted()) return Result.FAILED;
-                if (!candidate.available(policy)) return Result.UNAVAILABLE;
+                if (!eligible(candidate, requireNym)) return Result.UNAVAILABLE;
                 Files.move(pending, file, StandardCopyOption.ATOMIC_MOVE);
                 return Result.SAVED;
             } catch (IOException | RuntimeException failure) {

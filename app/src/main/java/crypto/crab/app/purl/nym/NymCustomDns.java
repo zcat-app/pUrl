@@ -36,7 +36,7 @@ final class NymCustomDns {
                     || !NymDestinationPolicy.permitsHost(endpoint.host(), 443)) return null;
             var host = endpoint.host();
             if (!host.equals(ViewerDestination.classifyUrl(url).host())
-                    || host.endsWith(".") || host.endsWith(".example") || host.endsWith(".arpa")
+                    || host.endsWith(".") || !WebDnsNames.permits(host)
                     || PRESET_ALIASES.contains(host)) return null;
             for (var preset : NymRequesterPolicy.Provider.values()) {
                 if (host.equals(preset.endpoint.host())) return null;

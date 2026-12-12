@@ -112,7 +112,7 @@ public class UrlDraftEditText extends TextInputEditText {
         }
     }
 
-    /** Home's dedicated button replaces the whole draft and accepts only literal clipboard text. */
+    /** Home's dedicated button replaces the whole draft and accepts literal text and web links. */
     void pasteDraft(ClipData clip) {
         paste(clip, false, true);
     }
@@ -120,33 +120,48 @@ public class UrlDraftEditText extends TextInputEditText {
     private void paste(ClipData clip, boolean plain, boolean whole) {
         final int first = whole ? 0 : Math.max(0, Math.min(getSelectionStart(), getSelectionEnd()));
         final int last = whole ? length() : Math.max(0, Math.max(getSelectionStart(), getSelectionEnd()));
-        final int retained = length() - (last - first);
-        final var joined = new SpannableStringBuilder();
-        final int count = clip == null ? 0 : clip.getItemCount();
-        for (int i = 0; i < count; i++) {
-            // Never coerce URIs or intents. Coercion can open providers on the UI thread.
-            final CharSequence part = clip.getItemAt(i).getText();
-            if (part == null) {
-                if (whole) showEmptyClipboard();
-                return;
-            }
-            if (i != 0) {
-                if (!admit(retained + joined.length(), 1)) return;
-                joined.append('\n');
-            }
-            if (!admit(retained + joined.length(), part.length())) return;
-            joined.append(plain ? part.toString() : part);
-        }
-        if (joined.length() == 0) {
-            if (whole) showEmptyClipboard();
-            return;
-        }
+        final var joined = readClip(clip, plain, length() - (last - first), whole);
+        if (joined == null) return;
         if (whole) {
             setText(joined);
         } else {
             getText().replace(first, last, joined);
             setSelection(first + joined.length());
         }
+    }
+
+    // Never coerce an item. Android can open a provider on the UI thread or serialize an
+    // intent. Keep explicit text first and preserve the original spelling of web URIs.
+    private static CharSequence literal(ClipData.Item item) {
+        if (item.getText() != null) return item.getText();
+        final var uri = item.getUri();
+        if (uri == null || item.getIntent() != null) return null;
+        final String scheme = uri.getScheme();
+        return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)
+                ? uri.toString() : null;
+    }
+
+    private CharSequence readClip(ClipData clip, boolean plain, int retained, boolean notifyEmpty) {
+        final var joined = new SpannableStringBuilder();
+        final int count = clip == null ? 0 : clip.getItemCount();
+        boolean hasContent = false;
+        for (int i = 0; i < count; i++) {
+            final CharSequence part = literal(clip.getItemAt(i));
+            if (part == null) {
+                if (notifyEmpty) showEmptyClipboard();
+                return null;
+            }
+            if (i != 0) {
+                if (!admit(retained + joined.length(), 1)) return null;
+                joined.append('\n');
+            }
+            if (!admit(retained + joined.length(), part.length())) return null;
+            hasContent |= part.length() != 0;
+            joined.append(plain ? part.toString() : part);
+        }
+        if (hasContent) return joined;
+        if (notifyEmpty) showEmptyClipboard();
+        return null;
     }
 
     private void showEmptyClipboard() {
@@ -157,12 +172,17 @@ public class UrlDraftEditText extends TextInputEditText {
         if (event.getAction() == DragEvent.ACTION_DRAG_STARTED) {
             dragStart = getSelectionStart();
             dragEnd = getSelectionEnd();
-        } else if (event.getAction() == DragEvent.ACTION_DROP && event.getLocalState() != null) {
+        } else if (event.getAction() == DragEvent.ACTION_DROP) {
             // Editor inserts before deleting a local source unconditionally. Only delegate a
             // single literal insertion that fits while the source is still present.
             final var clip = event.getClipData();
             final var text = clip != null && clip.getItemCount() == 1 ? clip.getItemAt(0).getText() : null;
-            if (text == null || !admit(length(), text.length())) {
+            // External drops insert at the pointer. Reject the entire clip before the
+            // framework moves the caret or requests permissions for a provider URI.
+            final boolean refused = event.getLocalState() == null
+                    ? readClip(clip, true, length(), false) == null
+                    : text == null || text.length() == 0 || !admit(length(), text.length());
+            if (refused) {
                 if (dragStart >= 0 && dragEnd >= 0 && Math.max(dragStart, dragEnd) <= length())
                     setSelection(dragStart, dragEnd);
                 return false;

@@ -10,10 +10,13 @@ import android.app.Instrumentation;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.SystemClock;
 import android.widget.TextView;
 import android.widget.EditText;
 
+import androidx.core.view.ContentInfoCompat;
+import androidx.core.view.ViewCompat;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -177,6 +180,10 @@ public final class LongUrlEntryTest {
                         clipboard.setPrimaryClip(ClipData.newPlainText("fixture", value));
                         activity.findViewById(R.id.home_paste).performClick();
                         assertEquals(value, field.getText().toString());
+                        field.setText("different draft");
+                        clipboard.setPrimaryClip(ClipData.newRawUri("fixture", Uri.parse(value)));
+                        activity.findViewById(R.id.home_paste).performClick();
+                        assertEquals(value, field.getText().toString());
                         field.setSelection(30, 35);
                         clipboard.setPrimaryClip(ClipData.newPlainText("fixture", segmented(65537)));
                         activity.findViewById(R.id.home_paste).performClick();
@@ -216,7 +223,11 @@ public final class LongUrlEntryTest {
                     assertEquals(activity.getString(R.string.error_add_not_valid_url), error.getText().toString());
                     assertTrue(error.isShown());
                     assertNull(viewer.get());
-                    field.setText(value);
+                    field.selectAll();
+                    final var uri = ClipData.newRawUri("fixture", Uri.parse(value));
+                    assertNull(ViewCompat.performReceiveContent(field,
+                            new ContentInfoCompat.Builder(uri, ContentInfoCompat.SOURCE_CLIPBOARD).build()));
+                    assertEquals(value, field.getText().toString());
                 });
                 visit.recreate();
                 visit.onActivity(activity -> {
@@ -231,6 +242,24 @@ public final class LongUrlEntryTest {
             }
         } finally {
             instrumentation.removeMonitor(monitor);
+        }
+    }
+
+    @Test public void homeUnbrokenMaximumThenOversizedEdits() {
+        try (final var home = ActivityScenario.launch(MainActivity.class)) {
+            home.onActivity(activity -> {
+                final EditText field = activity.findViewById(R.id.home_field);
+                for (int units : new int[]{4999, 5000, 5001, 6026, 65536}) {
+                    assertReplacement(field, exact(units));
+                }
+                field.setSelection(30, 35);
+                field.getText().replace(30, 35, "123456");
+                assertEquals(exact(65536), field.getText().toString());
+                field.setText(exact(65537));
+                assertEquals(exact(65536), field.getText().toString());
+                assertEquals(30, field.getSelectionStart());
+                assertEquals(35, field.getSelectionEnd());
+            });
         }
     }
 

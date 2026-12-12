@@ -7,6 +7,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Rect;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Parcel;
 import android.os.SystemClock;
@@ -44,6 +45,7 @@ import crypto.crab.app.purl.ui.LongUrlEntryTest;
 import crypto.crab.app.purl.ui.MainActivity;
 import crypto.crab.app.purl.ui.VisitActivity;
 import crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity;
+import crypto.crab.app.purl.utils.Appearance;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import io.realm.Realm;
 import io.realm.RealmConfiguration;
@@ -110,7 +112,7 @@ public final class LongUrlCompoundTest {
         assertNull(UrlRecordDao.findByUrl(LongUrlEntryTest.segmented(65536)));
     }
 
-    private static <A extends Activity> void checkPaste(ActivityScenario<A> scenario, int id) {
+    private static <A extends Activity> void awaitFocus(ActivityScenario<A> scenario) {
         final var focused = new AtomicBoolean();
         final long deadline = SystemClock.elapsedRealtime() + 5000;
         do {
@@ -118,6 +120,10 @@ public final class LongUrlCompoundTest {
             if (!focused.get()) SystemClock.sleep(25);
         } while (!focused.get() && SystemClock.elapsedRealtime() < deadline);
         assertTrue("Clipboard needs foreground focus", focused.get());
+    }
+
+    private static <A extends Activity> void checkPaste(ActivityScenario<A> scenario, int id) {
+        awaitFocus(scenario);
         scenario.onActivity(activity -> {
             final EditText field = activity.findViewById(id);
             if (id != R.id.add_url) field.setText(ORIGINAL);
@@ -151,6 +157,101 @@ public final class LongUrlCompoundTest {
                 if (previousClip == null) clipboard.clearPrimaryClip();
                 else clipboard.setPrimaryClip(previousClip);
             }
+        });
+    }
+
+    @Test public void bothSkinsPasteAndDropWebUrisAtomicallyAndSaveExactKey() {
+        final var app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        final var original = SharedPreferencesUtils.getAppearance(app);
+        try {
+            for (final var skin : Appearance.Skin.values()) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(app, old -> original.select(skin)));
+                final String value = LongUrlEntryTest.segmented(6026) + skin.name();
+                try (final var home = ActivityScenario.launch(MainActivity.class)) {
+                    checkUri(home, R.id.home_field, value);
+                }
+                try (final var visit = ActivityScenario.launch(VisitActivity.class)) {
+                    checkUri(visit, R.id.visit_url, value);
+                }
+                try (final var saved = edit(ORIGINAL)) {
+                    checkUri(saved, R.id.add_url, value);
+                    saved.recreate();
+                    saved.onActivity(LongUrlCompoundTest::saveMetadata);
+                }
+                assertSaved(value);
+                assertNull(UrlRecordDao.findByUrl(ORIGINAL));
+            }
+        } finally {
+            assertTrue(SharedPreferencesUtils.updateAppearance(app, old -> original));
+        }
+    }
+
+    private static void drop(EditText field, ClipData clip) {
+        assertNull(ViewCompat.performReceiveContent(field,
+                new ContentInfoCompat.Builder(clip, ContentInfoCompat.SOURCE_DRAG_AND_DROP).build()));
+    }
+
+    private static <A extends Activity> void checkUri(ActivityScenario<A> scenario, int id, String value) {
+        awaitFocus(scenario);
+        scenario.onActivity(activity -> {
+            final EditText field = activity.findViewById(id);
+            assertTrue(field.requestFocus());
+            field.setText(ORIGINAL);
+            field.selectAll();
+            final var empty = ClipData.newPlainText("fixture", "");
+            empty.addItem(new ClipData.Item(""));
+            drop(field, empty);
+            assertOriginalSelection(field);
+            for (final var item : new ClipData.Item[]{
+                    new ClipData.Item(Uri.parse("content://example.invalid/a")),
+                    new ClipData.Item(Uri.parse("file:///example")),
+                    new ClipData.Item(Uri.parse("android.resource://example.invalid/1")),
+                    new ClipData.Item(Uri.parse("data:text/plain,example")),
+                    new ClipData.Item(new Intent(Intent.ACTION_VIEW, Uri.parse(value)))}) {
+                final var mixed = ClipData.newRawUri("fixture", Uri.parse(value));
+                mixed.addItem(item);
+                drop(field, mixed);
+                assertOriginalSelection(field);
+            }
+            final var overflow = ClipData.newPlainText("fixture", "a");
+            overflow.addItem(new ClipData.Item(Uri.parse(LongUrlEntryTest.segmented(65535))));
+            drop(field, overflow);
+            assertOriginalSelection(field);
+            final String second = "HtTp://example.invalid/%2F#test";
+            final var mixed = ClipData.newRawUri("fixture", Uri.parse(second));
+            mixed.addItem(new ClipData.Item("text", null, Uri.parse(value)));
+            field.setSelection(1, ORIGINAL.length() - 1);
+            drop(field, mixed);
+            assertEquals(ORIGINAL.substring(0, 1) + second + "\ntext"
+                    + ORIGINAL.substring(ORIGINAL.length() - 1), field.getText().toString());
+            if (id == R.id.home_field) {
+                final String maximum = LongUrlEntryTest.segmented(65536);
+                field.selectAll();
+                drop(field, ClipData.newRawUri("fixture", Uri.parse(maximum)));
+                assertEquals(maximum, field.getText().toString());
+            }
+
+            final var clipboard = activity.getSystemService(ClipboardManager.class);
+            final var before = clipboard.getPrimaryClip();
+            try {
+                for (int action : new int[]{android.R.id.paste, android.R.id.pasteAsPlainText}) {
+                    field.setText(ORIGINAL);
+                    field.selectAll();
+                    clipboard.setPrimaryClip(overflow);
+                    assertTrue(field.onTextContextMenuItem(action));
+                    assertOriginalSelection(field);
+                    clipboard.setPrimaryClip(ClipData.newRawUri("fixture", Uri.parse(value)));
+                    assertTrue(field.onTextContextMenuItem(action));
+                    assertEquals(value, field.getText().toString());
+                }
+            } finally {
+                if (before == null) clipboard.clearPrimaryClip();
+                else clipboard.setPrimaryClip(before);
+            }
+            field.setText(ORIGINAL);
+            field.selectAll();
+            drop(field, ClipData.newRawUri("fixture", Uri.parse(value)));
+            assertEquals(value, field.getText().toString());
         });
     }
 

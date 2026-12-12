@@ -75,7 +75,7 @@ import crypto.crab.app.purl.utils.NymDestinationPolicy.CredentialLink;
 import crypto.crab.app.purl.utils.WebResponseUtils;
 import crypto.crab.app.purl.utils.WebRequestUtils;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
-import crypto.crab.app.purl.utils.TorUtils;
+import crypto.crab.app.purl.nym.WebDnsPreferences;
 import crypto.crab.app.purl.utils.ViewerDestination;
 import okhttp3.Call;
 import okhttp3.Headers;
@@ -225,7 +225,10 @@ public class WebActivity extends WebViewExportActivity {
             if (route == null) throw new IOException("I2P renderer unavailable");
             return route.client();
         }
-        return tor ? requireRendererTransport(owner).client() : null;
+        if (tor) return requireRendererTransport(owner).client();
+        if (owner == null || owner.directClient == null || owner.lease == null || !owner.lease.isCurrent())
+            throw new IOException("Direct renderer unavailable");
+        return owner.directClient;
     }
     private static final String DEFAULT_URL = "https://check.torproject.org";
     private View addAddress;
@@ -468,6 +471,13 @@ public class WebActivity extends WebViewExportActivity {
     private final Handler nativeFormsHandler = new Handler(Looper.getMainLooper());
     private Runnable nativeFormsTimeout;
     private NativeFormProxyCoordinator nativeFormsProxy;
+    private static final String STATE_DIRECT_ORIGINAL = "viewer.originalDirectDns";
+    private DirectDnsVisit directVisit;
+
+    /** Keep private endpoint data in memory across configuration changes, never in the saved Bundle. */
+    public static final class DirectDnsState extends androidx.lifecycle.ViewModel {
+        private DirectDnsVisit visit;
+    }
 
     private volatile Renderer renderer;
     private ViewGroup rendererContainer;
@@ -512,6 +522,7 @@ public class WebActivity extends WebViewExportActivity {
         volatile boolean retired;
         volatile NativeFormProxyCoordinator.RouteLease lease;
         volatile TorController.ReadyRoute transport;
+        volatile okhttp3.OkHttpClient directClient;
         NativeRouteIdentity requestedIdentity;
         Renderer(WebView view) {
             this.view = view;
@@ -646,6 +657,10 @@ public class WebActivity extends WebViewExportActivity {
         nativeFormsProxy.cancelPending(expected.view);
         expected.matcher.clear(); captureEpoch.incrementAndGet();
         expected.handoffs.close(); expected.scope.close(); expected.cookies.destroy();
+        if (expected.directClient != null) {
+            expected.directClient.connectionPool().evictAll();
+            expected.directClient = null;
+        }
         if (isNymViewer() && renderer == expected) {
             expected.page.reset();
             if (nymViewerLayout != null) nymViewerLayout.showScriptsWithoutRenderer();
@@ -691,6 +706,17 @@ public class WebActivity extends WebViewExportActivity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (isNymViewer()) isTorEnabled = false;
+        if (viewerRoute() == ViewerRoute.DIRECT) {
+            var state = new androidx.lifecycle.ViewModelProvider(this).get(DirectDnsState.class);
+            if (state.visit == null) {
+                // A lost managed snapshot requires a new visit. Never silently adopt a later default.
+                var snapshot = savedInstanceState == null ? WebDnsPreferences.direct(this)
+                        : savedInstanceState.getBoolean(STATE_DIRECT_ORIGINAL, true)
+                                ? WebDnsPreferences.originalDirect() : null;
+                state.visit = new DirectDnsVisit(this, snapshot);
+            }
+            directVisit = state.visit;
+        }
         nativeFormsProxy = NativeFormProxyCoordinator.getInstance(getApplicationContext());
         this.debugger = new RequestDebugger(() -> runOnUiThread(this::refreshDebugControls));
         this.showDebug = false;
@@ -1424,6 +1450,7 @@ public class WebActivity extends WebViewExportActivity {
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle state) {
+        if (directVisit != null) state.putBoolean(STATE_DIRECT_ORIGINAL, directVisit.original());
         state.putBoolean(STATE_ARCHIVE_SUSPENDED, archiveSuspended);
         state.putBoolean(STATE_ARCHIVE_FORM_BLOCKED, archiveFormBlocked);
         state.putBoolean(STATE_NAVIGATION, navigationAttempted);
@@ -2622,6 +2649,8 @@ public class WebActivity extends WebViewExportActivity {
             final var transport = requireRendererTransport(owner);
             if (transport.client() != client || transport.generation != generation)
                 throw new IOException("Tor transport changed");
+        } else if (rendererRequestClient(owner, false) != client) {
+            throw new IOException("Direct transport changed");
         }
     }
 
@@ -2945,7 +2974,8 @@ public class WebActivity extends WebViewExportActivity {
         final TorController.ReadyRoute requestedTransport;
         try {
             identity = isNymViewer() ? nymReadyIdentity() : isI2pViewer() ? i2pReadyIdentity()
-                    : nativeFormsProxy.readyIdentity(isTorEnabled ? NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION : NativeRouteIdentity.Policy.DIRECT_HTTP);
+                    : isTorEnabled ? nativeFormsProxy.readyIdentity(NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION)
+                    : directVisit.identity();
             requestedTransport = isTorEnabled ? torController.requireReadyRoute() : null;
             if (isTorEnabled && (!identity.equals(NativeRouteIdentity.tor(requestedTransport.generation, requestedTransport.endpoint))
                     || !requestedTransport.isCurrent())) throw new IOException("Transport stale");
@@ -2982,6 +3012,10 @@ public class WebActivity extends WebViewExportActivity {
                         if (owner.transport == null || !owner.transport.isCurrent()
                                 || !identity.equals(NativeRouteIdentity.tor(ready.generation, ready.endpoint)) || !ready.isCurrent()) throw new IOException("Transport stale");
                         owner.transport = ready;
+                    }
+                    if (identity.policy() == NativeRouteIdentity.Policy.DIRECT_HTTP) {
+                        if (owner.directClient != null) owner.directClient.connectionPool().evictAll();
+                        owner.directClient = directVisit.client(lease);
                     }
                     owner.lease = lease; nativeFormsEndpoint = lease.endpoint(); nativeFormsReady = true;
                     nativeFormsPreparing = false; nativeFormsHandler.removeCallbacks(nativeFormsTimeout);
@@ -3968,10 +4002,10 @@ public class WebActivity extends WebViewExportActivity {
             final var ready = withTor ? requireRendererTransport(owner) : null;
             if (!currentRenderer(owner) || lease == null || !lease.isCurrent()) throw new IOException("Route unavailable");
             final var i2p = isI2pViewer() ? i2pRendererRoute(owner.view) : null;
-            final var client = isNymViewer() || isI2pViewer() ? rendererRequestClient(owner, false)
-                    : withTor ? ready.client() : TorUtils.getHttpClient(false);
+            final var client = rendererRequestClient(owner, withTor);
             final var redirectPolicy = isNymViewer() ? RedirectCookieUtils.RedirectPolicy.ADMITTED_NYM_HTTPS
-                    : isI2pViewer() ? RedirectCookieUtils.RedirectPolicy.ADMITTED_HTTP_HTTPS
+                    : isI2pViewer() || (!withTor && !directVisit.original())
+                            ? RedirectCookieUtils.RedirectPolicy.ADMITTED_HTTP_HTTPS
                     : RedirectCookieUtils.RedirectPolicy.SELECTED_CLIENT;
             final var call = RedirectCookieUtils.createCall(client, okHttpRequest, request.isForMainFrame(),
                     () -> requestUi(work, () -> onRedirectCookiesBlocked(cookieNoticeToken)),
@@ -3980,6 +4014,7 @@ public class WebActivity extends WebViewExportActivity {
                         final boolean confirmed = initialLink != null && okHttpRequest.url().equals(hop.url());
                         if (!permitsViewerDestination(confirmed ? initialLink.original() : hop.url().toString(),
                                 confirmed ? initialLink : null)) throw new IOException("Destination refused");
+                        if (!withTor && !isI2pViewer() && !isNymViewer()) directVisit.checkHop(hop.url());
                     },
                     () -> { checkRequestActive(work); if (!currentRenderer(owner) || owner.lease != lease || !lease.isCurrent()
                             || (ready != null && !ready.isCurrent()) || (isI2pViewer() && (i2p == null

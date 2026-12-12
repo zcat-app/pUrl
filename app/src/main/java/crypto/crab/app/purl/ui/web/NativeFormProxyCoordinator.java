@@ -567,7 +567,7 @@ public final class NativeFormProxyCoordinator {
         final BooleanSupplier current;
         try {
             if (expected.policy() == NativeRouteIdentity.Policy.DIRECT_HTTP) {
-                if (!expected.equals(NativeRouteIdentity.direct())) throw new IOException("Legacy policy refused");
+                if (!expected.ordinaryDirect()) throw new IOException("Legacy policy refused");
                 current = () -> true;
             } else {
                 if (source == null) throw new IOException("Tor route unavailable");
@@ -609,7 +609,7 @@ public final class NativeFormProxyCoordinator {
 
     boolean retiringDirectRoute() {
         backend.assertMainThread();
-        return fixedMode && fixedRetired && NativeRouteIdentity.direct().equals(routeIdentity);
+        return fixedMode && fixedRetired && routeIdentity != null && routeIdentity.ordinaryDirect();
     }
 
     /** Explicit resource check only. No retained acquisition or navigation is resumed. */

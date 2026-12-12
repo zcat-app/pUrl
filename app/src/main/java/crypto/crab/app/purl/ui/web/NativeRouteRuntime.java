@@ -89,6 +89,7 @@ final class NativeRouteRuntime {
             if (identity.policy() != NativeRouteIdentity.Policy.DIRECT_HTTP
                     && identity.policy() != NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION)
                 throw new IOException("Private route requires authenticated worker adoption");
+            if (identity.directVisit() != null) return identity.directVisit().broker(current, closed);
             final boolean tor = identity.policy() == NativeRouteIdentity.Policy.TOR_HTTP_AND_ONION;
             return new NativeRouteBroker(tor, current,
                     tor ? NativeRouteConnector.tor(identity.upstream()) : NativeRouteConnector.direct(), closed);

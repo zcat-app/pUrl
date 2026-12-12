@@ -105,6 +105,37 @@ public final class WebDnsPreferences {
     // Add a preset only after independent Direct route evidence. Nym receipts never qualify Direct.
     private static final java.util.Set<Provider> DIRECT_PRESETS = java.util.Set.of();
 
+    /** A visit keeps only its active resolver, never the saved exit or inactive custom entry. */
+    public static final class Direct {
+        private final boolean original;
+        private final okhttp3.HttpUrl endpoint;
+        private final byte[] address;
+
+        private Direct(Choice choice) {
+            original = choice.originalDefaults();
+            if (original || !choice.directAvailable()) {
+                endpoint = null;
+                address = null;
+            } else {
+                endpoint = choice.custom() == null ? choice.provider().endpoint : choice.custom().endpoint();
+                address = choice.custom() == null ? choice.provider().bootstrap() : choice.custom().bootstrap();
+            }
+        }
+
+        public boolean original() { return original; }
+        public boolean available() { return original || endpoint != null; }
+        public String host() { return endpoint == null ? null : endpoint.host(); }
+        public byte[] bootstrap() { return address == null ? null : address.clone(); }
+        public crypto.crab.app.purl.ui.web.NativeRouteConnector.NymResolver resolver() {
+            if (endpoint == null) throw new IllegalStateException("No managed resolver");
+            return new NymDohResolver(endpoint);
+        }
+    }
+
+    public static Direct originalDirect() { return new Direct(Choice.defaults(null)); }
+
+    public static Direct direct(Context context) { return new Direct(from(context).read()); }
+
     enum Result { SAVED, CHANGED, UNAVAILABLE, FAILED }
 
     private final Path file;

@@ -89,7 +89,7 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
     private final Set<Session> sessions = new HashSet<>();
     private final boolean tor;
     private final boolean nym;
-    private final boolean managedNymResolution;
+    private final boolean managedResolution;
     private final BooleanSupplier generationCurrent;
     private final BooleanSupplier destinationCurrent;
     private final StreamConnector connector;
@@ -124,6 +124,13 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
     NativeRouteBroker(final boolean tor, final BooleanSupplier generationCurrent,
                       final Connector connector, final Limits limits, final Runnable onClosed) throws IOException {
         this(tor, null, generationCurrent, generationCurrent, socketAdapter(connector), limits, onClosed, false);
+    }
+
+    static NativeRouteBroker directManaged(BooleanSupplier current, Connector connector, Runnable closed)
+            throws IOException {
+        return new NativeRouteBroker(false, null, current, current, socketAdapter(connector),
+                new Limits(16, 5000, 60000, TimeUnit.MINUTES.toMillis(15), 16 * 1024),
+                closed, false, false, true);
     }
 
     /** Worker policy seam. This bind grants no SDK or requester readiness. */
@@ -219,13 +226,13 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
                               final BooleanSupplier generationCurrent, final BooleanSupplier destinationCurrent,
                               final StreamConnector connector, final Limits limits, final Runnable onClosed,
                               final boolean terminalBeforeCleanup, final boolean nym,
-                              final boolean managedNymResolution) throws IOException {
+                              final boolean managedResolution) throws IOException {
         if (generationCurrent == null || destinationCurrent == null || connector == null || limits == null || onClosed == null) {
             throw new IllegalArgumentException("Fixed policy, generation and connector required");
         }
         this.tor = tor;
         this.nym = nym;
-        this.managedNymResolution = managedNymResolution;
+        this.managedResolution = managedResolution;
         this.i2pPolicy = i2pPolicy;
         this.generationCurrent = generationCurrent;
         this.destinationCurrent = destinationCurrent;
@@ -343,7 +350,7 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
             // Admission is linearized under the lock. Network work never holds that lock.
             synchronized (lock) {
                 if (!session.current()) return;
-                if (i2pPolicy != null || managedNymResolution) {
+                if (i2pPolicy != null || managedResolution) {
                     session.phase = 1;
                     session.phaseDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(limits.acquisitionMs);
                 }
@@ -581,7 +588,7 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
         final long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(limits.lifetimeMs);
         volatile long lastActivity = System.nanoTime();
         NativeRouteUpstream upstream; // guarded by broker lock; pending or connected
-        int phase; // 0=framing/legacy connect, 1=lookup or Nym acquisition, 2=I2P connect, 3=relay
+        int phase; // 0=framing/legacy connect, 1=lookup or managed DNS acquisition, 2=I2P connect, 3=relay
         long phaseDeadline;
         boolean retired; // guarded by broker lock
         long observedIncarnation; // broker lock; assigned only by read-only timer lookup
@@ -611,7 +618,7 @@ public final class NativeRouteBroker implements AutoCloseable, NativeRouteRuntim
         @Override public boolean own(final NativeRouteUpstream stream) {
             final boolean accepted;
             synchronized (lock) {
-                final boolean closedResolverSocket = managedNymResolution && phase == 1
+                final boolean closedResolverSocket = managedResolution && phase == 1
                         && upstream instanceof NativeRouteUpstream.SocketStream prior && prior.socket.isClosed();
                 accepted = stream != null && current() && (upstream == null || upstream == stream || closedResolverSocket);
                 if (accepted) upstream = stream;

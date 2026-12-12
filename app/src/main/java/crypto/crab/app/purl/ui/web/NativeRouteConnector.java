@@ -173,6 +173,63 @@ public final class NativeRouteConnector {
         };
     }
 
+    /** Each socket is registered before connect. The factory binds it to one numeric target. */
+    @FunctionalInterface
+    interface DirectSockets {
+        Socket create(InetSocketAddress target, NativeRouteBroker.SocketOwner owner, long deadline) throws IOException;
+    }
+
+    static NativeRouteBroker.Connector directManaged(byte[] bootstrap, NymResolver resolver, DirectSockets sockets,
+                                                      int timeoutMs) throws IOException {
+        if (!NymDestinationPolicy.permitsPublicAddress(bootstrap) || resolver == null || timeoutMs < 1)
+            throw new ProtocolException("Direct resolver unavailable");
+        var numeric = new InetSocketAddress(InetAddress.getByAddress(bootstrap), 443);
+        return (host, port, owner) -> {
+            var destination = ViewerDestination.classifyHost(host);
+            if (!destination.permits(false) || port < 1 || port > 65535)
+                throw new ProtocolException("Direct destination refused");
+            var canonical = destination.host();
+            long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
+            requireCurrent(owner, deadline);
+            // An admitted literal is a destination, never a public DNS question.
+            var literal = org.xbill.DNS.Address.toByteArray(canonical,
+                    canonical.contains(":") ? org.xbill.DNS.Address.IPv6 : org.xbill.DNS.Address.IPv4);
+            final byte[] address;
+            if (literal != null) {
+                address = literal;
+            } else {
+                if (!crypto.crab.app.purl.nym.WebDnsNames.permits(canonical))
+                    throw new ProtocolException("Public DNS name refused");
+                final long acquisition = deadline;
+                var resolved = resolver.resolve(canonical, new ResolverSocket(numeric) {
+                    @Override public Socket createSocket() throws IOException {
+                        requireCurrent(owner, acquisition);
+                        var socket = sockets.create(numeric, owner, acquisition);
+                        if (!owner.own(socket)) throw new IOException("Direct resolver retired");
+                        return socket;
+                    }
+                }, acquisition);
+                if (resolved == null || !canonical.equals(resolved.canonicalHost))
+                    throw new ProtocolException("Direct DNS name mismatch");
+                deadline = Math.min(deadline, resolved.expiryNanos);
+                address = resolved.address;
+            }
+            requireCurrent(owner, deadline);
+            var target = new InetSocketAddress(InetAddress.getByAddress(address), port);
+            var socket = sockets.create(target, owner, deadline);
+            try {
+                if (!owner.own(socket)) throw new IOException("Direct destination retired");
+                requireCurrent(owner, deadline);
+                socket.connect(target, remainingMs(deadline));
+                requireCurrent(owner, deadline);
+                return socket;
+            } catch (IOException | RuntimeException error) {
+                socket.close();
+                throw error;
+            }
+        };
+    }
+
     private static NativeRouteBroker.Connector create(final InetSocketAddress endpoint,
                                                        final int timeoutMs, final boolean nym) {
         if (timeoutMs < 1 || timeoutMs > TIMEOUT_MS) throw new IllegalArgumentException("Bounded timeout required");

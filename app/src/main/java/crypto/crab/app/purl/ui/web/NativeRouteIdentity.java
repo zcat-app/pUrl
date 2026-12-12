@@ -29,6 +29,13 @@ public final class NativeRouteIdentity {
         return new NativeRouteIdentity(Policy.DIRECT_HTTP, 0, null, false);
     }
 
+    static NativeRouteIdentity direct(DirectDnsVisit visit) {
+        return new NativeRouteIdentity(Policy.DIRECT_HTTP, 0, null, false, Objects.requireNonNull(visit));
+    }
+
+    boolean ordinaryDirect() { return policy == Policy.DIRECT_HTTP && !legacy; }
+    DirectDnsVisit directVisit() { return ordinaryDirect() ? (DirectDnsVisit) ownerEpoch : null; }
+
     public static NativeRouteIdentity tor(long generation, InetSocketAddress upstream) {
         if (generation < 0 || upstream == null || upstream.isUnresolved()
                 || !upstream.getAddress().isLoopbackAddress() || upstream.getPort() < 1) {

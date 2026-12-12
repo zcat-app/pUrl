@@ -270,7 +270,7 @@ public final class DirectIceFeasibilityTest {
                     && activity.hasRendererForTests() && readField(RENDERER, activity) == renderer
                     && activity.rendererGenerationForTests() == generation && activity.findViewById(R.id.activity_web_view) == view
                     && destroyed.get() != view && lease != null && readField(field(renderer.getClass(), "lease"), renderer) == lease
-                    && lease.isCurrent() && lease.identity().equals(NativeRouteIdentity.direct())
+                    && lease.isCurrent() && lease.identity().ordinaryDirect()
                     && NativeFormProxyCoordinator.getInstance().isRouteReady(view, lease) && url.equals(view.getUrl());
         }
         boolean accepts(Receipt receipt) { return receipt.owner == this && current() && document.equals(receipt.document); }

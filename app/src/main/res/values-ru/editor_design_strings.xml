@@ -30,7 +30,8 @@
   <string name="editor_name_limit">Сократите название до 4 096 байт.</string>
   <string name="editor_topic_limit">Сократите тему до 4 096 байт.</string>
   <string name="editor_note_limit">Для сохранения сократите описание до 2 048 байт в UTF-8 или меньше.</string>
-  <string name="editor_note_refused">Изменение отклонено. Лимит описания — 2 048 байт в UTF-8. Текст остался прежним.</string>
+  <string name="editor_note_refused">После этого изменения будет превышен лимит в 2 048 байт. Текст остался прежним.</string>
+  <string name="editor_note_paste_refused">Не удалось вставить текст. Описание превысило бы 2 048 байт. Текст остался прежним.</string>
   <string name="editor_note_exact">Описание занимает ровно 2 048 байт. Лимит не превышен.</string>
   <string name="editor_bad_text">Замените недопустимые символы в этом поле.</string>
   <string name="editor_backup_fields">Для резервного копирования сократите содержимое полей «%1$s».</string>

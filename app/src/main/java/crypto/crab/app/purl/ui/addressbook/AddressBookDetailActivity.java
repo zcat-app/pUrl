@@ -288,8 +288,9 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         addressUrl = findViewById(R.id.add_url);
         addressUrlError = findViewById(R.id.add_url_error);
         addressDescription = findViewById(R.id.add_description);
-        addressDescription.onRefusal = status -> {
-            noteError = status == Status.MALFORMED ? R.string.editor_bad_text : R.string.editor_note_refused;
+        addressDescription.onRefusal = (status, clipboard) -> {
+            noteError = status == Status.MALFORMED ? R.string.editor_bad_text
+                    : clipboard ? R.string.editor_note_paste_refused : R.string.editor_note_refused;
             renderOptionalErrors();
         };
         // Keep the approved short visual labels, with full required-field wording in speech.

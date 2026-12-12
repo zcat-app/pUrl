@@ -30,7 +30,8 @@
   <string name="editor_name_limit">Zkraťte název na nejvýše 4 096 bajtů.</string>
   <string name="editor_topic_limit">Zkraťte téma na nejvýše 4 096 bajtů.</string>
   <string name="editor_note_limit">Pro uložení zkraťte popis na nejvýše 2 048 bajtů v UTF-8.</string>
-  <string name="editor_note_refused">Změna se neprovedla. Limit popisu je 2 048 bajtů v UTF-8. Text se nezměnil.</string>
+  <string name="editor_note_refused">Tato změna by překročila limit 2 048 bajtů. Text se nezměnil.</string>
+  <string name="editor_note_paste_refused">Text se nepodařilo vložit. Popis by přesáhl 2 048 bajtů. Text se nezměnil.</string>
   <string name="editor_note_exact">Popis přesně splňuje limit 2 048 bajtů.</string>
   <string name="editor_bad_text">Nahraďte neplatné znaky v tomto poli.</string>
   <string name="editor_backup_fields">Pro zálohování odkazů zkraťte obsah polí %1$s.</string>

@@ -354,11 +354,12 @@ public class BookmarkEditingActivityTest {
                 assertEquals(9, note.getSelectionEnd());
                 final com.google.android.material.textfield.TextInputLayout field =
                         activity.findViewById(R.id.add_description_layout);
-                assertEquals(activity.getString(R.string.editor_note_refused), field.getError().toString());
+                assertEquals(activity.getString(R.string.editor_note_paste_refused), field.getError().toString());
                 final var ime = note.onCreateInputConnection(new android.view.inputmethod.EditorInfo());
                 assertTrue(ime.setComposingRegion(5, 9));
                 assertFalse(ime.setComposingText("x".repeat(65537), 1));
                 assertFalse(ime.commitText("é".repeat(1025), 1));
+                assertEquals(activity.getString(R.string.editor_note_refused), field.getError().toString());
                 assertEquals(5, android.view.inputmethod.BaseInputConnection.getComposingSpanStart(note.getText()));
                 assertEquals(9, android.view.inputmethod.BaseInputConnection.getComposingSpanEnd(note.getText()));
                 assertEquals("Keep this note", note.getText().toString());
@@ -366,6 +367,11 @@ public class BookmarkEditingActivityTest {
                 note.setText("🌍".repeat(512));
                 assertNull(field.getError());
                 assertEquals(activity.getString(R.string.editor_note_exact), field.getHelperText().toString());
+                note.setSelection(note.length());
+                assertFalse(ime.commitText("x", 1));
+                assertEquals(activity.getString(R.string.editor_note_refused), field.getError().toString());
+                assertEquals(note.length(), note.getSelectionStart());
+                assertEquals(note.length(), note.getSelectionEnd());
                 note.getText().append('x');
                 assertEquals("🌍".repeat(512), note.getText().toString());
             });

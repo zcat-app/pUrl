@@ -31,7 +31,8 @@
   <string name="editor_name_limit">Shorten the name to 4,096 bytes or less.</string>
   <string name="editor_topic_limit">Shorten the topic to 4,096 bytes or less.</string>
   <string name="editor_note_limit">Shorten the description to 2,048 UTF-8 bytes or less to save it.</string>
-  <string name="editor_note_refused">Edit refused. The description limit is 2,048 UTF-8 bytes. Your text is unchanged.</string>
+  <string name="editor_note_refused">That change would exceed the 2,048-byte limit. Your text is unchanged.</string>
+  <string name="editor_note_paste_refused">Couldn’t paste. The description would exceed 2,048 bytes. Your text is unchanged.</string>
   <string name="editor_note_exact">This description fits the 2,048-byte limit exactly.</string>
   <string name="editor_bad_text">Replace invalid characters in this field.</string>
   <string name="editor_backup_fields">To back up your links, shorten the content in %1$s.</string>

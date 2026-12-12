@@ -17,14 +17,15 @@ import androidx.core.view.ViewCompat;
 
 import com.google.android.material.textfield.TextInputEditText;
 
-import java.util.function.Consumer;
-
 import crypto.crab.app.purl.model.BookmarkSavePolicy;
 import crypto.crab.app.purl.model.BookmarkSavePolicy.Status;
 
 /** Keep rejected note edits out of Android layout, undo history and IME span mutation. */
 public final class NoteEditText extends TextInputEditText {
-    Consumer<Status> onRefusal;
+    interface RefusalListener {
+        void onRefusal(Status status, boolean clipboard);
+    }
+    RefusalListener onRefusal;
     private boolean replay;
     private int dragStart, dragEnd;
 
@@ -38,16 +39,20 @@ public final class NoteEditText extends TextInputEditText {
         });
         ViewCompat.setOnReceiveContentListener(this, new String[]{"text/*"}, (view, payload) -> {
             if (payload.getSource() == ContentInfoCompat.SOURCE_INPUT_METHOD) return payload;
-            paste(payload.getClip(), payload.getSource() == ContentInfoCompat.SOURCE_AUTOFILL);
+            paste(payload.getClip(), payload.getSource());
             return null;
         });
     }
 
     private boolean admit(int first, int last, CharSequence source, int start, int end) {
+        return admit(first, last, source, start, end, false);
+    }
+
+    private boolean admit(int first, int last, CharSequence source, int start, int end, boolean clipboard) {
         if (replay || onRefusal == null) return true;
         final var status = BookmarkSavePolicy.noteEdit(getText(), first, last, source, start, end);
         if (status == Status.FITS) return true;
-        onRefusal.accept(status);
+        onRefusal.onRefusal(status, clipboard);
         return false;
     }
 
@@ -74,7 +79,7 @@ public final class NoteEditText extends TextInputEditText {
     @Override public boolean onTextContextMenuItem(int id) {
         if (id == android.R.id.paste || id == android.R.id.pasteAsPlainText) {
             final var clipboard = getContext().getSystemService(ClipboardManager.class);
-            if (clipboard != null) paste(clipboard.getPrimaryClip(), false);
+            if (clipboard != null) paste(clipboard.getPrimaryClip(), ContentInfoCompat.SOURCE_CLIPBOARD);
             return true;
         }
         if (id != android.R.id.undo && id != android.R.id.redo) return super.onTextContextMenuItem(id);
@@ -91,7 +96,7 @@ public final class NoteEditText extends TextInputEditText {
         } else if (event.getAction() == android.view.DragEvent.ACTION_DROP) {
             // Android can delete a local source after attempting insertion. Preflight
             // the complete insertion before delegating the drop or moving the caret.
-            final var joined = readClip(event.getClipData());
+            final var joined = readClip(event.getClipData(), false);
             if (joined == null || !admit(length(), length(), joined, 0, joined.length())) {
                 if (Math.min(dragStart, dragEnd) >= 0 && Math.max(dragStart, dragEnd) <= length())
                     setSelection(dragStart, dragEnd);
@@ -101,17 +106,19 @@ public final class NoteEditText extends TextInputEditText {
         return super.onDragEvent(event);
     }
 
-    private void paste(ClipData clip, boolean whole) {
-        final var joined = readClip(clip);
+    private void paste(ClipData clip, int source) {
+        final boolean whole = source == ContentInfoCompat.SOURCE_AUTOFILL;
+        final boolean clipboard = source == ContentInfoCompat.SOURCE_CLIPBOARD;
+        final var joined = readClip(clip, clipboard);
         if (joined == null) return;
         final int first = whole ? 0 : Math.max(0, Math.min(getSelectionStart(), getSelectionEnd()));
         final int last = whole ? length() : Math.max(0, Math.max(getSelectionStart(), getSelectionEnd()));
-        if (!admit(first, last, joined, 0, joined.length())) return;
+        if (!admit(first, last, joined, 0, joined.length(), clipboard)) return;
         getText().replace(first, last, joined);
         setSelection(first + joined.length());
     }
 
-    private CharSequence readClip(ClipData clip) {
+    private CharSequence readClip(ClipData clip, boolean clipboard) {
         if (clip == null || clip.getItemCount() == 0) return null;
         final var joined = new StringBuilder();
         for (int i = 0; i < clip.getItemCount(); i++) {
@@ -121,7 +128,7 @@ public final class NoteEditText extends TextInputEditText {
             if (part == null) return null;
             if ((long) joined.length() + part.length() + (i == 0 ? 0 : 1)
                     > Math.max(BookmarkSavePolicy.MAX_NOTE, 3L * length())) {
-                onRefusal.accept(Status.TOO_LONG);
+                onRefusal.onRefusal(Status.TOO_LONG, clipboard);
                 return null;
             }
             if (i != 0) joined.append('\n');

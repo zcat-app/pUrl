@@ -1,5 +1,7 @@
 package crypto.crab.app.purl.ui.web;
 
+import static crypto.crab.app.purl.StartChoiceChecks.visibleCopy;
+
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
@@ -1224,11 +1226,28 @@ public class ViewerNetworkDisplayDeviceTest {
         responseCode = 503;
         responsePage = ERROR_PAGE;
         try (final var scenario = launch(true); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
-            await(scenario, a -> gate.entered.getCount() == 0 && a.findViewById(R.id.viewer_cancel_loading).isShown(),
-                    "First Tor GET held before response");
-            click(scenario, R.id.viewer_cancel_loading);
+            await(scenario, a -> {
+                if (gate.entered.getCount() != 0 || !a.viewerPageLoading()
+                        || field(a, "progressStage") != VisitProgressPanel.Stage.PAGE) return false;
+                final var panel = (VisitProgressPanel) field(a, "visitProgress");
+                return panel != null && panel.isShown() && fullyVisible(a,
+                        visibleCopy(panel, a.getString(R.string.viewer_stop_loading)));
+            }, "First Tor GET held with a visible Stop loading action");
+            BoundedActivityAction.onActivity(scenario, a -> {
+                final var panel = (VisitProgressPanel) field(a, "visitProgress");
+                assertFalse(a.findViewById(R.id.main).isShown());
+                visibleCopy(panel, a.getString(R.string.vp_dns, "Tor"));
+                visibleCopy(panel, a.getString(R.string.vp_website));
+                final var stop = visibleCopy(panel, a.getString(R.string.viewer_stop_loading));
+                assertTrue(stop.isEnabled() && stop.isClickable() && fullyVisible(a, stop));
+                assertTrue(stop.performClick());
+                assertNull(field(a, "visitProgress"));
+                assertFalse(panel.isAttachedToWindow());
+                assertTrue(a.findViewById(R.id.main).isShown());
+            });
             releasePageGate();
             BoundedActivityAction.onActivity(scenario, a -> {
+                assertNull(field(a, "visitProgress"));
                 final WebView view = a.findViewById(R.id.activity_web_view);
                 assertFalse(view.isShown());
                 view.getWebViewClient().onPageFinished(view, URL);

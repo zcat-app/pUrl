@@ -448,6 +448,7 @@ public class TorContainmentFallbackTest {
 
     @Test public void retryWhileBrokerRetiresRechecksLateStopReceiptWithoutReplay() throws Exception {
         final var releaseFirstReceipt = new java.util.concurrent.CountDownLatch(1);
+        final var stopPending = new AtomicBoolean();
         final var firstStopEntered = new java.util.concurrent.CountDownLatch(1);
         final var attempts = new AtomicInteger();
         final var factories = new AtomicInteger();
@@ -470,10 +471,15 @@ public class TorContainmentFallbackTest {
                         @Override public void close() { broker.close(); }
                         @Override public boolean awaitStopped(long timeoutMs) throws InterruptedException {
                             if (attempts.incrementAndGet() != 1) return broker.awaitStopped(timeoutMs);
-                            firstStopEntered.countDown();
-                            if (!releaseFirstReceipt.await(8, java.util.concurrent.TimeUnit.SECONDS))
-                                throw new IllegalStateException("Timed out waiting for the actual Retry click");
-                            return false;
+                            stopPending.set(true);
+                            try {
+                                firstStopEntered.countDown();
+                                if (!releaseFirstReceipt.await(8, java.util.concurrent.TimeUnit.SECONDS))
+                                    throw new IllegalStateException("Timed out waiting for the actual Retry click");
+                                return false;
+                            } finally {
+                                stopPending.set(false);
+                            }
                         }
                     };
                 }, 250);
@@ -486,12 +492,15 @@ public class TorContainmentFallbackTest {
                 assertEquals(java.util.List.of("GET /tor-page"), java.util.List.copyOf(observedRequests));
                 tor.markUnavailable();
                 assertTrue("Original broker stop check is held", firstStopEntered.await(5, java.util.concurrent.TimeUnit.SECONDS));
+                tor.awaitProbeRetirementForBrokerRetry();
+                assertTrue("Original stop still pending before recovery", stopPending.get());
                 tor.recover();
                 await(scenario, a -> !a.hasRendererForTests() && a.findViewById(R.id.tor_retry).isShown()
                         && coordinator.availability() == NativeFormProxyCoordinator.Availability.RETIRING,
                         "Retry offered while the exact stop receipt remains pending");
                 BoundedActivityAction.onActivity(scenario, a -> {
                     assertEquals(NativeFormProxyCoordinator.Availability.RETIRING, coordinator.availability());
+                    assertTrue("Original stop still pending at Retry", stopPending.get());
                     assertTrue(a.findViewById(R.id.tor_retry).performClick());
                     assertEquals(1, factories.get());
                     assertFalse(a.hasRendererForTests());

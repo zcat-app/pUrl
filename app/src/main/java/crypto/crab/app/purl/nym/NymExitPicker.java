@@ -17,6 +17,7 @@ public final class NymExitPicker extends NymNodePicker {
         return new NymExitPicker(owner, false, saved, requester -> {
             if (store.save(saved, saved.withExit(requester)) == WebDnsPreferences.Result.SAVED)
                 onSaved.run();
+            else android.widget.Toast.makeText(owner, R.string.web_dns_failed, android.widget.Toast.LENGTH_LONG).show();
         });
     }
 

@@ -1,0 +1,37 @@
+<resources>
+    <string name="web_dns_title">DNS для веб-сайтов</string>
+    <string name="web_dns_change">Изменить DNS для сайтов</string>
+    <string name="web_dns_guidance">Выберите, кто будет искать адреса сайтов при прямом подключении и через Nym. Tor и I2P обрабатывают адреса самостоятельно.</string>
+    <string name="web_dns_note">Провайдер видит запрашиваемые имена. Подсказки страницы для предзагрузки по-прежнему могут использовать DNS Android.</string>
+    <string name="web_dns_defaults">По умолчанию</string>
+    <string name="web_dns_default_info">Android при прямом подключении. Quad9 Secure для Nym.</string>
+    <string name="web_dns_quad_info">Блокирует известные угрозы. Не хранит исходный IP-адрес.</string>
+    <string name="web_dns_cloud_info">Без фильтрации. Удаляет обычные журналы запросов в течение 25 часов.</string>
+    <string name="web_dns_google_info">Обычно без фильтрации. Как правило, хранит журналы IP-адресов и запросов 24–48 часов.</string>
+    <string name="web_dns_privacy">Какие данные видят провайдеры</string>
+    <string name="web_dns_visibility">При прямом подключении провайдер видит публичный IP-адрес вашей сети. Через Nym обычно виден адрес выходного узла. Правила DNS Android зависят от сети и настроек Android.</string>
+    <string name="web_dns_quad_detail">Quad9 использует адрес для ответа и сразу удаляет его. Собирает статистику запросов.</string>
+    <string name="web_dns_cloud_detail">Cloudflare сокращает исходные адреса. В отдельных образцах трафика возможны полные адреса. Часть данных без IP-адресов хранится для статистики.</string>
+    <string name="web_dns_google_detail">В целях безопасности Google может хранить журналы дольше. В выборках вместо исходного IP-адреса сохраняется примерное местоположение.</string>
+    <string name="web_dns_advanced">Дополнительно · Свой DNS</string>
+    <string name="web_dns_custom">Свой DNS</string>
+    <string name="web_dns_trust">Выберите провайдера, которому доверяете. Он видит имена сайтов. pURL не проверял его правила конфиденциальности и работу на вашем маршруте.</string>
+    <string name="web_dns_address">Адрес DNS через HTTPS</string>
+    <string name="web_dns_ip">IP-адрес провайдера</string>
+    <string name="web_dns_keep">При сохранении формат проверяется без подключения к сети. После выбора готового варианта можно вернуться сюда без повторного ввода данных.</string>
+    <string name="web_dns_invalid">Выберите провайдера вне списка. Укажите публичное имя узла HTTPS на порту 443 без учётных данных, строки запроса и фрагмента, а также публичный числовой IP-адрес.</string>
+    <string name="web_dns_direct_only">Только напрямую. Нет проверенного выхода Nym.</string>
+    <string name="web_dns_nym_only">Только Nym. Прямые подключения будут заблокированы до выбора другого варианта.</string>
+    <string name="web_dns_unavailable">Недоступно. Пока нет проверенного маршрута.</string>
+    <string name="web_dns_exit">Перед запуском Nym выберите совместимый выход.</string>
+    <string name="web_dns_failed">Не удалось сохранить. Действует прежний выбор.</string>
+    <string name="web_dns_changed">Настройки изменились. Снова откройте DNS для сайтов и повторите выбор.</string>
+    <string name="web_dns_broken">Сохранённый DNS недоступен. Выберите провайдера в разделе «Настройки → DNS для веб-сайтов».</string>
+    <string name="web_dns_future">Изменения затронут только следующие посещения.</string>
+    <string name="web_dns_direct">Это прямое подключение использует %1$s.</string>
+    <string name="web_dns_nym">Это подключение через Nym использует %1$s.</string>
+    <string name="web_dns_android">DNS Android</string>
+    <string name="web_dns_recovery">Если адрес не найден, измените свой DNS или выберите готовый вариант для нового посещения. Запрос не повторится автоматически.</string>
+    <string name="web_dns_expanded">Развёрнуто</string>
+    <string name="web_dns_collapsed">Свёрнуто</string>
+</resources>

@@ -1,5 +1,9 @@
 package crypto.crab.app.purl.nym;
 
+import crypto.crab.app.purl.nym.WebDnsEditor.Item;
+import crypto.crab.app.purl.nym.WebDnsEditor.Scope;
+import crypto.crab.app.purl.nym.WebDnsEditor.Status;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -147,5 +151,23 @@ public class NymDnsPreferencesTest {
         assertSame(later, automatic.chooseForStart(timed));
         assertFalse(manual.matches(timed, later));
         assertTrue(manual.matches(timed, cloud));
+    }
+
+    @Test public void editorChecksTheOpeningRouteAndNeverRepairsAnExitOrCommitsADraftImplicitly() {
+        var store = new WebDnsPreferences(file(), () -> "east", policy);
+        var direct = new WebDnsEditor(store, Scope.DIRECT);
+        assertEquals(Item.DEFAULTS, direct.selected());
+        assertEquals(Status.NYM_ONLY, direct.save(Item.QUAD9, "", ""));
+        assertEquals(Status.UNAVAILABLE, direct.save(Item.GOOGLE, "", ""));
+        assertEquals(Status.INVALID, direct.save(Item.CUSTOM, "https://other.org/?s=secret", "11.0.0.82"));
+        assertTrue(Files.notExists(file()));
+        var settings = new WebDnsEditor(store, Scope.SETTINGS);
+        assertEquals(Status.READY, settings.save(Item.QUAD9, "", ""));
+        assertEquals("east", store.read().requester());
+        assertFalse(store.read().available(policy));
+        assertEquals(Status.CHANGED, direct.save(Item.DEFAULTS, "", ""));
+        var reopen = new WebDnsEditor(store, Scope.NYM);
+        assertEquals(Item.QUAD9, reopen.selected());
+        assertEquals(Status.EXIT, reopen.status(Item.DEFAULTS, "", ""));
     }
 }

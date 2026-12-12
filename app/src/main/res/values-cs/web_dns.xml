@@ -1,0 +1,37 @@
+<resources>
+    <string name="web_dns_title">Webové DNS</string>
+    <string name="web_dns_change">Změnit webové DNS</string>
+    <string name="web_dns_guidance">Vyberte, kdo překládá názvy webů při přímých návštěvách a přes Nym. Tor a I2P si řeší adresy samy.</string>
+    <string name="web_dns_note">Poskytovatel vidí vyhledávané názvy. Pokyny stránky k předběžnému načtení mohou dál využívat DNS Androidu.</string>
+    <string name="web_dns_defaults">Použít výchozí nastavení</string>
+    <string name="web_dns_default_info">Android pro přímé návštěvy. Quad9 Secure pro Nym.</string>
+    <string name="web_dns_quad_info">Blokuje známé hrozby. Neuchovává zdrojovou IP adresu.</string>
+    <string name="web_dns_cloud_info">Bez filtrování. Běžné záznamy dotazů maže do 25 hodin.</string>
+    <string name="web_dns_google_info">Obvykle bez filtrování. IP adresy a dotazy běžně uchovává 24–48 hodin.</string>
+    <string name="web_dns_privacy">Co poskytovatelé vidí</string>
+    <string name="web_dns_visibility">U přímých návštěv vidí poskytovatel veřejnou IP adresu vaší sítě. U Nym obvykle vidí IP adresu výstupního uzlu. U DNS Androidu záleží na síti a nastavení Androidu.</string>
+    <string name="web_dns_quad_detail">Quad9 adresu použije k odeslání odpovědi a pak ji zahodí. Sbírá statistiky dotazů.</string>
+    <string name="web_dns_cloud_detail">Cloudflare zkracuje zdrojové adresy. Omezené vzorky provozu mohou obsahovat celé adresy. Část dat bez IP adres uchovává pro statistiku.</string>
+    <string name="web_dns_google_detail">Google může z bezpečnostních důvodů uchovávat záznamy déle. Ukládá vzorky s přibližnou polohou místo zdrojové IP adresy.</string>
+    <string name="web_dns_advanced">Pokročilé · Vlastní DNS</string>
+    <string name="web_dns_custom">Vlastní DNS</string>
+    <string name="web_dns_trust">Použijte důvěryhodného poskytovatele. Vidí názvy webů. pURL neověřila jeho ochranu soukromí ani funkčnost na vaší trase.</string>
+    <string name="web_dns_address">Adresa DNS přes HTTPS</string>
+    <string name="web_dns_ip">IP adresa poskytovatele</string>
+    <string name="web_dns_keep">Při uložení se formát ověří offline. Po přepnutí na předvolbu se sem můžete vrátit bez nového zadávání údajů.</string>
+    <string name="web_dns_invalid">Použijte jiného poskytovatele než v předvolbách. Zadejte veřejný název hostitele HTTPS na portu 443 bez přihlašovacích údajů, dotazu a fragmentu a číselnou veřejnou IP adresu.</string>
+    <string name="web_dns_direct_only">Pouze přímé připojení. Žádný ověřený výstup Nym.</string>
+    <string name="web_dns_nym_only">Pouze Nym. Přímé návštěvy budou zablokovány, dokud nezvolíte jinou možnost.</string>
+    <string name="web_dns_unavailable">Nedostupné. Zatím žádná ověřená trasa.</string>
+    <string name="web_dns_exit">Pro Nym před spuštěním vyberte kompatibilní výstupní uzel.</string>
+    <string name="web_dns_failed">Uložení se nezdařilo. Platí předchozí volba.</string>
+    <string name="web_dns_changed">Nastavení se změnilo. Otevřete webové DNS znovu a opakujte výběr.</string>
+    <string name="web_dns_broken">Uložené DNS není dostupné. Vyberte poskytovatele v Nastavení → Webové DNS.</string>
+    <string name="web_dns_future">Uložení ovlivní jen budoucí návštěvy.</string>
+    <string name="web_dns_direct">Tato přímá návštěva používá %1$s.</string>
+    <string name="web_dns_nym">Tato návštěva přes Nym používá %1$s.</string>
+    <string name="web_dns_android">DNS Androidu</string>
+    <string name="web_dns_recovery">Pokud překlad názvu selže, upravte vlastní DNS nebo zvolte předvolbu pro novou návštěvu. Požadavek se automaticky nezopakuje.</string>
+    <string name="web_dns_expanded">Rozbaleno</string>
+    <string name="web_dns_collapsed">Sbaleno</string>
+</resources>

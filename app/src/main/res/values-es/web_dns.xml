@@ -1,0 +1,37 @@
+<resources>
+    <string name="web_dns_title">DNS web</string>
+    <string name="web_dns_change">Cambiar DNS web</string>
+    <string name="web_dns_guidance">Elige quién resuelve los nombres de sitios en visitas directas y por Nym. Tor e I2P gestionan sus propias direcciones.</string>
+    <string name="web_dns_note">El proveedor ve los nombres que consultas. Las sugerencias de precarga de la página pueden seguir usando el DNS de Android.</string>
+    <string name="web_dns_defaults">Usar valores predeterminados</string>
+    <string name="web_dns_default_info">Android en visitas directas. Quad9 Secure con Nym.</string>
+    <string name="web_dns_quad_info">Bloquea amenazas conocidas. No conserva la IP de origen.</string>
+    <string name="web_dns_cloud_info">Sin filtros. Elimina los registros estándar de consultas en 25 horas como máximo.</string>
+    <string name="web_dns_google_info">Generalmente sin filtros. Suele conservar registros de IP y consultas de 24 a 48 horas.</string>
+    <string name="web_dns_privacy">Qué pueden ver los proveedores</string>
+    <string name="web_dns_visibility">En visitas directas el proveedor ve la IP pública de tu red. Con Nym suele ver la IP de salida. La política del DNS de Android depende de tu red y de los ajustes de Android.</string>
+    <string name="web_dns_quad_detail">Quad9 usa la dirección para responder y la descarta. Recopila estadísticas de consultas.</string>
+    <string name="web_dns_cloud_detail">Cloudflare acorta las direcciones de origen. Algunas muestras de red pueden incluir direcciones completas. Conserva ciertos datos sin IP para estadísticas.</string>
+    <string name="web_dns_google_detail">Google puede conservar registros más tiempo por seguridad. Guarda muestras con una ubicación aproximada en lugar de la IP de origen.</string>
+    <string name="web_dns_advanced">Opciones avanzadas · DNS personalizado</string>
+    <string name="web_dns_custom">DNS personalizado</string>
+    <string name="web_dns_trust">Usa un proveedor de confianza. Ve los nombres de los sitios. pURL no ha verificado sus prácticas de privacidad ni si funciona en tu ruta.</string>
+    <string name="web_dns_address">Dirección DNS sobre HTTPS</string>
+    <string name="web_dns_ip">Dirección IP del proveedor</string>
+    <string name="web_dns_keep">Al guardar se comprueba el formato sin conexión. Puedes cambiar a una opción predefinida y volver sin escribir estos datos de nuevo.</string>
+    <string name="web_dns_invalid">Usa otro proveedor distinto de los predefinidos. Introduce un nombre de host HTTPS público en el puerto 443 sin credenciales, consulta ni fragmento y una IP pública numérica.</string>
+    <string name="web_dns_direct_only">Solo conexión directa. No hay salida Nym verificada.</string>
+    <string name="web_dns_nym_only">Solo Nym. Las visitas directas se bloquearán hasta que elijas otra opción.</string>
+    <string name="web_dns_unavailable">No disponible. Aún no hay rutas verificadas.</string>
+    <string name="web_dns_exit">Para Nym, elige una salida compatible antes de iniciar.</string>
+    <string name="web_dns_failed">No se pudo guardar. Sigue vigente la elección anterior.</string>
+    <string name="web_dns_changed">Los ajustes cambiaron. Vuelve a abrir DNS web y elige de nuevo.</string>
+    <string name="web_dns_broken">El DNS guardado no está disponible. Elige un proveedor en Ajustes → DNS web.</string>
+    <string name="web_dns_future">Guardar solo afecta a visitas futuras.</string>
+    <string name="web_dns_direct">Esta visita directa usa %1$s.</string>
+    <string name="web_dns_nym">Esta visita por Nym usa %1$s.</string>
+    <string name="web_dns_android">DNS de Android</string>
+    <string name="web_dns_recovery">Si falla una consulta, edita el DNS personalizado o elige una opción predefinida para otra visita. La solicitud no se repetirá automáticamente.</string>
+    <string name="web_dns_expanded">Desplegado</string>
+    <string name="web_dns_collapsed">Contraído</string>
+</resources>

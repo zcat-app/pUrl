@@ -154,6 +154,8 @@ public final class WebDnsPreferences {
         this.policy = policy;
     }
 
+    NymRequesterPolicy policy() { return policy; }
+
     Choice read() {
         try (var input = new DataInputStream(Files.newInputStream(file))) {
             int version = input.readUnsignedByte();

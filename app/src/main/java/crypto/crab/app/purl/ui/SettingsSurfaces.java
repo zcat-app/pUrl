@@ -183,20 +183,23 @@ final class SettingsSurfaces {
     }
     LinearLayout message(CharSequence value,int portrait,Runnable info) { return message(value,portrait,info,false); }
     LinearLayout message(CharSequence value,int portrait,Runnable info,boolean compact) {
-        var message=new SpeechRow(activity,compact);message.setClipChildren(false);message.setClipToPadding(false);var image=new ImageView(activity);image.setImageResource(portrait);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return message(value,portrait,info,compact,false);
+    }
+    LinearLayout message(CharSequence value,int portrait,Runnable info,boolean compact,boolean neutral) {
+        var message=new SpeechRow(activity,compact,neutral);message.setClipChildren(false);message.setClipToPadding(false);var image=new ImageView(activity);image.setImageResource(portrait);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         message.addView(image,new LinearLayout.LayoutParams(dp(compact?56:72),dp(compact?56:72)));
         var bubble=row();bubble.setPadding(dp(16),dp(16),dp(16),dp(20));
-        var t=text(value,16,false,ink);t.setTag("settings.speech.text");bubble.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+        var t=text(value,16,false,neutral?color(R.color.e_speech_neutral_ink):ink);t.setTag("settings.speech.text");bubble.addView(t,new LinearLayout.LayoutParams(0,-2,1));
         if(info!=null){var help=icon(R.drawable.settings_help_glyph,View.generateViewId(),R.string.settings_section_info,true);help.setOnClickListener(v->info.run());bubble.addView(help,new LinearLayout.LayoutParams(dp(48),dp(48)));}
         message.addView(bubble,new LinearLayout.LayoutParams(0,-2,1));message.setPadding(0,0,0,dp(18));return message;
     }
     private final class SpeechRow extends LinearLayout {
         private Boolean previousStack;
-        private final boolean compact;
-        SpeechRow(android.content.Context c,boolean compact){super(c);this.compact=compact;setGravity(Gravity.CENTER_VERTICAL);setBaselineAligned(false);}
+        private final boolean compact,neutral;
+        SpeechRow(android.content.Context c,boolean compact,boolean neutral){super(c);this.compact=compact;this.neutral=neutral;setGravity(Gravity.CENTER_VERTICAL);setBaselineAligned(false);}
         @Override protected void onMeasure(int w,int h){
             boolean stack=getResources().getConfiguration().fontScale>=1.5f || MeasureSpec.getSize(w)<dp(compact?260:320);
-            if(previousStack==null||previousStack!=stack){View bubble=getChildAt(1);bubble.setBackground(new SpeechBubble(stack,compact?infoSurface:panel));bubble.setPadding(dp(16),dp(16),dp(16),dp(16));previousStack=stack;}
+            if(previousStack==null||previousStack!=stack){View bubble=getChildAt(1);bubble.setBackground(new SpeechBubble(stack,neutral?color(R.color.e_speech_neutral_fill):compact?infoSurface:panel,neutral?color(R.color.e_speech_neutral_outline):outline));bubble.setPadding(dp(16),dp(16),dp(16),dp(16));previousStack=stack;}
             setOrientation(stack?VERTICAL:HORIZONTAL);setGravity(stack?Gravity.CENTER_HORIZONTAL:Gravity.CENTER_VERTICAL);
             var p=(LinearLayout.LayoutParams)getChildAt(1).getLayoutParams();p.width=stack?-1:0;p.weight=stack?0:1;p.topMargin=stack?dp(14):0;p.setMarginStart(stack?0:dp(12));p.resolveLayoutDirection(getLayoutDirection());
             super.onMeasure(w,h);
@@ -204,8 +207,8 @@ final class SettingsSurfaces {
     }
     private final class SpeechBubble extends android.graphics.drawable.Drawable {
         private final boolean stacked;
-        private final int fill;
-        SpeechBubble(boolean stacked,int fill){this.stacked=stacked;this.fill=fill;}
+        private final int fill,outline;
+        SpeechBubble(boolean stacked,int fill,int outline){this.stacked=stacked;this.fill=fill;this.outline=outline;}
         @Override public void draw(android.graphics.Canvas canvas){
             var bounds=getBounds();float left=0,top=0;
             var rect=new android.graphics.RectF(left,top,bounds.right,bounds.bottom);

@@ -61,6 +61,7 @@ public class SettingsActivity extends AppearanceActivity implements ScreenCaptur
     }
     @Override protected void onResume(){
         super.onResume();if(!isSafeContext(this)||sections==null)return;
+        sections.refreshWebDns();
         View active=switch(SharedPreferencesUtils.getAppLanguage(this)){case "cs"->czech;case "es"->spanish;case "ru"->russian;default->english;};
         ((RadioGroup)active.getParent()).check(active.getId());
         ((TextView)findViewById(R.id.settings_language_summary)).setText(((TextView)active).getText());

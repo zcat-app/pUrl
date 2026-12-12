@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ui.WebDnsPicker;
 import crypto.crab.app.purl.ui.web.ArchiveOnlineActivity;
 import crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator;
 import crypto.crab.app.purl.ui.web.NativeRouteIdentity;
@@ -204,7 +205,7 @@ public final class NymVisitActivity extends WebActivity {
     @androidx.annotation.StringRes
     public static int offerRefusal(Context context) {
         return WebDnsPreferences.from(context).read().exits(NymRequesterPolicy.PRODUCTION).isEmpty()
-                ? R.string.nym_requester_unavailable
+                ? R.string.web_dns_broken
                 : NymReleaseAdmission.offerResult(context).message;
     }
 
@@ -252,6 +253,23 @@ public final class NymVisitActivity extends WebActivity {
                             : getString(R.string.start_resolver, pending.confirmed().endpoint().host())).setId(R.id.nym_start_disclosure);
         }
         choice.info(network, R.drawable.b_ic_warning, R.string.start_bypass, getText(R.string.start_nym_privacy));
+        if (profile == null) {
+            choice.info(network, R.drawable.b_ic_warning, R.string.web_dns_title, getText(R.string.web_dns_exit));
+        }
+        network.addView(WebDnsPicker.action(this, WebDnsEditor.Scope.NYM, () -> null, () -> {
+            if (pendingStart != pending || confirmation == null || !foreground || isFinishing()
+                    || !pending.destination().equals(viewerDestinationUrl())) return;
+            var prior = confirmation;
+            confirmation = null;
+            prior.dismiss();
+            dns = WebDnsPreferences.from(this).read();
+            var current = dns.withExit(pending.requester());
+            var selected = current.matchesConfirmation(NymRequesterPolicy.PRODUCTION, pending.confirmed())
+                    ? pending.profile() : profileFor(current);
+            pendingStart = new PendingStart(pending.destination(), pending.display(), pending.gateway(),
+                    pending.requester(), selected, dns);
+            showStartConfirmation();
+        }));
         choice.nymDetails(offer);
         final var dialog = choice.dialog(R.string.nym_start);
         entry.setOnClickListener(view -> chooseSessionNode(pending, dialog, true));
@@ -594,6 +612,17 @@ public final class NymVisitActivity extends WebActivity {
         final var profile = presentedProfile();
         if (profile == null) return null;
         return profile.endpoint() == null ? "" : profile.endpoint().host();
+    }
+
+    @Override protected String activeNymDns() {
+        return controller == null || controller.state() == NymVisitController.State.STOPPED
+                ? null : getString(R.string.web_dns_nym, nymResolverSummary());
+    }
+
+    @Override protected void onWebDnsSaved() {
+        if (activeNymDns() != null || pendingStart != null) return;
+        dns = WebDnsPreferences.from(this).read();
+        refreshNymStatus();
     }
 
     @Override protected String nymResolverSummary() {

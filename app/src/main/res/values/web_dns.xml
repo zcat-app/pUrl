@@ -1,0 +1,48 @@
+<resources>
+    <item type="id" name="web_dns_open" />
+    <item type="id" name="web_dns_scroll" />
+    <item type="id" name="web_dns_privacy" />
+    <item type="id" name="web_dns_advanced" />
+    <item type="id" name="web_dns_address" />
+    <item type="id" name="web_dns_ip" />
+    <item type="id" name="web_dns_save" />
+    <item type="id" name="web_dns_summary" />
+    <string name="web_dns_quad9" translatable="false">Quad9 Secure</string>
+    <string name="web_dns_cloudflare" translatable="false">Cloudflare Standard</string>
+    <string name="web_dns_google" translatable="false">Google Public DNS</string>
+    <string name="web_dns_title">Web DNS</string>
+    <string name="web_dns_change">Change web DNS</string>
+    <string name="web_dns_guidance">Choose who looks up site names for Direct and Nym visits. Tor and I2P handle their own addresses.</string>
+    <string name="web_dns_note">Your provider sees the names you look up. Page hints may still use Android DNS.</string>
+    <string name="web_dns_defaults">Use defaults</string>
+    <string name="web_dns_default_info">Android for Direct visits. Quad9 Secure for Nym.</string>
+    <string name="web_dns_quad_info">Blocks known threats. Doesn’t keep the source IP address.</string>
+    <string name="web_dns_cloud_info">Unfiltered. Deletes standard query logs within 25 hours.</string>
+    <string name="web_dns_google_info">Usually unfiltered. Normally keeps IP and query logs for 24–48 hours.</string>
+    <string name="web_dns_privacy">What providers can see</string>
+    <string name="web_dns_visibility">For Direct visits the provider sees your network’s public IP. For Nym visits it normally sees the exit’s IP. With Android DNS, the policy depends on your network and Android settings.</string>
+    <string name="web_dns_quad_detail">Quad9 uses the address to send a reply and discards it. It collects statistics about queries.</string>
+    <string name="web_dns_cloud_detail">Cloudflare shortens source addresses. Limited network samples may include full addresses. Some data without IP addresses is kept for statistics.</string>
+    <string name="web_dns_google_detail">Google may keep logs longer for security reasons. It keeps samples with an approximate location instead of the source IP.</string>
+    <string name="web_dns_advanced">Advanced · Custom DNS</string>
+    <string name="web_dns_custom">Custom DNS</string>
+    <string name="web_dns_trust">Use a provider you trust. It sees site names. pURL hasn’t verified its privacy practices or whether it works on your route.</string>
+    <string name="web_dns_address">DNS-over-HTTPS address</string>
+    <string name="web_dns_ip">Provider IP address</string>
+    <string name="web_dns_keep">Save checks the format offline. You can switch to a preset and come back without retyping these details.</string>
+    <string name="web_dns_invalid">Use a different provider from the presets. Enter a public HTTPS hostname on port 443 without credentials, a query or a fragment, and a public numeric IP address.</string>
+    <string name="web_dns_direct_only">Direct only. No verified Nym exit.</string>
+    <string name="web_dns_nym_only">Nym only. Direct visits will be blocked until you choose another option.</string>
+    <string name="web_dns_unavailable">Unavailable. No verified route yet.</string>
+    <string name="web_dns_exit">For Nym, choose a compatible exit before starting.</string>
+    <string name="web_dns_failed">Couldn’t save. Your previous choice still applies.</string>
+    <string name="web_dns_changed">Settings changed. Reopen Web DNS and choose again.</string>
+    <string name="web_dns_broken">Saved DNS unavailable. Choose a provider in Settings → Web DNS.</string>
+    <string name="web_dns_future">Save to change future visits only.</string>
+    <string name="web_dns_direct">This Direct visit uses %1$s.</string>
+    <string name="web_dns_nym">This Nym visit uses %1$s.</string>
+    <string name="web_dns_android">Android DNS</string>
+    <string name="web_dns_recovery">If a lookup fails, edit custom DNS or choose a preset for a new visit. The request won’t be repeated automatically.</string>
+    <string name="web_dns_expanded">Expanded</string>
+    <string name="web_dns_collapsed">Collapsed</string>
+</resources>

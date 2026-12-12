@@ -40,6 +40,8 @@ final class NymNetworkPanel {
         resolutionHeading = addHeading(connection.body(), R.string.nym_viewer_dns_resolution);
         resolution = text(14, false);
         connection.body().addView(resolution);
+        addText(connection.body(), R.string.web_dns_recovery);
+        connection.body().addView(activity.webDnsAction());
         addHeading(connection.body(), R.string.nym_viewer_vpn_observation);
         connection.body().addView(vpnDetails);
         addText(connection.body(), R.string.viewer_vpn_scope);

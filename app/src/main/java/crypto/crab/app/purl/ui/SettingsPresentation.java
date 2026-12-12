@@ -7,6 +7,7 @@ import android.widget.*;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.widget.SwitchCompat;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.nym.WebDnsEditor;
 import crypto.crab.app.purl.nym.NymMixnetSettingsActivity;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -50,10 +51,20 @@ final class SettingsPresentation {
         show(Page.HOME);
     }
     private LinearLayout body(Page p){return (LinearLayout)((LinearLayout)screens.get(p).getChildAt(0)).getChildAt(0);}
+    void refreshWebDns(){
+        var editor = new WebDnsEditor(activity, WebDnsEditor.Scope.SETTINGS);
+        root.<TextView>findViewById(R.id.web_dns_summary).setText(WebDnsPicker.title(editor.selected()));
+    }
+
     private void home(LinearLayout body){
         if(ui.zorro)ui.add(body,ui.message(ui.str(R.string.settings_section_home_prompt),R.drawable.settings_zorro_settings,null));
         var connection=ui.group(body,R.string.settings_section_connection,false);
         nav(connection,R.id.settings_browsing_open,R.string.settings_section_browsing,R.string.settings_section_browsing_summary,R.drawable.b_ic_shield,()->show(Page.BROWSING));
+        var dns = nav(connection,R.id.web_dns_open,R.string.web_dns_title,0,R.drawable.b_ic_dns,
+                () -> WebDnsPicker.show(activity, WebDnsEditor.Scope.SETTINGS, null, this::refreshWebDns));
+        var provider = ui.text("",14,false,ui.muted);
+        provider.setId(R.id.web_dns_summary);
+        ui.add((LinearLayout)dns.getChildAt(1),provider);
         nav(connection,R.id.nym_settings_open,R.string.nym_mixnet_title,R.string.settings_section_nym_summary,R.drawable.b_ic_nym_on_s,()->activity.startActivity(new Intent(activity,NymMixnetSettingsActivity.class)));
         var namesRow=nav(connection,R.id.i2p_names_open,R.string.settings_section_addresses,0,R.drawable.b_ic_i2p,()->I2pNamesActivity.open(activity));
         // The observer can still publish the accepted count, without inventing a zero while unknown.

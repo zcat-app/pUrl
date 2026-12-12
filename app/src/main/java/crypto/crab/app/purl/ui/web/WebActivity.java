@@ -76,6 +76,8 @@ import crypto.crab.app.purl.utils.WebResponseUtils;
 import crypto.crab.app.purl.utils.WebRequestUtils;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.nym.WebDnsPreferences;
+import crypto.crab.app.purl.nym.WebDnsEditor;
+import crypto.crab.app.purl.ui.WebDnsPicker;
 import crypto.crab.app.purl.utils.ViewerDestination;
 import okhttp3.Call;
 import okhttp3.Headers;
@@ -474,6 +476,27 @@ public class WebActivity extends WebViewExportActivity {
     private static final String STATE_DIRECT_ORIGINAL = "viewer.originalDirectDns";
     private DirectDnsVisit directVisit;
 
+    String directDnsDescription() {
+        if (directVisit == null || !directVisit.original() && directVisit.resolverHost() == null)
+            return getString(R.string.web_dns_broken);
+        return getString(R.string.web_dns_direct, directVisit.original()
+                ? getString(R.string.web_dns_android) : directVisit.resolverHost());
+    }
+
+    protected String activeNymDns() { return null; }
+    protected void onWebDnsSaved() { /* No change to a fixed visit. */ }
+
+    final TextView webDnsAction() {
+        return switch (viewerRoute()) {
+            case DIRECT -> WebDnsPicker.action(this, WebDnsEditor.Scope.DIRECT,
+                    this::directDnsDescription, this::onWebDnsSaved);
+            case NYM -> WebDnsPicker.action(this, WebDnsEditor.Scope.NYM,
+                    this::activeNymDns, this::onWebDnsSaved);
+            case TOR, I2P -> WebDnsPicker.action(this, WebDnsEditor.Scope.SETTINGS,
+                    () -> null, this::onWebDnsSaved);
+        };
+    }
+
     /** Keep private endpoint data in memory across configuration changes, never in the saved Bundle. */
     public static final class DirectDnsState extends androidx.lifecycle.ViewModel {
         private DirectDnsVisit visit;
@@ -852,7 +875,7 @@ public class WebActivity extends WebViewExportActivity {
             final View root = findViewById(R.id.main);
             loadedNotices = new LoadedViewerNotices(root, viewerRoute(), this::onI2pPrivacyDetailsRequested);
             if (!isNymViewer() && !isI2pViewer()) {
-                networkDetails = new DirectTorNetworkDetails(root, isZorro(this));
+                networkDetails = new DirectTorNetworkDetails(this, root, isZorro(this));
             }
             final var destination = ViewerDestination.classifyUrl(url);
             entryAdmitted = (isNymViewer() ? permitsNymEntryUrl(url)
@@ -1845,6 +1868,9 @@ public class WebActivity extends WebViewExportActivity {
                 : state == ViewerPageState.Outcome.LOADED ? R.string.viewer_page_loaded : R.string.viewer_page_failed);
         if (state == ViewerPageState.Outcome.FAILED) {
             if (displayedPage.failureMessage() != 0) text += "\n" + getString(displayedPage.failureMessage());
+            if ((isNymViewer() || viewerRoute() == ViewerRoute.DIRECT)
+                    && displayedPage.failureMessage() == R.string.web_request_error)
+                text += "\n" + getString(R.string.web_dns_recovery);
             if (displayedPage.httpStatus() != 0) text += "\n" + getString(R.string.viewer_page_http_error, displayedPage.httpStatus());
         }
         if (state == ViewerPageState.Outcome.NOT_LOADED && displayedPage.cancelled())
@@ -2980,6 +3006,8 @@ public class WebActivity extends WebViewExportActivity {
             if (isTorEnabled && (!identity.equals(NativeRouteIdentity.tor(requestedTransport.generation, requestedTransport.endpoint))
                     || !requestedTransport.isCurrent())) throw new IOException("Transport stale");
         } catch (IOException unavailable) {
+            if (viewerRoute() == ViewerRoute.DIRECT && !directVisit.original() && directVisit.resolverHost() == null)
+                displayedRouteProblem = R.string.web_dns_broken;
             if (!retireStaleTorRenderer(owner)) suspendNativeForms();
             nativeFormsFailure = R.string.native_forms_connection_unavailable; updateNativeFormsNotice(); updateTorPanel(); return;
         }

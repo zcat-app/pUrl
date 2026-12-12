@@ -27,7 +27,7 @@ final class DirectTorNetworkDetails {
     private final View warningCard, inspectionCard;
     private final LinearLayout routeChecks;
 
-    DirectTorNetworkDetails(View root, boolean zorro) {
+    DirectTorNetworkDetails(WebActivity activity, View root, boolean zorro) {
         context = root.getContext();
         this.zorro = zorro;
         final LinearLayout panel = root.findViewById(R.id.viewer_network_details);
@@ -45,6 +45,14 @@ final class DirectTorNetworkDetails {
         route = fact(connection.summary(), R.string.nym_viewer_route_label);
         vpn = fact(connection.summary(), R.string.nym_viewer_vpn_label);
         add(connection.body(), routeDescription);
+        if (activity.viewerRoute() == WebActivity.ViewerRoute.DIRECT) {
+            var active = body();
+            active.setText(activity.directDnsDescription());
+            add(connection.body(), active);
+            add(connection.body(), R.string.web_dns_note);
+            add(connection.body(), R.string.web_dns_recovery);
+            add(connection.body(), activity.webDnsAction());
+        }
         add(connection.body(), vpnDetails);
         add(connection.body(), R.string.viewer_vpn_scope);
         add(connection.body(), R.string.viewer_vpn_limits);
@@ -54,7 +62,7 @@ final class DirectTorNetworkDetails {
         routeChecks.setVisibility(GONE);
         add(connection.body(), routeChecks);
 
-        warningCard = addWarning(panel);
+        warningCard = addWarning(activity, panel);
         showWarning(false);
 
         final var leaks = section(panel, R.id.viewer_details_leak_checks, R.string.nym_viewer_leak_checks);
@@ -166,7 +174,7 @@ final class DirectTorNetworkDetails {
                         : (open ? R.drawable.b_ic_chevron_up : R.drawable.b_ic_chevron_down), 0);
     }
 
-    private View addWarning(LinearLayout panel) {
+    private View addWarning(WebActivity activity, LinearLayout panel) {
         final var box = new LinearLayout(context);
         box.setGravity(Gravity.TOP);
         box.setBackgroundResource(zorro ? R.drawable.e_bg_bubble_banner_limit : R.drawable.b_bg_round12);
@@ -183,7 +191,10 @@ final class DirectTorNetworkDetails {
         box.addView(icon, iconSize);
         styleBody(warning);
         warning.setTextColor(ink);
-        box.addView(warning, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+        var detail = column();
+        detail.addView(warning, spacing(0, 0));
+        if (activity.viewerRoute() == WebActivity.ViewerRoute.TOR) add(detail, activity.webDnsAction());
+        box.addView(detail, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         panel.addView(box, spacing(0, 10));
         return box;
     }

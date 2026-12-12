@@ -128,8 +128,14 @@ its own `shouldBeAdded` flag. Parameters default to dropped. `ParseURLUtils` use
 `FastCleanEnum` to identify essential keys (YouTube `v`, search `q`, etc.).
 For duplicate keys it prefers the first nonempty value. On Google
 `/maps/search` and `/maps/search/` it also selects the first literal `api=1`
-and first nonempty `query` only when both exist. Selection marks original rows
-without rewriting their order, spelling or fragment. `FastCleanEnum.forUrl` parses the authority with `URI`,
+and first nonempty `query` only when both exist. YouTube `v` remains opaque
+and must be nonempty. On YouTube `/watch` with a video ID, `/playlist` with
+a playlist ID, and `youtu.be/<id>`, the first valid `list` and `t` can also
+be selected. Playlist and short-path IDs use ASCII letters, digits, hyphens
+and underscores. Times use decimal seconds or ordered h/m/s components.
+These new checks decode values once for validation only. Selection marks
+original rows without rewriting their order, spelling or fragment.
+`FastCleanEnum.forUrl` parses the authority with `URI`,
 normalizes host case and a trailing DNS dot, and matches listed domains or their
 dot-delimited subdomains. Country variants are bundled offline, never inferred
 from a provider label or public suffix. Malformed/partial/non-HTTP input does not

@@ -202,6 +202,26 @@ public final class I2pInitialOpenDeviceTest {
             assertTrue(I2pProcessIdentity.retired(generation.workerIdentity));
             if (identity != null) assertArrayEquals(identity, I2pLifetimeDeviceTest.boundedIdentity(key));
             awaitStartControl(scenario);
+            if (choice == Choice.REPLACE) {
+                // Recreation retained the active preparation, not the Activity's naming
+                // observation. The first Start after Stop only checks the local addresses.
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    assertEquals(-1L, field(a, "checkedRevision"));
+                    assertTrue(a.findViewById(R.id.i2p_visit_start).performClick());
+                    assertNotNull(field(a, "namingCheck"));
+                });
+                await(scenario, a -> {
+                    assertSame(generation, preparation(a));
+                    assertFalse(I2pController.get().hasActivePreparation());
+                    assertNull(field(a, "confirmation"));
+                    assertNull(field(a, "initialOpen"));
+                    assertEquals(-1L, field(a, "initialOpenAcceptedAt"));
+                    assertFalse(a.findViewById(R.id.i2p_visit_load).isEnabled());
+                    empty(a);
+                    return field(a, "namingCheck") == null && canStart(a)
+                            && AndroidI2pNamingSession.get(a).stillObserved((long) field(a, "checkedRevision"));
+                }, 5000, "Local address check completed without starting or opening");
+            }
             BoundedActivityAction.onActivity(scenario, a -> assertTrue(a.findViewById(R.id.i2p_visit_start).performClick()));
             awaitConfirmation(scenario);
             BoundedActivityAction.onActivity(scenario, a -> {

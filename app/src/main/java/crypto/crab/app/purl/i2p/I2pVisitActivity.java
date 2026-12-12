@@ -124,6 +124,7 @@ public final class I2pVisitActivity extends WebActivity {
                         default -> R.string.i2p_visit_naming_unavailable;
                     });
                 }
+                case FIRST_USE_BLOCKED -> finishCheck(R.string.i2p_first_use_blocked);
                 case STALE, UNCERTAIN -> finishCheck(R.string.i2p_addresses_refresh);
                 default -> finishCheck(R.string.i2p_visit_naming_unavailable);
             }

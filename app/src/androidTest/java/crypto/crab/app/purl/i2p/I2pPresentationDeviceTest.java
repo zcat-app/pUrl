@@ -127,6 +127,21 @@ public final class I2pPresentationDeviceTest {
             Files.createDirectory(routerRoot);
             try {
                 assertFullAddressPreflight(app, false);
+                try (ActivityScenario<I2pNamesActivity> manual = ActivityScenario.launch(
+                        new Intent(app, I2pNamesActivity.class));
+                     var finish = BoundedActivityAction.finishBeforeClose(manual)) {
+                    await(() -> {
+                        final var blocked = new java.util.concurrent.atomic.AtomicBoolean();
+                        BoundedActivityAction.onActivity(manual, a -> {
+                            final TextView status = a.findViewById(R.id.i2p_names_status);
+                            blocked.set(status.isShown() && a.getString(R.string.i2p_first_use_blocked).contentEquals(status.getText())
+                                    && !a.findViewById(R.id.i2p_names_add_entry).isEnabled()
+                                    && !a.findViewById(R.id.i2p_names_setup_empty).isShown());
+                        });
+                        return blocked.get();
+                    }, "Surviving router blocks manual setup and Add before confirmation");
+                }
+                await(session::isUnused, "Manual refusal releases the writer");
                 assertTrue(Files.notExists(record, LinkOption.NOFOLLOW_LINKS));
                 assertArrayEquals(new byte[0], Files.readAllBytes(marker));
             } finally { Files.delete(routerRoot); }
@@ -190,7 +205,7 @@ public final class I2pPresentationDeviceTest {
                 assertNull(I2pBrowsingDeviceTest.field(a, "confirmation"));
             });
             scenario.recreate();
-            I2pBrowsingDeviceTest.awaitStart(scenario);
+            I2pBrowsingDeviceTest.awaitAction(scenario, R.string.i2p_names_refresh);
             BoundedActivityAction.onActivity(scenario, a -> {
                 assertEquals(a.getString(R.string.i2p_names_refresh),
                         a.<TextView>findViewById(R.id.i2p_visit_start).getText().toString());
@@ -206,7 +221,7 @@ public final class I2pPresentationDeviceTest {
                 assertNull(I2pBrowsingDeviceTest.preparation(a));
                 assertTrue(a.findViewById(R.id.i2p_visit_start).performClick());
             });
-            I2pBrowsingDeviceTest.awaitStart(scenario);
+            I2pBrowsingDeviceTest.awaitAction(scenario, R.string.i2p_names_title);
             BoundedActivityAction.onActivity(scenario, a -> {
                 assertEquals(a.getString(R.string.i2p_names_title),
                         a.<TextView>findViewById(R.id.i2p_visit_start).getText().toString());
@@ -220,7 +235,7 @@ public final class I2pPresentationDeviceTest {
         final var intent = new Intent(app, I2pVisitActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, url);
         try (ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(intent);
              var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
-            I2pBrowsingDeviceTest.awaitStart(scenario);
+            I2pBrowsingDeviceTest.awaitAction(scenario, freshOrPresent ? R.string.i2p_visit_start : R.string.i2p_names_refresh);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertTrue(AndroidI2pNamingSession.get(app).isUnused());
                 assertNull(I2pBrowsingDeviceTest.field(activity, "confirmation"));
@@ -230,7 +245,7 @@ public final class I2pPresentationDeviceTest {
                 final TextView start = activity.findViewById(R.id.i2p_visit_start);
                 if (!freshOrPresent) {
                     assertEquals(activity.getString(R.string.i2p_names_refresh), start.getText().toString());
-                    assertEquals(activity.getString(R.string.i2p_visit_naming_unavailable),
+                    assertEquals(activity.getString(R.string.i2p_first_use_blocked),
                             activity.<TextView>findViewById(R.id.viewer_route_reason).getText().toString());
                     return;
                 }
@@ -251,11 +266,8 @@ public final class I2pPresentationDeviceTest {
         final var intent = new Intent(app, I2pVisitActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, url);
         try (ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(intent);
              var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
-            I2pBrowsingDeviceTest.await(scenario, activity -> {
-                final View start = activity.findViewById(R.id.i2p_visit_start);
-                return start != null && start.isShown() && start.isEnabled()
-                        && activity.findViewById(R.id.activity_web_view) != null;
-            }, 15000, "Focused I2P preparation screen and renderer offer explicit Start");
+            I2pBrowsingDeviceTest.awaitAction(scenario, status == I2pNamingStore.Status.CORRUPT
+                    ? R.string.i2p_names_refresh : R.string.i2p_address_add);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertNull(app.getSystemService(ConnectivityManager.class).getActiveNetwork());
                 assertEquals(token, parent.networkFor(parent.snapshot()));

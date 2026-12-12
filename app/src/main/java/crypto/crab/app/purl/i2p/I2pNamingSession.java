@@ -14,11 +14,11 @@ import java.util.concurrent.Executor;
 public final class I2pNamingSession {
     public enum Action { ADD, REPLACE, DELETE, INITIALIZE_EMPTY, CLEAR_ALL }
     public enum Phase { READING, READY, PREPARING, CONFIRMING, COMMITTING, COMMITTED,
-        INVALID, STALE, UNCERTAIN, UNAVAILABLE, CLOSE_FAILED, ROUTE_BLOCKED, CLOSED }
+        INVALID, STALE, UNCERTAIN, FIRST_USE_BLOCKED, UNAVAILABLE, CLOSE_FAILED, ROUTE_BLOCKED, CLOSED }
     public enum InvalidReason { NONE, MAPPING, UNCHANGED }
     interface Factory {
         I2pNamingStore open() throws IOException;
-        default void requireFirstUse() throws IOException { }
+        default boolean firstUseAllowed() { return true; }
     }
     static final class OwnerCloseFailure extends IOException {
         OwnerCloseFailure(Throwable cause) { super("Naming owner retirement unavailable", cause); }
@@ -90,6 +90,7 @@ public final class I2pNamingSession {
             synchronized (I2pNamingSession.this) {
                 if (authority != null && !Arrays.equals(authorityBytes, observed)) invalidateAuthority();
             }
+            if (editor.blockedFirstUse()) return;
             editor.set(Phase.READY, editor.state.status, editor.state.snapshot, null);
         });
         changed();
@@ -165,6 +166,14 @@ public final class I2pNamingSession {
         private void set(Phase phase, I2pNamingStore.Status status, I2pNamingCodec.Snapshot snapshot, Confirmation confirmation) {
             view = new View(phase, status, snapshot, confirmation); changed();
         }
+        // A missing list alone cannot establish first use. Check before offering a
+        // change and again with the same writer immediately before generation one.
+        private boolean blockedFirstUse() {
+            if (state.status != I2pNamingStore.Status.NEVER_INITIALIZED || factory.firstUseAllowed()) return false;
+            synchronized (I2pNamingSession.this) { closeRequested = true; }
+            set(Phase.FIRST_USE_BLOCKED, I2pNamingStore.Status.UNAVAILABLE, null, null);
+            return true;
+        }
         public boolean preview(Action action, String selectedName, String name, String destination, String provenance) {
             synchronized (I2pNamingSession.this) {
                 if (active != this || job || closeRequested || accepted
@@ -239,7 +248,7 @@ public final class I2pNamingSession {
             changed();
             submit(() -> {
                 if (!blocked) {
-                    if (state.status == I2pNamingStore.Status.NEVER_INITIALIZED) factory.requireFirstUse();
+                    if (blockedFirstUse()) return;
                     final var result = store.commitAccepted(confirmation.candidate);
                     state = result.state;
                     set(result.status == I2pNamingStore.CommitStatus.COMMITTED ? Phase.COMMITTED
@@ -327,7 +336,8 @@ public final class I2pNamingSession {
                     authority = writerBlocked ? null : fresh; authorityBytes = writerBlocked ? null : bytes;
                 }
                 if (active == this) active = null;
-                if (!accepted && view.phase != Phase.CLOSE_FAILED && view.phase != Phase.UNAVAILABLE)
+                if (!accepted && view.phase != Phase.CLOSE_FAILED && view.phase != Phase.UNAVAILABLE
+                        && view.phase != Phase.FIRST_USE_BLOCKED)
                     view = new View(Phase.CLOSED, view.status, view.snapshot, null);
             }
         }

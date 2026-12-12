@@ -114,7 +114,7 @@ public final class P069VisitDeviceTest {
     }
 
     private void awaitUnstartedPreparation(ActivityScenario<I2pVisitActivity> viewer) {
-        I2pBrowsingDeviceTest.awaitStart(viewer);
+        I2pBrowsingDeviceTest.awaitAction(viewer, R.string.i2p_address_add);
         BoundedActivityAction.onActivity(viewer, a -> {
             assertFalse(a.findViewById(R.id.i2p_visit_load).isEnabled());
             assertNull(I2pBrowsingDeviceTest.preparation(a));

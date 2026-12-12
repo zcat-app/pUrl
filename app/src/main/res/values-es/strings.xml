@@ -663,7 +663,7 @@
     <string name="i2p_visit_stopped">La detención o cancelación explícita cerró la admisión. El estado de la ruta indica si la terminación está confirmada.</string>
     <string name="i2p_visit_connection_failed">Conexión fallida. No se repetirá ninguna página ni formulario; verifique la terminación antes de otro inicio.</string>
     <string name="i2p_visit_elapsed">Intento: %1$d segundos transcurridos; límite aplicable: quedan %2$d segundos.</string>
-    <string name="i2p_visit_still_connecting">Conectando a I2P… La primera conexión puede tardar unos minutos.</string>
+    <string name="i2p_visit_still_connecting">I2P sigue conectando. Puede cancelar en cualquier momento.</string>
     <string name="i2p_visit_load_required">La conexión está tardando más. Seguiremos intentándolo; cuando esté lista, elija Cargar para abrir la página. La visita inicial ya no está en cola.</string>
     <string name="i2p_visit_five_minutes">La sesión I2P caduca en menos de cinco minutos.</string>
     <string name="i2p_visit_one_minute">La sesión I2P caduca en menos de un minuto.</string>

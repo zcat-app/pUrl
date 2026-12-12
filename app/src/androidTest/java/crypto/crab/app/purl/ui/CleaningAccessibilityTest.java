@@ -318,7 +318,8 @@ public class CleaningAccessibilityTest {
         } finally { instrumentation.removeMonitor(monitor); }
     }
 
-    @Test public void fixedI2pOpensExactCleanedAddressAndStartStillRequiresConsent() {
+    @Test public void fixedI2pOpensExactCleanedAddressAndStartStillRequiresConsent() throws Exception {
+        crypto.crab.app.purl.i2p.I2pBrowsingDeviceTest.requireUnmapped("synthetic.i2p");
         checkI2pCleaning("synthetic.i2p");
         checkI2pCleaning("a".repeat(52) + ".b32.i2p");
     }
@@ -359,13 +360,14 @@ public class CleaningAccessibilityTest {
                                     || child.findViewById(R.id.i2p_visit_load) == null) return false;
                             assertEquals(cleaned, child.getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW));
                             assertI2pIdle(child);
-                            if (host.equals("synthetic.i2p") && ((TextView) start).getText().toString()
-                                    .equals(child.getString(R.string.i2p_address_add))) {
+                            if (host.equals("synthetic.i2p")) {
+                                assertEquals(child.getString(R.string.i2p_address_add), ((TextView) start).getText().toString());
                                 assertNull(i2pConfirmation(child));
                                 assertEquals(child.getString(R.string.i2p_address_missing),
                                         child.<TextView>findViewById(R.id.viewer_route_reason).getText().toString());
                                 return true;
                             }
+                            assertEquals(child.getString(R.string.i2p_visit_start), ((TextView) start).getText().toString());
                             assertTrue(start.performClick());
                             final var dialog = i2pConfirmation(child);
                             assertNotNull("Start opens an explicit confirmation", dialog);

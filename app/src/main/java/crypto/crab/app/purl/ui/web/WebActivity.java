@@ -1787,6 +1787,14 @@ public class WebActivity extends WebViewExportActivity {
                 load.setEnabled(resumed);
             }
         }
+        // The wait indicator may disappear before the error document finishes. Recheck
+        // both observations on finish, response and resume, always on the same renderer.
+        if (usesPageWait() && resumed && afterTorBlank == null && currentRenderer(renderer)
+                && renderer.page == displayedPage && renderer.view.getVisibility() != VISIBLE
+                && displayedPage.hasFinishedDocument()) {
+            renderer.view.setVisibility(VISIBLE);
+            if (!isI2pViewer()) findViewById(R.id.tor_javascript_panel).setVisibility(VISIBLE);
+        }
         syncScene();
         final boolean loading = state == ViewerPageState.Outcome.LOADING;
 
@@ -2354,12 +2362,9 @@ public class WebActivity extends WebViewExportActivity {
                                     then.run();
                                     return;
                                 }
-                                if (loadingView.getVisibility() != GONE) {
+                                if (!usesPageWait() && loadingView.getVisibility() != GONE) {
                                     loadingView.setVisibility(GONE);
                                     webView.setVisibility(VISIBLE);
-                                    if (isTorEnabled && !isImport && !isI2pViewer()) {
-                                        findViewById(R.id.tor_javascript_panel).setVisibility(VISIBLE);
-                                    }
                                     syncScene();
                                 }
                                 if (!isImport && !"about:blank".equals(url)) {

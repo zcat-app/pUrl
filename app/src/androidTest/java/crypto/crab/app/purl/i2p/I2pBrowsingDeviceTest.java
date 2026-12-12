@@ -330,13 +330,31 @@ public final class I2pBrowsingDeviceTest {
     }
 
     public static void awaitStart(ActivityScenario<I2pVisitActivity> scenario) {
-        await(scenario, activity -> canStart(activity) && activity.findViewById(R.id.activity_web_view) != null,
-                15000, "Focused I2P preparation screen and renderer offer explicit Start");
+        awaitAction(scenario, R.string.i2p_visit_start);
+    }
+
+    public static void awaitAction(ActivityScenario<I2pVisitActivity> scenario, int label) {
+        await(scenario, activity -> offers(activity, label) && activity.findViewById(R.id.activity_web_view) != null,
+                15000, "Expected I2P action " + InstrumentationRegistry.getInstrumentation().getTargetContext().getString(label));
     }
 
     public static boolean canStart(I2pVisitActivity activity) {
-        final View start = activity.findViewById(R.id.i2p_visit_start);
-        return start != null && start.isShown() && start.isEnabled();
+        return offers(activity, R.string.i2p_visit_start);
+    }
+
+    public static boolean offers(I2pVisitActivity activity, int label) {
+        final TextView start = activity.findViewById(R.id.i2p_visit_start);
+        return start != null && start.isShown() && start.isEnabled() && activity.getString(label).contentEquals(start.getText());
+    }
+
+    /** Establish the fixture precondition without deleting or overwriting an accepted mapping. */
+    public static void requireUnmapped(String host) throws java.io.IOException {
+        try (var store = AndroidI2pNamingFiles.open(InstrumentationRegistry.getInstrumentation().getTargetContext())) {
+            final var state = store.refresh();
+            assertTrue(state.status == I2pNamingStore.Status.NEVER_INITIALIZED
+                    || state.status == I2pNamingStore.Status.PRESENT
+                    && state.snapshot.entries.stream().noneMatch(entry -> host.equals(entry.name)));
+        }
     }
 
     static void awaitStartControl(ActivityScenario<I2pVisitActivity> scenario) {
@@ -348,8 +366,8 @@ public final class I2pBrowsingDeviceTest {
         final var previous = new AtomicReference<I2pController.Preparation>();
         BoundedActivityAction.onActivity(scenario, activity -> {
             previous.set(preparation(activity));
-            assertTrue("Explicit Start reachable", activity.findViewById(R.id.i2p_visit_start).isEnabled());
-            activity.findViewById(R.id.i2p_visit_start).performClick();
+            assertTrue("Explicit Start reachable", canStart(activity));
+            assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
             final var dialog = (AlertDialog) field(activity, "confirmation"); assertNotNull(dialog);
             ((CheckBox) dialog.findViewById(R.id.i2p_first_identity_consent)).setChecked(firstIdentity);
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();

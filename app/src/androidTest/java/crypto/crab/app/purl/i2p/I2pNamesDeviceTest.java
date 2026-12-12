@@ -144,6 +144,7 @@ public final class I2pNamesDeviceTest {
             if (child != null) { final var owned = child; onMain(owned::finish); }
         }
         await(() -> !session.isBusy(), "Unaccepted Settings child closed its file owner");
+        assertSame(awaitResumed(SettingsActivity.class), read(parent, a -> a));
         BoundedActivityAction.finishBeforeClose(parent).close(); parent.close(); scenarios.remove(parent);
         for (final var locale : new String[]{"en", "cs", "es", "ru"}) {
             assertTrue(SharedPreferencesUtils.setAppLanguage(context, locale));
@@ -177,7 +178,7 @@ public final class I2pNamesDeviceTest {
                             && !page.isLayoutRequested();
                 }), "The separate review closes the keyboard and lays out its controls");
                 swipeActionIntoView(screen, R.id.i2p_names_confirm);
-                onView(withId(R.id.i2p_names_confirm)).perform(observePhysicalTarget(), click());
+                onView(withId(R.id.i2p_names_confirm)).perform(settledReviewTarget(), observePhysicalTarget(), click());
                 committed(screen);
                 assertTrue(stored().entries.stream().anyMatch(e -> e.name.equals("locale-" + locale + ".i2p")));
               } catch (Exception | AssertionError failure) {
@@ -188,6 +189,104 @@ public final class I2pNamesDeviceTest {
             } finally { BoundedActivityAction.onActivity(screen, a -> keyboard.close()); }
             BoundedActivityAction.finishBeforeClose(screen).close(); screen.close(); scenarios.remove(screen);
             await(() -> !session.isBusy(), "Locale editor closes");
+        }
+    }
+
+    @Test public void existingOverviewAcceptsOnlyPrefilledHostAndReturnsToFreshOneUseStart() throws Exception {
+        assertNull("Offline guest only", context.getSystemService(ConnectivityManager.class).getActiveNetwork());
+        final var preferences = SharedPreferencesUtils.getSharedPreferences(context);
+        final boolean hadScriptsPreference = preferences.contains("APP_USE_JS");
+        final boolean previousScripts = SharedPreferencesUtils.isAppUseJavascript(context);
+        final var parent = launch(SettingsActivity.class);
+        final Activity settings = read(parent, a -> a);
+        final int task = settings.getTaskId();
+        final String host = "prefill.i2p", address = "https://" + host + "/a?q=%2f#part";
+        final String destination = target(2), source = "Checked synthetic source";
+        try {
+            assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, false));
+            onView(withId(R.id.i2p_names_open)).perform(scrollTo(), click());
+            final var original = awaitResumed(I2pNamesActivity.class);
+            await(() -> onUi(() -> readyForChange(original)), "Original overview ready");
+            onMain(() -> original.startActivity(new Intent(original, I2pVisitActivity.class)
+                    .putExtra(crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW, address)));
+            final var viewer = awaitResumed(I2pVisitActivity.class);
+            await(() -> onUi(() -> I2pBrowsingDeviceTest.offers(viewer, R.string.i2p_address_add)), "Unmapped Add");
+            onMain(() -> {
+                assertViewerUndispatched(viewer, address);
+                assertTrue(viewer.findViewById(R.id.i2p_visit_start).performClick());
+            });
+            assertSame(original, awaitResumed(I2pNamesActivity.class));
+            await(() -> onUi(() -> {
+                final TextView name = original.findViewById(R.id.i2p_names_name);
+                return name.isShown() && host.contentEquals(name.getText());
+            }), "Reordered editor receives exact host");
+            onMain(() -> {
+                final EditText full = original.findViewById(R.id.i2p_names_destination);
+                final EditText provenance = original.findViewById(R.id.i2p_names_provenance);
+                assertEquals("", full.getText().toString());
+                assertEquals("", provenance.getText().toString());
+                full.setText(destination);
+                provenance.setText(source);
+            });
+            physical(R.id.i2p_names_add);
+            await(() -> onUi(() -> original.findViewById(R.id.i2p_names_confirm).isShown()), "Review before acceptance");
+            for (int n = 0; n < 12 && onUi(() -> !original.findViewById(R.id.i2p_names_confirm).isEnabled()); n++)
+                onView(withId(R.id.i2p_names_scroll)).perform(swipeUp());
+            assertFalse(current.exists());
+            physical(R.id.i2p_names_confirm);
+            await(() -> onUi(() -> readyForChange(original) && visibleStatus(original, R.string.i2p_names_saved)), "Committed Add");
+            final var saved = stored();
+            assertEquals(1, saved.generation);
+            assertEquals(1, saved.entries.size());
+            assertEquals(host, saved.entries.get(0).name);
+            assertEquals(destination, saved.entries.get(0).destination);
+            assertEquals(source, saved.entries.get(0).provenance);
+            pressBack();
+            assertSame(viewer, awaitResumed(I2pVisitActivity.class));
+            await(() -> onUi(() -> I2pBrowsingDeviceTest.canStart(viewer)), "Writer released and exact mapping read");
+            onMain(() -> {
+                assertTrue(session.isUnused());
+                assertViewerUndispatched(viewer, address);
+                assertNull(I2pBrowsingDeviceTest.field(viewer, "confirmation"));
+                assertEquals(I2pController.StartRefusal.NETWORK, I2pController.get().startRefusal(viewer));
+                assertTrue(viewer.findViewById(R.id.i2p_visit_start).performClick());
+                final var dialog = (androidx.appcompat.app.AlertDialog) I2pBrowsingDeviceTest.field(viewer, "confirmation");
+                assertNotNull(dialog);
+                assertFalse(((android.widget.CheckBox) dialog.findViewById(R.id.i2p_first_identity_consent)).isChecked());
+                assertTrue(dialog.findViewById(R.id.viewer_connect_and_open).performClick());
+            });
+            await(() -> onUi(() -> I2pBrowsingDeviceTest.field(viewer, "confirmation") == null
+                    && viewer.getString(R.string.i2p_visit_network_required).contentEquals(
+                    viewer.<TextView>findViewById(R.id.viewer_route_reason).getText())), "Offline refusal consumes the offer");
+            onMain(() -> {
+                assertViewerUndispatched(viewer, address);
+                assertTrue(I2pBrowsingDeviceTest.canStart(viewer));
+                assertTrue(viewer.findViewById(R.id.i2p_visit_start).performClick());
+                final var retry = (androidx.appcompat.app.AlertDialog) I2pBrowsingDeviceTest.field(viewer, "confirmation");
+                assertNotNull(retry);
+                assertNull(retry.findViewById(R.id.viewer_connect_and_open));
+                retry.dismiss();
+            });
+            assertNoPreparationProcess();
+            // The viewer is the last child. Do not finish the Settings scenario while
+            // ActivityScenario still sees the transient RESTARTED callback.
+            await(() -> onUi(() -> viewer.hasWindowFocus()
+                    && I2pBrowsingDeviceTest.field(viewer, "confirmation") == null), "Retry dialog dismissed");
+            pressBack();
+            assertSame(settings, awaitResumed(SettingsActivity.class));
+        } finally {
+            onMain(() -> {
+                final var monitor = ActivityLifecycleMonitorRegistry.getInstance();
+                for (final var stage : new Stage[]{Stage.RESUMED, Stage.PAUSED, Stage.STARTED, Stage.STOPPED})
+                    for (final Activity activity : monitor.getActivitiesInStage(stage))
+                        if (activity.getTaskId() == task && (activity instanceof I2pNamesActivity
+                                || activity instanceof I2pVisitActivity)) activity.finish();
+            });
+            assertTrue(hadScriptsPreference ? SharedPreferencesUtils.setAppUseJavascript(context, previousScripts)
+                    : preferences.edit().remove("APP_USE_JS").commit());
+            await(() -> onUi(() -> settings.hasWindowFocus()
+                    && ActivityLifecycleMonitorRegistry.getInstance().getLifecycleStageOf(settings) == Stage.RESUMED),
+                    "Exact Settings parent resumed before scenario cleanup");
         }
     }
 
@@ -866,6 +965,36 @@ public final class I2pNamesDeviceTest {
             }
         };
     }
+    /** Visibility during a swipe does not mean a ScrollView will deliver the
+     * next touch to its child. Wait for the final position, then tap only once. */
+    private static ViewAction settledReviewTarget() {
+        return new ViewAction() {
+            @Override public Matcher<View> getConstraints() { return any(View.class); }
+            @Override public String getDescription() { return "Wait for a stationary, visible review action"; }
+            @Override public void perform(UiController controller, View view) {
+                final long deadline = SystemClock.elapsedRealtime() + 3000;
+                final View scroll = view.getRootView().findViewById(R.id.i2p_names_scroll);
+                final var previous = new android.graphics.Rect();
+                final var clipped = new android.graphics.Rect();
+                final var frame = new android.graphics.Rect();
+                int previousY = -1, stable = 0;
+                while (SystemClock.elapsedRealtime() < deadline) {
+                    controller.loopMainThreadForAtLeast(60);
+                    view.getWindowVisibleDisplayFrame(frame);
+                    final int y = scroll.getScrollY();
+                    final boolean visible = view.hasWindowFocus() && view.isShown() && view.isEnabled()
+                            && !scroll.isLayoutRequested() && !view.isLayoutRequested()
+                            && view.getGlobalVisibleRect(clipped) && frame.contains(clipped)
+                            && androidx.test.espresso.matcher.ViewMatchers.isDisplayingAtLeast(90).matches(view);
+                    stable = visible && y == previousY && clipped.equals(previous) ? stable + 1 : 0;
+                    previous.set(clipped);
+                    previousY = y;
+                    if (stable >= 5) return;
+                }
+                fail("Review action did not settle in the visible frame");
+            }
+        };
+    }
     private static ViewAction observePhysicalTarget() {
         return new ViewAction() {
             @Override public Matcher<View> getConstraints(){return any(View.class);}
@@ -1229,7 +1358,7 @@ public final class I2pNamesDeviceTest {
         private final android.app.UiAutomation automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         private final int originalFlags, selectedFlags;
         private final long deadline = SystemClock.elapsedRealtime() + 5000;
-        private int readinessEvents, readinessSamples;
+        private int readinessEvents, readinessSamples, missingDismissSamples;
         private int lastObservedFlags = Integer.MIN_VALUE, lastObservedWindows = Integer.MIN_VALUE;
         private boolean pendingUnknownSystemRoot;
         private int lastUnknownSystemWindow = -1, unknownRootEvents;
@@ -1320,11 +1449,21 @@ public final class I2pNamesDeviceTest {
                             }
                             assertEquals("Clipboard root has actual system type", android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM, window.getType());
                             assertEquals("Unique actual clipboard root", 1, ++overlays);
-                            assertEquals("Real clipboard dismiss node", 1, dismiss.size());
                             for (final var node : owned) {
                                 assertEquals("Exact clipboard node package", "com.android.systemui", String.valueOf(node.getPackageName()));
                                 assertEquals("Node belongs to exact observed window", window.getId(), node.getWindowId());
                             }
+                            // System UI can publish the preview before the dismiss node, or
+                            // retain it during dismissal. This still counts as a present overlay:
+                            // a clean baseline fails, and dismissAndAdmit must observe again
+                            // under its original deadline. Never click the preview itself.
+                            if (dismiss.isEmpty()) {
+                                if (missingDismissSamples++ == 0)
+                                    android.util.Log.i("NamesClipboardAdmission", "clipboard present without dismiss node window="
+                                            + window.getId() + " remaining_ms=" + (deadline - SystemClock.elapsedRealtime()));
+                                continue;
+                            }
+                            assertEquals("Real clipboard dismiss node", 1, dismiss.size());
                             final var button = dismiss.get(0); final var bounds = new android.graphics.Rect(); button.getBoundsInScreen(bounds);
                             if (mayDismiss && button.isVisibleToUser()) {
                                 assertTrue(button.isEnabled() && button.isClickable()); assertFalse(bounds.isEmpty());
@@ -1374,7 +1513,8 @@ public final class I2pNamesDeviceTest {
                 }
                 Thread.sleep(20); // Existing bounded polling cadence, no fixed settling delay.
             }
-            fail("Actual rooted clipboard dismissal/admission within five seconds; observed="+observed+" dispatched="+dispatched);
+            fail("Actual rooted clipboard dismissal/admission within five seconds; observed="+observed+" dispatched="+dispatched
+                    +" missingDismissSamples="+missingDismissSamples);
         }
         @Override public void close() {
             final var info = automation.getServiceInfo(); assertNotNull(info); assertEquals("Owned observation flags unchanged", selectedFlags, info.flags);

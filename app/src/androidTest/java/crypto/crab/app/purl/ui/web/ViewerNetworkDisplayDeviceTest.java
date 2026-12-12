@@ -1146,15 +1146,110 @@ public class ViewerNetworkDisplayDeviceTest {
         }
     }
 
+    public static final String ERROR_PAGE = "<!doctype html><title>Owned503</title><link rel='icon' href='data:,'>"
+            + "<meta name='viewport' content='width=device-width'>"
+            + "<body style='margin:0;color:white;background:#cd1588'>"
+            + "<div style='background:#0ac09b;height:25vh'></div><h1>Owned 503 response</h1>";
+
+    // Draw only the visible WebView clip in memory, without changing screen protection.
+    public static boolean showsErrorBody(WebView view) {
+        final var clip = new Rect();
+        if (view == null || !view.isShown() || !view.getLocalVisibleRect(clip) || clip.isEmpty()
+                || view.getProgress() != 100 || !"Owned503".equals(view.getTitle())) return false;
+        final var bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
+        try {
+            final var canvas = new Canvas(bitmap);
+            canvas.scale(64f / clip.width(), 64f / clip.height());
+            canvas.translate(-clip.left, -clip.top);
+            view.draw(canvas);
+            int teal = 0, pink = 0;
+            for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) {
+                final int color = bitmap.getPixel(x, y);
+                if (color == 0xff0ac09b) teal++;
+                if (color == 0xffcd1588) pink++;
+            }
+            return teal > 100 && pink > 100;
+        } finally { bitmap.recycle(); }
+    }
+
+    private void awaitFirstError(ActivityScenario<WebActivity> scenario, boolean withTor) {
+        await(scenario, a -> text(a, R.id.viewer_page_summary).contains(a.getString(R.string.viewer_page_http_error, 503))
+                && showsErrorBody(a.findViewById(R.id.activity_web_view)), "Visible first 503 body with both fixture colours");
+        BoundedActivityAction.onActivity(scenario, a -> {
+            assertEquals(statusLabel(a, withTor ? R.string.viewer_tor_ready : R.string.viewer_route_direct),
+                    text(a, R.id.viewer_route_summary));
+            final View load = a.findViewById(R.id.tor_load_page);
+            assertTrue("A healthy route keeps explicit Load reachable", load.isShown() && load.isEnabled());
+            assertFalse(a.findViewById(R.id.activity_web_view_loading).isShown());
+            assertTrue(text(a, R.id.viewer_page_summary).startsWith(statusLabel(a, R.string.viewer_page_failed)));
+        });
+        assertFixtureGets(1);
+    }
+
+    private void assertFixtureGets(int count) {
+        assertEquals(requestReceipts.toString(), count, requests.get());
+        assertEquals(count, observedRequests.size());
+        for (final var request : observedRequests) {
+            assertEquals("GET", request.method());
+            assertEquals(URL, request.url().toString());
+        }
+    }
+
+    @Test public void firstDirectErrorRequiresExplicitLoadToRecover() throws Exception {
+        firstErrorRecovery(false);
+    }
+
+    @Test public void firstTorErrorRequiresExplicitLoadToRecover() throws Exception {
+        firstErrorRecovery(true);
+    }
+
+    private void firstErrorRecovery(boolean withTor) throws Exception {
+        responseCode = 503;
+        responsePage = ERROR_PAGE;
+        try (final var scenario = launch(withTor); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitFirstError(scenario, withTor);
+            responseCode = 200;
+            responsePage = DEFAULT_PAGE;
+            click(scenario, R.id.tor_load_page);
+            await(scenario, a -> text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded))
+                    && "network-display".equals(a.<WebView>findViewById(R.id.activity_web_view).getTitle()),
+                    "Only explicit Load replaces the error document");
+            assertFixtureGets(2);
+        }
+    }
+
+    @Test public void cancelledFirstTorRequestCannotRevealLateDocument() throws Exception {
+        final var gate = new PageGate();
+        pageGate = gate;
+        responseCode = 503;
+        responsePage = ERROR_PAGE;
+        try (final var scenario = launch(true); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            await(scenario, a -> gate.entered.getCount() == 0 && a.findViewById(R.id.viewer_cancel_loading).isShown(),
+                    "First Tor GET held before response");
+            click(scenario, R.id.viewer_cancel_loading);
+            releasePageGate();
+            BoundedActivityAction.onActivity(scenario, a -> {
+                final WebView view = a.findViewById(R.id.activity_web_view);
+                assertFalse(view.isShown());
+                view.getWebViewClient().onPageFinished(view, URL);
+                assertFalse("Late finish after cancellation", view.isShown());
+                assertTrue(text(a, R.id.viewer_page_summary).contains(a.getString(R.string.viewer_page_stopped)));
+                assertTrue(a.findViewById(R.id.tor_load_page).isEnabled());
+            });
+            assertFixtureGets(1);
+        } finally { releasePageGate(); }
+    }
+
     @Test public void httpFailureKeepsHealthyTorReadyThroughFinishAndRecreationDoesNotReplay() throws Exception {
         responseCode = 503;
+        responsePage = ERROR_PAGE;
         try (final var scenario = launch(true); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
-            await(scenario, a -> text(a, R.id.viewer_page_summary).contains(a.getString(R.string.viewer_page_http_error, 503)), "Owned main HTTP failure");
-            await(scenario, a -> ((WebView) a.findViewById(R.id.activity_web_view)).getProgress() == 100, "Provider finish of error page");
+            awaitFirstError(scenario, true);
+            final var retired = new AtomicReference<WebView>();
+            final var callback = new AtomicReference<android.webkit.WebViewClient>();
             BoundedActivityAction.onActivity(scenario, a -> {
-                assertEquals(statusLabel(a, R.string.viewer_tor_ready), text(a, R.id.viewer_route_summary));
-                assertTrue("A healthy Tor route keeps explicit Load reachable", a.findViewById(R.id.tor_load_page).isShown());
-                assertTrue(text(a, R.id.viewer_page_summary).startsWith(statusLabel(a, R.string.viewer_page_failed)));
+                retired.set(a.findViewById(R.id.activity_web_view));
+                callback.set(retired.get().getWebViewClient());
             });
             assertEquals(1, requests.get()); scenario.recreate();
             await(scenario, a -> a.findViewById(R.id.tor_load_page).isShown()
@@ -1181,7 +1276,13 @@ public class ViewerNetworkDisplayDeviceTest {
                     && a.findViewById(R.id.tor_load_page).isEnabled(), "Recreated/retried empty viewer requires explicit Load");
             BoundedActivityAction.onActivity(scenario, a ->
                     assertEquals(statusLabel(a, R.string.viewer_tor_ready), text(a, R.id.viewer_route_summary)));
-            assertEquals(1, requests.get());
+            BoundedActivityAction.onActivity(scenario, a -> {
+                final WebView current = a.findViewById(R.id.activity_web_view);
+                assertNotSame(retired.get(), current);
+                callback.get().onPageFinished(retired.get(), URL);
+                assertFalse("Retired finish cannot reveal the replacement viewer", current.isShown());
+            });
+            assertFixtureGets(1);
         }
     }
 

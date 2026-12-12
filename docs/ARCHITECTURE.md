@@ -897,7 +897,10 @@ empty list at `generation + 1` for non-empty `PRESENT` storage and respects
 for positively uninitialized storage. Visit checks local storage before offering
 Start. Only a fresh explicit visit to a supported full b32 address may automatically
 commit empty generation 1 through the same editor. A surviving or ambiguous router
-namespace rules out automatic first use. Manual setup requires exact acceptance.
+namespace with no list blocks both automatic and manual first use, including
+the first Add. The worker checks before offering setup and again before committing.
+Both screens explain the missing list and possible router data. Refresh only
+rechecks storage and never resets it. Manual setup requires exact acceptance.
 Visit waits up to three seconds for writer release and never retries a write.
 Refresh only reads. Setup grants no identity, trust, Start or Load permission.
 The non-exported editor can receive the exact readable host as an untrusted Add

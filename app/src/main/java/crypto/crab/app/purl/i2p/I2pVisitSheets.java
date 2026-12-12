@@ -178,6 +178,7 @@ final class I2pVisitSheets {
         final boolean manual = reason == R.string.i2p_visit_naming_setup_required;
         final boolean refresh = reason == R.string.i2p_addresses_busy || reason == R.string.i2p_addresses_refresh
                 || reason == R.string.i2p_visit_naming_unavailable || reason == R.string.i2p_names_corrupt
+                || reason == R.string.i2p_first_use_blocked
                 || reason == R.string.i2p_names_ambiguous || reason == R.string.i2p_names_close_failed;
         final MaterialButton start = host.findViewById(R.id.i2p_visit_start);
         setText(start, host.getText(add ? R.string.i2p_address_add : manual ? R.string.i2p_names_title

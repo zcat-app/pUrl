@@ -60,6 +60,7 @@ public final class I2pNamesActivity extends AppearanceActivity {
 
     @Override protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
+        setIntent(intent);
         requestAddress(intent);
         render();
     }
@@ -907,6 +908,7 @@ public final class I2pNamesActivity extends AppearanceActivity {
             case UNCERTAIN -> R.string.i2p_names_uncertain;
             case ROUTE_BLOCKED -> R.string.i2p_names_route_blocked;
             case CLOSE_FAILED -> R.string.i2p_names_close_failed;
+            case FIRST_USE_BLOCKED -> R.string.i2p_first_use_blocked;
             case UNAVAILABLE -> R.string.i2p_names_unavailable;
             case CLOSED -> R.string.i2p_names_refresh_needed;
             case READY -> switch (view.status) {

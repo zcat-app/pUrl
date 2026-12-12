@@ -665,7 +665,7 @@ sear
     <string name="i2p_visit_stopped">Явная остановка или отмена закрыла допуск. Статус маршрута показывает, подтверждено ли завершение.</string>
     <string name="i2p_visit_connection_failed">Ошибка подключения. Страница и форма не повторяются; проверьте завершение перед новым запуском.</string>
     <string name="i2p_visit_elapsed">Попытка: прошло %1$d с; до применимого предела осталось %2$d с.</string>
-    <string name="i2p_visit_still_connecting">Подключаемся к I2P… Первое подключение может занять несколько минут.</string>
+    <string name="i2p_visit_still_connecting">I2P всё ещё подключается. Отменить можно в любое время.</string>
     <string name="i2p_visit_load_required">Подключение занимает больше времени. Мы продолжим попытку; когда маршрут будет готов, выберите «Загрузить». Первоначальное посещение больше не ожидает отправки.</string>
     <string name="i2p_visit_five_minutes">Сеанс I2P завершится в течение пяти минут.</string>
     <string name="i2p_visit_one_minute">Сеанс I2P завершится в течение минуты.</string>

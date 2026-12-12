@@ -12,7 +12,7 @@
     <string name="i2p_connection_load">Загрузить</string>
     <string name="i2p_connection_page_waiting">Страница ждёт загрузки</string>
     <string name="i2p_connection_stopping">Остановка I2P</string>
-    <string name="i2p_connection_connecting_guide">Подключение к I2P. Первый запуск может занять от 1 до 3 минут. Загрузка станет доступна, когда маршрут будет готов.</string>
+    <string name="i2p_connection_connecting_guide">Подключение к I2P. Когда маршрут будет готов, вы сможете загрузить страницу.</string>
     <string name="i2p_connection_stopping_guide">Ожидается подтверждение остановки маршрута.</string>
     <string name="i2p_connection_dns_lead">DNS-подсказки страницы могут использовать резолвер Android вне I2P даже при выключенном JavaScript.</string>
     <string name="i2p_connection_stop_label">Остановить I2P</string>

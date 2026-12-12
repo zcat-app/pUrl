@@ -50,19 +50,22 @@ public final class I2pVisitActivityTest {
                 assertArrayEquals(I2pNamingCodec.encode(before.snapshot), I2pNamingCodec.encode(after.snapshot));
         }
     }
-    @Test public void supportedHttpsEntryStillRequiresExplicitStartAndLoad() {
+    @Test public void supportedHttpsEntryStillRequiresExplicitStartAndLoad() throws Exception {
+        I2pBrowsingDeviceTest.requireUnmapped("https-unmapped.i2p");
         final var before = new AtomicReference<Object>();
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> before.set(active()));
-        for (final var url : new String[]{"https://" + "a".repeat(52) + ".b32.i2p/", "https://accepted.i2p/"}) {
+        for (final var url : new String[]{"https://" + "a".repeat(52) + ".b32.i2p/", "https://https-unmapped.i2p/"}) {
             try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(new Intent(context(), I2pVisitActivity.class)
                     .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, url));
                  final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
-                I2pBrowsingDeviceTest.awaitStart(scenario);
+                final boolean readable = I2pVisitDestination.parse(url).kind == I2pVisitDestination.Kind.READABLE;
+                I2pBrowsingDeviceTest.awaitAction(scenario, readable ? R.string.i2p_address_add : R.string.i2p_visit_start);
                 BoundedActivityAction.onActivity(scenario, activity -> {
                     assertEquals(url, ((TextView) activity.findViewById(R.id.i2p_visit_destination)).getText().toString());
                     assertTrue(I2pBrowsingCapabilities.supportsPort(443));
                     assertEquals(443, I2pVisitDestination.parse(url).port);
-                    assertTrue(activity.findViewById(R.id.i2p_visit_start).isEnabled());
+                    if (readable) assertMissingName(activity);
+                    else assertTrue(I2pBrowsingDeviceTest.canStart(activity));
                     assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
                     assertNull(field(activity, "preparation"));
                     assertSame(before.get(), active());
@@ -310,7 +313,7 @@ public final class I2pVisitActivityTest {
         try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(new Intent(context(), I2pVisitActivity.class)
                 .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, url));
              final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
-            I2pBrowsingDeviceTest.awaitStart(scenario);
+            I2pBrowsingDeviceTest.awaitAction(scenario, R.string.i2p_address_add);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertMissingName(activity);
                 assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
@@ -331,7 +334,7 @@ public final class I2pVisitActivityTest {
                 });
             } finally { BoundedActivityAction.onActivity(scenario, activity -> child.finish()); }
             I2pBrowsingDeviceTest.await(scenario, activity -> child.isDestroyed() && activity.hasWindowFocus()
-                    && I2pBrowsingDeviceTest.canStart(activity), 5000, "Return to the original Visit");
+                    && I2pBrowsingDeviceTest.offers(activity, R.string.i2p_address_add), 5000, "Return to the original Visit");
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertMissingName(activity);
                 assertTrue((Boolean) field(activity, "mayOfferInitialOpen"));
@@ -346,7 +349,7 @@ public final class I2pVisitActivityTest {
         try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(new Intent(context(), I2pVisitActivity.class)
                 .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, url));
              final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
-            I2pBrowsingDeviceTest.awaitStart(scenario);
+            I2pBrowsingDeviceTest.awaitAction(scenario, R.string.i2p_address_add);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 before.set(active());
                 assertMissingName(activity);
@@ -358,21 +361,8 @@ public final class I2pVisitActivityTest {
     @crypto.crab.app.purl.tor.IsolatedTorProbe
     @Test public void globalTorPreferenceCannotStartActualTorThroughI2pEntryConsentOrRecreation() throws Exception {
         final var context = context();
-        final String refusedUrl;
-        try (final var names = AndroidI2pNamingFiles.open(context)) {
-            final var accepted = names.refresh();
-            assertTrue("Local admission fixture requires known naming authority",
-                    accepted.status == I2pNamingStore.Status.PRESENT || accepted.status == I2pNamingStore.Status.NEVER_INITIALIZED);
-            final var used = new java.util.HashSet<String>();
-            if (accepted.snapshot != null) for (final var entry : accepted.snapshot.entries) used.add(entry.name);
-            String missing = null;
-            for (int i = 0; i <= used.size(); i++) {
-                final String candidate = "purl-no-mapping-test-" + i + ".i2p";
-                if (!used.contains(candidate)) { missing = candidate; break; }
-            }
-            assertNotNull("A bounded positively unmapped name", missing);
-            refusedUrl = "http://" + missing + "/";
-        }
+        assertNull("Offline refusal requires a disconnected guest",
+                context.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork());
         final boolean previousTor = SharedPreferencesUtils.isAppUseTor(context);
         final var nativeService = org.torproject.jni.TorService.class;
         assertNotNull("Actual service inventory must be available", context.getSystemService(Context.ACTIVITY_SERVICE));
@@ -388,26 +378,42 @@ public final class I2pVisitActivityTest {
         SharedPreferencesUtils.setAppUseTor(context, true);
         try {
             try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(new Intent(context, I2pVisitActivity.class)
-                    .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, refusedUrl));
+                    .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, URL));
                  final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
                 I2pBrowsingDeviceTest.awaitStart(scenario);
                 BoundedActivityAction.onActivity(scenario, activity -> {
                     preparation.set(active());
                     assertTrue(SharedPreferencesUtils.isAppUseTor(context));
                     assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
-                    assertMissingName(activity);
-                    assertTrue((Boolean) field(activity, "mayOfferInitialOpen"));
-                    assertSame(preparation.get(), active());
+                    assertEquals(I2pController.StartRefusal.NETWORK, I2pController.get().startRefusal(activity));
+                    assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
+                    final var dialog = (AlertDialog) field(activity, "confirmation");
+                    assertNotNull(dialog);
+                    assertNotNull(dialog.findViewById(R.id.viewer_connect_and_open));
+                    assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
                 });
+                I2pBrowsingDeviceTest.await(scenario, activity -> field(activity, "confirmation") == null
+                        && activity.getString(R.string.i2p_visit_network_required).contentEquals(
+                        activity.<TextView>findViewById(R.id.viewer_route_reason).getText()), 5000, "Eligible Start refused offline");
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    assertFalse((Boolean) field(activity, "mayOfferInitialOpen"));
+                    assertNull(field(activity, "preparation"));
+                    assertSame(preparation.get(), active());
+                    assertTrue(SharedPreferencesUtils.isAppUseTor(context));
+                });
+                assertFalse(started.getBoolean(controller));
+                assertSame(snapshot, controller.snapshot());
+                assertFalse(crypto.crab.app.purl.tor.TorActivity.isServiceRunning(context, nativeService));
                 scenario.recreate();
                 I2pBrowsingDeviceTest.awaitStart(scenario);
                 BoundedActivityAction.onActivity(scenario, activity -> {
                     assertTrue(SharedPreferencesUtils.isAppUseTor(context));
                     assertSame(preparation.get(), active()); assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
-                    assertMissingName(activity);
+                    assertNull(field(activity, "confirmation"));
+                    assertNull(field(activity, "preparation"));
+                    assertEquals("0", activity.<TextView>findViewById(R.id.request_counter_value).getText().toString());
                     assertFalse((Boolean) field(activity, "mayOfferInitialOpen"));
                 });
-                assertUnloadedRouteStatus(scenario, R.string.i2p_visit_not_started);
                 assertFalse("Inherited start/resume/recreation never starts actual Tor", started.getBoolean(controller));
                 assertSame(snapshot, controller.snapshot());
                 assertFalse(crypto.crab.app.purl.tor.TorActivity.isServiceRunning(context, nativeService));

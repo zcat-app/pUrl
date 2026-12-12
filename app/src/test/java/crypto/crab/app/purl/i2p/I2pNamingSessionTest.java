@@ -27,6 +27,24 @@ public final class I2pNamingSessionTest {
         return owner;
     }
 
+    @Test public void survivingRouterBlocksInitialReadAndBothAcceptedFirstUsePathsWithoutWriting() {
+        for (boolean automatic : new boolean[]{true, false}) {
+            final var f = new Fixture();
+            final var owner = emptyPreview(f);
+            f.freshRouter = false;
+            assertTrue(automatic ? owner.acceptFirstVisit(FULL) : owner.accept(owner.view().confirmation));
+            f.jobs.run();
+            assertEquals(I2pNamingSession.Phase.FIRST_USE_BLOCKED, owner.view().phase);
+            assertTrue(f.session.isUnused());
+            final var reread = f.open();
+            assertEquals(I2pNamingSession.Phase.FIRST_USE_BLOCKED, reread.view().phase);
+            assertFalse(reread.preview(I2pNamingSession.Action.INITIALIZE_EMPTY, null, "", "", ""));
+            assertTrue(f.session.isUnused());
+            assertNull(f.disk.current);
+            assertEquals(0, f.disk.writes);
+        }
+    }
+
     @Test public void fullVisitCannotAcceptReadableMappingCancelledOrForeignCandidate() throws Exception {
         final var f = new Fixture();
         final var owner = emptyPreview(f);
@@ -531,9 +549,13 @@ public final class I2pNamingSessionTest {
     private static final class Fixture {
         final MemoryFiles disk = new MemoryFiles(); final Jobs jobs = new Jobs();
         final I2pNamingSession session;
+        boolean freshRouter = true;
         Fixture() { this(null); }
         Fixture(Runnable afterJobHandoff) {
-            session = new I2pNamingSession(() -> { disk.closed = false; return new I2pNamingStore(disk); }, jobs, afterJobHandoff);
+            session = new I2pNamingSession(new I2pNamingSession.Factory() {
+                @Override public I2pNamingStore open() { disk.closed = false; return new I2pNamingStore(disk); }
+                @Override public boolean firstUseAllowed() { return freshRouter; }
+            }, jobs, afterJobHandoff);
         }
         I2pNamingSession.Editor open() { final var e = session.tryOpen(); assertNotNull(e); jobs.run(); return e; }
         I2pNamingSession.Confirmation preview(I2pNamingSession.Editor e, I2pNamingSession.Action action, String selected,

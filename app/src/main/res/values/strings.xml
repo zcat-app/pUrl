@@ -667,7 +667,7 @@
     <string name="i2p_visit_stopped">The explicit stop or cancellation closed admission. The route status shows whether retirement is confirmed.</string>
     <string name="i2p_visit_connection_failed">Connection failed. No page or form will be replayed; verify retirement before another Start.</string>
     <string name="i2p_visit_elapsed">Attempt: %1$d seconds elapsed; applicable limit: %2$d seconds remaining.</string>
-    <string name="i2p_visit_still_connecting">Connecting to I2P… The first connection can take a few minutes.</string>
+    <string name="i2p_visit_still_connecting">I2P is still connecting. You can cancel at any time.</string>
     <string name="i2p_visit_load_required">Connecting is taking longer. We’ll keep trying; when ready, choose Load to open the page. The initial visit is no longer queued.</string>
     <string name="i2p_visit_five_minutes">I2P session expires within five minutes.</string>
     <string name="i2p_visit_one_minute">I2P session expires within one minute.</string>

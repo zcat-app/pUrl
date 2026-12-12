@@ -530,6 +530,7 @@ public class PrivateLibraryDeviceTest {
         } finally {instrumentation.removeMonitor(monitor);browser.tearDown();}
     }
     @Test public void rawI2pLinkRetiresOriginalReaderAndRequiresExplicitLocalRecovery() throws Exception {
+        I2pBrowsingDeviceTest.requireUnmapped("demo.i2p");
         checkRawI2pLink("raw-i2p-links", "http://demo.i2p/a?q=1#saved");
     }
     @Test public void rawFullAddressChildRequiresSeparateStartAndHasNoShortcut() throws Exception {
@@ -577,7 +578,8 @@ public class PrivateLibraryDeviceTest {
                 });
                 final var ready = new AtomicBoolean();
                 await(() -> {
-                    mainAction(() -> ready.set(I2pBrowsingDeviceTest.canStart(shown)
+                    mainAction(() -> ready.set(I2pBrowsingDeviceTest.offers(shown, fixture.equals("raw-i2p-links")
+                            ? R.string.i2p_address_add : R.string.i2p_visit_start)
                             && shown.findViewById(R.id.activity_web_view) != null));
                     return ready.get();
                 }, "The actual I2P child mounts its Start control");
@@ -588,7 +590,8 @@ public class PrivateLibraryDeviceTest {
                     assertFalse(view.getSettings().getJavaScriptEnabled());assertTrue(view.getSettings().getBlockNetworkLoads());
                     assertFalse(shown.findViewById(R.id.i2p_visit_load).isEnabled());
                     final TextView start = shown.findViewById(R.id.i2p_visit_start);
-                    if (fixture.equals("raw-i2p-links") && start.getText().toString().equals(shown.getString(R.string.i2p_address_add))) {
+                    if (fixture.equals("raw-i2p-links")) {
+                        assertEquals(shown.getString(R.string.i2p_address_add), start.getText().toString());
                         assertNull(field(shown,"confirmation"));
                         assertEquals(shown.getString(R.string.i2p_address_missing),
                                 shown.<TextView>findViewById(R.id.viewer_route_reason).getText().toString());

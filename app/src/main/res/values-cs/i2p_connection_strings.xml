@@ -12,7 +12,7 @@
     <string name="i2p_connection_load">Načíst</string>
     <string name="i2p_connection_page_waiting">Stránka čeká na načtení</string>
     <string name="i2p_connection_stopping">Ukončování I2P</string>
-    <string name="i2p_connection_connecting_guide">Připojování k I2P. První spuštění může trvat 1–3 minuty. Načíst bude dostupné, až se trasa připraví.</string>
+    <string name="i2p_connection_connecting_guide">Připojuji se k I2P. Až bude trasa připravená, můžete stránku načíst.</string>
     <string name="i2p_connection_stopping_guide">Čeká se na potvrzení ukončení trasy.</string>
     <string name="i2p_connection_dns_lead">Dotazy DNS při přednačítání mohou jít mimo I2P i bez JavaScriptu.</string>
     <string name="i2p_connection_stop_label">Zastavit I2P</string>

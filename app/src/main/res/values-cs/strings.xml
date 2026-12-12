@@ -667,7 +667,7 @@
     <string name="i2p_visit_stopped">Výslovné zastavení nebo zrušení uzavřelo přijetí. Stav trasy ukazuje, zda je ukončení potvrzeno.</string>
     <string name="i2p_visit_connection_failed">Připojení selhalo. Stránka ani formulář se neopakují; před dalším spuštěním ověřte ukončení.</string>
     <string name="i2p_visit_elapsed">Pokus: uplynulo %1$d sekund; do platného limitu zbývá %2$d sekund.</string>
-    <string name="i2p_visit_still_connecting">Připojuji se k I2P… První připojení může trvat několik minut.</string>
+    <string name="i2p_visit_still_connecting">I2P se stále připojuje. Připojování můžete kdykoli zrušit.</string>
     <string name="i2p_visit_load_required">Připojování trvá déle. Budeme pokračovat; až bude trasa připravena, zvolte Načíst. Původní návštěva už není ve frontě.</string>
     <string name="i2p_visit_five_minutes">Relace I2P vyprší nejpozději za pět minut.</string>
     <string name="i2p_visit_one_minute">Relace I2P vyprší nejpozději za minutu.</string>

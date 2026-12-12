@@ -121,7 +121,14 @@ final class ViewerPageState {
         if (status != 0 && !adapterFailure && !adapterHttpFailure) httpStatus = status;
     }
     synchronized void finished(String url) {
-        if (matches(url)) { finishObserved = true; completeIfObserved(); }
+        if (url != null && !"about:blank".equals(url) && matches(url)) {
+            finishObserved = true;
+            completeIfObserved();
+        }
+    }
+    /** A matching error document can be shown without granting loaded-page actions. */
+    synchronized boolean hasFinishedDocument() {
+        return finishObserved && (outcome == Outcome.LOADED || outcome == Outcome.FAILED);
     }
     private void completeIfObserved() {
         if (outcome == Outcome.LOADING && finishObserved && (responseObserved || nativeForwarded)) outcome = Outcome.LOADED;

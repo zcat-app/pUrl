@@ -14,12 +14,11 @@ public final class AndroidI2pNamingSession {
                 @Override public I2pNamingStore open() throws IOException {
                     return AndroidI2pNamingSession.open(application);
                 }
-                @Override public void requireFirstUse() throws IOException {
+                @Override public boolean firstUseAllowed() {
                     // Every production router requires a prior accepted list. A surviving router
                     // without one is ambiguous even if process death emptied the RouteUse set.
-                    if (I2pWriterOwnership.identityAdmission(application, false)
-                            != I2pWriterOwnership.IdentityAdmission.CONSENT_REQUIRED)
-                        throw new IOException("Cannot establish a fresh naming namespace");
+                    return I2pWriterOwnership.identityAdmission(application, false)
+                            == I2pWriterOwnership.IdentityAdmission.CONSENT_REQUIRED;
                 }
             },
                     Executors.newSingleThreadExecutor(work -> {

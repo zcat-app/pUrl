@@ -40,6 +40,8 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
 
     private Context context;
     private int sortMode;
+    private SavedSearch search;
+    private UrlRecordDao.SearchRevision searchRevision;
     private android.app.Dialog savedChoice;
     private final List<String> availableTopics = new ArrayList<>();
     private RecyclerView addressRecyclerView;
@@ -115,7 +117,7 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
         ((android.widget.EditText) findViewById(R.id.address_search)).addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence text, int start, int before, int count) { }
-            @Override public void afterTextChanged(android.text.Editable text) { reloadUrlRecords(); }
+            @Override public void afterTextChanged(android.text.Editable text) { searchChanged(); }
         });
         final View.OnClickListener openTransfer = view -> startActivity(new Intent(this, BookmarkTransferActivity.class));
         findViewById(R.id.bookmark_transfer).setOnClickListener(openTransfer);
@@ -184,6 +186,8 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
     private void loadData () {
         if (isSafeContext(context)) {
             try {
+                // Stamp before either read. A concurrent import invalidates the entire pair.
+                searchRevision = new UrlRecordDao.SearchRevision();
                 loadTopics();
                 reloadUrlRecords();
             } catch (AddressBookException failure) {
@@ -234,45 +238,60 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
         return topics;
     }
 
-    private void reloadUrlRecords() {
-        if (isSafeContext(context)) {
-            final List<UrlRecord> addressList;
-            try {
-                addressList = readRecords(queryTopics());
-            } catch (AddressBookException failure) {
-                showStorageFailure();
-                return;
-            }
-            final var query = ((android.widget.EditText) findViewById(R.id.address_search)).getText().toString()
-                    .trim().toLowerCase(java.util.Locale.ROOT);
-            if (addressList != null && !query.isEmpty()) addressList.removeIf(record -> !matches(record, query));
-            if (addressList == null || addressList.isEmpty()) {
-                // A truly empty book (no search, All topics) is the designed empty state; a filter with no match is not "empty".
-                showEmpty(query.isEmpty() && selectedTopics.contains(null));
+    private void searchChanged() {
+        if (!isSafeContext(context)) return;
+        try {
+            if (search == null || searchRevision == null || !searchRevision.isCurrent()) {
+                loadData();
             } else {
-                showAvailable();
-                final var layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false);
-                addressRecyclerView.setLayoutManager(layoutManager);
-                final var adapter = new AddressRecycleAdapter(context, addressList, this::loadTopics);
-                adapter.sortBy(sortMode);
-                addressAdapter = adapter;
-                if (findViewById(R.id.address_detail_pane) != null) { // wide Clear: cards select, the pane acts on the selection
-                    adapter.enableSelection(selectedUrl, this::showDetail);
-                    showDetail(adapter.resolveSelection());
-                }
-                addressRecyclerView.setAdapter(adapter);
-                adapter.notifyDataSetChanged();
-
-                try {
-                    if (addressRecyclerViewState != null && addressRecyclerView.getLayoutManager() != null) {
-                        addressRecyclerView.getLayoutManager().onRestoreInstanceState(addressRecyclerViewState);
-                    }
-                } catch (Exception e) {
-                    //failed
-                }
-
-                addressRecyclerView.setVisibility(VISIBLE);
+                displayResults();
             }
+        } catch (AddressBookException failure) {
+            showStorageFailure();
+        }
+    }
+
+    private void reloadUrlRecords() {
+        if (!isSafeContext(context)) return;
+        try {
+            final var records = readRecords(queryTopics());
+            search = new SavedSearch(records == null ? List.of() : records, sortMode,
+                    getResources().getConfiguration().getLocales().get(0));
+            displayResults();
+        } catch (AddressBookException failure) {
+            showStorageFailure();
+        }
+    }
+
+    private void displayResults() {
+        final var query = ((android.widget.EditText) findViewById(R.id.address_search)).getText().toString()
+                .trim().toLowerCase(java.util.Locale.ROOT);
+        final var addressList = search.results(query);
+        if (addressList.isEmpty()) {
+            // A truly empty book (no search, All topics) is the designed empty state; a filter with no match is not "empty".
+            showEmpty(query.isEmpty() && selectedTopics.contains(null));
+        } else {
+            showAvailable();
+            final var layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false);
+            addressRecyclerView.setLayoutManager(layoutManager);
+            final var adapter = new AddressRecycleAdapter(context, addressList, sortMode, this::loadTopics);
+            addressAdapter = adapter;
+            if (findViewById(R.id.address_detail_pane) != null) { // wide Clear: cards select, the pane acts on the selection
+                adapter.enableSelection(selectedUrl, this::showDetail);
+                showDetail(adapter.resolveSelection());
+            }
+            addressRecyclerView.setAdapter(adapter);
+            adapter.notifyDataSetChanged();
+
+            try {
+                if (addressRecyclerViewState != null && addressRecyclerView.getLayoutManager() != null) {
+                    addressRecyclerView.getLayoutManager().onRestoreInstanceState(addressRecyclerViewState);
+                }
+            } catch (Exception e) {
+                //failed
+            }
+
+            addressRecyclerView.setVisibility(VISIBLE);
         }
     }
 
@@ -310,12 +329,6 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
                 updateTopicsLabel();reloadUrlRecords();
             });}
         });
-    }
-
-    private static boolean matches(final UrlRecord record, final String query) {
-        for (final String field : new String[]{record.name, record.url, record.description, record.topic})
-            if (field != null && field.toLowerCase(java.util.Locale.ROOT).contains(query)) return true;
-        return false;
     }
 
     /** Storage reads. Package-private only so excluded host tests can place synthetic detached data behind the real screen binding. */
@@ -419,6 +432,8 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
 
     /** Storage failure is never shown as empty: designed error card, Try again, and a locked Add with its reason. */
     private void showStorageFailure() {
+        search = null;
+        searchRevision = null;
         if (savedChoice != null) { savedChoice.dismiss(); savedChoice = null; }
         ((android.widget.LinearLayout)findViewById(R.id.address_state)).setGravity(android.view.Gravity.CENTER_VERTICAL);
         setBookCommands(false);

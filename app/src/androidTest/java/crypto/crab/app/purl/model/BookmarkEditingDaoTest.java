@@ -44,6 +44,34 @@ public class BookmarkEditingDaoTest {
         }
     }
 
+    @Test public void searchRevisionReusesReadableBookAndRetiresOnWrites() {
+        final var empty = new UrlRecordDao.SearchRevision();
+        assertTrue(empty.isCurrent());
+        assertEquals(UrlRecordDao.SaveResult.SAVED, UrlRecordDao.create(record(A, "original", 10)));
+        assertFalse(empty.isCurrent());
+
+        final var loaded = new UrlRecordDao.SearchRevision();
+        assertEquals(1, UrlRecordDao.findAllByTopics(java.util.Set.of("topic-original")).size());
+        assertTrue(loaded.isCurrent());
+        assertTrue(loaded.isCurrent());
+        assertEquals(UrlRecordDao.SaveResult.SAVED, UrlRecordDao.edit(A, record(A, "edited", 20)));
+        assertFalse(loaded.isCurrent());
+
+        final var edited = new UrlRecordDao.SearchRevision();
+        UrlRecordDao.updateOrCreate(record(A, "changed", 30));
+        assertFalse(edited.isCurrent());
+
+        final var changed = new UrlRecordDao.SearchRevision();
+        assertEquals(UrlRecordDao.ImportResult.IMPORTED, UrlRecordDao.importNew(java.util.List.of(
+                new BookmarkTransferRecord(B, "imported", null, null, 40, true))));
+        assertFalse(changed.isCurrent());
+
+        final var imported = new UrlRecordDao.SearchRevision();
+        assertTrue(imported.isCurrent());
+        UrlRecordDao.deleteAddress(B);
+        assertFalse(imported.isCurrent());
+    }
+
     @Test public void sameKeyUpdatesAndRenameReplaceOnlyOriginal() {
         assertEquals(UrlRecordDao.SaveResult.SAVED, UrlRecordDao.create(record(A, "original", 10)));
         final var unchangedKey = record(A, "metadata edit", 20);
@@ -116,6 +144,8 @@ public class BookmarkEditingDaoTest {
         try (final var realm = Realm.getInstance(newer)) {
             realm.executeTransaction(database -> database.copyToRealm(record(A, "preserved", 10)));
         }
+        final var revision = new UrlRecordDao.SearchRevision();
+        assertStorageFailure(revision::isCurrent);
         assertStorageFailure(() -> UrlRecordDao.create(record(B, "draft", 20)));
         assertStorageFailure(() -> UrlRecordDao.edit(A, record(B, "draft", 20)));
         try (final var reopened = Realm.getInstance(newer)) {

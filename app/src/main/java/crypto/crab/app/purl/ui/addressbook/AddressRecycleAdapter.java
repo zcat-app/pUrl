@@ -30,7 +30,7 @@ import crypto.crab.app.purl.utils.DestinationLabels;
 
 public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAdapter.AddressViewHolder> {
 
-    private int sortMode;
+    private final int sortMode;
     private Context context;
     private List<UrlRecord> items;
     private Dialog deleteDialog;
@@ -42,26 +42,11 @@ public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAd
     private String selectedUrl;
     private UrlRecord selectedRecord;
 
-    public AddressRecycleAdapter(Context context, List<UrlRecord> items, Consumer<Void> refreshTopics) {
+    AddressRecycleAdapter(Context context, List<UrlRecord> items, int sortMode, Consumer<Void> refreshTopics) {
         this.context = context;
-        this.items  = items;
-        // Group by topic (then address) so each topic shows one header with its real count.
-        items.sort(java.util.Comparator.comparing((UrlRecord r) -> topicKey(r), String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(r -> r.url == null ? "" : r.url));
+        this.items = items;
+        this.sortMode = sortMode;
         this.refreshTopics = refreshTopics;
-    }
-
-    void sortBy(int mode) {
-        sortMode=mode;
-        java.util.Comparator<UrlRecord> order;
-        if(mode==1||mode==2){
-            final var alphabet=java.text.Collator.getInstance(context.getResources().getConfiguration().getLocales().get(0));
-            order=java.util.Comparator.comparing(r->r.name==null?"":r.name,alphabet);
-            if(mode==2)order=order.reversed();
-        }
-        else if(mode==3||mode==4){order=java.util.Comparator.comparingLong(r->r.timestamp);if(mode==3)order=order.reversed();}
-        else order=java.util.Comparator.comparing(AddressRecycleAdapter::topicKey,String.CASE_INSENSITIVE_ORDER);
-        items.sort(order.thenComparing(r->r.url==null?"":r.url));
     }
 
     /** Enables the selectable-card mode used beside a detail pane; the selected record is identified by its stored URL. */
@@ -322,16 +307,12 @@ public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAd
                 android.widget.Toast.LENGTH_SHORT).show();
     }
 
-    private static String topicKey(UrlRecord record) {
-        return record.topic == null || record.topic.isBlank() ? "" : record.topic.trim();
-    }
-
     private String groupHeader(int position) {
         if(sortMode!=0)return null;
-        final String topic = topicKey(items.get(position));
-        if (position > 0 && topicKey(items.get(position - 1)).equalsIgnoreCase(topic)) return null;
+        final String topic = SavedSearch.topicKey(items.get(position));
+        if (position > 0 && SavedSearch.topicKey(items.get(position - 1)).equalsIgnoreCase(topic)) return null;
         int count = 0;
-        for (int i = position; i < items.size() && topicKey(items.get(i)).equalsIgnoreCase(topic); i++) count++;
+        for (int i = position; i < items.size() && SavedSearch.topicKey(items.get(i)).equalsIgnoreCase(topic); i++) count++;
         return context.getString(R.string.saved_group_header, topic.isEmpty() ? context.getString(R.string.ux_saved_no_topic) : topic, count);
     }
 

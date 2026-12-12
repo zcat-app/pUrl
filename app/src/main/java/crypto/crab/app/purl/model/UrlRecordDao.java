@@ -17,9 +17,29 @@ import io.realm.Sort;
 
 /** Opens each operation independently and returns only detached records. */
 public final class UrlRecordDao {
+    private static final BookmarkWrites writes = new BookmarkWrites();
+
+    /** Realm.getVersion() reports the schema only. No Realm or managed object survives a read. */
+    public static final class SearchRevision {
+        private final Object marker = writes.revision();
+        private final io.realm.RealmConfiguration configuration = Realm.getDefaultConfiguration();
+
+        public boolean isCurrent() {
+            return writes.isCurrent(marker, () -> withRealm(realm -> {
+                // Even a cached search must observe an unavailable book.
+                realm.where(UrlRecord.class).count();
+                return java.util.Objects.equals(configuration, realm.getConfiguration());
+            }));
+        }
+    }
+
+    private static void write(final Realm realm, final Realm.Transaction transaction) {
+        writes.run(() -> realm.executeTransaction(transaction));
+    }
+
     public static void updateOrCreate(final UrlRecord urlRecord) {
         withRealm(realm -> {
-            realm.executeTransaction(database -> database.copyToRealmOrUpdate(urlRecord));
+            write(realm, database -> database.copyToRealmOrUpdate(urlRecord));
             return null;
         });
     }
@@ -38,7 +58,7 @@ public final class UrlRecordDao {
     private static SaveResult save(final String originalUrl, final UrlRecord draft) {
         return withRealm(realm -> {
             final var result = new SaveResult[1];
-            realm.executeTransaction(database -> result[0] = saveInTransaction(database, originalUrl, draft));
+            write(realm, database -> result[0] = saveInTransaction(database, originalUrl, draft));
             return result[0];
         });
     }
@@ -81,7 +101,7 @@ public final class UrlRecordDao {
 
     public static void deleteAddress(final String url) {
         withRealm(realm -> {
-            realm.executeTransaction(database -> database.where(UrlRecord.class)
+            write(realm, database -> database.where(UrlRecord.class)
                     .equalTo("url", url).findAll().deleteAllFromRealm());
             return null;
         });
@@ -137,7 +157,7 @@ public final class UrlRecordDao {
     public static ImportResult importNew(final List<BookmarkTransferRecord> rows) {
         try (final var realm = Realm.getDefaultInstance()) {
             try {
-                realm.executeTransaction(database -> importInTransaction(database, rows));
+                write(realm, database -> importInTransaction(database, rows));
                 return ImportResult.IMPORTED;
             } catch (TransferConflict conflict) {
                 return ImportResult.CONFLICT;

@@ -598,7 +598,8 @@ public final class I2pNamesDeviceTest {
                         && a.findViewById(R.id.i2p_names_cancel).isShown()), "Recreated compact Delete review");
                 assertTrue(wells(screen).contains(last.destination));
                 swipeActionIntoView(screen, R.id.i2p_names_cancel);
-                onView(withId(R.id.i2p_names_cancel)).perform(click());
+                // Recreated review layout and the reveal swipe can still move a visible Cancel.
+                onView(withId(R.id.i2p_names_cancel)).perform(settledReviewTarget(), observePhysicalTarget(), click());
                 awaitAddress(screen, last);
                 physical(R.id.i2p_names_back);
                 await(() -> read(screen, a -> {

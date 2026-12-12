@@ -186,6 +186,7 @@ public final class I2pVisitActivityTest {
                 final var dialog = (AlertDialog) field(activity, "confirmation");
                 assertNotNull(dialog);
                 StartChoiceChecks.eligible(dialog);
+                StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_auto_open));
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isShown());
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isShown());
                 dialog.dismiss();
@@ -268,6 +269,7 @@ public final class I2pVisitActivityTest {
                 final TextView destination = dialog.findViewById(R.id.i2p_visit_dialog_destination);
                 final TextView notice = dialog.findViewById(R.id.i2p_visit_dialog_notice);
                 StartChoiceChecks.eligible(dialog);
+                StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_auto_open));
                 assertNotNull(destination); assertNotNull(notice);
                 assertEquals(URL, destination.getText().toString());
                 assertEquals(activity.getText(R.string.start_data), notice.getText());
@@ -493,6 +495,7 @@ public final class I2pVisitActivityTest {
                     final var dialog = (AlertDialog) field(activity, "confirmation");
                     assertNotNull(dialog);
                     StartChoiceChecks.eligible(dialog);
+                    StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_auto_open));
                     I2pBrowsingDeviceTest.consent(dialog, dialog.findViewById(R.id.i2p_first_identity_consent) != null);
                     StartChoiceChecks.selectPlain(dialog, R.string.i2p_visit_start_confirm);
                     assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());

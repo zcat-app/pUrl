@@ -147,8 +147,19 @@ public final class I2pSharedOwnersDeviceTest {
                                 final var editor = (I2pNamingSession.Editor) I2pBrowsingDeviceTest.field(read, "editor");
                                 return editor != null && editor.view().phase == I2pNamingSession.Phase.READING;
                             }, 10000, "Actual naming read is queued on its held original worker");
-                            requestConfirmation(second);
-                            confirmOnly(second, fresh); refusedConcurrent(second);
+                            // The held editor invalidates the displayed naming observation.
+                            BoundedActivityAction.onActivity(second, a -> {
+                                assertTrue(AndroidI2pNamingSession.get(a).isBusy());
+                                assertTrue(a.findViewById(R.id.i2p_visit_start).performClick());
+                                assertNotNull(I2pBrowsingDeviceTest.field(a, "namingCheck"));
+                                assertFalse(a.findViewById(R.id.i2p_visit_start).isEnabled());
+                            });
+                            I2pBrowsingDeviceTest.await(second, a -> {
+                                noGrant(a);
+                                return I2pBrowsingDeviceTest.offers(a, R.string.i2p_names_refresh)
+                                        && a.getString(R.string.i2p_addresses_busy).contentEquals(
+                                        a.<TextView>findViewById(R.id.viewer_route_reason).getText());
+                            }, 8000, "Busy naming worker offers Refresh without Start authority");
                             assertNull(I2pLifetimeDeviceTest.main(() -> I2pBrowsingDeviceTest.field(controller, "active")));
                             namingHold.release();
                             I2pBrowsingDeviceTest.await(first, a -> {
@@ -158,7 +169,12 @@ public final class I2pSharedOwnersDeviceTest {
                                 assertFalse("Join must precede route readiness", value.engineReadyObserved);
                                 original.set(value); return true;
                             }, 15000, "One real active preparation after local read completion");
-                            I2pBrowsingDeviceTest.start(second, false);
+                            BoundedActivityAction.onActivity(second, a -> {
+                                noGrant(a);
+                                assertTrue(I2pBrowsingDeviceTest.offers(a, R.string.i2p_names_refresh));
+                                assertTrue(a.findViewById(R.id.i2p_visit_start).performClick());
+                            });
+                            join(second);
                             BoundedActivityAction.onActivity(second, a -> {
                                 assertSame("Explicit join during active preparation", original.get(), I2pBrowsingDeviceTest.preparation(a));
                                 empty(a);
@@ -218,7 +234,24 @@ public final class I2pSharedOwnersDeviceTest {
                             assertNull(route(a)); empty(a);
                             return a.findViewById(R.id.i2p_visit_start).isEnabled();
                         }, 15000, "Returned owner requires fresh explicit join");
-                        I2pBrowsingDeviceTest.start(first, false);
+                        // A new viewer must join on its very first Start.
+                        try (final ActivityScenario<I2pVisitActivity> freshViewer = ActivityScenario.launch(intent(context)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
+                                ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle());
+                             final var closeFresh = BoundedActivityAction.finishBeforeClose(freshViewer)) {
+                            join(freshViewer);
+                            I2pBrowsingDeviceTest.awaitReady(freshViewer, 15000);
+                            BoundedActivityAction.onActivity(freshViewer, a -> {
+                                assertNotSame(firstActivity.get(), a);
+                                assertNotSame(secondActivity.get(), a);
+                                assertSame(original.get(), I2pBrowsingDeviceTest.preparation(a));
+                                assertTrue(route(a).isCurrent());
+                                assertTrue(secondRoute.get().isCurrent());
+                                empty(a);
+                            });
+                        }
+                        awaitState(first, Lifecycle.State.RESUMED);
+                        join(first);
                         I2pBrowsingDeviceTest.awaitReady(first, 15000);
                         BoundedActivityAction.onActivity(first, a -> {
                             assertSame(original.get(), I2pBrowsingDeviceTest.preparation(a));
@@ -263,6 +296,30 @@ public final class I2pSharedOwnersDeviceTest {
             }
         }
     }
+    private static void noGrant(I2pVisitActivity a) {
+        assertNull(I2pBrowsingDeviceTest.field(a, "confirmation"));
+        assertNull(I2pBrowsingDeviceTest.field(a, "initialOpen"));
+        assertEquals(-1L, I2pBrowsingDeviceTest.field(a, "initialOpenAcceptedAt"));
+        assertNull(I2pBrowsingDeviceTest.preparation(a));
+        assertNull(route(a));
+        assertFalse(a.findViewById(R.id.i2p_visit_load).isEnabled());
+        empty(a);
+    }
+
+    private static void join(ActivityScenario<I2pVisitActivity> scenario) {
+        I2pBrowsingDeviceTest.awaitStart(scenario);
+        BoundedActivityAction.onActivity(scenario, I2pSharedOwnersDeviceTest::noGrant);
+        requestConfirmation(scenario);
+        BoundedActivityAction.onActivity(scenario, a -> {
+            final var dialog = (AlertDialog) I2pBrowsingDeviceTest.field(a, "confirmation");
+            StartChoiceChecks.plain(dialog, R.string.i2p_visit_start_confirm);
+            I2pBrowsingDeviceTest.consent(dialog, false);
+            assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
+            assertNotNull(I2pBrowsingDeviceTest.preparation(a));
+            empty(a);
+        });
+    }
+
     private static void requestConfirmation(ActivityScenario<I2pVisitActivity> scenario) {
         BoundedActivityAction.onActivity(scenario, a -> {
             assertTrue("Losing owner can explicitly retry", a.findViewById(R.id.i2p_visit_start).isEnabled());

@@ -4,6 +4,11 @@ import static org.junit.Assert.*;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.io.StringWriter;
+import crypto.crab.app.purl.model.BookmarkTransferCodec.ExportFailure;
+import crypto.crab.app.purl.model.BookmarkTransferCodec.ExportReason;
+import crypto.crab.app.purl.model.BookmarkTransferCodec.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
@@ -118,4 +123,99 @@ public class BookmarkTransferCodecTest {
     private static String extension(String key, String value) { return envelope("").replace("\"records\":[]", "\"records\":[],\""+key+"\":"+value); }
     private static BookmarkTransferCodec.Document read(String json) throws IOException { return BookmarkTransferCodec.read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))); }
     private static void reject(String json) throws Exception { try { read(json); fail("Expected whole-file rejection"); } catch (IOException expected) { } }
+
+    @Test public void exportFieldsUseUtf8BytesAndRefuseWithoutWritingValues() throws Exception {
+        for (final var field : Field.values()) {
+            final int limit = switch (field) {
+                case URL -> 16384;
+                case NAME, TOPIC -> 4096;
+                case DESCRIPTION -> 65536;
+            };
+            final String exact = "🦀".repeat(limit / 4);
+            final var output = new StringWriter();
+            BookmarkTransferCodec.writeRecord(output, withField(field, exact), 1);
+            assertTrue(output.toString().contains(exact));
+            for (final String value : new String[]{exact + "x", "private\ud800", "private\udc00"}) {
+                final var refused = new StringWriter();
+                final var error = assertThrows(ExportFailure.class, () ->
+                        BookmarkTransferCodec.writeRecord(refused, withField(field, value), 7));
+                assertEquals(value.startsWith("private") ? ExportReason.MALFORMED_UNICODE
+                        : ExportReason.FIELD_BYTES, error.reason);
+                assertEquals(field, error.field);
+                assertEquals(7, error.ordinal);
+                assertFalse(error.toString().contains("private"));
+                assertFalse(error.toString().contains("🦀"));
+                assertNull(error.getCause());
+                assertEquals("", refused.toString());
+            }
+        }
+    }
+
+    private static BookmarkTransferRecord withField(Field field, String value) {
+        return new BookmarkTransferRecord(field == Field.URL ? value : "https://example.invalid/",
+                field == Field.NAME ? value : "name", field == Field.TOPIC ? value : null,
+                field == Field.DESCRIPTION ? value : "", 1, true);
+    }
+
+    @Test public void exportCountAndEncodedDocumentLimitsAreDistinct() throws Exception {
+        BookmarkTransferCodec.checkExportCount(10000);
+        final var count = assertThrows(ExportFailure.class,
+                () -> BookmarkTransferCodec.checkExportCount(10001));
+        assertEquals(ExportReason.ROW_COUNT, count.reason);
+        assertNull(count.field);
+        assertEquals(0, count.ordinal);
+        for (final boolean flush : new boolean[]{true, false}) {
+            final var bytes = new ByteArrayOutputStream();
+            final var writer = BookmarkTransferCodec.writer(bytes);
+            final String block = "č".repeat(4096);
+            for (int i = 0; i < 1024; i++) writer.write(block);
+            writer.flush();
+            assertEquals(8 * 1024 * 1024, bytes.size());
+            final var tooBig = assertThrows(ExportFailure.class, () -> {
+                writer.write('x');
+                if (flush) writer.flush(); else writer.close();
+            });
+            assertEquals(ExportReason.DOCUMENT_BYTES, tooBig.reason);
+            assertNull(tooBig.field);
+            assertEquals(0, tooBig.ordinal);
+            assertEquals(8 * 1024 * 1024, bytes.size());
+        }
+    }
+
+    @Test public void stageFailuresRetainOriginalIOException() {
+        for (final String operation : new String[]{"write", "flush", "close"}) {
+            final var failure = new IOException(operation);
+            final var stream = new OutputStream() {
+                @Override public void write(int b) throws IOException {
+                    if ("write".equals(operation)) throw failure;
+                }
+                @Override public void flush() throws IOException {
+                    if ("flush".equals(operation)) throw failure;
+                }
+                @Override public void close() throws IOException {
+                    if ("close".equals(operation)) throw failure;
+                }
+            };
+            assertSame(failure, assertThrows(IOException.class, () -> {
+                final var writer = BookmarkTransferCodec.writer(stream);
+                BookmarkTransferCodec.start(writer);
+                if ("close".equals(operation)) writer.close(); else writer.flush();
+            }));
+        }
+    }
+
+    @Test public void ordinalExportKeepsV1BytesIncludingLegacyValues() throws Exception {
+        final var bytes = new ByteArrayOutputStream();
+        try (final var writer = BookmarkTransferCodec.writer(bytes)) {
+            BookmarkTransferCodec.start(writer);
+            final var row = new BookmarkTransferRecord("č", "", null, "\n", -1, true);
+            BookmarkTransferCodec.writeRecord(writer, row, 1);
+            BookmarkTransferCodec.writeRecord(writer, row, 2);
+            BookmarkTransferCodec.finish(writer);
+        }
+        final String expected = "{\"url\":\"č\",\"name\":\"\",\"topic\":null,"
+                + "\"description\":\"\\n\",\"timestampMs\":-1}";
+        assertArrayEquals(("{\"format\":\"purl-address-book\",\"version\":1,\"records\":["
+                + expected + "," + expected + "]}\n").getBytes(StandardCharsets.UTF_8), bytes.toByteArray());
+    }
 }

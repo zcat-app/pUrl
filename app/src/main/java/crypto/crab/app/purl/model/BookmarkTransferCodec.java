@@ -50,10 +50,45 @@ public final class BookmarkTransferCodec {
 
     public static void finish(Writer writer) throws IOException { writer.write("]}\n"); }
 
+    public enum ExportReason { FIELD_BYTES, MALFORMED_UNICODE, ROW_COUNT, DOCUMENT_BYTES }
+    public enum Field { URL, NAME, TOPIC, DESCRIPTION }
+
+    /** Only codec refusals. Underlying stream exceptions propagate unchanged. */
+    public static final class ExportFailure extends IOException {
+        public final ExportReason reason;
+        public final Field field; // null for whole-document limits
+        public final int ordinal; // one-based in export order, zero when unavailable
+
+        private ExportFailure(ExportReason reason, Field field, int ordinal) {
+            super("Bookmark export refused: " + reason);
+            this.reason = reason;
+            this.field = field;
+            this.ordinal = ordinal;
+        }
+    }
+
+    public static void checkExportCount(int count) throws ExportFailure {
+        if (count > MAX_ROWS) throw new ExportFailure(ExportReason.ROW_COUNT, null, 0);
+    }
+
+    public static void writeRecord(Writer writer, BookmarkTransferRecord record, int ordinal)
+            throws IOException {
+        if (ordinal < 1) throw new IllegalArgumentException("Expected one-based ordinal");
+        checkExportCount(ordinal);
+        writeRecord(writer, record, ordinal > 1, ordinal);
+    }
+
     public static void writeRecord(Writer writer, BookmarkTransferRecord record, boolean comma)
             throws IOException {
-        checkString(record.url, MAX_URL); checkString(record.name, MAX_NAME);
-        checkString(record.topic, MAX_TOPIC); checkString(record.description, MAX_DESCRIPTION);
+        writeRecord(writer, record, comma, comma ? 0 : 1);
+    }
+
+    private static void writeRecord(Writer writer, BookmarkTransferRecord record, boolean comma,
+                                    int ordinal) throws IOException {
+        checkExportField(record.url, MAX_URL, Field.URL, ordinal);
+        checkExportField(record.name, MAX_NAME, Field.NAME, ordinal);
+        checkExportField(record.topic, MAX_TOPIC, Field.TOPIC, ordinal);
+        checkExportField(record.description, MAX_DESCRIPTION, Field.DESCRIPTION, ordinal);
         if (comma) writer.write(',');
         writer.write("{\"url\":"); string(writer, record.url);
         writer.write(",\"name\":"); string(writer, record.name);
@@ -63,14 +98,26 @@ public final class BookmarkTransferCodec {
     }
 
     public static void checkString(String value, int bound) throws IOException {
-        if (value == null) return;
+        if (stringProblem(value, bound) != null) throw invalid();
+    }
+
+    private static void checkExportField(String value, int bound, Field field, int ordinal)
+            throws ExportFailure {
+        final var problem = stringProblem(value, bound);
+        if (problem != null) throw new ExportFailure(problem, field, ordinal);
+    }
+
+    private static ExportReason stringProblem(String value, int bound) {
+        if (value == null) return null;
         for (int i = 0; i < value.length(); i++) {
             final char c = value.charAt(i);
             if (Character.isHighSurrogate(c)) {
-                if (++i >= value.length() || !Character.isLowSurrogate(value.charAt(i))) throw invalid();
-            } else if (Character.isLowSurrogate(c)) throw invalid();
+                if (++i >= value.length() || !Character.isLowSurrogate(value.charAt(i)))
+                    return ExportReason.MALFORMED_UNICODE;
+            } else if (Character.isLowSurrogate(c)) return ExportReason.MALFORMED_UNICODE;
         }
-        if (value.getBytes(StandardCharsets.UTF_8).length > bound) throw invalid();
+        return value.length() > bound || value.getBytes(StandardCharsets.UTF_8).length > bound
+                ? ExportReason.FIELD_BYTES : null;
     }
 
     private static void string(Writer writer, String value) throws IOException {
@@ -111,10 +158,12 @@ public final class BookmarkTransferCodec {
         long count;
         BoundedOutput(OutputStream output) { super(output); }
         @Override public void write(int value) throws IOException {
-            if (++count > MAX_BYTES) throw invalid(); out.write(value);
+            if (++count > MAX_BYTES) throw new ExportFailure(ExportReason.DOCUMENT_BYTES, null, 0);
+            out.write(value);
         }
         @Override public void write(byte[] bytes, int start, int length) throws IOException {
-            if ((count += length) > MAX_BYTES) throw invalid(); out.write(bytes, start, length);
+            if ((count += length) > MAX_BYTES) throw new ExportFailure(ExportReason.DOCUMENT_BYTES, null, 0);
+            out.write(bytes, start, length);
         }
     }
 

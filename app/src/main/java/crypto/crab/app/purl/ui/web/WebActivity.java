@@ -1925,8 +1925,11 @@ public class WebActivity extends WebViewExportActivity {
                 && findViewById(R.id.request_body_failure_notice).getVisibility() != VISIBLE) {
             final boolean expired = !waiting && isI2pViewer() && remaining <= 0;
             final boolean automatic = !waiting && !expired && pendingVisitOpen() && !needsTorJavaScriptChoice();
-            String details = getString(step);
-            if (isI2pViewer() && !i2pWaitDetails.isEmpty()) details += "\n" + i2pWaitDetails;
+            // The card already names the route and page state. Preserve the
+            // more specific worker observations behind its coarse stages.
+            String details = isI2pViewer() ? i2pWaitDetails : "";
+            if (isI2pViewer() && !waiting && step != R.string.wait_i2p_check && step != R.string.wait_i2p_client)
+                details = getString(step) + (details.isEmpty() ? "" : "\n" + details);
             showVisitProgress(ViewerWait.stage(step, waiting), elapsed, automatic, expired, details);
         } else hideVisitProgress();
         if (elapsed >= 0) {
@@ -1959,7 +1962,8 @@ public class WebActivity extends WebViewExportActivity {
             final View root = findViewById(R.id.main);
             root.setVisibility(View.INVISIBLE);
             ViewCompat.setOnApplyWindowInsetsListener(panel, (v, insets) -> {
-                final var bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+                final var bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                        | WindowInsetsCompat.Type.displayCutout());
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
                 return insets;
             });

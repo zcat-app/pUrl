@@ -2,7 +2,9 @@ package crypto.crab.app.purl.ui.web;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -29,8 +31,9 @@ final class VisitProgressPanel extends LinearLayout {
     private final boolean zorro, large, i2p, nym;
     private final String route;
     private final int ink, accent, surface, edge, tint;
-    private final TextView label, timer, title, explanation, active, first, second, warning, resolution, details, next;
-    private final LinearLayout completed;
+    private final TextView label, timer, title, explanation, active, first, second, warning, details, next;
+    private final LinearLayout completed, connectionDetails;
+    private final Paint statusBand;
     private final ImageView portrait;
     private final Button tools, stop;
     private Stage stage;
@@ -52,6 +55,13 @@ final class VisitProgressPanel extends LinearLayout {
         tint = color(R.color.vp_tint, R.color.e_surface_alt);
         setOrientation(VERTICAL);
         setBackgroundColor(color(R.color.b_bg, R.color.e_paper));
+        // The full-window panel covers AppearanceActivity’s inset. Paint only
+        // our own top padding so removing the panel restores the viewer as-is.
+        if (zorro && context instanceof AppearanceActivity owner && !owner.presentation().dark()) {
+            statusBand = new Paint();
+            statusBand.setColor(context.getColor(R.color.e_header_band));
+            setWillNotDraw(false);
+        } else statusBand = null;
         final var scroll = new ScrollView(context);
         addView(scroll, new LayoutParams(-1, 0, 1));
         final var body = column();
@@ -151,18 +161,15 @@ final class VisitProgressPanel extends LinearLayout {
         warning.setText(nym ? context.getString(R.string.vp_nym_dns) : format(R.string.vp_dns));
         notice.addView(warning, match(0));
         body.addView(notice, match(16));
-        final var more = column();
-        resolution = text(15, ink, false);
-        resolution.setVisibility(GONE);
-        resolution.setPadding(0, 0, 0, dp(10));
-        more.addView(resolution, match(0));
+        connectionDetails = column();
+        connectionDetails.setVisibility(GONE);
+        body.addView(connectionDetails, match(0));
         details = text(15, ink, false);
-        more.addView(details, match(0));
+        disclosure(connectionDetails, R.string.vp_details, details);
         tools = button();
         tools.setText(R.string.visit_more);
         tools.setVisibility(GONE);
-        more.addView(tools, match(8));
-        disclosure(body, R.string.vp_details, more);
+        body.addView(tools, match(16));
 
         final var footer = column();
         footer.setBackgroundColor(surface);
@@ -177,6 +184,12 @@ final class VisitProgressPanel extends LinearLayout {
         addView(footer, match(0));
     }
 
+    @Override protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        if (statusBand != null && getPaddingTop() > 0)
+            canvas.drawRect(0, 0, getWidth(), getPaddingTop(), statusBand);
+    }
+
     void setTools(Runnable revealViewer) {
         tools.setVisibility(revealViewer == null ? GONE : VISIBLE);
         tools.setOnClickListener(revealViewer == null ? null : v -> revealViewer.run());
@@ -185,20 +198,23 @@ final class VisitProgressPanel extends LinearLayout {
     /** A managed resolver supplies its actual host. Empty means requester DNS, null means unknown. */
     void setNymWarning(String hostname) {
         final var context = getContext();
-        resolution.setVisibility(hostname == null ? GONE : VISIBLE);
+        connectionDetails.setVisibility(hostname == null ? GONE : VISIBLE);
         if (hostname == null) {
             warning.setText(R.string.vp_nym_dns);
         } else if (hostname.isEmpty()) {
             warning.setText(R.string.vp_requester);
-            resolution.setText(R.string.nym_start_requester_resolves);
+            details.setText(R.string.nym_start_requester_resolves);
         } else {
             warning.setText(context.getString(R.string.vp_resolver, hostname));
-            resolution.setText(TextUtils.concat(context.getString(R.string.nym_start_managed_lookup, hostname), " ", context.getText(R.string.nym_start_resolver_visibility)));
+            details.setText(TextUtils.concat(context.getString(R.string.nym_start_managed_lookup, hostname), " ", context.getText(R.string.nym_start_resolver_visibility)));
         }
     }
 
     void render(Stage observed, long elapsedMillis, boolean automatic, boolean expired, CharSequence info) {
-        update(details, info);
+        if (i2p) {
+            connectionDetails.setVisibility(TextUtils.isEmpty(info) ? GONE : VISIBLE);
+            update(details, info);
+        }
         if (observed == stage && this.automatic == automatic && this.expired == expired) {
             setElapsed(elapsedMillis);
             return;

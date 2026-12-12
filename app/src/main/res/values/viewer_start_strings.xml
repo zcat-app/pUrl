@@ -19,7 +19,7 @@
     <string name="start_back_to_top">Back to top</string>
     <string name="start_check_identity">Check “%1$s” to continue.</string>
     <string name="start_open_later">Connect now. Open the site later.</string>
-    <string name="start_auto_open">Confirm to allow one request after connecting and before permission expires.</string>
+    <string name="start_auto_open">Allow one request when connected, before permission expires.</string>
     <string name="start_keep_open">Keep pURL open</string>
     <string name="start_unmetered">Use an unmetered network</string>
     <string name="start_data">Connecting and browsing use data and battery.</string>

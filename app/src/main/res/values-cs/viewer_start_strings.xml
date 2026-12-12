@@ -17,7 +17,7 @@
     <string name="start_back_to_top">Nahoru</string>
     <string name="start_check_identity">Chcete-li pokračovat, zaškrtněte políčko „%1$s“.</string>
     <string name="start_open_later">Připojíte se teď. Web otevřete později.</string>
-    <string name="start_auto_open">Potvrzením povolíte jeden požadavek po připojení, dokud platí souhlas.</string>
+    <string name="start_auto_open">Povolit jeden požadavek po připojení, dokud platí souhlas.</string>
     <string name="start_keep_open">Nechte pURL otevřenou</string>
     <string name="start_unmetered">Použijte síť bez měření přenesených dat</string>
     <string name="start_data">Připojování a prohlížení spotřebovává data a vybíjí baterii.</string>

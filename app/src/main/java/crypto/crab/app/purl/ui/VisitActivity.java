@@ -6,7 +6,6 @@ import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.core.view.AccessibilityDelegateCompat;
@@ -36,7 +35,7 @@ public final class VisitActivity extends AppearanceActivity {
 
     private static final int[] ROUTE_OPTIONS = {R.id.visit_route_direct, R.id.visit_route_tor, R.id.visit_route_nym};
     private final NymOpenConfirmation nymOpen = new NymOpenConfirmation(this);
-    private EditText input;
+    private UrlDraftEditText input;
     private MaterialButtonToggleGroup routes;
     private boolean zorro;
     private boolean urlErrorShown;
@@ -58,13 +57,9 @@ public final class VisitActivity extends AppearanceActivity {
         setContentView(R.layout.visit_activity);
         if (zorro) arrangeZorroGuide();
         input = findViewById(R.id.visit_url);
-        // The draft stays one logical line. Its visible wrapped window scrolls independently when full.
-        input.setHorizontallyScrolling(false);
+        // Keep one logical line. Show up to five wrapped lines or scroll very long links horizontally.
         input.setMaxLines(5);
         input.setVerticalScrollBarEnabled(true);
-        // Android supplies a smaller single-line filter by default. Keep a Home draft exact.
-        if (getIntent().hasExtra(HOME_ADDRESS))
-            input.setFilters(new android.text.InputFilter[]{HomeDraftLimit.refuseOverlongEdits(this)});
         if (!zorro) {
             final TextInputLayout layout = findViewById(R.id.visit_url_layout);
             layout.setEndIconMode(TextInputLayout.END_ICON_CUSTOM);
@@ -111,6 +106,7 @@ public final class VisitActivity extends AppearanceActivity {
         final var back = findViewById(R.id.back_arrow);
         if (back != null) back.setOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
         if (state == null) seedHomeDraft();
+        else input.restoreDraft(state, "visit.url");
         renderRoute();
     }
 
@@ -150,6 +146,7 @@ public final class VisitActivity extends AppearanceActivity {
     }
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        input.saveDraft(state, "visit.url");
         state.putBoolean(STATE_URL_ERROR, urlErrorShown);
     }
 
@@ -163,7 +160,7 @@ public final class VisitActivity extends AppearanceActivity {
     @Override protected void onResume() {
         super.onResume();
         if (!originalLanguage.equals(SharedPreferencesUtils.getAppLanguage(this))) {
-            recreate(); // ordinary saved hierarchy retains the draft, route and validation state
+            recreate(); // saved state retains the draft, route and validation state
             return;
         }
         resumed = true;
@@ -382,7 +379,7 @@ public final class VisitActivity extends AppearanceActivity {
             renderUrlError(true);
             input.requestFocus();
             if (input instanceof VisitLinkEditText edit) edit.prioritizeValidationFeedback(true);
-            // The reason is the answer to the command: keep it on screen under a long wrapped link at large text.
+            // Keep the reason visible below the link field at large text sizes.
             final View shown = findViewById(zorro ? R.id.visit_url_error_row : R.id.visit_url_error);
             revealAfterLayout(shown);
             return;

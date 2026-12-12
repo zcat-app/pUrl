@@ -51,6 +51,7 @@ import crypto.crab.app.purl.model.UrlRecord;
 import crypto.crab.app.purl.model.UrlRecordDao;
 import crypto.crab.app.purl.model.AddressBookException;
 import crypto.crab.app.purl.ui.AppearanceActivity;
+import crypto.crab.app.purl.ui.UrlDraftEditText;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.BookmarkUrlValidator;
 import crypto.crab.app.purl.utils.DestinationLabels;
@@ -82,7 +83,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
     private EditText addressName;
     private TextView addressNameError;
     private EditText addressTopic;
-    private EditText addressUrl;
+    private UrlDraftEditText addressUrl;
     private TextView addressUrlError;
     private EditText addressDescription;
     private MaterialButton saveButton;
@@ -122,7 +123,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         try {
             final var record = readRecord(intentUrl);
             if (record == null) {
-                addressUrl.setText(intentUrl);
+                addressUrl.loadBookmark(intentUrl);
                 addressName.setText(originalName);
                 if (editMode) showStorageFailure(R.string.address_book_missing_original);
             } else {
@@ -132,7 +133,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
                 savedTimestamp = record.timestamp;
                 addressName.setText(record.name);
                 addressTopic.setText(record.topic);
-                addressUrl.setText(record.url);
+                addressUrl.loadBookmark(record.url);
                 addressDescription.setText(record.description);
             }
         } catch (AddressBookException failure) {
@@ -272,9 +273,9 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
                 @Override public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider(View host){return original!=null?original.getAccessibilityNodeProvider(host):super.getAccessibilityNodeProvider(host);}
             });
         }
-        // Names, topics and links wrap to show the whole value but stay one logical line: Enter moves on, never inserts a newline.
+        // Names and topics wrap. UrlDraftEditText switches very long links to horizontal scrolling. Enter moves on in all three fields.
         for (final EditText field : new EditText[]{addressName, addressTopic, addressUrl}) {
-            field.setHorizontallyScrolling(false);
+            if (field != addressUrl) field.setHorizontallyScrolling(false);
             field.setMaxLines(field.getId()==R.id.add_url?4:2);
         }
         for (final EditText field : new EditText[]{addressName, addressTopic, addressUrl, addressDescription}) {
@@ -403,7 +404,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         state.putBoolean("bookmark.detailsExpanded",detailsExpanded);
         state.putString("bookmark.name", addressName.getText().toString());
         state.putString("bookmark.topic", addressTopic.getText().toString());
-        state.putString("bookmark.url", addressUrl.getText().toString());
+        addressUrl.saveDraft(state, "bookmark.url");
         state.putString("bookmark.description", addressDescription.getText().toString());
         state.putInt("bookmark.storageError", storageError);
         state.putString("bookmark.conflictUrl", conflictUrl);
@@ -422,7 +423,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         detailsExpanded=state.getBoolean("bookmark.detailsExpanded",true);renderDetails();
         addressName.setText(state.getString("bookmark.name", ""));
         addressTopic.setText(state.getString("bookmark.topic", ""));
-        addressUrl.setText(state.getString("bookmark.url", ""));
+        addressUrl.restoreDraft(state, "bookmark.url");
         addressDescription.setText(state.getString("bookmark.description", ""));
         storageError = state.getInt("bookmark.storageError");
         conflictUrl = state.getString("bookmark.conflictUrl");

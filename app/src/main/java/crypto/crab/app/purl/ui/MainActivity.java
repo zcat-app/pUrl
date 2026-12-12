@@ -23,6 +23,7 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     private String originalLanguage;
     private HomeRoutePicker homeRoutes;
+    private UrlDraftEditText field;
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -35,19 +36,18 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         click(R.id.action_info, v -> startActivity(new Intent(this, UserGuideActivity.class)));
 
         click(R.id.manual, v -> openEditor());
-        final var field = (android.widget.EditText) findViewById(R.id.home_field);
+        field = findViewById(R.id.home_field);
         if (field != null) {
             // Bound the visible editor, never its exact native value or selection. Longer links scroll inside the field.
-            field.setHorizontallyScrolling(false);
             field.setMaxLines(5);
             field.setVerticalScrollBarEnabled(true);
-            field.setFilters(new android.text.InputFilter[] {HomeDraftLimit.refuseOverlongEdits(this)});
+            field.restoreDraft(savedInstanceState, "home.url");
             field.setOnEditorActionListener((view, action, event) -> {
                 if (action != android.view.inputmethod.EditorInfo.IME_ACTION_GO) return false;
                 openEditor();
                 return true;
             });
-            // The field wraps long links, so its keyboard offers Enter, not Go; a link never contains a line break, so Enter is Go.
+            // The multiline input type can expose Enter even while scrolling horizontally. Treat it as Go.
             field.setOnKeyListener((view, keyCode, event) -> {
                 if (keyCode != android.view.KeyEvent.KEYCODE_ENTER && keyCode != android.view.KeyEvent.KEYCODE_NUMPAD_ENTER) return false;
                 if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) openEditor();
@@ -182,17 +182,7 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     /** Explicit Paste only: the clipboard is not read by create/resume/restore. Nothing usable leaves the current text alone. */
     private void paste() {
         final var clipboard = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        final var clip = clipboard == null ? null : clipboard.getPrimaryClip();
-        final CharSequence text = clip != null && clip.getItemCount() > 0 ? clip.getItemAt(0).getText() : null;
-        if (text == null || text.length() == 0) {
-            android.widget.Toast.makeText(this, R.string.home_clip_empty, android.widget.Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (text.length() > HomeDraftLimit.MAX_UNITS) { // refused whole before it can replace the draft: setText filters against an empty text
-            HomeDraftLimit.showRefusal(this);
-            return;
-        }
-        ((android.widget.EditText) findViewById(R.id.home_field)).setText(text);
+        field.pasteDraft(clipboard == null ? null : clipboard.getPrimaryClip());
     }
 
     private void setTipsHidden(final boolean hide) {
@@ -207,11 +197,11 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final var card = findViewById(R.id.tips_card);
         if (card != null) state.putBoolean(TIPS_HIDDEN, card.getVisibility() == android.view.View.GONE);
         homeRoutes.save(state);
+        field.saveDraft(state, "home.url");
         super.onSaveInstanceState(state);
     }
 
     private void openEditor() {
-        final android.widget.EditText field = findViewById(R.id.home_field);
         final var typed = field.getText().toString();
         if (typed.length() > HomeDraftLimit.MAX_UNITS) { // not reachable through the field's filter; a defensive refusal, never a truncation
             HomeDraftLimit.showRefusal(this);

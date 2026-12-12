@@ -70,6 +70,42 @@ public class BookmarkTransferDeviceTest {
         Realm.setDefaultConfiguration(previous);Realm.deleteRealm(configuration);
         final var files=directory.listFiles();if(files!=null)for(final var file:files)file.delete();directory.delete();call("reset",null);
     }
+    @Test public void importedLongKeySurvivesRecreationAndMetadataEdit() throws Exception {
+        final String prefix = "https://example.invalid/";
+        final String exact = prefix + "x".repeat(6026 - prefix.length() - 3) + "é🌍";
+        source(new BookmarkTransferRecord(exact, "imported", "topic", "description", 123, true));
+        assertTrue(owner.chooseImport(token));
+        assertTrue(owner.read(token, BookmarkTransferProvider.uri("source")));
+        awaitState(BookmarkTransferCoordinator.State.PREVIEW);
+        assertEquals(1, owner.snapshot(token).preview.counts[0]);
+        assertTrue(owner.apply(token));
+        awaitState(BookmarkTransferCoordinator.State.COMPLETE);
+        assertEquals(1, owner.snapshot(token).added);
+        assertEquals("imported", UrlRecordDao.findByUrl(exact).name);
+
+        final var intent = new Intent(context, AddressBookDetailActivity.class)
+                .putExtra(AddressBookDetailActivity.EDIT_URL_DETAIL, exact)
+                .putExtra(AddressBookDetailActivity.EDIT_EXISTING, true);
+        try (final var editor = ActivityScenario.<AddressBookDetailActivity>launch(intent)) {
+            editor.onActivity(activity ->
+                    assertEquals(exact, activity.<TextView>findViewById(R.id.add_url).getText().toString()));
+            editor.recreate();
+            editor.onActivity(activity -> {
+                assertEquals(exact, activity.<TextView>findViewById(R.id.add_url).getText().toString());
+                activity.<TextView>findViewById(R.id.add_name).setText("edited");
+                activity.findViewById(R.id.add_save).performClick();
+            });
+        }
+        final var saved = UrlRecordDao.findByUrl(exact);
+        assertNotNull(saved);
+        assertEquals(exact, saved.url);
+        assertEquals("edited", saved.name);
+        assertEquals("topic", saved.topic);
+        assertEquals("description", saved.description);
+        assertTrue(saved.timestamp > 123);
+        assertNull(UrlRecordDao.findByUrl(exact.substring(0, 5000)));
+    }
+
     @Test public void immutableProviderSnapshotSelectionAndAtomicApplication()throws Exception{
         final var a=row("a","original",Long.MIN_VALUE);final var b=row("b","second",Long.MAX_VALUE);
         source(a,b);assertTrue(owner.chooseImport(token));assertTrue(owner.read(token,BookmarkTransferProvider.uri("source")));

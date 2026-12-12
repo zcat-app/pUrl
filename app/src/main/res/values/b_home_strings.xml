@@ -29,7 +29,7 @@
   <string name="home_step_2" translatable="false">2</string>
   <string name="home_step_3" translatable="false">3</string>
   <string name="home_zorro_title">Clean a link</string>
-  <string name="home_too_long">Limit: %1$s characters. Nothing was added. Your text is unchanged.</string>
+  <string name="home_too_long">Too long. Max %1$s.</string>
   <string name="home_clip_empty">The clipboard has no text. Your text is unchanged.</string>
   <string name="home_about">About</string>
 </resources>

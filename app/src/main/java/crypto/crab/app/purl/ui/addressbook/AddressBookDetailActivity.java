@@ -274,7 +274,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
                 @Override public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider(View host){return original!=null?original.getAccessibilityNodeProvider(host):super.getAccessibilityNodeProvider(host);}
             });
         }
-        // Names, topics and links wrap to show the whole value but stay one logical line: Enter moves on, never inserts a newline.
+        // Names and topics wrap. HomeDraftLimit switches very long links to horizontal scrolling. Enter moves on in all three fields.
         for (final EditText field : new EditText[]{addressName, addressTopic, addressUrl}) {
             if (field != addressUrl) field.setHorizontallyScrolling(false);
             field.setMaxLines(field.getId()==R.id.add_url?4:2);

@@ -46,7 +46,7 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
                 openEditor();
                 return true;
             });
-            // The field wraps long links, so its keyboard offers Enter, not Go; a link never contains a line break, so Enter is Go.
+            // The multiline input type can expose Enter even while scrolling horizontally. Treat it as Go.
             field.setOnKeyListener((view, keyCode, event) -> {
                 if (keyCode != android.view.KeyEvent.KEYCODE_ENTER && keyCode != android.view.KeyEvent.KEYCODE_NUMPAD_ENTER) return false;
                 if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) openEditor();

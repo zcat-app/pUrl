@@ -58,7 +58,7 @@ public final class VisitActivity extends AppearanceActivity {
         setContentView(R.layout.visit_activity);
         if (zorro) arrangeZorroGuide();
         input = findViewById(R.id.visit_url);
-        // The draft stays one logical line. Its visible wrapped window scrolls independently when full.
+        // Keep one logical line. Show up to five wrapped lines or scroll very long links horizontally.
         input.setMaxLines(5);
         input.setVerticalScrollBarEnabled(true);
         HomeDraftLimit.install(input);
@@ -379,7 +379,7 @@ public final class VisitActivity extends AppearanceActivity {
             renderUrlError(true);
             input.requestFocus();
             if (input instanceof VisitLinkEditText edit) edit.prioritizeValidationFeedback(true);
-            // The reason is the answer to the command: keep it on screen under a long wrapped link at large text.
+            // Keep the reason visible below the link field at large text sizes.
             final View shown = findViewById(zorro ? R.id.visit_url_error_row : R.id.visit_url_error);
             revealAfterLayout(shown);
             return;

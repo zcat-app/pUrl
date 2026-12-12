@@ -26,7 +26,7 @@
   <string name="step3_d">Поделитесь, скопируйте, сохраните или откройте в просмотрщике. «Отменить» возвращает до 20 шагов.</string>
   <string name="home_clean_link">Очистить</string>
   <string name="home_zorro_title">Очистка ссылки</string>
-  <string name="home_too_long">Лимит: %1$s символов. Ничего не добавлено. Ваш текст не изменён.</string>
+  <string name="home_too_long">Слишком длинно. До %1$s.</string>
   <string name="home_clip_empty">В буфере нет текста. Ваш текст не изменён.</string>
   <string name="home_about">О pURL</string>
 </resources>

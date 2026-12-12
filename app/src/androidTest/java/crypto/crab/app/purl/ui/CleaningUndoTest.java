@@ -165,7 +165,7 @@ public class CleaningUndoTest {
                 activity.findViewById(R.id.entry_check).performClick();
                 assertEquals("Check/Clean closes the field step without adding history", 2, owner(activity).historySize());
             });
-            touchUndo();
+            touchUndoAfterEntry(scenario, 2);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertEquals("https://example.org/?a=after_saved_draft", ((EditText) activity.findViewById(R.id.original_url)).getText().toString());
                 assertEquals("https://example.org/", output(activity));
@@ -248,7 +248,7 @@ public class CleaningUndoTest {
                 activity.findViewById(R.id.entry_check).performClick();   // reveals the result commands; no history change
                 assertEquals(1, owner(activity).historySize());
             });
-            touchUndo();
+            touchUndoAfterEntry(scenario, 1);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertEquals("new", ((EditText) activity.findViewById(R.id.original_url)).getText().toString());
                 assertFalse(activity.findViewById(R.id.action_undo).isEnabled());
@@ -332,6 +332,21 @@ public class CleaningUndoTest {
             SystemClock.sleep(25);
         } while (SystemClock.elapsedRealtime() < deadline);
         fail("Expected the focused output keyboard to be " + (visible ? "visible" : "dismissed"));
+    }
+
+    private static void touchUndoAfterEntry(ActivityScenario<PurlActivity> scenario, int steps) {
+        // Check moves the source, dismisses the IME and shows the result and dock. Wait for
+        // their viewport before scrolling once, then tap the fully visible button exactly once.
+        CleaningAccessibilityTest.reveal(scenario, activity -> activity.findViewById(R.id.action_undo));
+        final View undo = ViewTapReadiness.await(scenario, activity -> activity.findViewById(R.id.action_undo),
+                "Undo after Check and result layout");
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            assertEquals("Entry transition preserves history", steps, owner(activity).historySize());
+            assertTrue(undo.isClickable());
+        });
+        onView(sameInstance(undo)).perform(click());
+        BoundedActivityAction.onActivity(scenario, activity ->
+                assertEquals("One Undo tap consumes exactly one step", steps - 1, owner(activity).historySize()));
     }
 
     private static void touchUndo() { onView(withId(R.id.action_undo)).perform(scrollTo(), click()); }

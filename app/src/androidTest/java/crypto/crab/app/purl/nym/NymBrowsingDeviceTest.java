@@ -76,10 +76,15 @@ public final class NymBrowsingDeviceTest {
                 assertNotLoaded(activity);
                 assertNull(controller(activity));
                 assertTrue(activity.findViewById(R.id.nym_visit_start).performClick());
+            });
+            awaitConfirmation(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 final var confirmation = confirmation(activity);
                 final String disclosure = text(confirmation.findViewById(R.id.nym_start_disclosure));
                 assertTrue(text(confirmation.findViewById(R.id.nym_start_destination)).contains(URL));
-                assertTrue(disclosure.contains(profile.resolver().endpoint.host()));
+                assertEquals(activity.getString(R.string.start_resolver, profile.resolver().endpoint.host()), disclosure);
+                StartChoiceChecks.visibleCopy(confirmation, activity.getString(R.string.start_nym_privacy));
+                StartChoiceChecks.visibleCopy(confirmation, activity.getString(R.string.start_nym_network));
                 final var choice = StartChoiceChecks.eligible(confirmation);
                 final TextView details = confirmation.findViewById(R.id.viewer_start_details);
                 assertNotNull(details);
@@ -204,6 +209,9 @@ public final class NymBrowsingDeviceTest {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertNotLoaded(activity);
                 assertTrue(activity.findViewById(R.id.nym_visit_start).performClick());
+            });
+            awaitConfirmation(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 final var dialog = confirmation(activity);
                 assertTrue(text(dialog.findViewById(R.id.nym_start_destination)).contains(URL));
                 assertTrue(text(dialog.findViewById(R.id.nym_start_disclosure)).contains(profile.resolver().endpoint.host()));
@@ -216,6 +224,9 @@ public final class NymBrowsingDeviceTest {
             awaitStartAction(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertTrue(activity.findViewById(R.id.nym_visit_start).performClick());
+            });
+            awaitConfirmation(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 final var dialog = confirmation(activity);
                 StartChoiceChecks.plain(dialog, R.string.nym_start);
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
@@ -516,6 +527,9 @@ public final class NymBrowsingDeviceTest {
             previous.set(controller(activity));
             if (previous.get() != null) assertEquals(NymVisitController.State.STOPPED, previous.get().state());
             assertTrue(activity.findViewById(R.id.nym_visit_start).performClick());
+        });
+        awaitConfirmation(scenario);
+        BoundedActivityAction.onActivity(scenario, activity -> {
             final var pending = readField(NymVisitActivity.class, activity, "pendingStart", Object.class);
             assertNotNull(pending);
             final var selected = readField(pending.getClass(), pending, "profile", NymRequesterPolicy.Profile.class);
@@ -692,6 +706,10 @@ public final class NymBrowsingDeviceTest {
 
     private static NymVisitController controller(NymVisitActivity activity) {
         return readField(NymVisitActivity.class, activity, "controller", NymVisitController.class);
+    }
+
+    private static void awaitConfirmation(ActivityScenario<NymVisitActivity> scenario) {
+        await(scenario, a -> StartChoiceChecks.ready(pendingConfirmation(a)), 5000, "Start actions laid out");
     }
 
     private static AlertDialog confirmation(NymVisitActivity activity) {

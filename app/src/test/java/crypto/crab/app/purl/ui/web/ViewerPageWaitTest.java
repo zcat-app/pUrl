@@ -11,6 +11,22 @@ public class ViewerPageWaitTest {
     private final ViewerPageState page = new ViewerPageState();
     private final RedirectCookieNoticeState notices = new RedirectCookieNoticeState();
 
+    @Test public void progressReflectsOnlyTheObservedRouteOrPageStage() {
+        for (int step : new int[]{0, R.string.wait_tor_start, R.string.nym_starting}) {
+            assertEquals(VisitProgressPanel.Stage.STARTING, ViewerWait.stage(step, false));
+        }
+        for (int step : new int[]{R.string.wait_i2p_peers, R.string.wait_i2p_cached,
+                R.string.wait_i2p_check, R.string.wait_tor_check}) {
+            assertEquals(VisitProgressPanel.Stage.CONNECTING, ViewerWait.stage(step, false));
+        }
+        assertEquals(VisitProgressPanel.Stage.CLIENT, ViewerWait.stage(R.string.wait_i2p_client, false));
+        assertEquals(VisitProgressPanel.Stage.TUNNELS, ViewerWait.stage(R.string.wait_i2p_tunnels, false));
+        for (int step : new int[]{R.string.wait_i2p_viewer, R.string.wait_tor_viewer, R.string.wait_nym_viewer}) {
+            assertEquals(VisitProgressPanel.Stage.VIEWER, ViewerWait.stage(step, false));
+            assertEquals(VisitProgressPanel.Stage.PAGE, ViewerWait.stage(step, true));
+        }
+    }
+
     @Test public void torStepRequiresCurrentObservations() {
         assertEquals(0, ViewerWait.torStep(null, true));
         assertEquals(0, ViewerWait.torStep(State.FAILED, true));

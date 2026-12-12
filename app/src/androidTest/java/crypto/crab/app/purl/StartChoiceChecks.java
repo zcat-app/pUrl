@@ -10,6 +10,28 @@ import static org.junit.Assert.*;
 public final class StartChoiceChecks {
     private StartChoiceChecks() { }
 
+    public static boolean ready(Object candidate) {
+        if (!(candidate instanceof AlertDialog dialog) || !dialog.isShowing()) return false;
+        for (int id : new int[]{AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE}) {
+            final var button = dialog.getButton(id);
+            if (button == null || !button.isLaidOut() || !button.isShown()) return false;
+        }
+        return true;
+    }
+
+    public static TextView visibleCopy(AlertDialog dialog, String text) {
+        return visibleCopy(dialog.getWindow().getDecorView(), text);
+    }
+
+    public static TextView visibleCopy(android.view.View root, String text) {
+        final var matches = new java.util.ArrayList<android.view.View>();
+        root.findViewsWithText(matches, text, android.view.View.FIND_VIEWS_WITH_TEXT);
+        for (var view : matches) {
+            if (view instanceof TextView label && label.isShown() && text.contentEquals(label.getText())) return label;
+        }
+        throw new AssertionError("Missing dialog text: " + text);
+    }
+
     public static void primary(AlertDialog dialog, int label) {
         final var action = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
         assertEquals(dialog.getContext().getString(label), action.getText().toString());

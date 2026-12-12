@@ -363,7 +363,7 @@ public final class I2pBrowsingDeviceTest {
     }
 
     public static void awaitConfirmation(ActivityScenario<I2pVisitActivity> scenario) {
-        await(scenario, a -> field(a, "confirmation") instanceof AlertDialog dialog && dialog.isShowing(),
+        await(scenario, a -> StartChoiceChecks.ready(field(a, "confirmation")),
                 5000, "Read-only identity observation and Start confirmation");
     }
 

@@ -601,7 +601,7 @@ public class PrivateLibraryDeviceTest {
                     }
                 });
                 if (!fixture.equals("raw-i2p-links")) await(() -> {
-                    mainAction(() -> ready.set(field(shown, "confirmation") != null));
+                    mainAction(() -> ready.set(StartChoiceChecks.ready(field(shown, "confirmation"))));
                     return ready.get();
                 }, "Child identity observation");
                 mainAction(() -> {

@@ -270,12 +270,27 @@ public final class I2pVisitActivityTest {
                 StartChoiceChecks.eligible(dialog);
                 assertNotNull(destination); assertNotNull(notice);
                 assertEquals(URL, destination.getText().toString());
-                assertEquals(activity.getText(R.string.i2p_confirm_resources), notice.getText());
+                assertEquals(activity.getText(R.string.start_data), notice.getText());
+                assertTrue(notice.isShown());
+                StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_i2p_dns));
+                StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_i2p_lifetime,
+                        activity.getString(R.string.load_page)));
                 assertEquals("No second, hidden copy of the disclosure", View.GONE,
                         dialog.findViewById(android.R.id.message) == null ? View.GONE
                                 : dialog.findViewById(android.R.id.message).getVisibility());
                 final CheckBox identity = dialog.findViewById(R.id.i2p_first_identity_consent);
+                StartChoiceChecks.visibleCopy(dialog, activity.getString(identity == null
+                        ? R.string.start_saved_identity : R.string.start_store_identity));
+                if (identity != null) {
+                    assertFalse(identity.isSaveEnabled());
+                    StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_check_identity,
+                            activity.getString(R.string.i2p_confirm_identity_label)));
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                    assertTrue(dialog.isShowing());
+                    assertSame(before.get(), active());
+                }
                 I2pBrowsingDeviceTest.consent(dialog, identity != null);
+                StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_auto_open));
                 if (identity != null) {
                     assertEquals(activity.getText(R.string.i2p_confirm_identity_label), identity.getText());
                     identity.setChecked(false);
@@ -340,6 +355,7 @@ public final class I2pVisitActivityTest {
                 assertTrue(dialog.findViewById(R.id.viewer_start_details).performClick());
                 StartChoiceChecks.advanced(dialog, false);
                 assertFalse(choice.isShown());
+                StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_open_later));
                 StartChoiceChecks.primary(dialog, R.string.viewer_connect_only);
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
             });

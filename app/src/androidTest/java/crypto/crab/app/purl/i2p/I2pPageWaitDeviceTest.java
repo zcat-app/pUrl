@@ -220,14 +220,23 @@ public final class I2pPageWaitDeviceTest {
     private static int connectionWait(I2pVisitActivity a) {
         assertEquals("Observed engine stage", I2pVisitPresentation.plain(a.i2pStatusText()),
                 text(a, R.id.viewer_route_summary));
-        assertTrue(a.findViewById(R.id.i2p_visit_cancel).isShown());
-        assertTrue(a.findViewById(R.id.activity_web_view_loading).isShown());
-        assertTrue(a.findViewById(R.id.viewer_slow_load).isShown());
-        assertTrue(a.findViewById(R.id.viewer_wait_phase).isShown());
-        final View clock = a.findViewById(R.id.viewer_wait_elapsed);
+        final var panel = (View) I2pBrowsingDeviceTest.field(a, "visitProgress");
+        assertNotNull(panel);
+        assertTrue(panel.isShown());
+        assertFalse(a.findViewById(R.id.main).isShown());
+        final var cancel = progressText(panel, "stop");
+        assertEquals(a.getString(R.string.i2p_visit_cancel), cancel.getText().toString());
+        assertTrue(cancel.isEnabled() && cancel.isClickable());
+        assertEquals(a.getString(R.string.vp_dns, "I2P"), progressText(panel, "warning").getText().toString());
+        assertEquals(a.getString(R.string.vp_manual, a.getString(R.string.load_page)),
+                progressText(panel, "next").getText().toString());
+        assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE,
+                progressText(panel, "active").getAccessibilityLiveRegion());
+        final TextView clock = progressText(panel, "timer");
         assertTrue(clock.isShown());
         assertEquals(View.ACCESSIBILITY_LIVE_REGION_NONE, clock.getAccessibilityLiveRegion());
-        final String value = text(a, R.id.viewer_wait_elapsed);
+        final String value = clock.getText().toString();
+        assertEquals(text(a, R.id.viewer_wait_elapsed), value);
         assertTrue(value, value.matches("[0-9]{2}:[0-5][0-9]"));
         final int seconds = Integer.parseInt(value.substring(0, 2)) * 60 + Integer.parseInt(value.substring(3));
         final int phase = seconds < 5 ? 0 : seconds < 15 ? 1 : seconds < 30 ? 2 : seconds < 60 ? 3 : 4;
@@ -235,7 +244,15 @@ public final class I2pPageWaitDeviceTest {
         return seconds;
     }
 
+    private static TextView progressText(View panel, String name) {
+        final var label = (TextView) I2pBrowsingDeviceTest.field(panel, name);
+        assertTrue(name, label.isShown() && label.length() > 0);
+        return label;
+    }
+
     private static void noPageWait(I2pVisitActivity a) {
+        assertNull(I2pBrowsingDeviceTest.field(a, "visitProgress"));
+        assertTrue(a.findViewById(R.id.main).isShown());
         assertFalse(a.findViewById(R.id.activity_web_view_loading).isShown());
         assertFalse(a.findViewById(R.id.viewer_wait_elapsed).isShown());
         assertFalse(a.findViewById(R.id.viewer_slow_load).isShown());

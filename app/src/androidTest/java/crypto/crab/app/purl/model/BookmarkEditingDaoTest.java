@@ -119,7 +119,9 @@ public class BookmarkEditingDaoTest {
         draft.description = "x".repeat(65537);
         assertEquals(UrlRecordDao.SaveResult.INVALID_DRAFT, UrlRecordDao.create(draft));
         assertNull(UrlRecordDao.findByUrl(B));
-        draft.description = "x".repeat(65536);
+        draft.description = "x".repeat(2049);
+        assertEquals(UrlRecordDao.SaveResult.INVALID_DRAFT, UrlRecordDao.create(draft));
+        draft.description = "x".repeat(2048);
         assertEquals(UrlRecordDao.SaveResult.SAVED, UrlRecordDao.create(draft));
         assertEquals(draft.description, UrlRecordDao.findByUrl(B).description);
     }

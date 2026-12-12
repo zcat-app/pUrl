@@ -102,7 +102,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
     private EditText addressTopic;
     private UrlDraftEditText addressUrl;
     private TextView addressUrlError;
-    private EditText addressDescription;
+    private NoteEditText addressDescription;
     private MaterialButton saveButton;
     private ButtonLook saveLook;
     private ButtonLook visitLook;
@@ -168,7 +168,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
                 addressName.setText(record.name);
                 addressTopic.setText(record.topic);
                 addressUrl.loadBookmark(record.url);
-                addressDescription.setText(record.description);
+                addressDescription.loadNote(record.description);
             }
         } catch (AddressBookException failure) {
             storageAvailable = false;
@@ -288,6 +288,10 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         addressUrl = findViewById(R.id.add_url);
         addressUrlError = findViewById(R.id.add_url_error);
         addressDescription = findViewById(R.id.add_description);
+        addressDescription.onRefusal = status -> {
+            noteError = status == Status.MALFORMED ? R.string.editor_bad_text : R.string.editor_note_refused;
+            renderOptionalErrors();
+        };
         // Keep the approved short visual labels, with full required-field wording in speech.
         // Wrap Material's existing delegate so native value/error/action semantics remain intact.
         for(final int[] entry:new int[][]{{R.id.add_name,R.string.ux_saved_name_required},{R.id.add_url,R.string.ux_saved_url_required}}){
@@ -357,9 +361,9 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
                     } else if (field == addressTopic && topicError != 0) {
                         topicError = topicProblem();
                         renderOptionalErrors();
-                    } else if (field == addressDescription && noteError != 0) {
-                        noteError = noteProblem();
-                        renderOptionalErrors();
+                    } else if (field == addressDescription) {
+                        noteError = 0;
+                        renderNoteFeedback();
                     }
                     if (source.nameBlocks || source.topicBlocks || source.noteBlocks) renderSaveReason();
                 }
@@ -463,6 +467,8 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         state.putInt("bookmark.nameError", nameError);
         state.putInt("bookmark.topicError", topicError);
         state.putInt("bookmark.noteError", noteError);
+        state.putInt("bookmark.noteStart", addressDescription.getSelectionStart());
+        state.putInt("bookmark.noteEnd", addressDescription.getSelectionEnd());
         state.putInt("bookmark.urlError", urlError);
     }
 
@@ -478,7 +484,11 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         addressName.setText(state.getString("bookmark.name", ""));
         addressTopic.setText(state.getString("bookmark.topic", ""));
         addressUrl.restoreDraft(state, "bookmark.url");
-        addressDescription.setText(state.getString("bookmark.description", ""));
+        addressDescription.loadNote(state.getString("bookmark.description", ""));
+        final int start = state.getInt("bookmark.noteStart", -1);
+        final int end = state.getInt("bookmark.noteEnd", -1);
+        if (Math.min(start, end) >= 0 && Math.max(start, end) <= addressDescription.length())
+            addressDescription.setSelection(start, end);
         storageError = storageAvailable ? state.getInt("bookmark.storageError") : R.string.address_book_unavailable;
         conflictUrl = state.getString("bookmark.conflictUrl");
         nameError = state.getInt("bookmark.nameError");
@@ -549,7 +559,15 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         topic.setErrorIconDrawable(null); // Preserve the topic chooser.
         note.setErrorIconDrawable(null);
         topic.setError(topicError == 0 ? null : getString(topicError));
+        renderNoteFeedback();
+    }
+
+    private void renderNoteFeedback() {
+        final TextInputLayout note = findViewById(R.id.add_description_layout);
         note.setError(noteError == 0 ? null : getString(noteError));
+        final int hint = noteError != 0 ? 0 : BookmarkSavePolicy.noteAtLimit(addressDescription.getText())
+                ? R.string.editor_note_exact : zorro ? 0 : R.string.editor_optional_clear;
+        note.setHelperText(hint == 0 ? null : getString(hint));
     }
 
     private boolean validate() {

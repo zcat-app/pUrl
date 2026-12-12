@@ -1266,7 +1266,7 @@ on success.
 
 New or changed Saved URLs are limited to 2,048 UTF-8 bytes on Save only. At the limit, indicate the URL still fits. Above it, explain why Save is refused and retain the full draft. Preserve existing links, Copy, Visit and backup compatibility. Warn about a blocked backup only above D-3’s 16,384-byte URL limit.
 
-Require a nonblank name on creation or name change. New or changed names and topics must fit 4,096 UTF‑8 bytes each, and notes 65,536 UTF‑8 bytes. Refuse an invalid save without losing the draft. Preserve unchanged legacy fields and identify any that prevent full export.
+Require a nonblank name on creation or name change. New or changed names and topics must fit 4,096 UTF‑8 bytes each. Limit new or changed notes to 2,048 UTF‑8 bytes. Reject an edit or paste that would exceed the limit before replacing the current text. Explain the limit without truncating the draft. Preserve existing longer notes and allow shortening them in steps. Keep D‑3 backup and import compatibility unchanged. Refuse an invalid save without losing the draft. Preserve unchanged legacy fields and identify any that prevent full export.
 
 Derive hidden-network Visit routing from the visible validated URL host without
 changing its saved identity. Saving/importing/copying bookmark URLs remains local

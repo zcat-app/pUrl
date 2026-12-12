@@ -336,21 +336,73 @@ public class BookmarkEditingActivityTest {
         assertEquals("new",saved.description);
     }
 
-    @Test public void descriptionLimitShowsInlineWithoutTruncatingMultibyteDraft() {
-        // 256 bytes per paragraph avoids the unrelated very-long-line layout stall.
-        final String note = ("字".repeat(85) + "\n").repeat(256) + "x";
+    @Test public void noteRejectsPasteAndImeBeforeLosingSelectionOrComposition() {
         try (final var editor = ActivityScenario.launch(AddressBookDetailActivity.class)) {
             editor.onActivity(activity -> {
                 draft(activity, B);
-                set(activity, R.id.add_description, note);
-                activity.findViewById(R.id.add_save).performClick();
+                final EditText note = activity.findViewById(R.id.add_description);
+                note.requestFocus();
+                note.setText("Keep this note");
+                note.setSelection(5, 9);
+                final var clip = ClipData.newPlainText("fixture", "short");
+                clip.addItem(new ClipData.Item("🌍".repeat(512)));
+                final var payload = new androidx.core.view.ContentInfoCompat.Builder(clip,
+                        androidx.core.view.ContentInfoCompat.SOURCE_CLIPBOARD).build();
+                androidx.core.view.ViewCompat.performReceiveContent(note, payload);
+                assertEquals("Keep this note", note.getText().toString());
+                assertEquals(5, note.getSelectionStart());
+                assertEquals(9, note.getSelectionEnd());
                 final com.google.android.material.textfield.TextInputLayout field =
                         activity.findViewById(R.id.add_description_layout);
-                assertEquals(activity.getString(R.string.editor_note_limit), field.getError().toString());
-                assertEquals(note, text(activity, R.id.add_description));
+                assertEquals(activity.getString(R.string.editor_note_refused), field.getError().toString());
+                final var ime = note.onCreateInputConnection(new android.view.inputmethod.EditorInfo());
+                assertTrue(ime.setComposingRegion(5, 9));
+                assertFalse(ime.setComposingText("x".repeat(65537), 1));
+                assertFalse(ime.commitText("é".repeat(1025), 1));
+                assertEquals(5, android.view.inputmethod.BaseInputConnection.getComposingSpanStart(note.getText()));
+                assertEquals(9, android.view.inputmethod.BaseInputConnection.getComposingSpanEnd(note.getText()));
+                assertEquals("Keep this note", note.getText().toString());
+                assertTrue(ime.finishComposingText());
+                note.setText("🌍".repeat(512));
+                assertNull(field.getError());
+                assertEquals(activity.getString(R.string.editor_note_exact), field.getHelperText().toString());
+                note.getText().append('x');
+                assertEquals("🌍".repeat(512), note.getText().toString());
             });
         }
         assertNull(UrlRecordDao.findByUrl(B));
+    }
+
+    @Test public void importedLongNoteSurvivesMetadataSaveAndShrinksInSteps() {
+        final String original = ("字".repeat(85) + "\n").repeat(256);
+        final var row = new BookmarkTransferRecord(A, "original", null, original, 9, true);
+        assertEquals(UrlRecordDao.ImportResult.IMPORTED, UrlRecordDao.importNew(java.util.List.of(row)));
+        try (final var editor = edit(A)) {
+            editor.onActivity(activity -> {
+                set(activity, R.id.add_name, "updated");
+                activity.findViewById(R.id.add_save).performClick();
+            });
+        }
+        assertEquals(original, UrlRecordDao.findByUrl(A).description);
+        try (final var editor = edit(A)) {
+            editor.onActivity(activity -> {
+                final EditText note = activity.findViewById(R.id.add_description);
+                note.setText("x".repeat(2050));
+                note.getText().delete(0, 1);
+                note.getText().append('y');
+                assertEquals(2049, note.length());
+                activity.findViewById(R.id.add_save).performClick();
+                assertEquals(original, UrlRecordDao.findByUrl(A).description);
+            });
+            editor.recreate();
+            editor.onActivity(activity -> {
+                final EditText note = activity.findViewById(R.id.add_description);
+                assertEquals(2049, note.length());
+                note.getText().delete(0, 1);
+                activity.findViewById(R.id.add_save).performClick();
+            });
+        }
+        assertEquals("x".repeat(2048), UrlRecordDao.findByUrl(A).description);
     }
 
     @Test public void visibleSaveRenamesAndListRefreshShowsOnlyDestination() {

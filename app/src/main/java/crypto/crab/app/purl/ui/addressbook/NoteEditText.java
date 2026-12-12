@@ -1,0 +1,172 @@
+package crypto.crab.app.purl.ui.addressbook;
+
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.text.Editable;
+import android.text.SpannableStringBuilder;
+import android.util.AttributeSet;
+import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputConnectionWrapper;
+import android.view.inputmethod.TextAttribute;
+
+import androidx.core.view.ContentInfoCompat;
+import androidx.core.view.ViewCompat;
+
+import com.google.android.material.textfield.TextInputEditText;
+
+import java.util.function.Consumer;
+
+import crypto.crab.app.purl.model.BookmarkSavePolicy;
+import crypto.crab.app.purl.model.BookmarkSavePolicy.Status;
+
+/** Keep rejected note edits out of Android layout, undo history and IME span mutation. */
+public final class NoteEditText extends TextInputEditText {
+    Consumer<Status> onRefusal;
+    private boolean replay;
+    private int dragStart, dragEnd;
+
+    public NoteEditText(Context context, AttributeSet attrs) {
+        super(context, attrs);
+        setSaveEnabled(false); // Detail restores the complete draft and selection explicitly.
+        setEditableFactory(new Editable.Factory() {
+            @Override public Editable newEditable(CharSequence source) {
+                return new NoteBuffer(source);
+            }
+        });
+        ViewCompat.setOnReceiveContentListener(this, new String[]{"text/*"}, (view, payload) -> {
+            if (payload.getSource() == ContentInfoCompat.SOURCE_INPUT_METHOD) return payload;
+            paste(payload.getClip(), payload.getSource() == ContentInfoCompat.SOURCE_AUTOFILL);
+            return null;
+        });
+    }
+
+    private boolean admit(int first, int last, CharSequence source, int start, int end) {
+        if (replay || onRefusal == null) return true;
+        final var status = BookmarkSavePolicy.noteEdit(getText(), first, last, source, start, end);
+        if (status == Status.FITS) return true;
+        onRefusal.accept(status);
+        return false;
+    }
+
+    private final class NoteBuffer extends SpannableStringBuilder {
+        NoteBuffer(CharSequence source) { super(source); }
+        @Override public SpannableStringBuilder replace(int first, int last, CharSequence source,
+                                                       int start, int end) {
+            if (!admit(first, last, source, start, end)) return this;
+            return super.replace(first, last, source, start, end);
+        }
+    }
+
+    @Override public void setText(CharSequence text, BufferType type) {
+        if (onRefusal != null && text != null && !admit(0, length(), text, 0, text.length())) return;
+        super.setText(text, type);
+    }
+
+    void loadNote(String exact) {
+        replay = true;
+        try { setText(exact); }
+        finally { replay = false; }
+    }
+
+    @Override public boolean onTextContextMenuItem(int id) {
+        if (id == android.R.id.paste || id == android.R.id.pasteAsPlainText) {
+            final var clipboard = getContext().getSystemService(ClipboardManager.class);
+            if (clipboard != null) paste(clipboard.getPrimaryClip(), false);
+            return true;
+        }
+        if (id != android.R.id.undo && id != android.R.id.redo) return super.onTextContextMenuItem(id);
+        // Native undo can restore a previously admitted legacy draft in two mutations.
+        replay = true;
+        try { return super.onTextContextMenuItem(id); }
+        finally { replay = false; }
+    }
+
+    @Override public boolean onDragEvent(android.view.DragEvent event) {
+        if (event.getAction() == android.view.DragEvent.ACTION_DRAG_STARTED) {
+            dragStart = getSelectionStart();
+            dragEnd = getSelectionEnd();
+        } else if (event.getAction() == android.view.DragEvent.ACTION_DROP) {
+            // Android can delete a local source after attempting insertion. Preflight
+            // the complete insertion before delegating the drop or moving the caret.
+            final var joined = readClip(event.getClipData());
+            if (joined == null || !admit(length(), length(), joined, 0, joined.length())) {
+                if (Math.min(dragStart, dragEnd) >= 0 && Math.max(dragStart, dragEnd) <= length())
+                    setSelection(dragStart, dragEnd);
+                return false;
+            }
+        }
+        return super.onDragEvent(event);
+    }
+
+    private void paste(ClipData clip, boolean whole) {
+        final var joined = readClip(clip);
+        if (joined == null) return;
+        final int first = whole ? 0 : Math.max(0, Math.min(getSelectionStart(), getSelectionEnd()));
+        final int last = whole ? length() : Math.max(0, Math.max(getSelectionStart(), getSelectionEnd()));
+        if (!admit(first, last, joined, 0, joined.length())) return;
+        getText().replace(first, last, joined);
+        setSelection(first + joined.length());
+    }
+
+    private CharSequence readClip(ClipData clip) {
+        if (clip == null || clip.getItemCount() == 0) return null;
+        final var joined = new StringBuilder();
+        for (int i = 0; i < clip.getItemCount(); i++) {
+            final var item = clip.getItemAt(i);
+            CharSequence part = item.getText();
+            if (part == null && item.getUri() != null) part = item.getUri().toString();
+            if (part == null) return null;
+            if ((long) joined.length() + part.length() + (i == 0 ? 0 : 1)
+                    > Math.max(BookmarkSavePolicy.MAX_NOTE, 3L * length())) {
+                onRefusal.accept(Status.TOO_LONG);
+                return null;
+            }
+            if (i != 0) joined.append('\n');
+            joined.append(part);
+        }
+        return joined.length() == 0 ? null : joined;
+    }
+
+    /** BaseInputConnection removes composing spans and moves selection before Editable.replace. */
+    private boolean admitIme(CharSequence text) {
+        final var draft = getText();
+        int a = BaseInputConnection.getComposingSpanStart(draft);
+        int b = BaseInputConnection.getComposingSpanEnd(draft);
+        if (a < 0 || b < 0) {
+            a = Math.max(0, getSelectionStart());
+            b = Math.max(0, getSelectionEnd());
+        }
+        return admit(Math.min(a,b), Math.max(a,b), text, 0, text.length());
+    }
+
+    @Override public InputConnection onCreateInputConnection(EditorInfo info) {
+        final var delegate = super.onCreateInputConnection(info);
+        if (delegate == null) return null;
+        return new InputConnectionWrapper(delegate, false) {
+            @Override public boolean commitText(CharSequence text, int cursor) {
+                return admitIme(text) && super.commitText(text, cursor);
+            }
+            @Override public boolean setComposingText(CharSequence text, int cursor) {
+                return admitIme(text) && super.setComposingText(text, cursor);
+            }
+            @androidx.annotation.RequiresApi(33)
+            @Override public boolean commitText(CharSequence text, int cursor, TextAttribute attributes) {
+                return admitIme(text) && super.commitText(text, cursor, attributes);
+            }
+            @androidx.annotation.RequiresApi(33)
+            @Override public boolean setComposingText(CharSequence text, int cursor, TextAttribute attributes) {
+                return admitIme(text) && super.setComposingText(text, cursor, attributes);
+            }
+            @androidx.annotation.RequiresApi(34)
+            @Override public boolean replaceText(int start, int end, CharSequence text, int cursor,
+                                                 TextAttribute attributes) {
+                if (start < 0 || end < 0 || start > length() || end > length()) return false;
+                return admit(Math.min(start,end), Math.max(start,end), text, 0, text.length())
+                        && super.replaceText(start, end, text, cursor, attributes);
+            }
+        };
+    }
+}

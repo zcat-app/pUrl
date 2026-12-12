@@ -147,8 +147,9 @@ public class SavedMeasurementTest {
     }
 
     @Test public void longNoteEditThenSave() throws Exception {
-        for (final int length : new int[]{1024, 65536, 65537}) {
+        for (final int length : new int[]{1024, 2048, 2049, 65536, 65537}) {
             final String note = "x".repeat(length);
+            final String expected = length > 2048 ? "" : note;
             final String url = BASE + length;
             try (var scenario = ActivityScenario.launch(AddressBookDetailActivity.class)) {
                 scenario.onActivity(activity -> {
@@ -159,7 +160,7 @@ public class SavedMeasurementTest {
                 scenario.onActivity(activity -> {
                     final EditText editor = activity.findViewById(R.id.add_description);
                     measure(editor, "noteLength=" + length, drawn, () -> editor.setText(note),
-                            () -> editor.length() == length && editor.getLayout() != null);
+                            () -> editor.length() == expected.length() && editor.getLayout() != null);
                 });
                 assertTrue("Expected note layout", drawn.await(30, TimeUnit.SECONDS));
                 scenario.onActivity(activity -> {
@@ -169,9 +170,8 @@ public class SavedMeasurementTest {
                 });
                 final var record = UrlRecordDao.findByUrl(url);
                 Log.i(TAG, "length=" + length + " stored=" + (record != null));
-                if (record != null) assertEquals(note, record.description);
-                else scenario.onActivity(activity -> assertEquals(note,
-                        activity.<EditText>findViewById(R.id.add_description).getText().toString()));
+                assertTrue(record != null);
+                assertEquals(expected, record.description);
             }
         }
     }

@@ -970,6 +970,9 @@ production Start/Visit and earlier intermittent data stress failures remain open
   transaction. An edit supplies its original key: same-key saves update it; a rename
   inserts the edited destination and removes the source atomically. Collision and
   missing-source results remain distinct from storage failure. Schema stays at 1.
+  Manual notes admit whole replacements up to 2,048 UTF-8 bytes before mutation.
+  Longer stored notes can remain unchanged or shrink over successive draft edits.
+  A changed note must fit before Save. Transfer retains the 65,536-byte limit.
   Detail retains its original identity/mode, all draft fields and localized feedback
   across Activity recreation. List launches mark existing edits explicitly; viewer
   bookmark launches can intentionally prefill an add draft when the URL is absent.

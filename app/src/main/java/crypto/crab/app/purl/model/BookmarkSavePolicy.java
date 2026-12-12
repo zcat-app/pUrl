@@ -6,7 +6,7 @@ import crypto.crab.app.purl.utils.BookmarkUrlValidator;
 
 /** Manual Saved edits only. Import and export keep their independent D-3 limits. */
 public final class BookmarkSavePolicy {
-    public static final int MAX_URL = 2048;
+    public static final int MAX_URL = 2048, MAX_NOTE = 2048;
 
     public enum Status {
         FITS, AT_LIMIT, UNCHANGED_LONG_URL, BLOCKS_BACKUP, REQUIRED, TOO_LONG, MALFORMED;
@@ -38,8 +38,29 @@ public final class BookmarkSavePolicy {
     }
 
     public static Status description(String value, UrlRecord original) {
-        return field(value, original != null && Objects.equals(value, original.description),
-                BookmarkTransferCodec.MAX_DESCRIPTION);
+        if (original != null && Objects.equals(value, original.description))
+            return field(value, true, BookmarkTransferCodec.MAX_DESCRIPTION);
+        return field(value, false, MAX_NOTE);
+    }
+
+    /** Count the retained ranges and incoming slice without building an over-limit draft.
+     * A range that would split a surrogate pair is invalid. */
+    public static Status noteEdit(CharSequence draft, int first, int last,
+                                  CharSequence source, int start, int end) {
+        final long before = utf8(draft, 0, first);
+        final long after = utf8(draft, last, draft.length());
+        if (before < 0 || after < 0) return Status.MALFORMED;
+        final long retained = before + after;
+        final long removed = utf8(draft, first, last);
+        final long ceiling = Math.max(MAX_NOTE, retained + removed - 1);
+        if (retained + end - start > ceiling) return Status.TOO_LONG;
+        final long inserted = utf8(source, start, end);
+        if (inserted < 0) return Status.MALFORMED;
+        return retained + inserted <= ceiling ? Status.FITS : Status.TOO_LONG;
+    }
+
+    public static boolean noteAtLimit(CharSequence note) {
+        return note.length() <= MAX_NOTE && utf8(note, 0, note.length()) == MAX_NOTE;
     }
 
     private static Status field(String value, boolean unchanged, int limit) {
@@ -60,13 +81,17 @@ public final class BookmarkSavePolicy {
 
     // Count exact, unnormalized bytes without allocating an encoded copy or replacing lone surrogates.
     private static long utf8(String value) {
+        return utf8(value, 0, value.length());
+    }
+
+    private static long utf8(CharSequence value, int start, int end) {
         long count = 0;
-        for (int i = 0; i < value.length(); i++) {
+        for (int i = start; i < end; i++) {
             final char c = value.charAt(i);
             if (c < 0x80) count++;
             else if (c < 0x800) count += 2;
             else if (Character.isHighSurrogate(c)) {
-                if (++i == value.length() || !Character.isLowSurrogate(value.charAt(i))) return -1;
+                if (++i == end || !Character.isLowSurrogate(value.charAt(i))) return -1;
                 count += 4;
             } else if (Character.isLowSurrogate(c)) return -1;
             else count += 3;

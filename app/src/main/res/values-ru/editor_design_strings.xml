@@ -29,7 +29,9 @@
   <string name="editor_url_backup">Ссылка длиннее 16 384 байт. Её можно пропустить при экспорте. Чтобы сохранить замену, сократите ссылку до 2 048 байт или меньше.</string>
   <string name="editor_name_limit">Сократите название до 4 096 байт.</string>
   <string name="editor_topic_limit">Сократите тему до 4 096 байт.</string>
-  <string name="editor_note_limit">Сократите описание до 65 536 байт.</string>
+  <string name="editor_note_limit">Для сохранения сократите описание до 2 048 байт в UTF-8 или меньше.</string>
+  <string name="editor_note_refused">Изменение отклонено. Лимит описания — 2 048 байт в UTF-8. Текст остался прежним.</string>
+  <string name="editor_note_exact">Описание занимает ровно 2 048 байт. Лимит не превышен.</string>
   <string name="editor_bad_text">Замените недопустимые символы в этом поле.</string>
   <string name="editor_backup_fields">Для резервного копирования сократите содержимое полей «%1$s».</string>
   <string name="editor_changed_source">Сохранённая ссылка изменилась. Перед сохранением проверьте исходную ссылку.</string>

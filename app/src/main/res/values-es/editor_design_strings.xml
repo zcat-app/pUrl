@@ -29,7 +29,9 @@
   <string name="editor_url_backup">El enlace supera los 16 384 bytes. Puedes omitirlo al exportar o acortarlo a 2048 bytes o menos para guardar un enlace nuevo en su lugar.</string>
   <string name="editor_name_limit">Acorta el nombre a 4096 bytes o menos.</string>
   <string name="editor_topic_limit">Acorta el tema a 4096 bytes o menos.</string>
-  <string name="editor_note_limit">Acorta la descripción a 65 536 bytes o menos.</string>
+  <string name="editor_note_limit">Para guardar, acorta la descripción a 2048 bytes en UTF-8 o menos.</string>
+  <string name="editor_note_refused">No se aplicó el cambio. El límite es de 2048 bytes en UTF-8. El texto sigue igual.</string>
+  <string name="editor_note_exact">La descripción ocupa exactamente los 2048 bytes permitidos.</string>
   <string name="editor_bad_text">Sustituye los caracteres no válidos de este campo.</string>
   <string name="editor_backup_fields">Para hacer una copia de seguridad, acorta el contenido de %1$s.</string>
   <string name="editor_changed_source">El enlace guardado cambió. Comprueba el original antes de guardar.</string>

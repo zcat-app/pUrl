@@ -45,7 +45,9 @@ public final class BookmarkSavePolicyTest {
         final String note = "🌍".repeat(16384);
         assertEquals(FITS, BookmarkSavePolicy.name(text,null));
         assertEquals(FITS, BookmarkSavePolicy.topic(text,null));
-        assertEquals(FITS, BookmarkSavePolicy.description(note,null));
+        assertEquals(TOO_LONG, BookmarkSavePolicy.description(note,null));
+        legacy.description = note;
+        assertEquals(FITS, BookmarkSavePolicy.description(note,legacy));
         legacy.name = legacy.topic = text + "x";
         legacy.description = note + "x";
         assertEquals(TOO_LONG, BookmarkSavePolicy.name(legacy.name, null));
@@ -59,6 +61,25 @@ public final class BookmarkSavePolicyTest {
         assertEquals(TOO_LONG, BookmarkSavePolicy.description(note + "y", legacy));
         assertEquals(FITS, BookmarkSavePolicy.topic(null, legacy));
         assertEquals(FITS, BookmarkSavePolicy.description("", legacy));
+    }
+
+    @Test public void notesUseUtf8BytesForWholeSelectionAndLegacyShortening() {
+        final String exact = "🌍".repeat(512);
+        assertTrue(BookmarkSavePolicy.noteAtLimit(exact));
+        assertEquals(FITS, BookmarkSavePolicy.description(exact, null));
+        assertEquals(TOO_LONG, BookmarkSavePolicy.description(exact+"x", null));
+        assertEquals(FITS, BookmarkSavePolicy.noteEdit(exact, 0, 2, "!éé!", 1, 3));
+        assertEquals(TOO_LONG, BookmarkSavePolicy.noteEdit(exact, 0, 2, "ééx", 0, 3));
+        assertEquals(MALFORMED, BookmarkSavePolicy.noteEdit(exact, 0, 1, "", 0, 0));
+        assertEquals(MALFORMED, BookmarkSavePolicy.noteEdit("", 0, 0, "\ud800", 0, 1));
+        final String old = exact + "éé";
+        assertEquals(FITS, BookmarkSavePolicy.noteEdit(old, 0, 2, "字", 0, 1));
+        assertEquals(TOO_LONG, BookmarkSavePolicy.noteEdit(old, 0, 2, "🙂", 0, 2));
+        final var original = new UrlRecord();
+        original.description = old;
+        assertEquals(FITS, BookmarkSavePolicy.description(old, original));
+        assertEquals(TOO_LONG, BookmarkSavePolicy.description(exact+"é", original));
+        assertEquals(FITS, BookmarkSavePolicy.description(exact, original));
     }
 
     @Test public void manualAdmissionRejectsInvalidNewDestinationsAndNonexactRenames() {

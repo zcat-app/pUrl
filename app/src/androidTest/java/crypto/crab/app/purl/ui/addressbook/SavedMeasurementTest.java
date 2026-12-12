@@ -1,0 +1,185 @@
+package crypto.crab.app.purl.ui.addressbook;
+
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
+
+import android.util.Log;
+import android.view.View;
+import android.view.ViewTreeObserver;
+import android.widget.EditText;
+import android.widget.TextView;
+
+import androidx.lifecycle.Lifecycle;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+
+import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.model.BookmarkTransferDatabaseFixture;
+import crypto.crab.app.purl.model.BookmarkTransferRecord;
+import crypto.crab.app.purl.model.UrlRecordDao;
+import io.realm.Realm;
+import io.realm.RealmConfiguration;
+
+/** Opt-in measurements on a disposable book. No product timing threshold is assumed. */
+@RunWith(AndroidJUnit4.class)
+public class SavedMeasurementTest {
+    private static final String TAG = "SavedMeasure";
+    private static final String BASE = "https://example.invalid/";
+    private File directory;
+    private RealmConfiguration previous, configuration;
+
+    @Before public void setUp() throws Exception {
+        assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("purlSavedMeasurement")));
+        final var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        directory = Files.createTempDirectory(context.getCacheDir().toPath(), "saved-measure-").toFile();
+        previous = Realm.getDefaultConfiguration();
+        configuration = BookmarkTransferDatabaseFixture.configuration(directory, "fixture.realm");
+        Realm.setDefaultConfiguration(configuration);
+    }
+
+    @After public void tearDown() {
+        if (configuration == null) return;
+        Realm.setDefaultConfiguration(previous);
+        Realm.deleteRealm(configuration);
+        final var files = directory.listFiles();
+        if (files != null) for (final var file : files) file.delete();
+        directory.delete();
+    }
+
+    // Stop at the first draw of the requested result, before compositor presentation.
+    private static void measure(View view, String phase, CountDownLatch drawn,
+                                Runnable mutation, BooleanSupplier ready) {
+        final long start = System.nanoTime();
+        mutation.run();
+        final long synchronous = System.nanoTime() - start;
+        Log.i(TAG, phase + " synchronousUs=" + synchronous / 1000);
+        view.getViewTreeObserver().addOnDrawListener(new ViewTreeObserver.OnDrawListener() {
+            private boolean done;
+            @Override public void onDraw() {
+                if (done || !ready.getAsBoolean()) return;
+                done = true;
+                Log.i(TAG, phase + " drawUs=" + (System.nanoTime() - start) / 1000);
+                view.post(() -> {
+                    view.getViewTreeObserver().removeOnDrawListener(this);
+                    drawn.countDown();
+                });
+            }
+        });
+        view.invalidate();
+    }
+
+    private static BookmarkTransferRecord row(int index, String topic) {
+        return new BookmarkTransferRecord(BASE + index, "Item " + index, topic,
+                "Sample ".repeat(20) + (index % 2 == 0 ? "quartz" : "granite"), index, true);
+    }
+
+    private static void position(AddressBookActivity activity, String phase) {
+        final RecyclerView list = activity.findViewById(R.id.address_list);
+        final var layout = (LinearLayoutManager) list.getLayoutManager();
+        Log.i(TAG, phase + " first=" + layout.findFirstVisibleItemPosition()
+                + " count=" + list.getAdapter().getItemCount());
+    }
+
+    @Test public void searchToDrawAndReturn() throws Exception {
+        final var rows = new ArrayList<BookmarkTransferRecord>();
+        for (int i = 0; i < 2000; i++) rows.add(row(i, "Topic " + i % 20));
+        assertEquals(UrlRecordDao.ImportResult.IMPORTED, UrlRecordDao.importNew(rows));
+        try (var scenario = ActivityScenario.launch(AddressBookActivity.class)) {
+            scenario.onActivity(activity -> activity.<RecyclerView>findViewById(R.id.address_list).scrollToPosition(600));
+            scenario.onActivity(activity -> position(activity, "beforePause"));
+            scenario.moveToState(Lifecycle.State.CREATED).moveToState(Lifecycle.State.RESUMED);
+            scenario.onActivity(activity -> position(activity, "resumed"));
+            for (final String query : List.of("q", "qu", "qua", "quar", "quart", "quartz", "")) {
+                final var drawn = new CountDownLatch(1);
+                final int count = query.isEmpty() ? 2000 : 1000;
+                scenario.onActivity(activity -> {
+                    final EditText search = activity.findViewById(R.id.address_search);
+                    final RecyclerView list = activity.findViewById(R.id.address_list);
+                    measure(list, "searchLength=" + query.length(), drawn, () -> search.setText(query),
+                            () -> list.isShown() && list.getAdapter().getItemCount() == count
+                                    && !list.hasPendingAdapterUpdates());
+                });
+                assertTrue("Expected result draw", drawn.await(15, TimeUnit.SECONDS));
+                scenario.onActivity(activity -> position(activity, "afterEdit"));
+            }
+        }
+    }
+
+    @Test public void longNoteEditThenSave() throws Exception {
+        for (final int length : new int[]{1024, 65536, 65537}) {
+            final String note = "x".repeat(length);
+            final String url = BASE + length;
+            try (var scenario = ActivityScenario.launch(AddressBookDetailActivity.class)) {
+                scenario.onActivity(activity -> {
+                    activity.<EditText>findViewById(R.id.add_name).setText("Fixture");
+                    activity.<EditText>findViewById(R.id.add_url).setText(url);
+                });
+                final var drawn = new CountDownLatch(1);
+                scenario.onActivity(activity -> {
+                    final EditText editor = activity.findViewById(R.id.add_description);
+                    measure(editor, "noteLength=" + length, drawn, () -> editor.setText(note),
+                            () -> editor.length() == length && editor.getLayout() != null);
+                });
+                assertTrue("Expected note layout", drawn.await(30, TimeUnit.SECONDS));
+                scenario.onActivity(activity -> {
+                    final long start = System.nanoTime();
+                    assertTrue(activity.findViewById(R.id.add_save).performClick());
+                    Log.i(TAG, "saveLength=" + length + " synchronousUs=" + (System.nanoTime() - start) / 1000);
+                });
+                final var record = UrlRecordDao.findByUrl(url);
+                Log.i(TAG, "length=" + length + " stored=" + (record != null));
+                if (record != null) assertEquals(note, record.description);
+                else scenario.onActivity(activity -> assertEquals(note,
+                        activity.<EditText>findViewById(R.id.add_description).getText().toString()));
+            }
+        }
+    }
+
+    private static void label(AddressBookActivity activity, String phase) {
+        final TextView label = activity.findViewById(R.id.saved_topics);
+        final String value = label.getText().toString();
+        Log.i(TAG, phase + " visible=" + label.isShown() + " namesMissing=" + value.contains("Alpha")
+                + " emptySuffix=" + value.trim().endsWith(":"));
+    }
+
+    @Test public void missingAndEmptyTopicSelection() {
+        assertEquals(UrlRecordDao.ImportResult.IMPORTED, UrlRecordDao.importNew(
+                List.of(row(1, "Alpha"), row(2, "Beta"))));
+        try (var scenario = ActivityScenario.launch(AddressBookActivity.class)) {
+            onView(withId(R.id.saved_topics)).perform(click());
+            onView(withText(R.string.saved_ui_all)).perform(click());
+            scenario.onActivity(activity -> label(activity, "uncheckedAll"));
+            onView(withText("Alpha")).perform(click());
+            androidx.test.espresso.Espresso.pressBack();
+            scenario.onActivity(activity -> {
+                label(activity, "selected");
+                assertTrue(activity.<TextView>findViewById(R.id.saved_topics).getText().toString().contains("Alpha"));
+            });
+            scenario.moveToState(Lifecycle.State.CREATED);
+            UrlRecordDao.deleteAddress(BASE + 1);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            scenario.onActivity(activity -> label(activity, "deleted"));
+        }
+    }
+}

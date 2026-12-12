@@ -551,7 +551,7 @@ public class BookmarkTransferDeviceTest {
         });
         return result.get();
     }
-    private static void touchPreviewRow(ActivityScenario<BookmarkTransferActivity> scenario,int index,String name,long overallDeadline){
+    private void touchPreviewRow(ActivityScenario<BookmarkTransferActivity> scenario,int index,String name,long overallDeadline){
         ReviewGeometry geometry=reviewGeometry(scenario,index);
         final var trace=new StringBuilder("target=").append(index).append(" initial ").append(geometry).append('\n');
         final int touchSlop=android.view.ViewConfiguration.get(InstrumentationRegistry.getInstrumentation().getTargetContext()).getScaledTouchSlop();
@@ -612,14 +612,55 @@ public class BookmarkTransferDeviceTest {
         }
         onView(allOf(withId(R.id.saved_row_name),withText(name)))
                 .check(matches(isDisplayed()));
-        onView(allOf(withId(R.id.transfer_row_choice),withTagValue(equalTo(index))))
-                .check(matches(isDisplayed())).check((view,failure)->{
-                    if(failure!=null)throw failure;assertWholeTarget(view);
-                    assertEquals(view.getContext().getString(R.string.saved_ui_new),((TextView)view).getText().toString());
-                    assertEquals(view.getContext().getString(R.string.saved_ui_new)+": "+name,view.getContentDescription().toString());
-                })
-                .check(matches(androidx.test.espresso.matcher.ViewMatchers.isChecked()))
-                .perform(click()).check(matches(not(androidx.test.espresso.matcher.ViewMatchers.isChecked())));
+        final var choice = onView(allOf(withId(R.id.transfer_row_choice),withTagValue(equalTo(index))));
+        final var observed = new AtomicReference<android.widget.CheckBox>();
+        final var events = new StringBuffer();
+        final var parent = new AtomicReference<androidx.recyclerview.widget.RecyclerView>();
+        final var spy = new androidx.recyclerview.widget.RecyclerView.SimpleOnItemTouchListener() {
+            @Override public boolean onInterceptTouchEvent(androidx.recyclerview.widget.RecyclerView list,
+                                                           android.view.MotionEvent event) {
+                final var child = list.findChildViewUnder(event.getX(),event.getY());
+                events.append(" list:").append(android.view.MotionEvent.actionToString(event.getActionMasked()))
+                        .append(" position=").append(child==null?-1:list.getChildAdapterPosition(child))
+                        .append(" scroll=").append(list.getScrollState());
+                return false;
+            }
+        };
+        choice.check(matches(isDisplayed())).check((view,failure)->{
+            if(failure!=null)throw failure;
+            assertWholeTarget(view);
+            assertEquals(view.getContext().getString(R.string.saved_ui_new),((TextView)view).getText().toString());
+            assertEquals(view.getContext().getString(R.string.saved_ui_new)+": "+name,view.getContentDescription().toString());
+            final androidx.recyclerview.widget.RecyclerView list = view.getRootView().findViewById(R.id.transfer_rows);
+            observed.set((android.widget.CheckBox)view);
+            parent.set(list);
+            list.addOnItemTouchListener(spy);
+            events.append("beforeScroll=").append(list.getScrollState());
+            view.setOnTouchListener((target,event)->{
+                events.append(" ").append(android.view.MotionEvent.actionToString(event.getActionMasked()))
+                        .append("@").append(target.getTag()).append(" scroll=").append(list.getScrollState());
+                return false;
+            });
+        });
+        try {
+            choice.check(matches(androidx.test.espresso.matcher.ViewMatchers.isChecked())).perform(click());
+            choice.check((view,failure)->{
+                if(failure!=null)throw failure;
+                final boolean bit=owner.snapshot(token).selected[index];
+                final boolean checked=((android.widget.CheckBox)view).isChecked();
+                events.append(" rebound=").append(view!=observed.get()).append(" checked=").append(checked)
+                        .append(" owner=").append(bit);
+                android.util.Log.i("SavedTap","index="+index+" "+events);
+                assertFalse("Selection retained after one tap",bit);
+            }).check(matches(not(androidx.test.espresso.matcher.ViewMatchers.isChecked())));
+        } catch (RuntimeException|AssertionError failure) {
+            throw new AssertionError(trace.toString()+events,failure);
+        } finally {
+            BoundedActivityAction.onMain(()->{
+                parent.get().removeOnItemTouchListener(spy);
+                observed.get().setOnTouchListener(null);
+            },5000);
+        }
     }
     private static androidx.test.espresso.ViewAction reviewSwipe(int direction,float distance){
         return new androidx.test.espresso.action.GeneralSwipeAction(androidx.test.espresso.action.Swipe.SLOW,

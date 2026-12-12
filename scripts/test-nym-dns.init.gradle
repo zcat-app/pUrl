@@ -2,22 +2,24 @@
 // No install, connected test, publishing task or ordinary output directory is supported.
 def tasksAllowed = [':app:assembleRelease', ':app:assembleReleaseAndroidTest']
 def pair = gradle.startParameter.projectProperties['purlNymDnsCandidate']
-if (!(pair in ['cloudflare-sofia', 'cloudflare-lille', 'google-sofia', 'google-lille'])
+def direct = gradle.startParameter.projectProperties['purlDirectDnsCandidate']
+def modes = [google: 'GOOGLE_PUBLIC', cloudflare: 'CLOUDFLARE_STANDARD', quad9: 'QUAD9_SECURE']
+if ((direct == null) == (pair == null) || (direct != null && !modes.containsKey(direct))
+        || (pair != null && !(pair in ['cloudflare-sofia', 'cloudflare-lille', 'google-sofia', 'google-lille']))
         || gradle.startParameter.taskNames != tasksAllowed || !gradle.startParameter.offline) {
     throw new GradleException('Require one exact DNS candidate and the two offline acceptance assembly tasks')
 }
-def mode = pair.startsWith('google-') ? 'GOOGLE_PUBLIC' : 'CLOUDFLARE_STANDARD'
-def expected = pair.endsWith('-sofia')
-        ? '870ECA666A2FF1A7A72144B1D00BDEE308C48936AD843AFC22F899EF4F292EAD'
-        : '0C6D1BA24F8397E009CA198B9F6F3D7FE3BB637104B31786BCAC54D8CCC8BEEF'
-def output = ".scratch/nym-dns/${pair}"
+def mode = modes[direct ?: pair.split('-')[0]]
+def suffix = direct ? '.directdnscheck' : '.nymdnscheck'
+def output = direct ? ".scratch/direct-dns/${direct}" : ".scratch/nym-dns/${pair}"
 gradle.beforeProject { project ->
     if (project.path != ':app') return
     project.layout.buildDirectory.set(project.rootProject.file("${output}/build"))
     project.plugins.withId('com.android.application') {
         project.android.testBuildType = 'release'
+        if (direct) project.android.sourceSets.androidTest.java.srcDir project.file('src/directDnsCheck/java')
         project.android.buildTypes.named('release') {
-            applicationIdSuffix = '.nymdnscheck'
+            applicationIdSuffix = suffix
             signingConfig = project.android.signingConfigs.getByName('debug')
         }
     }
@@ -26,11 +28,55 @@ gradle.beforeProject { project ->
 gradle.projectsEvaluated {
     def app = rootProject.project(':app')
     def release = app.android.buildTypes.release
-    if (release.applicationIdSuffix != '.nymdnscheck' || release.debuggable ||
+    if (release.applicationIdSuffix != suffix || release.debuggable ||
             release.signingConfig != app.android.signingConfigs.debug ||
             app.layout.buildDirectory.get().asFile != rootProject.file("${output}/build")) {
         throw new GradleException('Disposable DNS package isolation lost')
     }
+    def packageDir = 'crypto/crab/app/purl/nym'
+    def originals = []
+    def overlays = []
+    def substitute = { String name, Closure transform ->
+        def relative = "${packageDir}/${name}.java"
+        def original = app.file("src/main/java/${relative}")
+        def overlay = rootProject.file("${output}/src/${relative}")
+        def source = original.getText('UTF-8')
+        def changed = transform(source)
+        if (changed == source) throw new GradleException("Missing DNS fixture transformation for ${name}")
+        overlay.parentFile.mkdirs()
+        overlay.setText(changed, 'UTF-8')
+        originals.add(original)
+        overlays.add(overlay)
+    }
+    // The reserved example domain is refused in production. Only the exact fixture
+    // hostname gains an exception in this disposable compilation.
+    substitute('WebDnsNames') { source ->
+        def anchor = 'for (String suffix : SPECIAL) {'
+        if (source.count(anchor) != 1) throw new GradleException('Recheck DNS special-use policy')
+        source.replace(anchor, """
+        if ("example.org".equals(canonical))
+            return "crypto.crab.app.purl${suffix}".equals(crypto.crab.app.purl.BuildConfig.APPLICATION_ID);
+        ${anchor}""")
+    }
+    def bindSources = {
+        app.tasks.named('compileReleaseJavaWithJavac').configure { task ->
+            task.setSource(task.source.filter { !originals.contains(it) }.plus(app.files(overlays)))
+        }
+    }
+    if (direct) {
+        substitute('WebDnsPreferences') { source ->
+            def anchor = 'DIRECT_PRESETS = java.util.Set.of();'
+            if (source.count(anchor) != 1) throw new GradleException('Recheck Direct DNS evidence')
+            source.replace(anchor, """DIRECT_PRESETS =
+            "crypto.crab.app.purl${suffix}".equals(crypto.crab.app.purl.BuildConfig.APPLICATION_ID)
+                ? java.util.Set.of(Provider.${mode}) : java.util.Set.of();""")
+        }
+        bindSources()
+        return
+    }
+    def expected = pair.endsWith('-sofia')
+            ? '870ECA666A2FF1A7A72144B1D00BDEE308C48936AD843AFC22F899EF4F292EAD'
+            : '0C6D1BA24F8397E009CA198B9F6F3D7FE3BB637104B31786BCAC54D8CCC8BEEF'
     ['purlNymRegistryArchives', 'purlNymVerifierAar', 'purlNymRustBin'].each { key ->
         if (!app.providers.gradleProperty(key).isPresent()) throw new GradleException("Missing ${key}")
     }
@@ -72,7 +118,7 @@ gradle.projectsEvaluated {
     overlay.parentFile.mkdirs()
     overlay.setText(source.replace(directory, fixture)
             .replace(defaultLine, "static final Resolver DEFAULT_RESOLVER = Resolver.${mode};"), 'UTF-8')
-    app.tasks.named('compileReleaseJavaWithJavac').configure { task ->
-        task.setSource(task.source.filter { it != original }.plus(app.files(overlay)))
-    }
+    originals.add(original)
+    overlays.add(overlay)
+    bindSources()
 }

@@ -9,6 +9,7 @@ and device resource rules before running anything.
 
 ```sh
 ./gradlew --offline :app:testDebugUnitTest \
+  --tests crypto.crab.app.purl.ui.web.DirectDnsVisitTest \
   --tests crypto.crab.app.purl.nym.NymCustomDnsTest \
   --tests crypto.crab.app.purl.nym.NymDnsPreferencesTest \
   --tests crypto.crab.app.purl.nym.NymRequesterPolicyTest \
@@ -22,7 +23,50 @@ named TLS, DNS messages and destination admission using synthetic answers for
 requester or the real resolver certificate. Keep controlled native requester
 target/dial evidence separate.
 
-## Isolated build
+## Disposable Direct build and public check
+
+The controlled Direct test uses a loopback destination and synthetic resolver
+to check an HTTP redirect, a native SOCKS request, refusal and literal handling.
+It runs with the other local checks above. The separate public check uses the
+production broker, named DoH and an HTTPS client. It makes no WebView coverage
+claim. Both disposable build profiles add an exception for **exactly**
+`example.org` in the generated copy of `WebDnsNames`. Production refuses that
+special-use name, its subdomains and the other example domains. This exception
+does not relax public-address, alias, certificate, proxy or deadline checks.
+
+Choose one of `quad9`, `cloudflare` or `google`. No Nym build inputs are
+required for Direct. Apply the same disposable installation, tooling,
+verification and cleanup rules below. The package is
+`crypto.crab.app.purl.directdnscheck` and the test package has suffix `.test`.
+
+```sh
+provider=quad9
+./gradlew --offline --no-configuration-cache --no-build-cache \
+  -I scripts/test-nym-dns.init.gradle -PpurlDirectDnsCandidate="$provider" \
+  :app:assembleRelease :app:assembleReleaseAndroidTest
+out=".scratch/direct-dns/$provider/build/outputs/apk"
+```
+
+Only after separate public authorization for the provider and device, use
+a fresh disposable install and no configured system proxy. The provider may
+see the Direct source address. This test permits one fixed HTTPS GET, a
+45-second call deadline, no redirects and no automatic retries. It does not
+render or load page resources.
+
+```sh
+adb -s "${serial:?}" shell am instrument -w -r \
+  -e class 'crypto.crab.app.purl.ui.web.DirectDnsQualificationTest#singleProviderHttps' \
+  -e purlDirectDnsPublic "${provider:?}" \
+  crypto.crab.app.purl.directdnscheck.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Require one executed passing test and the matching `direct_dns_candidate`
+and `SINGLE_HTTPS_200_AND_BROKER_RETIRED` receipt. Preserve failures, remove
+the disposable installation and verify ordinary package and DEX exclusion
+of the diagnostic markers and the Direct qualification class. No test
+automatically qualifies a provider.
+
+## Isolated Nym build
 
 Choose **one** of `cloudflare-sofia`, `cloudflare-lille`, `google-sofia`,
 `google-lille`. Configure the three ordinary offline native inputs

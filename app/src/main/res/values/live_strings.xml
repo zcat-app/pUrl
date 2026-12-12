@@ -49,4 +49,14 @@
     <string name="live_tor_wait">Tor is preparing. No live session starts until you confirm.</string>
     <string name="live_protocol_name" translatable="false">Magic Wormhole</string>
     <string name="live_subtitle">Magic Wormhole · both peers active</string>
+    <string name="live_setup_onion">An .onion server requires Tor. Select Tor in “%1$s”.</string>
+    <string name="live_setup_onion_here">This transfer uses an .onion server. Select Tor above.</string>
+    <string name="live_setup_off">Tor is off.</string>
+    <string name="live_setup_failed">Tor could not connect.</string>
+    <string name="live_setup_start">%1$s Open “%3$s” and use the “%2$s” button.</string>
+    <string name="live_setup_start_here">%1$s Use the “%2$s” button.</string>
+    <string name="live_setup_restart">Tor stopped responding. To use Tor, force stop pURL in Android settings and reopen it. This draft will be lost.</string>
+    <string name="live_setup_lost">Tor is no longer ready. Wait for a new connection, then review again.</string>
+    <string name="live_setup_servers_changed">The saved servers changed. This draft still uses the original servers. To use the new ones, press the “%1$s” button, then the “%2$s” button.</string>
+    <string name="live_setup_servers_back">The addresses above still apply to this draft. To use the newly saved servers, press the “%1$s” button, then close and reopen transfer setup.</string>
 </resources>

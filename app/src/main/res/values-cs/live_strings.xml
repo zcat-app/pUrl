@@ -48,4 +48,14 @@
     <string name="live_tor_ready">Tor je připraven. Novou živou relaci spusťte potvrzením.</string>
     <string name="live_tor_wait">Tor se připravuje. Živá relace začne až po vašem potvrzení.</string>
     <string name="live_subtitle">Magic Wormhole · oba účastníci aktivní</string>
+    <string name="live_setup_onion">Server .onion vyžaduje Tor. V části „%1$s“ vyberte Tor.</string>
+    <string name="live_setup_onion_here">Tento přenos používá server .onion. Nahoře vyberte Tor.</string>
+    <string name="live_setup_off">Tor je vypnutý.</string>
+    <string name="live_setup_failed">Připojení k síti Tor se nezdařilo.</string>
+    <string name="live_setup_start">%1$s Otevřete „%3$s“ a použijte tlačítko „%2$s“.</string>
+    <string name="live_setup_start_here">%1$s Použijte tlačítko „%2$s“.</string>
+    <string name="live_setup_restart">Tor přestal reagovat. Pokud ho chcete použít, v nastavení Androidu vynuťte ukončení aplikace pURL a znovu ji otevřete. O tento koncept přijdete.</string>
+    <string name="live_setup_lost">Tor už není připravený. Počkejte na nové připojení a přenos znovu zkontrolujte.</string>
+    <string name="live_setup_servers_changed">Uložené servery se změnily. Tento koncept dál používá původní servery. Pro použití nových stiskněte tlačítko „%1$s“ a potom tlačítko „%2$s“.</string>
+    <string name="live_setup_servers_back">Pro tento koncept dál platí adresy uvedené výše. Pokud chcete použít nově uložené servery, stiskněte tlačítko „%1$s“ a poté zavřete a znovu otevřete přípravu přenosu.</string>
 </resources>

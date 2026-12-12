@@ -39,6 +39,78 @@ public final class SharingFileLimitHostTest {
     private static final String RELAY="relay.example.invalid";
     private static final int HEIGHT=1782;
 
+    @Test public void wholeLimitEditsAndHiddenCustomDraftSurviveRecreationOnly() throws Exception {
+        final Application app=ApplicationProvider.getApplicationContext();
+        assertTrue(SharedPreferencesUtils.setAppLanguage(app,"en"));
+        LiveFileSettings.save(app,128);
+        final var official=crypto.crab.app.purl.utils.SharingServerConfig.official();
+        assertTrue(SharedPreferencesUtils.setSharingServerConfig(app,official));
+        var controller=Robolectric.buildActivity(SharingServersActivity.class).setup();
+        try{
+            final var screen=controller.get();
+            SettingsSectionsHostTest.await(screen,"loading");
+            SettingsSectionsHostTest.await(screen,"fileLimitLoading");
+            final var form=SettingsSectionsHostTest.servers(screen);
+            form.custom.setChecked(true);
+            final EditText mailbox=screen.findViewById(R.id.sharing_mailbox);
+            mailbox.setText(MAILBOX);
+            mailbox.setSelection(6,10);
+            ((EditText)screen.findViewById(R.id.sharing_host)).setText(RELAY);
+            ((EditText)screen.findViewById(R.id.sharing_port)).setText("4001");
+            form.official.setChecked(true);
+            assertTrue(screen.findViewById(R.id.sharing_file_limit).performClick());
+            final var editor=editor(screen);
+            final EditText input=editor.dialog().findViewById(R.id.live_limit_value);
+            for(int valid:new int[]{1,2047}){
+                input.setText(Integer.toString(valid));
+                assertEquals(Integer.valueOf(valid),editor.requestedLimit());
+            }
+            input.setText("1234");
+            input.getText().replace(1,3,"9".repeat(1000));
+            assertEquals("1234",editor.draft());
+            input.getText().replace(1,3,"x");
+            assertEquals("1x4",editor.draft());
+            assertNull(editor.requestedLimit());
+            for(String invalid:new String[]{"","0","2048","1x2","+1","00001","10000"}){
+                input.getText().replace(0,input.length(),invalid);
+                assertEquals(invalid,editor.draft());
+                assertTrue(editor.dialog().getButton(DialogInterface.BUTTON_POSITIVE).performClick());
+                assertNotNull(input.getError());
+                assertTrue(editor.dialog().isShowing());
+                assertEquals(128,LiveFileSettings.read(app));
+            }
+            input.setSelection(1,4);
+            controller=controller.recreate();
+            final var again=controller.get();
+            SettingsSectionsHostTest.await(again,"loading");
+            SettingsSectionsHostTest.await(again,"fileLimitLoading");
+            final var restored=editor(again);
+            assertEquals("10000",restored.draft());
+            final EditText value=restored.dialog().findViewById(R.id.live_limit_value);
+            assertEquals(1,value.getSelectionStart());
+            assertEquals(4,value.getSelectionEnd());
+            restored.dialog().dismiss();
+            final var mode=SettingsSectionsHostTest.servers(again);
+            assertTrue(mode.official.isChecked());
+            mode.custom.setChecked(true);
+            final EditText draft=again.findViewById(R.id.sharing_mailbox);
+            assertDraft(draft,again.findViewById(R.id.sharing_host),again.findViewById(R.id.sharing_port));
+            assertEquals(6,draft.getSelectionStart());
+            assertEquals(10,draft.getSelectionEnd());
+        }finally{controller.pause().stop().destroy();}
+        final var fresh=Robolectric.buildActivity(SharingServersActivity.class).setup();
+        try{
+            final var screen=fresh.get();
+            SettingsSectionsHostTest.await(screen,"loading");
+            SettingsSectionsHostTest.await(screen,"fileLimitLoading");
+            assertNull(ReflectionHelpers.getField(screen,"fileLimitEditor"));
+            assertEquals(128,LiveFileSettings.read(app));
+            assertTrue(SettingsSectionsHostTest.servers(screen).official.isChecked());
+            SettingsSectionsHostTest.servers(screen).custom.setChecked(true);
+            assertEquals(official.mailboxUrl(),((EditText)screen.findViewById(R.id.sharing_mailbox)).getText().toString());
+        }finally{fresh.pause().stop().destroy();}
+    }
+
     @Test public void actualLimitEditorSavesIndependentlyAndRetainsAFailedAttempt() throws Exception {
         final Application app=ApplicationProvider.getApplicationContext();
         assertTrue(SharedPreferencesUtils.setAppLanguage(app,"en"));

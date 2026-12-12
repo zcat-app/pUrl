@@ -91,7 +91,7 @@ final class PrivateLibrarySession {
     RawSavedPage raw;
     boolean rawReady,rawDisplayRequested;
     final boolean rawTor;
-    boolean liveReceive,liveTor,liveRunning,liveDone,liveAcknowledged,liveConsent,liveRouteUnavailable;
+    boolean liveReceive,liveTor,liveRunning,liveDone,liveAcknowledged,liveConsent,liveServersChanged;
     private long localFileId,savedFileId;
     boolean localFile(){return item!=null && item.kind()==OwnedLibraryClient.Kind.OPAQUE && item.id()==localFileId;}
     boolean opaqueSaved(){return item!=null && item.kind()==OwnedLibraryClient.Kind.OPAQUE && item.id()==savedFileId;}
@@ -223,9 +223,32 @@ final class PrivateLibrarySession {
         else dismissedWarnings.computeIfAbsent(scope,key->new java.util.HashSet<>()).add(title);
     }
 
+    // A code restored after an intervening edit must not revive an old confirmation.
+    private long receiveRevision;
+    long receiveRevision(){return receiveRevision;}
+    ReceiveCode.Status receiveCodeStatus(){return ReceiveCode.check(liveCode);}
+
+    private boolean editingReceive(){
+        return state==State.LIVE && liveReceive && !busy && !closing && !liveRunning && !liveDone;
+    }
+
+    boolean canReviewReceive(){
+        return editingReceive() && liveConsent && receiveCodeStatus()==ReceiveCode.Status.VALID;
+    }
+
+    void setReceiveConsent(boolean checked){
+        requireMain();
+        if(!editingReceive())return;
+        liveConsent=checked && receiveCodeStatus()==ReceiveCode.Status.VALID;
+        if(!liveConsent)receiveRevision++;
+    }
+
     void updateReceiveCode(String value){
         requireMain();
-        if(!liveCode.equals(value))dismissedWarnings.remove(WarningScope.REVIEW_RECEIVE);
+        if(!editingReceive() || liveCode.equals(value))return;
+        receiveRevision++;
+        dismissedWarnings.remove(WarningScope.REVIEW_RECEIVE);
+        liveConsent=false;
         liveCode=value;
     }
 
@@ -692,12 +715,26 @@ final class PrivateLibrarySession {
         liveCodeDetailsExpanded=false;
         transferSettingsOpen=false;
         liveReturn=state;liveEnd=LiveEnd.NONE;liveOfferDecided=false;liveReceive=receive;liveCode="";liveOffer="";liveProgress=0;liveTotal=receive?0:item.length();
-        liveDone=liveAcknowledged=liveRunning=liveConsent=liveRouteUnavailable=false;liveTor=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseTor(context);notice=Notice.NONE;
+        liveDone=liveAcknowledged=liveRunning=liveConsent=liveServersChanged=false;liveReady=null;liveTor=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseTor(context);notice=Notice.NONE;
         try{liveServers=crypto.crab.app.purl.utils.SharedPreferencesUtils.getSharingServerConfig(context);state=State.LIVE;}
         catch(Exception failure){notice=Notice.STORAGE;}
         notifyUi();
         refreshFileLimit();
     }
+    // Compare only. A changed preference never replaces the draft or a confirmed operation.
+    boolean refreshLiveServerNotice(){
+        requireMain();
+        if(state!=State.LIVE || closing || busy || liveRunning || liveDone || liveServers==null)return false;
+        final boolean changed;
+        try{
+            changed=!LiveSetupRoute.sameServers(liveServers,
+                crypto.crab.app.purl.utils.SharedPreferencesUtils.getSharingServerConfig(context));
+        }catch(IOException unreadable){return false;}
+        if(changed==liveServersChanged)return false;
+        liveServersChanged=changed;
+        return true;
+    }
+
     String shareableSendCode() {
         requireMain();
         final String code=liveCode;
@@ -745,6 +782,8 @@ final class PrivateLibrarySession {
         requireMain();
         if(state!=State.LIVE || busy || closing || liveRunning || liveDone || liveServers==null
                 || !liveReceive && item==null)return;
+        if(liveReceive && !canReviewReceive())return;
+        if(liveTor ? liveReady==null || !liveReady.isCurrent() : !LiveSetupRoute.direct(liveServers).allowsReview())return;
         final long maximum=LiveFilePolicy.configuredBytes(reviewedLimitMiB);
         ++limitRefreshSequence;
         final String code=liveCode;

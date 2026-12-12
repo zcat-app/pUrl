@@ -17,6 +17,10 @@
     <string name="library_title_received">Полученный файл</string>
     <string name="library_storage_title">Хранилище</string>
     <string name="live_title">Живая передача</string>
+    <string name="live_code_format">Введите число и шесть слов через дефис.</string>
+    <string name="live_code_too_long">Код длиннее 255 байт. Вставьте только код.</string>
+    <string name="live_code_prefix">Проверьте первое число. Введите число от 1 до 4294967295 без знаков и начальных нулей.</string>
+    <string name="live_code_words">Проверьте все шесть слов. Сохраните исходное написание, строчные буквы и порядок слов.</string>
     <string name="live_code_helper">Для этого поля не используются подсказки и автозаполнение.</string>
     <string name="live_locked">Чтобы переключиться, завершите или отмените этот сеанс.</string>
     <string name="live_route_line">Маршрут: %1$s</string>

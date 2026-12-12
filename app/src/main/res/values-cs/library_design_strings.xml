@@ -17,6 +17,10 @@
     <string name="library_title_received">Přijatý soubor</string>
     <string name="library_storage_title">Úložiště</string>
     <string name="live_title">Živý přenos</string>
+    <string name="live_code_format">Zadejte číslo a šest slov. Oddělte je spojovníky.</string>
+    <string name="live_code_too_long">Kód přesahuje 255 bajtů. Vložte jen samotný kód.</string>
+    <string name="live_code_prefix">Zkontrolujte první číslo. Zadejte pouze číslice v rozsahu 1 až 4294967295 bez úvodních nul.</string>
+    <string name="live_code_words">Zkontrolujte všech šest slov. Dodržte původní pravopis, malá písmena a pořadí.</string>
     <string name="live_code_helper">Pro toto pole se nepoužívají návrhy ani automatické vyplňování.</string>
     <string name="live_locked">Pro přepnutí dokončete nebo zrušte tuto relaci.</string>
     <string name="live_route_line">Trasa: %1$s</string>

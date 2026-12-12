@@ -48,4 +48,14 @@
     <string name="live_tor_ready">Tor готов. Подтвердите запуск нового сеанса передачи.</string>
     <string name="live_tor_wait">Tor подготавливается. Сеанс передачи начнётся только после подтверждения.</string>
     <string name="live_subtitle">Magic Wormhole · оба участника активны</string>
+    <string name="live_setup_onion">Для сервера .onion нужен Tor. Выберите Tor в разделе «%1$s».</string>
+    <string name="live_setup_onion_here">Для передачи используется сервер .onion. Выберите Tor выше.</string>
+    <string name="live_setup_off">Tor выключен.</string>
+    <string name="live_setup_failed">Не удалось подключиться к сети Tor.</string>
+    <string name="live_setup_start">%1$s Откройте раздел «%3$s» и нажмите кнопку «%2$s».</string>
+    <string name="live_setup_start_here">%1$s Нажмите кнопку «%2$s».</string>
+    <string name="live_setup_restart">Tor не отвечает. Чтобы использовать Tor, принудительно остановите pURL в настройках Android и снова откройте приложение. Этот черновик будет потерян.</string>
+    <string name="live_setup_lost">Tor больше не готов к работе. Дождитесь нового подключения и снова проверьте параметры передачи.</string>
+    <string name="live_setup_servers_changed">Сохранённые серверы изменились. В этом черновике по-прежнему используются прежние серверы. Чтобы использовать новые, нажмите кнопку «%1$s», а затем кнопку «%2$s».</string>
+    <string name="live_setup_servers_back">Для этого черновика по-прежнему действуют адреса выше. Чтобы использовать новые сохранённые серверы, нажмите кнопку «%1$s», затем закройте и снова откройте экран подготовки передачи.</string>
 </resources>

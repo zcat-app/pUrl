@@ -16,6 +16,9 @@ import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.live.LiveFileSettings;
 import crypto.crab.app.purl.model.OwnedLibraryClient;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
+import crypto.crab.app.purl.tor.TorController;
+import crypto.crab.app.purl.utils.SharedPreferencesUtils;
+import crypto.crab.app.purl.utils.SharingServerConfig;
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Test;
@@ -409,6 +412,141 @@ public final class LiveDeliveryDeviceTest {
         state(screen,PrivateLibrarySession.State.LIBRARY);assertTrue(read(screen,s->s.cancelling()));
         await(()->ordinaryProvider("status").getInt("closed")==1,10000,"Original cancelled provider closed");
     }
+    private static androidx.appcompat.app.AlertDialog confirmation(PrivateLibraryActivity activity) {
+        try {
+            final var field=PrivateLibraryActivity.class.getDeclaredField("confirmation");
+            field.setAccessible(true);
+            return (androidx.appcompat.app.AlertDialog)field.get(activity);
+        } catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
+    }
+
+    @Test public void receiveCodeRefusalAndReplacementInvalidateReviewBeforeAdmission()throws Exception {
+        final String words="-adroitness-aardvark-adviser-absurd-aftermath-accrue";
+        final String first="7"+words,second="8"+words;
+        try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            tap(screen,R.id.live_receive);
+            route(screen,false);
+            BoundedActivityAction.onActivity(screen,a->{
+                final var owner=session(a);
+                final var input=(EditText)a.findViewById(R.id.live_code);
+                final var consent=(android.widget.CheckBox)a.findViewById(R.id.live_consent);
+                final var review=a.findViewById(R.id.live_start);
+                final long generation=owner.actionGeneration();
+                for(String invalid:new String[]{"", "0"+words, "01"+words, "1".repeat(255),
+                        "1".repeat(256), "7-aardvark",first.replace("adviser","absurd")}){
+                    input.setText(invalid);
+                    assertFalse(consent.isEnabled());
+                    assertFalse(consent.isChecked());
+                    assertFalse(review.isEnabled());
+                    assertTrue(invalid.equals(owner.liveCode));
+                    owner.setReceiveConsent(true);
+                    assertFalse(owner.liveConsent);
+                    owner.startLive(owner.liveLimitMiB);
+                    assertEquals(generation,owner.actionGeneration());
+                    assertFalse(owner.liveRunning || owner.busy || owner.liveDone);
+                    assertEquals(0L,owner.liveAbsoluteDeadline);
+                    assertNull(owner.liveReady);
+                    assertNull(confirmation(a));
+                }
+                input.setText(first);
+                assertTrue(consent.isEnabled());
+                assertFalse(review.isEnabled());
+                consent.performClick();
+                assertTrue(review.isEnabled());
+                input.setText(first);
+                assertTrue(consent.isChecked());
+            });
+            screen.recreate();
+            state(screen,PrivateLibrarySession.State.LIVE);
+            tap(screen,R.id.live_start);
+            BoundedActivityAction.onActivity(screen,a->{
+                final var owner=session(a);
+                final var input=(EditText)a.findViewById(R.id.live_code);
+                final var consent=(android.widget.CheckBox)a.findViewById(R.id.live_consent);
+                final var review=a.findViewById(R.id.live_start);
+                final var dialog=confirmation(a);
+                assertNotNull(dialog);
+                assertTrue(dialog.isShowing());
+                final long revision=owner.receiveRevision();
+                input.setText(second);
+                assertFalse(dialog.isShowing());
+                assertNull(confirmation(a));
+                assertFalse(consent.isChecked());
+                assertFalse(review.isEnabled());
+                input.setText(first);
+                assertFalse(owner.canReviewReceive());
+                consent.performClick();
+                assertTrue(owner.canReviewReceive());
+                assertTrue(revision!=owner.receiveRevision());
+                assertFalse(owner.liveRunning || owner.busy);
+                assertEquals(0L,owner.liveAbsoluteDeadline);
+            });
+        }
+    }
+
+    private static boolean containsText(View view,String expected){
+        if(view instanceof TextView text && expected.contentEquals(text.getText()))return true;
+        if(view instanceof ViewGroup group)for(int i=0;i<group.getChildCount();i++)
+            if(containsText(group.getChildAt(i),expected))return true;
+        return false;
+    }
+
+    @Test public void setupBlockersPreserveOriginalPairUntilFreshEntry()throws Exception {
+        assertEquals("ranchu",android.os.Build.HARDWARE);
+        assertNull(context.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork());
+        final var file=context.getFilesDir().toPath().resolve("sharing-servers-v1");
+        assertTrue("Fresh disposable server preferences",Files.notExists(file));
+        final var onion=SharingServerConfig.custom("wss://mail.example",
+                "pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion","4001");
+        try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            chooseFile(screen,"generic-empty");
+            state(screen,PrivateLibrarySession.State.LIVE);
+            final var original=read(screen,s->s.liveServers);
+            assertEquals(SharingServerConfig.Mode.OFFICIAL,original.mode());
+            assertFalse(read(screen,s->s.liveServersChanged));
+            tap(screen,R.id.live_transfer_settings);
+            if(!read(screen,s->s.liveTor))tap(screen,R.id.live_tor);
+            tap(screen,R.id.live_back);
+            tap(screen,R.id.live_consent);
+            BoundedActivityAction.onActivity(screen,a->{
+                assertFalse(TorController.get(a).hasStarted());
+                assertFalse(a.findViewById(R.id.live_start).isEnabled());
+                assertTrue(containsText(a.findViewById(R.id.library_rows),a.getString(R.string.live_setup_start,
+                    a.getString(R.string.live_setup_off),a.getString(R.string.live_start_tor),a.getString(R.string.live_transfer_settings))));
+                assertNull(confirmation(a));
+            });
+            route(screen,false);
+            tap(screen,R.id.live_start);
+            assertTrue(SharedPreferencesUtils.setSharingServerConfig(context,onion));
+            assertSame(original,read(screen,s->s.liveServers));
+            onView(withId(android.R.id.button2)).perform(click());
+            screen.recreate();
+            state(screen,PrivateLibrarySession.State.LIVE);
+            assertTrue(read(screen,s->s.liveServersChanged));
+            assertSame(original,read(screen,s->s.liveServers));
+            assertFalse(read(screen,s->s.liveRunning || s.liveDone));
+            tap(screen,R.id.live_back);
+            state(screen,PrivateLibrarySession.State.OPAQUE);
+            tap(screen,R.id.library_delete);
+            state(screen,PrivateLibrarySession.State.LIBRARY);
+            tap(screen,R.id.live_receive);
+            route(screen,false);
+            assertTrue(read(screen,s->LiveSetupRoute.sameServers(onion,s.liveServers)));
+            assertFalse(read(screen,s->s.liveConsent || s.liveServersChanged));
+            BoundedActivityAction.onActivity(screen,a->{
+                ((EditText)a.findViewById(R.id.live_code)).setText("7-adroitness-aardvark-adviser-absurd-aftermath-accrue");
+                a.findViewById(R.id.live_consent).performClick();
+                assertTrue(session(a).canReviewReceive());
+                assertFalse(a.findViewById(R.id.live_start).isEnabled());
+                assertTrue(containsText(a.findViewById(R.id.library_rows),a.getString(R.string.live_setup_onion,
+                    a.getString(R.string.live_transfer_settings))));
+                assertFalse(TorController.get(a).hasStarted());
+                assertNull(confirmation(a));
+                assertFalse(session(a).busy || session(a).liveRunning);
+            });
+        }finally{Files.deleteIfExists(file);}
+    }
+
     @Test public void directEmptySmallMaximumOpaqueAndRawStayExactAndFresh()throws Exception {
         try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
             decisionsAtPollBoundary(screen);receive(screen,"opaque",0,false,true);receive(screen,"opaque",32769,false,true);receive(screen,"opaque",16*1024*1024,false,true);
@@ -744,6 +882,32 @@ public final class LiveDeliveryDeviceTest {
                 assertEquals(PrivateLibrarySession.Notice.FILE_LIMIT,read(screen,s->s.notice));
                 assertFalse(read(screen,s->s.liveRunning || s.liveDone || s.liveConsent));
                 assertTrue(read(screen,s->s.liveCode.isEmpty()));
+
+                // The Library editor uses the same whole-value admission as Sharing settings.
+                if(!read(screen,s->s.transferSettingsOpen))tap(screen,R.id.live_transfer_settings);
+                tap(screen,R.id.live_limit);
+                for(String invalid:new String[]{"0","2048","1x2","10000"}){
+                    onView(withId(R.id.live_limit_value)).perform(
+                            androidx.test.espresso.action.ViewActions.replaceText(invalid),
+                            androidx.test.espresso.action.ViewActions.closeSoftKeyboard());
+                    onView(withId(android.R.id.button1)).perform(click());
+                    onView(withId(R.id.live_limit_value)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                            androidx.test.espresso.matcher.ViewMatchers.withText(invalid)));
+                    assertEquals(1,LiveFileSettings.read(context));
+                }
+                screen.recreate();
+                // The restored dialog can attach before the new Activity decor. Target its window explicitly.
+                onView(withId(R.id.live_limit_value))
+                        .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                        .check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                        androidx.test.espresso.matcher.ViewMatchers.withText("10000")));
+                onView(withId(android.R.id.button2))
+                        .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                        .perform(click());
+                assertSame(owner,read(screen,s->s));
+                assertSame(reviewed,read(screen,s->s.item));
+                assertFalse(read(screen,s->s.liveRunning || s.liveConsent));
+                assertEquals(1,LiveFileSettings.read(context));
 
                 final var pendingWrite=limitFile.resolveSibling("live-file-limit-v1.new");
                 Files.createDirectory(pendingWrite);

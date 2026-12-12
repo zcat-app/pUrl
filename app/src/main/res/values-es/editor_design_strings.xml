@@ -23,6 +23,16 @@
   <string name="editor_save_reason_add_clear">Corrige el enlace de arriba para guardarlo.</string>
   <string name="editor_save_reason_zorro">Corrige la URL para guardar. Tus cambios se quedan aquí.</string>
   <string name="editor_save_unavailable">Los enlaces guardados no están disponibles. No se puede guardar.</string>
+  <string name="editor_url_fits">El enlace cabe justo en el límite de 2048 bytes.</string>
+  <string name="editor_url_limit">El enlace es demasiado largo para guardarlo. Acórtalo a 2048 bytes o menos.</string>
+  <string name="editor_url_unchanged">Puedes conservar el enlace. Si lo cambias, usa 2048 bytes como máximo.</string>
+  <string name="editor_url_backup">El enlace supera los 16 384 bytes e impide la copia de seguridad. Para cambiarlo, acórtalo a 2048 bytes o menos.</string>
+  <string name="editor_name_limit">Acorta el nombre a 4096 bytes o menos.</string>
+  <string name="editor_topic_limit">Acorta el tema a 4096 bytes o menos.</string>
+  <string name="editor_note_limit">Acorta la descripción a 65 536 bytes o menos.</string>
+  <string name="editor_bad_text">Sustituye los caracteres no válidos de este campo.</string>
+  <string name="editor_backup_fields">Para hacer una copia de seguridad, acorta el contenido de %1$s.</string>
+  <string name="editor_changed_source">El enlace guardado cambió. Comprueba el original antes de guardar.</string>
   <string name="editor_visit">Visitar</string>
   <string name="editor_visit_description">Visitar este enlace en el visor</string>
   <string name="editor_copy_clear">Copiar</string>

@@ -23,6 +23,16 @@
   <string name="editor_save_reason_add_clear">Исправьте ссылку выше, чтобы сохранить её.</string>
   <string name="editor_save_reason_zorro">Исправьте URL, чтобы сохранить. Ваши правки остаются здесь.</string>
   <string name="editor_save_unavailable">Сохранённые ссылки недоступны. Сохранение пока невозможно.</string>
+  <string name="editor_url_fits">Ссылка точно укладывается в лимит 2 048 байт.</string>
+  <string name="editor_url_limit">Ссылка слишком длинная для сохранения. Сократите её до 2 048 байт.</string>
+  <string name="editor_url_unchanged">Ссылку можно оставить. Если измените её, уложитесь в 2 048 байт.</string>
+  <string name="editor_url_backup">Ссылка длиннее 16 384 байт и мешает создать резервную копию. Чтобы заменить её, сократите до 2 048 байт.</string>
+  <string name="editor_name_limit">Сократите название до 4 096 байт.</string>
+  <string name="editor_topic_limit">Сократите тему до 4 096 байт.</string>
+  <string name="editor_note_limit">Сократите описание до 65 536 байт.</string>
+  <string name="editor_bad_text">Замените недопустимые символы в этом поле.</string>
+  <string name="editor_backup_fields">Для резервного копирования сократите содержимое полей «%1$s».</string>
+  <string name="editor_changed_source">Сохранённая ссылка изменилась. Перед сохранением проверьте исходную ссылку.</string>
   <string name="editor_visit">Посетить</string>
   <string name="editor_visit_description">Посетить эту ссылку в просмотрщике</string>
   <string name="editor_copy_clear">Копировать</string>

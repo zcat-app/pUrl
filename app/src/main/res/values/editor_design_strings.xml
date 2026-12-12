@@ -24,6 +24,16 @@
   <string name="editor_save_reason_add_clear">Fix the link above to save it.</string>
   <string name="editor_save_reason_zorro">Fix the URL to save. Your edits stay here.</string>
   <string name="editor_save_unavailable">Saved links are unavailable. You cannot save now.</string>
+  <string name="editor_url_fits">This link fits the 2,048-byte limit exactly.</string>
+  <string name="editor_url_limit">This link is too long to save. Shorten it to 2,048 bytes or less.</string>
+  <string name="editor_url_unchanged">You can keep this link. If you change it, use at most 2,048 bytes.</string>
+  <string name="editor_url_backup">This link exceeds 16,384 bytes and blocks backup. Shorten it to 2,048 bytes to save a replacement.</string>
+  <string name="editor_name_limit">Shorten the name to 4,096 bytes or less.</string>
+  <string name="editor_topic_limit">Shorten the topic to 4,096 bytes or less.</string>
+  <string name="editor_note_limit">Shorten the description to 65,536 bytes or less.</string>
+  <string name="editor_bad_text">Replace invalid characters in this field.</string>
+  <string name="editor_backup_fields">To back up your links, shorten the content in %1$s.</string>
+  <string name="editor_changed_source">The saved link changed. Check the original before saving.</string>
   <string name="editor_visit">Visit</string>
   <string name="editor_visit_description">Visit this link in the viewer</string>
   <string name="editor_copy_clear">Copy</string>

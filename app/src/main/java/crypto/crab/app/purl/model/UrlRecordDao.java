@@ -44,7 +44,7 @@ public final class UrlRecordDao {
         });
     }
 
-    public enum SaveResult { SAVED, CONFLICT, MISSING_ORIGINAL }
+    public enum SaveResult { SAVED, CONFLICT, MISSING_ORIGINAL, INVALID_DRAFT }
 
     public static SaveResult create(final UrlRecord draft) {
         return save(null, draft);
@@ -69,6 +69,7 @@ public final class UrlRecordDao {
         final var source = originalUrl == null ? null : database.where(UrlRecord.class)
                 .equalTo("url", originalUrl).findFirst();
         if (originalUrl != null && source == null) return SaveResult.MISSING_ORIGINAL;
+        if (!BookmarkSavePolicy.accepts(draft, source)) return SaveResult.INVALID_DRAFT;
         final var destination = database.where(UrlRecord.class).equalTo("url", draft.url).findFirst();
         if (destination != null && !draft.url.equals(originalUrl)) return SaveResult.CONFLICT;
         database.copyToRealmOrUpdate(draft);

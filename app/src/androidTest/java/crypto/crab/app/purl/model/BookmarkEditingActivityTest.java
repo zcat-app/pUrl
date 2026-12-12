@@ -175,11 +175,15 @@ public class BookmarkEditingActivityTest {
             editor.onActivity(activity -> {
                 assertEquals(deleted, text(activity, R.id.add_url));
                 set(activity, R.id.add_name, "edited");
-                activity.findViewById(R.id.add_save).performClick();
+                assertFalse(activity.findViewById(R.id.add_save).isEnabled());
+                assertError(activity, R.id.add_save_reason, R.string.editor_url_limit);
+                activity.findViewById(R.id.add_save).performClick(); // even a direct listener call must refuse
+                assertEquals(deleted, text(activity, R.id.add_url));
+                assertEquals("edited", text(activity, R.id.add_name));
             });
         }
-        assertNull(UrlRecordDao.findByUrl(exact));
-        assertEquals("edited", UrlRecordDao.findByUrl(deleted).name);
+        assertOriginal(exact, "original");
+        assertNull(UrlRecordDao.findByUrl(deleted));
         assertNull(UrlRecordDao.findByUrl(exact.substring(0, 5000)));
         assertNull(UrlRecordDao.findByUrl(LongUrlEntryTest.segmented(65537)));
     }
@@ -217,7 +221,7 @@ public class BookmarkEditingActivityTest {
         assertNull(UrlRecordDao.findByUrl(exact.substring(0, 5000)));
     }
 
-    @Test public void longIncomingAddKeepsTailAndReportsExactConflict() {
+    @Test public void longIncomingAddKeepsTailAndRefusesOversizeBeforeConflict() {
         final String exact = A + "x".repeat(6000) + "é🌍";
         try (final var editor = ActivityScenario.<AddressBookDetailActivity>launch(
                 new Intent(context, AddressBookDetailActivity.class)
@@ -228,11 +232,125 @@ public class BookmarkEditingActivityTest {
                 set(activity, R.id.add_name, "draft");
                 activity.findViewById(R.id.add_save).performClick();
                 assertEquals(exact, text(activity, R.id.add_url));
-                assertEquals(View.VISIBLE, activity.findViewById(R.id.address_storage_error).getVisibility());
+                assertFalse(activity.findViewById(R.id.add_save).isEnabled());
+                assertError(activity, R.id.add_save_reason, R.string.editor_url_limit);
+                assertEquals("draft", text(activity, R.id.add_name));
             });
             assertOriginal(exact, "destination");
             assertNull(UrlRecordDao.findByUrl(exact.substring(0, 5000)));
         }
+    }
+
+    @Test public void exactLimitRemainsActionableAndOverLimitDraftCanBeCorrected() {
+        final String exact = A + "x".repeat(2048 - A.length() - 6) + "é🌍";
+        try (final var editor = ActivityScenario.launch(AddressBookDetailActivity.class)) {
+            editor.onActivity(activity -> {
+                draft(activity, exact + "x");
+                assertFalse(activity.findViewById(R.id.add_save).isEnabled());
+                assertError(activity, R.id.add_save_reason, R.string.editor_url_limit);
+            });
+            editor.recreate();
+            editor.onActivity(activity -> {
+                assertDraft(activity, exact + "x");
+                set(activity, R.id.add_url, exact);
+                assertTrue(activity.findViewById(R.id.add_save).isEnabled());
+                assertError(activity, R.id.add_save_reason, R.string.editor_url_fits);
+                activity.findViewById(R.id.add_save).performClick();
+            });
+        }
+        assertSaved(exact);
+        assertNull(UrlRecordDao.findByUrl(exact + "x"));
+    }
+
+    @Test public void inlineMetadataErrorsRetainDraftAndRevealOptionalFields() {
+        final String oversized = "é ".repeat(1366);
+        try (final var editor = ActivityScenario.launch(AddressBookDetailActivity.class)) {
+            editor.onActivity(activity -> {
+                draft(activity, A);
+                set(activity, R.id.add_name, "   ");
+                set(activity, R.id.add_topic, oversized);
+                activity.findViewById(R.id.saved_details).performClick();
+                activity.findViewById(R.id.add_save).performClick();
+                assertError(activity, R.id.add_name_error, R.string.error_add_empty_name);
+                assertTrue(activity.findViewById(R.id.saved_optional).isShown());
+                set(activity, R.id.add_name, oversized);
+                assertError(activity, R.id.add_name_error, R.string.editor_name_limit);
+            });
+            editor.recreate();
+            editor.onActivity(activity -> {
+                assertEquals(oversized, text(activity,R.id.add_topic));
+                assertEquals(oversized, text(activity,R.id.add_name));
+                final com.google.android.material.textfield.TextInputLayout topic = activity.findViewById(R.id.add_topic_layout);
+                assertEquals(activity.getString(R.string.editor_topic_limit),topic.getError().toString());
+                assertError(activity, R.id.add_name_error, R.string.editor_name_limit);
+            });
+        }
+        assertNull(UrlRecordDao.findByUrl(A));
+    }
+
+    @Test public void unchangedLegacyLinkWarnsOnlyBeyondBackupLimitAndKeepsOptionalIdentity() {
+        for (int length : new int[]{16384,16385}) {
+            final String exact = A + "x".repeat(length - A.length());
+            final var old = new UrlRecord();
+            old.url = exact; old.name = "original"; old.topic = " padded "; old.description = null;
+            UrlRecordDao.updateOrCreate(old);
+            try (final var editor = edit(exact)) {
+                editor.recreate();
+                editor.onActivity(activity -> {
+                    assertTrue(activity.findViewById(R.id.add_save).isEnabled());
+                    assertError(activity, R.id.add_save_reason,
+                            length == 16384 ? R.string.editor_url_unchanged : R.string.editor_url_backup);
+                    set(activity, R.id.add_name,"updated");
+                    activity.findViewById(R.id.add_save).performClick();
+                });
+            }
+            final var saved = UrlRecordDao.findByUrl(exact);
+            assertEquals("updated",saved.name);
+            assertEquals(" padded ",saved.topic);
+            assertNull(saved.description);
+        }
+    }
+
+    @Test public void legacyOversizedNameAndTopicRemainExactAndIdentified() {
+        final var old = new UrlRecord();
+        old.url = A;
+        old.name = "old name ".repeat(600);
+        old.topic = " old topic ".repeat(470);
+        old.description = "original";
+        UrlRecordDao.updateOrCreate(old);
+        try (final var editor = edit(A)) {
+            editor.recreate();
+            editor.onActivity(activity -> {
+                assertEquals(old.name,text(activity,R.id.add_name));
+                assertEquals(old.topic,text(activity,R.id.add_topic));
+                final String warning = text(activity,R.id.add_save_reason);
+                assertTrue(warning.contains(activity.getString(R.string.editor_name)));
+                assertTrue(warning.contains(activity.getString(R.string.editor_topic)));
+                set(activity,R.id.add_description,"new");
+                activity.findViewById(R.id.add_save).performClick();
+            });
+        }
+        final var saved = UrlRecordDao.findByUrl(A);
+        assertEquals(old.name,saved.name);
+        assertEquals(old.topic,saved.topic);
+        assertEquals("new",saved.description);
+    }
+
+    @Test public void descriptionLimitShowsInlineWithoutTruncatingMultibyteDraft() {
+        // 256 bytes per paragraph avoids the unrelated very-long-line layout stall.
+        final String note = ("字".repeat(85) + "\n").repeat(256) + "x";
+        try (final var editor = ActivityScenario.launch(AddressBookDetailActivity.class)) {
+            editor.onActivity(activity -> {
+                draft(activity, B);
+                set(activity, R.id.add_description, note);
+                activity.findViewById(R.id.add_save).performClick();
+                final com.google.android.material.textfield.TextInputLayout field =
+                        activity.findViewById(R.id.add_description_layout);
+                assertEquals(activity.getString(R.string.editor_note_limit), field.getError().toString());
+                assertEquals(note, text(activity, R.id.add_description));
+            });
+        }
+        assertNull(UrlRecordDao.findByUrl(B));
     }
 
     @Test public void visibleSaveRenamesAndListRefreshShowsOnlyDestination() {
@@ -507,8 +625,15 @@ public class BookmarkEditingActivityTest {
                 final var clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
                 final var previousClip = clipboard.getPrimaryClip();
                 try {
-                    activity.findViewById(R.id.add_save).performClick();
-                    assertError(activity, R.id.add_name_error, R.string.error_add_empty_name);
+                    if (exact.equals(B)) {
+                        activity.findViewById(R.id.add_save).performClick();
+                        assertError(activity, R.id.add_name_error, R.string.error_add_empty_name);
+                    } else {
+                        assertFalse(activity.findViewById(R.id.add_save).isEnabled());
+                        assertError(activity, R.id.add_save_reason, R.string.editor_url_limit);
+                    }
+                    assertTrue(activity.findViewById(R.id.add_clipboard).isEnabled());
+                    assertTrue(activity.findViewById(R.id.add_visit).isEnabled());
                     activity.findViewById(R.id.add_clipboard).performClick();
                     assertEquals(exact, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
                     activity.findViewById(R.id.add_visit).performClick();
@@ -788,7 +913,10 @@ public class BookmarkEditingActivityTest {
         record.topic = "original topic";
         record.description = "original description";
         record.timestamp = 123;
-        assertEquals(UrlRecordDao.SaveResult.SAVED, UrlRecordDao.create(record));
+        if (url.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 2048) {
+            UrlRecordDao.updateOrCreate(record); // Existing historical key, never a new manual save.
+            assertOriginal(url, name);
+        } else assertEquals(UrlRecordDao.SaveResult.SAVED, UrlRecordDao.create(record));
     }
 
     private static void draft(final AddressBookDetailActivity activity, final String url) {

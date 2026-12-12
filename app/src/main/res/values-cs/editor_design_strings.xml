@@ -23,6 +23,16 @@
   <string name="editor_save_reason_add_clear">Opravte odkaz výše, abyste ho mohli uložit.</string>
   <string name="editor_save_reason_zorro">Opravte URL, abyste mohli uložit. Úpravy zůstávají zde.</string>
   <string name="editor_save_unavailable">Uložené odkazy nejsou dostupné. Nyní nelze ukládat.</string>
+  <string name="editor_url_fits">Odkaz se přesně vejde do limitu 2 048 bajtů.</string>
+  <string name="editor_url_limit">Odkaz je pro uložení příliš dlouhý. Zkraťte ho na nejvýše 2 048 bajtů.</string>
+  <string name="editor_url_unchanged">Odkaz můžete ponechat. Při změně dodržte limit 2 048 bajtů.</string>
+  <string name="editor_url_backup">Odkaz přesahuje 16 384 bajtů a brání zálohování. Pro uložení změny ho zkraťte na 2 048 bajtů nebo méně.</string>
+  <string name="editor_name_limit">Zkraťte název na nejvýše 4 096 bajtů.</string>
+  <string name="editor_topic_limit">Zkraťte téma na nejvýše 4 096 bajtů.</string>
+  <string name="editor_note_limit">Zkraťte popis na nejvýše 65 536 bajtů.</string>
+  <string name="editor_bad_text">Nahraďte neplatné znaky v tomto poli.</string>
+  <string name="editor_backup_fields">Pro zálohování odkazů zkraťte obsah polí %1$s.</string>
+  <string name="editor_changed_source">Uložený odkaz se změnil. Před uložením zkontrolujte původní odkaz.</string>
   <string name="editor_visit">Navštívit</string>
   <string name="editor_visit_description">Navštívit tento odkaz v prohlížeči</string>
   <string name="editor_copy_clear">Kopírovat</string>

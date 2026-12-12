@@ -110,9 +110,18 @@ public class BookmarkTransferDaoTest {
             final var legacy=new UrlRecord();legacy.url="legacy";legacy.name="x".repeat(4097);
             realm.executeTransaction(database->database.copyToRealmOrUpdate(legacy));
         }
+        // Insert second, but export first in URL order.
+        final var first = row("a", "ordinary", 1);
+        assertEquals(UrlRecordDao.ImportResult.IMPORTED, UrlRecordDao.importNew(Collections.singletonList(first)));
         assertEquals(4097,UrlRecordDao.findByUrl("legacy").name.length());
         try(final var writer=BookmarkTransferCodec.writer(new ByteArrayOutputStream())){UrlRecordDao.exportAll(writer);fail();}
-        catch(java.io.IOException expected){}
+        catch (BookmarkTransferCodec.ExportFailure expected) {
+            assertEquals(BookmarkTransferCodec.ExportReason.FIELD_BYTES, expected.reason);
+            assertEquals(BookmarkTransferCodec.Field.NAME, expected.field);
+            assertEquals(2, expected.ordinal);
+        }
+        assertEquals("x".repeat(4097), UrlRecordDao.findByUrl("legacy").name);
+        assertEquals(first.name, UrlRecordDao.findByUrl(first.url).name);
         Realm.deleteRealm(configuration);
         final var newer=new RealmConfiguration.Builder().directory(directory).name("fixture.realm").schemaVersion(2).allowWritesOnUiThread(true).build();
         try(final var realm=Realm.getInstance(newer)){realm.executeTransaction(database->database.createObject(UrlRecord.class,"preserved"));}
@@ -143,8 +152,20 @@ public class BookmarkTransferDaoTest {
         }
         final var bytes=new ByteArrayOutputStream();
         try(final var writer=BookmarkTransferCodec.writer(bytes)){UrlRecordDao.exportAll(writer);fail();}
-        catch(java.io.IOException expected){}
+        catch (BookmarkTransferCodec.ExportFailure expected) {
+            assertEquals(BookmarkTransferCodec.ExportReason.ROW_COUNT, expected.reason);
+            assertNull(expected.field);
+            assertEquals(0, expected.ordinal);
+        }
         assertEquals(0,bytes.size());
+    }
+    @Test public void exportPreservesStageWriterFailure() throws Exception {
+        final var failure = new java.io.IOException("synthetic stage failure");
+        try (final var writer = new java.io.FilterWriter(new java.io.StringWriter()) {
+            @Override public void write(String value) throws java.io.IOException { throw failure; }
+        }) {
+            assertSame(failure, assertThrows(java.io.IOException.class, () -> UrlRecordDao.exportAll(writer)));
+        }
     }
     private static BookmarkTransferRecord row(String path,String name,long timestamp){return new BookmarkTransferRecord("https://example.invalid/"+path,name,null,"",timestamp,true);}
 }

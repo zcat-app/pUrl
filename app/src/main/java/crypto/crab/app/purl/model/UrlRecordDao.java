@@ -111,15 +111,14 @@ public final class UrlRecordDao {
     public static boolean exportAll(final Writer output) throws IOException {
         try (final var realm = Realm.getDefaultInstance()) {
             final var records = realm.where(UrlRecord.class).sort("url", Sort.ASCENDING).findAll();
-            if (records.size() > BookmarkTransferCodec.MAX_ROWS)
-                throw new IOException("Bookmark export exceeds limits");
+            BookmarkTransferCodec.checkExportCount(records.size());
             BookmarkTransferCodec.start(output);
             boolean legacyInvalid = false;
             for (int i = 0; i < records.size(); i++) {
                 final var record = records.get(i);
                 final var value = new BookmarkTransferRecord(record.url, record.name, record.topic,
                         record.description, record.timestamp, true);
-                BookmarkTransferCodec.writeRecord(output, value, i != 0);
+                BookmarkTransferCodec.writeRecord(output, value, i + 1);
                 legacyInvalid |= !value.valid;
             }
             BookmarkTransferCodec.finish(output);

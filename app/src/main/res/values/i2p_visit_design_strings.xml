@@ -27,7 +27,7 @@
     <string name="i2p_confirm_identity">One-time setup</string>
     <string name="i2p_confirm_identity_label">Create my I2P identity</string>
     <string name="i2p_confirm_identity_use">Check this box to continue. pURL saves your identity on this device for future I2P visits.</string>
-    <string name="i2p_confirm_identity_limits">This choice never resets, replaces or repairs an existing or ambiguous identity.</string>
+    <string name="i2p_confirm_identity_limits">Creating an identity won’t reset, replace or repair an existing or ambiguous identity.</string>
     <string name="i2p_confirm_open_together">“%1$s” opens this page once when connected.</string>
     <string name="i2p_confirm_open_separate">“%1$s” only connects. Choose “%2$s” to open the page.</string>
 </resources>

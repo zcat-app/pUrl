@@ -244,7 +244,7 @@ public final class NymVisitActivity extends WebActivity {
                             : getString(R.string.start_resolver, resolver.endpoint.host())).setId(R.id.nym_start_disclosure);
         }
         choice.info(network, R.drawable.b_ic_warning, R.string.start_bypass, getText(R.string.start_nym_privacy));
-        choice.details(getText(R.string.nym_start_technical), offer, R.string.nym_load);
+        choice.nymDetails(offer);
         final var dialog = choice.dialog(R.string.nym_start);
         entry.setOnClickListener(view -> chooseSessionNode(pending, dialog, true));
         exit.setOnClickListener(view -> chooseSessionNode(pending, dialog, false));

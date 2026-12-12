@@ -5,6 +5,7 @@ import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.graphics.text.LineBreaker;
 import android.text.Layout;
@@ -281,7 +282,36 @@ public final class ViewerStartChoice {
     }
 
 
-    public void details(CharSequence message, boolean offer, @StringRes int load) {
+    public void i2pDetails(boolean offer) {
+        final var panel = details(offer, R.string.load_page);
+        group(panel, R.string.i2p_start_limits, R.string.i2p_start_technical, R.string.i2p_start_session);
+        if (identity != null) group(panel, R.string.i2p_start_identity, R.string.i2p_confirm_identity_limits);
+    }
+
+    public void nymDetails(boolean offer) {
+        final var panel = details(offer, R.string.nym_load);
+        group(panel, R.string.nym_start_connection, R.string.nym_start_technical, R.string.nym_start_exit);
+    }
+
+    private void group(LinearLayout panel, @StringRes int title, @StringRes int... paragraphs) {
+        if (panel.getChildCount() != 0) {
+            final var divider = new LinearLayout.LayoutParams(-1, d(1));
+            divider.topMargin = d(16);
+            divider.bottomMargin = d(13);
+            panel.addView(rule(line), divider);
+        }
+        final var heading = label(panel, context.getText(title), zorro ? 19 : 16, true);
+        heading.setAccessibilityHeading(true);
+        if (zorro) heading.setTypeface(android.graphics.Typeface.SERIF,
+                context.getResources().getConfiguration().fontScale >= 1.5f
+                        ? android.graphics.Typeface.BOLD_ITALIC : android.graphics.Typeface.BOLD);
+        for (int paragraph : paragraphs) {
+            final var text = label(panel, context.getText(paragraph), 15, false);
+            text.setPadding(0, d(7), 0, 0);
+        }
+    }
+
+    private LinearLayout details(boolean offer, @StringRes int load) {
         final var toggle = new MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
         toggle.setId(R.id.viewer_start_details);
         toggle.setText(R.string.viewer_start_more);
@@ -308,7 +338,25 @@ public final class ViewerStartChoice {
         body.addView(options, -1, -2);
         if (offer) only = option(options, R.id.viewer_connect_only, R.string.viewer_connect_without_opening,
                 context.getString(R.string.viewer_connect_only_benefit, context.getString(load)));
-        label(options, message, 15, false);
+        final var panel = column();
+        final int shadow = zorro ? d(3) : 0;
+        final var surface = shape(palette.getColor(zorro ? R.color.e_surface : R.color.b_surface),
+                palette.getColor(zorro ? R.color.e_outline : R.color.vp_edge), 1);
+        surface.setCornerRadius(d(zorro ? 5 : 18));
+        if (zorro) {
+            final var offset = shape(line, 0, 0);
+            offset.setCornerRadius(d(5));
+            final var layers = new LayerDrawable(new android.graphics.drawable.Drawable[]{offset, surface});
+            layers.setLayerInset(0, shadow, shadow, 0, 0);
+            layers.setLayerInset(1, 0, 0, shadow, shadow);
+            panel.setBackground(layers);
+        } else panel.setBackground(surface);
+        final var config = context.getResources().getConfiguration();
+        final int inset = d(config.screenWidthDp < 350 || config.fontScale >= 1.5f ? 12 : 16);
+        panel.setPadding(inset, d(15), inset + shadow, d(17) + shadow);
+        final var position = new LinearLayout.LayoutParams(-1, -2);
+        position.topMargin = d(offer ? 2 : 8); // The checkbox already has a 14 dp bottom margin.
+        options.addView(panel, position);
         disclosure(toggle, zorro, false);
         toggle.setOnClickListener(view -> {
             boolean show = options.getVisibility() != View.VISIBLE;
@@ -321,7 +369,7 @@ public final class ViewerStartChoice {
                 body.requestRectangleOnScreen(new Rect(0, advanced.getTop(), body.getWidth(), end));
             });
         });
-
+        return panel;
     }
 
     private static void disclosure(MaterialButton toggle, boolean zorro, boolean expanded) {
@@ -414,7 +462,8 @@ public final class ViewerStartChoice {
         dock.addView(footer);
         footer.setPadding(d(18), d(8), d(18), d(10));
         final var hint = label(footer, "", 14, false);
-        hint.setGravity(context.getResources().getConfiguration().fontScale >= 1.5f ? Gravity.START : Gravity.CENTER);
+        hint.setGravity(Gravity.CENTER);
+        hint.setBreakStrategy(LineBreaker.BREAK_STRATEGY_BALANCED);
         hint.setPadding(0, 0, 0, d(6));
         hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         final var primary = dialog.getButton(AlertDialog.BUTTON_POSITIVE);

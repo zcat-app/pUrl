@@ -11,8 +11,13 @@
     <string name="viewer_connect_only">Connect only</string>
     <string name="viewer_connect_without_opening">Connect without opening the website</string>
     <string name="viewer_connect_only_benefit">Check the connection first. Use the “%1$s” button later to contact the site.</string>
-    <string name="i2p_start_technical">pURL stops trying to connect after 10 minutes. A session lasts up to 30 minutes from readiness and ends no later than 40 minutes after you start.</string>
-    <string name="nym_start_technical">The entry node is the first hop on the Nym route. The public exit node connects to the website on your behalf.</string>
+    <string name="i2p_start_limits">Connection limits</string>
+    <string name="i2p_start_technical">pURL tries to connect for up to 10 minutes.</string>
+    <string name="i2p_start_session">You can browse for up to 30 minutes once connected. The session always ends within 40 minutes of starting.</string>
+    <string name="i2p_start_identity">Your I2P identity</string>
+    <string name="nym_start_connection">How Nym connects</string>
+    <string name="nym_start_technical">The entry node is your first stop on the Nym network.</string>
+    <string name="nym_start_exit">The public exit node connects to the website for you.</string>
     <string name="start_store_identity">pURL saves this identity on your device for future visits.</string>
     <string name="start_saved_identity">Using your saved I2P identity</string>
     <string name="start_more_below">More below</string>

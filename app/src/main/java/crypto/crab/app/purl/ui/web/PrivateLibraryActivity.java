@@ -1775,8 +1775,8 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
                 offeredSendName(),16,true,false,0));
             final long done=session.liveProgress,total=session.liveTotal;
             file.addView(progress(done,total));
-            final String bytes=getString(R.string.live_progress,done,total);
-            file.addView(offerLine(total>0?getString(R.string.live_percent_bytes,100L*done/total,bytes):bytes,15,true,false,4));
+            if(total>0)file.addView(offerLine(getString(R.string.live_percent,100L*done/total),16,true,false,4));
+            file.addView(offerLine(getString(R.string.live_progress,done,total),15,true,false,4));
             h.add(file);
         }
         h.add(offerLine(getText(waiting?R.string.live_stay_active:R.string.live_cancel_risk),14,false,false,6));

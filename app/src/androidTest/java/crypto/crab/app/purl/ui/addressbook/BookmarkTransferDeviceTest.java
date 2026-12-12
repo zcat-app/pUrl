@@ -551,6 +551,73 @@ public class BookmarkTransferDeviceTest {
         });
         return result.get();
     }
+    // RecyclerView 1.4.0 enters DRAGGING on DOWN to stop a live edge stretch,
+    // even from IDLE. There is no public getter for an existing edge effect.
+    // Read only: leave its creation, animation and retirement to RecyclerView.
+    private static float edgeDistance(androidx.recyclerview.widget.RecyclerView list,String fieldName) {
+        try {
+            final var field=androidx.recyclerview.widget.RecyclerView.class.getDeclaredField(fieldName);
+            field.setAccessible(true);
+            final var edge=(android.widget.EdgeEffect)field.get(list);
+            return edge==null?0:androidx.core.widget.EdgeEffectCompat.getDistance(edge);
+        } catch (ReflectiveOperationException failure) {
+            throw new AssertionError("Recheck RecyclerView edge observation after dependency change",failure);
+        }
+    }
+
+    private record TapState(int scroll,float top,float bottom) {
+        boolean settled() {
+            return scroll==androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE && top==0 && bottom==0;
+        }
+    }
+
+    @Test public void idleListWithLiveEdgeCannotReceivePreviewTap() {
+        final int idle=androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE;
+        assertFalse(new TapState(idle,0,0.1f).settled());
+        assertFalse(new TapState(idle,0.1f,0).settled());
+        assertFalse(new TapState(androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_SETTLING,0,0).settled());
+        assertTrue(new TapState(idle,0,0).settled());
+    }
+
+    private static void awaitTapTarget(ActivityScenario<BookmarkTransferActivity> scenario,int index,long deadline) {
+        final long until=Math.min(deadline,SystemClock.elapsedRealtime()+5000);
+        final var latest=new AtomicReference<TapState>();
+        TapState initial=null;
+        do {
+            BoundedActivityAction.onActivity(scenario,activity->{
+                final androidx.recyclerview.widget.RecyclerView list=activity.findViewById(R.id.transfer_rows);
+                latest.set(new TapState(list.getScrollState(),edgeDistance(list,"mTopGlow"),edgeDistance(list,"mBottomGlow")));
+            });
+            if(initial==null)initial=latest.get();
+            if(latest.get().settled()) {
+                final var geometry=reviewGeometry(scenario,index);
+                assertTrue("Target moved out of reach while settling: "+geometry,geometry.ready);
+                android.util.Log.i("SavedTap","index="+index+" initial="+initial+" settled="+latest.get());
+                return;
+            }
+            SystemClock.sleep(16); // Off main, sample again while the actual edge animation runs.
+        } while(SystemClock.elapsedRealtime()<until);
+        throw new AssertionError("Preview never settled for row "+index+": "+initial+" -> "+latest.get());
+    }
+
+    /** Call Espresso's single-tap sender directly, without GeneralClickAction's retry loop. */
+    private static androidx.test.espresso.ViewAction onePreviewTap() {
+        return new androidx.test.espresso.ViewAction() {
+            @Override public org.hamcrest.Matcher<android.view.View> getConstraints() {
+                return click().getConstraints();
+            }
+            @Override public String getDescription() { return "one finger tap on the settled checkbox"; }
+            @Override public void perform(androidx.test.espresso.UiController controller,android.view.View view) {
+                assertWholeTarget(view);
+                final float[] point=androidx.test.espresso.action.GeneralLocation.CENTER.calculateCoordinates(view);
+                final float[] precision=androidx.test.espresso.action.Press.FINGER.describePrecision();
+                assertEquals(androidx.test.espresso.action.Tapper.Status.SUCCESS,
+                        androidx.test.espresso.action.Tap.SINGLE.sendTap(controller,point,precision,
+                                android.view.InputDevice.SOURCE_TOUCHSCREEN,0));
+            }
+        };
+    }
+
     private void touchPreviewRow(ActivityScenario<BookmarkTransferActivity> scenario,int index,String name,long overallDeadline){
         ReviewGeometry geometry=reviewGeometry(scenario,index);
         final var trace=new StringBuilder("target=").append(index).append(" initial ").append(geometry).append('\n');
@@ -610,11 +677,13 @@ public class BookmarkTransferDeviceTest {
             // teardown; Logcat alone can be pruned or omit the failing Activity.
             throw new AssertionError(failure.getMessage()+"\n"+trace,failure);
         }
+        awaitTapTarget(scenario,index,deadline);
         onView(allOf(withId(R.id.saved_row_name),withText(name)))
                 .check(matches(isDisplayed()));
         final var choice = onView(allOf(withId(R.id.transfer_row_choice),withTagValue(equalTo(index))));
         final var observed = new AtomicReference<android.widget.CheckBox>();
         final var events = new StringBuffer();
+        final var actions = new java.util.ArrayList<Integer>();
         final var parent = new AtomicReference<androidx.recyclerview.widget.RecyclerView>();
         final var spy = new androidx.recyclerview.widget.RecyclerView.SimpleOnItemTouchListener() {
             @Override public boolean onInterceptTouchEvent(androidx.recyclerview.widget.RecyclerView list,
@@ -637,13 +706,14 @@ public class BookmarkTransferDeviceTest {
             list.addOnItemTouchListener(spy);
             events.append("beforeScroll=").append(list.getScrollState());
             view.setOnTouchListener((target,event)->{
+                if(event.getActionMasked()!=android.view.MotionEvent.ACTION_MOVE)actions.add(event.getActionMasked());
                 events.append(" ").append(android.view.MotionEvent.actionToString(event.getActionMasked()))
                         .append("@").append(target.getTag()).append(" scroll=").append(list.getScrollState());
                 return false;
             });
         });
         try {
-            choice.check(matches(androidx.test.espresso.matcher.ViewMatchers.isChecked())).perform(click());
+            choice.check(matches(androidx.test.espresso.matcher.ViewMatchers.isChecked())).perform(onePreviewTap());
             choice.check((view,failure)->{
                 if(failure!=null)throw failure;
                 final boolean bit=owner.snapshot(token).selected[index];
@@ -651,6 +721,8 @@ public class BookmarkTransferDeviceTest {
                 events.append(" rebound=").append(view!=observed.get()).append(" checked=").append(checked)
                         .append(" owner=").append(bit);
                 android.util.Log.i("SavedTap","index="+index+" "+events);
+                assertEquals("One delivered tap",Arrays.asList(android.view.MotionEvent.ACTION_DOWN,
+                        android.view.MotionEvent.ACTION_UP),actions);
                 assertFalse("Selection retained after one tap",bit);
             }).check(matches(not(androidx.test.espresso.matcher.ViewMatchers.isChecked())));
         } catch (RuntimeException|AssertionError failure) {

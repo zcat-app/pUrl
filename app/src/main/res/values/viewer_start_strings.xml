@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <item type="id" name="viewer_connect_and_open" />
+    <item type="id" name="viewer_connect_only" />
     <string name="viewer_connect_and_open">Connect and open</string>
     <string name="viewer_start_destination_route">Destination and route</string>
     <string name="viewer_start_route_label">Route through %1$s</string>
-    <string name="viewer_start_open_separate">The “%1$s” button only connects. Use the “%2$s” button to open the page.</string>
     <string name="viewer_start_open_together">The “%1$s” button opens this page once when ready.</string>
     <string name="viewer_start_conditions">Connection conditions</string>
     <item type="id" name="viewer_start_details" />
-    <string name="viewer_start_more">More details</string>
-    <string name="viewer_start_less">Fewer details</string>
+    <string name="viewer_start_more">Advanced</string>
+    <string name="viewer_connect_only">Connect only</string>
+    <string name="viewer_connect_without_opening">Connect without opening the website</string>
+    <string name="viewer_connect_only_benefit">Check the connection before contacting the website. Choose “%1$s” to visit.</string>
     <string name="i2p_start_technical">pURL stops trying to connect after 10 minutes. A session lasts up to 30 minutes from readiness and ends no later than 40 minutes after you start.</string>
     <string name="nym_start_technical">The entry node is the first hop on the Nym route. The public exit node connects to the website on your behalf.</string>
 </resources>

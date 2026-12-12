@@ -13,6 +13,7 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.StartChoiceChecks;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
 import crypto.crab.app.purl.tor.TorFixtureController;
 import crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator;
@@ -189,6 +190,7 @@ public final class I2pFirstUseDeviceTest {
             BoundedActivityAction.onActivity(scenario, a -> {
                 final var dialog = (AlertDialog) I2pBrowsingDeviceTest.field(a, "confirmation"); assertNotNull(dialog);
                 I2pBrowsingDeviceTest.consent(dialog, firstIdentity);
+                StartChoiceChecks.selectPlain(dialog, R.string.i2p_visit_start_confirm);
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
             });
             refused(scenario, R.string.i2p_visit_start_refused, (I2pController.Preparation) previous);
@@ -241,7 +243,9 @@ public final class I2pFirstUseDeviceTest {
             I2pBrowsingDeviceTest.consent(dialog, true);
             dialog.<CheckBox>findViewById(R.id.i2p_first_identity_consent).setChecked(false);
             assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled());
-            assertFalse(dialog.findViewById(R.id.viewer_connect_and_open).isEnabled());
+            StartChoiceChecks.eligible(dialog);
+            StartChoiceChecks.selectPlain(dialog, R.string.i2p_visit_start_confirm);
+            assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled());
             assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
         });
     }

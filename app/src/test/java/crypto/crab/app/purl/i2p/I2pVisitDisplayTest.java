@@ -4,10 +4,23 @@ import static org.junit.Assert.*;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.Test;
+import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.ui.web.I2pRoutePolicy;
 
 /** Real generation-owner transitions; this does not fabricate Android/Binder/native proofs. */
 public final class I2pVisitDisplayTest {
+    @Test public void waitMessageTracksOnlyTheActiveObservation() {
+        final var f = new Fixture();
+        final var active = f.owner.snapshot();
+        assertEquals(R.string.i2p_phase_unknown, I2pVisitDisplay.waitStep(active, "unknown"));
+        assertEquals(R.string.wait_i2p_start, I2pVisitDisplay.waitStep(active, "starting-router"));
+        assertEquals(R.string.wait_i2p_cached, I2pVisitDisplay.waitStep(active, "using-cached-peers"));
+        assertEquals(R.string.wait_i2p_tunnels, I2pVisitDisplay.waitStep(active, "establishing-tunnels"));
+        assertEquals(R.string.wait_i2p_viewer, I2pVisitDisplay.waitStep(active, "engine-route-ready"));
+        f.owner.revoke(I2pGenerationOwner.Cause.STOP);
+        assertEquals(0, I2pVisitDisplay.waitStep(f.owner.snapshot(), "engine-route-ready"));
+    }
+
     @Test public void expiredClockExplainsUnclassifiedWorkerLossWithoutRewritingItsCause() {
         for (final boolean ready : new boolean[]{false, true}) {
             final var f = new Fixture();

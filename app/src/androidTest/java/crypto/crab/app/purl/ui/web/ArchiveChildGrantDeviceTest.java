@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.StartChoiceChecks;
 import crypto.crab.app.purl.i2p.I2pController;
 import crypto.crab.app.purl.i2p.I2pBrowsingDeviceTest;
 import crypto.crab.app.purl.i2p.I2pVisitActivity;
@@ -140,7 +141,7 @@ public final class ArchiveChildGrantDeviceTest {
             if (full) I2pBrowsingDeviceTest.awaitConfirmation(scenario);
             if (full) BoundedActivityAction.onActivity(scenario, activity -> {
                 final var confirmation = (AlertDialog) field(activity, "confirmation"); assertNotNull(confirmation);
-                assertNull(confirmation.findViewById(R.id.viewer_connect_and_open));
+                StartChoiceChecks.plain(confirmation, R.string.i2p_visit_start_confirm);
                 confirmation.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
                 assertLocalEntry(activity, previous);
             });

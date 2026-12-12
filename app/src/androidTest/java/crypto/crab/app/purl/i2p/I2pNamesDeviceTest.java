@@ -68,6 +68,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.StartChoiceChecks;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
 import crypto.crab.app.purl.ui.I2pNamesActivity;
 import crypto.crab.app.purl.ui.SettingsActivity;
@@ -256,7 +257,8 @@ public final class I2pNamesDeviceTest {
                 final var dialog = (androidx.appcompat.app.AlertDialog) I2pBrowsingDeviceTest.field(viewer, "confirmation");
                 assertNotNull(dialog);
                 I2pBrowsingDeviceTest.consent(dialog, true);
-                assertTrue(dialog.findViewById(R.id.viewer_connect_and_open).performClick());
+                StartChoiceChecks.eligible(dialog);
+                assertTrue(dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick());
             });
             await(() -> onUi(() -> I2pBrowsingDeviceTest.field(viewer, "confirmation") == null
                     && viewer.getString(R.string.i2p_visit_network_required).contentEquals(
@@ -270,7 +272,7 @@ public final class I2pNamesDeviceTest {
             onMain(() -> {
                 final var retry = (androidx.appcompat.app.AlertDialog) I2pBrowsingDeviceTest.field(viewer, "confirmation");
                 assertNotNull(retry);
-                assertNull(retry.findViewById(R.id.viewer_connect_and_open));
+                StartChoiceChecks.plain(retry, R.string.i2p_visit_start_confirm);
                 retry.dismiss();
             });
             assertNoPreparationProcess();

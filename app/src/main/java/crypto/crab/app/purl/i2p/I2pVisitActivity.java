@@ -713,7 +713,7 @@ public final class I2pVisitActivity extends WebActivity {
                         I2pVisitDisplay.step(snapshot, preparation == null ? null : preparation.observedStage))
                 : I2pVisitDisplay.stopRows(snapshot);
         final boolean specificReason = explanation != R.string.i2p_visit_load_unavailable
-                && explanation != R.string.i2p_visit_ready_load;
+                && explanation != R.string.i2p_visit_ready_load && explanation != R.string.viewer_opening;
         final var panel = new I2pVisitPresentation.Panel(stageText, explanationText.toString(),
                 elapsedText, limitText, !(active && !withdrawn),
                 viewerProviderAvailable() && destination != null && I2pBrowsingCapabilities.supportsPort(destination.port)
@@ -735,7 +735,8 @@ public final class I2pVisitActivity extends WebActivity {
                 });
         final View root = findViewById(R.id.main);
         I2pVisitPresentation.apply(root, panel, specificReason);
-        setI2pWaitElapsedMs(active && !withdrawn && !fullReady ? snapshot.deadlines.elapsedSinceStartMs : -1);
+        setI2pWait(active && !withdrawn && !fullReady ? snapshot.deadlines.elapsedSinceStartMs : -1,
+                I2pVisitDisplay.waitStep(snapshot, preparation == null ? null : preparation.observedStage));
         sheets.update(panel, checks, specificReason);
         sheets.namingAction(namingCheck != null, localRefusal);
         if (showingPageWait) {

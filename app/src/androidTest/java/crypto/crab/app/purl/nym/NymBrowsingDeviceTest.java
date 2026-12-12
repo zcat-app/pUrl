@@ -41,6 +41,7 @@ import java.util.function.Predicate;
 
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.StartChoiceChecks;
 import crypto.crab.app.purl.i2p.I2pProcessIdentity;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
 import crypto.crab.app.purl.ui.web.ViewerAdapterProbe;
@@ -79,11 +80,15 @@ public final class NymBrowsingDeviceTest {
                 final String disclosure = text(confirmation.findViewById(R.id.nym_start_disclosure));
                 assertTrue(text(confirmation.findViewById(R.id.nym_start_destination)).contains(URL));
                 assertTrue(disclosure.contains(profile.resolver().endpoint.host()));
+                final var choice = StartChoiceChecks.eligible(confirmation);
                 final TextView details = confirmation.findViewById(R.id.viewer_start_details);
                 assertNotNull(details);
                 assertEquals(activity.getString(R.string.viewer_start_more), text(details));
                 assertTrue(details.performClick());
-                assertEquals(activity.getString(R.string.viewer_start_less), text(details));
+                StartChoiceChecks.advanced(confirmation, true);
+                choice.performClick();
+                assertTrue(choice.isChecked());
+                StartChoiceChecks.primary(confirmation, R.string.viewer_connect_only);
                 assertEquals(disclosure, text(confirmation.findViewById(R.id.nym_start_disclosure)));
                 assertTrue(details.performClick());
                 assertEquals(activity.getString(R.string.viewer_start_more), text(details));
@@ -203,7 +208,8 @@ public final class NymBrowsingDeviceTest {
                 assertTrue(text(dialog.findViewById(R.id.nym_start_destination)).contains(URL));
                 assertTrue(text(dialog.findViewById(R.id.nym_start_disclosure)).contains(profile.resolver().endpoint.host()));
                 assertNull(controller(activity));
-                assertTrue(dialog.findViewById(R.id.viewer_connect_and_open).performClick());
+                StartChoiceChecks.eligible(dialog);
+                assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
             });
             awaitPublicPage(scenario, 210_000);
             stopLoaded(scenario);
@@ -211,7 +217,7 @@ public final class NymBrowsingDeviceTest {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertTrue(activity.findViewById(R.id.nym_visit_start).performClick());
                 final var dialog = confirmation(activity);
-                assertNull(dialog.findViewById(R.id.viewer_connect_and_open));
+                StartChoiceChecks.plain(dialog, R.string.nym_start);
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
             });
         }
@@ -521,6 +527,8 @@ public final class NymBrowsingDeviceTest {
             assertEquals(NymExitPicker.summary(activity, requested, selected),
                     text(start.findViewById(R.id.nym_start_exit_summary)));
             confirmed.set(selected);
+            if (previous.get() == null) StartChoiceChecks.eligible(start);
+            StartChoiceChecks.selectPlain(start, R.string.nym_start);
             assertTrue(start.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
         });
         await(scenario, activity -> controller(activity) != null && controller(activity) != previous.get(),

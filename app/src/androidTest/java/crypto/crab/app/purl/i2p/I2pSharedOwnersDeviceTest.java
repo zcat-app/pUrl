@@ -19,6 +19,7 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.StartChoiceChecks;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
@@ -273,7 +274,8 @@ public final class I2pSharedOwnersDeviceTest {
         BoundedActivityAction.onActivity(scenario, a -> {
             final var dialog = (AlertDialog) I2pBrowsingDeviceTest.field(a, "confirmation"); assertNotNull(dialog);
             I2pBrowsingDeviceTest.consent(dialog, create);
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            StartChoiceChecks.selectPlain(dialog, R.string.i2p_visit_start_confirm);
+            assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
         });
     }
     private static void refusedConcurrent(ActivityScenario<I2pVisitActivity> scenario) {

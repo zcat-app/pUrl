@@ -226,26 +226,28 @@ public final class NymVisitActivity extends WebActivity {
         final LinearLayout nodes;
         if (offer) {
             final var route = ViewerStartChoice.destination(body, zorro, destination, R.string.nym_route_name);
-            ViewerStartChoice.opening(route, zorro, R.string.nym_start, R.string.nym_load, true);
+            ViewerStartChoice.text(route, zorro, getString(R.string.viewer_start_open_together,
+                    getString(R.string.viewer_connect_and_open)));
             nodes = ViewerStartChoice.section(body, zorro, R.string.nym_start_nodes);
         } else {
             body.addView(destination);
             nodes = body;
         }
         final var configuration = getResources().getConfiguration();
-        final boolean stackNodes = offer && configuration.screenWidthDp <= 320 && configuration.fontScale >= 2f;
+        final boolean stackNodes = configuration.screenWidthDp <= 360 || configuration.fontScale >= 1.5f;
         final var entry = startChoice(nodes, stackNodes, getString(R.string.nym_entry_summary,
                 NymEntryPicker.choiceSummary(this, pending.gateway())), R.id.nym_start_entry_summary,
                 R.id.nym_start_change_entry, R.string.nym_entry_change_description);
         final var exit = startChoice(nodes, stackNodes, NymExitPicker.summary(this, pending.requester(), pending.profile()),
                 R.id.nym_start_exit_summary, R.id.nym_start_change_exit, R.string.nym_exit_change_description);
 
-        if (offer) addStartDisclosures(body, zorro, pending.profile());
+        final android.widget.CheckBox only;
+        if (offer) only = addStartDisclosures(body, zorro, pending.profile());
         else {
             final var details = startText(detailsFor(pending.profile()));
             details.setId(R.id.nym_start_disclosure);
             body.addView(details);
-            ViewerStartChoice.details(body, zorro, getText(R.string.nym_start_technical));
+            only = ViewerStartChoice.details(body, zorro, getText(R.string.nym_start_technical), false, R.string.nym_load);
         }
         final var scroll = new ScrollView(this);
         scroll.addView(body);
@@ -253,7 +255,7 @@ public final class NymVisitActivity extends WebActivity {
                 .setTitle(offer ? R.string.nym_start_title : R.string.nym_start)
                 .setView(scroll)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.nym_start, (owner, which) -> acceptStart(owner, pending, false))
+                .setPositiveButton(offer ? R.string.viewer_connect_and_open : R.string.nym_start, null)
                 .create();
         entry.setOnClickListener(view -> chooseSessionNode(pending, dialog, true));
         exit.setOnClickListener(view -> chooseSessionNode(pending, dialog, false));
@@ -268,11 +270,10 @@ public final class NymVisitActivity extends WebActivity {
         if (zorro) ViewerPresentation.actionsDivider(dialog);
         final boolean enabled = mayStart(pending.profile())
                 && (pending.gateway() == null || NymEntryCatalog.validIdentity(pending.gateway()));
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(enabled);
-        if (offer) ViewerStartChoice.add(dialog, zorro, enabled, () -> acceptStart(dialog, pending, true));
+        ViewerStartChoice.bind(dialog, zorro, enabled, only, open -> acceptStart(dialog, pending, open));
     }
 
-    private void addStartDisclosures(LinearLayout body, boolean zorro, NymRequesterPolicy.Profile profile) {
+    private android.widget.CheckBox addStartDisclosures(LinearLayout body, boolean zorro, NymRequesterPolicy.Profile profile) {
         final var network = ViewerStartChoice.section(body, zorro, R.string.viewer_start_conditions);
         ViewerStartChoice.text(network, zorro, R.string.nym_start_network);
         ViewerStartChoice.text(network, zorro, R.string.nym_start_idle);
@@ -292,7 +293,7 @@ public final class NymVisitActivity extends WebActivity {
         ViewerStartChoice.text(privacy, zorro, R.string.nym_start_dns_hints);
         ViewerStartChoice.text(privacy, zorro, R.string.nym_start_system_routes);
         ViewerStartChoice.text(privacy, zorro, R.string.nym_start_local_interface);
-        ViewerStartChoice.details(privacy, zorro, getText(R.string.nym_start_technical));
+        return ViewerStartChoice.details(privacy, zorro, getText(R.string.nym_start_technical), true, R.string.nym_load);
     }
 
     private TextView startChoice(LinearLayout body, boolean stack, String label, int summaryId, int changeId, int description) {
@@ -305,6 +306,7 @@ public final class NymVisitActivity extends WebActivity {
         row.addView(summary, stack ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
         final var change = ViewerPresentation.detailsLink(this, isZorro(this));
         change.setId(changeId);
+        ViewerStartChoice.focusRing(change, isZorro(this), false);
         change.setText(R.string.nym_exit_change);
         change.setContentDescription(getString(description));
         final var action = new LinearLayout.LayoutParams(-2, -2);
@@ -317,6 +319,7 @@ public final class NymVisitActivity extends WebActivity {
     private TextView startText(String label) {
         final var text = new TextView(this);
         text.setText(label);
+        text.setTextColor(getColor(isZorro(this) ? R.color.e_ink : R.color.b_on_bg));
         text.setTextSize(16);
         text.setLineSpacing(0, 1.15f);
         text.setPaddingRelative(0, dp(6), 0, dp(8));

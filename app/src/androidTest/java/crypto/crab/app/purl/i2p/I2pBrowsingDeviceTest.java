@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.StartChoiceChecks;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
 import crypto.crab.app.purl.ui.web.ViewerAdapterProbe;
 import crypto.crab.app.purl.ui.web.WebActivity;
@@ -369,16 +370,13 @@ public final class I2pBrowsingDeviceTest {
     static void consent(AlertDialog dialog, boolean firstIdentity) {
         final CheckBox box = dialog.findViewById(R.id.i2p_first_identity_consent);
         assertEquals(firstIdentity, box != null);
-        final var plain = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-        final View open = dialog.findViewById(R.id.viewer_connect_and_open);
+        final var primary = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
         if (box != null) {
             assertFalse(box.isChecked());
-            assertFalse(plain.isEnabled());
-            if (open != null) assertFalse(open.isEnabled());
+            assertFalse(primary.isEnabled());
             box.setChecked(true);
         }
-        assertTrue(plain.isEnabled());
-        if (open != null) assertTrue(open.isEnabled());
+        assertTrue(primary.isEnabled());
     }
 
     static void start(ActivityScenario<I2pVisitActivity> scenario, boolean firstIdentity) {
@@ -393,7 +391,8 @@ public final class I2pBrowsingDeviceTest {
         BoundedActivityAction.onActivity(scenario, activity -> {
             final var dialog = (AlertDialog) field(activity, "confirmation"); assertNotNull(dialog);
             consent(dialog, firstIdentity);
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            StartChoiceChecks.selectPlain(dialog, R.string.i2p_visit_start_confirm);
+            assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
         });
         // Confirmed Start first reads naming authority asynchronously. A retained
         // terminal display is not the newly requested attempt and must not be

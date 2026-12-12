@@ -14,4 +14,19 @@
         <item>Страница ещё загружается</item>
         <item>Ждём страницу</item>
     </string-array>
+    <string name="wait_tor_start">Запускаем Tor</string>
+    <string name="wait_tor_check">Tor запущен. Проверяем соединение</string>
+    <string name="wait_tor_viewer">Соединение с Tor проверено. Готовим просмотр</string>
+    <string name="wait_tor_page">Маршрут Tor готов</string>
+    <string name="wait_i2p_worker">Запускаем I2P в отдельном процессе</string>
+    <string name="wait_i2p_start">Запускаем маршрутизатор I2P</string>
+    <string name="wait_i2p_peers">Маршрутизатор запущен. Проверяем данные узлов I2P</string>
+    <string name="wait_i2p_cached">Используем сохранённые узлы I2P</string>
+    <string name="wait_i2p_check">Проверяем, достаточно ли узлов I2P</string>
+    <string name="wait_i2p_client">Узлы найдены. Подключаем клиент I2P</string>
+    <string name="wait_i2p_tunnels">Клиент подключён. Ждём туннели I2P</string>
+    <string name="wait_i2p_viewer">Туннели готовы. Готовим просмотр</string>
+    <string name="wait_i2p_page">Маршрут I2P готов</string>
+    <string name="wait_nym_viewer">Nym запущен. Готовим просмотр</string>
+    <string name="wait_nym_page">Маршрут Nym готов</string>
 </resources>

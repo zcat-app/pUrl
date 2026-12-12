@@ -14,4 +14,19 @@
         <item>La página sigue cargando</item>
         <item>Esperando la página</item>
     </string-array>
+    <string name="wait_tor_start">Iniciando Tor</string>
+    <string name="wait_tor_check">Tor iniciado. Comprobando la conexión</string>
+    <string name="wait_tor_viewer">Conexión a Tor verificada. Preparando el visor</string>
+    <string name="wait_tor_page">Ruta de Tor lista</string>
+    <string name="wait_i2p_worker">Iniciando I2P en un proceso aparte</string>
+    <string name="wait_i2p_start">Iniciando el router de I2P</string>
+    <string name="wait_i2p_peers">Router iniciado. Verificando datos de nodos I2P</string>
+    <string name="wait_i2p_cached">Usando nodos I2P guardados</string>
+    <string name="wait_i2p_check">Comprobando si hay suficientes nodos I2P</string>
+    <string name="wait_i2p_client">Nodos encontrados. Conectando el cliente I2P</string>
+    <string name="wait_i2p_tunnels">Cliente conectado. Esperando túneles I2P</string>
+    <string name="wait_i2p_viewer">Túneles listos. Preparando el visor</string>
+    <string name="wait_i2p_page">Ruta de I2P lista</string>
+    <string name="wait_nym_viewer">Nym iniciado. Preparando el visor</string>
+    <string name="wait_nym_page">Ruta de Nym lista</string>
 </resources>

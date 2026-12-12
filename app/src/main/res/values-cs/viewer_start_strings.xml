@@ -3,11 +3,12 @@
     <string name="viewer_connect_and_open">Připojit a otevřít</string>
     <string name="viewer_start_destination_route">Cíl a trasa</string>
     <string name="viewer_start_route_label">Trasa přes %1$s</string>
-    <string name="viewer_start_open_separate">Tlačítko „%1$s“ jen naváže spojení. Stránku otevřete tlačítkem „%2$s“.</string>
     <string name="viewer_start_open_together">Tlačítko „%1$s“ otevře stránku jednou po připojení.</string>
     <string name="viewer_start_conditions">Podmínky připojení</string>
-    <string name="viewer_start_more">Další podrobnosti</string>
-    <string name="viewer_start_less">Méně podrobností</string>
+    <string name="viewer_start_more">Pokročilé možnosti</string>
+    <string name="viewer_connect_only">Pouze připojit</string>
+    <string name="viewer_connect_without_opening">Připojit bez otevření webu</string>
+    <string name="viewer_connect_only_benefit">Než se spojíte s webem, můžete zkontrolovat připojení. Web otevřete tlačítkem „%1$s“.</string>
     <string name="i2p_start_technical">Po 10 minutách se pURL přestane pokoušet o připojení. Relace trvá nejvýše 30 minut od připravení trasy a skončí nejpozději 40 minut po spuštění.</string>
     <string name="nym_start_technical">Vstupní uzel je prvním bodem trasy přes Nym. Veřejný výstupní uzel se za vás připojí k webu.</string>
 </resources>

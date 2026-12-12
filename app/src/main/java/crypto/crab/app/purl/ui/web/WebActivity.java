@@ -235,7 +235,10 @@ public class WebActivity extends WebViewExportActivity {
     private boolean nymViewerPending;
     private boolean torWaitCancelled;
 
-    protected final void setI2pWaitElapsedMs(long elapsedMs) {
+    private int i2pWaitStep;
+
+    protected final void setI2pWait(long elapsedMs, int step) {
+        i2pWaitStep = step;
         connectionWaitStarted = elapsedMs < 0 ? -1 : SystemClock.uptimeMillis() - elapsedMs;
     }
 
@@ -609,6 +612,7 @@ public class WebActivity extends WebViewExportActivity {
             loadingView.removeCallbacks(refreshPageWait);
             loadingView.setVisibility(GONE);
             findViewById(R.id.viewer_slow_load).setVisibility(GONE);
+            findViewById(R.id.viewer_wait_steps).setVisibility(GONE);
             if (viewerPageLoading()) expected.page.reset();
             connectionWaitStarted = -1;
         }
@@ -933,6 +937,7 @@ public class WebActivity extends WebViewExportActivity {
                 loadingView.removeCallbacks(refreshPageWait);
                 loadingView.setVisibility(GONE);
                 root.findViewById(R.id.viewer_slow_load).setVisibility(GONE);
+                root.findViewById(R.id.viewer_wait_steps).setVisibility(GONE);
             }
             showTorRecoveryExplanation(root.findViewById(R.id.tor_connection_panel),
                     root.findViewById(R.id.tor_connection_message), false);
@@ -1388,6 +1393,7 @@ public class WebActivity extends WebViewExportActivity {
                 needsExplicitLoad = true;
             }
             findViewById(R.id.viewer_slow_load).setVisibility(GONE);
+            findViewById(R.id.viewer_wait_steps).setVisibility(GONE);
         }
         hideCookieNotice();
         if (webView != null) webView.onPause();
@@ -1878,6 +1884,15 @@ public class WebActivity extends WebViewExportActivity {
         final String host = pageElapsed < 0 ? "" : page.displayHost();
         note.setVisibility(host.isEmpty() ? GONE : VISIBLE);
         if (!host.contentEquals(note.getText())) note.setText(host);
+        // Never cover an already visible document while following a link.
+        final boolean blank = webView == null || webView.getVisibility() != VISIBLE;
+        ViewerWait.steps(findViewById(R.id.main), elapsed < 0 || !blank ? 0 : switch (viewerRoute()) {
+            case TOR -> waiting ? R.string.wait_tor_page : ViewerWait.torStep(checklistEngine, checklistTransport);
+            case I2P -> waiting ? R.string.wait_i2p_page : i2pWaitStep;
+            case NYM -> waiting ? R.string.wait_nym_page : displayedRouteStage == ViewerNetworkDisplay.Stage.PREPARING
+                    ? R.string.wait_nym_viewer : R.string.nym_starting;
+            case DIRECT -> 0;
+        });
         if (elapsed >= 0) {
             ViewerWait.show(findViewById(R.id.main), waiting, elapsed);
             loadingView.postDelayed(refreshPageWait, 1000 - elapsed % 1000);

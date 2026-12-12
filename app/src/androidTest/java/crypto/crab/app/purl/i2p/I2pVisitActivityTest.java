@@ -6,6 +6,8 @@ import android.content.Intent;
 import android.os.SystemClock;
 import android.os.Looper;
 import android.view.View;
+import android.view.MotionEvent;
+import android.view.KeyEvent;
 import android.widget.TextView;
 import android.widget.CheckBox;
 import androidx.appcompat.app.AlertDialog;
@@ -21,6 +23,7 @@ import java.lang.reflect.Field;
 import java.util.concurrent.atomic.AtomicReference;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.StartChoiceChecks;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.RequestUtils;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
@@ -182,8 +185,7 @@ public final class I2pVisitActivityTest {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 final var dialog = (AlertDialog) field(activity, "confirmation");
                 assertNotNull(dialog);
-                assertEquals(activity.getText(R.string.viewer_connect_and_open),
-                        ((TextView) dialog.findViewById(R.id.viewer_connect_and_open)).getText());
+                StartChoiceChecks.eligible(dialog);
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isShown());
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isShown());
                 dialog.dismiss();
@@ -198,7 +200,7 @@ public final class I2pVisitActivityTest {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 final var dialog = (AlertDialog) field(activity, "confirmation");
                 assertNotNull(dialog);
-                assertNull(dialog.findViewById(R.id.viewer_connect_and_open));
+                StartChoiceChecks.plain(dialog, R.string.i2p_visit_start_confirm);
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isShown());
                 assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
                 assertSame(baseline.get(), active());
@@ -265,11 +267,10 @@ public final class I2pVisitActivityTest {
                 canceled.set(dialog);
                 final TextView destination = dialog.findViewById(R.id.i2p_visit_dialog_destination);
                 final TextView notice = dialog.findViewById(R.id.i2p_visit_dialog_notice);
-                final View combined = dialog.findViewById(R.id.viewer_connect_and_open);
+                StartChoiceChecks.eligible(dialog);
                 assertNotNull(destination); assertNotNull(notice);
                 assertEquals(URL, destination.getText().toString());
-                assertEquals(activity.getText(combined == null ? R.string.i2p_visit_resource_notice
-                        : R.string.i2p_confirm_resources), notice.getText());
+                assertEquals(activity.getText(R.string.i2p_confirm_resources), notice.getText());
                 assertEquals("No second, hidden copy of the disclosure", View.GONE,
                         dialog.findViewById(android.R.id.message) == null ? View.GONE
                                 : dialog.findViewById(android.R.id.message).getVisibility());
@@ -279,14 +280,67 @@ public final class I2pVisitActivityTest {
                     assertEquals(activity.getText(R.string.i2p_confirm_identity_label), identity.getText());
                     identity.setChecked(false);
                     assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled());
-                    if (combined != null) assertFalse(combined.isEnabled());
                     identity.setChecked(true);
                 }
-                final TextView details = dialog.findViewById(R.id.viewer_start_details);
-                assertTrue(details.performClick());
-                assertEquals(activity.getText(R.string.viewer_start_less), details.getText());
-                assertTrue(details.performClick());
-                assertEquals(activity.getText(R.string.viewer_start_more), details.getText());
+                assertTrue(dialog.findViewById(R.id.viewer_start_details).performClick());
+                StartChoiceChecks.advanced(dialog, true);
+            });
+            I2pBrowsingDeviceTest.await(scenario, a -> {
+                final View choice = canceled.get().findViewById(R.id.viewer_connect_only);
+                return choice.isLaidOut() && !choice.isLayoutRequested();
+            }, 5000, "Expanded option laid out");
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final var dialog = canceled.get();
+                final CheckBox choice = dialog.findViewById(R.id.viewer_connect_only);
+                final View details = dialog.findViewById(R.id.viewer_start_details);
+                final int target = Math.round(48 * activity.getResources().getDisplayMetrics().density);
+                for (View control : new View[]{details, choice, dialog.getButton(AlertDialog.BUTTON_POSITIVE),
+                        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)}) {
+                    assertTrue(control.isShown() && control.isFocusable() && control.isClickable());
+                    assertTrue(control.getWidth() >= target && control.getHeight() >= target);
+                }
+                final var node = choice.createAccessibilityNodeInfo();
+                assertTrue(node.isCheckable() && !node.isChecked() && node.isClickable());
+                assertEquals(activity.getString(R.string.viewer_connect_without_opening), node.getText().toString());
+                assertTrue(choice.requestFocusFromTouch());
+                assertTrue(choice.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)));
+                assertTrue(choice.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER)));
+            });
+            I2pBrowsingDeviceTest.await(scenario, a -> canceled.get().<CheckBox>findViewById(
+                    R.id.viewer_connect_only).isChecked(), 5000, "Keyboard selects connect only");
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final var dialog = canceled.get();
+                final CheckBox choice = dialog.findViewById(R.id.viewer_connect_only);
+                assertTrue(choice.createAccessibilityNodeInfo().isChecked());
+                StartChoiceChecks.primary(dialog, R.string.viewer_connect_only);
+                choice.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null);
+                assertFalse(choice.isChecked());
+                StartChoiceChecks.primary(dialog, R.string.viewer_connect_and_open);
+                final var visible = new android.graphics.Rect();
+                assertTrue(choice.getLocalVisibleRect(visible));
+                final int[] location = new int[2];
+                choice.getLocationInWindow(location);
+                final long down = SystemClock.uptimeMillis();
+                for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+                    final var event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                            location[0] + visible.centerX(), location[1] + visible.centerY(), 0);
+                    event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                    try {
+                        assertTrue(dialog.dispatchTouchEvent(event));
+                    } finally {
+                        event.recycle();
+                    }
+                }
+            });
+            I2pBrowsingDeviceTest.await(scenario, a -> canceled.get().<CheckBox>findViewById(
+                    R.id.viewer_connect_only).isChecked(), 5000, "Dialog touch selects connect only");
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final var dialog = canceled.get();
+                final CheckBox choice = dialog.findViewById(R.id.viewer_connect_only);
+                assertTrue(dialog.findViewById(R.id.viewer_start_details).performClick());
+                StartChoiceChecks.advanced(dialog, false);
+                assertFalse(choice.isShown());
+                StartChoiceChecks.primary(dialog, R.string.viewer_connect_only);
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
             });
             assertNotSame("Dismissal polling stays off the UI thread", Looper.getMainLooper(), Looper.myLooper());
@@ -307,6 +361,7 @@ public final class I2pVisitActivityTest {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 final var fresh = (AlertDialog) field(activity, "confirmation");
                 assertNotNull(fresh); assertNotSame("Fresh Open creates a new dialog", canceled.get(), fresh);
+                StartChoiceChecks.eligible(fresh);
                 final CheckBox freshBox = fresh.findViewById(R.id.i2p_first_identity_consent);
                 assertEquals(canceled.get().findViewById(R.id.i2p_first_identity_consent) != null, freshBox != null);
                 if (freshBox != null) assertFalse(freshBox.isChecked());
@@ -416,8 +471,9 @@ public final class I2pVisitActivityTest {
                 BoundedActivityAction.onActivity(scenario, activity -> {
                     final var dialog = (AlertDialog) field(activity, "confirmation");
                     assertNotNull(dialog);
-                    assertNotNull(dialog.findViewById(R.id.viewer_connect_and_open));
+                    StartChoiceChecks.eligible(dialog);
                     I2pBrowsingDeviceTest.consent(dialog, dialog.findViewById(R.id.i2p_first_identity_consent) != null);
+                    StartChoiceChecks.selectPlain(dialog, R.string.i2p_visit_start_confirm);
                     assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
                 });
                 I2pBrowsingDeviceTest.await(scenario, activity -> field(activity, "confirmation") == null

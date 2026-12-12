@@ -34,6 +34,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.StartChoiceChecks;
 import crypto.crab.app.purl.ui.I2pNamesActivity;
 import crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator;
 import crypto.crab.app.purl.ui.web.ViewerNetworkDisplay;
@@ -257,12 +258,11 @@ public final class I2pPresentationDeviceTest {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 final var dialog = (AlertDialog) I2pBrowsingDeviceTest.field(activity, "confirmation");
                 assertNotNull(dialog);
-                assertNotNull(dialog.findViewById(R.id.viewer_connect_and_open));
+                StartChoiceChecks.eligible(dialog);
                 final CheckBox consent = dialog.findViewById(R.id.i2p_first_identity_consent);
                 assertNotNull("No router identity exists in this disposable fixture", consent);
                 assertFalse(consent.isChecked());
                 assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled());
-                assertFalse(dialog.findViewById(R.id.viewer_connect_and_open).isEnabled());
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
             });
         }

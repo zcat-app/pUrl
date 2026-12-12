@@ -17,6 +17,7 @@ import crypto.crab.app.purl.ViewTapReadiness;
 import crypto.crab.app.purl.i2p.I2pBrowsingDeviceTest;
 import crypto.crab.app.purl.utils.DisplayBreaks;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.StartChoiceChecks;
 import crypto.crab.app.purl.model.OwnedLibraryClient;
 import java.lang.reflect.Field;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -606,7 +607,7 @@ public class PrivateLibraryDeviceTest {
                 mainAction(() -> {
                     if (!fixture.equals("raw-i2p-links")) {
                         final var dialog=(androidx.appcompat.app.AlertDialog)field(shown,"confirmation");assertNotNull(dialog);
-                        assertNull(dialog.findViewById(R.id.viewer_connect_and_open));
+                        StartChoiceChecks.plain(dialog, R.string.i2p_visit_start_confirm);
                         assertTrue(dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick());
                     }
                     assertNull(field(shown,"preparation"));shown.finish();

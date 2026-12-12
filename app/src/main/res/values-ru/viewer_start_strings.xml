@@ -3,11 +3,12 @@
     <string name="viewer_connect_and_open">Подключить и открыть</string>
     <string name="viewer_start_destination_route">Адрес и маршрут</string>
     <string name="viewer_start_route_label">Маршрут через %1$s</string>
-    <string name="viewer_start_open_separate">Кнопка «%1$s» только подключает. Откройте страницу кнопкой «%2$s».</string>
     <string name="viewer_start_open_together">Кнопка «%1$s» откроет страницу один раз после подключения.</string>
     <string name="viewer_start_conditions">Условия подключения</string>
-    <string name="viewer_start_more">Подробнее</string>
-    <string name="viewer_start_less">Свернуть подробности</string>
+    <string name="viewer_start_more">Дополнительно</string>
+    <string name="viewer_connect_only">Только подключиться</string>
+    <string name="viewer_connect_without_opening">Подключиться, не открывая сайт</string>
+    <string name="viewer_connect_only_benefit">Проверьте подключение до обращения к сайту. Чтобы открыть сайт, нажмите «%1$s».</string>
     <string name="i2p_start_technical">Через 10 минут pURL прекратит попытки подключения. Сеанс длится до 30 минут с момента готовности маршрута и завершается не позднее чем через 40 минут после запуска.</string>
     <string name="nym_start_technical">Входной узел — первая точка маршрута через Nym. Общедоступный выходной узел подключается к сайту от вашего имени.</string>
 </resources>

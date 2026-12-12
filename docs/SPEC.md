@@ -273,11 +273,20 @@ open choice defined below, before any destination lookup or request. Recovery
 requires separate Start and Load.
 
 **Connect and open.** For the first Start confirmation of a new, ordinary
-in-app I2P or Nym viewer, offer a separately labelled **Connect and open** choice
-in the existing Start confirmation. Show the exact destination, the fixed route
-and the existing route-specific conditions and disclosures before confirmation.
-Explain that this choice connects and opens the destination once if the route
-becomes ready. Plain **Start** prepares an empty route. Keep **Cancel**
+in-app I2P or Nym viewer, show one primary action, **Connect and open**,
+and **Cancel**. Show the exact destination, fixed route and required conditions
+and disclosures before confirmation. Explain that the default connects and
+opens the destination once if the route becomes ready. Keep required first
+identity consent explicit, initially unchecked and outside **Advanced**.
+
+A single **Advanced** disclosure contains optional technical explanations and
+an initially unchecked **Connect without opening the website** choice. Explain
+that it lets the user check the connection before contacting the website.
+Selecting it changes the primary action to **Connect only**, with the existing
+plain **Start** semantics. It prepares an empty route and requires a separate
+explicit **Load** to visit the website. Closing the disclosure does not change
+the selection. Never remember the choice across confirmations. Toggling either
+control grants no permission by itself. Keep **Cancel**
 available during preparation. The combined choice is unavailable when joining
 an existing I2P generation, after the viewer has accepted its first Start
 confirmation, and on recreated or recovery entries, Archive Links or Raw Links

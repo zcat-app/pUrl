@@ -1,6 +1,8 @@
 package crypto.crab.app.purl.ui.web;
 
 import org.junit.Test;
+import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.tor.TorController.State;
 import static org.junit.Assert.*;
 
 public class ViewerPageWaitTest {
@@ -8,6 +10,14 @@ public class ViewerPageWaitTest {
     private static final String B = "https://other.i2p/";
     private final ViewerPageState page = new ViewerPageState();
     private final RedirectCookieNoticeState notices = new RedirectCookieNoticeState();
+
+    @Test public void torStepRequiresCurrentObservations() {
+        assertEquals(0, ViewerWait.torStep(null, true));
+        assertEquals(0, ViewerWait.torStep(State.FAILED, true));
+        assertEquals(R.string.wait_tor_start, ViewerWait.torStep(State.STARTING, true));
+        assertEquals(R.string.wait_tor_check, ViewerWait.torStep(State.READY, false));
+        assertEquals(R.string.wait_tor_viewer, ViewerWait.torStep(State.READY, true));
+    }
 
     @Test public void elapsedLabelsChangeAtBoundariesWithoutEstimatingCompletion() {
         for (boolean loading : new boolean[]{true, false}) {

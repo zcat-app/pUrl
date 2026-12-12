@@ -2,11 +2,13 @@ package crypto.crab.app.purl.ui.web;
 
 import android.text.StaticLayout;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.TextView;
 
 import java.util.Locale;
 
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.tor.TorController;
 
 /** Presentation only. Never infer a route milestone or ETA from elapsed time. */
 final class ViewerWait {
@@ -20,6 +22,28 @@ final class ViewerWait {
 
     static String clock(long ms) {
         return String.format(Locale.ROOT, "%02d:%02d", ms / 60_000, ms / 1_000 % 60);
+    }
+
+    static int torStep(TorController.State engine, boolean verified) {
+        if (engine == TorController.State.STARTING) return R.string.wait_tor_start;
+        if (engine != TorController.State.READY) return 0;
+        return verified ? R.string.wait_tor_viewer : R.string.wait_tor_check;
+    }
+
+    static void steps(View root, int message) {
+        final TextView steps = root.findViewById(R.id.viewer_wait_steps);
+        if (message != 0 && !Integer.valueOf(message).equals(steps.getTag())) {
+            // Install after the route-specific status rows have been arranged. Allow
+            // large text to scroll without moving Stop or shrinking its touch target.
+            if (steps.getTag() == null) {
+                final ShareScrollView notices = root.findViewById(R.id.viewer_notices);
+                ((ViewGroup) steps.getParent()).removeView(steps);
+                ((ViewGroup) notices.getChildAt(0)).addView(steps, 0);
+            }
+            steps.setText(message);
+            steps.setTag(message);
+        }
+        steps.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
     }
 
     static void show(View root, boolean page, long elapsedMs) {

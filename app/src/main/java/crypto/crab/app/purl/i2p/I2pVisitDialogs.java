@@ -27,7 +27,8 @@ import crypto.crab.app.purl.ui.web.ViewerStartChoice;
 final class I2pVisitDialogs {
     private I2pVisitDialogs() { }
 
-    record Start(AlertDialog dialog, CheckBox identity) {
+    record Start(AlertDialog dialog, CheckBox identity, CheckBox only,
+                 java.util.function.BiConsumer<android.content.DialogInterface, Boolean> plain) {
         boolean consent() { return identity != null && identity.isChecked(); }
     }
 
@@ -39,6 +40,7 @@ final class I2pVisitDialogs {
         identity.setId(R.id.i2p_first_identity_consent);
         identity.setText(R.string.i2p_confirm_identity_label);
         identity.setSaveEnabled(false);
+        ViewerStartChoice.focusRing(identity, zorro, false);
         identity.setChecked(false);
         identity.setTextSize(15);
         identity.setLineSpacing(0, 1.25f);
@@ -67,7 +69,7 @@ final class I2pVisitDialogs {
         final var route = ViewerStartChoice.destination(content, zorro, destination, R.string.design_route_i2p);
         if (offer) ViewerStartChoice.text(route, zorro, host.getString(R.string.i2p_confirm_open_together,
                 host.getString(R.string.viewer_connect_and_open)));
-        ViewerStartChoice.text(route, zorro, host.getString(R.string.i2p_confirm_open_separate,
+        else ViewerStartChoice.text(route, zorro, host.getString(R.string.i2p_confirm_open_separate,
                 host.getString(R.string.i2p_visit_start_confirm), host.getString(R.string.load_page)));
         final var conditions = ViewerStartChoice.section(content, zorro, R.string.viewer_start_conditions);
         ViewerStartChoice.text(conditions, zorro, offer ? R.string.i2p_confirm_resources
@@ -78,17 +80,15 @@ final class I2pVisitDialogs {
                     host.getString(R.string.i2p_visit_start_confirm), host.getString(R.string.load_page)));
         }
         ViewerStartChoice.text(conditions, zorro, R.string.i2p_connection_dns_lead);
-        ViewerStartChoice.details(conditions, zorro, (needsIdentity ? host.getString(R.string.i2p_confirm_identity_limits)
-                + "\n\n" : "") + host.getString(R.string.i2p_start_technical));
+        final var only = ViewerStartChoice.details(conditions, zorro, (needsIdentity ? host.getString(R.string.i2p_confirm_identity_limits)
+                + "\n\n" : "") + host.getString(R.string.i2p_start_technical), offer, R.string.load_page);
         final var builder = new AlertDialog.Builder(host)
                 .setTitle(offer ? R.string.i2p_confirm_title : R.string.i2p_visit_start_title)
                 .setView(content)
                 .setNegativeButton(android.R.string.cancel, (dialog, which) -> { })
-                .setPositiveButton(R.string.i2p_visit_start_confirm, (dialog, which) -> {
-                    if (!needsIdentity || identity.isChecked()) confirmed.accept(dialog, needsIdentity);
-                });
+                .setPositiveButton(offer ? R.string.viewer_connect_and_open : R.string.i2p_visit_start_confirm, null);
         if (!zorro) builder.setIcon(tinted(host, R.drawable.b_ic_i2p, R.color.b_primary));
-        return new Start(builder.create(), needsIdentity ? identity : null);
+        return new Start(builder.create(), needsIdentity ? identity : null, only, confirmed);
     }
 
     static AlertDialog stop(Activity host, Runnable confirmed) {
@@ -105,16 +105,17 @@ final class I2pVisitDialogs {
     static void decorateStart(Start start, Activity host, Runnable open) {
         final var dialog = start.dialog();
         decorate(dialog, host, false, open == null);
-        if (open != null) ViewerStartChoice.add(dialog, AppearanceActivity.isZorro(host), start.identity() == null, open);
+        final boolean zorro = AppearanceActivity.isZorro(host);
+        ViewerStartChoice.bind(dialog, zorro, start.identity() == null, start.only(), combined -> {
+            if (start.identity() != null && !start.consent()) return;
+            if (combined) {
+                if (open != null) open.run();
+            } else start.plain().accept(dialog, start.consent());
+        });
         if (start.identity() != null) {
-            final var plain = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            final android.widget.Button combined = dialog.findViewById(R.id.viewer_connect_and_open);
-            final boolean zorro = AppearanceActivity.isZorro(host);
-            ViewerStartChoice.action(plain, zorro, combined == null, false);
-            start.identity().setOnCheckedChangeListener((box, checked) -> {
-                ViewerStartChoice.action(plain, zorro, combined == null, checked);
-                if (combined != null) ViewerStartChoice.action(combined, zorro, true, checked);
-            });
+            final var primary = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            start.identity().setOnCheckedChangeListener((box, checked) ->
+                    ViewerStartChoice.action(primary, zorro, checked));
         }
     }
 

@@ -7,7 +7,11 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
 import android.app.Instrumentation;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
+import android.os.SystemClock;
+import android.widget.TextView;
 import android.widget.EditText;
 
 import androidx.test.core.app.ActivityScenario;
@@ -17,11 +21,15 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity;
+import crypto.crab.app.purl.ui.web.ExplicitVisitActivity;
 import crypto.crab.app.purl.ui.web.WebActivity;
+import crypto.crab.app.purl.utils.Appearance;
+import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
 @RunWith(AndroidJUnit4.class)
 public final class LongUrlEntryTest {
@@ -101,7 +109,7 @@ public final class LongUrlEntryTest {
         }
     }
 
-    private static void assertWrapping(EditText field) {
+    public static void assertWrapping(EditText field) {
         final String original = segmented(4096);
         field.setText(original);
         assertFalse(field.isHorizontallyScrollable());
@@ -119,6 +127,111 @@ public final class LongUrlEntryTest {
         assertEquals(original, field.getText().toString());
         assertEquals(30, field.getSelectionStart());
         assertEquals(35, field.getSelectionEnd());
+    }
+
+    @Test public void bothSkinsPreserveLongHomePasteThroughVisitAndDispatch() {
+        final var app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        final var original = SharedPreferencesUtils.getAppearance(app);
+        try {
+            for (final var skin : Appearance.Skin.values()) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(app, old -> original.select(skin)));
+                assertHomeVisit(skin, exact(6026));
+            }
+        } finally {
+            assertTrue(SharedPreferencesUtils.updateAppearance(app, old -> original));
+        }
+    }
+
+    private static void assertHomeVisit(Appearance.Skin skin, String value) {
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var handoff = new AtomicReference<Intent>();
+        final var viewer = new AtomicReference<Intent>();
+        final var monitor = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (intent.hasExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW)) viewer.set(new Intent(intent));
+                else if (intent.getComponent() != null
+                        && VisitActivity.class.getName().equals(intent.getComponent().getClassName())
+                        && handoff.compareAndSet(null, new Intent(intent))) {
+                    // Capture only Home's handoff. The scenario below starts that exact intent.
+                } else return null;
+                return new Instrumentation.ActivityResult(0, null);
+            }
+        };
+        instrumentation.addMonitor(monitor);
+        try {
+            try (final var home = ActivityScenario.launch(MainActivity.class)) {
+                final var focused = new AtomicBoolean();
+                final long deadline = SystemClock.elapsedRealtime() + 5000;
+                do {
+                    home.onActivity(activity -> focused.set(activity.hasWindowFocus()));
+                    if (!focused.get()) SystemClock.sleep(25);
+                } while (!focused.get() && SystemClock.elapsedRealtime() < deadline);
+                assertTrue(focused.get());
+                home.onActivity(activity -> {
+                    assertEquals(skin, activity.presentation().skin());
+                    final EditText field = activity.findViewById(R.id.home_field);
+                    assertWrapping(field);
+                    final var clipboard = activity.getSystemService(ClipboardManager.class);
+                    final var before = clipboard.getPrimaryClip();
+                    try {
+                        clipboard.setPrimaryClip(ClipData.newPlainText("fixture", value));
+                        activity.findViewById(R.id.home_paste).performClick();
+                        assertEquals(value, field.getText().toString());
+                        field.setSelection(30, 35);
+                        clipboard.setPrimaryClip(ClipData.newPlainText("fixture", segmented(65537)));
+                        activity.findViewById(R.id.home_paste).performClick();
+                        assertEquals(value, field.getText().toString());
+                        assertEquals(30, field.getSelectionStart());
+                        assertEquals(35, field.getSelectionEnd());
+                    } finally {
+                        if (before == null) clipboard.clearPrimaryClip();
+                        else clipboard.setPrimaryClip(before);
+                    }
+                });
+                home.recreate();
+                home.onActivity(activity -> {
+                    final EditText field = activity.findViewById(R.id.home_field);
+                    assertEquals(value, field.getText().toString());
+                    assertTrue(field.isHorizontallyScrollable());
+                    activity.findViewById(R.id.home_route_toggle).performClick();
+                    activity.findViewById(R.id.visit_route_direct).performClick();
+                    activity.findViewById(R.id.home_visit).performClick();
+                });
+            }
+            assertNotNull(handoff.get());
+            assertNull(viewer.get());
+            try (final var visit = ActivityScenario.<VisitActivity>launch(handoff.get())) {
+                visit.onActivity(activity -> {
+                    assertEquals(skin, activity.presentation().skin());
+                    final EditText field = activity.findViewById(R.id.visit_url);
+                    assertEquals(value, field.getText().toString());
+                    assertTrue(field.isHorizontallyScrollable());
+                    assertWrapping(field);
+                    final String invalid = value + " bad";
+                    field.setText(invalid);
+                    activity.findViewById(R.id.visit_open).performClick();
+                    field.getText().replace(30, 35, segmented(65537));
+                    assertEquals(invalid, field.getText().toString());
+                    final TextView error = activity.findViewById(R.id.visit_url_error);
+                    assertEquals(activity.getString(R.string.error_add_not_valid_url), error.getText().toString());
+                    assertTrue(error.isShown());
+                    assertNull(viewer.get());
+                    field.setText(value);
+                });
+                visit.recreate();
+                visit.onActivity(activity -> {
+                    final EditText field = activity.findViewById(R.id.visit_url);
+                    assertEquals(value, field.getText().toString());
+                    assertTrue(field.isHorizontallyScrollable());
+                    activity.findViewById(R.id.visit_open).performClick();
+                });
+                assertNotNull(viewer.get());
+                assertEquals(value, viewer.get().getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
+                assertFalse(viewer.get().getBooleanExtra(ExplicitVisitActivity.WITH_TOR, true));
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor);
+        }
     }
 
     @Test public void homeRefusesWholeOversizedReplacement() {

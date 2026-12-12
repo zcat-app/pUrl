@@ -5,10 +5,8 @@ import android.graphics.Rect;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 
-import com.google.android.material.textfield.TextInputEditText;
-
 /** Keeps a submitted validation message visible while the editor settles its end caret. */
-public final class VisitLinkEditText extends TextInputEditText {
+public final class VisitLinkEditText extends UrlDraftEditText {
     private boolean feedbackHasPriority;
     private boolean bringingCaretIntoView;
 

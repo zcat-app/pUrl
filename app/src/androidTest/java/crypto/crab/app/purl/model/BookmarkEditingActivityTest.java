@@ -41,6 +41,7 @@ import crypto.crab.app.purl.ui.addressbook.AddressBookActivity;
 import crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity;
 import crypto.crab.app.purl.ui.web.ViewerTestReadiness;
 import crypto.crab.app.purl.ui.web.WebActivity;
+import crypto.crab.app.purl.utils.Appearance;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.TorUtils;
 import okhttp3.MediaType;
@@ -77,6 +78,110 @@ public class BookmarkEditingActivityTest {
             if (files != null) for (final var file : files) file.delete();
             directory.delete();
         }
+    }
+
+    @Test public void bothSkinsDistinguishInvalidLongLinkCommandsAndDispatchExactCorrection() {
+        final var original = SharedPreferencesUtils.getAppearance(context);
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var launched = new AtomicReference<Intent>();
+        final var monitor = viewerMonitor(launched);
+        final String exact = A + "x".repeat(6026 - A.length() - 3) + "é🌍";
+        seed(exact, "original");
+        instrumentation.addMonitor(monitor);
+        try {
+            for (final var skin : Appearance.Skin.values()) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, old -> original.select(skin)));
+                final boolean zorro = skin == Appearance.Skin.ZORRO;
+                launched.set(null);
+                try (final var editor = edit(exact)) {
+                    editor.onActivity(activity -> {
+                        assertEquals(skin, activity.presentation().skin());
+                        final EditText field = activity.findViewById(R.id.add_url);
+                        assertEquals(exact, field.getText().toString());
+                        assertTrue(field.isHorizontallyScrollable());
+                        LongUrlEntryTest.assertWrapping(field);
+                        field.setText(exact + " bad");
+                    });
+                    editor.recreate();
+                    awaitFocus(editor);
+                    editor.onActivity(activity -> {
+                        final var clipboard = activity.getSystemService(ClipboardManager.class);
+                        final var before = clipboard.getPrimaryClip();
+                        try {
+                            clipboard.setPrimaryClip(ClipData.newPlainText("fixture", "unchanged"));
+                            for (final String invalid : new String[]{exact + " bad", "invalid"}) {
+                                if (invalid.length() < 5000) set(activity, R.id.add_url, invalid);
+                                assertEquals(invalid, text(activity, R.id.add_url));
+                                assertFalse(activity.findViewById(R.id.add_save).isEnabled());
+                                assertError(activity, R.id.add_url_error, R.string.error_add_not_valid_url);
+                                assertError(activity, R.id.add_save_reason, zorro
+                                        ? R.string.editor_save_reason_zorro : R.string.editor_save_reason_clear);
+                                for (int id : new int[]{R.id.add_visit, R.id.add_clipboard}) {
+                                    final var command = activity.findViewById(id);
+                                    assertEquals(zorro, command.isEnabled());
+                                    if (zorro) {
+                                        assertTrue(command.isClickable());
+                                        assertTrue(command.performClick());
+                                        assertError(activity, R.id.add_url_error, R.string.error_add_not_valid_url);
+                                    }
+                                }
+                                assertNull(launched.get());
+                                assertEquals("unchanged", clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+                            }
+                            set(activity, R.id.add_url, exact);
+                            assertTrue(activity.findViewById(R.id.add_save).isEnabled());
+                            assertTrue(activity.findViewById(R.id.add_clipboard).isEnabled());
+                            assertTrue(activity.findViewById(R.id.add_visit).isEnabled());
+                            activity.findViewById(R.id.add_clipboard).performClick();
+                            assertEquals(exact, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+                            activity.findViewById(R.id.add_visit).performClick();
+                            assertNotNull(launched.get());
+                            assertEquals(exact, launched.get().getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
+                        } finally {
+                            if (before == null) clipboard.clearPrimaryClip();
+                            else clipboard.setPrimaryClip(before);
+                        }
+                    });
+                }
+                assertOriginal(exact, "original");
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor);
+            assertTrue(SharedPreferencesUtils.updateAppearance(context, old -> original));
+        }
+    }
+
+    @Test public void legacyPureDeletionAndWholeRefusalPreserveTheEditedKey() {
+        final String exact = LongUrlEntryTest.segmented(65540);
+        final String deleted = exact.substring(0, 30) + exact.substring(31);
+        seed(exact, "original");
+        try (final var editor = edit(exact)) {
+            editor.onActivity(activity -> {
+                final EditText field = activity.findViewById(R.id.add_url);
+                field.setSelection(30, 32);
+                field.getText().replace(30, 32, "xyz");
+                assertEquals(exact, field.getText().toString());
+                field.setText(LongUrlEntryTest.segmented(65537));
+                assertEquals(exact, field.getText().toString());
+                assertEquals(30, field.getSelectionStart());
+                assertEquals(32, field.getSelectionEnd());
+                field.getText().delete(30, 31);
+                assertEquals(deleted, field.getText().toString());
+                assertEquals(65539, field.length());
+                field.getText().insert(30, "x");
+                assertEquals(deleted, field.getText().toString());
+            });
+            editor.recreate();
+            editor.onActivity(activity -> {
+                assertEquals(deleted, text(activity, R.id.add_url));
+                set(activity, R.id.add_name, "edited");
+                activity.findViewById(R.id.add_save).performClick();
+            });
+        }
+        assertNull(UrlRecordDao.findByUrl(exact));
+        assertEquals("edited", UrlRecordDao.findByUrl(deleted).name);
+        assertNull(UrlRecordDao.findByUrl(exact.substring(0, 5000)));
+        assertNull(UrlRecordDao.findByUrl(LongUrlEntryTest.segmented(65537)));
     }
 
     @Test public void longOriginalSurvivesRefusalRecreationAndMetadataSave() {

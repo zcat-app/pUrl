@@ -80,16 +80,42 @@ public final class I2pVisitPresentation {
         crypto.crab.app.purl.ui.web.ViewerPresentation.arrangeStateBar(root);
     }
 
+    /** A late WebView resource lookup can see the system mode instead of the window's mode.
+     * Resolve once against an explicit configuration and retain only the I2P status colours. */
+    public record RouteColors(int neutral, int pending, int ready, int off) {
+        public static RouteColors resolve(android.content.Context context, boolean zorro, boolean dark) {
+            final var config = new android.content.res.Configuration();
+            config.uiMode = dark ? android.content.res.Configuration.UI_MODE_NIGHT_YES
+                    : android.content.res.Configuration.UI_MODE_NIGHT_NO;
+            final var palette = context.getApplicationContext().createConfigurationContext(config);
+            return new RouteColors(
+                    palette.getColor(zorro ? R.color.i2p_zorro_neutral : R.color.b_on_surface_variant),
+                    palette.getColor(zorro ? R.color.i2p_zorro_pending : R.color.i2p_visit_pending),
+                    palette.getColor(zorro ? R.color.i2p_zorro_ready : R.color.i2p_visit_ready),
+                    palette.getColor(zorro ? R.color.i2p_zorro_off : R.color.i2p_visit_off));
+        }
+
+        int forTone(Tone tone) {
+            return switch (tone) {
+                case NEUTRAL -> neutral;
+                case PENDING -> pending;
+                case READY -> ready;
+                case OFF -> off;
+            };
+        }
+    }
+
     private static void tone(View root, Tone tone) {
         if (!(root.findViewById(R.id.i2p_visit_stage) instanceof TextView view)) return;
-        if (view.getTag(R.id.i2p_visit_stage) == null) view.setTag(R.id.i2p_visit_stage, view.getTextColors());
-        final boolean zorro = root.findViewById(R.id.viewer_sep1) != null;
-        view.setTextColor(switch (tone) {
-            case NEUTRAL -> (android.content.res.ColorStateList) view.getTag(R.id.i2p_visit_stage);
-            case PENDING -> android.content.res.ColorStateList.valueOf(view.getContext().getColor(R.color.i2p_visit_pending));
-            case READY -> android.content.res.ColorStateList.valueOf(view.getContext().getColor(zorro ? R.color.e_kept_text : R.color.i2p_visit_ready));
-            case OFF -> android.content.res.ColorStateList.valueOf(view.getContext().getColor(zorro ? R.color.e_danger_text : R.color.i2p_visit_off));
-        });
+        var colors = (RouteColors) view.getTag(R.id.i2p_visit_stage);
+        if (colors == null) {
+            final boolean zorro = root.findViewById(R.id.viewer_sep1) != null;
+            // This original label is inflated with the panel, before any late status changes.
+            final boolean dark = androidx.core.graphics.ColorUtils.calculateLuminance(view.getCurrentTextColor()) > .5;
+            colors = RouteColors.resolve(view.getContext(), zorro, dark);
+            view.setTag(R.id.i2p_visit_stage, colors);
+        }
+        view.setTextColor(colors.forTone(tone));
     }
 
     /**

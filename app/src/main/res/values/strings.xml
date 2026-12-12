@@ -662,7 +662,7 @@
     <string name="i2p_visit_resource_refused">I2P stopped because a required resource or admission limit was reached. No request will be resent.</string>
     <string name="i2p_visit_timeout">Connection failed: the ten-minute startup ceiling was reached. Retirement must finish before another Start.</string>
     <string name="i2p_visit_session_limit">Session limit reached. The generation is retiring; no automatic restart or page replay follows.</string>
-    <string name="i2p_visit_stopped">The explicit stop or cancellation closed admission. The route status shows whether retirement is confirmed.</string>
+    <string name="i2p_visit_stopped">The visit ended. When Start is available, tap it to reconnect. Then tap Load to open the site.</string>
     <string name="i2p_visit_connection_failed">Connection failed. No page or form will be replayed; verify retirement before another Start.</string>
     <string name="i2p_visit_elapsed">Attempt: %1$d seconds elapsed; applicable limit: %2$d seconds remaining.</string>
     <string name="i2p_visit_still_connecting">I2P is still connecting. You can cancel at any time.</string>

@@ -658,7 +658,7 @@
     <string name="i2p_visit_resource_refused">I2P se detuvo al alcanzar un límite de recursos o admisión requerido. No se reenviará ninguna solicitud.</string>
     <string name="i2p_visit_timeout">Conexión fallida: se alcanzó el límite de inicio de diez minutos. La terminación debe finalizar antes de otro inicio.</string>
     <string name="i2p_visit_session_limit">Se alcanzó el límite de sesión. La generación está terminando; no habrá reinicio automático ni repetición de página.</string>
-    <string name="i2p_visit_stopped">La detención o cancelación explícita cerró la admisión. El estado de la ruta indica si la terminación está confirmada.</string>
+    <string name="i2p_visit_stopped">La visita ha terminado. Cuando esté disponible el botón Iniciar, tóquelo para volver a conectarse. Después, toque Cargar para abrir el sitio.</string>
     <string name="i2p_visit_connection_failed">Conexión fallida. No se repetirá ninguna página ni formulario; verifique la terminación antes de otro inicio.</string>
     <string name="i2p_visit_elapsed">Intento: %1$d segundos transcurridos; límite aplicable: quedan %2$d segundos.</string>
     <string name="i2p_visit_still_connecting">I2P sigue conectando. Puede cancelar en cualquier momento.</string>

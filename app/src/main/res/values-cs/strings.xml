@@ -662,7 +662,7 @@
     <string name="i2p_visit_resource_refused">I2P se zastavilo kvůli dosažení požadovaného limitu prostředků nebo přijetí. Žádný požadavek nebude znovu odeslán.</string>
     <string name="i2p_visit_timeout">Připojení selhalo: byl dosažen desetiminutový limit spuštění. Před dalším spuštěním musí být dokončeno ukončení.</string>
     <string name="i2p_visit_session_limit">Dosažen limit relace. Generace se ukončuje; nenásleduje automatické spuštění ani opakované načtení stránky.</string>
-    <string name="i2p_visit_stopped">Výslovné zastavení nebo zrušení uzavřelo přijetí. Stav trasy ukazuje, zda je ukončení potvrzeno.</string>
+    <string name="i2p_visit_stopped">Návštěva skončila. Až bude tlačítko Spustit dostupné, klepnutím na něj se znovu připojíte. Potom klepněte na Načíst a otevřete web.</string>
     <string name="i2p_visit_connection_failed">Připojení selhalo. Stránka ani formulář se neopakují; před dalším spuštěním ověřte ukončení.</string>
     <string name="i2p_visit_elapsed">Pokus: uplynulo %1$d sekund; do platného limitu zbývá %2$d sekund.</string>
     <string name="i2p_visit_still_connecting">I2P se stále připojuje. Připojování můžete kdykoli zrušit.</string>

@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="i2p_visit_off">#B3261E</color>
-    <color name="i2p_visit_pending">#A65E00</color>
-    <color name="i2p_visit_ready">#216E39</color>
+    <color name="i2p_visit_off">#8D1C14</color>
+    <color name="i2p_visit_pending">#633900</color>
+    <color name="i2p_visit_ready">#16502E</color>
+    <color name="i2p_zorro_off">#8A200C</color>
+    <color name="i2p_zorro_pending">#653800</color>
+    <color name="i2p_zorro_ready">#154D33</color>
+    <color name="i2p_zorro_neutral">#51443C</color>
 </resources>

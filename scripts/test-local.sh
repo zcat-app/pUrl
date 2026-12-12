@@ -1205,9 +1205,9 @@ elif [[ "$mode" == --live-delivery ]]; then
     live_class=crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest
     [[ "$live_tor_lifecycle" == false ]] || live_class+='#torLossBeforeAndAfterReceiptRetiresAndPreservesOriginalDecision'
     test_args+=("-Pandroid.testInstrumentationRunnerArguments.class=$live_class" "-Pandroid.testInstrumentationRunnerArguments.purlLiveNonce=$live_nonce")
-    # These two File limit methods have their own exact offline and peer runs.
-    live_limit_class=crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest
-    test_args+=("-Pandroid.testInstrumentationRunnerArguments.notClass=$live_limit_class#externalFileLimitAppliesToNextPreparationAndRejectsAnOpenSendReview,$live_limit_class#activeReceiveRetainsLimitAndNextReceiveUsesExternalChange")
+    # File-limit cases run separately. Setup checks are offline only.
+    live_excluded=crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest
+    test_args+=("-Pandroid.testInstrumentationRunnerArguments.notClass=$live_excluded#externalFileLimitAppliesToNextPreparationAndRejectsAnOpenSendReview,$live_excluded#activeReceiveRetainsLimitAndNextReceiveUsesExternalChange,$live_excluded#receiveCodeRefusalAndReplacementInvalidateReviewBeforeAdmission,$live_excluded#setupBlockersPreserveOriginalPairUntilFreshEntry")
     if [[ "$live_direct" == true ]]; then
         test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.ui.web.NativeTorLiveCase')
         if [[ "${PURL_LIVE_GENERAL_ONLY:-}" == 1 ]]; then

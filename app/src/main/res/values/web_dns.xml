@@ -1,4 +1,6 @@
 <resources>
+    <item type="id" name="web_dns_failure_message" />
+    <item type="id" name="web_dns_failure_action" />
     <item type="id" name="web_dns_open" />
     <item type="id" name="web_dns_scroll" />
     <item type="id" name="web_dns_privacy" />
@@ -13,7 +15,7 @@
     <string name="web_dns_title">Web DNS</string>
     <string name="web_dns_change">Change web DNS</string>
     <string name="web_dns_guidance">Choose who looks up site names for Direct and Nym visits. Tor and I2P handle their own addresses.</string>
-    <string name="web_dns_note">Your provider sees the names you look up. Page hints may still use Android DNS.</string>
+    <string name="web_dns_note">Your provider sees the names you look up. Page hints may still use Android DNS. This choice doesn’t change Android DNS.</string>
     <string name="web_dns_defaults">Use defaults</string>
     <string name="web_dns_default_info">Android for Direct visits. Quad9 Secure for Nym.</string>
     <string name="web_dns_quad_info">Blocks known threats. Doesn’t keep the source IP address.</string>
@@ -45,4 +47,6 @@
     <string name="web_dns_recovery">If a lookup fails, edit custom DNS or choose a preset for a new visit. The request won’t be repeated automatically.</string>
     <string name="web_dns_expanded">Expanded</string>
     <string name="web_dns_collapsed">Collapsed</string>
+    <string name="web_dns_ordinary">Web DNS for Direct and Nym</string>
+    <string name="web_dns_lookup_failed">A name lookup failed during this visit. Edit custom DNS or choose a preset for a new visit. The request won’t be repeated automatically.</string>
 </resources>

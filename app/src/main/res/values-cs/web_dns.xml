@@ -2,7 +2,7 @@
     <string name="web_dns_title">Webové DNS</string>
     <string name="web_dns_change">Změnit webové DNS</string>
     <string name="web_dns_guidance">Vyberte, kdo překládá názvy webů při přímých návštěvách a přes Nym. Tor a I2P si řeší adresy samy.</string>
-    <string name="web_dns_note">Poskytovatel vidí vyhledávané názvy. Pokyny stránky k předběžnému načtení mohou dál využívat DNS Androidu.</string>
+    <string name="web_dns_note">Poskytovatel vidí vyhledávané názvy. Pokyny stránky k předběžnému načtení mohou dál využívat DNS Androidu. Volba nemění DNS Androidu.</string>
     <string name="web_dns_defaults">Použít výchozí nastavení</string>
     <string name="web_dns_default_info">Android pro přímé návštěvy. Quad9 Secure pro Nym.</string>
     <string name="web_dns_quad_info">Blokuje známé hrozby. Neuchovává zdrojovou IP adresu.</string>
@@ -34,4 +34,6 @@
     <string name="web_dns_recovery">Pokud překlad názvu selže, upravte vlastní DNS nebo zvolte předvolbu pro novou návštěvu. Požadavek se automaticky nezopakuje.</string>
     <string name="web_dns_expanded">Rozbaleno</string>
     <string name="web_dns_collapsed">Sbaleno</string>
+    <string name="web_dns_ordinary">Webové DNS pro přímé připojení a Nym</string>
+    <string name="web_dns_lookup_failed">Během návštěvy se nepodařilo přeložit název. Upravte vlastní DNS nebo zvolte předvolbu pro novou návštěvu. Požadavek se automaticky nezopakuje.</string>
 </resources>

@@ -25,6 +25,23 @@ import okhttp3.OkHttpClient;
 final class DirectDnsVisit {
     private final WebDnsPreferences.Direct snapshot;
     private final ConnectivityManager network;
+    // The visit can outlive configuration changes. Only the current viewer may receive this bit.
+    private volatile java.lang.ref.WeakReference<WebActivity> observer = new java.lang.ref.WeakReference<>(null);
+    private final java.util.concurrent.atomic.AtomicBoolean failed = new java.util.concurrent.atomic.AtomicBoolean();
+
+    void observe(WebActivity owner) {
+        observer = new java.lang.ref.WeakReference<>(owner);
+        if (failed.get()) owner.showLookupFailure();
+    }
+
+    private void lookupFailed() {
+        if (!failed.compareAndSet(false, true)) return;
+        var target = observer;
+        var owner = target.get();
+        if (owner != null) owner.runOnUiThread(() -> {
+            if (observer == target && !owner.isDestroyed() && !owner.isFinishing()) owner.showLookupFailure();
+        });
+    }
 
     DirectDnsVisit(Context context, WebDnsPreferences.Direct snapshot) {
         this.snapshot = snapshot;
@@ -44,10 +61,16 @@ final class DirectDnsVisit {
             var direct = NativeRouteConnector.direct();
             return new NativeRouteBroker(false, current, (host, port, owner) -> {
                 requireDirect(host, port);
-                return direct.connect(host, port, owner);
+                try {
+                    return direct.connect(host, port, owner);
+                } catch (UnknownHostException failure) {
+                    if (owner.isCurrent()) lookupFailed();
+                    throw failure;
+                }
             }, closed);
         }
-        var connector = NativeRouteConnector.directManaged(snapshot.bootstrap(), snapshot.resolver(),
+        var resolver = NativeRouteConnector.observeLookups(snapshot.resolver(), current, this::lookupFailed);
+        var connector = NativeRouteConnector.directManaged(snapshot.bootstrap(), resolver,
                 this::numericSocket, 30_000);
         return NativeRouteBroker.directManaged(current, (host, port, owner) -> {
             requireDirect(host, port);
@@ -98,7 +121,17 @@ final class DirectDnsVisit {
 
     OkHttpClient client(NativeFormProxyCoordinator.RouteLease lease) throws IOException {
         if (!lease.isCurrent() || !identity().equals(lease.identity())) throw new IOException("Direct lease retired");
-        if (original()) return TorUtils.getHttpClient(false).newBuilder().connectionPool(new ConnectionPool()).build();
+        if (original()) {
+            var client = TorUtils.getHttpClient(false);
+            return client.newBuilder().connectionPool(new ConnectionPool()).dns(name -> {
+                try {
+                    return client.dns().lookup(name);
+                } catch (UnknownHostException failure) {
+                    if (lease.isCurrent()) lookupFailed();
+                    throw failure;
+                }
+            }).build();
+        }
         return managedClient(lease.endpoint(), lease::isCurrent);
     }
 

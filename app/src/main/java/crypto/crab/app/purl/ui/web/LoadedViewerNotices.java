@@ -26,7 +26,7 @@ final class LoadedViewerNotices {
     private final ViewerWarningRow warnings;
     private final Notice dns, script, forms, cookies, inspectionFailure;
     private final TextView i2pWarning;
-    private Notice i2pLimit, i2pForms;
+    private Notice i2pLimit, i2pForms, lookupFailure;
     private CharSequence currentI2pLimit = "";
 
     LoadedViewerNotices(View root, ViewerRoute route, Consumer<View> openI2pPrivacy) {
@@ -55,11 +55,47 @@ final class LoadedViewerNotices {
         i2pWarning = route == ViewerRoute.I2P ? i2pWarning(root.getContext(), zorro, openI2pPrivacy) : null;
     }
 
+    void showLookupFailure(TextView action) {
+        if (lookupFailure == null) {
+            var context = root.getContext();
+            var card = new LinearLayout(context);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(12), dp(12), dp(12), dp(12));
+            card.setBackgroundResource(zorro ? R.drawable.e_bg_bubble_banner_limit : R.drawable.b_bg_round12);
+            if (!zorro) card.setBackgroundTintList(context.getColorStateList(R.color.b_warn_container));
+            var text = new TextView(context);
+            text.setId(R.id.web_dns_failure_message);
+            text.setTextSize(16);
+            text.setTextColor(context.getColor(zorro ? R.color.e_on_bubble : R.color.b_on_warn_container));
+            text.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            text.setPadding(0, 0, 0, dp(8));
+            text.setText(R.string.web_dns_lookup_failed);
+            action.setId(R.id.web_dns_failure_action);
+            card.addView(text, MATCH_PARENT, WRAP_CONTENT);
+            card.addView(action, MATCH_PARENT, WRAP_CONTENT);
+            ((ViewGroup) scroller.getChildAt(0)).addView(card, 0, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+            lookupFailure = new Notice(card, R.id.web_dns_failure_message, R.string.web_dns_title, true,
+                    R.id.web_dns_failure_action);
+        } else {
+            lookupFailure.view.setVisibility(View.VISIBLE);
+        }
+        lookupFailure.place(isCollapsed(), 0);
+        if (isCollapsed()) warnings.showFirst();
+    }
+
+    void clearLookupFailure() {
+        if (lookupFailure == null) return;
+        lookupFailure.place(false);
+        ((ViewGroup) lookupFailure.view.getParent()).removeView(lookupFailure.view);
+        lookupFailure = null;
+    }
+
     void update(boolean collapsed, boolean scriptDisclosure, boolean formsDisclosure) {
         if (collapsed != isCollapsed()) warnings.showFirst();
         if (torLead != null) torLead.setFixedPreview(collapsed);
         if (i2pWarning != null) updateI2pNotices(collapsed);
         dns.place(collapsed);
+        if (lookupFailure != null) lookupFailure.place(collapsed, 0);
         script.place(collapsed && scriptDisclosure);
         forms.place(collapsed && formsDisclosure);
         cookies.place(collapsed);

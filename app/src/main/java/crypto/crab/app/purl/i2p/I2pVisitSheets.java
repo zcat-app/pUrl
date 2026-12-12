@@ -362,6 +362,7 @@ final class I2pVisitSheets {
             }
             case PRIVACY -> {
                 message(body, R.string.i2p_visit_privacy_limits, true).setId(R.id.i2p_connection_privacy_full);
+                body.addView(crypto.crab.app.purl.ui.WebDnsPicker.ordinaryVisitsAction(host), block());
                 addScriptNotice();
             }
             case SCRIPTS -> scriptChoices();

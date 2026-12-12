@@ -374,6 +374,11 @@ public final class NymVisitActivity extends WebActivity {
         try {
             controller = NymVisitController.startConfirmed(this, destination, nymInitialLink(destination),
                     pending.confirmed(), gateway, this::changed);
+            var started = controller;
+            clearLookupFailure();
+            started.onLookupFailure(() -> {
+                if (foreground && controller == started && !isDestroyed() && !isFinishing()) showLookupFailure();
+            });
             confirmedDestination = destination;
             displayingInitialOpen = open;
             if (open) {
@@ -434,6 +439,7 @@ public final class NymVisitActivity extends WebActivity {
             switch (controller.state()) {
                 case WORKER_READY -> { if (foreground) prepareNymRenderer(); }
                 case STOPPING, STOPPED, RETIREMENT_UNPROVED -> {
+                    clearLookupFailure();
                     initialOpen = null;
                     arming = false;
                     retireNymRenderer();

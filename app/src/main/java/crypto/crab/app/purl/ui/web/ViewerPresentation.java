@@ -3713,6 +3713,8 @@ public final class ViewerPresentation {
         final LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
         noteParams.topMargin = Math.round(10 * density);
         box.addView(note, noteParams);
+        if (context instanceof crypto.crab.app.purl.ui.AppearanceActivity owner)
+            box.addView(crypto.crab.app.purl.ui.WebDnsPicker.ordinaryVisitsAction(owner), -1, -2);
         if (split) {
             // B's banner: the warning's first sentence with the warning glyph; consentBody pins it above the actions
             final LinearLayout banner = new LinearLayout(context);

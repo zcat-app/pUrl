@@ -2,7 +2,7 @@
     <string name="web_dns_title">DNS web</string>
     <string name="web_dns_change">Cambiar DNS web</string>
     <string name="web_dns_guidance">Elige quién resuelve los nombres de sitios en visitas directas y por Nym. Tor e I2P gestionan sus propias direcciones.</string>
-    <string name="web_dns_note">El proveedor ve los nombres que consultas. Las sugerencias de precarga de la página pueden seguir usando el DNS de Android.</string>
+    <string name="web_dns_note">El proveedor ve los nombres que consultas. Las sugerencias de precarga pueden seguir usando el DNS de Android. Esta elección no cambia el DNS de Android.</string>
     <string name="web_dns_defaults">Usar valores predeterminados</string>
     <string name="web_dns_default_info">Android en visitas directas. Quad9 Secure con Nym.</string>
     <string name="web_dns_quad_info">Bloquea amenazas conocidas. No conserva la IP de origen.</string>
@@ -34,4 +34,6 @@
     <string name="web_dns_recovery">Si falla una consulta, edita el DNS personalizado o elige una opción predefinida para otra visita. La solicitud no se repetirá automáticamente.</string>
     <string name="web_dns_expanded">Desplegado</string>
     <string name="web_dns_collapsed">Contraído</string>
+    <string name="web_dns_ordinary">DNS web para conexión directa y Nym</string>
+    <string name="web_dns_lookup_failed">Falló una consulta DNS durante esta visita. Edita el DNS personalizado o elige una opción predefinida para otra visita. La solicitud no se repetirá automáticamente.</string>
 </resources>

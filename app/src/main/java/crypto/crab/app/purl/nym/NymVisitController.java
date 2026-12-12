@@ -66,6 +66,12 @@ public final class NymVisitController implements ServiceConnection {
     private NativeFormProxyCoordinator.PrivateCohort cohort;
     private NativeFormProxyCoordinator.Observation availability;
     private Runnable observer;
+    private Runnable lookupFailure;
+
+    void onLookupFailure(Runnable action) {
+        requireMain();
+        lookupFailure = action;
+    }
     private Object claimedRenderer;
     private volatile RendererRoute route;
     private static final long START_TIMEOUT_MS = 100_000, LOAD_TIMEOUT_MS = 10_000;
@@ -282,6 +288,15 @@ public final class NymVisitController implements ServiceConnection {
             return true;
         }
         if (binderDead || !admission.startCurrent()) return true;
+        if (reply.what == NymWorkerService.LOOKUP_FAILED) {
+            // A one-way presentation signal. It cannot grant, repeat or retire a Load.
+            if (route != null && route.permitsRequests() && lookupFailure != null) {
+                var notify = lookupFailure;
+                lookupFailure = null;
+                notify.run();
+            }
+            return true;
+        }
         if (reply.what == NymWorkerService.LOAD_ARMED) {
             completeLoad();
             return true;
@@ -530,6 +545,7 @@ public final class NymVisitController implements ServiceConnection {
     public void detachObserver() {
         requireMain();
         observer = () -> { };
+        lookupFailure = null;
     }
 
     private void rememberFailure(Failure cause) {

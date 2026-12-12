@@ -22,12 +22,15 @@ import crypto.crab.app.purl.R;
 /** Presentation of the Direct and Tor observations in the existing Details sheet. */
 final class DirectTorNetworkDetails {
     private final Context context;
+    private final WebActivity activity;
+    private final LinearLayout directDns;
     private final boolean zorro;
     private final TextView route, vpn, warning, scripts, bodyInspection, formsLimitations, pageStatus;
     private final View warningCard, inspectionCard;
     private final LinearLayout routeChecks;
 
     DirectTorNetworkDetails(WebActivity activity, View root, boolean zorro) {
+        this.activity = activity;
         context = root.getContext();
         this.zorro = zorro;
         final LinearLayout panel = root.findViewById(R.id.viewer_network_details);
@@ -45,13 +48,15 @@ final class DirectTorNetworkDetails {
         route = fact(connection.summary(), R.string.nym_viewer_route_label);
         vpn = fact(connection.summary(), R.string.nym_viewer_vpn_label);
         add(connection.body(), routeDescription);
+        directDns = column();
         if (activity.viewerRoute() == WebActivity.ViewerRoute.DIRECT) {
+            add(connection.body(), directDns);
             var active = body();
             active.setText(activity.directDnsDescription());
-            add(connection.body(), active);
-            add(connection.body(), R.string.web_dns_note);
-            add(connection.body(), R.string.web_dns_recovery);
-            add(connection.body(), activity.webDnsAction());
+            add(directDns, active);
+            add(directDns, R.string.web_dns_note);
+            add(directDns, R.string.web_dns_recovery);
+            add(directDns, activity.webDnsAction());
         }
         add(connection.body(), vpnDetails);
         add(connection.body(), R.string.viewer_vpn_scope);
@@ -93,6 +98,8 @@ final class DirectTorNetworkDetails {
     }
 
     void showConnection(CharSequence routeLabel, VpnObservation.Result observation) {
+        // A pending onion confirmation can convert this same viewer to Tor.
+        ViewerPresentation.setVisible(directDns, activity.viewerRoute() == WebActivity.ViewerRoute.DIRECT);
         final String text = routeLabel.toString();
         final int lineEnd = text.indexOf('\n');
         changed(route, ViewerPresentation.plain(lineEnd < 0 ? text : text.substring(0, lineEnd)));
@@ -193,7 +200,7 @@ final class DirectTorNetworkDetails {
         warning.setTextColor(ink);
         var detail = column();
         detail.addView(warning, spacing(0, 0));
-        if (activity.viewerRoute() == WebActivity.ViewerRoute.TOR) add(detail, activity.webDnsAction());
+        add(detail, crypto.crab.app.purl.ui.WebDnsPicker.ordinaryVisitsAction(activity));
         box.addView(detail, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         panel.addView(box, spacing(0, 10));
         return box;

@@ -76,13 +76,16 @@ final class InspectorWorkspace {
         return root.getTag(R.id.ux_viewer_workspace) instanceof InspectorWorkspace workspace ? workspace : null;
     }
 
-    static InspectorWorkspace install(View root, boolean i2p) {
-        final var workspace = new InspectorWorkspace(root, i2p);
+    private final WebActivity owner;
+
+    static InspectorWorkspace install(WebActivity owner, View root, boolean i2p) {
+        final var workspace = new InspectorWorkspace(owner, root, i2p);
         root.setTag(R.id.ux_viewer_workspace, workspace);
         return workspace;
     }
 
-    private InspectorWorkspace(View root, boolean i2p) {
+    private InspectorWorkspace(WebActivity owner, View root, boolean i2p) {
+        this.owner = owner;
         this.root = root;
         this.i2p = i2p;
         context = root.getContext();
@@ -830,7 +833,13 @@ final class InspectorWorkspace {
         ScrollView scroll = new ScrollView(context);
         TextView message = label(android.R.id.message,14,R.attr.purlText,false);
         message.setText(text); message.setTextIsSelectable(true);
-        scroll.addView(message); body.addView(scroll,new LinearLayout.LayoutParams(MATCH_PARENT,0,1));
+        if (opener == warning) {
+            var content = column();
+            content.addView(message, full());
+            content.addView(crypto.crab.app.purl.ui.WebDnsPicker.ordinaryVisitsAction(owner), full());
+            scroll.addView(content);
+        } else scroll.addView(message);
+        body.addView(scroll,new LinearLayout.LayoutParams(MATCH_PARENT,0,1));
         closeFooter(body,dialog);
         dialog.setContentView(body);
         final var opened = new Disclosure(dialog, title, (TextView) body.getChildAt(0), message);
@@ -846,9 +855,11 @@ final class InspectorWorkspace {
 
     private int disclosureHeight(Disclosure current, int width) {
         final int textWidth = View.MeasureSpec.makeMeasureSpec(width - dp(32), View.MeasureSpec.EXACTLY);
-        current.message().measure(textWidth, View.MeasureSpec.UNSPECIFIED);
+        View content = current.title() == R.string.debugger_warning
+                ? (View) current.message().getParent() : current.message();
+        content.measure(textWidth, View.MeasureSpec.UNSPECIFIED);
         current.heading().measure(textWidth, View.MeasureSpec.UNSPECIFIED);
-        return fitDialogHeight(current.message().getMeasuredHeight() + current.heading().getMeasuredHeight() + dp(112));
+        return fitDialogHeight(content.getMeasuredHeight() + current.heading().getMeasuredHeight() + dp(112));
     }
 
     LinearLayout dialogColumn(int title) {

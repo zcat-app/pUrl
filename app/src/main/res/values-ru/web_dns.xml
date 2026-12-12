@@ -2,7 +2,7 @@
     <string name="web_dns_title">DNS для веб-сайтов</string>
     <string name="web_dns_change">Изменить DNS для сайтов</string>
     <string name="web_dns_guidance">Выберите, кто будет искать адреса сайтов при прямом подключении и через Nym. Tor и I2P обрабатывают адреса самостоятельно.</string>
-    <string name="web_dns_note">Провайдер видит запрашиваемые имена. Подсказки страницы для предзагрузки по-прежнему могут использовать DNS Android.</string>
+    <string name="web_dns_note">Провайдер видит запрашиваемые имена. Подсказки страницы для предзагрузки по-прежнему могут использовать DNS Android. Этот выбор не меняет DNS Android.</string>
     <string name="web_dns_defaults">По умолчанию</string>
     <string name="web_dns_default_info">Android при прямом подключении. Quad9 Secure для Nym.</string>
     <string name="web_dns_quad_info">Блокирует известные угрозы. Не хранит исходный IP-адрес.</string>
@@ -34,4 +34,6 @@
     <string name="web_dns_recovery">Если адрес не найден, измените свой DNS или выберите готовый вариант для нового посещения. Запрос не повторится автоматически.</string>
     <string name="web_dns_expanded">Развёрнуто</string>
     <string name="web_dns_collapsed">Свёрнуто</string>
+    <string name="web_dns_ordinary">DNS для прямого подключения и Nym</string>
+    <string name="web_dns_lookup_failed">При этом посещении не удалось определить адрес по имени. Измените свой DNS или выберите готовый вариант для нового посещения. Запрос не повторится автоматически.</string>
 </resources>

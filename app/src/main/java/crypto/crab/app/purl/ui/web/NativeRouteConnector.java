@@ -13,6 +13,7 @@ import java.net.SocketAddress;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.net.SocketFactory;
@@ -45,6 +46,21 @@ public final class NativeRouteConnector {
         /** Authenticate the configured resolver over these sockets and check every DNS reply. */
         ResolvedAddresses resolve(String canonicalHost, ResolverSocket resolverSocket,
                                   long deadlineNanos) throws IOException;
+    }
+
+    /** Reports the lookup phase only. Never copy a name, URL or exception into a UI event. */
+    public static NymResolver observeLookups(NymResolver resolver, BooleanSupplier current, Runnable failed) {
+        return (name, socket, deadline) -> {
+            try {
+                var result = resolver.resolve(name, socket, deadline);
+                if (result == null || !name.equals(result.canonicalHost))
+                    throw new ProtocolException("DNS name mismatch");
+                return result;
+            } catch (IOException | RuntimeException error) {
+                if (current.getAsBoolean()) failed.run();
+                throw error;
+            }
+        };
     }
 
     /** The resolver can only open an owned socket to its numeric bootstrap through the SDK. */

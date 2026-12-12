@@ -253,4 +253,25 @@ public class NativeRouteConnectorTest {
             if (failure.get() != null) throw new AssertionError("Fixture exchange failed", failure.get());
         }
     }
+
+    @Test public void lookupFailureSignalPreservesTheOriginalRefusalAndRequiresACurrentVisit() throws Exception {
+        var current = new AtomicBoolean(true);
+        var notices = new java.util.concurrent.atomic.AtomicInteger();
+        var refusal = new IOException("Synthetic lookup failure");
+        var observed = NativeRouteConnector.observeLookups((name, socket, deadline) -> { throw refusal; },
+                current::get, notices::incrementAndGet);
+        assertSame(refusal, assertThrows(IOException.class, () -> observed.resolve("fixture.org", null, 1)));
+        assertEquals(1, notices.get());
+        current.set(false);
+        assertSame(refusal, assertThrows(IOException.class, () -> observed.resolve("fixture.org", null, 1)));
+        assertEquals(1, notices.get());
+        current.set(true);
+        var answer = new NativeRouteConnector.ResolvedAddresses("fixture.org", List.of(new byte[]{8,8,4,4}), 1);
+        var other = NativeRouteConnector.observeLookups((name, socket, deadline) -> answer,
+                current::get, notices::incrementAndGet);
+        assertSame(answer, other.resolve("fixture.org", null, 1));
+        assertEquals(1, notices.get());
+        assertThrows(IOException.class, () -> other.resolve("other.org", null, 1));
+        assertEquals(2, notices.get());
+    }
 }

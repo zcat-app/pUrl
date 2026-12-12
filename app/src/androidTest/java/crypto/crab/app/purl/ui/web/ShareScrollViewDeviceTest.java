@@ -242,4 +242,32 @@ public final class ShareScrollViewDeviceTest {
         view.setLayoutParams(new LinearLayout.LayoutParams(-1, height));
         return view;
     }
+
+    @Test public void lookupFailureKeepsOneCorrectionActionAndRetiresWithItsVisit() {
+        var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        try (var scenario = ActivityScenario.<VisitActivity>launch(new Intent(context, VisitActivity.class))) {
+            scenario.onActivity(activity -> {
+                View root = activity.getLayoutInflater().inflate(
+                        AppearanceActivity.skinLayout(activity, R.layout.webview_activity), null);
+                activity.setContentView(root);
+                var notices = new LoadedViewerNotices(root, WebActivity.ViewerRoute.DIRECT, view -> {});
+                var actions = new java.util.concurrent.atomic.AtomicInteger();
+                var action = new TextView(activity);
+                action.setText(R.string.web_dns_change);
+                action.setOnClickListener(v -> actions.incrementAndGet());
+                notices.showLookupFailure(action);
+                notices.update(true, false, false);
+                assertEquals(0, actions.get());
+                assertEquals(action, root.findViewById(R.id.web_dns_failure_action));
+                notices.update(false, false, false);
+                assertEquals(0, actions.get());
+                root.findViewById(R.id.web_dns_failure_action).performClick();
+                assertEquals(1, actions.get());
+                notices.update(true, false, false);
+                notices.clearLookupFailure();
+                assertTrue(root.findViewById(R.id.web_dns_failure_action) == null);
+                assertTrue(root.findViewById(R.id.web_dns_failure_message) == null);
+            });
+        }
+    }
 }

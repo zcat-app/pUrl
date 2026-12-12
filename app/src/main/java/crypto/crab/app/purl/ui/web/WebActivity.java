@@ -476,6 +476,15 @@ public class WebActivity extends WebViewExportActivity {
     private static final String STATE_DIRECT_ORIGINAL = "viewer.originalDirectDns";
     private DirectDnsVisit directVisit;
 
+    protected final void showLookupFailure() {
+        if (loadedNotices == null || isImport || isTorEnabled || isI2pViewer()) return;
+        loadedNotices.showLookupFailure(webDnsAction());
+    }
+
+    protected final void clearLookupFailure() {
+        if (loadedNotices != null) loadedNotices.clearLookupFailure();
+    }
+
     String directDnsDescription() {
         if (directVisit == null || !directVisit.original() && directVisit.resolverHost() == null)
             return getString(R.string.web_dns_broken);
@@ -492,8 +501,7 @@ public class WebActivity extends WebViewExportActivity {
                     this::directDnsDescription, this::onWebDnsSaved);
             case NYM -> WebDnsPicker.action(this, WebDnsEditor.Scope.NYM,
                     this::activeNymDns, this::onWebDnsSaved);
-            case TOR, I2P -> WebDnsPicker.action(this, WebDnsEditor.Scope.SETTINGS,
-                    () -> null, this::onWebDnsSaved);
+            case TOR, I2P -> WebDnsPicker.ordinaryVisitsAction(this);
         };
     }
 
@@ -801,7 +809,7 @@ public class WebActivity extends WebViewExportActivity {
         final Intent i = getIntent();
         final String requestedUrl = i == null ? null : i.getStringExtra(URL_TO_LOAD_IN_WEBVIEW);
         if (!isNymViewer() && requestedUrl != null) {
-            compactDebugger = InspectorWorkspace.install(findViewById(R.id.main), isI2pViewer());
+            compactDebugger = InspectorWorkspace.install(this, findViewById(R.id.main), isI2pViewer());
             compactDebugger.log.bindConsole(consoleLogItems);
         }
         setAdvancedLayout();
@@ -874,6 +882,7 @@ public class WebActivity extends WebViewExportActivity {
             if (!isNymViewer()) installPrivateStatusStrip();
             final View root = findViewById(R.id.main);
             loadedNotices = new LoadedViewerNotices(root, viewerRoute(), this::onI2pPrivacyDetailsRequested);
+            if (directVisit != null) directVisit.observe(this);
             if (!isNymViewer() && !isI2pViewer()) {
                 networkDetails = new DirectTorNetworkDetails(this, root, isZorro(this));
             }
@@ -1868,9 +1877,6 @@ public class WebActivity extends WebViewExportActivity {
                 : state == ViewerPageState.Outcome.LOADED ? R.string.viewer_page_loaded : R.string.viewer_page_failed);
         if (state == ViewerPageState.Outcome.FAILED) {
             if (displayedPage.failureMessage() != 0) text += "\n" + getString(displayedPage.failureMessage());
-            if ((isNymViewer() || viewerRoute() == ViewerRoute.DIRECT)
-                    && displayedPage.failureMessage() == R.string.web_request_error)
-                text += "\n" + getString(R.string.web_dns_recovery);
             if (displayedPage.httpStatus() != 0) text += "\n" + getString(R.string.viewer_page_http_error, displayedPage.httpStatus());
         }
         if (state == ViewerPageState.Outcome.NOT_LOADED && displayedPage.cancelled())

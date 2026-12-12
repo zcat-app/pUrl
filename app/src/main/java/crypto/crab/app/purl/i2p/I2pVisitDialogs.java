@@ -43,6 +43,8 @@ final class I2pVisitDialogs {
         choice.info(card, R.drawable.b_ic_wifi, R.string.start_unmetered,
                 host.getText(R.string.start_data)).setId(R.id.i2p_visit_dialog_notice);
         choice.info(card, R.drawable.b_ic_shield, R.string.start_android, host.getText(R.string.start_i2p_dns));
+        if (host instanceof AppearanceActivity owner)
+            card.addView(crypto.crab.app.purl.ui.WebDnsPicker.ordinaryVisitsAction(owner), -1, -2);
         choice.i2pDetails(offer);
         return new Start(choice.dialog(R.string.i2p_visit_start_confirm), choice, confirmed);
     }

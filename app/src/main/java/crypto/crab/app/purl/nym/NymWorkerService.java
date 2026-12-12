@@ -32,6 +32,8 @@ public final class NymWorkerService extends Service {
     public static final String PROCESS_SUFFIX = ":nym_worker";
 
     static final int START = 1, STOP = 2, READY = 3, UNAVAILABLE = 4, ARM_LOAD = 5, LOAD_ARMED = 6, ENTRY_UNAVAILABLE = 7;
+    static final int LOOKUP_FAILED = 8;
+    private final java.util.concurrent.atomic.AtomicBoolean lookupReported = new java.util.concurrent.atomic.AtomicBoolean();
     static final String GENERATION = "generation", NETWORK = "network", PROFILE = "profile";
     static final String ENTRY_GATEWAY = "entryGateway";
     static final String BROKER_PORT = "brokerPort", EPOCH = "epoch";
@@ -187,7 +189,9 @@ public final class NymWorkerService extends Service {
                     ? NativeRouteBroker.nym(this::listenerCurrent, this::destinationCurrent,
                             NativeRouteConnector.nym(sdkEndpoint), NymWorkerService::retireNow)
                     : NativeRouteBroker.nymManaged(this::listenerCurrent, this::destinationCurrent, sdkEndpoint,
-                            confirmed.bootstrap(), new NymDohResolver(confirmed.endpoint()), NymWorkerService::retireNow);
+                            confirmed.bootstrap(), NativeRouteConnector.observeLookups(
+                                    new NymDohResolver(confirmed.endpoint()), this::destinationCurrent,
+                                    this::lookupFailed), NymWorkerService::retireNow);
             if (!phase.compareAndSet(Phase.STARTING, Phase.READY)) return;
             if (!transportCurrent()) retireNow();
             else reply(READY, broker.port());
@@ -221,6 +225,12 @@ public final class NymWorkerService extends Service {
                 && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
                 && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
                 && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED);
+    }
+
+    private void lookupFailed() {
+        if (lookupReported.compareAndSet(false, true)) handler.post(() -> {
+            if (destinationCurrent()) reply(LOOKUP_FAILED, 0);
+        });
     }
 
     private void reply(int event, int brokerPort) {

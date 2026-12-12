@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_entry_send">Отправить файл</string>
+    <string name="live_entry_receive">Получить файл</string>
+    <string name="live_wait_peer">Ожидание получателя</string>
+    <string name="live_stay_active">Оба участника должны держать приложение открытым. pURL не повторит попытку автоматически.</string>
+    <string name="live_share_privately">Передайте код лично</string>
+    <string name="live_one_use">Код действует только для одной попытки.</string>
+    <string name="live_offer_choice">При отказе pURL попытается уведомить отправителя. Отмена сразу прерывает сеанс. В обоих случаях файл не принимается.</string>
+    <string name="live_cancelling">Отмена передачи</string>
+    <string name="live_closing">Завершение сеанса</string>
+    <string name="live_wait_offer">Ожидание предложения</string>
+    <string name="live_receiving">Получение файла</string>
+    <string name="live_sending">Отправка файла</string>
+    <string name="live_preparing_send">Подготовка к отправке</string>
+    <string name="live_cancel_risk">Оставайтесь в приложении. Отмена не вернёт уже отправленные данные.</string>
+    <string name="live_expires_clock">До истечения срока: %1$s</string>
+    <string name="live_how_receive">Способ получения</string>
+    <string name="live_mode_preview">Предпросмотр поддерживаемых записей и сохранённых страниц · до %1$d МиБ</string>
+    <string name="live_mode_file">Только файл · до %1$d МиБ. Без предпросмотра и сохранения в библиотеку.</string>
+    <string name="live_review_security">Android проверяет TLS-сертификат почтового ящика. Wormhole шифрует файл от отправителя до получателя. У ретранслятора файлов нет внешнего TLS и сертификата.</string>
+    <string name="live_direct_visibility">При прямом подключении операторы видят ваш IP-адрес, время и объём передачи, а также момент встречи устройств на сервере.</string>
+</resources>

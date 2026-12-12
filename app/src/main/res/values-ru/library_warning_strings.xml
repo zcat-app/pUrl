@@ -7,7 +7,7 @@
     <string name="library_warning_dismiss">Скрыть</string>
     <string name="library_warning_lost_title">Предыдущий черновик потерян</string>
     <string name="library_warning_storage_title">Проверьте состояние хранилища</string>
-    <string name="live_review_send">Проверить отправку</string>
+    <string name="live_review_send">Проверить передачу</string>
     <string name="live_review_send_zorro">Создать код и отправить?</string>
     <string name="live_create_reviewed_code">Создать код</string>
     <string name="live_review_connection">Проверить подключение</string>
@@ -47,7 +47,7 @@
     <string name="live_setup_receive_entry">Получение сейчас запускается из списка библиотеки.</string>
     <string name="live_setup_need_consent">Перед проверкой подтвердите, что передадите код лично.</string>
     <string name="live_setup_cue_consent">Установите флажок, если передадите код приватно.</string>
-    <string name="live_setup_cue_review">Нажмите «Проверить отправку».</string>
+    <string name="live_setup_cue_review">Нажмите «Проверить передачу».</string>
     <string name="live_received_opaque_title">Непрозрачный файл</string>
     <string name="live_received_opaque_body">Недоступны просмотр, распаковка, установка и сохранение в библиотеке.</string>
     <string name="live_received_save_title">Сохранить копию?</string>

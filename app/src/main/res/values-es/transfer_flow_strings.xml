@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_entry_send">Enviar un archivo</string>
+    <string name="live_entry_receive">Recibir un archivo</string>
+    <string name="live_wait_peer">Esperando a la otra persona</string>
+    <string name="live_stay_active">Ambos deben mantener la aplicación abierta. pURL no volverá a intentarlo automáticamente.</string>
+    <string name="live_share_privately">Comparte este código en privado</string>
+    <string name="live_one_use">El código sirve para un solo intento.</string>
+    <string name="live_offer_choice">Rechazar intenta avisar al remitente. Cancelar detiene la sesión de inmediato. Ninguna opción acepta el archivo.</string>
+    <string name="live_cancelling">Cancelando transferencia</string>
+    <string name="live_closing">Cerrando sesión</string>
+    <string name="live_wait_offer">Esperando una oferta</string>
+    <string name="live_receiving">Recibiendo</string>
+    <string name="live_sending">Enviando</string>
+    <string name="live_preparing_send">Preparando el envío</string>
+    <string name="live_cancel_risk">Sigue en la aplicación. Cancelar no retira los datos ya enviados.</string>
+    <string name="live_expires_clock">Caduca en %1$s</string>
+    <string name="live_how_receive">Cómo recibir</string>
+    <string name="live_mode_preview">Vista previa de publicaciones y páginas guardadas compatibles · límite de %1$d MiB</string>
+    <string name="live_mode_file">Solo archivo · límite de %1$d MiB. Sin vista previa ni copia en la biblioteca.</string>
+    <string name="live_review_security">Android verifica el certificado TLS del buzón. Wormhole cifra el archivo de extremo a extremo. El servidor de archivos no tiene TLS externo ni certificado propio.</string>
+    <string name="live_direct_visibility">Con la ruta directa, los operadores pueden ver tu dirección IP, los horarios, el volumen de tráfico y cuándo coinciden los dispositivos en el servidor.</string>
+</resources>

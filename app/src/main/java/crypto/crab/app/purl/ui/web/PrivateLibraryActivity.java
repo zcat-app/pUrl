@@ -393,14 +393,9 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             case OPAQUE->name=session.localFile()?R.string.live_local_file_ready:R.string.library_title_received;
             case LIVE->{
                 if(transferSettingsOpen())name=R.string.live_transfer_settings;
-                else if(zorro && !offerCurrent() && !(session.liveReceive && !session.liveDone && !session.liveRunning)){
-                    name=R.string.live_title;
-                    final float scale=getResources().getConfiguration().fontScale;
-                    sub=getString(codeReady && scale>=1.3f?R.string.live_protocol_name:R.string.live_subtitle);
-                }else {
-                    name=session.liveReceive?R.string.live_receive:R.string.live_send;
-                    if(zorro && session.liveReceive && !session.liveDone && !session.liveRunning)
-                        sub=getString(R.string.live_protocol_name);
+                else {
+                    name=session.liveReceive?R.string.live_entry_receive:R.string.live_entry_send;
+                    if(zorro)sub=getString(R.string.live_protocol_name);
                 }
             }
             default->{}
@@ -496,7 +491,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
     /** Skin buttons: Primary (Keep/Import/Start), Danger (Delete/Decline; Clear's Delete and Decline are red text buttons, never a filled invitation beside the filled Receive), otherwise Outlined; same actions, same ids. */
     private MaterialButton button(int id,int label,Runnable click){
         final boolean danger = id == R.id.library_delete || id == R.id.live_decline;
-        final boolean primary = id == R.id.library_keep || (id == R.id.library_choose_post && isZorro(this)) || id == R.id.library_import || id == R.id.live_start || id == R.id.live_accept;
+        final boolean primary = id == R.id.library_keep || (id == R.id.library_choose_post && isZorro(this)) || id == R.id.library_import || id == R.id.live_start || id == R.id.live_copy_code || id == R.id.live_accept;
         final boolean zorro = isZorro(this);
         final int overlay = zorro ? (danger ? R.style.E_ThemeOverlay_Btn_Danger : primary ? R.style.E_ThemeOverlay_Btn_Primary : R.style.E_ThemeOverlay_Btn_Outlined)
                 : (danger ? R.style.B_ThemeOverlay_BtnDangerText : primary ? R.style.B_ThemeOverlay_BtnFilled : R.style.B_ThemeOverlay_BtnOutlined);
@@ -541,32 +536,6 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
     /** Sets the owner's enabled flag unchanged, then paints the skin's disabled-action look (or restores the enabled one). */
     private void setActionEnabled(View action,boolean enabled,DisabledActionStyle.Kind kind){action.setEnabled(enabled);DisabledActionStyle.apply(action,isZorro(this),kind);}
     /** Joined Send|Receive control: shared outline, checked segment = tinted fill + check icon on that segment only (appearance only). */
-    private void joinSegments(com.google.android.material.button.MaterialButton send,com.google.android.material.button.MaterialButton receive,boolean receiveSelected){
-        final boolean zorro=isZorro(this);
-        // The inner corners are squared by the row, which alone knows whether the segments sit side by side or stacked.
-        for(final var segment:new com.google.android.material.button.MaterialButton[]{send,receive}){
-            final boolean selected=segment==(receiveSelected?receive:send);
-            if(zorro){
-                segment.setBackgroundTintList(getColorStateList(R.color.e_toggle_bg));
-                segment.setStrokeColor(getColorStateList(R.color.e_toggle_stroke));
-                segment.setStrokeWidth(dp(2));
-                segment.setTextColor(getColorStateList(R.color.e_toggle_text));
-                segment.setIconTint(getColorStateList(R.color.e_toggle_text));
-            } else {
-                segment.setBackgroundTintList(android.content.res.ColorStateList.valueOf(selected?getColor(R.color.b_primary_container):android.graphics.Color.TRANSPARENT));
-                segment.setStrokeColor(android.content.res.ColorStateList.valueOf(getColor(R.color.b_outline)));
-                segment.setStrokeWidth(dp(1));
-                segment.setTextColor(getColor(selected?R.color.b_on_primary_container:R.color.b_on_bg));
-                segment.setIconTint(android.content.res.ColorStateList.valueOf(getColor(selected?R.color.b_on_primary_container:R.color.b_on_bg)));
-            }
-            // Only the selected segment carries the check glyph, so the unselected label keeps the same inset as a plain button.
-            segment.setIcon(selected?getDrawable(zorro?R.drawable.e_ic_check_toggle:R.drawable.b_ic_check):null);
-            segment.setIconGravity(com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START);
-            segment.setCheckable(true);segment.setChecked(selected);
-            // A tap must not flip the visual selection: only the real direction state selects a segment.
-            segment.addOnCheckedChangeListener((view,checked)->{if(checked!=selected)view.post(()->view.setChecked(selected));});
-        }
-    }
     /**
      * Clear: Material outlined field; Zorro: its well. In both skins the label sits outside the box (see {@link #label}) in full, because a Material
      * floating label is single-line and would be ellipsized at 200% text or in long translations. The description names the field.
@@ -755,7 +724,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
                 case CHOICE->{if(!zorro())views.add(button(R.id.library_delete,R.string.library_delete_pending,session::delete));}
                 case SELECT->{views.add(button(R.id.library_prepare,R.string.library_prepare,session::previewSelected));views.add(button(R.id.library_delete,R.string.library_delete_pending,session::delete));}
                 case OPAQUE->{views.add(button(R.id.live_send,R.string.live_send,()->session.openLive(false)));views.add(button(R.id.live_save,R.string.live_save,PrivateLibraryActivity.this::exportOpaque));views.add(button(R.id.library_delete,R.string.library_delete_pending,session::delete));}
-                case LIVE->{if(session.liveRunning && !session.liveOffer.isEmpty()){title=R.string.live_pinned_offer;
+                case LIVE->{if(offerCurrent()){title=R.string.live_pinned_offer;
                     final var accept=button(R.id.live_accept,R.string.live_accept,()->session.decideLive(2));setActionEnabled(accept,session.liveTotal<=session.receiveMaximum(),DisabledActionStyle.Kind.LATER);views.add(accept);
                     final var decline=button(R.id.live_decline,R.string.live_decline,()->session.decideLive(3));styleOfferSecondary(decline);views.add(decline);}}
                 default->{}
@@ -1186,9 +1155,9 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             final boolean retryInStatus=libraryCleanupStatus(h,canRetry);
             landingAction(h,R.id.library_import,R.string.library_import,R.string.library_import_hint,
                 icon(R.drawable.b_ic_upload,R.drawable.e_ic_upload),PrivateLibraryActivity.this::picker);
-            landingAction(h,R.id.live_receive,R.string.live_receive,R.string.library_receive_hint,
+            landingAction(h,R.id.live_receive,R.string.live_entry_receive,R.string.library_receive_hint,
                 icon(R.drawable.b_ic_download,R.drawable.e_ic_download),()->session.openLive(true));
-            landingAction(h,R.id.library_send_kept,R.string.live_send,R.string.library_send_hint,
+            landingAction(h,R.id.library_send_kept,R.string.live_entry_send,R.string.library_send_hint,
                 icon(R.drawable.b_ic_send,R.drawable.e_ic_send),PrivateLibraryActivity.this::showSendChooser);
             if(!zorro())landingAction(h,R.id.library_refresh,R.string.library_refresh,0,
                 R.drawable.b_ic_refresh,()->{lost=false;session.reload();});
@@ -1415,6 +1384,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         warnings.add(sendScanWarning(true));
         box.addView(scanWarnings(WarningScope.SEND_SETUP,warnings,()->modeLive() && !session.liveReceive && !session.liveRunning,
             R.string.live_review_scan_title,R.string.live_review_scan_title));
+        box.addView(offerLine(getString(R.string.live_limit_action,session.liveLimitMiB),14,false,true,4));
         h.add(box);
     }
     private void sharingServersRow(Rows.Holder h){
@@ -1432,9 +1402,12 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
     private void sendCodeReady(Rows.Holder holder,String code){
         final boolean zorro=isZorro(this);
         final var guidance=offerLine("",15,false,false,0);
+        holder.add(LibraryViews.section(this,getText(R.string.live_wait_peer)));
+        holder.add(LibraryViews.routePill(this,session.liveTor));
+        addShareableCode(holder,code);
         guidance.setId(R.id.live_code_share_guidance);
         guidance.setText(android.text.TextUtils.expandTemplate(getText(R.string.live_code_share_guidance),
-            getText(R.string.live_receive)));
+            getText(R.string.live_entry_receive)));
         if(zorro){
             final var speech=neutralSpeech(guidance,false);
             speech.setStackedProseTopInset(dp(8));
@@ -1445,35 +1418,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             holder.add(panel);
         }
 
-        addShareableCode(holder,code);
-        final var file=reviewPanel();
-        file.setId(R.id.live_code_file_facts);
-        final var item=session.item;
-        if(item!=null){
-            file.addView(offerLine(getText(R.string.live_file),16,true,false,0));
-            final String exact=offeredSendName();
-            final var name=offerLine(exact,15,true,false,3);
-            name.setContentDescription(exact);
-            name.setTypeface(android.graphics.Typeface.MONOSPACE,android.graphics.Typeface.BOLD);
-            file.addView(name);
-        }
-        file.addView(offerLine(getString(R.string.live_bytes,session.liveTotal),14,false,true,3));
-        final String route=getString(session.liveTor?R.string.live_tor:R.string.live_direct);
-        if(zorro)file.addView(offerLine(getString(R.string.live_route_line,route),14,false,false,3));
-        else {
-            final var pill=LibraryViews.routePill(this,session.liveTor);
-            final var routeLine=new LinearLayout(this);
-            routeLine.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            routeLine.setLayoutParams(LibraryViews.match(this,4));
-            final var label=offerLine(getText(R.string.live_review_route),14,false,false,0);
-            final var params=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT);
-            params.setMarginEnd(dp(8));
-            routeLine.addView(label,params);
-            routeLine.addView(pill);
-            file.addView(routeLine);
-        }
-        holder.add(file);
-        holder.add(offerLine(getText(R.string.live_code_peers_active),14,false,false,8));
+        holder.add(offerLine(getText(R.string.live_stay_active),14,false,false,8));
         addActiveSendDetails(holder);
         if(adapter.inline)holder.add(codeReadyFooter(adapter));
     }
@@ -1484,8 +1429,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             expiry.setVisibility(View.GONE);
             return;
         }
-        final long seconds=Math.max(0,(deadline-android.os.SystemClock.elapsedRealtime()+999)/1000);
-        final String label=getString(R.string.live_expiry,seconds);
+        final String label=expiryLabel(deadline);
         if(!android.text.TextUtils.equals(label,expiry.getText()))expiry.setText(label);
         expiry.setVisibility(View.VISIBLE);
     }
@@ -1535,6 +1479,13 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         update.run();
         details.addView(toggle);
         details.addView(contents);
+        if(!session.shareableSendCode().isEmpty()){
+            final var file=reviewPanel();
+            file.setId(R.id.live_code_file_facts);
+            file.addView(offerLine(offeredSendName(),15,true,false,0));
+            file.addView(offerLine(getString(R.string.live_bytes,session.liveTotal),14,false,true,3));
+            contents.addView(file);
+        }
         contents.addView(fileScanWarnings(WarningScope.ACTIVE_TRANSFER,List.of(scanWarning(true,false)),
             ()->modeLive() && !session.liveReceive && session.liveRunning));
         for(final int message:new int[]{R.string.library_private_notice,R.string.live_notice,R.string.live_server_notice})
@@ -1546,33 +1497,11 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
     private void addShareableCode(Rows.Holder holder,String code) {
         final boolean zorro=isZorro(this);
         final var card=reviewPanel();
-        final var heading=new LinearLayout(this);
-        heading.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        final var title=LibraryViews.line(this,getString(R.string.live_example_code),zorro?22:18,true,false);
-        title.setAccessibilityHeading(true);
-        if(zorro)title.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.BOLD_ITALIC));
-        final var titleParams=new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1);
-        titleParams.setMarginEnd(dp(8));
-        heading.addView(title,titleParams);
-
-        final int overlay=zorro?R.style.E_ThemeOverlay_Btn_Outlined:R.style.B_ThemeOverlay_BtnOutlined;
-        final var copy=new MaterialButton(new android.view.ContextThemeWrapper(this,overlay));
-        copy.setId(R.id.live_copy_code);
-        final String copyLabel=getString(R.string.live_copy_code);
-        copy.setContentDescription(copyLabel);
-        copy.setTooltipText(copyLabel);
-        copy.setPadding(0,0,0,0);
-        copy.setMinimumWidth(dp(48));
-        copy.setMinimumHeight(dp(48));
-        copy.setMinWidth(dp(48));
-        copy.setMinHeight(dp(48));
+        final var title=LibraryViews.section(this,getText(R.string.live_share_privately));
+        card.addView(title);
+        final var copy=button(R.id.live_copy_code,R.string.live_copy_code,()->{});
         copy.setIconResource(zorro?R.drawable.e_ic_copy:R.drawable.b_ic_copy);
-        copy.setIconSize(dp(24));
-        copy.setIconPadding(0);
         copy.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
-        copy.setGravity(android.view.Gravity.CENTER);
-        heading.addView(copy,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        card.addView(heading);
         final var value=liveCodeText(code,false);
         value.setTextSize(zorro?14:18);
         if(!zorro)value.setTypeface(android.graphics.Typeface.MONOSPACE,android.graphics.Typeface.BOLD);
@@ -1581,10 +1510,13 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         value.setId(R.id.live_code);
         final var valueParams=LibraryViews.match(this,6);
         card.addView(value,valueParams);
+        card.addView(copy);
         final var feedback=LibraryViews.line(this,"",14,false,false);
         feedback.setId(R.id.live_copy_code_status);
         feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         card.addView(feedback);
+        final var privacy=offerLine(getString(R.string.live_one_use)+" "+getString(R.string.library_warning_code_access),14,false,false,6);
+        card.addView(privacy);
         if(!zorro){
             final var accent=android.content.res.ColorStateList.valueOf(getColor(R.color.b_primary));
             final var background=new android.graphics.drawable.GradientDrawable();
@@ -1592,16 +1524,13 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             background.setCornerRadius(dp(20));
             background.setStroke(dp(1),accent.getDefaultColor());
             card.setBackground(background);
-            copy.setCornerRadius(dp(24));
-            copy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.b_surface)));
-            copy.setStrokeColor(accent);
-            copy.setIconTint(accent);
             final int ink=getColor(R.color.b_on_primary_container);
             title.setTextColor(ink);
             value.setTextColor(ink);
             value.setBackground(null);
             value.setPadding(0,0,0,0);
             feedback.setTextColor(ink);
+            privacy.setTextColor(ink);
         }
 
         final var owner=adapter;
@@ -1652,7 +1581,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
     }
     private boolean offerCurrent(){
         return session.state==PrivateLibrarySession.State.LIVE && session.liveRunning && session.liveReceive
-            && !session.liveOfferDecided && !session.liveOffer.isEmpty();
+            && !session.liveCancel && !session.liveOfferDecided && !session.liveOffer.isEmpty();
     }
     private TextView scanStatus(int id,int title){
         final var status=LibraryViews.line(this,getText(title),14,true,false);
@@ -1711,12 +1640,10 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         countdown.setId(R.id.live_expiry);
         holder.add(countdown);
         final boolean large=getResources().getConfiguration().fontScale>=1.5f;
-        if(zorro || !large){
-            final var route=LibraryViews.line(this,getText(session.liveTor?R.string.live_tor:R.string.live_direct),14,true,false);
-            route.setCompoundDrawablesRelativeWithIntrinsicBounds(getDrawable(R.drawable.b_ic_arrow_forward_s),null,null,null);
-            route.setCompoundDrawablePadding(dp(6));
-            holder.add(route);
-        }
+        holder.add(LibraryViews.routePill(this,session.liveTor));
+        holder.add(receiveModeSummary());
+        if(session.liveAbsoluteDeadline>0 && session.liveAbsoluteDeadline!=session.liveDeadline)
+            holder.add(offerLine(expiryLabel(session.liveAbsoluteDeadline),14,false,false,4));
         if(zorro && !large)holder.add(offerGuidance());
         final var file=LibraryViews.card(this,false);
         if(zorro)file.setBackgroundResource(R.drawable.e_bg_panel);
@@ -1739,6 +1666,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         final var scan=new LibraryWarnings.Card(R.string.live_received_scan_title,getText(R.string.library_warning_risk),true);
         final var warning=warningRow(WarningScope.OFFER,List.of(scan),this::offerCurrent,R.id.live_offer_not_scanned);
         if(warning!=null)file.addView(warning);
+        file.addView(offerLine(getText(R.string.live_offer_choice),14,false,false,6));
         final var actions=new ArrayList<View>();
         if(!large)adapter.collectDecision(actions);
         if(zorro)for(final var action:actions)file.addView(action);
@@ -1746,7 +1674,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         if(zorro && large)holder.add(offerGuidance());
         if(!zorro)for(final var action:actions)holder.add(action);
         holder.add(offerSessionDetails());
-        if(!large || compactOffer())holder.action(R.id.library_cancel,R.string.library_cancel,session::cancel);
+        if(!large || compactOffer())holder.action(R.id.library_cancel,android.R.string.cancel,session::cancel);
     }
     private View offerGuidance(){
         final var frame=new LinearLayout(this);
@@ -1830,69 +1758,74 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             return;
         }
         if(session.liveDone){transferResult(h);return;}
-        if(session.liveRunning && session.liveReceive && !session.liveOffer.isEmpty()){incomingOffer(h);return;}
-        final boolean zorro=isZorro(this);
-        // The running labels stack if the joined control cannot fit both labels.
-        final var segments=new LibraryViews.SegmentRow(this);segments.setId(R.id.live_segments);segments.setLayoutParams(LibraryViews.match(this,8));
-        final var send=button(R.id.live_direction_send,R.string.live_send,()->{});
-        final var receive=button(R.id.live_direction_receive,R.string.live_receive,()->{});
-        final View current=session.liveReceive?receive:send;
-        current.setSelected(true);current.setStateDescription(getString(R.string.appearance_selected));
-        joinSegments(send,receive,session.liveReceive);
-
-        segments.addView(send);segments.addView(receive);h.add(segments);
-        if(!zorro)h.add(LibraryViews.routePill(this,session.liveTor));
-        if(session.liveRunning){
-            final var locked=LibraryViews.line(this,getString(R.string.live_locked),14,false,true);locked.setId(R.id.live_locked);locked.setCompoundDrawablePadding(dp(8));
-            final var lock=getDrawable(zorro?R.drawable.e_ic_lock:R.drawable.b_ic_lock);lock.mutate().setTint(crypto.crab.app.purl.utils.AppearanceResources.color(this,R.attr.purlMuted));
-            locked.setCompoundDrawablesRelativeWithIntrinsicBounds(lock,null,null,null);locked.setGravity(android.view.Gravity.CENTER_VERTICAL);h.add(locked);
+        if(offerCurrent()){incomingOffer(h);return;}
+        final boolean receive=session.liveReceive;
+        final boolean cancelling=session.liveCancel;
+        final boolean declining=session.liveEnd==PrivateLibrarySession.LiveEnd.DECLINED;
+        final boolean waiting=receive && !session.liveOfferDecided;
+        final int status=cancelling?R.string.live_cancelling:declining?R.string.live_closing:
+            waiting?R.string.live_wait_offer:receive?R.string.live_receiving:
+            session.liveProgress>0?R.string.live_sending:R.string.live_preparing_send;
+        h.add(LibraryViews.section(this,getText(status)));
+        h.add(LibraryViews.routePill(this,session.liveTor));
+        if(receive)h.add(receiveModeSummary());
+        if(!waiting && !declining && !cancelling){
+            final var file=reviewPanel();
+            file.addView(offerLine(receive?getString(R.string.live_unverified_filename)+" · "+session.liveFileName:
+                offeredSendName(),16,true,false,0));
+            final long done=session.liveProgress,total=session.liveTotal;
+            file.addView(progress(done,total));
+            final String bytes=getString(R.string.live_progress,done,total);
+            file.addView(offerLine(total>0?getString(R.string.live_percent_bytes,100L*done/total,bytes):bytes,15,true,false,4));
+            h.add(file);
         }
-        h.note(R.string.live_notice,true);h.note(R.string.live_server_notice,false);
-        if(session.liveRunning){
-            if(session.liveReceive){
-                h.add(fileScanWarnings(WarningScope.ACTIVE_TRANSFER,List.of(scanWarning(true,false)),
-                    ()->modeLive() && session.liveReceive && session.liveRunning));
-            }
-            final String legacyCode=session.liveCode;
-            if(!legacyCode.isEmpty() && (session.liveReceive || session.liveProgress>0)){
-                h.label(R.string.live_code);
-                final var code=liveCodeText(legacyCode,session.liveReceive);
-                code.setId(R.id.live_code);
-                h.add(code);
-            }
-            if(zorro){final var route=LibraryViews.line(this,getString(R.string.live_route_line,getString(session.liveTor?R.string.live_tor:R.string.live_direct)),15,true,false);
-                route.setId(R.id.live_route_line);h.add(route);}
-            final String expiry=session.liveDeadline>0?getString(R.string.live_expiry,Math.max(0,(session.liveDeadline-android.os.SystemClock.elapsedRealtime()+999)/1000)):"";
-            h.text(getString(R.string.live_progress,session.liveProgress,session.liveTotal));h.add(progress(session.liveProgress,session.liveTotal));
-            if(session.liveOffer.isEmpty() && !expiry.isEmpty())h.text(expiry);
-            h.action(R.id.library_cancel,R.string.library_cancel,session::cancel);
-            if(session.liveReceive)sharingServersRow(h);else addActiveSendDetails(h);
-            return;
-        }
+        h.add(offerLine(getText(waiting?R.string.live_stay_active:R.string.live_cancel_risk),14,false,false,6));
+        if(session.liveDeadline>0 && !cancelling)h.text(expiryLabel(session.liveDeadline));
+        if(!cancelling)h.action(R.id.library_cancel,android.R.string.cancel,session::cancel);
+        if(receive){
+            h.add(fileScanWarnings(WarningScope.ACTIVE_TRANSFER,List.of(scanWarning(true,false)),
+                ()->modeLive() && session.liveReceive && session.liveRunning));
+            sharingServersRow(h);
+        }else addActiveSendDetails(h);
     }
+
+    private String expiryLabel(long deadline){
+        final long seconds=Math.max(0,(deadline-android.os.SystemClock.elapsedRealtime()+999)/1000);
+        final String clock=seconds>=3600
+            ?String.format(java.util.Locale.ROOT,"%d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60)
+            :String.format(java.util.Locale.ROOT,"%d:%02d",seconds/60,seconds%60);
+        return getString(R.string.live_expires_clock,clock);
+    }
+
+    private TextView receiveModeSummary(){
+        return offerLine(getString(session.liveFileOnly?R.string.live_mode_file:R.string.live_mode_preview,
+            session.receiveMaximum()/1048576),15,true,false,4);
+    }
+
     private void transferResult(Rows.Holder h){
         final boolean receive=session.liveReceive;
         final boolean zorro=isZorro(this);
         h.add(LibraryViews.directionHeader(this,
             LibraryViews.icon(this,receive?R.drawable.b_ic_download:R.drawable.b_ic_send,receive?R.drawable.e_ic_download:R.drawable.e_ic_send),
-            getString(receive?R.string.live_receive:R.string.live_send)));
+            getString(receive?R.string.live_entry_receive:R.string.live_entry_send)));
         h.add(LibraryViews.routePill(this,session.liveTor));
-        h.add(fileScanWarnings(WarningScope.TRANSFER_RESULT,List.of(
-            scanWarning(true,false),
-            new LibraryWarnings.Card(R.string.library_warning_private_code,getText(R.string.live_notice),true),
-            new LibraryWarnings.Card(R.string.library_warning_server_security,getText(R.string.live_server_notice),true)),
-            ()->modeLive() && session.liveDone));
         h.text(switch(session.liveEnd){
             case ACK->R.string.live_ack;case DECLINED->R.string.live_declined;case CANCELLED->R.string.library_cancelled;
             case REFUSED->R.string.live_refused;case EXPIRED->R.string.live_expired;
             case ROUTE_LOST->R.string.live_tor_unavailable;default->R.string.live_failed;
         });
+        h.add(fileScanWarnings(WarningScope.TRANSFER_RESULT,List.of(
+            scanWarning(true,false),
+            new LibraryWarnings.Card(R.string.library_warning_private_code,getText(R.string.live_notice),true),
+            new LibraryWarnings.Card(R.string.library_warning_server_security,getText(R.string.live_server_notice),true)),
+            ()->modeLive() && session.liveDone));
         final var close=adapter.button(R.id.live_back,R.string.close,session::leaveLive);
         close.setBackgroundTintList(getColorStateList(zorro?R.color.e_surface:R.color.b_surface));
         h.add(close);
     }
     private void receiveSetup(Rows.Holder h){
         final boolean zorro=isZorro(this);
+        h.add(offerLine(getText(R.string.live_stay_active),14,false,false,0));
         final var codePanel=reviewPanel();
         final var consent=liveConsent(R.string.live_origin);
         consent.setSaveEnabled(false);
@@ -1935,7 +1868,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         }
         direction.setOnClickListener(v->code.requestFocus());
         direction.setFocusable(true);
-        codePanel.addView(label(getString(R.string.live_code)));
+        codePanel.addView(label(getString(R.string.live_receive_sender_code)));
         if(zorro){
             codePanel.addView(code);
             final var helper=proseLine("",13,true);
@@ -1949,25 +1882,27 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         }
         h.add(codePanel);
         final var mode=reviewPanel();
-        mode.addView(offerLine(getText(R.string.library_warning_receive_mode),zorro?17:16,true,false,0));
-        final var fileOnly=new android.widget.CheckBox(this);
-        fileOnly.setId(R.id.live_file_only);fileOnly.setText(R.string.live_file_only);
-        fileOnly.setMinHeight(dp(48));fileOnly.setChecked(session.liveFileOnly);
-        final var modeSummary=offerLine("",14,false,true,2);
-        final Runnable updateMode=()->modeSummary.setText(DisplayBreaks.text(getString(session.liveFileOnly?
-            R.string.live_file_only:R.string.live_preview_mode)+" · "+getString(R.string.live_offer_limit_value,session.receiveMaximum()/1048576)));
-        fileOnly.setOnCheckedChangeListener((button,value)->{if(!rendering){session.liveFileOnly=value;updateMode.run();}});
-        mode.addView(fileOnly);
-        mode.addView(modeSummary);
+        mode.addView(offerLine(getText(R.string.live_how_receive),zorro?17:16,true,false,0));
+        final var options=new android.widget.RadioGroup(this);
+        options.setSaveEnabled(false);
+        options.addView(receiveOption(R.id.live_mode_preview,R.string.live_mode_preview,Math.min(16,session.liveLimitMiB)));
+        options.addView(receiveOption(R.id.live_file_only,R.string.live_mode_file,session.liveLimitMiB));
+        options.check(session.liveFileOnly?R.id.live_file_only:R.id.live_mode_preview);
+        final var owner=adapter;
+        options.setOnCheckedChangeListener((group,id)->{
+            if(rendering || !group.isAttachedToWindow() || !owner.current() || session.busy)return;
+            session.liveFileOnly=id==R.id.live_file_only;
+            dismissConfirmation();
+        });
+        mode.addView(options);
         mode.addView(offerLine(getText(R.string.live_receive_scan_risk),14,false,false,5));
-        updateMode.run();
         if(!session.liveLimitAvailable)mode.addView(offerLine(getText(R.string.live_limit_read_error),14,false,false,4));
         h.add(mode);
         final var consentPanel=reviewPanel();
-        consentPanel.addView(offerLine(getText(R.string.live_receive_sender_code),zorro?17:16,true,false,0));
+        h.add(transferSettingsEntry());
+        consentPanel.addView(offerLine(getText(R.string.library_warning_code_access),14,false,false,0));
         consentPanel.addView(consent);
         h.add(consentPanel);
-        h.add(transferSettingsEntry());
         setupFeedback(h,review,session::canReviewReceive);
         feedback.sync();
         consent.setOnCheckedChangeListener((control,value)->{
@@ -1979,6 +1914,15 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         h.add(review);
         addReceiveLater(h);
         h.action(R.id.live_back,R.string.close,session::leaveLive);
+    }
+
+    private android.widget.RadioButton receiveOption(int id,int label,int limit){
+        final var option=new android.widget.RadioButton(this);
+        option.setSaveEnabled(false);
+        option.setId(id);
+        option.setText(getString(label,limit));
+        option.setMinHeight(dp(48));
+        return option;
     }
 
     private android.widget.CheckBox liveConsent(int text){
@@ -2027,7 +1971,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
 
     private void serverNotice(Rows.Holder h){
         if(session.liveServersChanged)h.add(offerLine(getString(R.string.live_setup_servers_changed,
-                getString(R.string.close),getString(session.liveReceive?R.string.live_receive:R.string.live_send)),
+                getString(R.string.close),getString(session.liveReceive?R.string.live_entry_receive:session.item!=null && !session.localFile()?R.string.live_send:R.string.live_entry_send)),
                 14,true,false,5));
     }
 
@@ -2063,9 +2007,10 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         final var guidance=offerLine("",14,true,false,0);
         if(zorro)h.add(neutralSpeech(guidance,true));
         else if(received)h.add(offerLine(getText(R.string.live_received_send_guidance),14,false,false,6));
+        h.add(offerLine(getText(R.string.live_stay_active),14,false,false,4));
         addSendItem(h);
         final var settings=transferSettingsEntry();
-        if(!zorro)h.add(settings);
+        h.add(settings);
         final var consentPanel=reviewPanel();
         final var heading=offerLine(getText(R.string.library_warning_private_code),zorro?17:16,true,false,0);
         if(zorro)heading.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.BOLD_ITALIC));
@@ -2077,7 +2022,6 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         h.add(consentPanel);
         final var reason=offerLine(getText(R.string.live_setup_need_consent),14,false,true,3);
         if(zorro)consentPanel.addView(reason);
-        if(zorro)h.add(settings);
         else h.add(reason);
         final var review=button(R.id.live_start,R.string.live_review_send,this::confirmLive);
         setupFeedback(h,review,()->session.liveConsent);
@@ -2105,7 +2049,6 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         refreshSetup.run();
         h.add(review);
         addReceiveLater(h);
-        h.add(offerLine(getText(R.string.live_setup_receive_entry),14,false,true,6));
         h.action(R.id.live_back,R.string.close,session::leaveLive);
     }
     private void transferSettings(Rows.Holder h){
@@ -2149,7 +2092,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
     private void showSendChooser() {
         if (rendering || !isSafeContext(this) || session.busy || session.state != PrivateLibrarySession.State.LIBRARY) return;
         dismissConfirmation();
-        final var builder = dialogBuilder().setTitle(R.string.live_send).setPositiveButton(R.string.live_choose_file,(d,w)->filePicker()).setNeutralButton(R.string.live_limit_title,(d,w)->showFileLimit()).setNegativeButton(android.R.string.cancel, null);
+        final var builder = dialogBuilder().setTitle(R.string.live_entry_send).setPositiveButton(R.string.live_choose_file,(d,w)->filePicker()).setNeutralButton(R.string.live_limit_title,(d,w)->showFileLimit()).setNegativeButton(android.R.string.cancel, null);
         final List<OwnedLibraryClient.Item> items = new ArrayList<>(session.items);
         AlertDialog[] holder = new AlertDialog[1];
         if (items.isEmpty()) builder.setMessage(R.string.live_choose_source);
@@ -2216,9 +2159,12 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         final TextView cue=receive?null:offerLine(getText(zorro?R.string.live_review_send_guidance:R.string.live_review_next),14,true,false,8);
         if(receive)reviewReceive(content,warning,servers,tor,fileOnly);
         else reviewSend(content,warning,cue,servers,tor,limit);
+        content.addView(offerLine(getText(tor?R.string.sharing_privacy_help:R.string.live_direct_visibility),14,false,false,4));
+        content.addView(offerLine(getText(R.string.live_one_use),14,true,false,4));
+        if(receive)content.addView(offerLine(getText(R.string.live_stay_active),14,false,false,4));
         final var scroll=new android.widget.ScrollView(this);
         scroll.addView(content);
-        final var title=pinnedScreenTitle(receive?R.string.live_review_connection:zorro?R.string.live_review_send_zorro:R.string.live_review_send);
+        final var title=pinnedScreenTitle(receive?R.string.live_review_connection:R.string.live_review_send);
         if(!zorro)title.setGravity(android.view.Gravity.CENTER);
         final var dialog=dialogBuilder()
             .setCustomTitle(title)
@@ -2262,12 +2208,17 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         addSessionFact(facts,R.string.library_warning_receive_mode,getText(fileOnly?R.string.live_file_only:R.string.live_preview_mode));
         addSessionFact(facts,R.string.library_warning_receive_limit,getString(R.string.live_offer_limit_value,session.receiveMaximum()/1048576));
         addSessionFact(facts,R.string.live_review_route,getText(tor?R.string.live_tor:R.string.live_direct));
+        facts.addView(offerLine(getText(R.string.live_receive_sender_code),14,true,false,6));
+        final var reviewedCode=liveCodeText(session.liveCode,false);
+        reviewedCode.setSaveEnabled(false);
+        reviewedCode.setTextSize(16);
+        facts.addView(reviewedCode);
         content.addView(facts);
         content.addView(offerLine(getText(reviewedServerName(servers)),14,true,false,8));
         content.addView(reviewAddresses(servers));
         content.addView(offerLine(getText(R.string.live_receive_review_after_connect),14,false,false,8));
         content.addView(offerLine(getText(R.string.library_warning_code_access),14,false,false,4));
-        content.addView(offerLine(getText(R.string.library_warning_relay_certificate),14,false,false,4));
+        content.addView(offerLine(getText(R.string.live_review_security),14,false,false,4));
         content.addView(warning);
     }
     private void reviewSend(LinearLayout content,View warning,TextView cue,crypto.crab.app.purl.utils.SharingServerConfig servers,
@@ -2294,7 +2245,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             getString(tor?R.string.live_tor:R.string.live_direct),14,true,false,0));
         endpoint.addView(offerLine(getText(reviewedServerName(servers)),14,true,false,3));
         endpoint.addView(reviewAddresses(servers));
-        endpoint.addView(offerLine(getText(R.string.library_warning_relay_certificate),14,false,false,4));
+        endpoint.addView(offerLine(getText(R.string.live_review_security),14,false,false,4));
         final var limitText=offerLine(getString(R.string.live_limit_action,limit),14,false,false,5);
         if(zorro)endpoint.addView(limitText);
         content.addView(endpoint);

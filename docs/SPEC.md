@@ -272,12 +272,13 @@ eligible first attempt may instead use the explicitly confirmed Connect and
 open choice defined below, before any destination lookup or request. Recovery
 requires separate Start and Load.
 
-**Connect and open.** For the first Start confirmation of a new, ordinary
-in-app I2P or Nym viewer, show one primary action, **Connect and open**,
-and **Cancel**. Show the exact destination, fixed route and required conditions
-and disclosures before confirmation. Explain that the default connects and
-opens the destination once if the route becomes ready. Keep required first
-identity consent explicit, initially unchecked and outside **Advanced**.
+**Connect and open.** For an eligible first Start confirmation of a new,
+ordinary I2P or Nym viewer, show **Connect and open** as the default primary
+action and **Cancel**. Show the exact destination, fixed route and all required
+conditions and disclosures outside **Advanced**. Explain that only explicitly
+confirming **Connect and open** authorizes one initial request after readiness
+and before expiry. Both actions require separate, initially unchecked consent
+outside **Advanced** before creating a first persistent I2P identity.
 
 A single **Advanced** disclosure contains optional technical explanations and
 an initially unchecked **Connect without opening the website** choice. Explain
@@ -292,7 +293,7 @@ an existing I2P generation, after the viewer has accepted its first Start
 confirmation, and on recreated or recovery entries, Archive Links or Raw Links
 children, or Nym entries from the credential-link decision.
 
-Confirmation grants one initial GET of that exact address for the same
+Only explicitly confirming **Connect and open** grants one initial GET of that exact address for the same
 foreground viewer, route attempt and first admitted renderer. Dispatch it at
 most once and only after full current route readiness, including the matching
 native lease and applicable worker authorization. Destination connections and
@@ -1221,7 +1222,10 @@ requester and resolution authority, a foreground viewer on a validated,
 unmetered and unsuspended default network, and an available worker and proxy
 reservation. Report Ready only after verifying the current worker and listener,
 successful proxy application, and the viewer’s matching renderer lease.
-Require explicit Load before destination queries or traffic. On failure, close
+Before destination queries or traffic, require either explicit Load or B-1’s
+still-current, explicitly confirmed one-use Connect and open grant. Both
+require the original worker’s Load acknowledgement and activation on the
+matching renderer. On failure, close
 admission without fallback or replay and explain the reason.
 
 Gate native Forms and script networking by runtime capability while preserving

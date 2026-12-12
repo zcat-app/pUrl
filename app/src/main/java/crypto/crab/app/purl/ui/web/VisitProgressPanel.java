@@ -81,7 +81,11 @@ final class VisitProgressPanel extends LinearLayout {
         address.setText(url);
         address.setTextIsSelectable(true);
         address.setSaveEnabled(false);
-        if (!large || !zorro) body.addView(address, match(12));
+        final int contour = color(R.color.vp_address_edge, R.color.vp_zorro_address_edge);
+        address.setBackground(box(Color.TRANSPARENT, contour, 1, zorro ? 4 : 12));
+        final int horizontal = dp(large ? 7 : 10);
+        address.setPadding(horizontal, dp(6), horizontal, dp(6));
+        if (!large || !zorro) body.addView(address, match(6));
 
         final var card = column();
         if (zorro) {
@@ -93,7 +97,7 @@ final class VisitProgressPanel extends LinearLayout {
         } else card.setBackground(box(surface, edge, 1, 21));
         final int inset = dp(large ? 16 : 19);
         card.setPadding(inset, inset, inset + (zorro ? dp(4) : 0), inset + (zorro ? dp(4) : 0));
-        body.addView(card, match(zorro && large ? 10 : 24));
+        body.addView(card, match(zorro && large ? 10 : 18));
         final var clock = row();
         label = text(large ? 15 : 16, accent, true);
         timer = text(large ? 15 : 16, accent, true);

@@ -8,36 +8,30 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 import crypto.crab.app.purl.R;
-import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
 /** Selects the exact resolver-qualified exit for a saved default or pending Start. */
 public final class NymExitPicker extends NymNodePicker {
-    private static final String DEFAULT_REQUESTER = "APP_NYM_DEFAULT_REQUESTER";
-
     public static NymExitPicker forSettings(Activity owner, Runnable onSaved) {
-        return new NymExitPicker(owner, false, savedRequester(owner), requester -> {
-            SharedPreferencesUtils.getSharedPreferences(owner).edit()
-                    .putString(DEFAULT_REQUESTER, requester).apply();
-            onSaved.run();
+        var store = WebDnsPreferences.from(owner);
+        var saved = store.read();
+        return new NymExitPicker(owner, false, saved, requester -> {
+            if (store.save(saved, saved.withExit(requester)) == WebDnsPreferences.Result.SAVED)
+                onSaved.run();
         });
     }
 
-    static NymExitPicker forSession(Activity owner, String selected, Consumer<String> accept) {
-        return new NymExitPicker(owner, true, selected, accept);
+    static NymExitPicker forSession(Activity owner, WebDnsPreferences.Choice choice, Consumer<String> accept) {
+        return new NymExitPicker(owner, true, choice, accept);
     }
 
     static String savedRequester(Context context) {
-        // Null is Automatic. An unreadable saved value is an unavailable manual choice.
-        try {
-            return SharedPreferencesUtils.getSharedPreferences(context).getString(DEFAULT_REQUESTER, null);
-        } catch (ClassCastException incompatiblePreference) {
-            return "";
-        }
+        return WebDnsPreferences.from(context).read().requester();
     }
 
     public static String settingsSummary(Context context) {
-        final String saved = savedRequester(context);
-        final var profile = NymRequesterPolicy.PRODUCTION.select(NymRequesterPolicy.DEFAULT_RESOLVER, saved);
+        var choice = WebDnsPreferences.from(context).read();
+        final String saved = choice.requester();
+        final var profile = choice.exactExit(NymRequesterPolicy.PRODUCTION);
         return summary(context, saved, profile);
     }
 
@@ -70,14 +64,14 @@ public final class NymExitPicker extends NymNodePicker {
         return new Label(name, identifier);
     }
 
-    private NymExitPicker(Activity owner, boolean session, String selected, Consumer<String> accept) {
+    private NymExitPicker(Activity owner, boolean session, WebDnsPreferences.Choice selected, Consumer<String> accept) {
         super(owner, R.string.nym_exit_title, R.string.nym_exit_search_hint, R.string.nym_exit_no_matches,
-                session, selected, () -> choices(owner), accept);
+                session, selected.requester(), () -> choices(owner, selected), accept);
     }
 
-    private static List<Choice> choices(Context owner) {
+    private static List<Choice> choices(Context owner, WebDnsPreferences.Choice selected) {
         final Locale locale = owner.getResources().getConfiguration().getLocales().get(0);
-        return NymRequesterPolicy.PRODUCTION.eligibleProfiles(NymRequesterPolicy.DEFAULT_RESOLVER).stream()
+        return selected.exits(NymRequesterPolicy.PRODUCTION).stream()
                 .map(profile -> {
                     final var location = profile.location();
                     return new Choice(profile.requester(), label(owner, profile),

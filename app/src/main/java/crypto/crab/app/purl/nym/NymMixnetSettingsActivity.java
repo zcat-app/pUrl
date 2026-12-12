@@ -63,8 +63,9 @@ public final class NymMixnetSettingsActivity extends AppearanceActivity {
     private void renderChoices() {
         ((TextView) entry.findViewById(R.id.nym_mixnet_choice_value))
                 .setText(NymEntryPicker.choiceSummary(this, NymEntryPicker.savedGateway(this)));
-        final String requester = NymExitPicker.savedRequester(this);
-        final var profile = NymRequesterPolicy.PRODUCTION.select(NymRequesterPolicy.DEFAULT_RESOLVER, requester);
+        final var choice = WebDnsPreferences.from(this).read();
+        final String requester = choice.requester();
+        final var profile = choice.exactExit(NymRequesterPolicy.PRODUCTION);
         ((TextView) exit.findViewById(R.id.nym_mixnet_choice_value))
                 .setText(NymExitPicker.choiceSummary(this, requester, profile));
     }

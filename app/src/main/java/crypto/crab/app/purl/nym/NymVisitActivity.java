@@ -39,7 +39,13 @@ public final class NymVisitActivity extends WebActivity {
 
     private record PendingLink(NymDestinationPolicy.CredentialLink link, long expiresAt) { }
     private record PendingStart(String destination, String display, String gateway, String requester,
-                                NymRequesterPolicy.Profile profile) { }
+                                NymRequesterPolicy.Profile profile, WebDnsPreferences.Choice saved) {
+        NymRequesterPolicy.Confirmation confirmed() {
+            return profile == null ? null : new NymRequesterPolicy.Confirmation(profile, saved.custom());
+        }
+    }
+
+    private WebDnsPreferences.Choice dns;
 
     private record InitialOpen(NymVisitController session, String destination) { }
     private boolean mayOfferInitialOpen;
@@ -115,6 +121,7 @@ public final class NymVisitActivity extends WebActivity {
             if (retained instanceof RetainedArchiveEntry value) archiveEntry = value.entry();
             else if (savedState == null) archiveEntry = ArchiveOnlineActivity.consumeNymEntry(getIntent());
         }
+        dns = WebDnsPreferences.from(this).read();
         super.onCreate(savedState);
         if (!initialEntryAllowed() || viewerDestinationUrl() == null) { finish(); return; }
         controls = findViewById(R.id.i2p_controls_container);
@@ -131,6 +138,7 @@ public final class NymVisitActivity extends WebActivity {
     }
 
     @Override protected void onStart() {
+        dns = WebDnsPreferences.from(this).read();
         super.onStart();
         foreground = true;
         render();
@@ -195,7 +203,8 @@ public final class NymVisitActivity extends WebActivity {
 
     @androidx.annotation.StringRes
     public static int offerRefusal(Context context) {
-        return selectedProfile() == null ? R.string.nym_requester_unavailable
+        return WebDnsPreferences.from(context).read().exits(NymRequesterPolicy.PRODUCTION).isEmpty()
+                ? R.string.nym_requester_unavailable
                 : NymReleaseAdmission.offerResult(context).message;
     }
 
@@ -207,19 +216,18 @@ public final class NymVisitActivity extends WebActivity {
 
     private void confirmStart() {
         if (!foreground || isFinishing() || pendingStart != null) return;
+        dns = WebDnsPreferences.from(this).read();
         if (!mayStart(selectedProfile())) { render(); return; }
         final var destination = viewerDestinationUrl();
         final var link = nymInitialLink(destination);
-        final String requester = NymExitPicker.savedRequester(this);
         pendingStart = new PendingStart(destination, link == null ? destination : link.clean(),
-                NymEntryPicker.savedGateway(this), requester, profileFor(requester));
+                NymEntryPicker.savedGateway(this), dns.requester(), profileFor(dns), dns);
         showStartConfirmation();
     }
 
-    private static NymRequesterPolicy.Profile profileFor(String requester) {
-        final var policy = NymRequesterPolicy.PRODUCTION;
-        final var resolver = NymRequesterPolicy.DEFAULT_RESOLVER;
-        return requester == null ? policy.chooseForStart(resolver) : policy.select(resolver, requester);
+    private static NymRequesterPolicy.Profile profileFor(WebDnsPreferences.Choice choice) {
+        var confirmed = choice.confirm(NymRequesterPolicy.PRODUCTION);
+        return confirmed == null ? null : confirmed.profile();
     }
 
     private void showStartConfirmation() {
@@ -241,7 +249,7 @@ public final class NymVisitActivity extends WebActivity {
             final var resolver = profile.resolver();
             choice.info(network, R.drawable.b_ic_shield, R.string.start_who,
                     resolver == NymRequesterPolicy.Resolver.REQUESTER ? getString(R.string.nym_start_requester_resolves)
-                            : getString(R.string.start_resolver, resolver.endpoint.host())).setId(R.id.nym_start_disclosure);
+                            : getString(R.string.start_resolver, pending.confirmed().endpoint().host())).setId(R.id.nym_start_disclosure);
         }
         choice.info(network, R.drawable.b_ic_warning, R.string.start_bypass, getText(R.string.start_nym_privacy));
         choice.nymDetails(offer);
@@ -272,13 +280,13 @@ public final class NymVisitActivity extends WebActivity {
                 ? NymEntryPicker.forSession(this, true, pending.gateway(), gateway -> {
                     if (!foreground || pendingStart != pending) return;
                     pendingStart = new PendingStart(pending.destination(), pending.display(), gateway,
-                            pending.requester(), pending.profile());
+                            pending.requester(), pending.profile(), pending.saved());
                 })
-                : NymExitPicker.forSession(this, pending.requester(), requester -> {
+                : NymExitPicker.forSession(this, pending.saved().withExit(pending.requester()), requester -> {
                     if (!foreground || pendingStart != pending) return;
                     if (java.util.Objects.equals(pending.requester(), requester)) return;
                     pendingStart = new PendingStart(pending.destination(), pending.display(), pending.gateway(),
-                            requester, profileFor(requester));
+                            requester, profileFor(pending.saved().withExit(requester)), pending.saved());
                 });
         nodePicker = picker;
         picker.setOnDismissListener(owner -> {
@@ -294,8 +302,9 @@ public final class NymVisitActivity extends WebActivity {
         picker.showForOwner();
     }
 
-    private static NymRequesterPolicy.Profile selectedProfile() {
-        return NymRequesterPolicy.PRODUCTION.select(NymRequesterPolicy.DEFAULT_RESOLVER);
+    /** Local offer only. The pending Start must still qualify its exact exit. */
+    private NymRequesterPolicy.Profile selectedProfile() {
+        return dns.exits(NymRequesterPolicy.PRODUCTION).stream().findFirst().orElse(null);
     }
 
     @Override protected void onViewerProviderCompleted() { render(); }
@@ -316,6 +325,14 @@ public final class NymVisitActivity extends WebActivity {
     private void acceptStart(android.content.DialogInterface dialog, PendingStart pending, boolean open) {
         if (confirmation != dialog || pendingStart != pending || !foreground || isFinishing()
                 || open && (!mayOfferInitialOpen || !resumedForInitialOpen())) return;
+        dns = WebDnsPreferences.from(this).read();
+        if (!pending.saved().equals(dns)) {
+            // Neither action may accept a changed disclosure. The old dialog dismisses after this callback.
+            confirmation = null;
+            pendingStart = null;
+            if (pending.destination().equals(viewerDestinationUrl())) confirmStart();
+            return;
+        }
         mayOfferInitialOpen = false;
         final var destination = pending.destination();
         final var profile = pending.profile();
@@ -324,7 +341,8 @@ public final class NymVisitActivity extends WebActivity {
             render();
             return;
         }
-        if (profile != NymRequesterPolicy.PRODUCTION.select(NymRequesterPolicy.DEFAULT_RESOLVER, profile.requester())) {
+        if (!dns.withExit(pending.requester()).matchesConfirmation(NymRequesterPolicy.PRODUCTION,
+                pending.confirmed())) {
             localFailure = R.string.nym_start_unavailable;
             render();
             return;
@@ -336,7 +354,8 @@ public final class NymVisitActivity extends WebActivity {
         }
         localFailure = 0;
         try {
-            controller = NymVisitController.start(this, destination, nymInitialLink(destination), profile, gateway, this::changed);
+            controller = NymVisitController.startConfirmed(this, destination, nymInitialLink(destination),
+                    pending.confirmed(), gateway, this::changed);
             confirmedDestination = destination;
             displayingInitialOpen = open;
             if (open) {
@@ -559,9 +578,12 @@ public final class NymVisitActivity extends WebActivity {
     @Override protected int nymStatusText() { return visitPresentation().message(); }
     @Override protected ViewerNetworkDisplay.Stage nymNetworkStage() { return visitPresentation().stage(); }
 
-    private NymRequesterPolicy.Profile presentedProfile() {
-        return controller == null || controller.state() == NymVisitController.State.STOPPED
-                ? selectedProfile() : controller.profile();
+    private NymRequesterPolicy.Confirmation presentedProfile() {
+        if (controller != null && controller.state() != NymVisitController.State.STOPPED)
+            return controller.confirmation();
+        if (pendingStart != null) return pendingStart.confirmed();
+        var profile = selectedProfile();
+        return profile == null ? null : new NymRequesterPolicy.Confirmation(profile, dns.custom());
     }
 
     @Override protected String nymResolutionDetails() {
@@ -571,14 +593,14 @@ public final class NymVisitActivity extends WebActivity {
     @Override protected String nymResolverHost() {
         final var profile = presentedProfile();
         if (profile == null) return null;
-        final var resolver = profile.resolver();
-        return resolver == NymRequesterPolicy.Resolver.REQUESTER ? "" : resolver.endpoint.host();
+        return profile.endpoint() == null ? "" : profile.endpoint().host();
     }
 
     @Override protected String nymResolverSummary() {
         final var profile = presentedProfile();
         if (profile == null) return super.nymResolverSummary();
-        return switch (profile.resolver()) {
+        if (profile.custom() != null) return profile.endpoint().host();
+        return switch (profile.profile().resolver()) {
             case QUAD9_SECURE -> "Quad9";
             case CLOUDFLARE_STANDARD -> "Cloudflare";
             case GOOGLE_PUBLIC -> "Google Public DNS";
@@ -586,12 +608,11 @@ public final class NymVisitActivity extends WebActivity {
         };
     }
 
-    private String resolutionFor(NymRequesterPolicy.Profile profile) {
+    private String resolutionFor(NymRequesterPolicy.Confirmation profile) {
         if (profile == null) return "";
-        final var resolver = profile.resolver();
-        return resolver == NymRequesterPolicy.Resolver.REQUESTER
+        return profile.endpoint() == null
                 ? getString(R.string.nym_start_requester_resolves)
-                : getString(R.string.nym_start_managed_lookup, resolver.endpoint.host()) + " "
+                : getString(R.string.nym_start_managed_lookup, profile.endpoint().host()) + " "
                         + getString(R.string.nym_start_resolver_visibility);
     }
 }

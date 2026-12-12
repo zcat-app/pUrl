@@ -148,6 +148,8 @@ public class WebActivity extends WebViewExportActivity {
     protected void releaseNymRendererAfterDestroy(WebView view) { }
     protected String nymDetailsText() { return getString(R.string.nym_route_details); }
     protected String nymResolutionDetails() { return ""; }
+    /** Endpoint hostname, empty for requester-managed resolution, null before selection. */
+    protected String nymResolverHost() { return null; }
     protected String nymResolverSummary() { return getString(R.string.viewer_vpn_unknown); }
     protected int nymStatusText() { return R.string.nym_requester_unavailable; }
     protected ViewerNetworkDisplay.Stage nymNetworkStage() { return ViewerNetworkDisplay.Stage.BLOCKED; }
@@ -236,8 +238,22 @@ public class WebActivity extends WebViewExportActivity {
     private boolean torWaitCancelled;
 
     private int i2pWaitStep;
+    private String i2pWaitDetails = "";
+    private boolean i2pSessionWarning;
+    private VisitProgressPanel visitProgress;
+    private boolean viewerRevealed;
+    private long progressSerial;
+    private VisitProgressPanel.Stage progressStage;
+    private boolean progressAutomatic, progressExpired;
+    private CharSequence progressDetails;
 
-    protected final void setI2pWait(long elapsedMs, int step) {
+    protected boolean pendingVisitOpen() { return initialNavigationPending && !needsExplicitLoad; }
+    protected long visitOpenRemainingMs() { return Long.MAX_VALUE; }
+    protected void cancelVisitPreparation() { cancelViewerLoad(); }
+
+    protected final void setI2pWait(long elapsedMs, int step, String details, boolean sessionWarning) {
+        i2pWaitDetails = details;
+        i2pSessionWarning = sessionWarning;
         i2pWaitStep = step;
         connectionWaitStarted = elapsedMs < 0 ? -1 : SystemClock.uptimeMillis() - elapsedMs;
     }
@@ -609,6 +625,7 @@ public class WebActivity extends WebViewExportActivity {
         if (renderer == expected) invalidateArchiveCapture();
         expected.retired = true;
         if (renderer == expected && usesPageWait()) {
+            hideVisitProgress();
             loadingView.removeCallbacks(refreshPageWait);
             loadingView.setVisibility(GONE);
             findViewById(R.id.viewer_slow_load).setVisibility(GONE);
@@ -933,6 +950,7 @@ public class WebActivity extends WebViewExportActivity {
         final View root = findViewById(R.id.main);
         if (root == null || findViewById(R.id.viewer_notices) == null) return;
         if (showingTerminalProviderFailure()) {
+            hideVisitProgress();
             if (loadingView != null && usesPageWait()) {
                 loadingView.removeCallbacks(refreshPageWait);
                 loadingView.setVisibility(GONE);
@@ -1341,6 +1359,7 @@ public class WebActivity extends WebViewExportActivity {
             nymViewerLayout.inspection.dismiss();
         }
         resumed = false;
+        hideVisitProgress();
         if (routeRecovery != null) nativeFormsFailure = R.string.native_forms_connection_unavailable;
         cancelRouteRecovery();
         cancelArchiveChild(0);
@@ -1422,6 +1441,7 @@ public class WebActivity extends WebViewExportActivity {
 
     @Override
     protected void onDestroy() {
+        hideVisitProgress();
         if (loadingView != null) loadingView.removeCallbacks(refreshPageWait);
         stopObservingInitialRenderer();
         // BEGIN selected admitted-counter observation
@@ -1886,20 +1906,91 @@ public class WebActivity extends WebViewExportActivity {
         if (!host.contentEquals(note.getText())) note.setText(host);
         // Never cover an already visible document while following a link.
         final boolean blank = webView == null || webView.getVisibility() != VISIBLE;
-        ViewerWait.steps(findViewById(R.id.main), elapsed < 0 || !blank ? 0 : switch (viewerRoute()) {
+        final int step = elapsed < 0 || !blank ? 0 : switch (viewerRoute()) {
             case TOR -> waiting ? R.string.wait_tor_page : ViewerWait.torStep(checklistEngine, checklistTransport);
             case I2P -> waiting ? R.string.wait_i2p_page : i2pWaitStep;
             case NYM -> waiting ? R.string.wait_nym_page : displayedRouteStage == ViewerNetworkDisplay.Stage.PREPARING
                     ? R.string.wait_nym_viewer : R.string.nym_starting;
             case DIRECT -> 0;
-        });
+        };
+        ViewerWait.steps(findViewById(R.id.main), step);
+        if (!blank || page.outcome() == ViewerPageState.Outcome.FAILED || page.cancelled())
+            viewerRevealed = true;
+        final long remaining = connecting ? visitOpenRemainingMs() : Long.MAX_VALUE;
+        if (step != 0 && entryAdmitted && !viewerRevealed && !showDebug && !i2pSessionWarning
+                && !isFinishing() && !isDestroyed() && !torFormsRecovery()
+                && findViewById(R.id.redirect_cookie_notice).getVisibility() != VISIBLE
+                && findViewById(R.id.request_body_failure_notice).getVisibility() != VISIBLE) {
+            final boolean expired = !waiting && isI2pViewer() && (elapsed >= 120_000 || remaining <= 0);
+            final boolean automatic = !waiting && !expired && pendingVisitOpen() && !needsTorJavaScriptChoice();
+            String details = getString(step);
+            if (isI2pViewer() && !i2pWaitDetails.isEmpty()) details += "\n" + i2pWaitDetails;
+            showVisitProgress(ViewerWait.stage(step, waiting), elapsed, automatic, expired, details);
+        } else hideVisitProgress();
         if (elapsed >= 0) {
             ViewerWait.show(findViewById(R.id.main), waiting, elapsed);
-            loadingView.postDelayed(refreshPageWait, 1000 - elapsed % 1000);
+            final long nextSecond = 1000 - elapsed % 1000;
+            loadingView.postDelayed(refreshPageWait, remaining > 0 ? Math.min(nextSecond, remaining) : nextSecond);
         } else {
             findViewById(R.id.viewer_wait_line).setVisibility(GONE);
             loadingView.setVisibility(GONE);
         }
+    }
+
+    /** The screen is a sibling of the viewer, never a new renderer, route owner or dialog. */
+    private void showVisitProgress(VisitProgressPanel.Stage stage, long elapsed, boolean automatic,
+                                   boolean expired, CharSequence details) {
+        if (visitProgress == null) {
+            final var link = isNymViewer() ? NymDestinationPolicy.credentialLink(url) : null;
+            final String route = isI2pViewer() ? "I2P" : isNymViewer() ? "Nym" : "Tor";
+            final long serial = ++progressSerial;
+            final var panel = new VisitProgressPanel(this, route, link == null ? url : link.clean(), () -> {
+                if (serial == progressSerial) cancelVisitProgress();
+            });
+            if (isNymViewer()) panel.setNymWarning(nymResolverHost());
+            panel.setTools(() -> {
+                if (visitProgress != panel) return;
+                viewerRevealed = true;
+                hideVisitProgress();
+            });
+            visitProgress = panel;
+            final View root = findViewById(R.id.main);
+            root.setVisibility(View.INVISIBLE);
+            ViewCompat.setOnApplyWindowInsetsListener(panel, (v, insets) -> {
+                final var bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return insets;
+            });
+            addContentView(panel, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+            ViewCompat.requestApplyInsets(panel);
+        }
+        if (progressStage != stage || automatic != progressAutomatic || expired != progressExpired
+                || !android.text.TextUtils.equals(progressDetails, details)) {
+            progressStage = stage;
+            progressAutomatic = automatic;
+            progressExpired = expired;
+            progressDetails = details;
+            visitProgress.render(stage, elapsed, automatic, expired, details);
+        } else visitProgress.setElapsed(elapsed);
+    }
+
+    private void hideVisitProgress() {
+        if (visitProgress == null) return;
+        final var panel = visitProgress;
+        visitProgress = null;
+        progressStage = null;
+        if (panel.getParent() instanceof ViewGroup parent) parent.removeView(panel);
+        findViewById(R.id.main).setVisibility(VISIBLE);
+    }
+
+    private void cancelVisitProgress() {
+        if (visitProgress == null || !resumed || isFinishing() || isDestroyed()) return;
+        final boolean page = progressStage == VisitProgressPanel.Stage.PAGE;
+        viewerRevealed = true;
+        hideVisitProgress();
+        if (!page) cancelVisitPreparation();
+        else if (viewerPageLoading()) cancelViewerLoad();
     }
 
     private void cancelViewerLoad() {

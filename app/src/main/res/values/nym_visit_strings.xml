@@ -2,8 +2,6 @@
 <resources>
     <string name="nym_route_name" translatable="false">Nym</string>
     <string name="nym_confirm_start">Destination: %1$s\n%2$s</string>
-    <string name="nym_requester_resolution_details">The selected public Nym requester resolves destination names after you choose Load.</string>
-    <string name="nym_managed_resolution_details">After you choose Load, pURL sends DNS queries through Nym to %1$s. That resolver can see destination names. pURL checks the returned addresses and trusts the public Nym requester to connect to the chosen address.</string>
     <string name="nym_route_details">This visit uses Nym while the viewer is in the foreground on a validated, unmetered network. Nym can use data while idle. Browser DNS hints used the system resolver in prototype tests. Routing of Safe Browsing and other platform traffic remains unverified. Another app can deliberately use the local Nym listener.</string>
     <string name="nym_start">Start Nym</string>
     <string name="nym_load">Load page</string>

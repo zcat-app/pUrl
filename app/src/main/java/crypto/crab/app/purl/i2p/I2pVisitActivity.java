@@ -162,6 +162,21 @@ public final class I2pVisitActivity extends WebActivity {
         }
     }
     private InitialOpen initialOpen;
+    // Display deadline only. The original acquisition closure owns the one-use decision.
+    private long displayOpenUntil = -1;
+
+    @Override protected boolean pendingVisitOpen() {
+        return displayOpenUntil >= 0;
+    }
+
+    @Override protected long visitOpenRemainingMs() {
+        return displayOpenUntil < 0 ? Long.MAX_VALUE : displayOpenUntil - android.os.SystemClock.elapsedRealtime();
+    }
+
+    @Override protected void cancelVisitPreparation() {
+        final View cancel = findViewById(R.id.i2p_visit_cancel);
+        if (cancel.isEnabled()) cancel.performClick();
+    }
     private long startSerial;
     private boolean observingIdentity;
     private AlertDialog confirmation;
@@ -487,6 +502,7 @@ public final class I2pVisitActivity extends WebActivity {
             final var shared = open ? null : controller.joinPreparation(this, destination, changed);
             if (shared != null) {
                 displayOnly = false; retirementDisplayHandler.removeCallbacks(retirementDisplay);
+                displayOpenUntil = -1;
                 preparation = shared; ownership = controller.ownerFor(shared, this); runSubmitted = false;
                 localRefusal = 0;
                 controller.observePreparation(preparation, ownership, this, changed); return;
@@ -530,6 +546,7 @@ public final class I2pVisitActivity extends WebActivity {
                     preparation = controller.beginPreparation(this, changed);
                     displayOnly = false; retirementDisplayHandler.removeCallbacks(retirementDisplay);
                     ownership = controller.ownerFor(preparation, this);
+                    displayOpenUntil = authorizedAt < 0 ? -1 : authorizedAt + INITIAL_OPEN_MS;
                     if (authorizedAt >= 0 && resumedForInitialOpen()) {
                         final var pending = new InitialOpen(preparation, destination.exactUrl, authorizedAt);
                         if (pending.current()) initialOpen = pending;
@@ -736,7 +753,9 @@ public final class I2pVisitActivity extends WebActivity {
         final View root = findViewById(R.id.main);
         I2pVisitPresentation.apply(root, panel, specificReason);
         setI2pWait(active && !withdrawn && !fullReady ? snapshot.deadlines.elapsedSinceStartMs : -1,
-                I2pVisitDisplay.waitStep(snapshot, preparation == null ? null : preparation.observedStage));
+                I2pVisitDisplay.waitStep(snapshot, preparation == null ? null : preparation.observedStage),
+                trafficText.isEmpty() ? elapsedText : elapsedText + "\n" + trafficText,
+                fullReady && !limitText.isEmpty());
         sheets.update(panel, checks, specificReason);
         sheets.namingAction(namingCheck != null, localRefusal);
         if (showingPageWait) {
@@ -783,6 +802,7 @@ public final class I2pVisitActivity extends WebActivity {
                     combine ? pending.url() : null, new I2pController.RendererCallback() {
                 private boolean granted;
                 @Override public void ready(I2pController.RendererRoute route) {
+                    if (pending != null && pending.preparation() == preparation) displayOpenUntil = -1;
                     i2pRenderer = route; granted = true;
                     try {
                         callback.acquired(route.nativeLease());
@@ -794,11 +814,15 @@ public final class I2pVisitActivity extends WebActivity {
                     if (visible) render(controller.preparationSnapshot(preparation));
                 }
                 @Override public void refused(NativeFormProxyCoordinator.Failure reason) {
+                    if (pending != null && pending.preparation() == preparation) displayOpenUntil = -1;
                     if (granted) callback.invalidated(reason); else callback.failed(reason);
                     if (visible) render(controller.preparationSnapshot(preparation));
                 }
             });
-        } catch (IOException unavailable) { callback.failed(NativeFormProxyCoordinator.Failure.STALE); }
+        } catch (IOException unavailable) {
+            displayOpenUntil = -1;
+            callback.failed(NativeFormProxyCoordinator.Failure.STALE);
+        }
     }
     private boolean resumedForInitialOpen() {
         return getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED);
@@ -806,6 +830,7 @@ public final class I2pVisitActivity extends WebActivity {
 
     private void discardInitialOpen() {
         initialOpenAcceptedAt = -1;
+        displayOpenUntil = -1;
         initialOpen = null;
         if (controller != null) controller.discardInitialVisit(i2pRenderer);
     }

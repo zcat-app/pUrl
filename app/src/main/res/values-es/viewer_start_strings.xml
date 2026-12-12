@@ -8,7 +8,25 @@
     <string name="viewer_start_more">Opciones avanzadas</string>
     <string name="viewer_connect_only">Solo conectar</string>
     <string name="viewer_connect_without_opening">Conectar sin abrir el sitio web</string>
-    <string name="viewer_connect_only_benefit">Comprueba la conexión antes de contactar con el sitio web. Pulsa «%1$s» para visitarlo.</string>
+    <string name="viewer_connect_only_benefit">Comprueba primero la conexión. Cuando quieras contactar con el sitio, pulsa el botón «%1$s».</string>
     <string name="i2p_start_technical">pURL deja de intentar conectarse a los 10 minutos. La sesión dura hasta 30 minutos desde que la ruta está lista y termina como máximo 40 minutos después del inicio.</string>
     <string name="nym_start_technical">El nodo de entrada es el primer salto de la ruta por Nym. El nodo de salida público se conecta al sitio web en tu nombre.</string>
+    <string name="start_store_identity">pURL guarda esta identidad en el dispositivo para futuras visitas.</string>
+    <string name="start_saved_identity">Se usará tu identidad de I2P guardada</string>
+    <string name="start_more_below">Más abajo</string>
+    <string name="start_back_to_top">Arriba</string>
+    <string name="start_check_identity">Marca «%1$s» para continuar.</string>
+    <string name="start_open_later">Conéctate ahora. Abre el sitio después.</string>
+    <string name="start_auto_open">La página se abrirá automáticamente al conectarse.</string>
+    <string name="start_keep_open">Mantén pURL abierta</string>
+    <string name="start_unmetered">Usa una red sin límite de datos</string>
+    <string name="start_data">Conectarse y navegar consume datos y batería.</string>
+    <string name="start_android">Qué puede ver Android</string>
+    <string name="start_nym_network">Usa una red verificada sin límite de datos. Nym puede consumir datos incluso en reposo.</string>
+    <string name="start_who">¿Quién ve los nombres de los sitios?</string>
+    <string name="start_resolver">%1$s ve los nombres enviados por Nym. pURL comprueba las respuestas y confía en que el nodo de salida use la dirección elegida.</string>
+    <string name="start_bypass">¿Qué puede eludir Nym?</string>
+    <string name="start_nym_privacy">En las pruebas, las sugerencias del navegador usaron el DNS de Android. No se han verificado las rutas de Navegación segura ni del sistema. Otras aplicaciones pueden usar la conexión local de Nym.</string>
+    <string name="start_i2p_lifetime">La visita termina si sales de pURL, bloqueas el teléfono, pierdes la conexión o cambias de red. Para volver, conéctate de nuevo y pulsa el botón «%1$s».</string>
+    <string name="start_i2p_dns">Las sugerencias de la página pueden enviar nombres de sitios al servicio DNS de Android fuera de I2P, incluso con los scripts desactivados.</string>
 </resources>

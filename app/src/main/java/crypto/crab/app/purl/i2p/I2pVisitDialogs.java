@@ -11,7 +11,6 @@ import android.text.style.RelativeSizeSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CheckBox;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -27,68 +26,26 @@ import crypto.crab.app.purl.ui.web.ViewerStartChoice;
 final class I2pVisitDialogs {
     private I2pVisitDialogs() { }
 
-    record Start(AlertDialog dialog, CheckBox identity, CheckBox only,
+    record Start(AlertDialog dialog, ViewerStartChoice choice,
                  java.util.function.BiConsumer<android.content.DialogInterface, Boolean> plain) {
-        boolean consent() { return identity != null && identity.isChecked(); }
+        boolean consent() { return choice.consent(); }
     }
 
     static Start start(Activity host, String exactUrl, boolean offer, boolean needsIdentity,
                        java.util.function.BiConsumer<android.content.DialogInterface, Boolean> confirmed) {
-        final boolean zorro = AppearanceActivity.isZorro(host);
-        final float density = host.getResources().getDisplayMetrics().density;
-        final CheckBox identity = new CheckBox(host);
-        identity.setId(R.id.i2p_first_identity_consent);
-        identity.setText(R.string.i2p_confirm_identity_label);
-        identity.setSaveEnabled(false);
-        ViewerStartChoice.focusRing(identity, zorro, false);
-        identity.setChecked(false);
-        identity.setTextSize(15);
-        identity.setLineSpacing(0, 1.25f);
-        syllables(identity);
-        // The box stays aligned with the first line of its sentence, however many lines the sentence takes.
-        identity.setGravity(Gravity.TOP | Gravity.START);
-        final int gap = Math.round(8 * density);
-        identity.setPadding(identity.getPaddingLeft(), gap, identity.getPaddingRight(), gap);
-        identity.setMinHeight(Math.round(48 * density));
-        identity.setTextColor(host.getColor(zorro ? R.color.e_ink : R.color.b_on_bg));
-        final var content = new LinearLayout(host);
-        content.setOrientation(LinearLayout.VERTICAL);
-        final var destination = new TextView(host);
-        destination.setId(R.id.i2p_visit_dialog_destination);
-        destination.setText(exactUrl);
-        destination.setTypeface(Typeface.MONOSPACE);
-        destination.setTextSize(14);
-        destination.setTextIsSelectable(true);
-        destination.setTextColor(host.getColor(zorro ? R.color.e_ink : R.color.b_on_bg));
-        destination.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);
-        if (needsIdentity) {
-            final var consent = ViewerStartChoice.section(content, zorro, R.string.i2p_confirm_identity);
-            consent.addView(identity, new LinearLayout.LayoutParams(-1, -2));
-            ViewerStartChoice.text(consent, zorro, R.string.i2p_confirm_identity_use);
-        }
-        final var route = ViewerStartChoice.destination(content, zorro, destination, R.string.design_route_i2p);
-        if (offer) ViewerStartChoice.text(route, zorro, host.getString(R.string.i2p_confirm_open_together,
-                host.getString(R.string.viewer_connect_and_open)));
-        else ViewerStartChoice.text(route, zorro, host.getString(R.string.i2p_confirm_open_separate,
-                host.getString(R.string.i2p_visit_start_confirm), host.getString(R.string.load_page)));
-        final var conditions = ViewerStartChoice.section(content, zorro, R.string.viewer_start_conditions);
-        ViewerStartChoice.text(conditions, zorro, offer ? R.string.i2p_confirm_resources
-                : R.string.i2p_visit_resource_notice).setId(R.id.i2p_visit_dialog_notice);
-        if (offer) {
-            ViewerStartChoice.text(conditions, zorro, R.string.i2p_confirm_session_end);
-            ViewerStartChoice.text(conditions, zorro, host.getString(R.string.i2p_confirm_return,
-                    host.getString(R.string.i2p_visit_start_confirm), host.getString(R.string.load_page)));
-        }
-        ViewerStartChoice.text(conditions, zorro, R.string.i2p_connection_dns_lead);
-        final var only = ViewerStartChoice.details(conditions, zorro, (needsIdentity ? host.getString(R.string.i2p_confirm_identity_limits)
-                + "\n\n" : "") + host.getString(R.string.i2p_start_technical), offer, R.string.load_page);
-        final var builder = new AlertDialog.Builder(host)
-                .setTitle(offer ? R.string.i2p_confirm_title : R.string.i2p_visit_start_title)
-                .setView(content)
-                .setNegativeButton(android.R.string.cancel, (dialog, which) -> { })
-                .setPositiveButton(offer ? R.string.viewer_connect_and_open : R.string.i2p_visit_start_confirm, null);
-        if (!zorro) builder.setIcon(tinted(host, R.drawable.b_ic_i2p, R.color.b_primary));
-        return new Start(builder.create(), needsIdentity ? identity : null, only, confirmed);
+        final var choice = new ViewerStartChoice(host, AppearanceActivity.isZorro(host), R.string.i2p_confirm_title,
+                R.id.i2p_visit_dialog_destination, exactUrl);
+        // Joining a running preparation can skip identity observation. Do not infer saved state then.
+        choice.identity(needsIdentity, offer);
+        final var card = choice.card();
+        choice.info(card, R.drawable.viewer_start_phone, R.string.start_keep_open,
+                host.getString(R.string.start_i2p_lifetime, host.getString(R.string.load_page)));
+        choice.info(card, R.drawable.b_ic_wifi, R.string.start_unmetered,
+                host.getText(R.string.start_data)).setId(R.id.i2p_visit_dialog_notice);
+        choice.info(card, R.drawable.b_ic_shield, R.string.start_android, host.getText(R.string.start_i2p_dns));
+        choice.details(host.getString(R.string.i2p_start_technical) + (needsIdentity
+                ? "\n\n" + host.getString(R.string.i2p_confirm_identity_limits) : ""), offer, R.string.load_page);
+        return new Start(choice.dialog(R.string.i2p_visit_start_confirm), choice, confirmed);
     }
 
     static AlertDialog stop(Activity host, Runnable confirmed) {
@@ -103,20 +60,11 @@ final class I2pVisitDialogs {
     }
 
     static void decorateStart(Start start, Activity host, Runnable open) {
-        final var dialog = start.dialog();
-        decorate(dialog, host, false, open == null);
-        final boolean zorro = AppearanceActivity.isZorro(host);
-        ViewerStartChoice.bind(dialog, zorro, start.identity() == null, start.only(), combined -> {
-            if (start.identity() != null && !start.consent()) return;
+        start.choice().bind(start.dialog(), true, combined -> {
             if (combined) {
                 if (open != null) open.run();
-            } else start.plain().accept(dialog, start.consent());
+            } else start.plain().accept(start.dialog(), start.consent());
         });
-        if (start.identity() != null) {
-            final var primary = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            start.identity().setOnCheckedChangeListener((box, checked) ->
-                    ViewerStartChoice.action(primary, zorro, checked));
-        }
     }
 
     /** After {@code ScreenCapturePolicy.showDialog}: the shared heading arrangement plus the skin's decision-sheet composition. */
@@ -194,15 +142,6 @@ final class I2pVisitDialogs {
         column.addView(body, new LinearLayout.LayoutParams(-1, -2, 1));
         column.addView(actions, new LinearLayout.LayoutParams(-1, -2));
         body.setVerticalFadingEdgeEnabled(true);
-    }
-
-    /**
-     * A long localized word (Russian "маршрутизатор" at 200% on 320dp) breaks at a syllable with a hyphen, as the shared dialogs do at
-     * large text, never mid-word without one. Normal text keeps the platform's whole words: hyphenation only acts where a word cannot fit.
-     */
-    private static void syllables(TextView text) {
-        text.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_HIGH_QUALITY);
-        text.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_FULL);
     }
 
     private static View kicker(Activity host, int text) {

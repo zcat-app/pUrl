@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="nym_confirm_start">Destino: %1$s\n%2$s</string>
-    <string name="nym_requester_resolution_details">Tras elegir Cargar, el nodo de salida público de Nym seleccionado resuelve los nombres de destino.</string>
-    <string name="nym_managed_resolution_details">Tras elegir Cargar, pURL envía consultas DNS por Nym a %1$s. Ese resolvedor puede ver los nombres de destino. pURL comprueba las direcciones devueltas y confía en que el nodo de salida público de Nym se conecte a la dirección elegida.</string>
     <string name="nym_route_details">Esta visita usa Nym mientras el visor está en primer plano y la red está validada y sin medición. Nym puede consumir datos en reposo. En el prototipo, las sugerencias DNS del navegador usaron el resolvedor del sistema. Falta verificar el enrutamiento de Navegación segura y del resto del tráfico de la plataforma. Otra aplicación puede usar deliberadamente el puerto local de Nym.</string>
     <string name="nym_start">Iniciar Nym</string>
     <string name="nym_load">Cargar página</string>

@@ -30,6 +30,18 @@ final class ViewerWait {
         return verified ? R.string.wait_tor_viewer : R.string.wait_tor_check;
     }
 
+    static VisitProgressPanel.Stage stage(int step, boolean page) {
+        if (page) return VisitProgressPanel.Stage.PAGE;
+        if (step == R.string.wait_i2p_viewer || step == R.string.wait_tor_viewer || step == R.string.wait_nym_viewer)
+            return VisitProgressPanel.Stage.VIEWER;
+        if (step == R.string.wait_i2p_client) return VisitProgressPanel.Stage.CLIENT;
+        if (step == R.string.wait_i2p_tunnels) return VisitProgressPanel.Stage.TUNNELS;
+        if (step == R.string.wait_i2p_peers || step == R.string.wait_i2p_cached || step == R.string.wait_i2p_check
+                || step == R.string.wait_tor_check)
+            return VisitProgressPanel.Stage.CONNECTING;
+        return VisitProgressPanel.Stage.STARTING;
+    }
+
     static void steps(View root, int message) {
         final TextView steps = root.findViewById(R.id.viewer_wait_steps);
         if (message != 0 && !Integer.valueOf(message).equals(steps.getTag())) {

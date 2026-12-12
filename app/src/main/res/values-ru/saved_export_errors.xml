@@ -1,0 +1,7 @@
+<resources>
+    <string name="saved_export_field">Ссылка № %1$d при сортировке по URL. Сократите поле «%2$s» до %3$d байт в UTF-8. Файл не экспортирован.</string>
+    <string name="saved_export_unicode">Ссылка № %1$d при сортировке по URL. Исправьте текст в поле «%2$s». Файл не экспортирован.</string>
+    <string name="saved_export_rows">Можно экспортировать не более %1$d ссылок. Файл не экспортирован.</string>
+    <string name="saved_export_size">Размер полного экспорта превышает %1$d МиБ. Файл не экспортирован.</string>
+    <string name="saved_export_stage">Проверьте свободное место на устройстве и повторите попытку. Файл не экспортирован.</string>
+</resources>

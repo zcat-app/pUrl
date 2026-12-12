@@ -1,0 +1,7 @@
+<resources>
+    <string name="saved_export_field">Enlace %1$d por orden de URL. Acorta «%2$s» a un máximo de %3$d bytes en UTF-8. No se exportó ningún archivo.</string>
+    <string name="saved_export_unicode">Enlace %1$d por orden de URL. Corrige el texto no válido de «%2$s». No se exportó ningún archivo.</string>
+    <string name="saved_export_rows">El límite de exportación es de %1$d enlaces. No se exportó ningún archivo.</string>
+    <string name="saved_export_size">La exportación completa supera los %1$d MiB. No se exportó ningún archivo.</string>
+    <string name="saved_export_stage">Comprueba el espacio libre del dispositivo y vuelve a intentarlo. No se exportó ningún archivo.</string>
+</resources>

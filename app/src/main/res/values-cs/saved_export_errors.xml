@@ -1,0 +1,7 @@
+<resources>
+    <string name="saved_export_field">Odkaz č. %1$d v pořadí podle URL. Zkraťte pole „%2$s“ na nejvýše %3$d bajtů v UTF-8. Soubor se neexportoval.</string>
+    <string name="saved_export_unicode">Odkaz č. %1$d v pořadí podle URL. Opravte neplatný text v poli „%2$s“. Soubor se neexportoval.</string>
+    <string name="saved_export_rows">Export podporuje nejvýše %1$d odkazů. Soubor se neexportoval.</string>
+    <string name="saved_export_size">Celý export přesahuje %1$d MiB. Soubor se neexportoval.</string>
+    <string name="saved_export_stage">Zkontrolujte volné místo v zařízení a zkuste to znovu. Soubor se neexportoval.</string>
+</resources>

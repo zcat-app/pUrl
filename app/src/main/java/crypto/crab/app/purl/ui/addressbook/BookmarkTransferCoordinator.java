@@ -35,10 +35,16 @@ final class BookmarkTransferCoordinator {
         return instance;
     }
 
+    // Keep only structural metadata. A Throwable can carry suppressed provider or file details.
+    record ExportIssue(BookmarkTransferCodec.ExportReason reason, BookmarkTransferCodec.Field field,
+                       int ordinal) { }
+
     static final class Session {
         final String token = UUID.randomUUID().toString();
         State state = State.IDLE;
         Failure failure = Failure.NONE;
+        ExportIssue exportIssue;
+        boolean stageFailed;
         volatile boolean cancelled;
         long started;
         BookmarkTransferCodec.Document document;
@@ -51,12 +57,16 @@ final class BookmarkTransferCoordinator {
     static final class Snapshot {
         final State state;
         final Failure failure;
+        final ExportIssue exportIssue;
+        final boolean stageFailed;
         final BookmarkTransferPreview preview;
         final boolean[] selected;
         final boolean legacyInvalid, refreshed, slow, busy;
         final int added;
         Snapshot(Session session, boolean busy) {
             this.busy = busy;
+            exportIssue = session.exportIssue;
+            stageFailed = session.stageFailed;
             state = session.state; failure = session.failure; preview = session.preview;
             selected = session.selected == null ? null : session.selected.clone();
             legacyInvalid = session.legacyInvalid; refreshed = session.refreshed; added = session.added;
@@ -100,7 +110,11 @@ final class BookmarkTransferCoordinator {
                 }
                 check(session); publish(session, State.PICK_EXPORT, Failure.NONE);
             } catch (AddressBookException failure) { fail(session, Failure.STORAGE); }
-            catch (IOException failure) { fail(session, Failure.FORMAT); }
+            catch (BookmarkTransferCodec.ExportFailure failure) {
+                failExport(session, new ExportIssue(failure.reason, failure.field, failure.ordinal));
+            } catch (IOException | java.nio.file.DirectoryIteratorException | SecurityException failure) {
+                failExport(session, null);
+            }
         });
     }
     synchronized boolean read(String token, Uri source) {
@@ -207,6 +221,7 @@ final class BookmarkTransferCoordinator {
         session.cancelled = false; session.failure = Failure.NONE; session.document = null;
         session.preview = null; session.selected = null; session.legacyInvalid = false;
         session.refreshed = false; session.added = 0;
+        session.exportIssue = null; session.stageFailed = false;
     }
     private synchronized boolean submit(Session session, Runnable task) {
         if (busy) { session.failure = Failure.BUSY; session.state = State.FAILED; return false; }
@@ -239,6 +254,12 @@ final class BookmarkTransferCoordinator {
     }
     private synchronized void publish(Session session, State state, Failure failure) {
         if (!session.cancelled) { session.state = state; session.failure = failure; }
+    }
+    private synchronized void failExport(Session session, ExportIssue issue) {
+        if (session.cancelled) return;
+        session.exportIssue = issue;
+        session.stageFailed = issue == null;
+        fail(session, session.stageFailed ? Failure.STORAGE : Failure.FORMAT);
     }
     private void fail(Session session, Failure failure) { publish(session, State.FAILED, failure); }
     private static void check(Session session) throws InterruptedIOException {

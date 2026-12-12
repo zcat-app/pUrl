@@ -156,6 +156,59 @@ public class BookmarkTransferDeviceTest {
         awaitState(BookmarkTransferCoordinator.State.FAILED);assertEquals(BookmarkTransferCoordinator.Failure.PROVIDER,owner.snapshot(token).failure);assertEquals(0,ownedStages());
         assertArrayEquals(new byte[]{42},Files.readAllBytes(unrelated.toPath()));
     }
+    @Test public void exportRefusalKeepsOnlyFieldAndPositionUntilNextOperation() throws Exception {
+        final var legacy = new crypto.crab.app.purl.model.UrlRecord();
+        legacy.url = "https://example.invalid/z";
+        legacy.name = "legacy";
+        legacy.description = "x".repeat(BookmarkTransferCodec.MAX_DESCRIPTION + 1);
+        try (final var realm = Realm.getInstance(configuration)) {
+            realm.executeTransaction(database -> database.copyToRealm(legacy));
+        }
+        assertEquals(UrlRecordDao.ImportResult.IMPORTED,
+                UrlRecordDao.importNew(Collections.singletonList(row("a", "first", 1))));
+        assertTrue(owner.export(token));
+        awaitState(BookmarkTransferCoordinator.State.FAILED);
+        final var failed = owner.snapshot(token);
+        assertEquals(BookmarkTransferCoordinator.Failure.FORMAT, failed.failure);
+        assertEquals(BookmarkTransferCodec.ExportReason.FIELD_BYTES, failed.exportIssue.reason());
+        assertEquals(BookmarkTransferCodec.Field.DESCRIPTION, failed.exportIssue.field());
+        assertEquals(2, failed.exportIssue.ordinal());
+        assertFalse(failed.stageFailed);
+        assertFalse(owner.write(token, BookmarkTransferProvider.uri("destination")));
+        assertEquals(0, call("status", null).getInt("opened"));
+        assertEquals(0, ownedStages());
+        assertEquals(legacy.description, UrlRecordDao.findByUrl(legacy.url).description);
+        assertTrue(owner.chooseImport(token));
+        assertNull(owner.snapshot(token).exportIssue);
+    }
+
+    @Test public void exportStageCreationFailureIsStorageAndNeverOpensProvider() throws Exception {
+        final var notDirectory = File.createTempFile("occupied", ".tmp", directory);
+        // Allow cleanup to complete, then fail creation in the same worker.
+        final var wrapped = new android.content.ContextWrapper(context) {
+            private boolean cleaned;
+            @Override public File getCacheDir() {
+                if (cleaned) return notDirectory;
+                cleaned = true;
+                return directory;
+            }
+        };
+        final var constructor = BookmarkTransferCoordinator.class.getDeclaredConstructor(Context.class);
+        constructor.setAccessible(true);
+        owner = constructor.newInstance(wrapped);
+        token = owner.create().token;
+        assertTrue(owner.export(token));
+        awaitState(BookmarkTransferCoordinator.State.FAILED);
+        final var failed = owner.snapshot(token);
+        assertEquals(BookmarkTransferCoordinator.Failure.STORAGE, failed.failure);
+        assertTrue(failed.stageFailed);
+        assertNull(failed.exportIssue);
+        assertFalse(owner.write(token, BookmarkTransferProvider.uri("destination")));
+        assertEquals(0, call("status", null).getInt("opened"));
+        assertTrue(owner.chooseImport(token));
+        assertFalse(owner.snapshot(token).stageFailed);
+    }
+
     @Test public void malformedOversizedAndCancelledPickerDoNotWrite()throws Exception{
         for(final boolean oversized:new boolean[]{false,true}){
             final var extras=new Bundle();extras.putByteArray("bytes","{broken".getBytes(StandardCharsets.UTF_8));

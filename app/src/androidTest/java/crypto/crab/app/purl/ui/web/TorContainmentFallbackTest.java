@@ -279,7 +279,10 @@ public class TorContainmentFallbackTest {
         tor = null;
         final var release = new CountDownLatch(1);
         final var held = new AtomicBoolean();
-        try (var origin = new ArchivePolicyFixture(); var socks = new ViewerOwnedSocksFixture(origin.url("/"))) {
+        final var trace = new TorRedirectTrace();
+        try (var origin = new ArchivePolicyFixture(trace);
+             var socks = new ViewerOwnedSocksFixture(origin.url("/"),
+                     (host, port) -> trace.event("refused non-owned target port=" + port), trace)) {
             origin.html("/tor-page", HTML.replace("Tor page", "<a href='/linked' "
                     + "style='display:block;height:100vh'>Tor page</a>"));
             origin.html("/linked", "");
@@ -287,8 +290,10 @@ public class TorContainmentFallbackTest {
             tor = new TorFixtureController(socks.endpoint(), endpoint -> origin.client.newBuilder()
                     .proxy(new Proxy(Proxy.Type.SOCKS, endpoint)).followRedirects(true)
                     .callTimeout(20, TimeUnit.SECONDS).addNetworkInterceptor(chain -> {
-                        final var response = chain.proceed(chain.request());
                         final var path = chain.request().url().encodedPath();
+                        trace.event("adapter " + path + " client=" + chain.connection().socket().getLocalPort()
+                                + " proxy=" + chain.connection().route().proxy().type());
+                        final var response = chain.proceed(chain.request());
                         if (path.equals("/linked"))
                             return response.newBuilder().code(302).message("Found").header("Location", "/landed").build();
                         if (path.equals("/landed")) {
@@ -314,6 +319,7 @@ public class TorContainmentFallbackTest {
                         original.set(web(a));
                         assertTrue(web(a).getGlobalVisibleRect(bounds));
                     });
+                    trace.event("tap");
                     final long down = SystemClock.uptimeMillis();
                     for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
                         final var event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
@@ -326,14 +332,25 @@ public class TorContainmentFallbackTest {
                     await(scenario, a -> held.get() && pageWaitShown(a, R.string.viewer_opening, "127.0.0.1")
                             && web(a) == original.get(), "Redirect held with original page visible");
                 } finally {
+                    trace.event("release redirect");
                     release.countDown();
                 }
                 await(scenario, a -> web(a) == original.get() && origin.url("/landed").equals(web(a).getUrl())
                         && "landed".equals(web(a).getTitle()) && !a.viewerPageLoading()
                         && !a.findViewById(R.id.viewer_slow_load).isShown(), "Redirect target completed");
-                assertEquals(java.util.List.of("GET /tor-page", "GET /linked", "GET /landed"), origin.receipts());
-                assertEquals(3, socks.connects.get());
-                origin.healthy();
+                trace.event("landed complete");
+                final var expected = java.util.List.of("GET /tor-page", "GET /linked", "GET /landed");
+                try {
+                    assertEquals(expected, origin.receipts());
+                    assertEquals(3, socks.connects.get());
+                    trace.assertRelayed(expected);
+                    origin.healthy();
+                    socks.healthy();
+                } catch (AssertionError mismatch) {
+                    // Preserve the original failure. Allow one TLS read timeout for late request diagnostics.
+                    trace.event("assertion failed");
+                    throw new AssertionError(mismatch.getMessage() + " " + trace.describeAfterDrain(), mismatch);
+                }
             }
         }
     }

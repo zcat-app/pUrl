@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicReference;
 final class ViewerOwnedSocksFixture implements Closeable {
     final AtomicInteger connects = new AtomicInteger();
     private final int allowedPort;
+    private final TorRedirectTrace trace;
     private final java.util.function.BiConsumer<String, Integer> refusalObserver;
     private final ServerSocket listener;
     private final Thread acceptor;
@@ -33,6 +34,11 @@ final class ViewerOwnedSocksFixture implements Closeable {
         this(ownedOrigin, (host, port) -> { });
     }
     ViewerOwnedSocksFixture(String ownedOrigin, java.util.function.BiConsumer<String, Integer> refusalObserver) throws IOException {
+        this(ownedOrigin, refusalObserver, null);
+    }
+    ViewerOwnedSocksFixture(String ownedOrigin, java.util.function.BiConsumer<String, Integer> refusalObserver,
+                            TorRedirectTrace trace) throws IOException {
+        this.trace = trace;
         URI uri = URI.create(ownedOrigin);
         if (!"127.0.0.1".equals(uri.getHost()) || uri.getPort() < 1) throw new IllegalArgumentException("Owned loopback origin required");
         allowedPort = uri.getPort();
@@ -76,6 +82,7 @@ final class ViewerOwnedSocksFixture implements Closeable {
             Socket upstream=new Socket(); sockets.add(upstream);
             try(upstream) {
                 upstream.connect(new InetSocketAddress(InetAddress.getByAddress(new byte[]{127,0,0,1}), allowedPort),3000);
+                if (trace != null) trace.connected(client.getPort(), upstream.getLocalPort(), port);
                 upstream.setSoTimeout(5000); connects.incrementAndGet();
                 client.getOutputStream().write(new byte[]{5,0,0,1,127,0,0,1,0,0}); client.getOutputStream().flush();
                 java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);

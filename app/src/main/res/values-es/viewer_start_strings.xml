@@ -17,7 +17,7 @@
     <string name="start_back_to_top">Arriba</string>
     <string name="start_check_identity">Marca «%1$s» para continuar.</string>
     <string name="start_open_later">Conéctate ahora. Abre el sitio después.</string>
-    <string name="start_auto_open">Permitir una solicitud al conectar, antes de que caduque el permiso.</string>
+    <string name="start_auto_open">Si se conecta a tiempo, pURL abrirá esta página una sola vez.</string>
     <string name="start_keep_open">Mantén pURL abierta</string>
     <string name="start_unmetered">Usa una red sin límite de datos</string>
     <string name="start_data">Conectarse y navegar consume datos y batería.</string>

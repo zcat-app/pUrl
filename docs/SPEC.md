@@ -250,6 +250,12 @@ before Start. Use no phone-side resolver for these destination queries. Keep
 the URL hostname and Android hostname and certificate verification for each
 HTTPS or WSS request.
 
+For pURL-managed Nym website lookups, default to Quad9 Secure when no preference exists. Offer Cloudflare Standard and Google Public DNS once qualified. Use the same picker in Nym settings and the Nym DNS warning. Explain which domain names providers see, their stated logging, retention and filtering practices, and how browser hints may still use Android DNS. This choice affects only pURL-managed Nym lookups.
+
+Explicit Save from either entry updates the Nym default. Cancel or failed Save preserves the prior choice. Report failures. Require a currently qualified provider and exit pair. Automatic may choose a compatible exit. Explain incompatible or invalid choices and require explicit correction without fallback.
+
+Before accepting either Start action, redisplay any changed choice for fresh confirmation of the same destination. Revalidate the exact pair on acceptance and keep it fixed for that generation. Show the active provider separately from any saved change for future visits. Using the picker neither interrupts the visit nor grants network, Load or replay authority.
+
 For each new connection attempt, including retries and redirects requiring
 a new connection, send only an exact validated numeric address and port
 for the request's canonical hostname, from a current authenticated answer.

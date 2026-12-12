@@ -18,20 +18,43 @@ import okhttp3.HttpUrl;
 
 /** Current evidence for exact public requester and resolution-mode pairs. */
 final class NymRequesterPolicy {
-    enum Resolver {
-        REQUESTER(null, null),
+    enum Provider {
         QUAD9_SECURE("https://dns.quad9.net/dns-query", new byte[]{9, 9, 9, 9}),
-        CLOUDFLARE_STANDARD("https://cloudflare-dns.com/dns-query", new byte[]{1, 1, 1, 1});
+        CLOUDFLARE_STANDARD("https://cloudflare-dns.com/dns-query", new byte[]{1, 1, 1, 1}),
+        GOOGLE_PUBLIC("https://dns.google/dns-query", new byte[]{8, 8, 8, 8});
 
         final HttpUrl endpoint;
         private final byte[] bootstrap;
 
-        Resolver(String url, byte[] bootstrap) {
-            endpoint = url == null ? null : HttpUrl.get(url);
+        Provider(String url, byte[] bootstrap) {
+            endpoint = HttpUrl.get(url);
             this.bootstrap = bootstrap;
         }
 
-        byte[] bootstrap() { return bootstrap == null ? null : bootstrap.clone(); }
+        byte[] bootstrap() { return bootstrap.clone(); }
+    }
+
+    // A documented endpoint alone does not establish a supported resolution mode.
+    enum Resolver {
+        REQUESTER(null),
+        QUAD9_SECURE(Provider.QUAD9_SECURE),
+        CLOUDFLARE_STANDARD(Provider.CLOUDFLARE_STANDARD);
+
+        final Provider provider;
+        final HttpUrl endpoint;
+
+        Resolver(Provider provider) {
+            this.provider = provider;
+            endpoint = provider == null ? null : provider.endpoint;
+        }
+
+        byte[] bootstrap() { return provider == null ? null : provider.bootstrap(); }
+
+        static Resolver managed(Provider provider) {
+            if (provider == null) return null;
+            for (var mode : values()) if (mode.provider == provider) return mode;
+            return null;
+        }
     }
 
     /** Published location of the gateway, for display and search only. */
@@ -62,6 +85,9 @@ final class NymRequesterPolicy {
         }
 
         boolean covers(long wallTimeMs) {
+            // Recorded public refusal. Retain the identity for old selections, but
+            // never admit this exact pair, even under a different evidence ID.
+            if (resolver == Resolver.QUAD9_SECURE && requester.equals(LILLE_REQUESTER)) return false;
             return diagnosticWindow == null
                     || wallTimeMs >= diagnosticWindow.validFromEpochMs() && wallTimeMs < diagnosticWindow.expiresAtEpochMs();
         }
@@ -112,9 +138,10 @@ final class NymRequesterPolicy {
     // Preset publication does not qualify a public requester/resolver pair under B-1.
     static final Resolver DEFAULT_RESOLVER = Resolver.QUAD9_SECURE;
     private static final String LILLE_QUAD9_EVIDENCE = "p063-quad9-directory-start-second";
+    private static final String LILLE_REQUESTER = "9jBcGHTpiFUX6Bw2BU5nRbKTyQgF7CSvYfsUESCjZ7sF.G97EE51LqYN3NQ4omWVBcxmJwBdxMYkvN4gRDNECRv57@8JwwKuuTKixx2pGah96PiinJZHd3EvHvgG84nF8Mpusr";
     static final NymRequesterPolicy PRODUCTION = new NymRequesterPolicy(List.of(
             new Profile("p063-quad9-directory-start", "7jfmoMEfp5Knd3YLSg8JE4SdGvhaqHvas3LLmgxvv65u.9yAjzjYsBNGTkYEh9dULdj1RgqaLBFV2fgMZRrcaHvK7@Du9HzfWBLBYA4KsKTEGVPqjRMeLRAfd4jygSV3QDhu1X", DEFAULT_RESOLVER, new Location("BG", "Sofia-Capital", "Sofia")),
-            new Profile(LILLE_QUAD9_EVIDENCE, "9jBcGHTpiFUX6Bw2BU5nRbKTyQgF7CSvYfsUESCjZ7sF.G97EE51LqYN3NQ4omWVBcxmJwBdxMYkvN4gRDNECRv57@8JwwKuuTKixx2pGah96PiinJZHd3EvHvgG84nF8Mpusr", DEFAULT_RESOLVER, new Location("FR", "Hauts-de-France", "Lille"))));
+            new Profile(LILLE_QUAD9_EVIDENCE, LILLE_REQUESTER, DEFAULT_RESOLVER, new Location("FR", "Hauts-de-France", "Lille"))));
 
     private final Map<Resolver, Map<String, Profile>> byResolver;
     private final Map<String, Profile> byEvidenceId;
@@ -208,17 +235,9 @@ final class NymRequesterPolicy {
         }
     }
 
-    List<Profile> automaticProfiles(Resolver requested) {
-        // Quad9 refuses lookups through this exact requester. See the Nym release qualification record.
-        return eligibleProfiles(requested).stream()
-                .filter(profile -> profile.resolver() != Resolver.QUAD9_SECURE
-                        || !LILLE_QUAD9_EVIDENCE.equals(profile.evidenceId()))
-                .toList();
-    }
-
     /** Select once for the Start confirmation. Revalidate the exact choice on acceptance. */
     Profile chooseForStart(Resolver requested) {
-        final var eligible = automaticProfiles(requested);
+        final var eligible = eligibleProfiles(requested);
         return eligible.isEmpty() ? null : eligible.get(ThreadLocalRandom.current().nextInt(eligible.size()));
     }
 

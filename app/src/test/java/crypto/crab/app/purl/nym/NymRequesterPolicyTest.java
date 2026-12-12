@@ -77,21 +77,24 @@ public class NymRequesterPolicyTest {
         assertSame(east, policy.forStart(east.evidenceId(), () -> 0, PARENT_DEADLINE).profile());
     }
 
-    @Test public void automaticQuad9OmitsLilleAndExactSelectionStillFindsIt() {
+    @Test public void quad9RefusalAppliesToAutomaticManualAndBothOwners() {
         final var policy = NymRequesterPolicy.PRODUCTION;
-        final var manual = policy.eligibleProfiles(QUAD9_SECURE);
+        final var manual = policy.configuredProfiles(QUAD9_SECURE);
         final var sofia = manual.stream().filter(p -> p.location().city().equals("Sofia")).findFirst().orElseThrow();
         final var lille = manual.stream().filter(p -> p.location().city().equals("Lille")).findFirst().orElseThrow();
 
-        assertEquals(List.of(sofia), policy.automaticProfiles(QUAD9_SECURE));
+        assertEquals(List.of(sofia), policy.eligibleProfiles(QUAD9_SECURE));
         assertSame(sofia, policy.chooseForStart(QUAD9_SECURE));
-        assertSame(lille, policy.select(QUAD9_SECURE, lille.requester()));
-        assertSame(lille, policy.forStart(lille.evidenceId(), () -> 0, PARENT_DEADLINE).profile());
+        assertNull(policy.select(QUAD9_SECURE, lille.requester()));
+        assertNull(policy.authorize(lille, () -> 0));
+        assertNull(policy.forStart(lille.evidenceId(), () -> 0, PARENT_DEADLINE));
+        final var renamed = new NymRequesterPolicy.Profile("renamed", lille.requester(), QUAD9_SECURE);
+        assertNull(new NymRequesterPolicy(List.of(renamed)).select(QUAD9_SECURE));
         assertNull(new NymRequesterPolicy(List.of(lille)).chooseForStart(QUAD9_SECURE));
     }
 
     @Test public void automaticExclusionDoesNotApplyToOtherPairings() {
-        final var lille = NymRequesterPolicy.PRODUCTION.eligibleProfiles(QUAD9_SECURE).stream()
+        final var lille = NymRequesterPolicy.PRODUCTION.configuredProfiles(QUAD9_SECURE).stream()
                 .filter(p -> p.location().city().equals("Lille")).findFirst().orElseThrow();
         final var sameRequesterDifferentResolver = new NymRequesterPolicy.Profile(
                 lille.evidenceId(), lille.requester(), CLOUDFLARE_STANDARD);

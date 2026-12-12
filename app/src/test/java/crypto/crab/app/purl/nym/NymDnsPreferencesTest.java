@@ -1,0 +1,100 @@
+package crypto.crab.app.purl.nym;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import crypto.crab.app.purl.nym.NymDnsPreferences.Choice;
+import crypto.crab.app.purl.nym.NymRequesterPolicy.Profile;
+import crypto.crab.app.purl.nym.NymRequesterPolicy.Resolver;
+
+import static crypto.crab.app.purl.nym.NymDnsPreferences.Result.*;
+import static crypto.crab.app.purl.nym.NymRequesterPolicy.Provider.*;
+import static org.junit.Assert.*;
+
+public class NymDnsPreferencesTest {
+    @Rule public final TemporaryFolder folder = new TemporaryFolder();
+
+    private final Profile quad = new Profile("quad", "west", Resolver.QUAD9_SECURE);
+    private final Profile cloud = new Profile("cloud", "east", Resolver.CLOUDFLARE_STANDARD);
+    private final NymRequesterPolicy policy = new NymRequesterPolicy(List.of(quad, cloud));
+    private final Choice automatic = new Choice(QUAD9_SECURE, null);
+    private final Choice manual = new Choice(CLOUDFLARE_STANDARD, "east");
+
+    private Path file() { return folder.getRoot().toPath().resolve("choice"); }
+
+    @Test public void documentedPresetsDoNotAuthorizeUnprovedPublicPairs() {
+        assertEquals("https://dns.google/dns-query", GOOGLE_PUBLIC.endpoint.toString());
+        var bytes = GOOGLE_PUBLIC.bootstrap();
+        bytes[0] = 127;
+        assertArrayEquals(new byte[]{8, 8, 8, 8}, GOOGLE_PUBLIC.bootstrap());
+        assertEquals("https://cloudflare-dns.com/dns-query", CLOUDFLARE_STANDARD.endpoint.toString());
+        assertArrayEquals(new byte[]{1, 1, 1, 1}, CLOUDFLARE_STANDARD.bootstrap());
+        for (var provider : List.of(GOOGLE_PUBLIC, CLOUDFLARE_STANDARD)) {
+            assertNull(new Choice(provider, null).chooseForStart(NymRequesterPolicy.PRODUCTION));
+        }
+    }
+
+    @Test public void freshAndLegacyChoicesHaveNoReadSideEffectsOrManualFallback() {
+        assertEquals(automatic, new NymDnsPreferences(file(), () -> null, policy).read());
+        assertEquals(new Choice(QUAD9_SECURE, "west"), new NymDnsPreferences(file(), () -> "west", policy).read());
+        for (var legacy : List.of("", "east", "unknown")) {
+            var old = new NymDnsPreferences(file(), () -> legacy, policy).read();
+            assertEquals(legacy, old.requester());
+            assertNull(old.chooseForStart(policy));
+        }
+        assertFalse(Files.exists(file()));
+    }
+
+    @Test public void bothFieldsCommitTogetherAndStaleOrIncompatibleSavesCannotReplaceThem() {
+        var store = new NymDnsPreferences(file(), () -> null, policy);
+        assertEquals(SAVED, store.save(automatic, manual));
+        assertEquals(manual, new NymDnsPreferences(file(), () -> "west", policy).read());
+        assertEquals(CHANGED, store.save(automatic, automatic));
+        assertEquals(UNAVAILABLE, store.save(manual, new Choice(QUAD9_SECURE, "east")));
+        assertEquals(manual, store.read());
+        assertEquals(SAVED, store.save(manual, automatic));
+        assertEquals(automatic, store.read());
+    }
+
+    @Test public void failedStagingPreservesOriginalChoice() throws Exception {
+        var store = new NymDnsPreferences(file(), () -> null, policy);
+        assertEquals(SAVED, store.save(automatic, manual));
+        Files.createDirectory(file().resolveSibling("choice.pending"));
+        assertEquals(FAILED, store.save(manual, automatic));
+        assertEquals(manual, store.read());
+    }
+
+    @Test public void corruptRecordNeverRestoresLegacyOrAutomaticWithoutExplicitCorrection() throws Exception {
+        var store = new NymDnsPreferences(file(), () -> "west", policy);
+        assertEquals(SAVED, store.save(store.read(), manual));
+        var record = Files.readAllBytes(file());
+        for (int length : new int[]{0, 1, record.length - 1, record.length + 1}) {
+            Files.write(file(), java.util.Arrays.copyOf(record, length));
+            assertNull(store.read().provider());
+            assertNull(store.read().chooseForStart(policy));
+        }
+        assertEquals(SAVED, store.save(store.read(), automatic));
+        assertEquals(automatic, store.read());
+    }
+
+    @Test public void automaticConfirmationCannotSwitchToNewlyEligibleExitOrProvider() {
+        var clock = new AtomicLong(100);
+        var original = new Profile("first", "west", Resolver.QUAD9_SECURE, 100, 200);
+        var later = new Profile("later", "east", Resolver.QUAD9_SECURE, 200, 300);
+        var timed = new NymRequesterPolicy(List.of(original, later, cloud), clock::get);
+        var shown = automatic.chooseForStart(timed);
+        assertSame(original, shown);
+        assertTrue(automatic.matches(timed, shown));
+        clock.set(200);
+        assertFalse(automatic.matches(timed, shown));
+        assertSame(later, automatic.chooseForStart(timed));
+        assertFalse(manual.matches(timed, later));
+        assertTrue(manual.matches(timed, cloud));
+    }
+}

@@ -251,7 +251,15 @@ public final class I2pSharedOwnersDeviceTest {
                             });
                         }
                         awaitState(first, Lifecycle.State.RESUMED);
-                        join(first);
+                        // Losing visibility retired the first renderer. The returning owner
+                        // gets a new one only after explicitly joining the live generation.
+                        I2pBrowsingDeviceTest.awaitStartControl(first);
+                        BoundedActivityAction.onActivity(first, a -> {
+                            assertFalse(firstRoute.get().isCurrent());
+                            assertTrue(secondRoute.get().isCurrent());
+                            assertNull(original.get().owner.snapshot().cause);
+                        });
+                        confirmJoin(first);
                         I2pBrowsingDeviceTest.awaitReady(first, 15000);
                         BoundedActivityAction.onActivity(first, a -> {
                             assertSame(original.get(), I2pBrowsingDeviceTest.preparation(a));
@@ -308,6 +316,10 @@ public final class I2pSharedOwnersDeviceTest {
 
     private static void join(ActivityScenario<I2pVisitActivity> scenario) {
         I2pBrowsingDeviceTest.awaitStart(scenario);
+        confirmJoin(scenario);
+    }
+
+    private static void confirmJoin(ActivityScenario<I2pVisitActivity> scenario) {
         BoundedActivityAction.onActivity(scenario, I2pSharedOwnersDeviceTest::noGrant);
         requestConfirmation(scenario);
         BoundedActivityAction.onActivity(scenario, a -> {

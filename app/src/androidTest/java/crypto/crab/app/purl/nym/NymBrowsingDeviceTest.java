@@ -288,6 +288,53 @@ public final class NymBrowsingDeviceTest {
         }
     }
 
+    /** One explicit request for one candidate. Never run this via the ordinary suite. */
+    @Test public void candidateDnsRequiresExactPairAndExplicitStartLoadStop() throws Exception {
+        final var args = InstrumentationRegistry.getArguments();
+        final String pair = args.getString("purlNymDnsPublic");
+        Assume.assumeNotNull(pair);
+        assertEquals(getClass().getName() + "#candidateDnsRequiresExactPairAndExplicitStartLoadStop",
+                args.getString("class"));
+        assertTrue(java.util.Set.of("google-sofia", "google-lille", "cloudflare-sofia", "cloudflare-lille")
+                .contains(pair));
+        final var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertEquals("crypto.crab.app.purl.nymdnscheck", context.getPackageName());
+        assertEquals(NymReleaseAdmission.Result.AVAILABLE, NymReleaseAdmission.offerResult(context));
+        final var mode = pair.startsWith("google-") ? NymRequesterPolicy.Resolver.GOOGLE_PUBLIC
+                : NymRequesterPolicy.Resolver.CLOUDFLARE_STANDARD;
+        assertSame(mode, NymRequesterPolicy.DEFAULT_RESOLVER);
+        final var policy = NymRequesterPolicy.PRODUCTION;
+        for (var candidate : NymRequesterPolicy.Resolver.values()) {
+            assertEquals(candidate == mode ? 1 : 0, policy.configuredProfiles(candidate).size());
+        }
+        final var profile = policy.select(mode);
+        assertNotNull(profile);
+        assertEquals("dns-check-" + pair, profile.evidenceId());
+        assertEquals(pair.endsWith("-sofia")
+                        ? "870ECA666A2FF1A7A72144B1D00BDEE308C48936AD843AFC22F899EF4F292EAD"
+                        : "0C6D1BA24F8397E009CA198B9F6F3D7FE3BB637104B31786BCAC54D8CCC8BEEF",
+                NymRequesterPolicy.fingerprint(profile.requester()));
+        assertNull(NymExitPicker.savedRequester(context));
+        assertNull(NymEntryPicker.savedGateway(context));
+        final String target = "https://example.org/";
+        try (var scenario = ActivityScenario.<NymVisitActivity>launch(RequestUtils.nymViewerIntent(context, target));
+             var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            startReady(scenario, profile, target);
+            final var worker = workerIdentity(context, scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> assertSame(profile, controller(activity).profile()));
+            final var receipt = new Bundle();
+            receipt.putString("dns_candidate", pair);
+            receipt.putString("dns_stage", "READY_NO_LOAD");
+            InstrumentationRegistry.getInstrumentation().sendStatus(2, receipt);
+            loadPublicPage(scenario);
+            assertTrue(worker.same(workerIdentity(context, scenario)));
+            stopLoaded(scenario);
+            assertTrue(I2pProcessIdentity.retired(worker));
+            receipt.putString("dns_stage", "EXPLICIT_HTTPS_LOAD_AND_RETIREMENT");
+            InstrumentationRegistry.getInstrumentation().sendStatus(2, receipt);
+        }
+    }
+
     @Test public void quad9PublicPageRequiresStartAndLoadAndStopRetires() throws Exception {
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         Assume.assumeTrue("Explicit Nym network acceptance required", "true".equals(
@@ -495,7 +542,7 @@ public final class NymBrowsingDeviceTest {
         final var processes = manager.getRunningAppProcesses();
         assertNotNull(processes);
         final var workers = processes.stream().filter(process -> process.uid == Process.myUid()
-                && process.processName.equals(PACKAGE + NymWorkerService.PROCESS_SUFFIX)).toList();
+                && process.processName.equals(context.getPackageName() + NymWorkerService.PROCESS_SUFFIX)).toList();
         assertEquals("Exactly one original private worker", 1, workers.size());
         assertEquals(identity.pid, workers.get(0).pid);
         assertNotEquals(Process.myPid(), identity.pid);
@@ -749,6 +796,11 @@ public final class NymBrowsingDeviceTest {
 
     private static void startReady(ActivityScenario<NymVisitActivity> scenario,
                                    NymRequesterPolicy.Profile profile) {
+        startReady(scenario, profile, null);
+    }
+
+    private static void startReady(ActivityScenario<NymVisitActivity> scenario,
+                                   NymRequesterPolicy.Profile profile, String expectedTarget) {
         awaitStartAction(scenario);
         final var previous = new AtomicReference<NymVisitController>();
         final var confirmed = new AtomicReference<NymRequesterPolicy.Profile>();
@@ -766,6 +818,13 @@ public final class NymBrowsingDeviceTest {
             assertEquals(profile.resolver(), selected.resolver());
             assertSame(NymRequesterPolicy.PRODUCTION.select(profile.resolver(), selected.requester()), selected);
             final var start = confirmation(activity);
+            if (expectedTarget != null) {
+                assertSame(profile, selected);
+                assertTrue(text(start.findViewById(R.id.nym_start_destination)).contains(expectedTarget));
+                assertEquals(activity.getString(R.string.start_resolver, profile.resolver().endpoint.host()),
+                        text(start.findViewById(R.id.nym_start_disclosure)));
+                assertNotLoaded(activity);
+            }
             final String requested = readField(pending.getClass(), pending, "requester", String.class);
             assertEquals(NymExitPicker.summary(activity, requested, selected),
                     text(start.findViewById(R.id.nym_start_exit_summary)));

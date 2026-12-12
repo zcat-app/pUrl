@@ -581,6 +581,7 @@ public final class NymVisitActivity extends WebActivity {
         return switch (profile.resolver()) {
             case QUAD9_SECURE -> "Quad9";
             case CLOUDFLARE_STANDARD -> "Cloudflare";
+            case GOOGLE_PUBLIC -> "Google Public DNS";
             case REQUESTER -> getString(R.string.nym_viewer_requester_resolver);
         };
     }

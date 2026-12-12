@@ -38,7 +38,8 @@ final class NymRequesterPolicy {
     enum Resolver {
         REQUESTER(null),
         QUAD9_SECURE(Provider.QUAD9_SECURE),
-        CLOUDFLARE_STANDARD(Provider.CLOUDFLARE_STANDARD);
+        CLOUDFLARE_STANDARD(Provider.CLOUDFLARE_STANDARD),
+        GOOGLE_PUBLIC(Provider.GOOGLE_PUBLIC);
 
         final Provider provider;
         final HttpUrl endpoint;

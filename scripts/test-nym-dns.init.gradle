@@ -1,0 +1,78 @@
+// One disposable, non-debuggable, debug-signed package per explicit candidate build.
+// No install, connected test, publishing task or ordinary output directory is supported.
+def tasksAllowed = [':app:assembleRelease', ':app:assembleReleaseAndroidTest']
+def pair = gradle.startParameter.projectProperties['purlNymDnsCandidate']
+if (!(pair in ['cloudflare-sofia', 'cloudflare-lille', 'google-sofia', 'google-lille'])
+        || gradle.startParameter.taskNames != tasksAllowed || !gradle.startParameter.offline) {
+    throw new GradleException('Require one exact DNS candidate and the two offline acceptance assembly tasks')
+}
+def mode = pair.startsWith('google-') ? 'GOOGLE_PUBLIC' : 'CLOUDFLARE_STANDARD'
+def expected = pair.endsWith('-sofia')
+        ? '870ECA666A2FF1A7A72144B1D00BDEE308C48936AD843AFC22F899EF4F292EAD'
+        : '0C6D1BA24F8397E009CA198B9F6F3D7FE3BB637104B31786BCAC54D8CCC8BEEF'
+def output = ".scratch/nym-dns/${pair}"
+gradle.beforeProject { project ->
+    if (project.path != ':app') return
+    project.layout.buildDirectory.set(project.rootProject.file("${output}/build"))
+    project.plugins.withId('com.android.application') {
+        project.android.testBuildType = 'release'
+        project.android.buildTypes.named('release') {
+            applicationIdSuffix = '.nymdnscheck'
+            signingConfig = project.android.signingConfigs.getByName('debug')
+        }
+    }
+}
+
+gradle.projectsEvaluated {
+    def app = rootProject.project(':app')
+    def release = app.android.buildTypes.release
+    if (release.applicationIdSuffix != '.nymdnscheck' || release.debuggable ||
+            release.signingConfig != app.android.signingConfigs.debug ||
+            app.layout.buildDirectory.get().asFile != rootProject.file("${output}/build")) {
+        throw new GradleException('Disposable DNS package isolation lost')
+    }
+    ['purlNymRegistryArchives', 'purlNymVerifierAar', 'purlNymRustBin'].each { key ->
+        if (!app.providers.gradleProperty(key).isPresent()) throw new GradleException("Missing ${key}")
+    }
+
+    // Substitute only the policy in this Java compilation. Both the viewer and the worker
+    // must use the same singleton. Source drift is an error, never a fallback to Quad9.
+    def path = 'crypto/crab/app/purl/nym/NymRequesterPolicy.java'
+    def original = app.file("src/main/java/${path}")
+    def overlay = rootProject.file("${output}/src/${path}")
+    def source = original.getText('UTF-8')
+    def defaultLine = 'static final Resolver DEFAULT_RESOLVER = Resolver.QUAD9_SECURE;'
+    def declaration = 'static final NymRequesterPolicy PRODUCTION = new NymRequesterPolicy(List.of('
+    def anchor = 'private final Map<Resolver, Map<String, Profile>> byResolver;'
+    if ([defaultLine, declaration, anchor].any { source.count(it) != 1 }) {
+        throw new GradleException('Recheck Nym policy source before qualification')
+    }
+    // Preserve the original Quad9 directory as data only, before binding the one
+    // candidate. The known refusal still applies to the exact Quad9/Lille pair.
+    def directory = source.substring(source.indexOf(declaration), source.indexOf(anchor))
+    if (directory.count(', DEFAULT_RESOLVER,') != 2 || directory.count('new Profile(') != 2) {
+        throw new GradleException('Recheck Nym directory before qualification')
+    }
+    def fixture = directory.replace(' PRODUCTION =', ' DIRECTORY =')
+            .replace(', DEFAULT_RESOLVER,', ', Resolver.QUAD9_SECURE,') + """
+    static final NymRequesterPolicy PRODUCTION = candidatePolicy();
+
+    private static NymRequesterPolicy candidatePolicy() {
+        if (!"crypto.crab.app.purl.nymdnscheck".equals(crypto.crab.app.purl.BuildConfig.APPLICATION_ID))
+            throw new IllegalStateException("DNS qualification package mismatch");
+        var exits = DIRECTORY.configuredProfiles(Resolver.QUAD9_SECURE).stream()
+                .filter(p -> fingerprint(p.requester()).equals("${expected}")).toList();
+        if (exits.size() != 1) throw new IllegalStateException("DNS qualification exit mismatch");
+        var exit = exits.get(0);
+        return new NymRequesterPolicy(List.of(new Profile("dns-check-${pair}", exit.requester(),
+                DEFAULT_RESOLVER, exit.location())));
+    }
+
+    """
+    overlay.parentFile.mkdirs()
+    overlay.setText(source.replace(directory, fixture)
+            .replace(defaultLine, "static final Resolver DEFAULT_RESOLVER = Resolver.${mode};"), 'UTF-8')
+    app.tasks.named('compileReleaseJavaWithJavac').configure { task ->
+        task.setSource(task.source.filter { it != original }.plus(app.files(overlay)))
+    }
+}

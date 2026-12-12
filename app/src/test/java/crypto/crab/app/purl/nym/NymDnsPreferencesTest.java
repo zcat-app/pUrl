@@ -40,6 +40,28 @@ public class NymDnsPreferencesTest {
         }
     }
 
+    @Test public void syntheticPairsStayIsolatedFromPublicAdmissionAndOtherExits() {
+        var production = NymRequesterPolicy.PRODUCTION;
+        var exits = production.configuredProfiles(Resolver.QUAD9_SECURE);
+        assertEquals(2, exits.size());
+        for (var mode : List.of(Resolver.CLOUDFLARE_STANDARD, Resolver.GOOGLE_PUBLIC)) {
+            assertTrue(production.configuredProfiles(mode).isEmpty());
+            for (var exit : exits) {
+                var fixture = new Profile("offline-only", exit.requester(), mode);
+                var isolated = new NymRequesterPolicy(List.of(fixture));
+                var choice = new Choice(mode.provider, exit.requester());
+                assertSame(fixture, choice.chooseForStart(isolated));
+                assertSame(fixture, new Choice(mode.provider, null).chooseForStart(isolated));
+                assertSame(fixture, isolated.forStart(fixture.evidenceId(), () -> 1, 100).profile());
+                assertNull(choice.chooseForStart(production));
+                assertNull(production.authorize(fixture, () -> 1));
+                for (var other : exits) {
+                    if (other != exit) assertNull(isolated.select(mode, other.requester()));
+                }
+            }
+        }
+    }
+
     @Test public void freshAndLegacyChoicesHaveNoReadSideEffectsOrManualFallback() {
         assertEquals(automatic, new NymDnsPreferences(file(), () -> null, policy).read());
         assertEquals(new Choice(QUAD9_SECURE, "west"), new NymDnsPreferences(file(), () -> "west", policy).read());

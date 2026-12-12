@@ -82,7 +82,7 @@ public class NymDohResolverTest {
                      (InetSocketAddress) sdk.getLocalSocketAddress(), BOOTSTRAP, resolver, () -> { })) {
             sdk.setSoTimeout(4000);
             final var exchange = new FutureTask<Void>(() -> {
-                serveDns(sdk, fixtureTls, Scenario.POSITIVE);
+                serveDns(sdk, fixtureTls, Scenario.POSITIVE, RESOLVER, BOOTSTRAP);
                 try (var destination = sdk.accept()) {
                     expectConnect(destination, ADDRESS);
                     try (var tls = (SSLSocket) fixtureTls.sslSocketFactory()
@@ -128,17 +128,31 @@ public class NymDohResolverTest {
         LOCAL_ALIAS_ONLY, LOCAL_ALIAS_WITH_ADDRESS
     }
 
+    @Test public void additionalPresetsAuthenticateAndRefuseWrongNamesAndMixedAnswersOffline() throws Exception {
+        for (var mode : new NymRequesterPolicy.Resolver[]{
+                NymRequesterPolicy.Resolver.CLOUDFLARE_STANDARD, NymRequesterPolicy.Resolver.GOOGLE_PUBLIC}) {
+            for (var scenario : new Scenario[]{Scenario.POSITIVE, Scenario.WRONG_CERTIFICATE,
+                    Scenario.FAILED_FAMILY, Scenario.MIXED}) {
+                verify(scenario, mode.endpoint, mode.bootstrap());
+            }
+        }
+    }
+
     private static void verify(Scenario scenario) throws Exception {
+        verify(scenario, HttpUrl.get("https://" + RESOLVER + "/dns-query"), BOOTSTRAP);
+    }
+
+    private static void verify(Scenario scenario, HttpUrl endpoint, byte[] bootstrap) throws Exception {
         final var cert = new HeldCertificate.Builder().addSubjectAlternativeName(
-                scenario == Scenario.WRONG_CERTIFICATE ? "other.example" : RESOLVER).build();
+                scenario == Scenario.WRONG_CERTIFICATE ? "other.example" : endpoint.host()).build();
         final var fixtureTls = new HandshakeCertificates.Builder().heldCertificate(cert).build();
         final var appTrust = new HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate()).build();
-        final var resolver = new NymDohResolver(HttpUrl.get("https://" + RESOLVER + "/dns-query"),
+        final var resolver = new NymDohResolver(endpoint,
                 new OkHttpClient.Builder().sslSocketFactory(appTrust.sslSocketFactory(), appTrust.trustManager()));
         final var loadArmed = new AtomicBoolean();
         try (var sdk = new ServerSocket(0, 1, InetAddress.getByAddress(LOOPBACK));
              var broker = NativeRouteBroker.nymManaged(() -> true, loadArmed::get,
-                     (InetSocketAddress) sdk.getLocalSocketAddress(), BOOTSTRAP, resolver, () -> { })) {
+                     (InetSocketAddress) sdk.getLocalSocketAddress(), bootstrap, resolver, () -> { })) {
             sdk.setSoTimeout(2000);
             try (var beforeLoad = brokerClient(broker)) {
                 assertEquals(-1, beforeLoad.getInputStream().read());
@@ -148,7 +162,7 @@ public class NymDohResolverTest {
             sdk.setSoTimeout(2000);
 
             final var exchange = new FutureTask<Void>(() -> {
-                serveDns(sdk, fixtureTls, scenario);
+                serveDns(sdk, fixtureTls, scenario, endpoint.host(), bootstrap);
                 if (scenario == Scenario.POSITIVE) {
                     try (var destination = sdk.accept()) {
                         expectConnect(destination, ADDRESS);
@@ -191,11 +205,12 @@ public class NymDohResolverTest {
         }
     }
 
-    private static void serveDns(ServerSocket listener, HandshakeCertificates fixtureTls, Scenario scenario)
+    private static void serveDns(ServerSocket listener, HandshakeCertificates fixtureTls, Scenario scenario,
+                                 String host, byte[] bootstrap)
             throws Exception {
         try (var socket = listener.accept()) {
-            expectConnect(socket, BOOTSTRAP);
-            try (var tls = (SSLSocket) fixtureTls.sslSocketFactory().createSocket(socket, RESOLVER, 443, true)) {
+            expectConnect(socket, bootstrap);
+            try (var tls = (SSLSocket) fixtureTls.sslSocketFactory().createSocket(socket, host, 443, true)) {
                 tls.setUseClientMode(false);
                 tls.setSoTimeout(2000);
                 if (scenario == Scenario.WRONG_CERTIFICATE) {
@@ -208,7 +223,7 @@ public class NymDohResolverTest {
                 }
                 final var input = new PushbackInputStream(tls.getInputStream());
                 for (int type : new int[]{Type.A, Type.AAAA}) {
-                    final var query = readDnsQuery(input);
+                    final var query = readDnsQuery(input, host);
                     assertEquals(SITE, query.getQuestion().getName());
                     assertEquals(type, query.getQuestion().getType());
                     final var response = NymDnsMessageTest.response(query);
@@ -240,7 +255,7 @@ public class NymDohResolverTest {
                 final int next = input.read();
                 if (next != -1) {
                     input.unread(next);
-                    final var extra = readDnsQuery(input).getQuestion();
+                    final var extra = readDnsQuery(input, host).getQuestion();
                     fail("Resolver socket did not close and received another "
                             + Type.string(extra.getType()) + " query for " + extra.getName());
                 }
@@ -248,14 +263,14 @@ public class NymDohResolverTest {
         }
     }
 
-    private static Message readDnsQuery(InputStream input) throws IOException {
+    private static Message readDnsQuery(InputStream input, String host) throws IOException {
         assertEquals("POST /dns-query HTTP/1.1", line(input));
         boolean named = false;
         boolean doh = false;
         int length = 0;
         for (String header = line(input); !header.isEmpty(); header = line(input)) {
             final var lowered = header.toLowerCase(Locale.ROOT);
-            if (lowered.equals("host: " + RESOLVER)) named = true;
+            if (lowered.equals("host: " + host)) named = true;
             if (lowered.equals("content-type: application/dns-message")) doh = true;
             if (lowered.startsWith("content-length: ")) length = Integer.parseInt(header.substring(16));
         }

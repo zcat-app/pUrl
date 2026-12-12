@@ -46,6 +46,18 @@ public final class I2pInitialOpenDeviceTest {
     @Test public void expiredConfirmationKeepsReadyRendererEmpty() throws Exception { exercise(Choice.EXPIRE); }
     @Test public void replacedRendererCannotInheritInitialVisit() throws Exception { exercise(Choice.REPLACE); }
 
+    private enum Interruption { BUSY, CANCEL, REPLACED_VISIT }
+    @Test public void busyRecoveryRequiresExplicitRefreshBeforeAnotherStart() throws Exception {
+        exercise(Choice.REPLACE, Interruption.BUSY);
+    }
+    @Test public void cancelledRecoveryReadCannotOpenALateDialog() throws Exception {
+        exercise(Choice.REPLACE, Interruption.CANCEL);
+    }
+
+    @Test public void replacementVisitCannotReceiveTheOriginalStartDecision() throws Exception {
+        exercise(Choice.REPLACE, Interruption.REPLACED_VISIT);
+    }
+
     private final AtomicInteger requests = new AtomicInteger();
     private WebView original;
     private I2pController.Preparation generation;
@@ -56,7 +68,9 @@ public final class I2pInitialOpenDeviceTest {
     private boolean flashed;
     private int observedFrames;
 
-    private void exercise(Choice choice) throws Exception {
+    private void exercise(Choice choice) throws Exception { exercise(choice, null); }
+
+    private void exercise(Choice choice, Interruption interruption) throws Exception {
         final var args = InstrumentationRegistry.getArguments();
         assertEquals("true", args.getString("purlI2pInitialOpen"));
         assertEquals("ranchu", Build.HARDWARE);
@@ -203,28 +217,23 @@ public final class I2pInitialOpenDeviceTest {
             if (identity != null) assertArrayEquals(identity, I2pLifetimeDeviceTest.boundedIdentity(key));
             awaitStartControl(scenario);
             if (choice == Choice.REPLACE) {
-                // Recreation retained the active preparation, not the Activity's naming
-                // observation. The first Start after Stop only checks the local addresses.
+                await(scenario, a -> a.hasWindowFocus() && canStart(a), 5000, "Focused post-retirement Start");
                 BoundedActivityAction.onActivity(scenario, a -> {
                     assertEquals(-1L, field(a, "checkedRevision"));
-                    assertTrue(a.findViewById(R.id.i2p_visit_start).performClick());
-                    assertNotNull(field(a, "namingCheck"));
+                    assertSame(generation, field(a, "deferredNames"));
+                    noRestart(a);
                 });
-                await(scenario, a -> {
-                    assertSame(generation, preparation(a));
-                    assertFalse(I2pController.get().hasActivePreparation());
-                    assertNull(field(a, "confirmation"));
-                    assertNull(field(a, "initialOpen"));
-                    assertEquals(-1L, field(a, "initialOpenAcceptedAt"));
-                    assertFalse(a.findViewById(R.id.i2p_visit_load).isEnabled());
-                    empty(a);
-                    return field(a, "namingCheck") == null && canStart(a)
-                            && AndroidI2pNamingSession.get(a).stillObserved((long) field(a, "checkedRevision"));
-                }, 5000, "Local address check completed without starting or opening");
+                if (interruption != null) interruptedReadRequiresRefresh(scenario, interruption);
             }
+            // One fresh tap must reach plain confirmation even when recreation skipped the local read.
             BoundedActivityAction.onActivity(scenario, a -> assertTrue(a.findViewById(R.id.i2p_visit_start).performClick()));
             awaitConfirmation(scenario);
             BoundedActivityAction.onActivity(scenario, a -> {
+                if (choice == Choice.REPLACE) {
+                    noRestart(a);
+                    assertNull(field(a, "namingCheck"));
+                    assertTrue(AndroidI2pNamingSession.get(a).stillObserved((long) field(a, "checkedRevision")));
+                }
                 final var dialog = (AlertDialog) field(a, "confirmation");
                 StartChoiceChecks.plain(dialog, R.string.i2p_visit_start_confirm);
                 consent(dialog, false);
@@ -236,6 +245,58 @@ public final class I2pInitialOpenDeviceTest {
             finally { SharedPreferencesUtils.setAppUseJavascript(context, scripts); }
         }
         assertEquals(choice == Choice.OPEN ? 1 : 0, requests.get());
+    }
+
+    private void noRestart(I2pVisitActivity a) {
+        assertSame(generation, preparation(a));
+        assertEquals(I2pGenerationOwner.Retirement.COMPLETE, generation.owner.snapshot().retirement);
+        assertFalse(I2pController.get().hasActivePreparation());
+        assertNull(field(a, "initialOpen"));
+        assertEquals(-1L, field(a, "initialOpenAcceptedAt"));
+        assertFalse(a.findViewById(R.id.i2p_visit_load).isEnabled());
+        empty(a);
+    }
+
+    private void interruptedReadRequiresRefresh(ActivityScenario<I2pVisitActivity> scenario,
+                                               Interruption interruption) throws Exception {
+        final var session = AndroidI2pNamingSession.get(InstrumentationRegistry.getInstrumentation().getTargetContext());
+        try (var hold = new NamingDelay()) {
+            final var other = interruption == Interruption.BUSY ? session.tryOpen() : null;
+            try {
+                if (interruption == Interruption.BUSY) assertNotNull(other);
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    assertTrue(a.findViewById(R.id.i2p_visit_start).performClick());
+                    if (interruption == Interruption.REPLACED_VISIT) {
+                        // Same address, distinct visit. A URL comparison alone cannot reject this callback.
+                        assertNotNull(field(a, "namingCheck"));
+                        a.setIntent(new Intent(a.getIntent()));
+                        noRestart(a);
+                        return;
+                    }
+                    if (interruption == Interruption.CANCEL) {
+                        assertNotNull(field(a, "namingCheck"));
+                        final View cancel = a.findViewById(R.id.i2p_visit_cancel);
+                        assertTrue(cancel.isShown() && cancel.isEnabled() && cancel.performClick());
+                    }
+                    assertNull(field(a, "namingCheck"));
+                    assertNull(field(a, "confirmation"));
+                    assertTrue(offers(a, R.string.i2p_names_refresh));
+                    noRestart(a);
+                });
+            } finally { if (other != null) other.close(); }
+        }
+        await(scenario, a -> {
+            noRestart(a);
+            assertNull(field(a, "confirmation"));
+            return session.isUnused() && offers(a, R.string.i2p_names_refresh);
+        }, 5000, "Original reader released without delayed confirmation");
+        BoundedActivityAction.onActivity(scenario, a -> assertTrue(a.findViewById(R.id.i2p_visit_start).performClick()));
+        awaitStartControl(scenario);
+        BoundedActivityAction.onActivity(scenario, a -> {
+            noRestart(a);
+            assertNull(field(a, "confirmation"));
+            assertTrue(session.stillObserved((long) field(a, "checkedRevision")));
+        });
     }
 
     private void confirm(I2pVisitActivity a, Choice choice, boolean create) {

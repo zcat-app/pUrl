@@ -66,6 +66,39 @@ public final class I2pVisitActivity extends WebActivity {
     private boolean freshEntry, returningFromNames;
     private long checkedRevision = -1;
     private NamingCheck namingCheck;
+    private I2pController.Preparation deferredNames;
+
+    /** One explicit Start on a recreated viewer. Never retained or used to join another generation. */
+    private final class RecoveryStart {
+        final I2pController.Preparation retired = preparation;
+        final I2pPreparationAdmission.Owner actor = ownership;
+        final Intent visit = getIntent();
+        final I2pVisitDestination target = destination;
+        final I2pNamingSession session = AndroidI2pNamingSession.get(I2pVisitActivity.this);
+        final long revision = session.revision();
+        final long serial = ++startSerial;
+
+        boolean current() {
+            if (serial != startSerial || !visible || !preparationResumed || !resumedForInitialOpen()
+                    || !isSafeContext(I2pVisitActivity.this) || isFinishing() || isDestroyed()
+                    || displayOnly || mayOfferInitialOpen || !viewerProviderAvailable()
+                    || visit != getIntent() || target != destination || !initialEntryAllowed()
+                    || !target.exactUrl.equals(visit.getStringExtra(URL_TO_LOAD_IN_WEBVIEW))
+                    || retired != preparation || actor != ownership || !retired.admission.attached(actor, I2pVisitActivity.this)
+                    || session != AndroidI2pNamingSession.get(I2pVisitActivity.this)
+                    || session.revision() != revision) return false;
+            final var state = controller.preparationSnapshot(retired);
+            return state != null && state.retirement == I2pGenerationOwner.Retirement.COMPLETE
+                    && retired.namingReleased && retired.renderers.isEmpty()
+                    && (!retired.runRequested || retired.retiredWriter != null)
+                    && controller.startRefusal(I2pVisitActivity.this, target) == I2pController.StartRefusal.NONE;
+        }
+
+        boolean canConfirm() {
+            return current() && checkedRevision == revision && session.stillObserved(checkedRevision)
+                    && confirmation == null && namingCheck == null && hasWindowFocus();
+        }
+    }
 
     /** Only UI-thread callbacks advance this visit. A delayed or cancelled callback cannot
      * accept a candidate. The naming worker keeps an admitted save through actual close. */
@@ -76,9 +109,13 @@ public final class I2pVisitActivity extends WebActivity {
         final long deadline = android.os.SystemClock.elapsedRealtime() + NAMING_WAIT_MS;
         final Runnable timeout = () -> finishCheck(R.string.i2p_addresses_busy);
         final boolean initialize;
+        final RecoveryStart recovery;
         I2pNamingSession.Editor editor;
 
-        NamingCheck(boolean initialize) { this.initialize = initialize; }
+        NamingCheck(boolean initialize, RecoveryStart recovery) {
+            this.initialize = initialize;
+            this.recovery = recovery;
+        }
 
         void advance() {
             if (namingCheck != this) return;
@@ -90,7 +127,11 @@ public final class I2pVisitActivity extends WebActivity {
             if (session.isWriterBlocked()) { finishCheck(R.string.i2p_names_close_failed); return; }
             if (editor == null) {
                 editor = session.tryOpen();
-                if (editor == null) return; // Watch wakes us on release. No polling or timeout admission.
+                if (editor == null) {
+                    // A busy reader must never queue a later confirmation.
+                    if (recovery != null) finishCheck(R.string.i2p_addresses_busy);
+                    return; // Ordinary checks retain their bounded release watch.
+                }
             }
             if (editor.isWorking()) return;
             final var view = editor.view();
@@ -137,17 +178,32 @@ public final class I2pVisitActivity extends WebActivity {
             preparationHandler.removeCallbacks(timeout);
             if (editor != null) editor.close();
             localRefusal = reason;
+            // Only a mapped PRESENT snapshot can finish without a reason. The recovery
+            // editor is read-only and its exact observation must survive both callbacks.
+            if (recovery != null && reason == 0) {
+                if (recovery.canConfirm()) {
+                    observeStartIdentity(recovery);
+                    return;
+                }
+                localRefusal = R.string.i2p_addresses_refresh;
+            }
             if (visible && preparationResumed && isSafeContext(I2pVisitActivity.this))
                 render(controller.preparationSnapshot(preparation));
         }
     }
 
     private void checkNames(boolean initialize) {
+        checkNames(initialize, null);
+    }
+
+    private void checkNames(boolean initialize, RecoveryStart recovery) {
         if (namingCheck != null || readingNaming || !initialEntryAllowed() || destination == null
                 || !I2pBrowsingCapabilities.supportsPort(destination.port)) return;
         checkedRevision = -1;
         localRefusal = 0;
-        final var check = new NamingCheck(initialize && destination.kind == I2pVisitDestination.Kind.STANDARD_B32);
+        deferredNames = null;
+        final var check = new NamingCheck(recovery == null && initialize
+                && destination.kind == I2pVisitDestination.Kind.STANDARD_B32, recovery);
         namingCheck = check;
         preparationHandler.postDelayed(check.timeout, NAMING_WAIT_MS);
         check.advance();
@@ -333,6 +389,8 @@ public final class I2pVisitActivity extends WebActivity {
         // preparation of its own. Finish its local check before enabling Start.
         if (localRefusal == 0 && (preparation == null || !controller.hasActivePreparation()))
             checkNames(initialize && preparation == null);
+        else if (localRefusal == 0 && !initialize && !displayOnly)
+            deferredNames = preparation;
         resumeViewerShell();
     }
 
@@ -419,6 +477,17 @@ public final class I2pVisitActivity extends WebActivity {
         if (observed != null && observed.retirement != I2pGenerationOwner.Retirement.COMPLETE) return;
         if (!preparationResumed || namingCheck != null || isFinishing()
                 || !destination.exactUrl.equals(getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW))) return;
+        if (observed != null && deferredNames == preparation && checkedRevision < 0 && localRefusal == 0) {
+            deferredNames = null;
+            final var recovery = new RecoveryStart();
+            if (!recovery.current() || !hasWindowFocus()) {
+                localRefusal = R.string.i2p_addresses_refresh;
+                render(observed);
+                return;
+            }
+            checkNames(false, recovery);
+            return;
+        }
         if (localRefusal == R.string.i2p_address_missing) {
             returningFromNames = true;
             crypto.crab.app.purl.ui.I2pNamesActivity.addAddress(this, destination);
@@ -437,9 +506,13 @@ public final class I2pVisitActivity extends WebActivity {
             showStart(false, false);
             return;
         }
-        final long serial = ++startSerial;
+        observeStartIdentity(null);
+    }
+
+    private void observeStartIdentity(RecoveryStart recovery) {
+        final long serial = recovery == null ? ++startSerial : recovery.serial;
         observingIdentity = readingNaming = true;
-        render(observed);
+        render(controller.preparationSnapshot(preparation));
         controller.observeIdentity(result -> {
             observingIdentity = readingNaming = false;
             if (!visible || !isSafeContext(this) || isFinishing()) return;
@@ -448,14 +521,16 @@ public final class I2pVisitActivity extends WebActivity {
             if (serial != startSerial || !preparationResumed || !initialEntryAllowed()
                     || !viewerProviderAvailable() || confirmation != null || namingCheck != null
                     || !destination.exactUrl.equals(getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW))) return;
-            if (!AndroidI2pNamingSession.get(this).stillObserved(checkedRevision)) {
+            if (recovery == null ? !AndroidI2pNamingSession.get(this).stillObserved(checkedRevision)
+                    : !recovery.canConfirm()) {
                 localRefusal = R.string.i2p_addresses_refresh;
             } else if (controller.hasActivePreparation()) {
                 localRefusal = R.string.i2p_visit_conflict;
             } else if (result == I2pWriterOwnership.IdentityAdmission.UNAVAILABLE) {
                 localRefusal = R.string.i2p_visit_saved_state_unavailable;
             } else {
-                showStart(mayOfferInitialOpen, result == I2pWriterOwnership.IdentityAdmission.CONSENT_REQUIRED);
+                showStart(recovery == null && mayOfferInitialOpen,
+                        result == I2pWriterOwnership.IdentityAdmission.CONSENT_REQUIRED, recovery);
                 return;
             }
             render(current);
@@ -463,8 +538,21 @@ public final class I2pVisitActivity extends WebActivity {
     }
 
     private void showStart(boolean offer, boolean needsIdentity) {
+        showStart(offer, needsIdentity, null);
+    }
+
+    private void showStart(boolean offer, boolean needsIdentity, RecoveryStart recovery) {
         final var start = I2pVisitDialogs.start(this, destination.exactUrl, offer, needsIdentity,
-                (dialog, checked) -> acceptStart(dialog, checked, false));
+                (dialog, checked) -> {
+                    if (recovery != null && !recovery.current()) {
+                        if (confirmation == dialog && visible && preparationResumed) {
+                            localRefusal = R.string.i2p_addresses_refresh;
+                            render(controller.preparationSnapshot(preparation));
+                        }
+                        return;
+                    }
+                    acceptStart(dialog, checked, false);
+                });
         final var dialog = start.dialog();
         confirmation = dialog;
         dialog.setOnDismissListener(owner -> { if (confirmation == owner) confirmation = null; });

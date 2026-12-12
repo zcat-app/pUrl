@@ -637,35 +637,85 @@ public class PrivateLibraryDeviceTest {
             assertEquals(1,rows.getCount()-rows.getHeaderViewsCount()-rows.getFooterViewsCount());
         });
         onView(withId(android.R.id.text1)).inRoot(isDialog()).perform(click());
-        final var inlineList = new AtomicReference<androidx.appcompat.app.AlertDialog>();
-        BoundedActivityAction.onActivity(screen,a->{
-            final var links=(ArchiveLinksController)field(a,"rawLinks");final var dialog=(androidx.appcompat.app.AlertDialog)field(links,"dialog");
-            final View consent=rawConsentScope(dialog);
+        final var dialog = read(screen, a -> {
+            final var links = (ArchiveLinksController) field(a, "rawLinks");
+            final var current = (androidx.appcompat.app.AlertDialog) field(links, "dialog");
+            final View consent = rawConsentScope(current);
             assertEquals(a.getString(R.string.archive_i2p_confirmation,target,a.getString(R.string.i2p_visit_start),a.getString(R.string.load_page)),
                     ((TextView)consent.findViewById(android.R.id.message)).getText().toString());
-            final View action=consent.findViewById(positive?android.R.id.button1:android.R.id.button2);
-            assertNotNull(action);
-            if (!positive && !LibraryViews.zorro(a)) inlineList.set(dialog);
-            assertTrue(action.performClick());
+            return current;
         });
+        final int command = positive ? android.R.id.button1 : android.R.id.button2;
+        final boolean inline = read(screen, a -> rawConsentScope(dialog) instanceof android.widget.ListView);
+        // Clear puts the decision inside a scrolling list row. Neither the presence of the
+        // button nor performClick() proves that a user could reach the actual target.
+        final View action = ViewTapReadiness.await(screen, a -> {
+            final var links = (ArchiveLinksController) field(a, "rawLinks");
+            if (field(links, "dialog") != dialog) return null;
+            final View scope = rawConsentScope(dialog);
+            final View button = scope.findViewById(command);
+            if (scope instanceof android.widget.ListView rows) {
+                final var visible = new android.graphics.Rect();
+                if (button == null || !button.getGlobalVisibleRect(visible) || visible.height() < button.getHeight()) {
+                    if (rows.canScrollVertically(1)) rows.scrollListBy(Math.max(1, rows.getHeight() / 4));
+                    return null;
+                }
+            }
+            return button;
+        }, positive ? "Raw I2P confirmation" : "Raw I2P Cancel");
+        tapRawDecision(action, positive ? "Confirm" : "Cancel");
         if (!positive) {
-            final var dialog = inlineList.get();
-            if (dialog != null) {
+            if (inline) {
                 final View close = ViewTapReadiness.await(screen, a -> {
                     final var links = (ArchiveLinksController) field(a, "rawLinks");
-                    return field(links, "dialog") == dialog ? dialog.findViewById(R.id.library_raw_links_close) : null;
+                    if (field(links, "dialog") != dialog || (int) field(links, "expandedLink") != -1
+                            || rawConsentScope(dialog).findViewById(android.R.id.button2) != null) return null;
+                    return dialog.findViewById(R.id.library_raw_links_close);
                 }, "Close after the inline I2P confirmation collapses");
-                onView(sameInstance(close)).inRoot(withDecorView(sameInstance(close.getRootView()))).perform(click());
+                tapRawDecision(close, "Close");
             }
             awaitRawLinksClosed(screen);
         }
     }
 
+    private static void tapRawDecision(View button, String command) {
+        final var events = new java.util.concurrent.atomic.AtomicInteger();
+        final var location = new AtomicReference<String>();
+        onView(sameInstance(button)).inRoot(withDecorView(sameInstance(button.getRootView()))).perform(
+                new androidx.test.espresso.ViewAction() {
+                    @Override public org.hamcrest.Matcher<View> getConstraints() { return isDisplayed(); }
+                    @Override public String getDescription() { return "Observe touch delivery to Raw " + command; }
+                    @Override public void perform(androidx.test.espresso.UiController ui, View view) {
+                        final int[] xy = new int[2];
+                        view.getLocationOnScreen(xy);
+                        location.set(xy[0] + "," + xy[1] + " " + view.getWidth() + "x" + view.getHeight());
+                        view.setOnTouchListener((target, event) -> {
+                            if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) events.getAndUpdate(v -> v | 1);
+                            if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) events.getAndUpdate(v -> v | 2);
+                            return false;
+                        });
+                    }
+                }, click());
+        assertEquals("Raw " + command + " must receive DOWN and UP at " + location.get(), 3, events.get());
+    }
+
     private static void awaitRawLinksClosed(ActivityScenario<PrivateLibraryActivity> screen) throws Exception {
-        await(() -> read(screen, a -> {
-            final var links = (ArchiveLinksController) field(a, "rawLinks");
-            return a.hasWindowFocus() && field(links, "dialog") == null;
-        }), "Raw parent takes focus after the local dialog closes");
+        try {
+            await(() -> read(screen, a -> {
+                final var links = (ArchiveLinksController) field(a, "rawLinks");
+                return a.hasWindowFocus() && field(links, "dialog") == null;
+            }), "Raw parent takes focus after the local dialog closes");
+        } catch (AssertionError failure) {
+            final String state = read(screen, a -> {
+                final var links = (ArchiveLinksController) field(a, "rawLinks");
+                final var dialog = (androidx.appcompat.app.AlertDialog) field(links, "dialog");
+                return "parentFocus=" + a.hasWindowFocus() + " resumed=" + field(a, "resumed")
+                        + " zorro=" + LibraryViews.zorro(a) + " expanded=" + field(links, "expandedLink")
+                        + " dialog=" + (dialog == null ? "none" : "showing=" + dialog.isShowing()
+                        + " focused=" + dialog.getWindow().getDecorView().hasWindowFocus());
+            });
+            throw new AssertionError("Raw dismissal " + state, failure);
+        }
     }
 
     private static View rawConsentScope(androidx.appcompat.app.AlertDialog dialog) {

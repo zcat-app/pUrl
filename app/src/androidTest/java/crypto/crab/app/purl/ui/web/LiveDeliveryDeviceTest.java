@@ -159,7 +159,8 @@ public final class LiveDeliveryDeviceTest {
     }
     private void receive(ActivityScenario<PrivateLibraryActivity> screen,String kind,int size,boolean tor,boolean delete,boolean general)throws Exception {
         tap(screen,R.id.live_receive);
-        if(read(screen,s->s.liveFileOnly)!=general)tap(screen,R.id.live_file_only);
+        if(read(screen,s->s.liveFileOnly)!=general)tap(screen,general?R.id.live_file_only:R.id.live_mode_preview);
+        assertTrue(read(screen,s->s.liveFileOnly==general));
         route(screen,tor); // Prepare the route before starting the synthetic sender's finite lifetime.
         final String nonce=peer("send",kind,size,"");final String code=response(nonce,"code").getString("code");
         BoundedActivityAction.onActivity(screen,a->{final var input=(EditText)find(a.findViewById(R.id.library_rows),R.id.live_code);assertNotNull(input);assertFalse(input.isSaveEnabled());input.setText(code);});
@@ -454,6 +455,16 @@ public final class LiveDeliveryDeviceTest {
                 final var consent=(android.widget.CheckBox)a.findViewById(R.id.live_consent);
                 final var review=a.findViewById(R.id.live_start);
                 final long generation=owner.actionGeneration();
+                final android.widget.RadioButton file=a.findViewById(R.id.live_file_only);
+                final android.widget.RadioButton preview=a.findViewById(R.id.live_mode_preview);
+                file.performClick();
+                assertTrue(file.isChecked() && !preview.isChecked() && owner.liveFileOnly);
+                file.performClick();
+                assertTrue(file.isChecked() && owner.liveFileOnly);
+                preview.performClick();
+                assertTrue(preview.isChecked() && !file.isChecked() && !owner.liveFileOnly);
+                assertFalse(owner.liveRunning || owner.busy || owner.liveConsent);
+                assertNull(confirmation(a));
                 for(String invalid:new String[]{"", "0"+words, "01"+words, "1".repeat(255),
                         "1".repeat(256), "7-aardvark",first.replace("adviser","absurd")}){
                     input.setText(invalid);

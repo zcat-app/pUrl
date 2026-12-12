@@ -3,6 +3,7 @@ package crypto.crab.app.purl.ui.cleaning;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 
@@ -184,8 +185,10 @@ public final class CleaningSession {
         final var parsed = ParseURLUtils.parseURLWithParams(source);
         final var rule = FastCleanEnum.forUrl(parsed.baseUrl);
         final var rows = new ArrayList<Occurrence>();
+        final var keptKeys = new HashSet<String>();
         for (final var p : parsed.parameters) {
-            final boolean matching = rule != null && rule.keptParameter.equals(p.key);
+            if (p.shouldBeAdded) keptKeys.add(p.key);
+            final boolean matching = rule != null && !p.inFragment && keptKeys.contains(p.key);
             final Reason reason = p.shouldBeAdded ? Reason.RULE_KEEP
                     : matching ? Reason.RULE_LATER : Reason.DEFAULT_DROP;
             rows.add(new Occurrence(p.key, p.value, p.inFragment, p.shouldBeAdded,

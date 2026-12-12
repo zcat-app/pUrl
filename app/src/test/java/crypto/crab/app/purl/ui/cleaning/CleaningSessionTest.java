@@ -6,6 +6,21 @@ import crypto.crab.app.purl.ui.cleaning.CleaningSession.Field;
 import crypto.crab.app.purl.ui.cleaning.CleaningSession.Reason;
 
 public class CleaningSessionTest {
+    @Test public void pairedRuleExplainsEachSelectedKeyAndOnlyLaterDuplicates() {
+        final var session = new CleaningSession("https://google.com/maps/search/?query=&api=1&query=X&query=Y");
+        final var rows = session.state().occurrences;
+        assertEquals(Reason.DEFAULT_DROP, rows.get(0).reason);
+        assertEquals(Reason.RULE_KEEP, rows.get(1).reason);
+        assertEquals("GOOGLE", rows.get(1).rule);
+        assertEquals(Reason.RULE_KEEP, rows.get(2).reason);
+        assertEquals("GOOGLE", rows.get(2).rule);
+        assertEquals(Reason.RULE_LATER, rows.get(3).reason);
+        session.toggle(1);
+        assertEquals("https://google.com/maps/search/?query=X", session.state().output);
+        assertTrue(session.undo());
+        assertEquals("https://google.com/maps/search/?api=1&query=X", session.state().output);
+    }
+
     @Test public void actualFirstRuleAndExplicitReturnToDefaultRemainDistinct() {
         final var session = new CleaningSession("https://youtube.com/watch?v=one&v=one&utm=x");
         assertEquals(Reason.RULE_KEEP, session.state().occurrences.get(0).reason);

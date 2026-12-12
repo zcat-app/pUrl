@@ -1,7 +1,9 @@
 package crypto.crab.app.purl.utils;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 import crypto.crab.app.purl.enums.FastCleanEnum;
 import crypto.crab.app.purl.url.Parameter;
@@ -67,18 +69,44 @@ public final class ParseURLUtils {
 
     private static UrlWithParams enableParametersFromKnownURLs(final UrlWithParams urlWithParams) {
         final var rule = FastCleanEnum.forUrl(urlWithParams.baseUrl);
-        if (rule != null) {
-            // Preserve the first matching raw occurrence default. Rebuilding never reapplies it.
-            for (final var parameter : urlWithParams.parameters) {
-                if (rule.keptParameter.equals(parameter.key)) {
-                    parameter.shouldBeAdded = true;
-                    break;
+        if (rule == null) return urlWithParams;
+        final var parameters = urlWithParams.parameters;
+        // Preserve the existing raw occurrence when there is no nonempty alternative.
+        Parameter primary = null;
+        for (final var parameter : parameters) {
+            if (parameter.inFragment || !rule.keptParameter.equals(parameter.key)) continue;
+            if (primary == null) primary = parameter;
+            if (parameter.value != null && !parameter.value.isEmpty()) {
+                primary = parameter;
+                break;
+            }
+        }
+        if (primary != null) primary.shouldBeAdded = true;
+
+        if (rule == FastCleanEnum.GOOGLE) {
+            final var path = URI.create(urlWithParams.baseUrl).getRawPath();
+            if ("/maps/search".equals(path) || "/maps/search/".equals(path)) {
+                final var api = firstValue(parameters, "api", "1"::equals);
+                final var query = firstValue(parameters, "query", value -> true);
+                if (api != null && query != null) {
+                    api.shouldBeAdded = true;
+                    query.shouldBeAdded = true;
                 }
             }
         }
         return urlWithParams;
     }
 
+    private static Parameter firstValue(final List<Parameter> parameters, final String key,
+                                        final Predicate<String> valid) {
+        for (final var parameter : parameters) {
+            if (!parameter.inFragment && key.equals(parameter.key) && parameter.value != null
+                    && !parameter.value.isEmpty() && valid.test(parameter.value)) {
+                return parameter;
+            }
+        }
+        return null;
+    }
 
     private ParseURLUtils() {
         // private

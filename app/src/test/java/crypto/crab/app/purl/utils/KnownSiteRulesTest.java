@@ -144,9 +144,44 @@ public class KnownSiteRulesTest {
     }
 
     @Test
-    public void knownDefaultsPreserveEmptyAndValuelessFirstOccurrences() {
-        assertEquals("https://youtube.com/watch?v", clean("https://youtube.com/watch?v&v=second"));
-        assertEquals("https://youtube.com/watch?v=", clean("https://youtube.com/watch?v=&v=second"));
+    public void knownDefaultsSkipEmptyAndValuelessDuplicates() {
+        assertEquals("https://youtube.com/watch?v=second", clean("https://youtube.com/watch?v&v=second"));
+        assertEquals("https://youtube.com/watch?v=second", clean("https://youtube.com/watch?v=&v=second"));
+    }
+
+    @Test
+    public void knownSearchKeysPreferFirstNonemptyRawValue() {
+        final var base = "https://www.google.com/search";
+        assertEquals(base + "?q=", clean(base + "?q="));
+        assertEquals(base + "?q=a%26b+c", clean(base + "?q&q=&Q=wrong&q=a%26b+c&q=last"));
+    }
+
+    @Test
+    public void mapsSearchRequiresThePairAndPreservesOrderAndManualOverrides() {
+        final var base = "https://www.google.com/maps/search/";
+        assertEquals(base + "?api=1&query=Prague", clean(base + "?api=1&query=Prague"));
+        final var input = base + "?query=&api=2&query=A%26B+C&api=1&api=1&query=D&utm=x#query=X";
+        final var parsed = ParseURLUtils.parseURLWithParams(input);
+        assertEquals(base + "?query=A%26B+C&api=1#query=X", ParseURLUtils.rebuildURL(parsed));
+        parsed.parameters.forEach(p -> p.shouldBeAdded = false);
+        assertEquals(base + "#query=X", ParseURLUtils.rebuildURL(parsed));
+        parsed.parameters.forEach(p -> p.shouldBeAdded = true);
+        assertEquals(input, ParseURLUtils.rebuildURL(parsed));
+    }
+
+    @Test
+    public void mapsSearchRequiresActualHostPathAndExactKeys() {
+        final var base = "https://google.com/maps/search";
+        assertEquals(base + "?query=X&api=1", clean(base + "?query=X&api=1"));
+        for (final var query : new String[]{"api=1", "query=X", "api=1&query=", "api=1&query",
+                "api=01&query=X", "API=1&query=X", "api=1&%71uery=X"}) {
+            assertEquals(base, clean(base + "?" + query));
+        }
+        for (final var other : new String[]{"https://google.com.evil.example/maps/search/",
+                "https://google.com@evil.example/maps/search/", "https://google.com/maps/search/other",
+                "https://google.com/maps%2Fsearch/", "https://google.com/search"}) {
+            assertEquals(other, clean(other + "?api=1&query=X"));
+        }
     }
 
     @Test

@@ -69,6 +69,8 @@ original URL resets choices to defaults for the new input; it never reuses old
 parameter values. An explicitly selected Undo action instead restores an earlier
 complete editing state as defined in C-4.
 
+For Google Maps search links keep api=1 and the nonempty query together. For YouTube video and playlist links keep the valid video ID, timestamp and playlist ID when present. For duplicate known keys prefer the first valid nonempty value. Leave other occurrences available for manual selection and preserve raw encoding and order.
+
 ### C-3 Consistent output
 
 For the same input and selection, cleaning entry points must produce the same

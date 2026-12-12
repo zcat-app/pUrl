@@ -124,9 +124,12 @@ describe proposed changes. Existing defects described here do not override that 
 `ParseURLUtils.parseURLWithParams(url)` separates the base, ordered parameter
 occurrences, and an opaque fragment suffix. `rebuildURL` is the shared reverse step.
 Each `Parameter` retains raw key/value text, whether it came from the fragment, and
-its own `shouldBeAdded` flag. Parameters default to dropped; `FastCleanEnum` keeps
-the first matching essential parameter for an explicit HTTP(S) host rule (YouTube
-`v`, search `q`, etc.). `FastCleanEnum.forUrl` parses the authority with `URI`,
+its own `shouldBeAdded` flag. Parameters default to dropped. `ParseURLUtils` uses
+`FastCleanEnum` to identify essential keys (YouTube `v`, search `q`, etc.).
+For duplicate keys it prefers the first nonempty value. On Google
+`/maps/search` and `/maps/search/` it also selects the first literal `api=1`
+and first nonempty `query` only when both exist. Selection marks original rows
+without rewriting their order, spelling or fragment. `FastCleanEnum.forUrl` parses the authority with `URI`,
 normalizes host case and a trailing DNS dot, and matches listed domains or their
 dot-delimited subdomains. Country variants are bundled offline, never inferred
 from a provider label or public suffix. Malformed/partial/non-HTTP input does not
@@ -146,7 +149,7 @@ reapplying defaults. Source changes/reset create fresh defaults; saved Activity 
 preserves selection, source, output edits, explanation provenance and detail visibility.
 `CleaningSession` owns immutable ordered editing states and bounded Undo predecessors
 on the UI thread. Default explanations follow the parser's actual first selected
-occurrence; explicit Keep/Drop stays manual even when returning to a default value.
+occurrence for each key; explicit Keep/Drop stays manual even when returning to a default value.
 Direct output edits carry a warning until source editing, Keep/Drop or Reset rebuilds.
 The session has no View/Activity references and is retained through custom
 nonconfiguration state. Only the current draft enters saved state: fresh process

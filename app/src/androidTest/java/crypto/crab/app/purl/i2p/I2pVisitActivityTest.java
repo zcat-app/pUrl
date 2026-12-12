@@ -173,6 +173,17 @@ public final class I2pVisitActivityTest {
         assertEquals(URL, RequestUtils.viewerIntent(context(), URL).getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
         assertEquals(tor, SharedPreferencesUtils.isAppUseTor(context()));
     }
+    private static void initialHint(AlertDialog dialog) {
+        final var context = dialog.getContext();
+        final boolean locked = dialog.findViewById(R.id.i2p_first_identity_consent) != null;
+        final var check = context.getString(R.string.start_check_identity, context.getString(R.string.i2p_confirm_identity_label));
+        final var open = context.getString(R.string.start_auto_open);
+        StartChoiceChecks.visibleCopy(dialog, locked ? check : open);
+        final var matches = new java.util.ArrayList<View>();
+        dialog.getWindow().getDecorView().findViewsWithText(matches, locked ? open : check, View.FIND_VIEWS_WITH_TEXT);
+        for (final var match : matches) assertFalse("Only the current instruction is visible", match.isShown());
+    }
+
     @Test public void onlyFreshI2pViewerOffersConnectAndOpenAndDismissingStartsNothing() {
         final var baseline = new AtomicReference<Object>();
         try (final var scenario = launch(); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
@@ -186,7 +197,7 @@ public final class I2pVisitActivityTest {
                 final var dialog = (AlertDialog) field(activity, "confirmation");
                 assertNotNull(dialog);
                 StartChoiceChecks.eligible(dialog);
-                StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_auto_open));
+                initialHint(dialog);
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isShown());
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isShown());
                 dialog.dismiss();
@@ -269,7 +280,7 @@ public final class I2pVisitActivityTest {
                 final TextView destination = dialog.findViewById(R.id.i2p_visit_dialog_destination);
                 final TextView notice = dialog.findViewById(R.id.i2p_visit_dialog_notice);
                 StartChoiceChecks.eligible(dialog);
-                StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_auto_open));
+                initialHint(dialog);
                 assertNotNull(destination); assertNotNull(notice);
                 assertEquals(URL, destination.getText().toString());
                 assertEquals(activity.getText(R.string.start_data), notice.getText());
@@ -297,7 +308,9 @@ public final class I2pVisitActivityTest {
                     assertEquals(activity.getText(R.string.i2p_confirm_identity_label), identity.getText());
                     identity.setChecked(false);
                     assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled());
+                    initialHint(dialog);
                     identity.setChecked(true);
+                    StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_auto_open));
                 }
                 assertTrue(dialog.findViewById(R.id.viewer_start_details).performClick());
                 StartChoiceChecks.advanced(dialog, true);
@@ -495,8 +508,9 @@ public final class I2pVisitActivityTest {
                     final var dialog = (AlertDialog) field(activity, "confirmation");
                     assertNotNull(dialog);
                     StartChoiceChecks.eligible(dialog);
-                    StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_auto_open));
+                    initialHint(dialog);
                     I2pBrowsingDeviceTest.consent(dialog, dialog.findViewById(R.id.i2p_first_identity_consent) != null);
+                    StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_auto_open));
                     StartChoiceChecks.selectPlain(dialog, R.string.i2p_visit_start_confirm);
                     assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
                 });

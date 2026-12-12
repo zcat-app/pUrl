@@ -223,10 +223,10 @@ public final class I2pInitialOpenDeviceTest {
         StartChoiceChecks.eligible(dialog);
         StartChoiceChecks.visibleCopy(dialog, URL);
         StartChoiceChecks.visibleCopy(dialog, a.getString(create ? R.string.start_store_identity : R.string.start_saved_identity));
-        StartChoiceChecks.visibleCopy(dialog, a.getString(R.string.start_auto_open));
         if (create) StartChoiceChecks.visibleCopy(dialog, a.getString(R.string.start_check_identity,
                 a.getString(R.string.i2p_confirm_identity_label)));
         consent(dialog, create);
+        StartChoiceChecks.visibleCopy(dialog, a.getString(R.string.start_auto_open));
         if (choice == Choice.PLAIN) {
             StartChoiceChecks.selectPlain(dialog, R.string.i2p_visit_start_confirm);
             StartChoiceChecks.visibleCopy(dialog, a.getString(R.string.start_open_later));

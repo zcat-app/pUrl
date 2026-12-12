@@ -38,7 +38,6 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final var field = (android.widget.EditText) findViewById(R.id.home_field);
         if (field != null) {
             // Bound the visible editor, never its exact native value or selection. Longer links scroll inside the field.
-            field.setHorizontallyScrolling(false);
             field.setMaxLines(5);
             field.setVerticalScrollBarEnabled(true);
             HomeDraftLimit.install(field);

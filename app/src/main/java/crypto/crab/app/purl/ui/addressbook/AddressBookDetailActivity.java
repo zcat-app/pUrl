@@ -276,7 +276,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         }
         // Names, topics and links wrap to show the whole value but stay one logical line: Enter moves on, never inserts a newline.
         for (final EditText field : new EditText[]{addressName, addressTopic, addressUrl}) {
-            field.setHorizontallyScrolling(false);
+            if (field != addressUrl) field.setHorizontallyScrolling(false);
             field.setMaxLines(field.getId()==R.id.add_url?4:2);
         }
         for (final EditText field : new EditText[]{addressName, addressTopic, addressUrl, addressDescription}) {

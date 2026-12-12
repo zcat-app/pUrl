@@ -59,7 +59,6 @@ public final class VisitActivity extends AppearanceActivity {
         if (zorro) arrangeZorroGuide();
         input = findViewById(R.id.visit_url);
         // The draft stays one logical line. Its visible wrapped window scrolls independently when full.
-        input.setHorizontallyScrolling(false);
         input.setMaxLines(5);
         input.setVerticalScrollBarEnabled(true);
         HomeDraftLimit.install(input);

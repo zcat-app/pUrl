@@ -1,6 +1,8 @@
 package crypto.crab.app.purl.ui;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
@@ -85,6 +87,38 @@ public final class LongUrlEntryTest {
     private static void assertReplacement(EditText field, String value) {
         field.getText().replace(0, field.length(), value);
         assertEquals(value, field.getText().toString());
+    }
+
+    @Test public void longDraftScrollsHorizontallyAndShorterEditRestoresWrapping() {
+        try (final var home = ActivityScenario.launch(MainActivity.class)) {
+            home.onActivity(activity -> assertWrapping(activity.findViewById(R.id.home_field)));
+        }
+        try (final var visit = ActivityScenario.launch(VisitActivity.class)) {
+            visit.onActivity(activity -> assertWrapping(activity.findViewById(R.id.visit_url)));
+        }
+        try (final var saved = ActivityScenario.launch(AddressBookDetailActivity.class)) {
+            saved.onActivity(activity -> assertWrapping(activity.findViewById(R.id.add_url)));
+        }
+    }
+
+    private static void assertWrapping(EditText field) {
+        final String original = segmented(4096);
+        field.setText(original);
+        assertFalse(field.isHorizontallyScrollable());
+        field.setSelection(30, 35);
+        field.getText().replace(30, 35, segmented(65537));
+        assertEquals(original, field.getText().toString());
+        assertFalse(field.isHorizontallyScrollable());
+        field.setSelection(30, 35);
+        field.getText().insert(40, "x");
+        assertTrue(field.isHorizontallyScrollable());
+        assertEquals(30, field.getSelectionStart());
+        assertEquals(35, field.getSelectionEnd());
+        field.getText().delete(40, 41);
+        assertFalse(field.isHorizontallyScrollable());
+        assertEquals(original, field.getText().toString());
+        assertEquals(30, field.getSelectionStart());
+        assertEquals(35, field.getSelectionEnd());
     }
 
     @Test public void homeRefusesWholeOversizedReplacement() {

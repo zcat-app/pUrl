@@ -2,24 +2,42 @@ package crypto.crab.app.purl.ui;
 
 import android.content.Context;
 import android.text.InputFilter;
+import android.widget.EditText;
 import android.widget.Toast;
 
 import java.util.Locale;
 
 import crypto.crab.app.purl.R;
 
-/** Keep a Home draft within the same saved-state and intent bound in Home and Visit. */
-final class HomeDraftLimit {
+/** Share whole-edit URL admission across Home, Visit and Saved. */
+public final class HomeDraftLimit {
     static final int MAX_UNITS = 65_536;
 
     private HomeDraftLimit() { }
 
-    static InputFilter refuseOverlongEdits(Context context) {
-        return (source, start, end, dest, dstart, dend) -> {
-            if (dest.length() - (dend - dstart) + (end - start) <= MAX_UNITS) return null;
-            showRefusal(context);
-            return dest.subSequence(dstart, dend);
+    /** Replace the platform single-line filter before any draft is populated. */
+    public static void install(EditText field) {
+        final InputFilter filter = (source, start, end, dest, dstart, dend) -> {
+            // Deletion must remain possible even in a legacy record above the typing limit.
+            if (start == end || end - start <= MAX_UNITS - (dest.length() - (dend - dstart))) return null;
+            // setText (including accessibility replacement) filters against an empty destination.
+            if (dest != field.getText() && start == 0 && end == source.length()
+                    && field.getText().toString().contentEquals(source)) return null;
+            showRefusal(field.getContext());
+            return dest == field.getText() ? dest.subSequence(dstart, dend) : field.getText().toString();
         };
+        field.setFilters(new InputFilter[]{filter});
+    }
+
+    /** Existing identities and restored drafts are data, even above the interactive limit. */
+    public static void loadBookmark(EditText field, String exact) {
+        final var filters = field.getFilters();
+        field.setFilters(new InputFilter[0]);
+        try {
+            field.setText(exact);
+        } finally {
+            field.setFilters(filters);
+        }
     }
 
     static void showRefusal(Context context) {

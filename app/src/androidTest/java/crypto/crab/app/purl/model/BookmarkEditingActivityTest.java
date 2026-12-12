@@ -78,6 +78,47 @@ public class BookmarkEditingActivityTest {
         }
     }
 
+    @Test public void longOriginalSurvivesRefusalRecreationAndMetadataSave() {
+        for (final int units : new int[]{6026, 65536, 65540}) {
+            final String exact = A + "x".repeat(units - A.length() - 3) + "é🌍";
+            seed(exact, "original");
+            try (final var editor = edit(exact)) {
+                editor.onActivity(activity -> {
+                    final EditText url = activity.findViewById(R.id.add_url);
+                    assertEquals(exact, url.getText().toString());
+                    url.getText().replace(20, 25, "y".repeat(65536));
+                    assertEquals(exact, url.getText().toString());
+                    set(activity, R.id.add_name, "edited");
+                });
+                editor.recreate();
+                editor.onActivity(activity -> {
+                    assertEquals(exact, text(activity, R.id.add_url));
+                    activity.findViewById(R.id.add_save).performClick();
+                });
+            }
+            assertEquals("edited", UrlRecordDao.findByUrl(exact).name);
+            assertNull(UrlRecordDao.findByUrl(exact.substring(0, 5000)));
+        }
+    }
+
+    @Test public void longIncomingAddKeepsTailAndReportsExactConflict() {
+        final String exact = A + "x".repeat(6000) + "é🌍";
+        try (final var editor = ActivityScenario.<AddressBookDetailActivity>launch(
+                new Intent(context, AddressBookDetailActivity.class)
+                        .putExtra(AddressBookDetailActivity.EDIT_URL_DETAIL, exact))) {
+            seed(exact, "destination");
+            editor.onActivity(activity -> {
+                assertEquals(exact, text(activity, R.id.add_url));
+                set(activity, R.id.add_name, "draft");
+                activity.findViewById(R.id.add_save).performClick();
+                assertEquals(exact, text(activity, R.id.add_url));
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.address_storage_error).getVisibility());
+            });
+            assertOriginal(exact, "destination");
+            assertNull(UrlRecordDao.findByUrl(exact.substring(0, 5000)));
+        }
+    }
+
     @Test public void visibleSaveRenamesAndListRefreshShowsOnlyDestination() {
         seed(A, "original");
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
@@ -329,6 +370,14 @@ public class BookmarkEditingActivityTest {
     }
 
     @Test public void copyAndCapturedExplicitVisitUseVisibleUrlWithBlankNameWithoutWrites() {
+        assertCopyAndVisit(B);
+    }
+
+    @Test public void copyAndCapturedVisitPreserveLongMultibyteTail() {
+        assertCopyAndVisit(A + "x".repeat(6026 - A.length() - 3) + "é🌍");
+    }
+
+    private void assertCopyAndVisit(final String exact) {
         seed(A, "source");
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         final var launched = new AtomicReference<Intent>();
@@ -337,7 +386,7 @@ public class BookmarkEditingActivityTest {
         try (final var editor = edit(A)) {
             awaitFocus(editor);
             editor.onActivity(activity -> {
-                draft(activity, B);
+                draft(activity, exact);
                 set(activity, R.id.add_name, "");
                 final var clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
                 final var previousClip = clipboard.getPrimaryClip();
@@ -345,11 +394,11 @@ public class BookmarkEditingActivityTest {
                     activity.findViewById(R.id.add_save).performClick();
                     assertError(activity, R.id.add_name_error, R.string.error_add_empty_name);
                     activity.findViewById(R.id.add_clipboard).performClick();
-                    assertEquals(B, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+                    assertEquals(exact, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
                     activity.findViewById(R.id.add_visit).performClick();
                     assertNotNull(launched.get());
                     assertEquals(WebActivity.class.getName(), launched.get().getComponent().getClassName());
-                    assertEquals(B, launched.get().getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
+                    assertEquals(exact, launched.get().getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
                 } finally {
                     clipboard.setPrimaryClip(previousClip == null ? ClipData.newPlainText("", "") : previousClip);
                 }
@@ -357,7 +406,7 @@ public class BookmarkEditingActivityTest {
             editor.recreate();
             editor.onActivity(activity -> {
                 assertEquals("", text(activity, R.id.add_name));
-                assertEquals(B, text(activity, R.id.add_url));
+                assertEquals(exact, text(activity, R.id.add_url));
                 assertEquals("  topic draft  ", text(activity, R.id.add_topic));
                 assertEquals("draft description\nsecond line", text(activity, R.id.add_description));
             });
@@ -365,7 +414,7 @@ public class BookmarkEditingActivityTest {
             instrumentation.removeMonitor(monitor);
         }
         assertOriginal(A, "source");
-        assertNull(UrlRecordDao.findByUrl(B));
+        assertNull(UrlRecordDao.findByUrl(exact));
     }
 
     @Test public void actualViewerBackReturnsUnsavedDraftAndRecreatedSaveKeepsOriginalIdentity() throws Exception {

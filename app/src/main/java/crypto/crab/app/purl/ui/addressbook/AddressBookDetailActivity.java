@@ -51,6 +51,7 @@ import crypto.crab.app.purl.model.UrlRecord;
 import crypto.crab.app.purl.model.UrlRecordDao;
 import crypto.crab.app.purl.model.AddressBookException;
 import crypto.crab.app.purl.ui.AppearanceActivity;
+import crypto.crab.app.purl.ui.HomeDraftLimit;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.BookmarkUrlValidator;
 import crypto.crab.app.purl.utils.DestinationLabels;
@@ -122,7 +123,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         try {
             final var record = readRecord(intentUrl);
             if (record == null) {
-                addressUrl.setText(intentUrl);
+                HomeDraftLimit.loadBookmark(addressUrl, intentUrl);
                 addressName.setText(originalName);
                 if (editMode) showStorageFailure(R.string.address_book_missing_original);
             } else {
@@ -132,7 +133,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
                 savedTimestamp = record.timestamp;
                 addressName.setText(record.name);
                 addressTopic.setText(record.topic);
-                addressUrl.setText(record.url);
+                HomeDraftLimit.loadBookmark(addressUrl, record.url);
                 addressDescription.setText(record.description);
             }
         } catch (AddressBookException failure) {
@@ -251,6 +252,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         addressNameError = findViewById(R.id.add_name_error);
         addressTopic = findViewById(R.id.add_topic);
         addressUrl = findViewById(R.id.add_url);
+        HomeDraftLimit.install(addressUrl);
         addressUrlError = findViewById(R.id.add_url_error);
         addressDescription = findViewById(R.id.add_description);
         // Keep the approved short visual labels, with full required-field wording in speech.
@@ -422,7 +424,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         detailsExpanded=state.getBoolean("bookmark.detailsExpanded",true);renderDetails();
         addressName.setText(state.getString("bookmark.name", ""));
         addressTopic.setText(state.getString("bookmark.topic", ""));
-        addressUrl.setText(state.getString("bookmark.url", ""));
+        HomeDraftLimit.loadBookmark(addressUrl, state.getString("bookmark.url", ""));
         addressDescription.setText(state.getString("bookmark.description", ""));
         storageError = state.getInt("bookmark.storageError");
         conflictUrl = state.getString("bookmark.conflictUrl");

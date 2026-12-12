@@ -41,7 +41,7 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             field.setHorizontallyScrolling(false);
             field.setMaxLines(5);
             field.setVerticalScrollBarEnabled(true);
-            field.setFilters(new android.text.InputFilter[] {HomeDraftLimit.refuseOverlongEdits(this)});
+            HomeDraftLimit.install(field);
             field.setOnEditorActionListener((view, action, event) -> {
                 if (action != android.view.inputmethod.EditorInfo.IME_ACTION_GO) return false;
                 openEditor();

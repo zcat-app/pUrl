@@ -62,9 +62,7 @@ public final class VisitActivity extends AppearanceActivity {
         input.setHorizontallyScrolling(false);
         input.setMaxLines(5);
         input.setVerticalScrollBarEnabled(true);
-        // Android supplies a smaller single-line filter by default. Keep a Home draft exact.
-        if (getIntent().hasExtra(HOME_ADDRESS))
-            input.setFilters(new android.text.InputFilter[]{HomeDraftLimit.refuseOverlongEdits(this)});
+        HomeDraftLimit.install(input);
         if (!zorro) {
             final TextInputLayout layout = findViewById(R.id.visit_url_layout);
             layout.setEndIconMode(TextInputLayout.END_ICON_CUSTOM);

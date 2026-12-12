@@ -1238,6 +1238,12 @@ public class ViewerNetworkDisplayDeviceTest {
                 assertFalse(a.findViewById(R.id.main).isShown());
                 visibleCopy(panel, a.getString(R.string.vp_dns, "Tor"));
                 visibleCopy(panel, a.getString(R.string.vp_website));
+                visibleCopy(panel, a.getString(R.string.wait_tor_page));
+                assertTrue(visibleCopy(panel, a.getString(R.string.visit_more)).isClickable());
+                final var disclosures = new java.util.ArrayList<android.view.View>();
+                panel.findViewsWithText(disclosures, a.getString(R.string.vp_details),
+                        android.view.View.FIND_VIEWS_WITH_TEXT);
+                for (var disclosure : disclosures) assertFalse(disclosure.isShown());
                 final var stop = visibleCopy(panel, a.getString(R.string.viewer_stop_loading));
                 assertTrue(stop.isEnabled() && stop.isClickable() && fullyVisible(a, stop));
                 assertTrue(stop.performClick());

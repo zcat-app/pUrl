@@ -32,6 +32,27 @@ public final class StartChoiceChecks {
         throw new AssertionError("Missing dialog text: " + text);
     }
 
+    public static void centeredHint(AlertDialog dialog, String text) {
+        final var hint = visibleCopy(dialog, text);
+        assertEquals(android.view.Gravity.CENTER_HORIZONTAL,
+                hint.getGravity() & android.view.Gravity.HORIZONTAL_GRAVITY_MASK);
+        assertEquals(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE, hint.getAccessibilityLiveRegion());
+    }
+
+    public static void informationGroup(AlertDialog dialog, int title, int... paragraphs) {
+        final var context = dialog.getContext();
+        final var heading = visibleCopy(dialog, context.getString(title));
+        assertTrue(heading.isAccessibilityHeading());
+        final var panel = (android.view.ViewGroup) heading.getParent();
+        assertNotNull(panel.getBackground());
+        int position = panel.indexOfChild(heading);
+        for (int paragraph : paragraphs) {
+            final var copy = visibleCopy(dialog, context.getString(paragraph));
+            assertSame(panel, copy.getParent());
+            assertEquals(++position, panel.indexOfChild(copy));
+        }
+    }
+
     public static void primary(AlertDialog dialog, int label) {
         final var action = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
         assertEquals(dialog.getContext().getString(label), action.getText().toString());

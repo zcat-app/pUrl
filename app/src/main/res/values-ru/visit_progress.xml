@@ -22,6 +22,7 @@
     <string name="vp_tor">Проверяем, можно ли отправить запрос через Tor.</string>
     <string name="vp_nym">Готовим страницу к работе через микснет.</string>
     <string name="vp_respond">Маршрут готов. Некоторые сайты отвечают дольше.</string>
+    <string name="vp_long_manual">Подключение занимает больше времени. Продолжаем попытки.</string>
     <string name="vp_expired">Продолжаем подключение. Страница уже не откроется автоматически.</string>
     <string name="vp_z_start">Готовлю %1$s.</string>
     <string name="vp_z_i2p">Строю маршрут через I2P. Это может занять некоторое время.</string>

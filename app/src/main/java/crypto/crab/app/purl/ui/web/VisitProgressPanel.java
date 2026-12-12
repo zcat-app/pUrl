@@ -206,6 +206,7 @@ final class VisitProgressPanel extends LinearLayout {
             setElapsed(elapsedMillis);
             return;
         }
+        final boolean lostAutomaticOpen = i2p && this.automatic && expired && observed != Stage.PAGE;
         stage = observed;
         this.automatic = automatic;
         this.expired = expired;
@@ -213,7 +214,10 @@ final class VisitProgressPanel extends LinearLayout {
         label.setText(page && !zorro ? R.string.vp_page_wait : R.string.vp_elapsed);
         stop.setText(page ? R.string.viewer_stop_loading : R.string.i2p_visit_cancel);
         next.setVisibility(page ? GONE : VISIBLE);
-        next.setText(automatic && !expired ? getContext().getString(R.string.vp_auto)
+        // The footer alone states the consequence, including on narrow Clear
+        // layouts without the explanation. Never rewrite it for clock ticks.
+        next.setAccessibilityLiveRegion(lostAutomaticOpen ? ACCESSIBILITY_LIVE_REGION_POLITE : ACCESSIBILITY_LIVE_REGION_NONE);
+        update(next, automatic && !expired ? getContext().getString(R.string.vp_auto)
                 : getContext().getString(R.string.vp_manual, getContext().getString(nym ? R.string.nym_load : R.string.load_page)));
         completed.setVisibility(observed == Stage.STARTING ? GONE : VISIBLE);
         if (page) first.setText(i2p ? R.string.wait_i2p_page : nym ? R.string.wait_nym_page : R.string.wait_tor_page);
@@ -233,11 +237,16 @@ final class VisitProgressPanel extends LinearLayout {
         setElapsed(elapsedMillis);
     }
 
+    void setTorChoicePending(boolean pending) {
+        next.setVisibility(pending || stage == Stage.PAGE ? GONE : VISIBLE);
+    }
+
     void setElapsed(long elapsedMillis) {
         final long value = Math.max(0, elapsedMillis / 1000);
         if (value == seconds || stage == null) return;
         final long threshold = stage == Stage.PAGE ? 25 : 60;
-        final boolean milestone = seconds < 0 || (seconds < threshold) != (value < threshold);
+        final boolean milestone = seconds < 0 || (seconds < threshold) != (value < threshold)
+                || i2p && stage != Stage.PAGE && seconds < 120 && value >= 120;
         seconds = value;
         timer.setText(String.format(Locale.ROOT, "%02d:%02d", value / 60, value % 60));
         if (!milestone) return;
@@ -249,9 +258,10 @@ final class VisitProgressPanel extends LinearLayout {
         final int copy;
         if (page) copy = !zorro ? R.string.vp_respond : prolonged ? R.string.vp_z_respond : R.string.vp_z_page;
         else if (expired) copy = zorro ? R.string.vp_z_expired : R.string.vp_expired;
+        else if (i2p && !automatic && value >= 120) copy = R.string.vp_long_manual;
         else if (prolonged) copy = zorro ? R.string.vp_z_long : R.string.i2p_visit_still_connecting;
         else if (starting) copy = zorro ? R.string.vp_z_start : R.string.vp_getting_ready;
-        else if (zorro && !automatic) copy = R.string.vp_z_empty;
+        else if (zorro && !automatic && (i2p || nym)) copy = R.string.vp_z_empty;
         else if (i2p) copy = zorro ? R.string.vp_z_i2p : R.string.vp_i2p;
         else if (nym) copy = zorro ? R.string.vp_z_nym : R.string.vp_nym;
         else copy = zorro ? R.string.vp_z_tor : R.string.vp_tor;

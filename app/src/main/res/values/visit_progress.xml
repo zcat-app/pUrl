@@ -22,6 +22,7 @@
     <string name="vp_tor">Checking that the route can carry your request.</string>
     <string name="vp_nym">Setting up the page to use the mixnet.</string>
     <string name="vp_respond">The route is ready. Some sites take longer to respond.</string>
+    <string name="vp_long_manual">Connecting is taking longer. We’ll keep trying.</string>
     <string name="vp_expired">We’ll keep trying. The page won’t open automatically now.</string>
     <string name="vp_z_start">I’m getting %1$s ready.</string>
     <string name="vp_z_i2p">I’m setting up a path through I2P. This can take a while.</string>

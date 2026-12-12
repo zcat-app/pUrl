@@ -22,6 +22,7 @@
     <string name="vp_tor">Ověřujeme, zda lze požadavek odeslat přes Tor.</string>
     <string name="vp_nym">Připravujeme stránku pro síť mixnet.</string>
     <string name="vp_respond">Trasa je připravena. Některé weby odpovídají pomaleji.</string>
+    <string name="vp_long_manual">Připojování trvá déle. Zkoušíme to dál.</string>
     <string name="vp_expired">Zkoušíme to dál. Stránka se už neotevře automaticky.</string>
     <string name="vp_z_start">Připravuji %1$s.</string>
     <string name="vp_z_i2p">Vytvářím cestu přes I2P. Může to chvíli trvat.</string>

@@ -17,7 +17,7 @@
     <string name="start_back_to_top">Наверх</string>
     <string name="start_check_identity">Чтобы продолжить, установите флажок «%1$s».</string>
     <string name="start_open_later">Подключитесь сейчас. Откройте сайт позже.</string>
-    <string name="start_auto_open">После подключения страница откроется автоматически.</string>
+    <string name="start_auto_open">Подтверждая, вы разрешаете один запрос после подключения, пока действует разрешение.</string>
     <string name="start_keep_open">Оставьте pURL открытым</string>
     <string name="start_unmetered">Используйте безлимитную сеть</string>
     <string name="start_data">Подключение и просмотр расходуют трафик и заряд батареи.</string>

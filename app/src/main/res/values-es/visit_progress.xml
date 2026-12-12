@@ -22,6 +22,7 @@
     <string name="vp_tor">Comprobando si la ruta permite enviar tu solicitud.</string>
     <string name="vp_nym">Preparando la página para usar la red de mezcla.</string>
     <string name="vp_respond">La ruta está lista. Algunos sitios tardan más en responder.</string>
+    <string name="vp_long_manual">La conexión tarda más de lo habitual. Seguiremos intentándolo.</string>
     <string name="vp_expired">Seguiremos intentándolo. La página ya no se abrirá automáticamente.</string>
     <string name="vp_z_start">Estoy preparando %1$s.</string>
     <string name="vp_z_i2p">Estoy creando una ruta por I2P. Puede tardar un poco.</string>

@@ -231,7 +231,7 @@ and may be absent in a fresh clone. The product-background links illustrate the 
 | "Sharing servers": Official Magic Wormhole servers / Custom servers, mailbox WSS URL, file-relay host/port, canonical pair, Save / Restore | `SharingServersActivity` |
 | "I2P trusted names": local names, Add / Replace / Delete / Clear address list and exact confirmations | `I2pNamesActivity` |
 | "Mixnet Settings": saved Entry and Exit choices | `NymMixnetSettingsActivity` |
-| Nym viewer: explicit Start and Load, Preview and Debug Info, Tools and Network | `NymVisitActivity` |
+| Nym viewer: eligible Connect and open or separate Start and Load, Preview and Debug Info, Tools and Network | `NymVisitActivity` |
 | "Settings": Connection/App landing; focused Browsing, Appearance and Screen protection pages; Language and Help menu sheets; Sharing servers / I2P addresses / Mixnet Settings destinations | `SettingsActivity`, `SettingsPresentation` |
 
 The Home Menu’s offline-page command opens `WebActivity` in import mode, showing an
@@ -310,6 +310,18 @@ establish DNS/Safe Browsing containment.
   After 25 seconds of uninterrupted eligible waiting the same row changes its
   wording. Debugger and consent waits are excluded. This display grants no
   network authority and says nothing about bytes transferred or time remaining.
+  `hasFinishedDocument()` permits revealing a finished current document even
+  with an HTTP failure such as 503. The failure label survives reveal. The Tor
+  dock labels a fresh page reload Reload, independently of connection retry.
+  `ViewerWait` maps observed route stages to the initial `VisitProgressPanel`.
+  Its elapsed clock is silent. The I2P one-minute notice retains cancellation.
+  At two minutes a plain connection continues with manual Load guidance.
+  For Connect and open the original confirmation deadline controls expiry.
+  Only the automatic-to-manual transition makes the Load guidance a polite
+  live update. Neither a timer nor the panel can dispatch a request.
+  The Nym pre-Start shell (`nym_preparing_viewer`) has no connection panel.
+  A starting worker and a ready worker awaiting a viewer lease
+  (`nym_preparing`) can both show progress before page work.
   All new rows/actions are resource-backed in en/cs/es/ru,
   wrap vertically, and announce changed summaries politely without moving focus.
 - **Entry and renderer routing (P-049).** `ViewerDestination` validates the raw
@@ -333,12 +345,27 @@ establish DNS/Safe Browsing containment.
   host exceptions for the Nym SDK's directory certificate-revocation lookups.
   These public exceptions exclude subdomains and leave the default Android policy
   in effect for other public hosts.
+- **First connection (B-1).** `ViewerStartChoice` defaults to Connect and open
+  only for eligible new I2P and Nym visits. Confirmation authorizes one initial
+  GET for the exact address after readiness and before expiry, tied to that
+  foreground attempt and its first admitted renderer. Advanced offers an
+  unchecked, per-dialog choice that changes the action to Connect only.
+  Plain Start, Connect only, shared joins and recovery all require explicit Load.
+  Recreating or leaving the viewer never restores an unspent grant.
+  A new I2P viewer checks local names even when another viewer owns a live
+  preparation. A busy timeout leaves Refresh, and joining requires fresh
+  confirmation. For a new generation `observeIdentity` checks local evidence
+  before the dialog. `requirePublicEnrollment` checks the saved record and
+  file shapes. Ambiguity blocks Start. First creation requires an unchecked
+  consent box and Start rechecks authority. `I2pStopDelivery` can retry a
+  failed STOP transaction once against the same target. Successful delivery
+  never establishes worker retirement or proxy clearing.
 - **Nym viewer (P-063).** An explicit Visit or viewer route choice opens
   `NymVisitActivity` with one fixed Nym route. `NymVisitController` owns one
   confirmed Start and watches its original default network. A private
   `NymWorkerService` owns the embedded SDK and its proved listener and broker.
-  An unarmed renderer holds no destination authority. The separate explicit
-  Load activates the original route and matching renderer lease after the
+  An unarmed renderer holds no destination authority. Explicit Load or the
+  confirmed one-use initial action activates the original route and matching renderer lease after the
   worker acknowledgement. A transient pause drops an interrupted navigation
   while the session remains Ready. Actual Stop, backgrounding, configuration
   recreation and network loss revoke admission and retire the original worker

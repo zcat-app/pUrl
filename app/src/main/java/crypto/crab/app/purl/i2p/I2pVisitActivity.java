@@ -329,6 +329,8 @@ public final class I2pVisitActivity extends WebActivity {
             localRefusal = 0;
         }
         freshEntry = false;
+        // Even when another viewer owns a live generation, a new viewer has no
+        // preparation of its own. Finish its local check before enabling Start.
         if (localRefusal == 0 && (preparation == null || !controller.hasActivePreparation()))
             checkNames(initialize && preparation == null);
         resumeViewerShell();
@@ -423,7 +425,8 @@ public final class I2pVisitActivity extends WebActivity {
             return;
         }
         if (localRefusal == R.string.i2p_visit_naming_setup_required) { openI2pNames(); return; }
-        if (localRefusal == R.string.i2p_addresses_refresh || localRefusal == R.string.i2p_visit_naming_unavailable
+        if (localRefusal == R.string.i2p_addresses_busy || localRefusal == R.string.i2p_addresses_refresh
+                || localRefusal == R.string.i2p_visit_naming_unavailable
                 || !AndroidI2pNamingSession.get(this).stillObserved(checkedRevision)) {
             checkNames(false);
             return;

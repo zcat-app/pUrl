@@ -1735,6 +1735,8 @@ public class WebActivity extends WebViewExportActivity {
             torWaitCancelled = false;
         }
         final int nymStatus = isNymViewer() ? nymStatusText() : 0;
+        // Only the pre-Start shell uses this message. WORKER_READY awaiting
+        // its lease uses nym_preparing and keeps the same progress panel.
         nymViewerPending = nymStatus == R.string.nym_preparing_viewer;
         String routeText = isNymViewer() ? getString(nymStatus) : isI2pViewer() ? i2pStatusText() : getString(summary);
         if (!isNymViewer() && !isI2pViewer() && stage == ViewerNetworkDisplay.Stage.BLOCKED) {
@@ -1921,7 +1923,7 @@ public class WebActivity extends WebViewExportActivity {
                 && !isFinishing() && !isDestroyed() && !torFormsRecovery()
                 && findViewById(R.id.redirect_cookie_notice).getVisibility() != VISIBLE
                 && findViewById(R.id.request_body_failure_notice).getVisibility() != VISIBLE) {
-            final boolean expired = !waiting && isI2pViewer() && (elapsed >= 120_000 || remaining <= 0);
+            final boolean expired = !waiting && isI2pViewer() && remaining <= 0;
             final boolean automatic = !waiting && !expired && pendingVisitOpen() && !needsTorJavaScriptChoice();
             String details = getString(step);
             if (isI2pViewer() && !i2pWaitDetails.isEmpty()) details += "\n" + i2pWaitDetails;
@@ -1973,6 +1975,7 @@ public class WebActivity extends WebViewExportActivity {
             progressDetails = details;
             visitProgress.render(stage, elapsed, automatic, expired, details);
         } else visitProgress.setElapsed(elapsed);
+        if (!isI2pViewer() && !isNymViewer()) visitProgress.setTorChoicePending(needsTorJavaScriptChoice());
     }
 
     private void hideVisitProgress() {

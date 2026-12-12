@@ -397,8 +397,11 @@ public final class ViewerStartChoice {
         final var footer = column();
         dock.addView(footer);
         footer.setPadding(d(18), d(8), d(18), d(10));
+        final var consentHint = label(footer, "", 14, false);
         final var hint = label(footer, "", 14, false);
         hint.setGravity(context.getResources().getConfiguration().fontScale >= 1.5f ? Gravity.START : Gravity.CENTER);
+        consentHint.setGravity(hint.getGravity());
+        consentHint.setText(context.getString(R.string.start_check_identity, context.getString(R.string.i2p_confirm_identity_label)));
         hint.setPadding(0, 0, 0, d(6));
         hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         final var primary = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
@@ -455,9 +458,10 @@ public final class ViewerStartChoice {
             final boolean separate = only == null || only.isChecked();
             if (only != null) primary.setText(separate ? R.string.viewer_connect_only : R.string.viewer_connect_and_open);
             action(primary, zorro, enabled && !locked);
-            hint.setText(locked ? context.getString(R.string.start_check_identity, context.getString(R.string.i2p_confirm_identity_label))
-                    : !enabled ? context.getString(R.string.nym_start_unavailable)
-                    : context.getString(separate ? R.string.start_open_later : R.string.start_auto_open));
+            consentHint.setVisibility(locked ? View.VISIBLE : View.GONE);
+            hint.setVisibility(locked && separate ? View.GONE : View.VISIBLE);
+            hint.setText(!enabled ? R.string.nym_start_unavailable
+                    : separate ? R.string.start_open_later : R.string.start_auto_open);
         };
         if (identity != null) identity.setOnCheckedChangeListener((v, checked) -> refresh.run());
         if (only != null) only.setOnCheckedChangeListener((v, checked) -> refresh.run());

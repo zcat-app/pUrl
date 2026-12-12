@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.webkit.WebView;
 import android.widget.TextView;
@@ -268,6 +269,71 @@ public class TorContainmentFallbackTest {
         throw new AssertionError(what + " did not happen within10000ms; state=" + actual.get());
     }
 
+    @Test public void tappedTorLinkAndRedirectKeepTheOriginalRendererAndWaitAction() throws Exception {
+        // Use the owned TLS origin so the response passes through the production redirect adapter.
+        tor.close();
+        tor = null;
+        final var release = new CountDownLatch(1);
+        final var held = new AtomicBoolean();
+        try (var origin = new ArchivePolicyFixture(); var socks = new ViewerOwnedSocksFixture(origin.url("/"))) {
+            origin.html("/tor-page", HTML.replace("Tor page", "<a href='/linked' "
+                    + "style='display:block;height:100vh'>Tor page</a>"));
+            origin.html("/linked", "");
+            origin.html("/landed", HTML.replace("tor-page", "landed"));
+            tor = new TorFixtureController(socks.endpoint(), endpoint -> origin.client.newBuilder()
+                    .proxy(new Proxy(Proxy.Type.SOCKS, endpoint)).followRedirects(true)
+                    .callTimeout(20, TimeUnit.SECONDS).addNetworkInterceptor(chain -> {
+                        final var response = chain.proceed(chain.request());
+                        final var path = chain.request().url().encodedPath();
+                        if (path.equals("/linked"))
+                            return response.newBuilder().code(302).message("Found").header("Location", "/landed").build();
+                        if (path.equals("/landed")) {
+                            held.set(true);
+                            try {
+                                if (!release.await(15, TimeUnit.SECONDS)) throw new java.io.IOException("Held redirect");
+                            } catch (InterruptedException interrupted) {
+                                Thread.currentThread().interrupt();
+                                throw new java.io.IOException(interrupted);
+                            }
+                        }
+                        return response;
+                    }).build());
+            try (var scenario = ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)
+                    .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, origin.url("/tor-page")));
+                 var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+                await(scenario, a -> web(a) != null && web(a).isShown() && web(a).getContentHeight() > 0
+                        && "tor-page".equals(web(a).getTitle()) && !a.viewerPageLoading(), "Initial linked Tor page");
+                final var original = new AtomicReference<WebView>();
+                final var bounds = new android.graphics.Rect();
+                try {
+                    BoundedActivityAction.onActivity(scenario, a -> {
+                        original.set(web(a));
+                        assertTrue(web(a).getGlobalVisibleRect(bounds));
+                    });
+                    final long down = SystemClock.uptimeMillis();
+                    for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+                        final var event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                                bounds.centerX(), bounds.centerY(), 0);
+                        event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                        try { InstrumentationRegistry.getInstrumentation().sendPointerSync(event); }
+                        finally { event.recycle(); }
+                        SystemClock.sleep(60);
+                    }
+                    await(scenario, a -> held.get() && pageWaitShown(a, R.string.viewer_opening, "127.0.0.1")
+                            && web(a) == original.get(), "Redirect held with original page visible");
+                } finally {
+                    release.countDown();
+                }
+                await(scenario, a -> web(a) == original.get() && origin.url("/landed").equals(web(a).getUrl())
+                        && "landed".equals(web(a).getTitle()) && !a.viewerPageLoading()
+                        && !a.findViewById(R.id.viewer_slow_load).isShown(), "Redirect target completed");
+                assertEquals(java.util.List.of("GET /tor-page", "GET /linked", "GET /landed"), origin.receipts());
+                assertEquals(3, socks.connects.get());
+                origin.healthy();
+            }
+        }
+    }
+
     @Test public void heldTorPageKeepsOneStopActionThroughSlowWaitAndCancellation() throws Exception {
         try (final var scenario = launch(); final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             await(scenario, a -> mainRequests.get() == 1 && web(a) != null && web(a).isShown()
@@ -308,11 +374,15 @@ public class TorContainmentFallbackTest {
     }
 
     private static boolean pageWaitShown(WebActivity activity, int message) {
+        return pageWaitShown(activity, message, "purl.invalid");
+    }
+
+    private static boolean pageWaitShown(WebActivity activity, int message, String host) {
         final TextView note = activity.findViewById(R.id.viewer_slow_load_note);
         final TextView stop = activity.findViewById(R.id.viewer_cancel_loading);
         return activity.viewerPageLoading() && web(activity).isShown() && reloadDockNamed(activity)
                 && activity.findViewById(R.id.activity_web_view_loading).isShown()
-                && note.isShown() && "purl.invalid".contentEquals(note.getText())
+                && note.isShown() && host.contentEquals(note.getText())
                 && activity.getString(message).contentEquals(((TextView) activity.findViewById(R.id.viewer_wait_phase)).getText())
                 && activity.findViewById(R.id.viewer_wait_elapsed).isShown()
                 && stop.isShown() && activity.getString(R.string.viewer_stop_loading).contentEquals(stop.getText())

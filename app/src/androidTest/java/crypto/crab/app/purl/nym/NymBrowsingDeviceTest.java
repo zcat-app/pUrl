@@ -59,6 +59,235 @@ public final class NymBrowsingDeviceTest {
     private static final long STOPPED_WINDOW_MS = 120_000;
     private static final long READY_WINDOW_MS = 180_000;
 
+    private enum Attempt { OPEN, PLAIN, REFUSE, CANCEL, EXPIRE, REPLACE }
+
+    /** Local worker protocol and adapter response, real Start UI, controller, lease and WebView. */
+    @Test public void controlledFirstVisitUsesOnlyItsOriginalAdmission() {
+        Assume.assumeTrue("Explicit controlled Nym acceptance required", "true".equals(
+                InstrumentationRegistry.getArguments().getString("purlNymControlled")));
+        final var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertEquals(PACKAGE, context.getPackageName());
+        final var connectivity = context.getSystemService(ConnectivityManager.class);
+        assertTrue("Start requires a validated unmetered network",
+                NymWorkerService.eligible(connectivity.getNetworkCapabilities(connectivity.getActiveNetwork())));
+        final var component = new android.content.ComponentName(context, NymWorkerService.class);
+        final var manager = context.getPackageManager();
+        final int previous = manager.getComponentEnabledSetting(component);
+        // Fail closed even if the fixture cannot intercept the deferred bind on this runtime.
+        manager.setComponentEnabledSetting(component, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                android.content.pm.PackageManager.DONT_KILL_APP);
+        try {
+            for (var attempt : Attempt.values()) controlledVisit(context, attempt);
+        } finally {
+            manager.setComponentEnabledSetting(component, previous, android.content.pm.PackageManager.DONT_KILL_APP);
+        }
+    }
+
+    private static void controlledVisit(Context context, Attempt attempt) {
+        final var worker = new LocalWorker(context);
+        try (var proxy = new crypto.crab.app.purl.ui.web.NymProxyFixture();
+             var scenario = ActivityScenario.<NymVisitActivity>launch(RequestUtils.nymViewerIntent(context, URL));
+             var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitStartAction(scenario);
+            if (attempt == Attempt.OPEN) {
+                BoundedActivityAction.onActivity(scenario, a -> assertTrue(a.findViewById(R.id.nym_visit_start).performClick()));
+                awaitConfirmation(scenario);
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    final var dialog = confirmation(a);
+                    StartChoiceChecks.selectPlain(dialog, R.string.nym_start);
+                    assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
+                });
+                awaitStartAction(scenario);
+            }
+            BoundedActivityAction.onActivity(scenario, a -> {
+                assertNull(controller(a));
+                assertNotLoaded(a);
+                assertTrue(a.findViewById(R.id.nym_visit_start).performClick());
+            });
+            awaitConfirmation(scenario);
+            BoundedActivityAction.onActivity(scenario, a -> {
+                final var dialog = confirmation(a);
+                StartChoiceChecks.eligible(dialog);
+                StartChoiceChecks.visibleCopy(dialog, a.getString(R.string.start_auto_open));
+                assertTrue(text(dialog.findViewById(R.id.nym_start_destination)).contains(URL));
+                if (attempt == Attempt.PLAIN) {
+                    StartChoiceChecks.selectPlain(dialog, R.string.nym_start);
+                    StartChoiceChecks.visibleCopy(dialog, a.getString(R.string.start_open_later));
+                }
+                assertNull(controller(a));
+                assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
+                worker.owner = controller(a);
+                assertNotNull(worker.owner);
+                assertEquals(NymVisitController.State.STARTING, worker.owner.state());
+                // The reservation callback cannot bind until this main-thread action returns.
+                replaceField(worker.owner, "app", worker);
+                assertNotLoaded(a);
+            });
+            await(scenario, a -> worker.start != null, 5000, attempt + " Start command");
+            BoundedActivityAction.onActivity(scenario, a -> {
+                assertNotLoaded(a);
+                if (attempt == Attempt.EXPIRE) replaceField(worker.owner, "startUntil", SystemClock.uptimeMillis());
+                if (attempt == Attempt.CANCEL) {
+                    final var panel = readField(WebActivity.class, a, "visitProgress", View.class);
+                    assertNotNull(panel);
+                    assertTrue(StartChoiceChecks.visibleCopy(panel, a.getString(R.string.i2p_visit_cancel)).performClick());
+                }
+                if (attempt == Attempt.REFUSE) worker.reply(NymWorkerService.UNAVAILABLE, worker.start);
+                else worker.ready();
+            });
+            if (attempt == Attempt.CANCEL || attempt == Attempt.EXPIRE || attempt == Attempt.REFUSE) {
+                awaitRetired(scenario, worker);
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    assertEquals(attempt == Attempt.EXPIRE ? NymVisitController.Failure.START_TIMEOUT
+                            : attempt == Attempt.REFUSE ? NymVisitController.Failure.UNAVAILABLE
+                            : NymVisitController.Failure.NONE, worker.owner.failure());
+                    assertNotLoaded(a);
+                    assertNull(worker.arm);
+                });
+                return;
+            }
+            await(scenario, a -> proxy.waiting(), 5000, attempt + " renderer preparation");
+            BoundedActivityAction.onActivity(scenario, a -> {
+                assertEquals(NymVisitController.State.WORKER_READY, worker.owner.state());
+                assertNull(worker.arm);
+                assertNotLoaded(a);
+                final var panel = readField(WebActivity.class, a, "visitProgress", View.class);
+                assertNotNull(panel);
+                StartChoiceChecks.visibleCopy(panel, a.getString(R.string.vp_viewer));
+                assertFalse(a.findViewById(R.id.main).isShown());
+                worker.original = webView(a);
+                assertNotNull(worker.original);
+                proxy.release();
+            });
+            if (attempt == Attempt.PLAIN) {
+                await(scenario, a -> a.findViewById(R.id.nym_visit_load).isShown()
+                        && a.findViewById(R.id.nym_visit_load).isEnabled(), 5000, "Plain Load");
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    assertNotLoaded(a);
+                    assertNull(worker.arm);
+                    assertFalse(worker.owner.rendererRoute(worker.original).permitsRequests());
+                    assertTrue(a.findViewById(R.id.nym_visit_stop).performClick());
+                });
+            } else {
+                await(scenario, a -> worker.arm != null, 5000, "Original renderer requests worker authorization");
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    assertNotLoaded(a);
+                    assertSame(worker.original, webView(a));
+                    worker.installResponse();
+                });
+                if (attempt == Attempt.REPLACE) {
+                    scenario.recreate();
+                    BoundedActivityAction.onActivity(scenario, a -> worker.acknowledge());
+                    awaitStartAction(scenario);
+                    BoundedActivityAction.onActivity(scenario, a -> {
+                        assertNotSame(worker.original, webView(a));
+                        assertNotNull(webView(a));
+                        assertNull(controller(a));
+                        assertNotLoaded(a);
+                    });
+                } else {
+                    BoundedActivityAction.onActivity(scenario, a -> worker.acknowledge());
+                    awaitPublicPage(scenario, 15000);
+                    BoundedActivityAction.onActivity(scenario, a -> assertSame(worker.original, webView(a)));
+                    stopLoaded(scenario);
+                }
+            }
+            awaitRetired(scenario, worker);
+            assertEquals(attempt == Attempt.OPEN ? java.util.List.of("GET " + URL) : java.util.List.of(),
+                    new java.util.ArrayList<>(worker.requests));
+        }
+    }
+
+    private static void awaitRetired(ActivityScenario<NymVisitActivity> scenario, LocalWorker worker) {
+        await(scenario, a -> worker.owner.state() == NymVisitController.State.STOPPED, 20000, "Local worker retirement");
+        assertNull(worker.owner.rendererRoute(worker.original));
+    }
+
+    private static void replaceField(Object target, String name, Object value) {
+        try {
+            final var field = target.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            field.set(target, value);
+            assertEquals(value, field.get(target));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(name, e);
+        }
+    }
+
+    /** No private process or SDK. Hold the original protocol replies until assertions are complete. */
+    private static final class LocalWorker extends android.content.ContextWrapper {
+        private NymVisitController owner;
+        private WebView original;
+        private Bundle start, arm;
+        private android.os.Messenger replies;
+        private final java.util.concurrent.ConcurrentLinkedQueue<String> requests = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        private final android.os.Messenger endpoint = new android.os.Messenger(
+                new android.os.Handler(android.os.Looper.getMainLooper(), command -> {
+                    switch (command.what) {
+                        case NymWorkerService.START -> {
+                            assertNull(start);
+                            start = new Bundle(command.getData());
+                            replies = command.replyTo;
+                        }
+                        case NymWorkerService.ARM_LOAD -> {
+                            assertNull(arm);
+                            arm = new Bundle(command.getData());
+                        }
+                        case NymWorkerService.STOP -> {
+                            // A local Messenger has no kernel death callback.
+                            replaceField(owner, "binderDead", true);
+                            owner.checkRetirement();
+                        }
+                        default -> fail("Unexpected worker command");
+                    }
+                    return true;
+                }));
+
+        LocalWorker(Context context) { super(context); }
+
+        @Override public boolean bindService(android.content.Intent intent, android.content.ServiceConnection connection, int flags) {
+            assertSame(owner, connection);
+            assertEquals(NymWorkerService.class.getName(), intent.getComponent().getClassName());
+            connection.onServiceConnected(intent.getComponent(), endpoint.getBinder());
+            return true;
+        }
+
+        @Override public void unbindService(android.content.ServiceConnection connection) { assertSame(owner, connection); }
+
+        void ready() {
+            start.putInt(NymWorkerService.BROKER_PORT, 1);
+            reply(NymWorkerService.READY, start);
+        }
+
+        void acknowledge() { reply(NymWorkerService.LOAD_ARMED, arm); }
+
+        private void reply(int event, Bundle data) {
+            final var message = android.os.Message.obtain(null, event);
+            message.replyTo = endpoint;
+            message.setData(data);
+            try { replies.send(message); }
+            catch (android.os.RemoteException e) { throw new AssertionError(e); }
+        }
+
+        void installResponse() {
+            final var route = owner.rendererRoute(original);
+            assertNotNull(route);
+            assertFalse(route.permitsRequests());
+            // Retain the production request guard. Answer before the network interceptor chain.
+            replaceField(route, "client", route.client().newBuilder().addInterceptor(chain -> {
+                requests.add(chain.request().method() + " " + chain.request().url());
+                if (owner.rendererRoute(original) != route || !route.permitsRequests())
+                    throw new java.io.IOException("Stale renderer");
+                return new okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                        .code(200).message("OK").header("Content-Type", "text/html; charset=UTF-8")
+                        .header("Cache-Control", "no-store").body(okhttp3.ResponseBody.create(
+                                okhttp3.MediaType.parse("text/html"),
+                                "<!doctype html><title>Controlled Nym page</title><link rel='icon' href='data:,'><p>Ready</p>"))
+                        .build();
+            }).build());
+        }
+    }
+
     @Test public void quad9PublicPageRequiresStartAndLoadAndStopRetires() throws Exception {
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         Assume.assumeTrue("Explicit Nym network acceptance required", "true".equals(

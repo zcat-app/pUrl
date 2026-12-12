@@ -1,12 +1,15 @@
 <resources>
-    <string name="saved_export_field">“%1$s”. Shorten “%2$s” to %3$d UTF-8 bytes or less. No file was exported.</string>
+    <string name="saved_export_field">“%1$s”. Shorten “%2$s” to %3$,d UTF-8 bytes or less. No file was exported.</string>
     <string name="saved_export_unicode">“%1$s”. Replace invalid text in “%2$s”. No file was exported.</string>
     <string name="saved_export_rows">The export limit is %1$d links. No file was exported.</string>
     <string name="saved_export_size">The full export exceeds %1$d MiB. No file was exported.</string>
     <string name="saved_export_stage">Check available space on this device and try again. No file was exported.</string>
+    <string name="saved_export_long_one">Link too long for export</string>
     <string name="saved_export_long">Links too long for export</string>
-    <string name="saved_export_review">These URLs exceed %1$d UTF-8 bytes. Leave these links out of this file only, or edit a link and start again. Your saved links stay unchanged.</string>
-    <string name="saved_export_empty">Every URL exceeds %1$d UTF-8 bytes. There is nothing to export. Edit a link and start again.</string>
+    <string name="saved_export_review_one">This URL exceeds the export limit of %1$,d bytes. Leave it out of this file or edit it and export again. Export keeps your saved links intact.</string>
+    <string name="saved_export_review">These URLs exceed the export limit of %1$,d bytes. Leave them out of this file or edit a link and export again. Export keeps your saved links intact.</string>
+    <string name="saved_export_empty_one">Your only URL exceeds the export limit of %1$,d bytes. There is nothing to export. Edit the link and try again.</string>
+    <string name="saved_export_empty">All URLs exceed the export limit of %1$,d bytes. There is nothing to export. Edit a link and try again.</string>
     <string name="saved_export_counts">Included: %1$d · Omitted: %2$d</string>
     <string name="saved_export_edit">Edit link</string>
     <string name="saved_export_unnamed">Untitled link</string>

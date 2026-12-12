@@ -227,10 +227,16 @@ public class BookmarkTransferActivity extends crypto.crab.app.purl.ui.Appearance
             final var context = column.getContext();
             if (position == 0) {
                 final int count = candidate.omissions().size();
-                final String explanation = getString(candidate.included() == 0
-                        ? R.string.saved_export_empty : R.string.saved_export_review,
-                        crypto.crab.app.purl.model.BookmarkTransferCodec.MAX_URL);
-                final var message = SavedUi.message(context, R.string.saved_export_long, explanation,
+                final boolean single = count == 1;
+                final int title = single ? R.string.saved_export_long_one : R.string.saved_export_long;
+                final int body;
+                if (candidate.included() == 0) {
+                    body = single ? R.string.saved_export_empty_one : R.string.saved_export_empty;
+                } else {
+                    body = single ? R.string.saved_export_review_one : R.string.saved_export_review;
+                }
+                final String explanation = getString(body, crypto.crab.app.purl.model.BookmarkTransferCodec.MAX_URL);
+                final var message = SavedUi.message(context, title, explanation,
                         R.drawable.e_saved_alert_warning, SavedUi.MessageKind.WARNING);
                 SavedUi.space(message, 12, 12);
                 column.addView(message);

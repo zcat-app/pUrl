@@ -1,12 +1,15 @@
 <resources>
-    <string name="saved_export_field">«%1$s». Сократите поле «%2$s» до %3$d байт в UTF-8. Файл не экспортирован.</string>
+    <string name="saved_export_field">«%1$s». Сократите поле «%2$s» до %3$,d байт в UTF-8. Файл не экспортирован.</string>
     <string name="saved_export_unicode">«%1$s». Исправьте текст в поле «%2$s». Файл не экспортирован.</string>
     <string name="saved_export_rows">Можно экспортировать не более %1$d ссылок. Файл не экспортирован.</string>
     <string name="saved_export_size">Размер полного экспорта превышает %1$d МиБ. Файл не экспортирован.</string>
     <string name="saved_export_stage">Проверьте свободное место на устройстве и повторите попытку. Файл не экспортирован.</string>
+    <string name="saved_export_long_one">Слишком длинная ссылка</string>
     <string name="saved_export_long">Слишком длинные ссылки</string>
-    <string name="saved_export_review">Размер этих URL превышает %1$d байт в UTF-8. Пропустите эти ссылки только в этом файле или измените ссылку и начните заново. Экспорт не меняет сохранённые ссылки.</string>
-    <string name="saved_export_empty">Все URL превышают %1$d байт в UTF-8. Экспортировать нечего. Измените ссылку и начните заново.</string>
+    <string name="saved_export_review_one">Этот URL превышает лимит экспорта в %1$,d байт. Пропустите ссылку только в этом файле или измените её и повторите экспорт. Экспорт не меняет сохранённые ссылки.</string>
+    <string name="saved_export_review">Эти URL превышают лимит экспорта в %1$,d байт. Пропустите их только в этом файле или измените ссылку и повторите экспорт. Экспорт не меняет сохранённые ссылки.</string>
+    <string name="saved_export_empty_one">Единственный URL превышает лимит в %1$,d байт. Экспортировать нечего. Измените ссылку и повторите попытку.</string>
+    <string name="saved_export_empty">Все URL превышают лимит в %1$,d байт. Экспортировать нечего. Измените ссылку и повторите попытку.</string>
     <string name="saved_export_counts">Включено: %1$d · Пропущено: %2$d</string>
     <string name="saved_export_edit">Изменить ссылку</string>
     <string name="saved_export_unnamed">Ссылка без названия</string>

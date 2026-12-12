@@ -26,7 +26,7 @@
   <string name="editor_url_fits">Ссылка точно укладывается в лимит 2 048 байт.</string>
   <string name="editor_url_limit">Ссылка слишком длинная для сохранения. Сократите её до 2 048 байт.</string>
   <string name="editor_url_unchanged">Ссылку можно оставить. Если измените её, уложитесь в 2 048 байт.</string>
-  <string name="editor_url_backup">Ссылка длиннее 16 384 байт и мешает создать резервную копию. Чтобы заменить её, сократите до 2 048 байт.</string>
+  <string name="editor_url_backup">Ссылка длиннее 16 384 байт. Её можно пропустить при экспорте. Чтобы сохранить замену, сократите ссылку до 2 048 байт или меньше.</string>
   <string name="editor_name_limit">Сократите название до 4 096 байт.</string>
   <string name="editor_topic_limit">Сократите тему до 4 096 байт.</string>
   <string name="editor_note_limit">Сократите описание до 65 536 байт.</string>

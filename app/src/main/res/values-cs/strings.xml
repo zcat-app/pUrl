@@ -494,10 +494,10 @@
     <string name="transfer_export">Exportovat všechny záložky</string>
     <string name="transfer_destination">Vybrat cíl exportu</string>
     <string name="transfer_cancel">Zrušit</string>
-    <string name="transfer_notice">Čitelný JSON se všemi záložkami. Požadujeme místní úložiště; poskytovatelé dokumentů řídí svůj přístup k síti. Žádný uložený web se neotevře.</string>
+    <string name="transfer_notice">Čitelný JSON se záložkami. Požadujeme místní úložiště; poskytovatelé dokumentů řídí svůj přístup k síti. Žádný uložený web se neotevře.</string>
     <string name="transfer_preview_notice">Přidají se pouze vybrané nové záložky. Uložené, konfliktní, duplicitní, nejednoznačné a neplatné řádky jsou vyloučeny. Neznámá pole se ignorují a neuchovávají. Vyberte alespoň jednu novou záložku.</string>
     <string name="transfer_export_ready">Úplný čitelný export JSON je připraven. Vyberte nový dokument. Selhání poskytovatele může zanechat neúplný nový soubor.</string>
-    <string name="transfer_export_legacy">Úplný export obsahuje starší hodnoty URL nebo názvu, které nelze importovat jako nové záložky. Jsou zachovány beze změny. Vyberte nový dokument; selhání může zanechat neúplný soubor.</string>
+    <string name="transfer_export_legacy">Tento soubor obsahuje starší hodnoty URL nebo názvu, které nelze importovat jako nové záložky. Jsou zachovány beze změny. Vyberte nový dokument; selhání může zanechat neúplný soubor.</string>
     <string name="transfer_finishing">Dokončuje se potvrzený import. Může skončit i po opuštění obrazovky. Bez automatického opakování.</string>
     <string name="transfer_lost">Stav předchozího přenosu se ztratil. Potvrzený import už může být uložen. Zkontrolujte Uložené nebo vyberte nový soubor. Přenos se neopakuje.</string>
     <string name="transfer_reconfirm">Adresář se změnil. Nic z vybrané dávky nebylo přidáno. Zkontrolujte nový výsledek a znovu jej výslovně potvrďte.</string>
@@ -508,7 +508,7 @@
     <string name="transfer_format_failure">Úplný přenos není podporován, je chybný nebo překračuje limity. Nic nebylo importováno ani zapsáno do cíle exportu.</string>
     <string name="transfer_storage_failure">Úložiště odkazů není dostupné. Vybraný import nebyl přidán. Tato zpráva neurčuje, zda byl dokončen dřívější import.</string>
     <string name="transfer_provider_failure">Přenos dokumentu selhal. Import nebyl uložen; neúspěšný export může zanechat neúplný nový soubor.</string>
-    <string name="transfer_export_success">Všechny záložky byly exportovány a dokument úspěšně zavřen.</string>
+    <string name="transfer_export_success">Export byl dokončen a dokument úspěšně zavřen.</string>
     <string name="transfer_import_success">Importováno %1$d nových záložek.</string>
     <string name="transfer_apply">Importovat %1$d nových záložek</string>
     <string name="transfer_counts">Nové: %1$d · Uložené: %2$d · Konflikty: %3$d\nShodné duplicity: %4$d · Nejednoznačné řádky: %5$d · Neplatné: %6$d\nIgnorovaná pole: %7$d · Vybraná přidání: %8$d</string>

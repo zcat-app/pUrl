@@ -26,7 +26,7 @@
   <string name="editor_url_fits">El enlace cabe justo en el límite de 2048 bytes.</string>
   <string name="editor_url_limit">El enlace es demasiado largo para guardarlo. Acórtalo a 2048 bytes o menos.</string>
   <string name="editor_url_unchanged">Puedes conservar el enlace. Si lo cambias, usa 2048 bytes como máximo.</string>
-  <string name="editor_url_backup">El enlace supera los 16 384 bytes e impide la copia de seguridad. Para cambiarlo, acórtalo a 2048 bytes o menos.</string>
+  <string name="editor_url_backup">El enlace supera los 16 384 bytes. Puedes omitirlo al exportar o acortarlo a 2048 bytes o menos para guardar un enlace nuevo en su lugar.</string>
   <string name="editor_name_limit">Acorta el nombre a 4096 bytes o menos.</string>
   <string name="editor_topic_limit">Acorta el tema a 4096 bytes o menos.</string>
   <string name="editor_note_limit">Acorta la descripción a 65 536 bytes o menos.</string>

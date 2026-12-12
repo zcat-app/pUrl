@@ -10,6 +10,6 @@
     <string name="ux_saved_copy">Copiar</string>
     <string name="ux_saved_edit_existing">Editar guardado</string>
     <string name="ux_saved_edit_existing_description">Editar el enlace guardado con esta URL</string>
-    <string name="ux_saved_transfer_notice">JSON legible con todos los enlaces guardados. pURL solicita almacenamiento local; el proveedor de archivos puede usar internet. No se abre ningún sitio guardado.</string>
+    <string name="ux_saved_transfer_notice">JSON legible con enlaces guardados. pURL solicita almacenamiento local; el proveedor de archivos puede usar internet. No se abre ningún sitio guardado.</string>
     <string name="ux_saved_field_requirements">El nombre y la URL son obligatorios. El tema es opcional.</string>
 </resources>

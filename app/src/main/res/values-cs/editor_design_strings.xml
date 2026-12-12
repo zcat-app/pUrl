@@ -26,7 +26,7 @@
   <string name="editor_url_fits">Odkaz se přesně vejde do limitu 2 048 bajtů.</string>
   <string name="editor_url_limit">Odkaz je pro uložení příliš dlouhý. Zkraťte ho na nejvýše 2 048 bajtů.</string>
   <string name="editor_url_unchanged">Odkaz můžete ponechat. Při změně dodržte limit 2 048 bajtů.</string>
-  <string name="editor_url_backup">Odkaz přesahuje 16 384 bajtů a brání zálohování. Pro uložení změny ho zkraťte na 2 048 bajtů nebo méně.</string>
+  <string name="editor_url_backup">Odkaz přesahuje 16 384 bajtů. Při exportu ho můžete vynechat. Chcete-li uložit nový odkaz místo něj, zkraťte ho na 2 048 bajtů nebo méně.</string>
   <string name="editor_name_limit">Zkraťte název na nejvýše 4 096 bajtů.</string>
   <string name="editor_topic_limit">Zkraťte téma na nejvýše 4 096 bajtů.</string>
   <string name="editor_note_limit">Zkraťte popis na nejvýše 65 536 bajtů.</string>

@@ -256,6 +256,8 @@ Explicit Save from either entry updates the Nym default. Cancel or failed Save p
 
 Before accepting either Start action, redisplay any changed choice for fresh confirmation of the same destination. Revalidate the exact pair on acceptance and keep it fixed for that generation. Show the active provider separately from any saved change for future visits. Using the picker neither interrupts the visit nor grants network, Load or replay authority.
 
+Under Advanced in the DNS picker, allow one custom DNS-over-HTTPS endpoint with a public hostname on port 443 and a public numeric bootstrap IP. Check both locally and save only on explicit Save. Explain that the provider sees queried names and that its privacy practices and compatibility are unverified. Only prior evidence for this custom pairing is waived. Require an exit currently qualified with a managed preset. Preserve preset rules and known refusals. Revalidate and fix the endpoint, IP and exit at Start confirmation. Keep all existing authorization, timing, authentication and address checks. On lookup failure, refuse the affected request and offer Edit or a preset. Never switch or replay automatically.
+
 For each new connection attempt, including retries and redirects requiring
 a new connection, send only an exact validated numeric address and port
 for the request's canonical hostname, from a current authenticated answer.

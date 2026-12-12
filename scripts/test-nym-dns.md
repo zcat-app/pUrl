@@ -9,6 +9,7 @@ and device resource rules before running anything.
 
 ```sh
 ./gradlew --offline :app:testDebugUnitTest \
+  --tests crypto.crab.app.purl.nym.NymCustomDnsTest \
   --tests crypto.crab.app.purl.nym.NymDnsPreferencesTest \
   --tests crypto.crab.app.purl.nym.NymRequesterPolicyTest \
   --tests crypto.crab.app.purl.nym.NymDohResolverTest

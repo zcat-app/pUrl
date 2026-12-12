@@ -1,0 +1,122 @@
+package crypto.crab.app.purl.nym;
+
+import java.nio.file.Files;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import crypto.crab.app.purl.nym.NymDnsPreferences.Choice;
+import crypto.crab.app.purl.nym.NymDnsPreferences.Result;
+import crypto.crab.app.purl.nym.NymRequesterPolicy.Confirmation;
+import crypto.crab.app.purl.nym.NymRequesterPolicy.Profile;
+import crypto.crab.app.purl.nym.NymRequesterPolicy.Resolver;
+
+import static org.junit.Assert.*;
+
+public class NymCustomDnsTest {
+    @Rule public final TemporaryFolder folder = new TemporaryFolder();
+
+    private static final String URL = "https://resolver.example.org/private-path/dns-query";
+    private static final String IP = "11.0.0.82";
+    private static final String IP6 = "2600::52";
+    private static final NymCustomDns CUSTOM = NymCustomDns.parse(URL, IP);
+    private static final Choice CHOICE = new Choice(null, null, CUSTOM);
+    private static final Profile WEST = new Profile("quad", "west", Resolver.QUAD9_SECURE);
+    private static final Profile EAST = new Profile("cloud", "east", Resolver.CLOUDFLARE_STANDARD);
+    private static final NymRequesterPolicy POLICY = new NymRequesterPolicy(List.of(WEST, EAST));
+
+    @Test public void parsesOnlyNamedHttpsWithPublicLiteralAndKeepsExactPath() {
+        assertNotNull(CUSTOM);
+        assertEquals(URL, CUSTOM.endpoint().toString());
+        var bytes = CUSTOM.bootstrap();
+        bytes[0] = 127;
+        assertArrayEquals(new byte[]{11, 0, 0, 82}, CUSTOM.bootstrap());
+        assertEquals(16, NymCustomDns.parse(URL, IP6).bootstrap().length);
+        assertNotNull(NymCustomDns.parse("https://resolver.example.org:443/dns-query", "1.1.1.1"));
+        for (String invalid : List.of("http://site.org/", "https://site.org:8443/path", "https://site.org/?token=a",
+                "https://a:b@site.org/", "https://@site.org/", "https://site.org/#fragment", "https://intranet/",
+                "https://a.local/", "https://site.onion/", "https://site.i2p/", "https://site.org/a/../b",
+                "https://9.9.9.9/", "https://[2600::1]/", "https://site.org/%2E%2e/path")) {
+            assertNull(NymCustomDns.parse(invalid, IP));
+        }
+        for (String invalid : List.of("", "localhost", "1.2.3", "011.0.0.82", "127.0.0.1", "10.0.0.1",
+                "192.0.2.1", "169.254.1.1", "fc00::1", "::ffff:9.9.9.9", "2600::1%1", "2001:db8::1")) {
+            assertNull(NymCustomDns.parse(URL, invalid));
+        }
+    }
+
+    @Test public void presetHostsCannotBeRelabelledEvenWithDifferentPathOrIp() {
+        for (var preset : NymRequesterPolicy.Provider.values()) {
+            assertNull(NymCustomDns.parse(preset.endpoint.toString(), IP));
+            assertNull(NymCustomDns.parse("https://" + preset.endpoint.host() + ":443/other", IP6));
+        }
+        assertNull(NymCustomDns.parse("https://DNS.QUAD9.NET./dns-query", IP));
+        assertNull(NymCustomDns.parse("https://one.one.one.one/dns-query", IP));
+        var production = NymRequesterPolicy.PRODUCTION;
+        assertEquals(1, production.customExits().size());
+        assertEquals("Sofia", production.customExits().get(0).location().city());
+        var lille = production.configuredProfiles(Resolver.QUAD9_SECURE).stream()
+                .filter(p -> p.location().city().equals("Lille")).findFirst().orElseThrow();
+        assertNull(new Choice(null, lille.requester(), CUSTOM).confirm(production));
+        assertNull(production.forWorker(lille.evidenceId(), "custom", URL, IP, () -> 1, 200));
+    }
+
+    @Test public void noCustomChoiceWithOnlyRequesterModeOrExpiredEvidence() {
+        var clock = new AtomicLong(100);
+        var timed = new Profile("timed", "east", Resolver.QUAD9_SECURE, 100, 150);
+        var unmanaged = new Profile("unmanaged", "west", Resolver.REQUESTER);
+        var policy = new NymRequesterPolicy(List.of(timed, unmanaged), clock::get);
+        var shown = CHOICE.confirm(policy);
+        assertSame(timed, shown.profile());
+        assertNull(policy.authorizeConfirmed(new Confirmation(unmanaged, CUSTOM), () -> 0));
+        assertNull(policy.forWorker("unmanaged", "custom", URL, IP, () -> 0, 100));
+        var parent = policy.authorizeConfirmed(shown, () -> 10);
+        assertEquals(60, parent.deadlineElapsedMs());
+        var worker = policy.forWorker("timed", "custom", URL, IP, () -> 11, parent.deadlineElapsedMs());
+        assertEquals(60, worker.deadlineElapsedMs());
+        assertEquals(shown, worker.confirmation());
+        clock.set(150);
+        assertFalse(parent.isCurrent());
+        assertFalse(worker.isCurrent());
+        assertFalse(CHOICE.matchesConfirmation(policy, shown));
+        assertNull(CHOICE.confirm(policy));
+        assertNull(policy.authorizeConfirmed(shown, () -> 12));
+    }
+
+    @Test public void confirmationAndWorkerRefuseMismatchAndNeverFallBack() {
+        var manual = new Choice(null, "west", CUSTOM);
+        var shown = manual.confirm(POLICY);
+        assertTrue(manual.matchesConfirmation(POLICY, shown));
+        assertFalse(manual.matchesConfirmation(POLICY, new Confirmation(EAST, CUSTOM)));
+        assertFalse(manual.matchesConfirmation(POLICY, new Confirmation(WEST, null)));
+        assertFalse(manual.matchesConfirmation(POLICY, new Confirmation(WEST, NymCustomDns.parse(URL, IP6))));
+        assertFalse(manual.matchesConfirmation(POLICY, new Confirmation(WEST, NymCustomDns.parse(URL + "2", IP))));
+        assertNull(POLICY.forWorker("quad", "custom", null, IP, () -> 1, 100));
+        assertNull(POLICY.forWorker("quad", "custom", URL, null, () -> 1, 100));
+        assertNull(POLICY.forWorker("quad", "custom", URL, "127.0.0.1", () -> 1, 100));
+        assertNull(POLICY.forWorker("quad", "preset", URL, IP, () -> 1, 100));
+        assertNull(POLICY.forWorker("quad", null, null, null, () -> 1, 100));
+        assertNull(POLICY.forWorker("unknown", "custom", URL, IP, () -> 1, 100));
+        assertFalse(shown.toString().contains("private-path"));
+        assertFalse(manual.toString().contains(IP));
+    }
+
+    @Test public void failedSaveAndLaterDefaultChangeCannotAlterOriginalGeneration() throws Exception {
+        var file = folder.getRoot().toPath().resolve("choice");
+        var store = new NymDnsPreferences(file, () -> "west", POLICY);
+        var original = store.read();
+        assertEquals(Result.SAVED, store.save(original, CHOICE));
+        assertEquals(CHOICE, store.read());
+        var active = POLICY.authorizeConfirmed(store.read().confirm(POLICY), () -> 1);
+        Files.createDirectory(file.resolveSibling("choice.pending"));
+        assertEquals(Result.FAILED, store.save(CHOICE, original));
+        assertEquals(CHOICE, store.read());
+        assertEquals(Result.SAVED, store.save(CHOICE, original));
+        assertEquals(original, store.read());
+        assertEquals(URL, active.confirmation().endpoint().toString());
+        assertArrayEquals(CUSTOM.bootstrap(), active.confirmation().bootstrap());
+    }
+}

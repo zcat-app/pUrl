@@ -35,6 +35,8 @@ public final class NymWorkerService extends Service {
     static final String GENERATION = "generation", NETWORK = "network", PROFILE = "profile";
     static final String ENTRY_GATEWAY = "entryGateway";
     static final String BROKER_PORT = "brokerPort", EPOCH = "epoch";
+    static final String RESOLUTION_KIND = "resolutionKind", CUSTOM_ENDPOINT = "customEndpoint",
+            CUSTOM_BOOTSTRAP = "customBootstrap";
     static final String QUALIFICATION_DEADLINE = "qualificationDeadlineElapsedMs";
 
     private enum Phase { UNCLAIMED, STARTING, READY, RETIRING }
@@ -131,7 +133,8 @@ public final class NymWorkerService extends Service {
             unavailable(ENTRY_UNAVAILABLE);
             return;
         }
-        qualification = NymRequesterPolicy.PRODUCTION.forStart(data.getString(PROFILE),
+        qualification = NymRequesterPolicy.PRODUCTION.forWorker(data.getString(PROFILE),
+                data.getString(RESOLUTION_KIND), data.getString(CUSTOM_ENDPOINT), data.getString(CUSTOM_BOOTSTRAP),
                 SystemClock::elapsedRealtime, data.getLong(QUALIFICATION_DEADLINE));
         if (qualification == null) {
             unavailable();
@@ -179,12 +182,12 @@ public final class NymWorkerService extends Service {
             sdkPort = port;
             final var loopback = InetAddress.getByAddress(new byte[]{127, 0, 0, 1});
             final var sdkEndpoint = new InetSocketAddress(loopback, port);
-            final var resolver = profile.resolver();
-            final var broker = resolver == NymRequesterPolicy.Resolver.REQUESTER
+            final var confirmed = qualification.confirmation();
+            final var broker = profile.resolver() == NymRequesterPolicy.Resolver.REQUESTER
                     ? NativeRouteBroker.nym(this::listenerCurrent, this::destinationCurrent,
                             NativeRouteConnector.nym(sdkEndpoint), NymWorkerService::retireNow)
                     : NativeRouteBroker.nymManaged(this::listenerCurrent, this::destinationCurrent, sdkEndpoint,
-                            resolver.bootstrap(), new NymDohResolver(resolver.endpoint), NymWorkerService::retireNow);
+                            confirmed.bootstrap(), new NymDohResolver(confirmed.endpoint()), NymWorkerService::retireNow);
             if (!phase.compareAndSet(Phase.STARTING, Phase.READY)) return;
             if (!transportCurrent()) retireNow();
             else reply(READY, broker.port());

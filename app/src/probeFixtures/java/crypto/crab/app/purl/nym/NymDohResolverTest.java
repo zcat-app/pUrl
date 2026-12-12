@@ -82,7 +82,7 @@ public class NymDohResolverTest {
                      (InetSocketAddress) sdk.getLocalSocketAddress(), BOOTSTRAP, resolver, () -> { })) {
             sdk.setSoTimeout(4000);
             final var exchange = new FutureTask<Void>(() -> {
-                serveDns(sdk, fixtureTls, Scenario.POSITIVE, RESOLVER, BOOTSTRAP);
+                serveDns(sdk, fixtureTls, Scenario.POSITIVE, RESOLVER, "/dns-query", BOOTSTRAP);
                 try (var destination = sdk.accept()) {
                     expectConnect(destination, ADDRESS);
                     try (var tls = (SSLSocket) fixtureTls.sslSocketFactory()
@@ -138,6 +138,16 @@ public class NymDohResolverTest {
         }
     }
 
+    @Test public void customEndpointsUseExactNamedPathAndBothNumericFamiliesOffline() throws Exception {
+        for (var numeric : new String[]{"11.0.0.82", "2600::52"}) {
+            var custom = NymCustomDns.parse("https://resolver.example.org/synthetic/doh", numeric);
+            assertNotNull(custom);
+            for (var scenario : new Scenario[]{Scenario.POSITIVE, Scenario.WRONG_CERTIFICATE, Scenario.MIXED}) {
+                verify(scenario, custom.endpoint(), custom.bootstrap());
+            }
+        }
+    }
+
     private static void verify(Scenario scenario) throws Exception {
         verify(scenario, HttpUrl.get("https://" + RESOLVER + "/dns-query"), BOOTSTRAP);
     }
@@ -162,7 +172,7 @@ public class NymDohResolverTest {
             sdk.setSoTimeout(2000);
 
             final var exchange = new FutureTask<Void>(() -> {
-                serveDns(sdk, fixtureTls, scenario, endpoint.host(), bootstrap);
+                serveDns(sdk, fixtureTls, scenario, endpoint.host(), endpoint.encodedPath(), bootstrap);
                 if (scenario == Scenario.POSITIVE) {
                     try (var destination = sdk.accept()) {
                         expectConnect(destination, ADDRESS);
@@ -206,7 +216,7 @@ public class NymDohResolverTest {
     }
 
     private static void serveDns(ServerSocket listener, HandshakeCertificates fixtureTls, Scenario scenario,
-                                 String host, byte[] bootstrap)
+                                 String host, String path, byte[] bootstrap)
             throws Exception {
         try (var socket = listener.accept()) {
             expectConnect(socket, bootstrap);
@@ -223,7 +233,7 @@ public class NymDohResolverTest {
                 }
                 final var input = new PushbackInputStream(tls.getInputStream());
                 for (int type : new int[]{Type.A, Type.AAAA}) {
-                    final var query = readDnsQuery(input, host);
+                    final var query = readDnsQuery(input, host, path);
                     assertEquals(SITE, query.getQuestion().getName());
                     assertEquals(type, query.getQuestion().getType());
                     final var response = NymDnsMessageTest.response(query);
@@ -255,7 +265,7 @@ public class NymDohResolverTest {
                 final int next = input.read();
                 if (next != -1) {
                     input.unread(next);
-                    final var extra = readDnsQuery(input, host).getQuestion();
+                    final var extra = readDnsQuery(input, host, path).getQuestion();
                     fail("Resolver socket did not close and received another "
                             + Type.string(extra.getType()) + " query for " + extra.getName());
                 }
@@ -263,8 +273,8 @@ public class NymDohResolverTest {
         }
     }
 
-    private static Message readDnsQuery(InputStream input, String host) throws IOException {
-        assertEquals("POST /dns-query HTTP/1.1", line(input));
+    private static Message readDnsQuery(InputStream input, String host, String path) throws IOException {
+        assertEquals("POST " + path + " HTTP/1.1", line(input));
         boolean named = false;
         boolean doh = false;
         int length = 0;
@@ -291,7 +301,7 @@ public class NymDohResolverTest {
         socket.setSoTimeout(2000);
         assertArrayEquals(new byte[]{5, 1, 0}, read(socket.getInputStream(), 3));
         socket.getOutputStream().write(new byte[]{5, 0});
-        assertArrayEquals(new byte[]{5, 1, 0, 1}, read(socket.getInputStream(), 4));
+        assertArrayEquals(new byte[]{5, 1, 0, (byte) (address.length == 4 ? 1 : 4)}, read(socket.getInputStream(), 4));
         assertArrayEquals(address, read(socket.getInputStream(), address.length));
         assertArrayEquals(new byte[]{1, (byte) 187}, read(socket.getInputStream(), 2));
         socket.getOutputStream().write(SOCKS_OK);

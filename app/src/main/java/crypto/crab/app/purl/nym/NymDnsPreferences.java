@@ -10,8 +10,10 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 
+import crypto.crab.app.purl.nym.NymRequesterPolicy.Confirmation;
 import crypto.crab.app.purl.nym.NymRequesterPolicy.Profile;
 import crypto.crab.app.purl.nym.NymRequesterPolicy.Provider;
 import crypto.crab.app.purl.nym.NymRequesterPolicy.Resolver;
@@ -22,11 +24,40 @@ final class NymDnsPreferences {
     private static final String LEGACY_EXIT = "APP_NYM_DEFAULT_REQUESTER";
     private static final Choice INVALID = new Choice(null, "");
 
-    /** Only null requester denotes Automatic. Null provider denotes an unreadable record. */
-    record Choice(Provider provider, String requester) {
+    /** Null requester denotes Automatic. A missing provider and custom endpoint means invalid. */
+    record Choice(Provider provider, String requester, NymCustomDns custom) {
+        Choice(Provider provider, String requester) { this(provider, requester, null); }
+
+        Choice {
+            if (provider != null && custom != null) throw new IllegalArgumentException("Ambiguous DNS choice");
+        }
+
         boolean available(NymRequesterPolicy policy) {
+            if (custom != null) return policy.customExits().stream()
+                    .anyMatch(exit -> requester == null || requester.equals(exit.requester()));
             var mode = Resolver.managed(provider);
             return (requester == null ? policy.select(mode) : policy.select(mode, requester)) != null;
+        }
+
+        /** Select once for display. Only matchesConfirmation may revalidate the displayed choice. */
+        Confirmation confirm(NymRequesterPolicy policy) {
+            if (custom == null) {
+                var preset = chooseForStart(policy);
+                return preset == null ? null : new Confirmation(preset, null);
+            }
+            var exits = policy.customExits();
+            if (exits.isEmpty()) return null;
+            var exit = requester == null ? exits.get(ThreadLocalRandom.current().nextInt(exits.size()))
+                    : exits.stream().filter(p -> requester.equals(p.requester())).findFirst().orElse(null);
+            return exit == null ? null : new Confirmation(exit, custom);
+        }
+
+        boolean matchesConfirmation(NymRequesterPolicy policy, Confirmation shown) {
+            if (shown == null || !java.util.Objects.equals(custom, shown.custom())) return false;
+            if (custom == null) return matches(policy, shown.profile());
+            var exit = shown.profile();
+            return policy.current(exit) && exit.resolver().provider != null
+                    && (requester == null || requester.equals(exit.requester()));
         }
 
         Profile chooseForStart(NymRequesterPolicy policy) {
@@ -61,14 +92,17 @@ final class NymDnsPreferences {
 
     Choice read() {
         try (var input = new DataInputStream(Files.newInputStream(file))) {
-            if (input.readUnsignedByte() != 1) return INVALID;
-            var provider = Provider.valueOf(input.readUTF());
+            int version = input.readUnsignedByte();
+            if (version != 1 && version != 2) return INVALID;
+            var provider = version == 1 ? Provider.valueOf(input.readUTF()) : null;
+            var custom = version == 2 ? NymCustomDns.parse(input.readUTF(), input.readUTF()) : null;
+            if (version == 2 && custom == null) return INVALID;
             var exit = switch (input.readUnsignedByte()) {
                 case 0 -> (String) null;
                 case 1 -> input.readUTF();
                 default -> throw new IOException("Invalid exit mode");
             };
-            return input.read() == -1 ? new Choice(provider, exit) : INVALID;
+            return input.read() == -1 ? new Choice(provider, exit, custom) : INVALID;
         } catch (NoSuchFileException absent) {
             try {
                 return new Choice(NymRequesterPolicy.DEFAULT_RESOLVER.provider, legacyExit.get());
@@ -89,8 +123,14 @@ final class NymDnsPreferences {
             try {
                 try (var stream = new FileOutputStream(pending.toFile());
                      var output = new DataOutputStream(stream)) {
-                    output.writeByte(1);
-                    output.writeUTF(candidate.provider().name());
+                    if (candidate.custom() == null) {
+                        output.writeByte(1);
+                        output.writeUTF(candidate.provider().name());
+                    } else {
+                        output.writeByte(2);
+                        output.writeUTF(candidate.custom().endpoint().toString());
+                        output.writeUTF(candidate.custom().numeric());
+                    }
                     output.writeByte(candidate.requester() == null ? 0 : 1);
                     if (candidate.requester() != null) output.writeUTF(candidate.requester());
                     output.flush();

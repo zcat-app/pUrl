@@ -105,25 +105,32 @@ final class NymRequesterPolicy {
         }
     }
 
+    /** The profile supplies exit evidence only when a custom resolver is selected. */
+    record Confirmation(Profile profile, NymCustomDns custom) {
+        HttpUrl endpoint() { return custom == null ? profile.resolver().endpoint : custom.endpoint(); }
+        byte[] bootstrap() { return custom == null ? profile.resolver().bootstrap() : custom.bootstrap(); }
+    }
+
     /** One owner's admission. Once lost, time changes cannot revive this generation. */
     static final class Qualification {
-        private final Profile profile;
+        private final Confirmation confirmation;
         private final LongSupplier wallClock;
         private final LongSupplier elapsedClock;
         private final long acceptedElapsedMs;
         private final long remainingAtStartMs;
         private boolean expired;
 
-        private Qualification(Profile profile, LongSupplier wallClock, LongSupplier elapsedClock,
+        private Qualification(Confirmation confirmation, LongSupplier wallClock, LongSupplier elapsedClock,
                               long acceptedElapsedMs, long remainingAtStartMs) {
-            this.profile = profile;
+            this.confirmation = confirmation;
             this.wallClock = wallClock;
             this.elapsedClock = elapsedClock;
             this.acceptedElapsedMs = acceptedElapsedMs;
             this.remainingAtStartMs = remainingAtStartMs;
         }
 
-        Profile profile() { return profile; }
+        Profile profile() { return confirmation.profile(); }
+        Confirmation confirmation() { return confirmation; }
         long deadlineElapsedMs() { return acceptedElapsedMs + remainingAtStartMs; }
 
         synchronized boolean isCurrent() {
@@ -131,7 +138,7 @@ final class NymRequesterPolicy {
             final long nowElapsedMs = elapsedClock.getAsLong();
             expired = nowElapsedMs < acceptedElapsedMs
                     || nowElapsedMs - acceptedElapsedMs >= remainingAtStartMs
-                    || !profile.covers(wallClock.getAsLong());
+                    || !profile().covers(wallClock.getAsLong());
             return !expired;
         }
     }
@@ -242,21 +249,53 @@ final class NymRequesterPolicy {
         return eligible.isEmpty() ? null : eligible.get(ThreadLocalRandom.current().nextInt(eligible.size()));
     }
 
+    /** A custom exit needs current managed evidence. Count each requester once. */
+    List<Profile> customExits() {
+        var exits = new LinkedHashMap<String, Profile>();
+        for (var mode : Resolver.values()) {
+            if (mode.provider == null) continue;
+            for (var profile : eligibleProfiles(mode)) exits.putIfAbsent(profile.requester(), profile);
+        }
+        return List.copyOf(exits.values());
+    }
+
+    boolean current(Profile profile) {
+        return profile != null && select(profile.resolver(), profile.requester()) == profile;
+    }
+
     Qualification forStart(String evidenceId, LongSupplier elapsedClock, long parentDeadlineElapsedMs) {
-        return authorize(evidenceId == null ? null : byEvidenceId.get(evidenceId), elapsedClock,
-                parentDeadlineElapsedMs);
+        return forWorker(evidenceId, "preset", null, null, elapsedClock, parentDeadlineElapsedMs);
+    }
+
+    Qualification forWorker(String evidenceId, String kind, String endpoint, String numeric,
+                            LongSupplier elapsedClock, long parentDeadlineElapsedMs) {
+        var profile = evidenceId == null ? null : byEvidenceId.get(evidenceId);
+        if ("preset".equals(kind) && endpoint == null && numeric == null)
+            return authorize(new Confirmation(profile, null), elapsedClock, parentDeadlineElapsedMs);
+        if (!"custom".equals(kind)) return null;
+        var custom = NymCustomDns.parse(endpoint, numeric);
+        if (custom == null || !custom.endpoint().toString().equals(endpoint)) return null;
+        return authorize(new Confirmation(profile, custom), elapsedClock, parentDeadlineElapsedMs);
     }
 
     Qualification authorize(Profile profile, LongSupplier elapsedClock) {
-        return authorize(profile, elapsedClock, Long.MAX_VALUE);
+        return authorizeConfirmed(new Confirmation(profile, null), elapsedClock);
     }
 
-    private Qualification authorize(Profile profile, LongSupplier elapsedClock, long deadlineElapsedMs) {
-        if (profile == null || byEvidenceId.get(profile.evidenceId()) != profile) return null;
+    Qualification authorizeConfirmed(Confirmation confirmed, LongSupplier elapsedClock) {
+        return authorize(confirmed, elapsedClock, Long.MAX_VALUE);
+    }
+
+    private Qualification authorize(Confirmation confirmed, LongSupplier elapsedClock, long deadlineElapsedMs) {
+        if (confirmed == null || !current(confirmed.profile())) return null;
+        var profile = confirmed.profile();
+        var custom = confirmed.custom();
+        if (custom != null && (profile.resolver().provider == null ||
+                !custom.equals(NymCustomDns.parse(custom.endpoint().toString(), custom.numeric())))) return null;
         final long elapsed = elapsedClock.getAsLong();
         final long now = wallClock.getAsLong();
         if (elapsed < 0 || elapsed >= deadlineElapsedMs || !profile.covers(now)) return null;
         final long remaining = Math.min(profile.remaining(now), deadlineElapsedMs - elapsed);
-        return new Qualification(profile, wallClock, elapsedClock, elapsed, remaining);
+        return new Qualification(confirmed, wallClock, elapsedClock, elapsed, remaining);
     }
 }

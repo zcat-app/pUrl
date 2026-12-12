@@ -100,8 +100,15 @@ public final class NymVisitController implements ServiceConnection {
     /** Call only for a confirmed user Start. Failure never selects a different route. */
     static NymVisitController start(Context context, String exactUrl, NymDestinationPolicy.CredentialLink initialLink,
                                     NymRequesterPolicy.Profile profile, String exactGateway, Runnable observer) throws IOException {
+        return startConfirmed(context, exactUrl, initialLink, new NymRequesterPolicy.Confirmation(profile, null),
+                exactGateway, observer);
+    }
+
+    static NymVisitController startConfirmed(Context context, String exactUrl,
+            NymDestinationPolicy.CredentialLink initialLink, NymRequesterPolicy.Confirmation confirmed,
+            String exactGateway, Runnable observer) throws IOException {
         requireMain();
-        final var qualification = NymRequesterPolicy.PRODUCTION.authorize(profile, SystemClock::elapsedRealtime);
+        final var qualification = NymRequesterPolicy.PRODUCTION.authorizeConfirmed(confirmed, SystemClock::elapsedRealtime);
         final boolean permitted = NymDestinationPolicy.permitsUrl(exactUrl)
                 || initialLink != null && initialLink.original().equals(exactUrl);
         if (observer == null || !permitted || qualification == null
@@ -242,6 +249,12 @@ public final class NymVisitController implements ServiceConnection {
         data.putLong(NymWorkerService.GENERATION, GENERATION);
         if (what == NymWorkerService.START) {
             data.putString(NymWorkerService.PROFILE, profile().evidenceId());
+            var custom = confirmation().custom();
+            data.putString(NymWorkerService.RESOLUTION_KIND, custom == null ? "preset" : "custom");
+            if (custom != null) {
+                data.putString(NymWorkerService.CUSTOM_ENDPOINT, custom.endpoint().toString());
+                data.putString(NymWorkerService.CUSTOM_BOOTSTRAP, custom.numeric());
+            }
             data.putString(NymWorkerService.ENTRY_GATEWAY, exactGateway);
             data.putLong(NymWorkerService.QUALIFICATION_DEADLINE, qualification.deadlineElapsedMs());
             data.putParcelable(NymWorkerService.NETWORK, network);
@@ -301,6 +314,7 @@ public final class NymVisitController implements ServiceConnection {
     }
 
     NymRequesterPolicy.Profile profile() { return qualification.profile(); }
+    NymRequesterPolicy.Confirmation confirmation() { return qualification.confirmation(); }
 
     private boolean workerCurrent() {
         return state == State.WORKER_READY && !binderDead && admission.startCurrent() && qualification.isCurrent();

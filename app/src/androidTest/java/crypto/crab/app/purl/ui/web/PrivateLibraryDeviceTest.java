@@ -597,6 +597,14 @@ public class PrivateLibraryDeviceTest {
                                 shown.<TextView>findViewById(R.id.viewer_route_reason).getText().toString());
                     } else {
                         assertTrue(start.performClick());
+                    }
+                });
+                if (!fixture.equals("raw-i2p-links")) await(() -> {
+                    mainAction(() -> ready.set(field(shown, "confirmation") != null));
+                    return ready.get();
+                }, "Child identity observation");
+                mainAction(() -> {
+                    if (!fixture.equals("raw-i2p-links")) {
                         final var dialog=(androidx.appcompat.app.AlertDialog)field(shown,"confirmation");assertNotNull(dialog);
                         assertNull(dialog.findViewById(R.id.viewer_connect_and_open));
                         assertTrue(dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick());

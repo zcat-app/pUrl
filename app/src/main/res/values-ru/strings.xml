@@ -587,9 +587,7 @@ sear
     <string name="viewer_route_recovery_failed">Маршрут просмотра не восстановлен до отказа или истечения срока. Загрузка остаётся заблокированной.</string>
     <string name="viewer_cancel_loading">Отмена / Остановить загрузку</string>
     <string name="viewer_opening">Открываем страницу…</string>
-    <string name="viewer_loading_host">Загружаем %1$s…</string>
     <string name="viewer_slow_load">Всё ещё ждём страницу.</string>
-    <string name="viewer_waiting_host">Всё ещё ждём ответа от %1$s.</string>
     <string name="viewer_stop_loading">Остановить загрузку</string>
     <string name="viewer_page_stopped">Загрузка страницы остановлена.</string>
     <string name="viewer_close">Закрыть просмотр</string>
@@ -682,7 +680,6 @@ sear
     <string name="i2p_javascript_next_document">JavaScript запускается только в новом документе после готовности точного маршрута I2P. В текущем документе скрипты остаются выключенными.</string>
     <string name="i2p_archive_unavailable">Онлайн-архивация I2P и переходы I2P из архивов недоступны до отдельных проверок маршрутизации и восстановления. Архивация и запрос перехода не запускались.</string>
     <string name="i2p_visit_ready_load">Маршрут I2P готов. Выберите «Загрузить» для нового GET; готовый маршрут не доказывает доступность или подлинность страницы.</string>
-    <string name="i2p_first_identity_consent">Создать первую постоянную идентичность маршрутизатора только при её отсутствии. Этот отдельный выбор никогда не сбрасывает, не заменяет и не исправляет существующую или неоднозначную идентичность. Для существующей идентичности оставьте флажок снятым.</string>
     <string name="i2p_debugger_unavailable">Отладка I2P недоступна: конечные ограничения ресурсов приёма HTTP/2 и очистки не проверены. Обычный просмотр HTTP/1.1 и HTTP/2 остаётся доступен после допуска маршрута I2P.</string>
     <string name="i2p_bootstrap_rate_limited">Сервер начальной загрузки ограничил число запросов. Подождите и снова выберите «Запустить».</string>
     <string name="i2p_bootstrap_http_refused">Сервер начальной загрузки отклонил запрос. Позже снова выберите «Запустить».</string>

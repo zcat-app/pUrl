@@ -585,9 +585,7 @@
     <string name="viewer_route_recovery_failed">La ruta del visor no se recuperó antes del rechazo o del plazo límite. La carga sigue bloqueada.</string>
     <string name="viewer_cancel_loading">Cancelar / Detener carga</string>
     <string name="viewer_opening">Abriendo la página…</string>
-    <string name="viewer_loading_host">Cargando %1$s…</string>
     <string name="viewer_slow_load">Seguimos esperando la página.</string>
-    <string name="viewer_waiting_host">Seguimos esperando a %1$s.</string>
     <string name="viewer_stop_loading">Detener carga</string>
     <string name="viewer_page_stopped">Se detuvo la carga de la página.</string>
     <string name="viewer_close">Cerrar visor</string>
@@ -680,7 +678,6 @@
     <string name="i2p_javascript_next_document">JavaScript solo se inicia en un documento nuevo cuando la ruta I2P exacta está lista. El documento actual mantiene los scripts desactivados.</string>
     <string name="i2p_archive_unavailable">El archivado en línea I2P y las visitas I2P desde archivos no están disponibles hasta superar sus comprobaciones de rutas y recuperación. No se inició ningún archivo ni solicitud de visita.</string>
     <string name="i2p_visit_ready_load">Ruta I2P lista. Elija Cargar para un GET nuevo; una ruta lista no demuestra que la página sea accesible o auténtica.</string>
-    <string name="i2p_first_identity_consent">Crear una primera identidad persistente del router solo si no existe ninguna. Esta elección separada nunca restablece, reemplaza ni repara una identidad existente o ambigua. Déjela sin marcar para usar una identidad existente.</string>
     <string name="i2p_debugger_unavailable">La depuración I2P no está disponible: no se ha verificado una política finita de recursos de recepción HTTP/2 y limpieza. La navegación normal HTTP/1.1 y HTTP/2 sigue disponible cuando se admite la ruta I2P.</string>
     <string name="i2p_bootstrap_rate_limited">El servidor de arranque ha limitado las solicitudes. Espera y vuelve a elegir Iniciar.</string>
     <string name="i2p_bootstrap_http_refused">El servidor de arranque ha rechazado la solicitud. Elige Iniciar más tarde.</string>

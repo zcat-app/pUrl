@@ -369,7 +369,11 @@ public class CleaningAccessibilityTest {
                             }
                             assertEquals(child.getString(R.string.i2p_visit_start), ((TextView) start).getText().toString());
                             assertTrue(start.performClick());
-                            final var dialog = i2pConfirmation(child);
+                            return true;
+                        }), "Actual I2P viewer resumed with enabled Start");
+                        if (!host.equals("synthetic.i2p")) await(() -> read(scenario, activity -> {
+                            final var dialog = i2pConfirmation(viewer.get());
+                            if (dialog == null) return false;
                             assertNotNull("Start opens an explicit confirmation", dialog);
                             assertTrue(dialog.isShowing());
                             assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());

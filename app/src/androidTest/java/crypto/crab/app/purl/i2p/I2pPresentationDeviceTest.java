@@ -251,10 +251,18 @@ public final class I2pPresentationDeviceTest {
                 }
                 assertEquals(activity.getString(R.string.i2p_visit_start), start.getText().toString());
                 assertTrue(start.performClick());
+            });
+            if (!freshOrPresent) return;
+            I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 final var dialog = (AlertDialog) I2pBrowsingDeviceTest.field(activity, "confirmation");
                 assertNotNull(dialog);
                 assertNotNull(dialog.findViewById(R.id.viewer_connect_and_open));
-                assertFalse(((CheckBox) dialog.findViewById(R.id.i2p_first_identity_consent)).isChecked());
+                final CheckBox consent = dialog.findViewById(R.id.i2p_first_identity_consent);
+                assertNotNull("No router identity exists in this disposable fixture", consent);
+                assertFalse(consent.isChecked());
+                assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled());
+                assertFalse(dialog.findViewById(R.id.viewer_connect_and_open).isEnabled());
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
             });
         }

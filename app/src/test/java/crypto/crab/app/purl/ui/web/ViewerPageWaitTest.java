@@ -9,6 +9,39 @@ public class ViewerPageWaitTest {
     private final ViewerPageState page = new ViewerPageState();
     private final RedirectCookieNoticeState notices = new RedirectCookieNoticeState();
 
+    @Test public void elapsedLabelsChangeAtBoundariesWithoutEstimatingCompletion() {
+        for (boolean loading : new boolean[]{true, false}) {
+            final long[] boundaries = loading ? new long[]{5000, 15000, 25000, 30000, 60000}
+                    : new long[]{5000, 15000, 30000, 60000};
+            assertEquals(0, ViewerWait.phase(loading, 0));
+            for (int i = 0; i < boundaries.length; i++) {
+                assertEquals(i, ViewerWait.phase(loading, boundaries[i] - 1));
+                assertEquals(i + 1, ViewerWait.phase(loading, boundaries[i]));
+            }
+            assertEquals(boundaries.length, ViewerWait.phase(loading, 120000));
+        }
+        assertEquals("00:00", ViewerWait.clock(0));
+        assertEquals("00:59", ViewerWait.clock(59999));
+        assertEquals("01:00", ViewerWait.clock(60000));
+        assertEquals("02:01", ViewerWait.clock(121999));
+    }
+
+    @Test public void elapsedContinuesPastSlowNoticeUntilReplacedOrPaused() {
+        page.prepare();
+        assertEquals(-1, page.observedWait(900));
+        assertEquals(0, page.elapsedWait(1000, true));
+        page.prepareRedirect();
+        assertEquals(60000, page.observedWait(61000));
+        assertEquals(60000, page.elapsedWait(61000, true));
+        page.prepare();
+        assertEquals(-1, page.observedWait(61500));
+        assertEquals(0, page.elapsedWait(62000, true));
+        assertEquals(-1, page.elapsedWait(65000, false));
+        assertEquals(0, page.elapsedWait(75000, true));
+        page.cancel();
+        assertEquals(-1, page.elapsedWait(76000, true));
+    }
+
     @Test public void replacementAt24SecondsGetsItsOwnWaitEvenForSameAddress() {
         page.prepare();
         assertEquals(25000, page.remainingWait(0, true));

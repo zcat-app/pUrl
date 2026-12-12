@@ -159,6 +159,10 @@ final class I2pVisitSheets {
     }
 
     void update(I2pVisitPresentation.Panel next, List<ViewerChecklist.Row> rows, boolean specificReason) {
+        // The shared viewer clock already carries motion during connection. Keep the
+        // local indicator for the independent address check before the attempt.
+        if (next.progress() && !next.elapsed().isEmpty())
+            host.findViewById(R.id.i2p_visit_progress).setVisibility(View.GONE);
         panel = next;
         checks = rows;
         updateTask(specificReason);

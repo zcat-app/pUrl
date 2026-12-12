@@ -126,15 +126,18 @@ public final class I2pSharedOwnersDeviceTest {
                                 AndroidI2pNamingSession.get(context), "worker");
                         // Scheduling holds belong only to this fixture; original executors and real
                         // namespace/naming reads remain. No fabricated router/readiness observations.
+                        final boolean fresh = !Files.exists(key.getParent());
+                        requestConfirmation(first);
+                        requestConfirmation(second);
                         try (final var identityHold = new ExecutorHold(observations);
                              final var namingHold = new ExecutorHold(namesWorker)) {
-                            confirmOnly(first, !Files.exists(key.getParent()));
+                            confirmOnly(first, fresh);
                             BoundedActivityAction.onActivity(first, a -> {
                                 assertTrue("Shared admission claimed before identity completion",
                                         (Boolean) I2pBrowsingDeviceTest.field(controller, "namingRead"));
                                 assertNull(I2pBrowsingDeviceTest.preparation(a)); empty(a);
                             });
-                            confirmOnly(second, false); refusedConcurrent(second);
+                            confirmOnly(second, fresh); refusedConcurrent(second);
                             assertNull(I2pLifetimeDeviceTest.main(() -> I2pBrowsingDeviceTest.field(controller, "active")));
                             identityHold.release();
                             I2pBrowsingDeviceTest.await(first, a -> {
@@ -143,7 +146,8 @@ public final class I2pSharedOwnersDeviceTest {
                                 final var editor = (I2pNamingSession.Editor) I2pBrowsingDeviceTest.field(read, "editor");
                                 return editor != null && editor.view().phase == I2pNamingSession.Phase.READING;
                             }, 10000, "Actual naming read is queued on its held original worker");
-                            confirmOnly(second, false); refusedConcurrent(second);
+                            requestConfirmation(second);
+                            confirmOnly(second, fresh); refusedConcurrent(second);
                             assertNull(I2pLifetimeDeviceTest.main(() -> I2pBrowsingDeviceTest.field(controller, "active")));
                             namingHold.release();
                             I2pBrowsingDeviceTest.await(first, a -> {
@@ -258,12 +262,17 @@ public final class I2pSharedOwnersDeviceTest {
             }
         }
     }
-    private static void confirmOnly(ActivityScenario<I2pVisitActivity> scenario, boolean create) {
+    private static void requestConfirmation(ActivityScenario<I2pVisitActivity> scenario) {
         BoundedActivityAction.onActivity(scenario, a -> {
             assertTrue("Losing owner can explicitly retry", a.findViewById(R.id.i2p_visit_start).isEnabled());
             a.findViewById(R.id.i2p_visit_start).performClick();
+        });
+        I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+    }
+    private static void confirmOnly(ActivityScenario<I2pVisitActivity> scenario, boolean create) {
+        BoundedActivityAction.onActivity(scenario, a -> {
             final var dialog = (AlertDialog) I2pBrowsingDeviceTest.field(a, "confirmation"); assertNotNull(dialog);
-            ((android.widget.CheckBox) dialog.findViewById(R.id.i2p_first_identity_consent)).setChecked(create);
+            I2pBrowsingDeviceTest.consent(dialog, create);
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
         });
     }

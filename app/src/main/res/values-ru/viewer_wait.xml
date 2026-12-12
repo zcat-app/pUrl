@@ -1,0 +1,17 @@
+<resources>
+    <string-array name="viewer_wait_route">
+        <item>Подключение…</item>
+        <item>Ещё подключаемся…</item>
+        <item>Подключение требует времени</item>
+        <item>Ждём подключения</item>
+        <item>Всё ещё пробуем подключиться</item>
+    </string-array>
+    <string-array name="viewer_wait_page">
+        <item>@string/viewer_opening</item>
+        <item>Загружаем страницу…</item>
+        <item>Загрузка может занять время</item>
+        <item>@string/viewer_slow_load</item>
+        <item>Страница ещё загружается</item>
+        <item>Ждём страницу</item>
+    </string-array>
+</resources>

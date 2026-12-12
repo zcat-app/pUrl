@@ -250,9 +250,12 @@ public final class I2pNamesDeviceTest {
                 assertNull(I2pBrowsingDeviceTest.field(viewer, "confirmation"));
                 assertEquals(I2pController.StartRefusal.NETWORK, I2pController.get().startRefusal(viewer));
                 assertTrue(viewer.findViewById(R.id.i2p_visit_start).performClick());
+            });
+            await(() -> onUi(() -> I2pBrowsingDeviceTest.field(viewer, "confirmation") != null), "Identity observation");
+            onMain(() -> {
                 final var dialog = (androidx.appcompat.app.AlertDialog) I2pBrowsingDeviceTest.field(viewer, "confirmation");
                 assertNotNull(dialog);
-                assertFalse(((android.widget.CheckBox) dialog.findViewById(R.id.i2p_first_identity_consent)).isChecked());
+                I2pBrowsingDeviceTest.consent(dialog, true);
                 assertTrue(dialog.findViewById(R.id.viewer_connect_and_open).performClick());
             });
             await(() -> onUi(() -> I2pBrowsingDeviceTest.field(viewer, "confirmation") == null
@@ -262,6 +265,9 @@ public final class I2pNamesDeviceTest {
                 assertViewerUndispatched(viewer, address);
                 assertTrue(I2pBrowsingDeviceTest.canStart(viewer));
                 assertTrue(viewer.findViewById(R.id.i2p_visit_start).performClick());
+            });
+            await(() -> onUi(() -> I2pBrowsingDeviceTest.field(viewer, "confirmation") != null), "Identity observation");
+            onMain(() -> {
                 final var retry = (androidx.appcompat.app.AlertDialog) I2pBrowsingDeviceTest.field(viewer, "confirmation");
                 assertNotNull(retry);
                 assertNull(retry.findViewById(R.id.viewer_connect_and_open));

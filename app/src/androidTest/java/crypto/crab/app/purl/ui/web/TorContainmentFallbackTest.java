@@ -278,11 +278,11 @@ public class TorContainmentFallbackTest {
             heldPage = release;
             try {
                 BoundedActivityAction.onActivity(scenario, a -> a.restCalls(true));
-                await(scenario, a -> mainRequests.get() == 2 && pageWaitShown(a, R.string.viewer_loading_host),
+                await(scenario, a -> mainRequests.get() == 2 && pageWaitShown(a, R.string.viewer_opening),
                         "The replacement load keeps the page and its Stop action visible");
                 final var original = new AtomicReference<View>();
                 BoundedActivityAction.onActivity(scenario, a -> original.set(a.findViewById(R.id.viewer_cancel_loading)));
-                await(scenario, a -> pageWaitShown(a, R.string.viewer_waiting_host),
+                await(scenario, a -> pageWaitShown(a, R.string.viewer_slow_load),
                         "A long wait changes the sentence on the current page", 35000);
                 BoundedActivityAction.onActivity(scenario, a -> {
                     assertSame(original.get(), a.findViewById(R.id.viewer_cancel_loading));
@@ -312,7 +312,9 @@ public class TorContainmentFallbackTest {
         final TextView stop = activity.findViewById(R.id.viewer_cancel_loading);
         return activity.viewerPageLoading() && web(activity).isShown() && reloadDockNamed(activity)
                 && activity.findViewById(R.id.activity_web_view_loading).isShown()
-                && note.isShown() && activity.getString(message, "purl.invalid").contentEquals(note.getText())
+                && note.isShown() && "purl.invalid".contentEquals(note.getText())
+                && activity.getString(message).contentEquals(((TextView) activity.findViewById(R.id.viewer_wait_phase)).getText())
+                && activity.findViewById(R.id.viewer_wait_elapsed).isShown()
                 && stop.isShown() && activity.getString(R.string.viewer_stop_loading).contentEquals(stop.getText())
                 && stop.getGlobalVisibleRect(new android.graphics.Rect())
                 && !activity.findViewById(R.id.tor_load_page).isShown();

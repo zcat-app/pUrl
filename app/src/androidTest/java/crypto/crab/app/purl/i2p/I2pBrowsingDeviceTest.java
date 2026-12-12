@@ -361,6 +361,26 @@ public final class I2pBrowsingDeviceTest {
         await(scenario, I2pBrowsingDeviceTest::canStart, 15000, "I2P preparation offers explicit Start");
     }
 
+    public static void awaitConfirmation(ActivityScenario<I2pVisitActivity> scenario) {
+        await(scenario, a -> field(a, "confirmation") instanceof AlertDialog dialog && dialog.isShowing(),
+                5000, "Read-only identity observation and Start confirmation");
+    }
+
+    static void consent(AlertDialog dialog, boolean firstIdentity) {
+        final CheckBox box = dialog.findViewById(R.id.i2p_first_identity_consent);
+        assertEquals(firstIdentity, box != null);
+        final var plain = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        final View open = dialog.findViewById(R.id.viewer_connect_and_open);
+        if (box != null) {
+            assertFalse(box.isChecked());
+            assertFalse(plain.isEnabled());
+            if (open != null) assertFalse(open.isEnabled());
+            box.setChecked(true);
+        }
+        assertTrue(plain.isEnabled());
+        if (open != null) assertTrue(open.isEnabled());
+    }
+
     static void start(ActivityScenario<I2pVisitActivity> scenario, boolean firstIdentity) {
         awaitStartControl(scenario);
         final var previous = new AtomicReference<I2pController.Preparation>();
@@ -368,8 +388,11 @@ public final class I2pBrowsingDeviceTest {
             previous.set(preparation(activity));
             assertTrue("Explicit Start reachable", canStart(activity));
             assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
+        });
+        I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+        BoundedActivityAction.onActivity(scenario, activity -> {
             final var dialog = (AlertDialog) field(activity, "confirmation"); assertNotNull(dialog);
-            ((CheckBox) dialog.findViewById(R.id.i2p_first_identity_consent)).setChecked(firstIdentity);
+            consent(dialog, firstIdentity);
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
         });
         // Confirmed Start first reads naming authority asynchronously. A retained

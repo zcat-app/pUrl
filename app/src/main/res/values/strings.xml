@@ -589,9 +589,7 @@
     <string name="viewer_route_recovery_failed">The viewer route could not recover before refusal or the recovery deadline. Loading stays blocked.</string>
     <string name="viewer_cancel_loading">Cancel / Stop loading</string>
     <string name="viewer_opening">Opening the page…</string>
-    <string name="viewer_loading_host">Loading %1$s…</string>
     <string name="viewer_slow_load">Still waiting for the page.</string>
-    <string name="viewer_waiting_host">Still waiting for %1$s.</string>
     <string name="viewer_stop_loading">Stop loading</string>
     <string name="viewer_page_stopped">Page loading stopped.</string>
     <string name="viewer_close">Close viewer</string>
@@ -684,7 +682,6 @@
     <string name="i2p_javascript_next_document">JavaScript starts only in a new document after the exact I2P route is ready. The current scriptless document stays off.</string>
     <string name="i2p_archive_unavailable">I2P online archiving and I2P archive-child visits are unavailable until their separate routing and recovery checks pass. No archive or child request was started.</string>
     <string name="i2p_visit_ready_load">I2P route ready. Choose Load for a fresh GET; a ready route does not prove that the page is reachable or authentic.</string>
-    <string name="i2p_first_identity_consent">Create a first persistent router identity only if none exists. This separate choice never resets, replaces or repairs an existing or ambiguous identity. Leave unchecked to use an existing identity.</string>
     <string name="i2p_debugger_unavailable">I2P debugging is unavailable: a finite HTTP/2 receive and cleanup resource policy has not been verified. Normal HTTP/1.1 and HTTP/2 browsing remains available when the I2P route is admitted.</string>
     <string name="i2p_bootstrap_rate_limited">The bootstrap server rate limited this request. Wait, then choose Start again.</string>
     <string name="i2p_bootstrap_http_refused">The bootstrap server refused the request. Choose Start again later.</string>

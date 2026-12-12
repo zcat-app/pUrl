@@ -22,6 +22,7 @@ final class ViewerPageState {
     private boolean responseObserved, nativeForwarded, finishObserved, adapterFailure, adapterHttpFailure;
 
     // Display time only. Preparing an app load and adopting its first token are one navigation.
+    static final long SLOW_SITE_MS = 25_000;
     private long waitStarted = -1;
     private boolean cancelled;
     synchronized void prepare() { reset(); outcome = Outcome.LOADING; }
@@ -34,13 +35,22 @@ final class ViewerPageState {
     synchronized boolean cancelled() { return cancelled; }
 
     /** Re-evaluate the live owner on every wakeup, even if an old callback was already queued. */
-    synchronized long remainingWait(long now, boolean eligible) {
+    synchronized long elapsedWait(long now, boolean eligible) {
         if (!eligible || outcome != Outcome.LOADING) {
             waitStarted = -1;
             return -1;
         }
         if (waitStarted < 0) waitStarted = now;
-        return Math.max(0, 25_000 - (now - waitStarted));
+        return now - waitStarted;
+    }
+
+    synchronized long observedWait(long now) {
+        return outcome == Outcome.LOADING && waitStarted >= 0 ? now - waitStarted : -1;
+    }
+
+    synchronized long remainingWait(long now, boolean eligible) {
+        final long elapsed = elapsedWait(now, eligible);
+        return elapsed < 0 ? -1 : Math.max(0, SLOW_SITE_MS - elapsed);
     }
 
     synchronized String displayHost() {

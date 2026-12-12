@@ -16,6 +16,7 @@ import android.widget.TextView;
 
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.content.res.AppCompatResources;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
@@ -45,14 +46,11 @@ public final class ViewerStartChoice {
         existing.setSingleLine(false);
         existing.setMaxLines(Integer.MAX_VALUE);
         existing.setGravity(Gravity.CENTER);
-        existing.setTextColor(context.getColor(zorro ? R.color.e_ink : R.color.b_primary));
-        if (existing instanceof MaterialButton material) {
-            material.setBackgroundTintList(ColorStateList.valueOf(context.getColor(zorro ? R.color.e_surface : R.color.b_surface)));
-            material.setStrokeColor(ColorStateList.valueOf(context.getColor(zorro ? R.color.e_outline : R.color.b_primary)));
-            material.setStrokeWidth(Math.round((zorro ? 2 : 1) * density));
-        }
+        final var plain = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        action(existing, zorro, true, enabled);
+        action(plain, zorro, false, enabled);
         existing.setOnClickListener(v -> {
-            if (!dialog.isShowing()) return;
+            if (!dialog.isShowing() || !v.isEnabled()) return;
             confirm.run();
             dialog.dismiss();
         });
@@ -64,6 +62,30 @@ public final class ViewerStartChoice {
         parent.addView(choice, parent.indexOfChild(footer), new ViewGroup.LayoutParams(-1, -2));
         if (dialog.getWindow() != null && dialog.getWindow().getDecorView() instanceof ViewGroup decor)
             alignActions(decor, choice, dialog.getButton(AlertDialog.BUTTON_POSITIVE), dialog.getButton(AlertDialog.BUTTON_NEGATIVE));
+    }
+
+    /** Resolve each fill explicitly. A Material shape may not inherit its button's enabled state. */
+    public static void action(Button button, boolean zorro, boolean primary, boolean enabled) {
+        final var context = button.getContext();
+        button.setEnabled(enabled);
+        final int text = !enabled ? (zorro ? R.color.e_disabled_text : R.color.b_on_disabled)
+                : primary ? (zorro ? R.color.e_on_primary : R.color.b_on_primary)
+                : (zorro ? R.color.e_ink : R.color.b_primary);
+        final int fill = !enabled ? (zorro ? R.color.e_paper : R.color.b_disabled_container)
+                : primary ? (zorro ? R.color.e_primary : R.color.b_primary)
+                : (zorro ? R.color.e_surface : R.color.b_surface);
+        final var ink = ColorStateList.valueOf(context.getColor(text));
+        button.setTextColor(ink);
+        button.setBackgroundTintList(ColorStateList.valueOf(context.getColor(fill)));
+        if (button instanceof MaterialButton material) {
+            material.setStrokeWidth(dp(context, !enabled ? (zorro ? 0 : 2) : zorro ? 2 : primary ? 0 : 1));
+            material.setStrokeColor(ColorStateList.valueOf(context.getColor(!enabled ? R.color.b_disabled_outline
+                    : zorro ? R.color.e_outline : R.color.b_primary)));
+            material.setIconTint(ink);
+            material.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
+            material.setIconResource(enabled ? 0 : (zorro ? R.drawable.e_ic_lock : R.drawable.b_ic_lock));
+            material.setForeground(!enabled && zorro ? AppCompatResources.getDrawable(context, R.drawable.e_bg_names_disabled_stroke) : null);
+        }
     }
 
     private static void alignActions(ViewGroup decor, LinearLayout choice, Button start, Button cancel) {
@@ -95,7 +117,7 @@ public final class ViewerStartChoice {
         });
     }
 
-    public static void destination(LinearLayout parent, boolean zorro, TextView address, @StringRes int route) {
+    public static LinearLayout destination(LinearLayout parent, boolean zorro, TextView address, @StringRes int route) {
         final var group = section(parent, zorro, R.string.viewer_start_destination_route);
         address.setTextIsSelectable(true);
         address.setTextAppearance(zorro ? R.style.E_Purl_Text_Mono : R.style.B_Text_Mono);
@@ -105,13 +127,32 @@ public final class ViewerStartChoice {
         group.addView(address, new LinearLayout.LayoutParams(-1, -2));
         final var context = parent.getContext();
         text(group, zorro, context.getString(R.string.viewer_start_route_label, context.getString(route)));
+        return group;
     }
 
-    public static void opening(LinearLayout parent, boolean zorro, @StringRes int start, @StringRes int load) {
-        final var group = section(parent, zorro, R.string.viewer_start_opening);
-        final var context = parent.getContext();
+    public static void opening(LinearLayout group, boolean zorro, @StringRes int start, @StringRes int load, boolean offer) {
+        final var context = group.getContext();
+        if (offer) text(group, zorro, context.getString(R.string.viewer_start_open_together, context.getString(R.string.viewer_connect_and_open)));
         text(group, zorro, context.getString(R.string.viewer_start_open_separate, context.getString(start), context.getString(load)));
-        text(group, zorro, context.getString(R.string.viewer_start_open_together, context.getString(R.string.viewer_connect_and_open)));
+    }
+
+    public static void details(LinearLayout group, boolean zorro, CharSequence message) {
+        final var context = group.getContext();
+        final var toggle = new MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        toggle.setId(R.id.viewer_start_details);
+        toggle.setText(R.string.viewer_start_more);
+        toggle.setTextColor(context.getColor(zorro ? R.color.e_ink : R.color.b_primary));
+        toggle.setMinHeight(dp(context, 48));
+        toggle.setSingleLine(false);
+        toggle.setAllCaps(false);
+        group.addView(toggle, new LinearLayout.LayoutParams(-1, -2));
+        final var explanation = text(group, zorro, message);
+        explanation.setVisibility(View.GONE);
+        toggle.setOnClickListener(view -> {
+            boolean show = explanation.getVisibility() != View.VISIBLE;
+            explanation.setVisibility(show ? View.VISIBLE : View.GONE);
+            toggle.setText(show ? R.string.viewer_start_less : R.string.viewer_start_more);
+        });
     }
 
     public static LinearLayout section(LinearLayout parent, boolean zorro, @StringRes int label) {
@@ -119,11 +160,11 @@ public final class ViewerStartChoice {
         final var body = new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
         final var params = new LinearLayout.LayoutParams(-1, -2);
-        params.bottomMargin = dp(context, 10);
+        params.bottomMargin = dp(context, 6);
         if (zorro) {
             body.setBackgroundResource(R.drawable.e_bg_panel);
-            body.setPaddingRelative(dp(context, 16), dp(context, 11),
-                    context.getResources().getDimensionPixelSize(R.dimen.e_panel_pad_end), dp(context, 10));
+            body.setPaddingRelative(dp(context, 14), dp(context, 8),
+                    context.getResources().getDimensionPixelSize(R.dimen.e_panel_pad_end), dp(context, 7));
             parent.addView(body, params);
         } else {
             final var surface = new MaterialCardView(context);
@@ -132,7 +173,7 @@ public final class ViewerStartChoice {
             surface.setStrokeWidth(dp(context, 1));
             surface.setRadius(context.getResources().getDimensionPixelSize(R.dimen.b_radius_card));
             surface.setCardElevation(0f);
-            body.setPaddingRelative(dp(context, 12), dp(context, 8), dp(context, 12), dp(context, 10));
+            body.setPaddingRelative(dp(context, 12), dp(context, 7), dp(context, 12), dp(context, 6));
             surface.addView(body, new FrameLayout.LayoutParams(-1, -2));
             parent.addView(surface, params);
         }
@@ -157,7 +198,7 @@ public final class ViewerStartChoice {
         text.setTextColor(context.getColor(zorro ? R.color.e_ink : R.color.b_on_bg));
         text.setBreakStrategy(LineBreaker.BREAK_STRATEGY_HIGH_QUALITY);
         text.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NORMAL);
-        text.setPadding(0, dp(context, 2), 0, dp(context, 6));
+        text.setPadding(0, dp(context, 1), 0, dp(context, 3));
         group.addView(text, new LinearLayout.LayoutParams(-1, -2));
         return text;
     }

@@ -1,0 +1,17 @@
+<resources>
+    <string-array name="viewer_wait_route">
+        <item>Připojování…</item>
+        <item>Stále se připojujeme…</item>
+        <item>Připojení může chvíli trvat</item>
+        <item>Čekáme na připojení</item>
+        <item>Stále se zkoušíme připojit</item>
+    </string-array>
+    <string-array name="viewer_wait_page">
+        <item>@string/viewer_opening</item>
+        <item>Načítání stránky…</item>
+        <item>Načítání může chvíli trvat</item>
+        <item>@string/viewer_slow_load</item>
+        <item>Stránka se stále načítá</item>
+        <item>Čekáme na stránku</item>
+    </string-array>
+</resources>

@@ -53,11 +53,9 @@
     <string name="nym_start_nodes">Входной и выходной узлы</string>
     <string name="nym_start_network">Nym работает, пока окно просмотра находится на переднем плане и доступна проверенная сеть без учёта трафика.</string>
     <string name="nym_start_idle">Nym может расходовать трафик даже в режиме ожидания.</string>
-    <string name="nym_start_dns">Разрешение имён (DNS)</string>
     <string name="nym_start_managed_lookup">При открытии страницы pURL отправляет запросы DNS через Nym на %1$s.</string>
     <string name="nym_start_resolver_visibility">Резолвер видит имена открываемых сайтов. pURL проверяет полученные адреса и доверяет общедоступному выходному узлу подключиться к выбранному адресу.</string>
     <string name="nym_start_requester_resolves">При открытии страницы выбранный общедоступный выходной узел Nym определяет адреса сайтов по их именам.</string>
-    <string name="nym_start_privacy">Ограничения конфиденциальности</string>
     <string name="nym_start_dns_hints">При испытаниях прототипа подсказки DNS в браузере использовали системный резолвер.</string>
     <string name="nym_start_system_routes">Маршрутизация Безопасного просмотра и другого системного трафика пока не проверена.</string>
     <string name="nym_start_local_interface">Другое приложение может намеренно использовать локальный интерфейс Nym.</string>

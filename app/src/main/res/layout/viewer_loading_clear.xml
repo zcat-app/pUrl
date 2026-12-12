@@ -34,6 +34,33 @@
         android:paddingBottom="8dp"
         android:visibility="gone">
 
+        <LinearLayout
+            android:id="@+id/viewer_wait_line"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/viewer_wait_phase"
+                style="@style/B.Text.Body"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/viewer_wait_elapsed"
+                style="@style/B.Text.Body"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:accessibilityLiveRegion="none"
+                android:fontFamily="monospace" />
+        </LinearLayout>
+
         <TextView
             android:id="@+id/viewer_slow_load_note"
             style="@style/B.Text.Body"

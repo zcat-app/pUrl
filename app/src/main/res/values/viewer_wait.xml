@@ -1,0 +1,17 @@
+<resources>
+    <string-array name="viewer_wait_route">
+        <item>Connecting…</item>
+        <item>Still connecting…</item>
+        <item>Connecting can take time</item>
+        <item>Waiting for a connection…</item>
+        <item>Still trying to connect</item>
+    </string-array>
+    <string-array name="viewer_wait_page">
+        <item>@string/viewer_opening</item>
+        <item>Loading the page…</item>
+        <item>Some pages take time</item>
+        <item>@string/viewer_slow_load</item>
+        <item>Still loading the page</item>
+        <item>Waiting for the page</item>
+    </string-array>
+</resources>

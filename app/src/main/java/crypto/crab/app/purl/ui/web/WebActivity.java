@@ -230,7 +230,18 @@ public class WebActivity extends WebViewExportActivity {
     private AlertDialog archiveDetailsDialog;
     private TextView urlView;
     private View loadingView;
-    private final Runnable refreshPageWait = this::syncPageWait;
+    private long connectionWaitStarted = -1;
+    private long torWaitGeneration = -1;
+    private boolean nymViewerPending;
+    private boolean torWaitCancelled;
+
+    protected final void setI2pWaitElapsedMs(long elapsedMs) {
+        connectionWaitStarted = elapsedMs < 0 ? -1 : SystemClock.uptimeMillis() - elapsedMs;
+    }
+
+    // Clock ticks only read the latest display observations. In particular, do not
+    // poll a route owner here: even a readiness query can process a deadline.
+    private final Runnable refreshPageWait = () -> syncPageWait(true);
     private ViewerNetworkDisplay.Stage displayedRouteStage;
     private ViewerPresentation.BlockedTorDetails blockedTorDetails;
     private WebView webView;
@@ -599,6 +610,7 @@ public class WebActivity extends WebViewExportActivity {
             loadingView.setVisibility(GONE);
             findViewById(R.id.viewer_slow_load).setVisibility(GONE);
             if (viewerPageLoading()) expected.page.reset();
+            connectionWaitStarted = -1;
         }
         if (renderer == expected && isTorEnabled && !isImport) {
             // The route status and completion text must describe the current document.
@@ -754,6 +766,13 @@ public class WebActivity extends WebViewExportActivity {
         }
 
         if (requestedUrl != null) {
+            if (usesPageWait()) {
+                // Measure the wait and its Stop action before the notices can fill the entire stage.
+                final LinearLayout stage = findViewById(R.id.viewer_stage);
+                final View wait = (View) loadingView.getParent();
+                stage.removeView(wait);
+                stage.addView(wait, 0);
+            }
             url = requestedUrl;
 
             urlView.setText(url);
@@ -910,6 +929,11 @@ public class WebActivity extends WebViewExportActivity {
         final View root = findViewById(R.id.main);
         if (root == null || findViewById(R.id.viewer_notices) == null) return;
         if (showingTerminalProviderFailure()) {
+            if (loadingView != null && usesPageWait()) {
+                loadingView.removeCallbacks(refreshPageWait);
+                loadingView.setVisibility(GONE);
+                root.findViewById(R.id.viewer_slow_load).setVisibility(GONE);
+            }
             showTorRecoveryExplanation(root.findViewById(R.id.tor_connection_panel),
                     root.findViewById(R.id.tor_connection_message), false);
             ViewerPresentation.showProviderFailure(root);
@@ -1356,11 +1380,12 @@ public class WebActivity extends WebViewExportActivity {
         if (redirectCookieNotices != null) redirectCookieNotices.pause();
         if (usesPageWait() && loadingView != null) {
             loadingView.removeCallbacks(refreshPageWait);
+            connectionWaitStarted = -1;
+            loadingView.setVisibility(GONE);
             if (displayedPage.outcome() == ViewerPageState.Outcome.LOADING) {
                 displayedPage.reset();
                 initialNavigationPending = false;
                 needsExplicitLoad = true;
-                loadingView.setVisibility(GONE);
             }
             findViewById(R.id.viewer_slow_load).setVisibility(GONE);
         }
@@ -1520,7 +1545,6 @@ public class WebActivity extends WebViewExportActivity {
         if (isTorEnabled && !isTorReady) {
             panel.setVisibility(VISIBLE);
             message.setVisibility(VISIBLE);
-            loadingView.setVisibility(resumed && displayedRouteStage == ViewerNetworkDisplay.Stage.CONNECTING ? VISIBLE : GONE);
             if (snapshot.state == TorController.State.STARTING) {
                 message.setText(R.string.tor_connecting_blocked);
             } else {
@@ -1532,8 +1556,7 @@ public class WebActivity extends WebViewExportActivity {
             }
         } else if ((isTorEnabled || requiresFixedNativeRoute()) && !torRouteReady()) {
             panel.setVisibility(VISIBLE);
-            loadingView.setVisibility(resumed && isTorEnabled && displayedRouteStage == ViewerNetworkDisplay.Stage.PREPARING
-                    ? VISIBLE : GONE);
+            if (!isTorEnabled) loadingView.setVisibility(GONE);
             // Ordinary Direct acquisition has no compact bootstrap sequence.
             if (!isTorEnabled && !routeFailed(snapshot)) message.setText("");
             else message.setText(routeBlockedMessage(snapshot));
@@ -1680,7 +1703,14 @@ public class WebActivity extends WebViewExportActivity {
                 : stage == ViewerNetworkDisplay.Stage.READY ? R.string.viewer_tor_ready
                 : stage == ViewerNetworkDisplay.Stage.RETIRING ? R.string.viewer_tor_retiring
                 : isTorEnabled ? R.string.viewer_tor_blocked : R.string.viewer_direct_blocked;
-        String routeText = isNymViewer() ? getString(nymStatusText()) : isI2pViewer() ? i2pStatusText() : getString(summary);
+        if (isTorEnabled && torWaitGeneration != snapshot.generation) {
+            torWaitGeneration = snapshot.generation;
+            connectionWaitStarted = -1;
+            torWaitCancelled = false;
+        }
+        final int nymStatus = isNymViewer() ? nymStatusText() : 0;
+        nymViewerPending = nymStatus == R.string.nym_preparing_viewer;
+        String routeText = isNymViewer() ? getString(nymStatus) : isI2pViewer() ? i2pStatusText() : getString(summary);
         if (!isNymViewer() && !isI2pViewer() && stage == ViewerNetworkDisplay.Stage.BLOCKED) {
             final int reason = staleLease && snapshot.state != TorController.State.FAILED
                     && availability != NativeFormProxyCoordinator.Availability.QUARANTINED
@@ -1793,7 +1823,7 @@ public class WebActivity extends WebViewExportActivity {
                 && renderer.page == displayedPage && renderer.view.getVisibility() != VISIBLE
                 && displayedPage.hasFinishedDocument()) {
             renderer.view.setVisibility(VISIBLE);
-            if (!isI2pViewer()) findViewById(R.id.tor_javascript_panel).setVisibility(VISIBLE);
+            if (isTorEnabled) findViewById(R.id.tor_javascript_panel).setVisibility(VISIBLE);
         }
         syncScene();
         final boolean loading = state == ViewerPageState.Outcome.LOADING;
@@ -1810,21 +1840,31 @@ public class WebActivity extends WebViewExportActivity {
     }
 
     private boolean usesPageWait() {
-        return !isImport && !isNymViewer() && (isTorEnabled || isI2pViewer());
+        return !isImport && privateViewer();
     }
 
     /** Keep one reachable action outside the folding notices. Never grant a load from a timer. */
-    private void syncPageWait() {
-        if (loadingView == null || !usesPageWait()) return;
+    private void syncPageWait() { syncPageWait(false); }
+
+    private void syncPageWait(boolean tick) {
+        if (loadingView == null || !usesPageWait() || showingTerminalProviderFailure()) return;
         loadingView.removeCallbacks(refreshPageWait);
         final var page = displayedPage;
         final boolean loading = page.outcome() == ViewerPageState.Outcome.LOADING;
         final boolean ready = resumed && currentRenderer(renderer) && renderer.page == page
-                && displayedRouteStage == ViewerNetworkDisplay.Stage.READY && torRouteReady();
+                && displayedRouteStage == ViewerNetworkDisplay.Stage.READY && (tick || torRouteReady());
         final boolean active = loading && ready;
-        final boolean waiting = active && debugger.pendingCount() == 0 && torJavaScriptDialog == null
-                && nativeFormsDialog == null && nativeScriptDialog == null;
-        final long remaining = page.remainingWait(SystemClock.uptimeMillis(), waiting);
+        final boolean held = debugger.pendingCount() != 0 || torJavaScriptDialog != null
+                || nativeFormsDialog != null || nativeScriptDialog != null;
+        final boolean waiting = active && !held;
+        final long now = SystemClock.uptimeMillis();
+        final long pageElapsed = tick && waiting ? page.observedWait(now) : page.elapsedWait(now, waiting);
+        final boolean connecting = resumed && !held && !nymViewerPending && !torWaitCancelled
+                && (displayedRouteStage == ViewerNetworkDisplay.Stage.CONNECTING
+                || displayedRouteStage == ViewerNetworkDisplay.Stage.PREPARING);
+        if (!connecting) connectionWaitStarted = -1;
+        else if (connectionWaitStarted == -1) connectionWaitStarted = now;
+        final long elapsed = connecting ? now - connectionWaitStarted : pageElapsed;
         final LinearLayout row = findViewById(R.id.viewer_slow_load);
         final TextView note = findViewById(R.id.viewer_slow_load_note);
         final Button cancel = findViewById(R.id.viewer_cancel_loading);
@@ -1834,23 +1874,22 @@ public class WebActivity extends WebViewExportActivity {
         }
         final String label = getString(loading ? R.string.viewer_stop_loading : R.string.i2p_visit_cancel);
         if (!label.contentEquals(cancel.getText())) cancel.setText(label);
-        row.setVisibility(cancel.getVisibility() == VISIBLE && resumed ? VISIBLE : GONE);
-        note.setVisibility(remaining >= 0 ? VISIBLE : GONE);
-        if (remaining >= 0) {
-            final String host = page.displayHost();
-            final String message = host.isEmpty()
-                    ? getString(remaining == 0 ? R.string.viewer_slow_load : R.string.viewer_opening)
-                    : getString(remaining == 0 ? R.string.viewer_waiting_host : R.string.viewer_loading_host, host);
-            if (!message.contentEquals(note.getText())) note.setText(message);
-            if (remaining > 0) loadingView.postDelayed(refreshPageWait, remaining);
+        row.setVisibility(elapsed >= 0 || cancel.getVisibility() == VISIBLE && resumed ? VISIBLE : GONE);
+        final String host = pageElapsed < 0 ? "" : page.displayHost();
+        note.setVisibility(host.isEmpty() ? GONE : VISIBLE);
+        if (!host.contentEquals(note.getText())) note.setText(host);
+        if (elapsed >= 0) {
+            ViewerWait.show(findViewById(R.id.main), waiting, elapsed);
+            loadingView.postDelayed(refreshPageWait, 1000 - elapsed % 1000);
+        } else {
+            findViewById(R.id.viewer_wait_line).setVisibility(GONE);
+            loadingView.setVisibility(GONE);
         }
-        final boolean connecting = resumed && (displayedRouteStage == ViewerNetworkDisplay.Stage.CONNECTING
-                || displayedRouteStage == ViewerNetworkDisplay.Stage.PREPARING);
-        loadingView.setVisibility(active || connecting ? VISIBLE : GONE);
     }
 
     private void cancelViewerLoad() {
         if (isImport) return;
+        if (isTorEnabled && !viewerPageLoading()) torWaitCancelled = true;
         invalidateArchiveCapture();
         initialNavigationPending = false; explicitRouteWait = false; afterTorBlank = null;
         cancelRouteRecovery();
@@ -1874,6 +1913,7 @@ public class WebActivity extends WebViewExportActivity {
         if (isI2pViewer() || isNymViewer()) return; // Private workers have their own explicit Start.
         if (!viewerProviderAvailable() || !resumed || isImport || !entryAdmitted || !isSafeContext(context)
                 || routeRecovery != null) return;
+        torWaitCancelled = false;
         initialNavigationPending = false; needsExplicitLoad = true;
         explicitRouteWait = false; afterTorBlank = null; routeAttemptAllowed = false;
         if (!retireRenderer(renderer)) {
@@ -3226,7 +3266,7 @@ public class WebActivity extends WebViewExportActivity {
         if ((withTor || requiresFixedNativeRoute()) && !torRouteReady()) {
             // The lease callback continues this requested navigation; nothing loads directly.
             initialNavigationPending = true;
-            if (!startup) explicitRouteWait = true;
+            if (!startup) { explicitRouteWait = true; torWaitCancelled = false; }
             updateTorPanel();
             return;
         }

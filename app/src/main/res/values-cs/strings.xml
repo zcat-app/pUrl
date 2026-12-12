@@ -589,9 +589,7 @@
     <string name="viewer_route_recovery_failed">Trasu prohlížeče se nepodařilo obnovit před odmítnutím nebo vypršením limitu. Načítání zůstává blokováno.</string>
     <string name="viewer_cancel_loading">Zrušit / Zastavit načítání</string>
     <string name="viewer_opening">Otevírám stránku…</string>
-    <string name="viewer_loading_host">Načítám %1$s…</string>
     <string name="viewer_slow_load">Stále čekám na stránku.</string>
-    <string name="viewer_waiting_host">Stále čekám na %1$s.</string>
     <string name="viewer_stop_loading">Zastavit načítání</string>
     <string name="viewer_page_stopped">Načítání stránky bylo zastaveno.</string>
     <string name="viewer_close">Zavřít prohlížeč</string>
@@ -684,7 +682,6 @@
     <string name="i2p_javascript_next_document">JavaScript se spustí pouze v novém dokumentu po ověření přesné trasy I2P. V aktuálním dokumentu zůstává vypnutý.</string>
     <string name="i2p_archive_unavailable">Online archivace I2P a návštěvy I2P z archivu nejsou dostupné do ověření jejich samostatných kontrol trasování a obnovy. Archivace ani požadavek z archivu nebyly spuštěny.</string>
     <string name="i2p_visit_ready_load">Trasa I2P je připravena. Zvolte Načíst pro nový GET; připravená trasa nedokazuje dostupnost ani pravost stránky.</string>
-    <string name="i2p_first_identity_consent">Vytvořit první trvalou identitu routeru, pouze pokud žádná neexistuje. Tato samostatná volba nikdy neresetuje, nenahrazuje ani neopravuje stávající či nejednoznačnou identitu. Pro použití stávající identity ponechte nezaškrtnuté.</string>
     <string name="i2p_debugger_unavailable">Ladění I2P není dostupné: nebyly ověřeny konečné limity prostředků pro příjem HTTP/2 a úklid. Běžné prohlížení HTTP/1.1 a HTTP/2 zůstává dostupné po povolení trasy I2P.</string>
     <string name="i2p_bootstrap_rate_limited">Bootstrap server omezil počet požadavků. Počkejte a poté znovu zvolte Spustit.</string>
     <string name="i2p_bootstrap_http_refused">Bootstrap server požadavek odmítl. Později znovu zvolte Spustit.</string>

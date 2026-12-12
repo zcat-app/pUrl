@@ -8,7 +8,6 @@ import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
-import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -18,37 +17,28 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import com.google.android.material.button.MaterialButton;
-import java.util.function.Consumer;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.ui.AppearanceActivity;
 import crypto.crab.app.purl.ui.web.ViewerPresentation;
 import crypto.crab.app.purl.ui.web.ViewerStartChoice;
 
-/**
- * The two confirmation dialogs of the I2P visit screen, composed from the skin's real AlertDialog layout. The message widgets keep
- * their canonical text: Start's {@code android.R.id.message} is exactly the destination, a blank line and the resource notice (as
- * before), Stop's is exactly {@code i2p_visit_stop_shared}. Everything else the design adds (Zorro's kicker with its info icon, the
- * destination label) is its own view beside them, never text inside them. Start, Cancel, the first-identity checkbox and Stop
- * dispatch to the caller's original commands. Presentation only: building a dialog starts, loads and stops nothing.
- */
+/** Display-only confirmations. Neither presentation nor disclosure starts a route. */
 final class I2pVisitDialogs {
     private I2pVisitDialogs() { }
 
-    /** The Start confirmation and its separate, unchecked first-identity choice. */
-    record Start(AlertDialog dialog, CheckBox identity) { }
-
-    static Start start(Activity host, String exactUrl, Consumer<Boolean> confirmed) {
-        return start(host, exactUrl, false, (dialog, checked) -> confirmed.accept(checked));
+    record Start(AlertDialog dialog, CheckBox identity) {
+        boolean consent() { return identity != null && identity.isChecked(); }
     }
 
-    static Start start(Activity host, String exactUrl, boolean offer,
+    static Start start(Activity host, String exactUrl, boolean offer, boolean needsIdentity,
                        java.util.function.BiConsumer<android.content.DialogInterface, Boolean> confirmed) {
         final boolean zorro = AppearanceActivity.isZorro(host);
         final float density = host.getResources().getDisplayMetrics().density;
         final CheckBox identity = new CheckBox(host);
         identity.setId(R.id.i2p_first_identity_consent);
-        identity.setText(offer ? host.getText(R.string.i2p_confirm_identity_label) : identityText(host, zorro));
+        identity.setText(R.string.i2p_confirm_identity_label);
+        identity.setSaveEnabled(false);
         identity.setChecked(false);
         identity.setTextSize(15);
         identity.setLineSpacing(0, 1.25f);
@@ -69,59 +59,36 @@ final class I2pVisitDialogs {
         destination.setTextIsSelectable(true);
         destination.setTextColor(host.getColor(zorro ? R.color.e_ink : R.color.b_on_bg));
         destination.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);
-        if (offer) {
-            ViewerStartChoice.destination(content, zorro, destination, R.string.design_route_i2p);
+        if (needsIdentity) {
             final var consent = ViewerStartChoice.section(content, zorro, R.string.i2p_confirm_identity);
             consent.addView(identity, new LinearLayout.LayoutParams(-1, -2));
             ViewerStartChoice.text(consent, zorro, R.string.i2p_confirm_identity_use);
-            ViewerStartChoice.text(consent, zorro, R.string.i2p_confirm_identity_limits);
-            ViewerStartChoice.opening(content, zorro, R.string.i2p_visit_start_confirm, R.string.load_page);
-            final var conditions = ViewerStartChoice.section(content, zorro, R.string.viewer_start_conditions);
-            ViewerStartChoice.text(conditions, zorro, R.string.i2p_confirm_resources).setId(R.id.i2p_visit_dialog_notice);
+        }
+        final var route = ViewerStartChoice.destination(content, zorro, destination, R.string.design_route_i2p);
+        if (offer) ViewerStartChoice.text(route, zorro, host.getString(R.string.i2p_confirm_open_together,
+                host.getString(R.string.viewer_connect_and_open)));
+        ViewerStartChoice.text(route, zorro, host.getString(R.string.i2p_confirm_open_separate,
+                host.getString(R.string.i2p_visit_start_confirm), host.getString(R.string.load_page)));
+        final var conditions = ViewerStartChoice.section(content, zorro, R.string.viewer_start_conditions);
+        ViewerStartChoice.text(conditions, zorro, offer ? R.string.i2p_confirm_resources
+                : R.string.i2p_visit_resource_notice).setId(R.id.i2p_visit_dialog_notice);
+        if (offer) {
             ViewerStartChoice.text(conditions, zorro, R.string.i2p_confirm_session_end);
             ViewerStartChoice.text(conditions, zorro, host.getString(R.string.i2p_confirm_return,
                     host.getString(R.string.i2p_visit_start_confirm), host.getString(R.string.load_page)));
-        } else {
-            addPlainStart(host, zorro, content, destination, identity, gap, density);
         }
+        ViewerStartChoice.text(conditions, zorro, R.string.i2p_connection_dns_lead);
+        ViewerStartChoice.details(conditions, zorro, (needsIdentity ? host.getString(R.string.i2p_confirm_identity_limits)
+                + "\n\n" : "") + host.getString(R.string.i2p_start_technical));
         final var builder = new AlertDialog.Builder(host)
                 .setTitle(offer ? R.string.i2p_confirm_title : R.string.i2p_visit_start_title)
                 .setView(content)
                 .setNegativeButton(android.R.string.cancel, (dialog, which) -> { })
-                .setPositiveButton(R.string.i2p_visit_start_confirm, (dialog, which) -> confirmed.accept(dialog, identity.isChecked()));
+                .setPositiveButton(R.string.i2p_visit_start_confirm, (dialog, which) -> {
+                    if (!needsIdentity || identity.isChecked()) confirmed.accept(dialog, needsIdentity);
+                });
         if (!zorro) builder.setIcon(tinted(host, R.drawable.b_ic_i2p, R.color.b_primary));
-        return new Start(builder.create(), identity);
-    }
-
-    private static void addPlainStart(Activity host, boolean zorro, LinearLayout content,
-                                      TextView destination, CheckBox identity, int gap, float density) {
-        if (zorro) {
-            final var label = new TextView(host);
-            label.setId(R.id.i2p_visit_dialog_destination_label);
-            label.setText(host.getString(R.string.i2p_visit_destination_label, host.getString(R.string.destination_eepsite)));
-            label.setTextAppearance(R.style.E_Purl_Text_Small);
-            label.setTypeface(label.getTypeface(), Typeface.BOLD);
-            label.setTextColor(host.getColor(R.color.e_ink));
-            content.addView(label, new LinearLayout.LayoutParams(-1, -2));
-        }
-        destination.setBackgroundResource(zorro ? R.drawable.e_bg_well : R.drawable.b_bg_round12);
-        if (!zorro) destination.setBackgroundTintList(ColorStateList.valueOf(host.getColor(R.color.b_surface_high)));
-        final int inset = gap + gap / 2;
-        destination.setPadding(inset, inset, inset, inset);
-        final var chip = new LinearLayout.LayoutParams(-1, -2);
-        chip.topMargin = Math.round((zorro ? 4 : 12) * density);
-        content.addView(destination, chip);
-        final var notice = new TextView(host);
-        notice.setId(R.id.i2p_visit_dialog_notice);
-        notice.setText(R.string.i2p_visit_resource_notice);
-        notice.setTextSize(15);
-        notice.setLineSpacing(0, 1.25f);
-        syllables(notice);
-        notice.setTextColor(host.getColor(zorro ? R.color.e_ink : R.color.b_on_bg));
-        notice.setPadding(0, Math.round(12 * density), 0, gap);
-        // Keep the accepted skin-specific order for ordinary Start.
-        content.addView(zorro ? identity : notice, new LinearLayout.LayoutParams(-1, -2));
-        content.addView(zorro ? notice : identity, new LinearLayout.LayoutParams(-1, -2));
+        return new Start(builder.create(), needsIdentity ? identity : null);
     }
 
     static AlertDialog stop(Activity host, Runnable confirmed) {
@@ -138,7 +105,17 @@ final class I2pVisitDialogs {
     static void decorateStart(Start start, Activity host, Runnable open) {
         final var dialog = start.dialog();
         decorate(dialog, host, false, open == null);
-        if (open != null) ViewerStartChoice.add(dialog, AppearanceActivity.isZorro(host), true, open);
+        if (open != null) ViewerStartChoice.add(dialog, AppearanceActivity.isZorro(host), start.identity() == null, open);
+        if (start.identity() != null) {
+            final var plain = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            final android.widget.Button combined = dialog.findViewById(R.id.viewer_connect_and_open);
+            final boolean zorro = AppearanceActivity.isZorro(host);
+            ViewerStartChoice.action(plain, zorro, combined == null, false);
+            start.identity().setOnCheckedChangeListener((box, checked) -> {
+                ViewerStartChoice.action(plain, zorro, combined == null, checked);
+                if (combined != null) ViewerStartChoice.action(combined, zorro, true, checked);
+            });
+        }
     }
 
     /** After {@code ScreenCapturePolicy.showDialog}: the shared heading arrangement plus the skin's decision-sheet composition. */
@@ -291,15 +268,6 @@ final class I2pVisitDialogs {
             out.setSpan(new RelativeSizeSpan(0.93f), last, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             out.setSpan(new ForegroundColorSpan(host.getColor(R.color.b_on_surface_variant)), last, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
-        return out;
-    }
-
-    /** The complete localized consent sentence; Clear sets its first sentence apart in bold (text unchanged). */
-    private static CharSequence identityText(Activity host, boolean zorro) {
-        final String full = host.getString(R.string.i2p_first_identity_consent);
-        final var out = new SpannableStringBuilder(full);
-        final int end = full.indexOf(". ");
-        if (!zorro && end > 0) out.setSpan(new StyleSpan(Typeface.BOLD), 0, end + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         return out;
     }
 

@@ -177,6 +177,9 @@ public final class I2pVisitActivityTest {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 baseline.set(active());
                 assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
+            });
+            I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 final var dialog = (AlertDialog) field(activity, "confirmation");
                 assertNotNull(dialog);
                 assertEquals(activity.getText(R.string.viewer_connect_and_open),
@@ -190,6 +193,9 @@ public final class I2pVisitActivityTest {
             I2pBrowsingDeviceTest.awaitStart(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
+            });
+            I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 final var dialog = (AlertDialog) field(activity, "confirmation");
                 assertNotNull(dialog);
                 assertNull(dialog.findViewById(R.id.viewer_connect_and_open));
@@ -252,6 +258,9 @@ public final class I2pVisitActivityTest {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 before.set(active());
                 activity.findViewById(R.id.i2p_visit_start).performClick();
+            });
+            I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 final var dialog = (AlertDialog) field(activity, "confirmation"); assertNotNull(dialog);
                 canceled.set(dialog);
                 final TextView destination = dialog.findViewById(R.id.i2p_visit_dialog_destination);
@@ -265,9 +274,19 @@ public final class I2pVisitActivityTest {
                         dialog.findViewById(android.R.id.message) == null ? View.GONE
                                 : dialog.findViewById(android.R.id.message).getVisibility());
                 final CheckBox identity = dialog.findViewById(R.id.i2p_first_identity_consent);
-                assertNotNull(identity); assertFalse(identity.isChecked());
-                if (combined != null) assertEquals(activity.getText(R.string.i2p_confirm_identity_label), identity.getText());
-                identity.setChecked(true);
+                I2pBrowsingDeviceTest.consent(dialog, identity != null);
+                if (identity != null) {
+                    assertEquals(activity.getText(R.string.i2p_confirm_identity_label), identity.getText());
+                    identity.setChecked(false);
+                    assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled());
+                    if (combined != null) assertFalse(combined.isEnabled());
+                    identity.setChecked(true);
+                }
+                final TextView details = dialog.findViewById(R.id.viewer_start_details);
+                assertTrue(details.performClick());
+                assertEquals(activity.getText(R.string.viewer_start_less), details.getText());
+                assertTrue(details.performClick());
+                assertEquals(activity.getText(R.string.viewer_start_more), details.getText());
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
             });
             assertNotSame("Dismissal polling stays off the UI thread", Looper.getMainLooper(), Looper.myLooper());
@@ -283,9 +302,14 @@ public final class I2pVisitActivityTest {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertSame(before.get(), active()); assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
                 activity.findViewById(R.id.i2p_visit_start).performClick();
+            });
+            I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 final var fresh = (AlertDialog) field(activity, "confirmation");
                 assertNotNull(fresh); assertNotSame("Fresh Open creates a new dialog", canceled.get(), fresh);
-                assertFalse(((CheckBox) fresh.findViewById(R.id.i2p_first_identity_consent)).isChecked());
+                final CheckBox freshBox = fresh.findViewById(R.id.i2p_first_identity_consent);
+                assertEquals(canceled.get().findViewById(R.id.i2p_first_identity_consent) != null, freshBox != null);
+                if (freshBox != null) assertFalse(freshBox.isChecked());
                 fresh.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
             });
             BoundedActivityAction.onActivity(scenario, activity -> {
@@ -387,9 +411,13 @@ public final class I2pVisitActivityTest {
                     assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
                     assertEquals(I2pController.StartRefusal.NETWORK, I2pController.get().startRefusal(activity));
                     assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
+                });
+                I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+                BoundedActivityAction.onActivity(scenario, activity -> {
                     final var dialog = (AlertDialog) field(activity, "confirmation");
                     assertNotNull(dialog);
                     assertNotNull(dialog.findViewById(R.id.viewer_connect_and_open));
+                    I2pBrowsingDeviceTest.consent(dialog, dialog.findViewById(R.id.i2p_first_identity_consent) != null);
                     assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
                 });
                 I2pBrowsingDeviceTest.await(scenario, activity -> field(activity, "confirmation") == null

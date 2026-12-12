@@ -83,11 +83,22 @@ public final class I2pPageWaitDeviceTest {
             BoundedActivityAction.onActivity(scenario, I2pPageWaitDeviceTest::noPageWait);
             I2pBrowsingDeviceTest.start(scenario, !Files.exists(routerKey));
             final var last = new AtomicReference<String>();
+            final var firstSecond = new AtomicInteger(-1);
+            final var latestSecond = new AtomicInteger(-1);
             I2pBrowsingDeviceTest.await(scenario, a -> {
-                noPageWait(a);
                 assertEquals("0", text(a, R.id.request_counter_value));
-                return I2pBrowsingDeviceTest.observeLoadReadiness(a, last);
-            }, 8 * 60_000L, "Empty I2P route ready without a page wait");
+                assertFalse("No Stop loading before Load", a.findViewById(R.id.viewer_cancel_loading).isShown());
+                if (I2pBrowsingDeviceTest.observeLoadReadiness(a, last)) {
+                    noPageWait(a);
+                    assertTrue("Real connection clock advanced before readiness",
+                            firstSecond.get() >= 0 && latestSecond.get() > firstSecond.get());
+                    return true;
+                }
+                final int elapsed = connectionWait(a);
+                firstSecond.compareAndSet(-1, elapsed);
+                assertTrue("Connection clock did not restart", latestSecond.getAndSet(elapsed) <= elapsed);
+                return false;
+            }, 8 * 60_000L, "Empty I2P route ready after connection progress");
             BoundedActivityAction.onActivity(scenario, a -> {
                 original.set(I2pBrowsingDeviceTest.preparation(a));
                 final WebView view = a.findViewById(R.id.activity_web_view);
@@ -197,14 +208,36 @@ public final class I2pPageWaitDeviceTest {
         final View cancel = a.findViewById(R.id.viewer_cancel_loading);
         return a.findViewById(R.id.activity_web_view_loading).isShown()
                 && a.findViewById(R.id.viewer_slow_load).isShown()
-                && a.findViewById(R.id.viewer_slow_load_note).isShown()
-                && a.getString(message).equals(text(a, R.id.viewer_slow_load_note))
+                && a.findViewById(R.id.viewer_wait_phase).isShown()
+                && a.getString(message).equals(text(a, R.id.viewer_wait_phase))
+                && text(a, R.id.viewer_wait_elapsed).matches("[0-9]{2}:[0-5][0-9]")
+                && a.findViewById(R.id.viewer_wait_elapsed).getAccessibilityLiveRegion() == View.ACCESSIBILITY_LIVE_REGION_NONE
                 && cancel.isShown() && cancel.isEnabled()
                 && a.getString(R.string.viewer_stop_loading).equals(text(a, R.id.viewer_cancel_loading))
                 && !a.findViewById(R.id.i2p_visit_load).isShown();
     }
 
+    private static int connectionWait(I2pVisitActivity a) {
+        assertEquals("Observed engine stage", I2pVisitPresentation.plain(a.i2pStatusText()),
+                text(a, R.id.viewer_route_summary));
+        assertTrue(a.findViewById(R.id.i2p_visit_cancel).isShown());
+        assertTrue(a.findViewById(R.id.activity_web_view_loading).isShown());
+        assertTrue(a.findViewById(R.id.viewer_slow_load).isShown());
+        assertTrue(a.findViewById(R.id.viewer_wait_phase).isShown());
+        final View clock = a.findViewById(R.id.viewer_wait_elapsed);
+        assertTrue(clock.isShown());
+        assertEquals(View.ACCESSIBILITY_LIVE_REGION_NONE, clock.getAccessibilityLiveRegion());
+        final String value = text(a, R.id.viewer_wait_elapsed);
+        assertTrue(value, value.matches("[0-9]{2}:[0-5][0-9]"));
+        final int seconds = Integer.parseInt(value.substring(0, 2)) * 60 + Integer.parseInt(value.substring(3));
+        final int phase = seconds < 5 ? 0 : seconds < 15 ? 1 : seconds < 30 ? 2 : seconds < 60 ? 3 : 4;
+        assertEquals(a.getResources().getStringArray(R.array.viewer_wait_route)[phase], text(a, R.id.viewer_wait_phase));
+        return seconds;
+    }
+
     private static void noPageWait(I2pVisitActivity a) {
+        assertFalse(a.findViewById(R.id.activity_web_view_loading).isShown());
+        assertFalse(a.findViewById(R.id.viewer_wait_elapsed).isShown());
         assertFalse(a.findViewById(R.id.viewer_slow_load).isShown());
         assertFalse(a.findViewById(R.id.viewer_cancel_loading).isShown());
     }

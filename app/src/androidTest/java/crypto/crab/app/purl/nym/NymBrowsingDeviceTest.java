@@ -79,6 +79,15 @@ public final class NymBrowsingDeviceTest {
                 final String disclosure = text(confirmation.findViewById(R.id.nym_start_disclosure));
                 assertTrue(text(confirmation.findViewById(R.id.nym_start_destination)).contains(URL));
                 assertTrue(disclosure.contains(profile.resolver().endpoint.host()));
+                final TextView details = confirmation.findViewById(R.id.viewer_start_details);
+                assertNotNull(details);
+                assertEquals(activity.getString(R.string.viewer_start_more), text(details));
+                assertTrue(details.performClick());
+                assertEquals(activity.getString(R.string.viewer_start_less), text(details));
+                assertEquals(disclosure, text(confirmation.findViewById(R.id.nym_start_disclosure)));
+                assertTrue(details.performClick());
+                assertEquals(activity.getString(R.string.viewer_start_more), text(details));
+                assertNotLoaded(activity);
                 assertNull(controller(activity));
                 assertTrue(confirmation.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
             });

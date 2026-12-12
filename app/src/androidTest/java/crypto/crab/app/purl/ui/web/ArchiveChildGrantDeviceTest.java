@@ -136,6 +136,9 @@ public final class ArchiveChildGrantDeviceTest {
                     return;
                 }
                 assertTrue(start.performClick());
+            });
+            if (full) I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+            if (full) BoundedActivityAction.onActivity(scenario, activity -> {
                 final var confirmation = (AlertDialog) field(activity, "confirmation"); assertNotNull(confirmation);
                 assertNull(confirmation.findViewById(R.id.viewer_connect_and_open));
                 confirmation.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();

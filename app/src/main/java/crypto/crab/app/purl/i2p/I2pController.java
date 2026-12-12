@@ -108,6 +108,19 @@ public final class I2pController {
                 && namingSession.revision() == namingRevision ? naming.entries.size() : -1;
     }
 
+    /** Display evidence only. Never claims naming, a generation or writer authority. */
+    void observeIdentity(Consumer<I2pWriterOwnership.IdentityAdmission> completed) {
+        requireMain();
+        try {
+            observations.execute(() -> {
+                final var observation = I2pWriterOwnership.identityAdmission(app, false);
+                main.post(() -> completed.accept(observation));
+            });
+        } catch (RuntimeException rejected) {
+            completed.accept(I2pWriterOwnership.IdentityAdmission.UNAVAILABLE);
+        }
+    }
+
     record StartAuthority(I2pWriterOwnership.IdentityAdmission identity, I2pNamingStore.Status naming) { }
 
     /** One synchronously claimed local read spans both asynchronous observations. It is not a

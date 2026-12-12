@@ -53,11 +53,9 @@
     <string name="nym_start_nodes">Vstupní a výstupní uzel</string>
     <string name="nym_start_network">Nym běží, když je prohlížeč v popředí a má ověřené připojení bez měření dat.</string>
     <string name="nym_start_idle">Nym může přenášet data i v nečinnosti.</string>
-    <string name="nym_start_dns">Překlad názvů (DNS)</string>
     <string name="nym_start_managed_lookup">Při otevírání stránky posílá pURL dotazy DNS přes Nym na %1$s.</string>
     <string name="nym_start_resolver_visibility">Resolver vidí názvy cílových webů. pURL kontroluje vrácené adresy a důvěřuje veřejnému výstupnímu uzlu, že se připojí ke zvolené adrese.</string>
     <string name="nym_start_requester_resolves">Vybraný veřejný výstupní uzel Nym překládá názvy cílových serverů při otevírání stránky.</string>
-    <string name="nym_start_privacy">Limity soukromí</string>
     <string name="nym_start_dns_hints">Při testování prototypu používaly DNS nápovědy prohlížeče systémový resolver.</string>
     <string name="nym_start_system_routes">Směrování služby Bezpečné prohlížení a dalšího systémového provozu zatím nebylo ověřeno.</string>
     <string name="nym_start_local_interface">Jiná aplikace může místní rozhraní Nym použít záměrně.</string>

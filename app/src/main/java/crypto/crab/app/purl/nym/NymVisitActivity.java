@@ -225,8 +225,8 @@ public final class NymVisitActivity extends WebActivity {
         destination.setId(R.id.nym_start_destination);
         final LinearLayout nodes;
         if (offer) {
-            ViewerStartChoice.destination(body, zorro, destination, R.string.nym_route_name);
-            ViewerStartChoice.opening(body, zorro, R.string.nym_start, R.string.nym_load);
+            final var route = ViewerStartChoice.destination(body, zorro, destination, R.string.nym_route_name);
+            ViewerStartChoice.opening(route, zorro, R.string.nym_start, R.string.nym_load, true);
             nodes = ViewerStartChoice.section(body, zorro, R.string.nym_start_nodes);
         } else {
             body.addView(destination);
@@ -245,6 +245,7 @@ public final class NymVisitActivity extends WebActivity {
             final var details = startText(detailsFor(pending.profile()));
             details.setId(R.id.nym_start_disclosure);
             body.addView(details);
+            ViewerStartChoice.details(body, zorro, getText(R.string.nym_start_technical));
         }
         final var scroll = new ScrollView(this);
         scroll.addView(body);
@@ -276,7 +277,7 @@ public final class NymVisitActivity extends WebActivity {
         ViewerStartChoice.text(network, zorro, R.string.nym_start_network);
         ViewerStartChoice.text(network, zorro, R.string.nym_start_idle);
         if (profile != null) {
-            final var dns = ViewerStartChoice.section(body, zorro, R.string.nym_start_dns);
+            final var dns = network;
             final var resolver = profile.resolver();
             final TextView summary;
             if (resolver == NymRequesterPolicy.Resolver.REQUESTER) {
@@ -287,10 +288,11 @@ public final class NymVisitActivity extends WebActivity {
             }
             summary.setId(R.id.nym_start_disclosure);
         }
-        final var privacy = ViewerStartChoice.section(body, zorro, R.string.nym_start_privacy);
+        final var privacy = network;
         ViewerStartChoice.text(privacy, zorro, R.string.nym_start_dns_hints);
         ViewerStartChoice.text(privacy, zorro, R.string.nym_start_system_routes);
         ViewerStartChoice.text(privacy, zorro, R.string.nym_start_local_interface);
+        ViewerStartChoice.details(privacy, zorro, getText(R.string.nym_start_technical));
     }
 
     private TextView startChoice(LinearLayout body, boolean stack, String label, int summaryId, int changeId, int description) {

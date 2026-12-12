@@ -163,6 +163,7 @@ public final class I2pVisitActivity extends WebActivity {
     }
     private InitialOpen initialOpen;
     private long startSerial;
+    private boolean observingIdentity;
     private AlertDialog confirmation;
     private I2pVisitSheets sheets;
     private final Handler preparationHandler = new Handler(Looper.getMainLooper());
@@ -224,6 +225,7 @@ public final class I2pVisitActivity extends WebActivity {
 
     @Override protected void onPause() {
         preparationResumed = false;
+        if (observingIdentity) startSerial++;
         freshEntry = false;
         if (namingCheck != null) namingCheck.finishCheck(R.string.i2p_addresses_refresh);
         if (confirmation != null) { confirmation.dismiss(); confirmation = null; }
@@ -411,15 +413,46 @@ public final class I2pVisitActivity extends WebActivity {
             checkNames(false);
             return;
         }
-        final boolean offer = mayOfferInitialOpen && !controller.hasActivePreparation();
-        final var start = I2pVisitDialogs.start(this, destination.exactUrl, offer,
+        // Joining a live generation never creates an identity and must not inspect
+        // a writer mid-enrollment. A later fresh attempt still needs admission.
+        if (controller.hasActivePreparation()) {
+            showStart(false, false);
+            return;
+        }
+        final long serial = ++startSerial;
+        observingIdentity = readingNaming = true;
+        render(observed);
+        controller.observeIdentity(result -> {
+            observingIdentity = readingNaming = false;
+            if (!visible || !isSafeContext(this) || isFinishing()) return;
+            final var current = controller.preparationSnapshot(preparation);
+            render(current);
+            if (serial != startSerial || !preparationResumed || !initialEntryAllowed()
+                    || !viewerProviderAvailable() || confirmation != null || namingCheck != null
+                    || !destination.exactUrl.equals(getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW))) return;
+            if (!AndroidI2pNamingSession.get(this).stillObserved(checkedRevision)) {
+                localRefusal = R.string.i2p_addresses_refresh;
+            } else if (controller.hasActivePreparation()) {
+                localRefusal = R.string.i2p_visit_conflict;
+            } else if (result == I2pWriterOwnership.IdentityAdmission.UNAVAILABLE) {
+                localRefusal = R.string.i2p_visit_saved_state_unavailable;
+            } else {
+                showStart(mayOfferInitialOpen, result == I2pWriterOwnership.IdentityAdmission.CONSENT_REQUIRED);
+                return;
+            }
+            render(current);
+        });
+    }
+
+    private void showStart(boolean offer, boolean needsIdentity) {
+        final var start = I2pVisitDialogs.start(this, destination.exactUrl, offer, needsIdentity,
                 (dialog, checked) -> acceptStart(dialog, checked, false));
         final var dialog = start.dialog();
         confirmation = dialog;
         dialog.setOnDismissListener(owner -> { if (confirmation == owner) confirmation = null; });
         ScreenCapturePolicy.showDialog(dialog, this);
         I2pVisitDialogs.decorateStart(start, this,
-                offer ? () -> acceptStart(dialog, start.identity().isChecked(), true) : null);
+                offer ? () -> acceptStart(dialog, start.consent(), true) : null);
     }
 
     private void acceptStart(android.content.DialogInterface dialog, boolean explicitFirstIdentity, boolean open) {
@@ -702,6 +735,7 @@ public final class I2pVisitActivity extends WebActivity {
                 });
         final View root = findViewById(R.id.main);
         I2pVisitPresentation.apply(root, panel, specificReason);
+        setI2pWaitElapsedMs(active && !withdrawn && !fullReady ? snapshot.deadlines.elapsedSinceStartMs : -1);
         sheets.update(panel, checks, specificReason);
         sheets.namingAction(namingCheck != null, localRefusal);
         if (showingPageWait) {

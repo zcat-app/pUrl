@@ -1,7 +1,20 @@
 <resources>
-    <string name="saved_export_field">Ссылка № %1$d при сортировке по URL. Сократите поле «%2$s» до %3$d байт в UTF-8. Файл не экспортирован.</string>
-    <string name="saved_export_unicode">Ссылка № %1$d при сортировке по URL. Исправьте текст в поле «%2$s». Файл не экспортирован.</string>
+    <string name="saved_export_field">«%1$s». Сократите поле «%2$s» до %3$d байт в UTF-8. Файл не экспортирован.</string>
+    <string name="saved_export_unicode">«%1$s». Исправьте текст в поле «%2$s». Файл не экспортирован.</string>
     <string name="saved_export_rows">Можно экспортировать не более %1$d ссылок. Файл не экспортирован.</string>
     <string name="saved_export_size">Размер полного экспорта превышает %1$d МиБ. Файл не экспортирован.</string>
     <string name="saved_export_stage">Проверьте свободное место на устройстве и повторите попытку. Файл не экспортирован.</string>
+    <string name="saved_export_long">Слишком длинные ссылки</string>
+    <string name="saved_export_review">Размер этих URL превышает %1$d байт в UTF-8. Пропустите эти ссылки только в этом файле или измените ссылку и начните заново. Экспорт не меняет сохранённые ссылки.</string>
+    <string name="saved_export_empty">Все URL превышают %1$d байт в UTF-8. Экспортировать нечего. Измените ссылку и начните заново.</string>
+    <string name="saved_export_counts">Включено: %1$d · Пропущено: %2$d</string>
+    <string name="saved_export_edit">Изменить ссылку</string>
+    <string name="saved_export_unnamed">Ссылка без названия</string>
+    <string name="saved_export_contents">Для каждой включённой ссылки файл сохраняет адрес, название, тему, описание и время сохранения без изменений.</string>
+    <plurals name="saved_export_without">
+        <item quantity="one">Экспорт без %1$d ссылки</item>
+        <item quantity="few">Экспорт без %1$d ссылок</item>
+        <item quantity="many">Экспорт без %1$d ссылок</item>
+        <item quantity="other">Экспорт без %1$d ссылки</item>
+    </plurals>
 </resources>

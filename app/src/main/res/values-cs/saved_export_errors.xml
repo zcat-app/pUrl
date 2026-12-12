@@ -1,7 +1,19 @@
 <resources>
-    <string name="saved_export_field">Odkaz č. %1$d v pořadí podle URL. Zkraťte pole „%2$s“ na nejvýše %3$d bajtů v UTF-8. Soubor se neexportoval.</string>
-    <string name="saved_export_unicode">Odkaz č. %1$d v pořadí podle URL. Opravte neplatný text v poli „%2$s“. Soubor se neexportoval.</string>
+    <string name="saved_export_field">«%1$s». Zkraťte pole „%2$s“ na nejvýše %3$d bajtů v UTF-8. Soubor se neexportoval.</string>
+    <string name="saved_export_unicode">«%1$s». Opravte neplatný text v poli „%2$s“. Soubor se neexportoval.</string>
     <string name="saved_export_rows">Export podporuje nejvýše %1$d odkazů. Soubor se neexportoval.</string>
     <string name="saved_export_size">Celý export přesahuje %1$d MiB. Soubor se neexportoval.</string>
     <string name="saved_export_stage">Zkontrolujte volné místo v zařízení a zkuste to znovu. Soubor se neexportoval.</string>
+    <string name="saved_export_long">Příliš dlouhé odkazy</string>
+    <string name="saved_export_review">Tyto adresy URL přesahují %1$d bajtů v UTF-8. Vynechte je jen v tomto souboru, nebo upravte odkaz a spusťte export znovu. Uložené odkazy se při exportu nezmění.</string>
+    <string name="saved_export_empty">Všechny adresy URL přesahují %1$d bajtů v UTF-8. Není co exportovat. Upravte odkaz a spusťte export znovu.</string>
+    <string name="saved_export_counts">Zahrnuto: %1$d · Vynecháno: %2$d</string>
+    <string name="saved_export_edit">Upravit odkaz</string>
+    <string name="saved_export_unnamed">Odkaz bez názvu</string>
+    <string name="saved_export_contents">U každého zahrnutého odkazu se zachová adresa, název, téma, popis a čas uložení.</string>
+    <plurals name="saved_export_without">
+        <item quantity="one">Exportovat bez %1$d odkazu</item>
+        <item quantity="few">Exportovat bez %1$d odkazů</item>
+        <item quantity="other">Exportovat bez %1$d odkazů</item>
+    </plurals>
 </resources>

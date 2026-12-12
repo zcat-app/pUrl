@@ -31,9 +31,10 @@ final class SavedTransferScene {
             default -> { return activity.getString(R.string.saved_ui_export_format_body); }
         }
         final String field = activity.getString(label);
+        final String label = issue.label().isEmpty() ? activity.getString(R.string.saved_export_unnamed) : issue.label();
         return issue.reason() == BookmarkTransferCodec.ExportReason.MALFORMED_UNICODE
-                ? activity.getString(R.string.saved_export_unicode, issue.ordinal(), field)
-                : activity.getString(R.string.saved_export_field, issue.ordinal(), field, limit);
+                ? activity.getString(R.string.saved_export_unicode, label, field)
+                : activity.getString(R.string.saved_export_field, label, field, limit);
     }
 
     void render(BookmarkTransferCoordinator.Snapshot s,boolean lost,int picker,boolean exportOperation){
@@ -90,6 +91,10 @@ final class SavedTransferScene {
         CharSequence copy=activity.getString(body);
         if (!lost && exportOperation && s.failure == BookmarkTransferCoordinator.Failure.FORMAT
                 && s.exportIssue != null) copy = exportMessage(s.exportIssue);
+        if (complete && s.candidate != null) {
+            copy = activity.getString(R.string.saved_export_counts, s.candidate.included(),
+                    s.candidate.omissions().size()) + "\n" + copy;
+        }
         if(complete&&s.preview!=null)copy=activity.getResources().getQuantityString(R.plurals.transfer_imported_bookmarks,s.added,s.added);
         var host=(LinearLayout)activity.findViewById(R.id.saved_transfer_message);host.removeAllViews();SavedUi.MessageKind kind = warning ? SavedUi.MessageKind.WARNING
                 : s.failure != BookmarkTransferCoordinator.Failure.NONE || state == BookmarkTransferCoordinator.State.CANCELLED
@@ -104,6 +109,11 @@ final class SavedTransferScene {
         LinearLayout warningSlot = activity.findViewById(R.id.saved_transfer_provider_warning);
         if (warningSlot != null) warningSlot.removeAllViews();
         if(ready){
+            final TextView contents = activity.findViewById(R.id.saved_export_scope);
+            contents.setText(s.candidate == null || s.candidate.omissions().isEmpty()
+                    ? activity.getString(R.string.saved_ui_all_links)
+                    : activity.getString(R.string.saved_export_counts, s.candidate.included(),
+                            s.candidate.omissions().size()));
             var warningText = SavedUi.message(activity, 0, activity.getString(R.string.saved_ui_provider),
                     R.drawable.e_saved_alert_warning,
                     warningSlot == null ? SavedUi.MessageKind.WARNING : SavedUi.MessageKind.LIMIT);

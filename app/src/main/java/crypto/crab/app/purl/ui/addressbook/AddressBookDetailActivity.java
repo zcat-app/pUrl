@@ -70,6 +70,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
     private Dialog savedChoice;
     private Dialog deleteDialog;
     private boolean editMode;
+    static final String EXPORT_INDEX = "export.index", EXPORT_FINGERPRINT = "export.fingerprint";
     private String originalUrl;
     private String originalName;
     /** Last-save time of the loaded record (0 when new or unknown); shown only, the DAO alone writes it on success. */
@@ -135,8 +136,9 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
             return;
         }
 
+        final String fingerprint = getIntent().getStringExtra(EXPORT_FINGERPRINT);
         final var intentUrl = getIntent().getStringExtra(EDIT_URL_DETAIL);
-        if (intentUrl == null) {
+        if (intentUrl == null && fingerprint == null) {
             configureMode();
             return;
         }
@@ -145,7 +147,14 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         originalUrl = editMode ? intentUrl : null;
         originalName = getIntent().getStringExtra(EDIT_URL_NAME);
         try {
-            final var record = readRecord(intentUrl);
+            final var record = fingerprint == null ? readRecord(intentUrl)
+                    : UrlRecordDao.resolveOmission(getIntent().getIntExtra(EXPORT_INDEX, -1), fingerprint);
+            if (record == null && fingerprint != null) {
+                storageAvailable = false;
+                configureMode();
+                showStorageFailure(R.string.editor_changed_source);
+                return;
+            }
             if (record == null) {
                 addressUrl.loadBookmark(intentUrl);
                 addressName.setText(originalName);

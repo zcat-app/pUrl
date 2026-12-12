@@ -101,6 +101,16 @@ public final class BookmarkTransferCodec {
         if (stringProblem(value, bound) != null) throw invalid();
     }
 
+    /** Never let an oversized URL mask malformed text or another field refusal. */
+    static boolean oversizedUrl(BookmarkTransferRecord record, int ordinal) throws ExportFailure {
+        final var problem = stringProblem(record.url, MAX_URL);
+        if (problem != ExportReason.FIELD_BYTES) return false; // Strict writer checks malformed text.
+        checkExportField(record.name, MAX_NAME, Field.NAME, ordinal);
+        checkExportField(record.topic, MAX_TOPIC, Field.TOPIC, ordinal);
+        checkExportField(record.description, MAX_DESCRIPTION, Field.DESCRIPTION, ordinal);
+        return true;
+    }
+
     private static void checkExportField(String value, int bound, Field field, int ordinal)
             throws ExportFailure {
         final var problem = stringProblem(value, bound);

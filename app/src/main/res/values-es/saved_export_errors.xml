@@ -1,7 +1,18 @@
 <resources>
-    <string name="saved_export_field">Enlace %1$d por orden de URL. Acorta «%2$s» a un máximo de %3$d bytes en UTF-8. No se exportó ningún archivo.</string>
-    <string name="saved_export_unicode">Enlace %1$d por orden de URL. Corrige el texto no válido de «%2$s». No se exportó ningún archivo.</string>
+    <string name="saved_export_field">«%1$s». Acorta «%2$s» a un máximo de %3$d bytes en UTF-8. No se exportó ningún archivo.</string>
+    <string name="saved_export_unicode">«%1$s». Corrige el texto no válido de «%2$s». No se exportó ningún archivo.</string>
     <string name="saved_export_rows">El límite de exportación es de %1$d enlaces. No se exportó ningún archivo.</string>
     <string name="saved_export_size">La exportación completa supera los %1$d MiB. No se exportó ningún archivo.</string>
     <string name="saved_export_stage">Comprueba el espacio libre del dispositivo y vuelve a intentarlo. No se exportó ningún archivo.</string>
+    <string name="saved_export_long">Enlaces demasiado largos</string>
+    <string name="saved_export_review">Estas URL superan los %1$d bytes en UTF-8. Omite estos enlaces solo en este archivo o edita un enlace y vuelve a empezar. La exportación no cambia los enlaces guardados.</string>
+    <string name="saved_export_empty">Todas las URL superan los %1$d bytes en UTF-8. No hay nada que exportar. Edita un enlace y vuelve a empezar.</string>
+    <string name="saved_export_counts">Incluidos: %1$d · Omitidos: %2$d</string>
+    <string name="saved_export_edit">Editar enlace</string>
+    <string name="saved_export_unnamed">Enlace sin título</string>
+    <string name="saved_export_contents">El archivo conserva la URL, el nombre, el tema, la descripción y la fecha de cada enlace incluido.</string>
+    <plurals name="saved_export_without">
+        <item quantity="one">Exportar sin %1$d enlace</item>
+        <item quantity="other">Exportar sin %1$d enlaces</item>
+    </plurals>
 </resources>

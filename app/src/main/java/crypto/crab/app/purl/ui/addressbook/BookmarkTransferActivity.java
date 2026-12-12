@@ -25,6 +25,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.model.BookmarkTransferPreview;
+import crypto.crab.app.purl.model.UrlRecordDao;
 
 public class BookmarkTransferActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private static final int IMPORT = 391, EXPORT = 392;
@@ -40,6 +41,8 @@ public class BookmarkTransferActivity extends crypto.crab.app.purl.ui.Appearance
     private View normalContent, previewContent;
     private android.widget.FrameLayout contentSlot;
     private boolean showingPreview;
+    private View exportReview;
+    private UrlRecordDao.Candidate reviewing;
     private final Runnable observe = new Runnable() {
         @Override public void run() {
             if (isSafeContext(BookmarkTransferActivity.this)) { render(); handler.postDelayed(this, 500); }
@@ -156,6 +159,16 @@ public class BookmarkTransferActivity extends crypto.crab.app.purl.ui.Appearance
     private void render() {
         final var snapshot = coordinator.snapshot(token); if (snapshot == null) return;
         final var state = snapshot.state;
+        if (state == BookmarkTransferCoordinator.State.REVIEW_EXPORT) {
+            if (reviewing != snapshot.candidate) showExportReview(snapshot.candidate);
+            return;
+        }
+        if (reviewing != null) {
+            contentSlot.removeAllViews();
+            contentSlot.addView(normalContent);
+            reviewing = null;
+            exportReview = null;
+        }
         if (state == BookmarkTransferCoordinator.State.PREVIEW) {
             renderPreview(snapshot);
             return;
@@ -168,6 +181,100 @@ public class BookmarkTransferActivity extends crypto.crab.app.purl.ui.Appearance
             ((RecyclerView) previewContent.findViewById(R.id.transfer_rows)).setAdapter(null);
         }
         approvedScene.render(snapshot,lost,picker,exportOperation);
+    }
+
+    private void showExportReview(UrlRecordDao.Candidate candidate) {
+        reviewing = candidate;
+        exportReview = getLayoutInflater().inflate(skinLayout(this, R.layout.bookmark_transfer_preview),
+                contentSlot, false);
+        ViewCompat.setOnApplyWindowInsetsListener(exportReview, (view, insets) -> {
+            final Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
+        ((TextView) exportReview.findViewById(R.id.transfer_title_text)).setText(R.string.saved_ui_export_title);
+        exportReview.findViewById(R.id.transfer_back).setOnClickListener(v -> finish());
+        exportReview.findViewById(R.id.transfer_selected).setVisibility(View.GONE);
+        exportReview.findViewById(R.id.transfer_apply).setVisibility(View.GONE);
+        exportReview.findViewById(R.id.transfer_cancel).setOnClickListener(v -> {
+            if (reviewing == candidate) { coordinator.cancel(token); render(); }
+        });
+        final RecyclerView list = exportReview.findViewById(R.id.transfer_rows);
+        list.setLayoutManager(new LinearLayoutManager(this));
+        list.setAdapter(new OmissionAdapter(candidate));
+        contentSlot.removeAllViews();
+        contentSlot.addView(exportReview);
+    }
+
+    /** Keep the explanation and action scrollable even in landscape at large text. */
+    private final class OmissionAdapter extends RecyclerView.Adapter<OmissionAdapter.Item> {
+        private final UrlRecordDao.Candidate candidate;
+        OmissionAdapter(UrlRecordDao.Candidate candidate) { this.candidate = candidate; }
+        final class Item extends RecyclerView.ViewHolder {
+            final android.widget.LinearLayout column;
+            Item(android.widget.LinearLayout column) { super(column); this.column = column; }
+        }
+        @Override public int getItemCount() { return 1 + candidate.omissions().size(); }
+        @Override public int getItemViewType(int position) { return position == 0 ? 0 : 1; }
+        @Override public Item onCreateViewHolder(ViewGroup parent, int type) {
+            final var column = SavedUi.column(parent.getContext());
+            column.setLayoutParams(new RecyclerView.LayoutParams(-1, -2));
+            return new Item(column);
+        }
+        @Override public void onBindViewHolder(Item item, int position) {
+            final var column = item.column;
+            column.removeAllViews();
+            final var context = column.getContext();
+            if (position == 0) {
+                final int count = candidate.omissions().size();
+                final String explanation = getString(candidate.included() == 0
+                        ? R.string.saved_export_empty : R.string.saved_export_review,
+                        crypto.crab.app.purl.model.BookmarkTransferCodec.MAX_URL);
+                final var message = SavedUi.message(context, R.string.saved_export_long, explanation,
+                        R.drawable.e_saved_alert_warning, SavedUi.MessageKind.WARNING);
+                SavedUi.space(message, 12, 12);
+                column.addView(message);
+                column.addView(SavedUi.text(context, getString(R.string.saved_export_counts,
+                        candidate.included(), count), true));
+                if (candidate.included() > 0) {
+                    final var consent = SavedUi.button(context, R.id.saved_export_without,
+                            R.string.saved_ui_export, true);
+                    consent.setText(getResources().getQuantityString(R.plurals.saved_export_without, count, count));
+                    consent.setSingleLine(false);
+                    SavedUi.space(consent, 12, 4);
+                    consent.setOnClickListener(v -> {
+                        if (isSafeContext(BookmarkTransferActivity.this)
+                                && coordinator.consent(token, candidate)) render();
+                    });
+                    column.addView(consent);
+                }
+                return;
+            }
+            final var row = candidate.omissions().get(position - 1);
+            final var panel = SavedUi.column(context);
+            SavedUi.panel(panel, false);
+            SavedUi.space(panel, 12, 0);
+            final String name = row.label().isEmpty() ? getString(R.string.saved_export_unnamed) : row.label();
+            final String time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,
+                    java.text.DateFormat.SHORT, getResources().getConfiguration().getLocales().get(0))
+                    .format(new java.util.Date(row.timestamp()));
+            panel.addView(SavedUi.text(context, name, true));
+            panel.addView(SavedUi.text(context, time, false));
+            final var edit = SavedUi.button(context, R.id.saved_export_edit, R.string.saved_export_edit, false);
+            edit.setContentDescription(edit.getText() + ", " + name + ", " + time);
+            SavedUi.space(edit, 8, 0);
+            edit.setOnClickListener(v -> {
+                if (!isSafeContext(BookmarkTransferActivity.this)
+                        || !coordinator.abandonToEdit(token, candidate)) return;
+                render();
+                startActivity(new Intent(BookmarkTransferActivity.this, AddressBookDetailActivity.class)
+                        .putExtra(AddressBookDetailActivity.EDIT_EXISTING, true)
+                        .putExtra(AddressBookDetailActivity.EXPORT_INDEX, row.index())
+                        .putExtra(AddressBookDetailActivity.EXPORT_FINGERPRINT, row.fingerprint()));
+            });
+            panel.addView(edit);
+            column.addView(panel);
+        }
     }
 
     private void renderPreview(BookmarkTransferCoordinator.Snapshot snapshot) {
@@ -236,7 +343,9 @@ public class BookmarkTransferActivity extends crypto.crab.app.purl.ui.Appearance
 
     private void showExportHelp(){
         savedInfo=SavedUi.info(this,R.string.saved_ui_file,root->{
-            int[] titles={R.string.saved_ui_help_content,R.string.saved_ui_help_location,R.string.saved_ui_help_risk};int[] bodies={R.string.saved_ui_export_contents,R.string.saved_ui_export_location,R.string.saved_ui_export_risk};
+            final var current = coordinator.snapshot(token);
+            final boolean partial = current != null && current.candidate != null && !current.candidate.omissions().isEmpty();
+            int[] titles={R.string.saved_ui_help_content,R.string.saved_ui_help_location,R.string.saved_ui_help_risk};int[] bodies={partial ? R.string.saved_export_contents : R.string.saved_ui_export_contents,R.string.saved_ui_export_location,R.string.saved_ui_export_risk};
             for(int i=0;i<3;i++){View row=SavedUi.message(this,titles[i],getString(bodies[i]),i==2?R.drawable.e_saved_alert_warning:R.drawable.e_saved_export_info,i==2?SavedUi.MessageKind.WARNING:SavedUi.MessageKind.NEUTRAL);SavedUi.space(row,0,12);root.addView(row);}
             var snapshot=coordinator.snapshot(token);if(snapshot!=null&&snapshot.legacyInvalid){var legacy=SavedUi.text(this,getString(R.string.transfer_export_legacy),false);root.addView(legacy);}
         });

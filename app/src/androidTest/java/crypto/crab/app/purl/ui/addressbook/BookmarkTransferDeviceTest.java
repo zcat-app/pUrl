@@ -156,7 +156,89 @@ public class BookmarkTransferDeviceTest {
         awaitState(BookmarkTransferCoordinator.State.FAILED);assertEquals(BookmarkTransferCoordinator.Failure.PROVIDER,owner.snapshot(token).failure);assertEquals(0,ownedStages());
         assertArrayEquals(new byte[]{42},Files.readAllBytes(unrelated.toPath()));
     }
-    @Test public void exportRefusalKeepsOnlyFieldAndPositionUntilNextOperation() throws Exception {
+    private String legacyKey(int bytes) {
+        final String prefix = "https://example.invalid/";
+        return prefix + "x".repeat(bytes - prefix.length() - 2) + "é";
+    }
+
+    private void seedExportRow(String url, String name, String note) {
+        final var value = new crypto.crab.app.purl.model.UrlRecord();
+        value.url = url;
+        value.name = name;
+        value.description = note;
+        try (final var realm = Realm.getInstance(configuration)) {
+            realm.executeTransaction(database -> database.copyToRealmOrUpdate(value));
+        }
+    }
+
+    @Test public void partialConsentIsOneUseAndWritesOnlyTheReviewedSnapshot() throws Exception {
+        final String longUrl = legacyKey(16385);
+        seedExportRow(longUrl, "Garden", null);
+        seedExportRow(legacyKey(20000), "Tickets", null);
+        seedExportRow(legacyKey(16384), "Exact", "retained");
+        seedExportRow(legacyKey(2049), "Allowed", "");
+        assertTrue(owner.export(token));
+        awaitState(BookmarkTransferCoordinator.State.REVIEW_EXPORT);
+        final var first = owner.snapshot(token).candidate;
+        assertEquals(2, first.included());
+        assertEquals(2, first.omissions().size());
+        assertFalse(owner.write(token, BookmarkTransferProvider.uri("destination")));
+        owner.cancel(token);
+        awaitState(BookmarkTransferCoordinator.State.CANCELLED);
+        assertEquals(0, ownedStages());
+        assertTrue(owner.export(token));
+        awaitState(BookmarkTransferCoordinator.State.REVIEW_EXPORT);
+        final var second = owner.snapshot(token).candidate;
+        assertFalse(owner.consent(token, first));
+        assertEquals(0, call("status", null).getInt("opened"));
+        seedExportRow(legacyKey(16384), "Changed", null);
+        assertTrue(owner.consent(token, second));
+        assertFalse(owner.consent(token, second));
+        assertTrue(owner.write(token, BookmarkTransferProvider.uri("destination")));
+        awaitState(BookmarkTransferCoordinator.State.COMPLETE);
+        final var doc = BookmarkTransferCodec.read(new ByteArrayInputStream(call("output", null).getByteArray("bytes")));
+        assertEquals(2, doc.records.size());
+        assertTrue(doc.records.stream().anyMatch(row -> legacyKey(16384).equals(row.url)
+                && "Exact".equals(row.name) && "retained".equals(row.description)));
+        assertTrue(doc.records.stream().anyMatch(row -> legacyKey(2049).equals(row.url)));
+        assertEquals("Garden", UrlRecordDao.findByUrl(longUrl).name);
+        assertTrue(owner.export(token));
+        awaitState(BookmarkTransferCoordinator.State.REVIEW_EXPORT);
+        assertFalse(owner.consent(token, second));
+    }
+
+    @Test public void emptyRemainderCanOnlyCancelOrEditAndStaleIdentityFailsClosed() throws Exception {
+        final String url = legacyKey(16385);
+        seedExportRow(url, "Garden", null);
+        assertTrue(owner.export(token));
+        awaitState(BookmarkTransferCoordinator.State.REVIEW_EXPORT);
+        final var review = owner.snapshot(token).candidate;
+        final var item = review.omissions().get(0);
+        assertEquals("Garden", item.label());
+        assertEquals(url, UrlRecordDao.resolveOmission(item.index(), item.fingerprint()).url);
+        assertFalse(owner.consent(token, review));
+        seedExportRow(url, "Changed", null);
+        assertTrue(owner.abandonToEdit(token, review));
+        awaitState(BookmarkTransferCoordinator.State.CANCELLED);
+        assertNull(UrlRecordDao.resolveOmission(item.index(), item.fingerprint()));
+        assertFalse(owner.write(token, BookmarkTransferProvider.uri("destination")));
+        assertEquals(0, call("status", null).getInt("opened"));
+        assertEquals(0, ownedStages());
+    }
+
+    @Test public void oversizedUrlDoesNotConcealAnotherFieldFailure() throws Exception {
+        seedExportRow(legacyKey(16385), "Garden", "x".repeat(65537));
+        seedExportRow(legacyKey(2049), "Allowed", null);
+        assertTrue(owner.export(token));
+        awaitState(BookmarkTransferCoordinator.State.FAILED);
+        final var failed = owner.snapshot(token);
+        assertEquals(BookmarkTransferCodec.Field.DESCRIPTION, failed.exportIssue.field());
+        assertEquals("Garden", failed.exportIssue.label());
+        assertNull(failed.candidate);
+        assertEquals(0, call("status", null).getInt("opened"));
+    }
+
+    @Test public void exportRefusalKeepsBoundedLabelUntilNextOperation() throws Exception {
         final var legacy = new crypto.crab.app.purl.model.UrlRecord();
         legacy.url = "https://example.invalid/z";
         legacy.name = "legacy";
@@ -173,6 +255,7 @@ public class BookmarkTransferDeviceTest {
         assertEquals(BookmarkTransferCodec.ExportReason.FIELD_BYTES, failed.exportIssue.reason());
         assertEquals(BookmarkTransferCodec.Field.DESCRIPTION, failed.exportIssue.field());
         assertEquals(2, failed.exportIssue.ordinal());
+        assertEquals("legacy", failed.exportIssue.label());
         assertFalse(failed.stageFailed);
         assertFalse(owner.write(token, BookmarkTransferProvider.uri("destination")));
         assertEquals(0, call("status", null).getInt("opened"));

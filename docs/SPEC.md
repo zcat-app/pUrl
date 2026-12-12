@@ -1291,11 +1291,17 @@ network requests, opens no bookmarked destinations, and adds no synchronization
 service for these actions. A selected document provider remains outside pURL's
 network control; this is not an all-process offline guarantee.
 
-Export produces version-1 `purl-address-book` UTF-8 JSON containing every saved
+By default, export produces version-1 `purl-address-book` UTF-8 JSON containing every saved
 record's exact URL, name, optional topic and description, and signed 64-bit
 millisecond timestamp. It preserves Unicode, null versus empty optional values,
 URL identity and timestamps without cleaning, normalization or silent truncation.
-An unsupported or oversized full export fails before destination writing.
+If any saved URLs exceed 16,384 UTF-8 bytes, identify those links and show
+included and omitted counts before destination selection. Allow cancellation
+without writing, or abandon export to edit an individually rechecked link.
+Only explicit consent for this snapshot may omit those whole records, and only
+when at least one record remains. Preserve originals, never remember consent,
+and report included and omitted counts on success. Other unsupported or
+oversized exports still fail before destination writing.
 Legacy-invalid URL/name values may be exported unchanged with an explanation
 that they cannot be admitted as new bookmarks. The export is readable JSON.
 

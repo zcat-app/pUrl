@@ -26,7 +26,7 @@ import crypto.crab.app.purl.model.UrlRecordDao;
 
 /** Application-owned operation; contains no UI references, managed Realm or queued provider jobs. */
 final class BookmarkTransferCoordinator {
-    enum State { IDLE, PICK_IMPORT, READING, PREVIEW, EXPORTING, PICK_EXPORT, WRITING, APPLY_PENDING, APPLYING, COMPLETE, FAILED, CANCELLED }
+    enum State { IDLE, PICK_IMPORT, READING, PREVIEW, EXPORTING, REVIEW_EXPORT, PICK_EXPORT, WRITING, APPLY_PENDING, APPLYING, COMPLETE, FAILED, CANCELLED }
     enum Failure { NONE, FORMAT, STORAGE, PROVIDER, BUSY }
     private static final String PREFIX = "purl-bookmarks-";
     private static BookmarkTransferCoordinator instance;
@@ -35,14 +35,15 @@ final class BookmarkTransferCoordinator {
         return instance;
     }
 
-    // Keep only structural metadata. A Throwable can carry suppressed provider or file details.
+    // Keep only structural metadata and a bounded display label. A Throwable can carry suppressed provider or file details.
     record ExportIssue(BookmarkTransferCodec.ExportReason reason, BookmarkTransferCodec.Field field,
-                       int ordinal) { }
+                       int ordinal, String label) { }
 
     static final class Session {
         final String token = UUID.randomUUID().toString();
         State state = State.IDLE;
         Failure failure = Failure.NONE;
+        UrlRecordDao.Candidate candidate;
         ExportIssue exportIssue;
         boolean stageFailed;
         volatile boolean cancelled;
@@ -57,6 +58,7 @@ final class BookmarkTransferCoordinator {
     static final class Snapshot {
         final State state;
         final Failure failure;
+        final UrlRecordDao.Candidate candidate;
         final ExportIssue exportIssue;
         final boolean stageFailed;
         final BookmarkTransferPreview preview;
@@ -65,6 +67,7 @@ final class BookmarkTransferCoordinator {
         final int added;
         Snapshot(Session session, boolean busy) {
             this.busy = busy;
+            candidate = session.candidate;
             exportIssue = session.exportIssue;
             stageFailed = session.stageFailed;
             state = session.state; failure = session.failure; preview = session.preview;
@@ -102,21 +105,45 @@ final class BookmarkTransferCoordinator {
         if (!ready(token)) return false;
         final var session = current; clear(session); session.state = State.EXPORTING;
         return submit(session, () -> {
+            final String[] label = {""};
             try {
                 cleanupOld(session); check(session); session.stage = stage();
+                final UrlRecordDao.Candidate candidate;
                 try (final var output = new FileOutputStream(session.stage);
                      final var writer = BookmarkTransferCodec.writer(output)) {
-                    session.legacyInvalid = UrlRecordDao.exportAll(writer);
+                    candidate = UrlRecordDao.stageExport(writer, value -> label[0] = value);
                 }
-                check(session); publish(session, State.PICK_EXPORT, Failure.NONE);
+                synchronized (this) {
+                    check(session);
+                    session.candidate = candidate;
+                    session.legacyInvalid = candidate.legacyInvalid();
+                    session.state = candidate.omissions().isEmpty() ? State.PICK_EXPORT : State.REVIEW_EXPORT;
+                }
             } catch (AddressBookException failure) { fail(session, Failure.STORAGE); }
             catch (BookmarkTransferCodec.ExportFailure failure) {
-                failExport(session, new ExportIssue(failure.reason, failure.field, failure.ordinal));
+                failExport(session, new ExportIssue(failure.reason, failure.field, failure.ordinal, label[0]));
             } catch (IOException | java.nio.file.DirectoryIteratorException | SecurityException failure) {
                 failExport(session, null);
             }
         });
     }
+    synchronized boolean consent(String token, UrlRecordDao.Candidate candidate) {
+        if (!reviewing(token, candidate) || candidate.included() == 0) return false;
+        current.state = State.PICK_EXPORT;
+        return true;
+    }
+
+    synchronized boolean abandonToEdit(String token, UrlRecordDao.Candidate candidate) {
+        if (!reviewing(token, candidate)) return false;
+        cancel(token);
+        return true;
+    }
+
+    private boolean reviewing(String token, UrlRecordDao.Candidate candidate) {
+        return exists(token) && current.state == State.REVIEW_EXPORT && candidate != null
+                && current.candidate == candidate && !current.cancelled;
+    }
+
     synchronized boolean read(String token, Uri source) {
         if (!exists(token) || current.state != State.PICK_IMPORT || source == null) return false;
         final var session = current; session.state = State.READING;
@@ -207,6 +234,7 @@ final class BookmarkTransferCoordinator {
     synchronized void cancel(String token) {
         if (!exists(token) || current.state == State.APPLYING) return;
         final var session = current; session.cancelled = true; session.state = State.CANCELLED;
+        session.candidate = null;
         session.document = null; session.preview = null; session.selected = null;
         if (worker != null && workerSession == session) worker.interrupt();
         if (!busy && session.stage != null) submit(session, () -> deleteStage(session));
@@ -221,7 +249,7 @@ final class BookmarkTransferCoordinator {
         session.cancelled = false; session.failure = Failure.NONE; session.document = null;
         session.preview = null; session.selected = null; session.legacyInvalid = false;
         session.refreshed = false; session.added = 0;
-        session.exportIssue = null; session.stageFailed = false;
+        session.candidate = null; session.exportIssue = null; session.stageFailed = false;
     }
     private synchronized boolean submit(Session session, Runnable task) {
         if (busy) { session.failure = Failure.BUSY; session.state = State.FAILED; return false; }

@@ -995,7 +995,10 @@ production Start/Visit and earlier intermittent data stress failures remain open
   transaction admission; an already admitted explicit import may finish afterwards.
   `BookmarkTransferCodec` strictly streams JSON v1 and `BookmarkTransferPreview`
   classifies every row. DAO export traverses unfiltered native-sorted managed results
-  inside one worker read version; occupancy analysis retains equality/conflict markers
+  inside one worker read version. Oversized URLs alone can enter a review state.
+  The coordinator gates the exact closed stage on one-time approval. Editing cancels
+  the stage and resolves a bounded fingerprint against the current saved row.
+  Import occupancy analysis retains equality/conflict markers
   for incoming identities rather than copying the book. Create-only batch import
   validates and checks every selected identity before inserting within one transaction.
   Schema remains 1 and manual edit timestamp behavior is unchanged. See

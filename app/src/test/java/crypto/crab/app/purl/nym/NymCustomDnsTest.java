@@ -104,6 +104,26 @@ public class NymCustomDnsTest {
         assertFalse(manual.toString().contains(IP));
     }
 
+    @Test public void invalidInactiveEntryIsNeverSelectableAndInvalidActiveEntryNeverFallsBack() throws Exception {
+        var file = folder.getRoot().toPath().resolve("choice");
+        var store = new NymDnsPreferences(file, () -> "west", POLICY);
+        var preset = store.read();
+        for (boolean active : new boolean[]{true, false}) {
+            try (var output = new java.io.DataOutputStream(Files.newOutputStream(file))) {
+                output.writeByte(active ? 2 : 3);
+                if (!active) output.writeUTF(preset.provider().name());
+                output.writeUTF(URL);
+                output.writeUTF("127.0.0.1");
+                output.writeByte(1);
+                output.writeUTF("west");
+            }
+            var saved = store.read();
+            assertNull(saved.savedCustom());
+            if (active) assertNull(saved.confirm(POLICY));
+            else assertEquals(preset, saved);
+        }
+    }
+
     @Test public void failedSaveAndLaterDefaultChangeCannotAlterOriginalGeneration() throws Exception {
         var file = folder.getRoot().toPath().resolve("choice");
         var store = new NymDnsPreferences(file, () -> "west", POLICY);
@@ -115,7 +135,25 @@ public class NymCustomDnsTest {
         assertEquals(Result.FAILED, store.save(CHOICE, original));
         assertEquals(CHOICE, store.read());
         assertEquals(Result.SAVED, store.save(CHOICE, original));
-        assertEquals(original, store.read());
+        var restored = new NymDnsPreferences(file, () -> null, POLICY).read();
+        assertSame(original.provider(), restored.provider());
+        assertEquals(original.requester(), restored.requester());
+        assertNull(restored.custom());
+        assertEquals(CUSTOM, restored.savedCustom());
+        assertNull(restored.confirm(POLICY).custom());
+        assertFalse(restored.toString().contains("private-path"));
+        assertFalse(restored.toString().contains(IP));
+        assertEquals(Result.CHANGED, store.save(original, CHOICE));
+        var secondPreset = new Choice(Resolver.CLOUDFLARE_STANDARD.provider, "east");
+        assertEquals(Result.SAVED, store.save(restored, secondPreset));
+        var saved = store.read();
+        assertEquals(CUSTOM, saved.savedCustom());
+        assertSame(EAST, saved.confirm(POLICY).profile());
+        assertNull(saved.confirm(POLICY).custom());
+        var explicit = new Choice(null, saved.requester(), saved.savedCustom());
+        assertEquals(Result.SAVED, store.save(saved, explicit));
+        assertEquals(explicit, store.read());
+        assertEquals(CUSTOM, store.read().confirm(POLICY).custom());
         assertEquals(URL, active.confirmation().endpoint().toString());
         assertArrayEquals(CUSTOM.bootstrap(), active.confirmation().bootstrap());
     }

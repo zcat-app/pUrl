@@ -25,12 +25,17 @@ final class NymDnsPreferences {
     private static final Choice INVALID = new Choice(null, "");
 
     /** Null requester denotes Automatic. A missing provider and custom endpoint means invalid. */
-    record Choice(Provider provider, String requester, NymCustomDns custom) {
+    record Choice(Provider provider, String requester, NymCustomDns custom, NymCustomDns retained) {
         Choice(Provider provider, String requester) { this(provider, requester, null); }
+        Choice(Provider provider, String requester, NymCustomDns custom) { this(provider, requester, custom, null); }
 
         Choice {
-            if (provider != null && custom != null) throw new IllegalArgumentException("Ambiguous DNS choice");
+            if (provider == null ? retained != null : custom != null)
+                throw new IllegalArgumentException("Ambiguous DNS choice");
         }
+
+        /** For editing or explicit reselection only. No exit, confirmation or route is retained here. */
+        NymCustomDns savedCustom() { return custom == null ? retained : custom; }
 
         boolean available(NymRequesterPolicy policy) {
             if (custom != null) return policy.customExits().stream()
@@ -93,16 +98,18 @@ final class NymDnsPreferences {
     Choice read() {
         try (var input = new DataInputStream(Files.newInputStream(file))) {
             int version = input.readUnsignedByte();
-            if (version != 1 && version != 2) return INVALID;
-            var provider = version == 1 ? Provider.valueOf(input.readUTF()) : null;
-            var custom = version == 2 ? NymCustomDns.parse(input.readUTF(), input.readUTF()) : null;
-            if (version == 2 && custom == null) return INVALID;
+            // 1 = preset only, 2 = active custom, 3 = preset plus inactive custom.
+            if (version < 1 || version > 3) return INVALID;
+            var provider = version == 2 ? null : Provider.valueOf(input.readUTF());
+            var entry = version == 1 ? null : NymCustomDns.parse(input.readUTF(), input.readUTF());
+            if (version == 2 && entry == null) return INVALID;
             var exit = switch (input.readUnsignedByte()) {
                 case 0 -> (String) null;
                 case 1 -> input.readUTF();
                 default -> throw new IOException("Invalid exit mode");
             };
-            return input.read() == -1 ? new Choice(provider, exit, custom) : INVALID;
+            if (input.read() != -1) return INVALID;
+            return version == 2 ? new Choice(null, exit, entry) : new Choice(provider, exit, null, entry);
         } catch (NoSuchFileException absent) {
             try {
                 return new Choice(NymRequesterPolicy.DEFAULT_RESOLVER.provider, legacyExit.get());
@@ -123,13 +130,13 @@ final class NymDnsPreferences {
             try {
                 try (var stream = new FileOutputStream(pending.toFile());
                      var output = new DataOutputStream(stream)) {
-                    if (candidate.custom() == null) {
-                        output.writeByte(1);
-                        output.writeUTF(candidate.provider().name());
-                    } else {
-                        output.writeByte(2);
-                        output.writeUTF(candidate.custom().endpoint().toString());
-                        output.writeUTF(candidate.custom().numeric());
+                    // A preset Save carries forward only the last committed entry, never an edited draft.
+                    var entry = candidate.custom() == null ? expected.savedCustom() : candidate.custom();
+                    output.writeByte(candidate.custom() != null ? 2 : entry == null ? 1 : 3);
+                    if (candidate.provider() != null) output.writeUTF(candidate.provider().name());
+                    if (entry != null) {
+                        output.writeUTF(entry.endpoint().toString());
+                        output.writeUTF(entry.numeric());
                     }
                     output.writeByte(candidate.requester() == null ? 0 : 1);
                     if (candidate.requester() != null) output.writeUTF(candidate.requester());

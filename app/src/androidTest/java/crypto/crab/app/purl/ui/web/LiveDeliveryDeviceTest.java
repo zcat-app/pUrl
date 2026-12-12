@@ -58,7 +58,18 @@ public final class LiveDeliveryDeviceTest {
         if(view.getId()==id)return view;
         if(view instanceof ViewGroup group)for(int i=0;i<group.getChildCount();i++){final var found=find(group.getChildAt(i),id);if(found!=null)return found;}return null;
     }
+    private LiveFrameProbe probe;
+    private void beginProbe(ActivityScenario<PrivateLibraryActivity> screen,boolean cancelling){
+        if(!"1".equals(InstrumentationRegistry.getArguments().getString("purlLiveFrameProbe")))return;
+        BoundedActivityAction.onActivity(screen,a->probe=new LiveFrameProbe(a,session(a),cancelling));
+    }
+    private void finishProbe(){
+        if(probe!=null){probe.finish();probe=null;}
+    }
     private static void tap(ActivityScenario<PrivateLibraryActivity> screen,int id)throws Exception {
+        tap(screen,id,null);
+    }
+    private static void tap(ActivityScenario<PrivateLibraryActivity> screen,int id,LiveFrameProbe timing)throws Exception {
         final boolean received=read(screen,s->s.state==PrivateLibrarySession.State.OPAQUE && !s.localFile());
         final int container=id==R.id.live_send && !received && read(screen,s->s.state==PrivateLibrarySession.State.OPAQUE)?R.id.live_save:id;
         BoundedActivityAction.onActivity(screen,a->{
@@ -71,7 +82,16 @@ public final class LiveDeliveryDeviceTest {
             final View scope=received?a.findViewById(android.R.id.content):LibraryControlViews.scope(a,container);
             final var v=find(scope,id);
             if(v!=null){v.requestRectangleOnScreen(new android.graphics.Rect(0,0,v.getWidth(),v.getHeight()),true);found.set(v.isShown());}});return found.get();},10000,"Live control reachable: "+id+"; "+read(screen,s->s.state+" / "+s.notice));
-        onView(withId(id)).perform(click());
+        if(timing==null)onView(withId(id)).perform(click());
+        else onView(withId(id)).perform(new androidx.test.espresso.ViewAction(){
+            final androidx.test.espresso.ViewAction action=click();
+            @Override public org.hamcrest.Matcher<View> getConstraints(){return action.getConstraints();}
+            @Override public String getDescription(){return action.getDescription();}
+            @Override public void perform(androidx.test.espresso.UiController controller,View view){
+                timing.beforeCancelClick();
+                action.perform(controller,view);
+            }
+        });
     }
     private static void state(ActivityScenario<PrivateLibraryActivity> screen,PrivateLibrarySession.State value)throws Exception {
         final long wait=read(screen,s->s.item!=null && s.item.length()>16L*1024*1024)?600000:120000;
@@ -143,6 +163,7 @@ public final class LiveDeliveryDeviceTest {
         route(screen,tor); // Prepare the route before starting the synthetic sender's finite lifetime.
         final String nonce=peer("send",kind,size,"");final String code=response(nonce,"code").getString("code");
         BoundedActivityAction.onActivity(screen,a->{final var input=(EditText)find(a.findViewById(R.id.library_rows),R.id.live_code);assertNotNull(input);assertFalse(input.isSaveEnabled());input.setText(code);});
+        if(!tor && !general && kind.equals("opaque") && size==16*1024*1024)beginProbe(screen,false);
         start(screen);
         await(()->read(screen,s->!s.liveOffer.isEmpty() || !s.liveRunning),90000,"Offer or explicit failure");
         assertFalse("Original inert offer is visible",read(screen,s->s.liveOffer.isEmpty()));
@@ -163,6 +184,7 @@ public final class LiveDeliveryDeviceTest {
         assertEquals(read(screen,s->s.notice.toString()),expected,read(screen,s->s.state));
         if(expected==PrivateLibrarySession.State.OPAQUE)assertOpaqueOrigin(screen,false);
         final var host=response(nonce,"done");assertTrue(host.optString("error"),host.getBoolean("ack"));assertPeerRetired(host);
+        finishProbe();
         if(general)assertEquals(host.has("independent_peer")?"synthetic.bin":"unverified-file.bin",read(screen,s->s.liveFileName));
         assertEquals(host.getLong("length"),(long)read(screen,s->s.item.length()));
         assertEquals(host.getString("sha256"),crypto.crab.app.purl.DeviceTestDigest.hex(read(screen,s->s.item.digest())));
@@ -559,11 +581,12 @@ public final class LiveDeliveryDeviceTest {
     @Test public void declineCancelExpiryAndMalformedNeverPublish()throws Exception {
         try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
             final String early=peer("send-cancel","opaque",32769,"");final String earlyCode=response(early,"code").getString("code");
-            tap(screen,R.id.live_receive);BoundedActivityAction.onActivity(screen,a->((EditText)find(a.findViewById(R.id.library_rows),R.id.live_code)).setText(earlyCode));route(screen,false);start(screen);tap(screen,R.id.library_cancel);
+            tap(screen,R.id.live_receive);BoundedActivityAction.onActivity(screen,a->((EditText)find(a.findViewById(R.id.library_rows),R.id.live_code)).setText(earlyCode));route(screen,false);start(screen);
+            beginProbe(screen,true);tap(screen,R.id.library_cancel,probe);
             assertTrue("Actual Cancel tap fences the original live operation",read(screen,s->s.liveCancel));
             await(()->read(screen,s->!s.liveRunning && !s.busy),60000,"Original early cancellation drains");
             assertEquals(PrivateLibrarySession.State.LIVE,read(screen,s->s.state));assertEquals(PrivateLibrarySession.LiveEnd.CANCELLED,read(screen,s->s.liveEnd));
-            assertNull(read(screen,s->s.item));assertFalse(response(early,"done").optBoolean("ack"));tap(screen,R.id.live_back);state(screen,PrivateLibrarySession.State.LIBRARY);
+            assertNull(read(screen,s->s.item));assertFalse(response(early,"done").optBoolean("ack"));finishProbe();tap(screen,R.id.live_back);state(screen,PrivateLibrarySession.State.LIBRARY);
             for(int decision=0;decision<5;decision++) {
                 final String nonce=peer(decision==1?"send-cancel":decision==2 || decision==4?"send-expire":"send",decision==3?"malformed":"opaque",32769,"");final String allocated=response(nonce,"code").getString("code");
                 final String code=decision==4?allocated.substring(0,allocated.lastIndexOf('-')+1)+(allocated.endsWith("aardvark")?"absurd":"aardvark"):allocated;
@@ -1025,6 +1048,9 @@ public final class LiveDeliveryDeviceTest {
     }
     @After public void cleanup()throws Exception {
         try{await(()->{final var f=PrivateLibrarySession.class.getDeclaredField("active");f.setAccessible(true);return f.get(null)==null;},30000,"Original library owner retired");}
-        finally{for(final var file:ownedControls)if(file.exists())assertTrue("Owned ephemeral peer control removed",file.delete());}
+        finally{
+            try{for(final var file:ownedControls)if(file.exists())assertTrue("Owned ephemeral peer control removed",file.delete());}
+            finally{finishProbe();}
+        }
     }
 }

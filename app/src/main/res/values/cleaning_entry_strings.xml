@@ -38,4 +38,9 @@
   <string name="clean_link_position">Link %1$d of %2$d. %3$s</string>
   <string name="clean_no_defaults">No keys were selected by default for %1$s.</string>
   <string name="clean_defaults_help">Site rules choose the initial parameters. You can change each choice, even to remove them all.</string>
+  <string name="clean_pick_one">Select the link to clean it.</string>
+  <string name="clean_pick_many">Select a link to clean. It won’t open.</string>
+  <string name="clean_shared_address">Link</string>
+  <string name="clean_pick_one_zorro">Tap the link. I’ll clean it without opening it.</string>
+  <string name="clean_pick_many_zorro">Pick a link. I’ll clean it without opening it.</string>
 </resources>

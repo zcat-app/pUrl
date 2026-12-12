@@ -1,10 +1,36 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:clipToPadding="false" android:background="@drawable/b_bg_sheet" android:paddingStart="24dp" android:paddingEnd="24dp" android:paddingBottom="16dp">
-  <View android:layout_width="32dp" android:layout_height="4dp" android:layout_gravity="center_horizontal" android:layout_marginTop="12dp" android:layout_marginBottom="12dp" android:background="@drawable/b_bg_handle" android:importantForAccessibility="no" />
-  <TextView style="@style/B.Text.TitleSmall" android:layout_width="match_parent" android:layout_height="wrap_content"
-      android:accessibilityHeading="true" android:text="@string/clean_choose_link" android:layout_marginBottom="8dp" />
-  <androidx.recyclerview.widget.RecyclerView android:id="@+id/clean_shared_list"
-      android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scrollbars="vertical" />
-  <com.google.android.material.button.MaterialButton android:id="@+id/clean_choice_cancel" style="@style/B.Btn.Filled"
-      android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
-      android:layout_marginTop="12dp" android:text="@android:string/cancel" />
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/b_bg" android:orientation="vertical">
+
+    <TextView android:id="@+id/clean_choice_title"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingHorizontal="17dp" android:paddingTop="17dp" android:paddingBottom="9dp"
+        android:background="@color/b_bg"
+        android:text="@string/clean_choose_link" android:accessibilityHeading="true"
+        android:textColor="@color/b_on_bg" android:textSize="25sp"
+        android:fontFamily="sans-serif" android:textStyle="bold" />
+
+    <crypto.crab.app.purl.ui.ColumnLayout android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1">
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/clean_shared_list"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:layout_gravity="center_horizontal" app:layout_columnMaxWidth="@dimen/b_column_max"
+            android:paddingHorizontal="16dp" android:paddingTop="4dp" android:paddingBottom="20dp"
+            android:clipToPadding="false" android:scrollbars="vertical" android:fadeScrollbars="false" />
+    </crypto.crab.app.purl.ui.ColumnLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="1dp"
+        android:importantForAccessibility="no" android:background="@color/b_outline_variant" />
+    <crypto.crab.app.purl.ui.ColumnLayout android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:paddingHorizontal="17dp"
+        android:paddingTop="12dp" android:paddingBottom="16dp">
+        <com.google.android.material.button.MaterialButton android:id="@+id/clean_choice_cancel"
+            style="@style/B.Btn.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal" app:layout_columnMaxWidth="@dimen/b_column_max"
+            android:minHeight="50dp" android:text="@android:string/cancel" android:textSize="16sp"
+            android:textStyle="bold" android:textColor="@color/b_primary"
+            app:strokeWidth="1dp" app:strokeColor="@color/b_primary"
+            app:cornerRadius="40dp" />
+    </crypto.crab.app.purl.ui.ColumnLayout>
 </LinearLayout>

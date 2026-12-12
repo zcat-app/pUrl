@@ -38,4 +38,9 @@
   <string name="clean_link_position">Enlace %1$d de %2$d. %3$s</string>
   <string name="clean_no_defaults">No se seleccionó ninguna clave de forma predeterminada para %1$s.</string>
   <string name="clean_defaults_help">Las reglas del sitio eligen los parámetros iniciales. Puedes cambiar cada selección o quitarlos todos.</string>
+  <string name="clean_pick_one">Selecciona el enlace para limpiarlo.</string>
+  <string name="clean_pick_many">Selecciona un enlace para limpiarlo. No se abrirá.</string>
+  <string name="clean_shared_address">Enlace</string>
+  <string name="clean_pick_one_zorro">Toca el enlace. Lo limpiaré sin abrirlo.</string>
+  <string name="clean_pick_many_zorro">Elige un enlace. Lo limpiaré sin abrirlo.</string>
 </resources>

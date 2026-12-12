@@ -38,4 +38,9 @@
   <string name="clean_link_position">Odkaz %1$d z %2$d. %3$s</string>
   <string name="clean_no_defaults">Pro %1$s nebyl ve výchozím nastavení vybrán žádný klíč.</string>
   <string name="clean_defaults_help">Pravidla webu předvyberou parametry. Každou volbu můžete změnit nebo odstranit všechny parametry.</string>
+  <string name="clean_pick_one">Vyberte odkaz k vyčištění.</string>
+  <string name="clean_pick_many">Vyberte odkaz k vyčištění. Neotevře se.</string>
+  <string name="clean_shared_address">Odkaz</string>
+  <string name="clean_pick_one_zorro">Klepněte na odkaz. Vyčistím ho, aniž bych ho otevřel.</string>
+  <string name="clean_pick_many_zorro">Vyberte odkaz. Vyčistím ho, aniž bych ho otevřel.</string>
 </resources>

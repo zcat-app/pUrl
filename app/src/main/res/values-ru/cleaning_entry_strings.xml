@@ -38,4 +38,9 @@
   <string name="clean_link_position">Ссылка %1$d из %2$d. %3$s</string>
   <string name="clean_no_defaults">Для %1$s по умолчанию не выбрано ни одного ключа.</string>
   <string name="clean_defaults_help">Правила сайта задают начальный выбор параметров. Можно изменить любой выбор или убрать все параметры.</string>
+  <string name="clean_pick_one">Выберите ссылку, чтобы очистить её.</string>
+  <string name="clean_pick_many">Выберите ссылку для очистки. Она не откроется.</string>
+  <string name="clean_shared_address">Ссылка</string>
+  <string name="clean_pick_one_zorro">Нажмите на ссылку. Я очищу её, не открывая.</string>
+  <string name="clean_pick_many_zorro">Выберите ссылку. Я очищу её, не открывая.</string>
 </resources>

@@ -66,11 +66,17 @@ public class NymCustomDnsTest {
         assertNull(NymCustomDns.parse("https://DNS.QUAD9.NET./dns-query", IP));
         assertNull(NymCustomDns.parse("https://one.one.one.one/dns-query", IP));
         var production = NymRequesterPolicy.PRODUCTION;
-        assertEquals(1, production.customExits().size());
+        assertEquals(2, production.customExits().size());
         assertEquals("Sofia", production.customExits().get(0).location().city());
         var lille = production.configuredProfiles(Resolver.QUAD9_SECURE).stream()
                 .filter(p -> p.location().city().equals("Lille")).findFirst().orElseThrow();
-        assertNull(new Choice(null, lille.requester(), CUSTOM).confirm(production));
+        var choice = new Choice(null, lille.requester(), CUSTOM);
+        var shown = choice.confirm(production);
+        assertTrue(choice.matchesConfirmation(production, shown));
+        assertEquals(lille.requester(), shown.profile().requester());
+        assertNotEquals(Resolver.QUAD9_SECURE, shown.profile().resolver());
+        assertEquals(shown, production.forWorker(shown.profile().evidenceId(), "custom", URL, IP, () -> 1, 200).confirmation());
+        assertNull(Choice.defaults(lille.requester()).confirm(production));
         assertNull(production.forWorker(lille.evidenceId(), "custom", URL, IP, () -> 1, 200));
     }
 

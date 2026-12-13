@@ -147,9 +147,18 @@ final class NymRequesterPolicy {
     static final Resolver DEFAULT_RESOLVER = Resolver.QUAD9_SECURE;
     private static final String LILLE_QUAD9_EVIDENCE = "p063-quad9-directory-start-second";
     private static final String LILLE_REQUESTER = "9jBcGHTpiFUX6Bw2BU5nRbKTyQgF7CSvYfsUESCjZ7sF.G97EE51LqYN3NQ4omWVBcxmJwBdxMYkvN4gRDNECRv57@8JwwKuuTKixx2pGah96PiinJZHd3EvHvgG84nF8Mpusr";
+    private static final String SOFIA_REQUESTER = "7jfmoMEfp5Knd3YLSg8JE4SdGvhaqHvas3LLmgxvv65u.9yAjzjYsBNGTkYEh9dULdj1RgqaLBFV2fgMZRrcaHvK7@Du9HzfWBLBYA4KsKTEGVPqjRMeLRAfd4jygSV3QDhu1X";
+    private static final Location SOFIA = new Location("BG", "Sofia-Capital", "Sofia");
+    private static final Location LILLE = new Location("FR", "Hauts-de-France", "Lille");
+
+    // Exact pairs in scripts/dns-qualification.md. Keep the refused identity for saved choices.
     static final NymRequesterPolicy PRODUCTION = new NymRequesterPolicy(List.of(
-            new Profile("p063-quad9-directory-start", "7jfmoMEfp5Knd3YLSg8JE4SdGvhaqHvas3LLmgxvv65u.9yAjzjYsBNGTkYEh9dULdj1RgqaLBFV2fgMZRrcaHvK7@Du9HzfWBLBYA4KsKTEGVPqjRMeLRAfd4jygSV3QDhu1X", DEFAULT_RESOLVER, new Location("BG", "Sofia-Capital", "Sofia")),
-            new Profile(LILLE_QUAD9_EVIDENCE, LILLE_REQUESTER, DEFAULT_RESOLVER, new Location("FR", "Hauts-de-France", "Lille"))));
+            new Profile("p063-quad9-directory-start", SOFIA_REQUESTER, DEFAULT_RESOLVER, SOFIA),
+            new Profile(LILLE_QUAD9_EVIDENCE, LILLE_REQUESTER, DEFAULT_RESOLVER, LILLE),
+            new Profile("dns07-cloudflare-sofia", SOFIA_REQUESTER, Resolver.CLOUDFLARE_STANDARD, SOFIA),
+            new Profile("dns07-cloudflare-lille", LILLE_REQUESTER, Resolver.CLOUDFLARE_STANDARD, LILLE),
+            new Profile("dns07-google-sofia", SOFIA_REQUESTER, Resolver.GOOGLE_PUBLIC, SOFIA),
+            new Profile("dns07-google-lille", LILLE_REQUESTER, Resolver.GOOGLE_PUBLIC, LILLE)));
 
     private final Map<Resolver, Map<String, Profile>> byResolver;
     private final Map<String, Profile> byEvidenceId;

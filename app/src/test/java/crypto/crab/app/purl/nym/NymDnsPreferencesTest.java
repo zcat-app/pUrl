@@ -41,7 +41,7 @@ public class NymDnsPreferencesTest {
         var selected = new Choice(QUAD9_SECURE, "west");
         assertEquals(SAVED, store.saveProvider(original, selected));
         assertEquals(selected.withExit("unavailable"), store.read());
-        assertFalse(store.read().directAvailable());
+        assertTrue(store.read().directAvailable());
         assertFalse(store.read().available(policy));
         assertEquals(SAVED, store.saveProvider(store.read(), automatic));
         assertEquals(original, store.read());
@@ -61,15 +61,22 @@ public class NymDnsPreferencesTest {
         assertNull(store.read().custom());
     }
 
-    @Test public void documentedPresetsDoNotAuthorizeUnprovedPublicPairs() {
+    @Test public void directPresetsNeedNoNymPairAndDoNotRepairUnknownExits() {
         assertEquals("https://dns.google/dns-query", GOOGLE_PUBLIC.endpoint.toString());
         var bytes = GOOGLE_PUBLIC.bootstrap();
         bytes[0] = 127;
         assertArrayEquals(new byte[]{8, 8, 8, 8}, GOOGLE_PUBLIC.bootstrap());
         assertEquals("https://cloudflare-dns.com/dns-query", CLOUDFLARE_STANDARD.endpoint.toString());
         assertArrayEquals(new byte[]{1, 1, 1, 1}, CLOUDFLARE_STANDARD.bootstrap());
-        for (var provider : List.of(GOOGLE_PUBLIC, CLOUDFLARE_STANDARD)) {
-            assertNull(new Choice(provider, null).chooseForStart(NymRequesterPolicy.PRODUCTION));
+        var none = new NymRequesterPolicy(List.of());
+        var store = new WebDnsPreferences(file(), () -> "unknown", none);
+        for (var provider : List.of(QUAD9_SECURE, GOOGLE_PUBLIC, CLOUDFLARE_STANDARD)) {
+            var choice = new Choice(provider, "unknown");
+            assertTrue(choice.directAvailable());
+            assertEquals(SAVED, store.saveProvider(store.read(), choice));
+            assertEquals(choice, store.read());
+            assertNull(choice.confirm(NymRequesterPolicy.PRODUCTION));
+            assertEquals(UNAVAILABLE, store.save(choice, choice));
         }
     }
 
@@ -78,7 +85,9 @@ public class NymDnsPreferencesTest {
         var exits = production.configuredProfiles(Resolver.QUAD9_SECURE);
         assertEquals(2, exits.size());
         for (var mode : List.of(Resolver.CLOUDFLARE_STANDARD, Resolver.GOOGLE_PUBLIC)) {
-            assertTrue(production.configuredProfiles(mode).isEmpty());
+            assertEquals(2, production.eligibleProfiles(mode).size());
+            var automaticChoice = new Choice(mode.provider, null);
+            assertTrue(automaticChoice.matchesConfirmation(production, automaticChoice.confirm(production)));
             for (var exit : exits) {
                 var fixture = new Profile("offline-only", exit.requester(), mode);
                 var isolated = new NymRequesterPolicy(List.of(fixture));
@@ -86,13 +95,42 @@ public class NymDnsPreferencesTest {
                 assertSame(fixture, choice.chooseForStart(isolated));
                 assertSame(fixture, new Choice(mode.provider, null).chooseForStart(isolated));
                 assertSame(fixture, isolated.forStart(fixture.evidenceId(), () -> 1, 100).profile());
-                assertNull(choice.chooseForStart(production));
+                var shown = choice.confirm(production);
+                var actual = shown.profile();
+                assertEquals(mode, actual.resolver());
+                assertEquals(exit.requester(), actual.requester());
+                assertEquals(exit.location(), actual.location());
+                assertTrue(choice.matchesConfirmation(production, shown));
+                assertFalse(Choice.defaults(exit.requester()).matchesConfirmation(production, shown));
+                assertSame(actual, production.forStart(actual.evidenceId(), () -> 1, 100).profile());
+                assertNull(production.forStart(fixture.evidenceId(), () -> 1, 100));
                 assertNull(production.authorize(fixture, () -> 1));
                 for (var other : exits) {
                     if (other != exit) assertNull(isolated.select(mode, other.requester()));
                 }
             }
         }
+    }
+
+    @Test public void changingProviderPreservesLilleAndRequiresExplicitCorrectionForQuad9() {
+        var production = NymRequesterPolicy.PRODUCTION;
+        var lille = production.eligibleProfiles(Resolver.GOOGLE_PUBLIC).stream()
+                .filter(p -> p.location().city().equals("Lille")).findFirst().orElseThrow();
+        var store = new WebDnsPreferences(file(), lille::requester, production);
+        assertNull(store.read().confirm(production));
+        assertEquals(Status.READY, new WebDnsEditor(store, Scope.NYM).save(Item.GOOGLE, "", ""));
+        var displayed = store.read().confirm(production);
+        assertSame(lille, displayed.profile());
+        assertEquals(Status.READY, new WebDnsEditor(store, Scope.DIRECT).save(Item.QUAD9, "", ""));
+        assertTrue(store.read().directAvailable());
+        assertEquals(lille.requester(), store.read().requester());
+        assertNull(store.read().confirm(production));
+        assertFalse(store.read().matchesConfirmation(production, displayed));
+        var nym = new WebDnsEditor(store, Scope.NYM);
+        assertEquals(Status.EXIT, nym.status(Item.QUAD9, "", ""));
+        assertEquals(Status.READY, nym.save(Item.CLOUDFLARE, "", ""));
+        assertEquals(lille.requester(), store.read().confirm(production).profile().requester());
+        assertFalse(store.read().matchesConfirmation(production, displayed));
     }
 
     @Test public void freshAndLegacyChoicesHaveNoReadSideEffectsOrManualFallback() {
@@ -157,8 +195,9 @@ public class NymDnsPreferencesTest {
         var store = new WebDnsPreferences(file(), () -> "east", policy);
         var direct = new WebDnsEditor(store, Scope.DIRECT);
         assertEquals(Item.DEFAULTS, direct.selected());
-        assertEquals(Status.NYM_ONLY, direct.save(Item.QUAD9, "", ""));
-        assertEquals(Status.UNAVAILABLE, direct.save(Item.GOOGLE, "", ""));
+        assertEquals(Status.EXIT, direct.status(Item.QUAD9, "", ""));
+        assertEquals(Status.DIRECT_ONLY, direct.status(Item.GOOGLE, "", ""));
+        assertEquals(Status.DIRECT_ONLY, new WebDnsEditor(store, Scope.NYM).save(Item.GOOGLE, "", ""));
         assertEquals(Status.INVALID, direct.save(Item.CUSTOM, "https://other.org/?s=secret", "11.0.0.82"));
         assertTrue(Files.notExists(file()));
         var settings = new WebDnsEditor(store, Scope.SETTINGS);

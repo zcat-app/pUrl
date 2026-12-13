@@ -103,7 +103,8 @@ public final class WebDnsPreferences {
     }
 
     // Add a preset only after independent Direct route evidence. Nym receipts never qualify Direct.
-    private static final java.util.Set<Provider> DIRECT_PRESETS = java.util.Set.of();
+    private static final java.util.Set<Provider> DIRECT_PRESETS = java.util.Set.of(Provider.QUAD9_SECURE,
+            Provider.CLOUDFLARE_STANDARD, Provider.GOOGLE_PUBLIC);
 
     /** A visit keeps only its active resolver, never the saved exit or inactive custom entry. */
     public static final class Direct {

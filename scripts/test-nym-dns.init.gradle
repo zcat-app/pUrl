@@ -65,7 +65,8 @@ gradle.projectsEvaluated {
     }
     if (direct) {
         substitute('WebDnsPreferences') { source ->
-            def anchor = 'DIRECT_PRESETS = java.util.Set.of();'
+            def anchor = """DIRECT_PRESETS = java.util.Set.of(Provider.QUAD9_SECURE,
+            Provider.CLOUDFLARE_STANDARD, Provider.GOOGLE_PUBLIC);"""
             if (source.count(anchor) != 1) throw new GradleException('Recheck Direct DNS evidence')
             source.replace(anchor, """DIRECT_PRESETS =
             "crypto.crab.app.purl${suffix}".equals(crypto.crab.app.purl.BuildConfig.APPLICATION_ID)
@@ -93,10 +94,10 @@ gradle.projectsEvaluated {
     if ([defaultLine, declaration, anchor].any { source.count(it) != 1 }) {
         throw new GradleException('Recheck Nym policy source before qualification')
     }
-    // Preserve the original Quad9 directory as data only, before binding the one
+    // Preserve the production directory as data only, before binding the one
     // candidate. The known refusal still applies to the exact Quad9/Lille pair.
     def directory = source.substring(source.indexOf(declaration), source.indexOf(anchor))
-    if (directory.count(', DEFAULT_RESOLVER,') != 2 || directory.count('new Profile(') != 2) {
+    if (directory.count(', DEFAULT_RESOLVER,') != 2 || directory.count('new Profile(') != 6) {
         throw new GradleException('Recheck Nym directory before qualification')
     }
     def fixture = directory.replace(' PRODUCTION =', ' DIRECTORY =')

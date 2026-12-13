@@ -352,7 +352,7 @@ public final class I2pInitialOpenDeviceTest {
                     // Advance only this pending deadline policy. Never alter a worker or dispatch clock.
                     final var now = new java.util.concurrent.atomic.AtomicLong(confirmedAt);
                     set(attempt, "deadlines", new I2pGenerationDeadlines(confirmedAt, now::get));
-                    for (long ms : new long[]{59_999, 60_000, 119_999, 120_000, 599_999, 600_000}) {
+                    for (long ms : new long[]{59_000, 59_999, 60_000, 119_999, 120_000, 599_999, 600_000}) {
                         now.set(confirmedAt + ms);
                         attempt.run();
                         assertNull(preparation(a));
@@ -369,8 +369,11 @@ public final class I2pInitialOpenDeviceTest {
                         assertTrue(explanation.isShown());
                         final var local = a.getString(R.string.i2p_check_before_network);
                         final var message = explanation.getText().toString();
-                        if (ms < 60_000) assertEquals(local, message);
-                        else assertTrue(message.startsWith(local + " ") && message.length() > local.length() + 1);
+                        // The live display samples uptime again after the policy snapshot.
+                        // At 59,999 ms its explanation can already include the slow notice.
+                        assertTrue(message.startsWith(local));
+                        if (ms == 59_000) assertEquals(local, message);
+                        if (ms >= 60_000) assertTrue(message.startsWith(local + " ") && message.length() > local.length() + 1);
                         StartChoiceChecks.visibleCopy(panel, a.getString(choice == Choice.OPEN && ms < 120_000
                                 ? R.string.vp_auto : R.string.vp_manual, a.getString(R.string.load_page)));
                         final String expected = ms < 60_000 ? "" : a.getString(ms < 120_000

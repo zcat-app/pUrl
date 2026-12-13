@@ -1853,7 +1853,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
                     case VALID -> getString(R.string.live_code_helper);
                 };
                 final boolean error=status!=ReceiveCode.Status.EMPTY && status!=ReceiveCode.Status.VALID;
-                helper.setTextColor(error?getColorStateList(zorro?R.color.e_error:R.color.b_error):normal);
+                helper.setTextColor(error?getColorStateList(R.color.live_receive_code_error):normal);
                 if(!message.contentEquals(helper.getText()))helper.setText(message);
                 consent.setEnabled(status==ReceiveCode.Status.VALID);
                 consent.setChecked(session.liveConsent);

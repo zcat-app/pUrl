@@ -41,6 +41,10 @@ public final class VisitProgressPanelDeviceTest {
                             () -> fail("Tools or details cancelled page work"));
                     host.addContentView(panel, new ViewGroup.LayoutParams(-1, -1));
                     panel.setTools(calls::incrementAndGet);
+                    if (route.equals("Nym")) {
+                        panel.render(VisitProgressPanel.Stage.STARTING, 1000, false, false, "");
+                        visibleCopy(panel, host.getString(R.string.vp_manual, host.getString(R.string.nym_viewer_load)));
+                    }
                     panel.render(page, 32_000, false, false, "");
                     final var ready = host.getString(switch (route) {
                         case "Tor" -> R.string.wait_tor_page;

@@ -26,7 +26,7 @@ import crypto.crab.app.purl.ui.AppearanceActivity;
 
 /** Read-only projection. Neither the clock nor a displayed milestone grants route or GET authority. */
 final class VisitProgressPanel extends LinearLayout {
-    enum Stage { STARTING, CONNECTING, CLIENT, TUNNELS, VIEWER, PAGE }
+    enum Stage { LOCAL, STARTING, CONNECTING, CLIENT, TUNNELS, VIEWER, PAGE }
 
     private final boolean zorro, large, i2p, nym;
     private final String route;
@@ -231,14 +231,15 @@ final class VisitProgressPanel extends LinearLayout {
         // layouts without the explanation. Never rewrite it for clock ticks.
         next.setAccessibilityLiveRegion(lostAutomaticOpen ? ACCESSIBILITY_LIVE_REGION_POLITE : ACCESSIBILITY_LIVE_REGION_NONE);
         update(next, automatic && !expired ? getContext().getString(R.string.vp_auto)
-                : getContext().getString(R.string.vp_manual, getContext().getString(nym ? R.string.nym_load : R.string.load_page)));
-        completed.setVisibility(observed == Stage.STARTING ? GONE : VISIBLE);
+                : getContext().getString(R.string.vp_manual, getContext().getString(nym ? R.string.nym_viewer_load : R.string.load_page)));
+        completed.setVisibility(observed == Stage.LOCAL || observed == Stage.STARTING ? GONE : VISIBLE);
         if (page) first.setText(i2p ? R.string.wait_i2p_page : nym ? R.string.wait_nym_page : R.string.wait_tor_page);
         else first.setText(i2p ? getContext().getString(R.string.vp_router) : format(R.string.vp_started));
         ((View) second.getParent()).setVisibility(i2p && (observed == Stage.CLIENT || observed == Stage.TUNNELS || observed == Stage.VIEWER)
                 ? VISIBLE : GONE);
         second.setText(R.string.vp_peers);
         update(active, format(switch (observed) {
+            case LOCAL -> R.string.i2p_check_local;
             case STARTING -> R.string.vp_services;
             case CONNECTING -> i2p ? R.string.wait_i2p_check : nym ? R.string.vp_connect : R.string.vp_check;
             case CLIENT -> R.string.vp_client;
@@ -264,7 +265,7 @@ final class VisitProgressPanel extends LinearLayout {
         timer.setText(String.format(Locale.ROOT, "%02d:%02d", value / 60, value % 60));
         if (!milestone) return;
         final boolean page = stage == Stage.PAGE;
-        final boolean starting = stage == Stage.STARTING;
+        final boolean starting = stage == Stage.LOCAL || stage == Stage.STARTING;
         final boolean prolonged = page ? value >= threshold : i2p && (expired || value >= threshold);
         update(title, format(page ? prolonged ? zorro ? R.string.vp_z_slow : R.string.vp_slow : R.string.vp_page
                 : prolonged ? R.string.vp_still : starting ? R.string.vp_start : R.string.vp_connect));
@@ -273,6 +274,7 @@ final class VisitProgressPanel extends LinearLayout {
         else if (expired) copy = zorro ? R.string.vp_z_expired : R.string.vp_expired;
         else if (i2p && !automatic && value >= 120) copy = R.string.vp_long_manual;
         else if (prolonged) copy = zorro ? R.string.vp_z_long : R.string.i2p_visit_still_connecting;
+        else if (stage == Stage.LOCAL) copy = R.string.i2p_check_before_network;
         else if (starting) copy = zorro ? R.string.vp_z_start : R.string.vp_getting_ready;
         else if (zorro && !automatic && (i2p || nym)) copy = R.string.vp_z_empty;
         else if (i2p) copy = zorro ? R.string.vp_z_i2p : R.string.vp_i2p;

@@ -126,13 +126,14 @@ public final class I2pController {
     /** One synchronously claimed local read spans both asynchronous observations. It is not a
      * native reservation or writer promise. A second visible Start cannot queue a competing read.
      */
-    void readStartAuthority(boolean explicitFirstIdentity, Consumer<StartAuthority> completed) {
+    void readStartAuthority(boolean explicitFirstIdentity, java.util.function.BooleanSupplier permitted,
+                            Consumer<StartAuthority> completed) {
         requireMain(); java.util.Objects.requireNonNull(completed); claimNamingRead();
         try {
             observations.execute(() -> {
                 final var result = I2pWriterOwnership.identityAdmission(app, explicitFirstIdentity);
                 main.post(() -> {
-                    if (result != I2pWriterOwnership.IdentityAdmission.ADMITTED) {
+                    if (!permitted.getAsBoolean() || result != I2pWriterOwnership.IdentityAdmission.ADMITTED) {
                         namingRead = false;
                         completed.accept(new StartAuthority(result, I2pNamingStore.Status.UNAVAILABLE));
                     } else {
@@ -570,15 +571,7 @@ public final class I2pController {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()
                 || !parentFacts.isVisibleActivity(activity)) return StartRefusal.FOREGROUND;
         final var facts = parentFacts.refreshDeviceState();
-        final var condition = switch (facts.refusal) {
-            case NONE -> StartRefusal.NONE;
-            case VISIBILITY -> StartRefusal.FOREGROUND;
-            case DEVICE_LOCKED -> StartRefusal.DEVICE_LOCKED;
-            case DEVICE_INACTIVE -> StartRefusal.DEVICE_INACTIVE;
-            case METERED -> StartRefusal.METERED;
-            case CLOSED, DEVICE_UNKNOWN, OBSERVATION_FAILED -> StartRefusal.OBSERVATION;
-            default -> StartRefusal.NETWORK;
-        };
+        final var condition = parentRefusal(facts.refusal);
         if (condition != StartRefusal.NONE) return condition;
         if (parentFacts.networkFor(facts) == null) return StartRefusal.NETWORK;
         if (active != null && active.owner.snapshot().retirement != I2pGenerationOwner.Retirement.COMPLETE)
@@ -589,6 +582,25 @@ public final class I2pController {
             case BUSY -> StartRefusal.NATIVE_CONFLICT;
             default -> StartRefusal.NATIVE_CONFIGURATION;
         };
+    }
+
+    static StartRefusal parentRefusal(I2pParentAdmissionFacts.Refusal refusal) {
+        return switch (refusal) {
+            case NONE -> StartRefusal.NONE;
+            case VISIBILITY -> StartRefusal.FOREGROUND;
+            case DEVICE_LOCKED -> StartRefusal.DEVICE_LOCKED;
+            case DEVICE_INACTIVE -> StartRefusal.DEVICE_INACTIVE;
+            case METERED -> StartRefusal.METERED;
+            case CLOSED, DEVICE_UNKNOWN, OBSERVATION_FAILED -> StartRefusal.OBSERVATION;
+            default -> StartRefusal.NETWORK;
+        };
+    }
+
+    // Capture before the explicit-action recheck. A newer positive observation
+    // cannot substitute for the original callback interval during local I/O.
+    I2pParentAdmissionFacts.Snapshot confirmationFacts() {
+        requireMain();
+        return parentFacts == null ? null : parentFacts.snapshot();
     }
 
     private boolean compatible(Preparation value, Activity activity, I2pVisitDestination destination,
@@ -626,6 +638,11 @@ public final class I2pController {
 
     /** Called only after an explicit preparation decision; consumes a real previously read authority. */
     Preparation beginPreparation(Activity activity, Consumer<I2pGenerationOwner.Snapshot> changed) {
+        return beginPreparation(activity, changed, SystemClock.elapsedRealtime(), confirmationFacts());
+    }
+
+    Preparation beginPreparation(Activity activity, Consumer<I2pGenerationOwner.Snapshot> changed,
+                                 long confirmedAt, I2pParentAdmissionFacts.Snapshot confirmed) {
         requireMain();
         if (parentFacts == null) throw new IllegalStateException("Parent network/device observation unavailable");
         if (activity == null || changed == null || activity.isFinishing() || activity.isDestroyed()
@@ -633,14 +650,14 @@ public final class I2pController {
                 || !parentFacts.isVisibleActivity(activity)
                 || (active != null && active.owner.snapshot().retirement != I2pGenerationOwner.Retirement.COMPLETE))
             throw new IllegalStateException("Preparation owner or accepted naming authority unavailable");
-        final var facts = parentFacts.refreshDeviceState();
-        final var network = parentFacts.networkFor(facts);
-        if (network == null) throw new IllegalStateException("Current required default-network facts unavailable: " + facts.refusal);
+        parentFacts.refreshDeviceState();
+        final var network = parentFacts.networkFor(confirmed);
+        if (network == null) throw new IllegalStateException("Original network admission expired");
         final var use = namingSession == null ? null : namingSession.tryJoin(namingRevision, naming.generation);
         if (use == null) throw new IllegalStateException("Exact local naming authority is busy or changed");
         final Preparation value;
         try {
-            value = new Preparation(activity, SystemClock.elapsedRealtime(), use.snapshot.policy(), facts, network, changed);
+            value = new Preparation(activity, confirmedAt, use.snapshot.policy(), confirmed, network, changed);
         } catch (RuntimeException refused) {
             // External callbacks can revoke the captured fence during construction. This use has
             // not reached native reservation, active ownership or dispatch, so no writer exists.

@@ -32,6 +32,7 @@ final class ViewerWait {
 
     static VisitProgressPanel.Stage stage(int step, boolean page) {
         if (page) return VisitProgressPanel.Stage.PAGE;
+        if (step == R.string.i2p_check_local) return VisitProgressPanel.Stage.LOCAL;
         if (step == R.string.wait_i2p_viewer || step == R.string.wait_tor_viewer || step == R.string.wait_nym_viewer)
             return VisitProgressPanel.Stage.VIEWER;
         if (step == R.string.wait_i2p_client) return VisitProgressPanel.Stage.CLIENT;

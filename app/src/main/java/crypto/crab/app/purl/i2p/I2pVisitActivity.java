@@ -90,12 +90,18 @@ public final class I2pVisitActivity extends WebActivity {
             final var state = controller.preparationSnapshot(retired);
             return state != null && state.retirement == I2pGenerationOwner.Retirement.COMPLETE
                     && retired.namingReleased && retired.renderers.isEmpty()
-                    && (!retired.runRequested || retired.retiredWriter != null)
-                    && controller.startRefusal(I2pVisitActivity.this, target) == I2pController.StartRefusal.NONE;
+                    && (!retired.runRequested || retired.retiredWriter != null);
+        }
+
+        int refusal(boolean needsObservation) {
+            if (!current() || needsObservation && !canConfirm()) return R.string.i2p_addresses_refresh;
+            final var denied = controller.startRefusal(I2pVisitActivity.this, target);
+            if (denied != I2pController.StartRefusal.NONE) return startReason(denied);
+            return controller.hasActivePreparation() ? R.string.i2p_visit_conflict : 0;
         }
 
         boolean canConfirm() {
-            return current() && checkedRevision == revision && session.stillObserved(checkedRevision)
+            return checkedRevision == revision && session.stillObserved(checkedRevision)
                     && confirmation == null && namingCheck == null && hasWindowFocus();
         }
     }
@@ -181,11 +187,11 @@ public final class I2pVisitActivity extends WebActivity {
             // Only a mapped PRESENT snapshot can finish without a reason. The recovery
             // editor is read-only and its exact observation must survive both callbacks.
             if (recovery != null && reason == 0) {
-                if (recovery.canConfirm()) {
+                localRefusal = recovery.refusal(true);
+                if (localRefusal == 0) {
                     observeStartIdentity(recovery);
                     return;
                 }
-                localRefusal = R.string.i2p_addresses_refresh;
             }
             if (visible && preparationResumed && isSafeContext(I2pVisitActivity.this))
                 render(controller.preparationSnapshot(preparation));
@@ -209,6 +215,57 @@ public final class I2pVisitActivity extends WebActivity {
         check.advance();
         render(controller.preparationSnapshot(preparation));
     }
+    // No router or lease exists during this read. Keep its confirmation separate
+    // from the physical reader, which must still close normally after revocation.
+    private PendingStart pendingStart;
+    private final class PendingStart implements Runnable {
+        final Intent visit = getIntent();
+        final long acceptedAt;
+        final I2pParentAdmissionFacts.Snapshot facts;
+        final I2pGenerationDeadlines deadlines;
+
+        PendingStart(long acceptedAt, I2pParentAdmissionFacts.Snapshot facts) {
+            this.acceptedAt = acceptedAt;
+            this.facts = facts;
+            deadlines = new I2pGenerationDeadlines(acceptedAt, android.os.SystemClock::elapsedRealtime);
+        }
+
+        int refusal() {
+            if (deadlines.observe().reason != I2pGenerationDeadlines.Reason.ACTIVE)
+                return R.string.i2p_check_timeout;
+            if (facts.fence == null || !facts.fence.isCurrent()) {
+                final var loss = facts.fence == null ? facts.refusal : facts.fence.revokedBecause();
+                final var denied = I2pController.parentRefusal(loss);
+                return denied == I2pController.StartRefusal.NETWORK
+                        ? R.string.i2p_check_network_changed : startReason(denied);
+            }
+            if (!preparationResumed || !visible || !isSafeContext(I2pVisitActivity.this)
+                    || isFinishing() || !viewerProviderAvailable() || visit != getIntent()
+                    || !initialEntryAllowed() || !destination.exactUrl.equals(visit.getStringExtra(URL_TO_LOAD_IN_WEBVIEW)))
+                return R.string.i2p_visit_start_refused;
+            return 0;
+        }
+
+        @Override public void run() {
+            if (pendingStart != this) return;
+            final int reason = refusal();
+            if (reason != 0) endPendingStart(reason);
+            else {
+                if (deadlines.observe().discardPendingVisit) initialOpenAcceptedAt = -1;
+                preparationHandler.postDelayed(this, 250);
+            }
+            if (visible && isSafeContext(I2pVisitActivity.this)) render(controller.preparationSnapshot(preparation));
+        }
+    }
+
+    private void endPendingStart(int reason) {
+        if (pendingStart == null) return;
+        preparationHandler.removeCallbacks(pendingStart);
+        pendingStart = null;
+        initialOpenAcceptedAt = displayOpenUntil = -1;
+        localRefusal = reason;
+    }
+
     private static final long INITIAL_OPEN_MS = 120_000;
     private boolean mayOfferInitialOpen;
     private long initialOpenAcceptedAt = -1;
@@ -226,7 +283,9 @@ public final class I2pVisitActivity extends WebActivity {
     }
 
     @Override protected long visitOpenRemainingMs() {
-        return displayOpenUntil < 0 ? Long.MAX_VALUE : displayOpenUntil - android.os.SystemClock.elapsedRealtime();
+        if (displayOpenUntil < 0) return Long.MAX_VALUE;
+        return pendingStart == null ? displayOpenUntil - android.os.SystemClock.elapsedRealtime()
+                : INITIAL_OPEN_MS - pendingStart.deadlines.observe().elapsedSinceStartMs;
     }
 
     @Override protected void cancelVisitPreparation() {
@@ -288,7 +347,8 @@ public final class I2pVisitActivity extends WebActivity {
         if (returningFromNames && sheets != null && (preparation == null || !controller.hasActivePreparation())) {
             returningFromNames = false;
             checkNames(false);
-        } else if (sheets != null && localRefusal == R.string.i2p_addresses_refresh) {
+        } else if (sheets != null && (localRefusal == R.string.i2p_addresses_refresh
+                || localRefusal == R.string.i2p_visit_start_refused)) {
             // A pause without Stop must retire the old checking UI too.
             render(controller.preparationSnapshot(preparation));
         }
@@ -297,6 +357,7 @@ public final class I2pVisitActivity extends WebActivity {
     @Override protected void onPause() {
         preparationResumed = false;
         if (observingIdentity) startSerial++;
+        endPendingStart(R.string.i2p_visit_start_refused);
         freshEntry = false;
         if (namingCheck != null) namingCheck.finishCheck(R.string.i2p_addresses_refresh);
         if (confirmation != null) { confirmation.dismiss(); confirmation = null; }
@@ -360,12 +421,18 @@ public final class I2pVisitActivity extends WebActivity {
             if (preparation == null && !readingNaming) { finish(); return; }
             discardInitialOpen();
             startSerial++;
+            if (readingNaming) {
+                endPendingStart(R.string.i2p_not_connected);
+                localRefusal = R.string.i2p_not_connected;
+                render(controller.preparationSnapshot(preparation));
+                return;
+            }
             if (preparation != null) {
                 localRefusal = R.string.i2p_visit_cancelled_owner;
                 controller.cancelOwner(preparation, ownership, this);
                 render(controller.preparationSnapshot(preparation));
             }
-            else { localRefusal = R.string.i2p_visit_stopped; render(null); }
+            else { localRefusal = R.string.i2p_not_connected; render(null); }
         });
         findViewById(R.id.i2p_visit_check_stop).setOnClickListener(view -> {
             if (preparation != null) controller.checkRetirement(preparation);
@@ -477,11 +544,11 @@ public final class I2pVisitActivity extends WebActivity {
         if (observed != null && observed.retirement != I2pGenerationOwner.Retirement.COMPLETE) return;
         if (!preparationResumed || namingCheck != null || isFinishing()
                 || !destination.exactUrl.equals(getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW))) return;
-        if (observed != null && deferredNames == preparation && checkedRevision < 0 && localRefusal == 0) {
-            deferredNames = null;
+        if (observed != null && deferredNames == preparation && checkedRevision < 0) {
             final var recovery = new RecoveryStart();
-            if (!recovery.current() || !hasWindowFocus()) {
-                localRefusal = R.string.i2p_addresses_refresh;
+            localRefusal = hasWindowFocus() ? recovery.refusal(false) : R.string.i2p_addresses_refresh;
+            if (localRefusal != 0) {
+                if (localRefusal == R.string.i2p_addresses_refresh) deferredNames = null;
                 render(observed);
                 return;
             }
@@ -521,10 +588,10 @@ public final class I2pVisitActivity extends WebActivity {
             if (serial != startSerial || !preparationResumed || !initialEntryAllowed()
                     || !viewerProviderAvailable() || confirmation != null || namingCheck != null
                     || !destination.exactUrl.equals(getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW))) return;
-            if (recovery == null ? !AndroidI2pNamingSession.get(this).stillObserved(checkedRevision)
-                    : !recovery.canConfirm()) {
-                localRefusal = R.string.i2p_addresses_refresh;
-            } else if (controller.hasActivePreparation()) {
+            localRefusal = recovery != null ? recovery.refusal(true)
+                    : AndroidI2pNamingSession.get(this).stillObserved(checkedRevision) ? 0 : R.string.i2p_addresses_refresh;
+            if (localRefusal != 0) { render(current); return; }
+            if (controller.hasActivePreparation()) {
                 localRefusal = R.string.i2p_visit_conflict;
             } else if (result == I2pWriterOwnership.IdentityAdmission.UNAVAILABLE) {
                 localRefusal = R.string.i2p_visit_saved_state_unavailable;
@@ -543,30 +610,28 @@ public final class I2pVisitActivity extends WebActivity {
 
     private void showStart(boolean offer, boolean needsIdentity, RecoveryStart recovery) {
         final var start = I2pVisitDialogs.start(this, destination.exactUrl, offer, needsIdentity,
-                (dialog, checked) -> {
-                    if (recovery != null && !recovery.current()) {
-                        if (confirmation == dialog && visible && preparationResumed) {
-                            localRefusal = R.string.i2p_addresses_refresh;
-                            render(controller.preparationSnapshot(preparation));
-                        }
-                        return;
-                    }
-                    acceptStart(dialog, checked, false);
-                });
+                (dialog, checked) -> acceptStart(dialog, checked, false, recovery));
         final var dialog = start.dialog();
         confirmation = dialog;
         dialog.setOnDismissListener(owner -> { if (confirmation == owner) confirmation = null; });
         ScreenCapturePolicy.showDialog(dialog, this);
         I2pVisitDialogs.decorateStart(start, this,
-                offer ? () -> acceptStart(dialog, start.consent(), true) : null);
+                offer ? () -> acceptStart(dialog, start.consent(), true, null) : null);
     }
 
-    private void acceptStart(android.content.DialogInterface dialog, boolean explicitFirstIdentity, boolean open) {
+    private void acceptStart(android.content.DialogInterface dialog, boolean explicitFirstIdentity, boolean open,
+                             RecoveryStart recovery) {
         if (!viewerProviderAvailable() || confirmation != dialog || !preparationResumed || isFinishing() || !visible || !isSafeContext(this)
                 || !initialEntryAllowed() || destination == null
                 || !destination.exactUrl.equals(getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW))) return;
         if (open && (!mayOfferInitialOpen || !resumedForInitialOpen())) return;
+        final long acceptedAt = android.os.SystemClock.elapsedRealtime();
+        final var facts = controller.confirmationFacts();
         mayOfferInitialOpen = false;
+        if (recovery != null) {
+            localRefusal = recovery.refusal(false);
+            if (localRefusal != 0) { render(controller.preparationSnapshot(preparation)); return; }
+        }
         if (!AndroidI2pNamingSession.get(this).stillObserved(checkedRevision)) {
             localRefusal = R.string.i2p_addresses_refresh;
             checkedRevision = -1;
@@ -578,8 +643,7 @@ public final class I2pVisitActivity extends WebActivity {
             render(controller.preparationSnapshot(preparation));
             return;
         }
-        final long acceptedAt = open ? android.os.SystemClock.elapsedRealtime() : -1;
-        final var refusal = controller.startRefusal(this, destination);
+        final var refusal = recovery != null ? I2pController.StartRefusal.NONE : controller.startRefusal(this, destination);
         if (refusal != I2pController.StartRefusal.NONE) {
             localRefusal = startReason(refusal); render(controller.preparationSnapshot(preparation)); return;
         }
@@ -601,19 +665,31 @@ public final class I2pVisitActivity extends WebActivity {
         } catch (IllegalStateException refused) {
             localRefusal = R.string.i2p_visit_conflict; render(controller.preparationSnapshot(preparation)); return;
         }
-        initialOpenAcceptedAt = acceptedAt;
-        readingNaming = true; localRefusal = 0; render(controller.preparationSnapshot(preparation));
-        final long admittedSerial = ++startSerial;
+        final var attempt = new PendingStart(acceptedAt, facts);
+        localRefusal = attempt.refusal();
+        if (localRefusal != 0) { render(controller.preparationSnapshot(preparation)); return; }
+        initialOpenAcceptedAt = open ? acceptedAt : -1;
+        displayOpenUntil = open ? acceptedAt + INITIAL_OPEN_MS : -1;
+        pendingStart = attempt;
+        readingNaming = true;
+        render(controller.preparationSnapshot(preparation));
+        preparationHandler.postDelayed(attempt, 250);
         try {
-            controller.readStartAuthority(explicitFirstIdentity, result -> {
+            controller.readStartAuthority(explicitFirstIdentity,
+                    () -> pendingStart == attempt && attempt.refusal() == 0, result -> {
                 readingNaming = false;
                 // Only this confirmed, still-visible attempt can consume the local observation.
-                if (admittedSerial != startSerial || !visible || !isSafeContext(this)) {
+                if (pendingStart != attempt) {
                     if (visible && isSafeContext(this)) render(controller.preparationSnapshot(preparation));
                     return;
                 }
                 final long authorizedAt = initialOpenAcceptedAt;
-                initialOpenAcceptedAt = -1;
+                final long openUntil = displayOpenUntil;
+                endPendingStart(attempt.refusal());
+                if (localRefusal != 0) {
+                    if (visible && isSafeContext(this)) render(controller.preparationSnapshot(preparation));
+                    return;
+                }
                 if (result.identity() != I2pWriterOwnership.IdentityAdmission.ADMITTED) {
                     localRefusal = result.identity() == I2pWriterOwnership.IdentityAdmission.CONSENT_REQUIRED
                             ? R.string.i2p_visit_identity_consent_required : R.string.i2p_visit_saved_state_unavailable;
@@ -634,10 +710,10 @@ public final class I2pVisitActivity extends WebActivity {
                 }
                 try {
                     runSubmitted = false;
-                    preparation = controller.beginPreparation(this, changed);
+                    preparation = controller.beginPreparation(this, changed, attempt.acceptedAt, attempt.facts);
                     displayOnly = false; retirementDisplayHandler.removeCallbacks(retirementDisplay);
                     ownership = controller.ownerFor(preparation, this);
-                    displayOpenUntil = authorizedAt < 0 ? -1 : authorizedAt + INITIAL_OPEN_MS;
+                    displayOpenUntil = openUntil;
                     if (authorizedAt >= 0 && resumedForInitialOpen()) {
                         final var pending = new InitialOpen(preparation, destination.exactUrl, authorizedAt);
                         if (pending.current()) initialOpen = pending;
@@ -645,13 +721,14 @@ public final class I2pVisitActivity extends WebActivity {
                     preparation.explicitFirstIdentity = explicitFirstIdentity;
                     controller.observePreparation(preparation, ownership, this, changed);
                 } catch (IllegalStateException refused) {
-                    localRefusal = R.string.i2p_visit_start_refused;
+                    localRefusal = attempt.refusal();
+                    if (localRefusal == 0) localRefusal = R.string.i2p_visit_start_refused;
                     render(controller.preparationSnapshot(preparation));
                 }
             });
         } catch (IllegalStateException refused) {
-            initialOpenAcceptedAt = -1;
-            readingNaming = false; localRefusal = R.string.i2p_visit_conflict;
+            endPendingStart(R.string.i2p_visit_conflict);
+            readingNaming = false;
             render(controller.preparationSnapshot(preparation));
         }
     }
@@ -777,13 +854,14 @@ public final class I2pVisitActivity extends WebActivity {
         final var stage = I2pVisitDisplay.state(snapshot, preparation == null ? null : preparation.observedStage);
         final boolean withdrawn = displayOnly || (controller != null && controller.ownerWithdrawn(preparation, ownership, this));
         final boolean fullReady = !withdrawn && i2pRenderer != null && i2pRenderer.isCurrent();
-        final var networkStage = ViewerNetworkDisplay.i2pStage(stage, fullReady,
+        final var local = pendingStart == null ? null : pendingStart.deadlines.observe();
+        final var networkStage = local != null ? ViewerNetworkDisplay.Stage.CONNECTING : ViewerNetworkDisplay.i2pStage(stage, fullReady,
                 withdrawn || localRefusal != 0 && localRefusal != R.string.i2p_address_missing);
         final String stageText = statusText(snapshot, networkStage);
         final boolean active = snapshot != null && snapshot.retirement == I2pGenerationOwner.Retirement.ACTIVE
                 && snapshot.cause == null;
         final boolean retired = snapshot == null || snapshot.retirement == I2pGenerationOwner.Retirement.COMPLETE;
-        final int explanation = namingCheck != null ? R.string.i2p_names_loading : localRefusal != 0 ? localRefusal
+        final int explanation = local != null ? R.string.i2p_check_local : namingCheck != null ? R.string.i2p_names_loading : localRefusal != 0 ? localRefusal
                 : fullReady && showingPageWait ? R.string.viewer_opening
                 : fullReady ? R.string.i2p_visit_ready_load : snapshot == null || snapshot.cause == null
                 ? R.string.i2p_visit_load_unavailable : causeReason(snapshot);
@@ -794,19 +872,20 @@ public final class I2pVisitActivity extends WebActivity {
         final TextView reason = findViewById(R.id.viewer_route_reason);
         if (!android.text.TextUtils.equals(reason.getText(), explanationText)) reason.setText(explanationText);
         String elapsedText = "", limitText = "", trafficText = "";
-        if (snapshot != null) {
+        if (local != null || snapshot != null) {
+            final var timing = local != null ? local : snapshot.deadlines;
             // The design's inline "Limits and traffic" line restates only the owner's last real wire observation (no clock of its
             // own, so no "seconds ago" that could go stale between renders); without one the static details hint stands alone.
-            final var wire = snapshot.wire;
+            final var wire = local != null ? null : snapshot.wire;
             if (wire != null) {
                 final var number = java.text.NumberFormat.getIntegerInstance(getResources().getConfiguration().getLocales().get(0));
                 trafficText = getString(R.string.i2p_visit_traffic_inline, number.format(wire.received), number.format(wire.sent),
                         wire.peers, wire.peerLimit);
             }
             // Counter is not a live region. Stage/reason changes alone are announced.
-            elapsedText = getString(R.string.i2p_visit_elapsed, snapshot.deadlines.elapsedSinceStartMs / 1000,
-                    Math.max(0, snapshot.deadlines.remainingMs / 1000));
-            final int warning = switch (snapshot.deadlines.notice) {
+            elapsedText = getString(R.string.i2p_visit_elapsed, timing.elapsedSinceStartMs / 1000,
+                    Math.max(0, timing.remainingMs / 1000));
+            final int warning = switch (timing.notice) {
                 case STILL_CONNECTING -> R.string.i2p_visit_still_connecting;
                 case LOAD_REQUIRED -> R.string.i2p_visit_load_required;
                 case FIVE_MINUTES -> R.string.i2p_visit_five_minutes;
@@ -826,11 +905,11 @@ public final class I2pVisitActivity extends WebActivity {
                 elapsedText, limitText, !(active && !withdrawn),
                 viewerProviderAvailable() && destination != null && I2pBrowsingCapabilities.supportsPort(destination.port)
                         && retired && !readingNaming && namingCheck == null,
-                namingCheck != null || readingNaming || (!withdrawn && active && !fullReady),
+                namingCheck != null || local != null || observingIdentity || (!withdrawn && active && !fullReady),
                 networkStage == ViewerNetworkDisplay.Stage.READY && visible && !showingPageWait,
                 active && !withdrawn,
                 snapshot != null && snapshot.retirement == I2pGenerationOwner.Retirement.BLOCKED,
-                namingCheck != null || active && !withdrawn && !fullReady, trafficText,
+                namingCheck != null || local != null || active && !withdrawn && !fullReady, trafficText,
                 // Start is disabled for the pending retirement exactly when a stop (a recorded cause) is not yet COMPLETE.
                 snapshot != null && snapshot.cause != null && !retired ? getString(R.string.i2p_visit_start_after_retirement) : "",
                 snapshot != null && snapshot.retirement == I2pGenerationOwner.Retirement.BLOCKED,
@@ -843,8 +922,8 @@ public final class I2pVisitActivity extends WebActivity {
                 });
         final View root = findViewById(R.id.main);
         I2pVisitPresentation.apply(root, panel, specificReason);
-        setI2pWait(active && !withdrawn && !fullReady ? snapshot.deadlines.elapsedSinceStartMs : -1,
-                I2pVisitDisplay.waitStep(snapshot, preparation == null ? null : preparation.observedStage),
+        setI2pWait(local != null ? local.elapsedSinceStartMs : active && !withdrawn && !fullReady ? snapshot.deadlines.elapsedSinceStartMs : -1,
+                local != null ? R.string.i2p_check_local : I2pVisitDisplay.waitStep(snapshot, preparation == null ? null : preparation.observedStage),
                 trafficText.isEmpty() ? elapsedText : elapsedText + "\n" + trafficText,
                 fullReady && !limitText.isEmpty());
         sheets.update(panel, checks, specificReason);
@@ -937,6 +1016,7 @@ public final class I2pVisitActivity extends WebActivity {
             throw new IOException("I2P Load unavailable");
     }
     @Override protected ViewerNetworkDisplay.Stage i2pNetworkStage() {
+        if (pendingStart != null) return ViewerNetworkDisplay.Stage.CONNECTING;
         final var snapshot = controller == null ? null : controller.preparationSnapshot(preparation);
         final var observed = I2pVisitDisplay.state(snapshot, preparation == null ? null : preparation.observedStage);
         final boolean withdrawn = displayOnly || (controller != null && controller.ownerWithdrawn(preparation, ownership, this));
@@ -960,6 +1040,7 @@ public final class I2pVisitActivity extends WebActivity {
         return statusText(snapshot, i2pNetworkStage());
     }
     private String statusText(I2pGenerationOwner.Snapshot snapshot, ViewerNetworkDisplay.Stage stage) {
+        if (pendingStart != null) return getString(R.string.i2p_check_local);
         return stage == ViewerNetworkDisplay.Stage.CONNECTING
                 ? getString(R.string.i2p_visit_connecting_phase, phaseText(snapshot)) : getString(statusResource(stage));
     }
